@@ -1,0 +1,154 @@
+{
+  "schema_version": 1,
+  "redacted": true,
+  "reviewed_date": "2026-11-04",
+  "source": {
+    "host": "192.168.1.150",
+    "container": "moed-web-1",
+    "environment": "production",
+    "application_version": "2.10.25"
+  },
+  "production_guidance_revision": "02cf66e74be6f3488181d3b695ab5e57cea5465e917a6a302a05fc7b7454a91d",
+  "local_builder_guidance_revision_at_intake": "5108e1fe0cedbfb3ce06eda6a8f6ee5cb25447ebb232712ab05806c5c051c136",
+  "tested_base_commit": "dcc5ae6168ea0866c747cfc11fc5cdcc6300f7b2",
+  "merged_main_commit": "3c14105ac4d07ada85a3728e7a6354641caee168",
+  "pending_in_batch": 20,
+  "new_signal_versions": 2,
+  "unchanged_previously_reviewed_signals": 18,
+  "requests": [
+    {
+      "id": 54,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete",
+      "role": "admin",
+      "original_application_version": "2.10.23",
+      "original_guidance_revision": "d6839c76b9085d084fadd9fd5aa2eb58b9d43217b48138f38085575c031608d3",
+      "disposition": "deferred",
+      "summary": "Supported campaign report and grounded synthetic findings reproduced; no safe further correction to observed model latency was demonstrated.",
+      "original_duration_ms": 28660,
+      "original_first_prompt_eval_ms": 15033.69,
+      "original_stage_total_ms": [
+        19149.73,
+        4331.47,
+        4594.65
+      ],
+      "local_replay_seconds": 26.207,
+      "local_stage_seconds": [
+        17.577,
+        4.343,
+        4.282
+      ],
+      "local_model": "qwen3.5:9b-q4_K_M"
+    },
+    {
+      "id": 55,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete",
+      "role": "admin",
+      "original_application_version": "2.10.24",
+      "original_guidance_revision": "d6839c76b9085d084fadd9fd5aa2eb58b9d43217b48138f38085575c031608d3",
+      "disposition": "deferred",
+      "summary": "Audience-history report and observed net-subscription totals reproduced; sustained production model latency remains unverified.",
+      "original_duration_ms": 27533,
+      "original_first_prompt_eval_ms": 15019.43,
+      "original_stage_total_ms": [
+        18220.77,
+        4810.26,
+        3807.4
+      ],
+      "local_replay_seconds": 11.833,
+      "local_stage_seconds": [
+        4.817,
+        4.612,
+        2.401
+      ],
+      "local_model": "qwen3.5:9b-q4_K_M"
+    }
+  ],
+  "investigation": {
+    "classification": "Two completed, unrated requests entered the queue for duration above the automatic threshold. Neither has an administrator correction or missing-control report.",
+    "timing": "Production first-stage prompt evaluation accounts for about fifteen seconds in both cases. Local stage totals were 17.577/4.343/4.282 seconds for the campaign report and 4.817/4.612/2.401 for audience history. These measurements do not isolate caching, concurrent load or model-service hardware behavior. No verified safe source correction follows from this evidence.",
+    "behavior": "Fresh local responses used the supported email and audience report tools. Campaign metrics distinguished accepted sends and receipt-confirmed delivery; audience history retained the observed net-subscription label. Facts and comparative findings matched fictional fixture values.",
+    "scope_limit": "Recent campaign cardinality was not explicitly specified by the request. The replay matched the retained bounded campaign selection, but no administrator-specified cardinality was available to establish a separate scope defect.",
+    "replays": "Private original questions and retained date scope supplied only via temporary input. Fictional in-memory report/history data, dedicated-worktree source mounts and local model inference. The original account field catalog and queued payload were not exported, so production token count and cold-state latency were not exactly reproduced.",
+    "manual_and_source": "Current Comprehensive User Guide requires report dataset, grouping, metric, denominator and date inspection. Native report code defines audience additions, subscriptions, opt-outs and observed net changes; campaign recipients and delivery receipts bound email evidence. No UI or manual correction was indicated; no PDF/index rebuild required.",
+    "deferred_review": "Main now preloads owner/role-scoped AI request history and updates responsive controls; no new evidence resolves prior authenticated MOED control-visibility, availability, test-only local model failure or sustained latency limitations. Existing verified coach corrections remain preserved.",
+    "application_changes": false
+  },
+  "verification": {
+    "query_checks": 204,
+    "findings_checks": 38,
+    "integration_rerun": false,
+    "reason": "No new application or test changes; focused scope, grouping, role and findings regressions passed."
+  },
+  "tests": [
+    {
+      "command": "docker run --rm --network none -v /Users/dgilmore/.codex/worktrees/moed-feedback-review/DNR/src:/opt/dnr/src:ro -v /Users/dgilmore/.codex/worktrees/moed-feedback-review/DNR/tests:/opt/dnr/tests:ro --entrypoint php dnr-app:local -r 'require \"/opt/dnr/vendor/autoload.php\"; require $argv[1];' /opt/dnr/tests/audience_ai_queries_test.php",
+      "exit_code": 0
+    },
+    {
+      "command": "docker run --rm --network none -v /Users/dgilmore/.codex/worktrees/moed-feedback-review/DNR/src:/opt/dnr/src:ro -v /Users/dgilmore/.codex/worktrees/moed-feedback-review/DNR/tests:/opt/dnr/tests:ro --entrypoint php dnr-app:local -r 'require \"/opt/dnr/vendor/autoload.php\"; require $argv[1];' /opt/dnr/tests/audience_ai_findings_test.php",
+      "exit_code": 0
+    },
+    {
+      "command": "python3 scripts/ai_help/read_production_feedback.py",
+      "exit_code": 0
+    },
+    {
+      "command": "git diff --check",
+      "exit_code": 0
+    }
+  ],
+  "sources": [
+    {
+      "path": "src/audience_ai_dialogue.php",
+      "sha256": "bc0ac440f0024ac9a4428718e9e09e19734ae2eed00501d0fc99d937f1d05f36"
+    },
+    {
+      "path": "src/audience_ai_queries.php",
+      "sha256": "42c6ab7d50d7c113332747197a8050977af700acb331f9feee642df031d4f8ab"
+    },
+    {
+      "path": "src/audience_analytics.php",
+      "sha256": "eaaaa8559d708e9eb51b0e7ae4b8d54e8c6a7ef5544344d0faf3e02ba53eefbc"
+    },
+    {
+      "path": "src/audience_analytics_reports.php",
+      "sha256": "4c89b213222b7f1d50248f5994e1352e950c3216604769401e0c6e3ff99d1448"
+    },
+    {
+      "path": "tests/audience_ai_queries_test.php",
+      "sha256": "2129a5bb88b08eb871e5a2a7e2c679e8551d32e7e4febd5a88cac83372590cb3"
+    },
+    {
+      "path": "tests/audience_ai_findings_test.php",
+      "sha256": "2decc83ce3dbcd1fc134260fde143a4b2d978a1bfdf9b9340117385a335eb48d"
+    },
+    {
+      "path": "src/assets/docs/message-monkey-comprehensive-user-guide.pdf",
+      "sha256": "8d7dc7a9df4b50b6981cf244358633b0383e0c1f698b41570188e5f93ca434dc"
+    }
+  ],
+  "limitations": [
+    "Synthetic local data and timings do not establish production performance or recompute production business values.",
+    "No inference validation or security gate was weakened to reduce latency.",
+    "Previously deferred issues remain deferred without resolving evidence."
+  ],
+  "production_versions_rechecked": true,
+  "final_source": {
+    "host": "192.168.1.150",
+    "container": "moed-web-1",
+    "environment": "production",
+    "application_version": "2.10.25"
+  },
+  "final_production_guidance_revision": "02cf66e74be6f3488181d3b695ab5e57cea5465e917a6a302a05fc7b7454a91d",
+  "worktree": "/Users/dgilmore/.codex/worktrees/moed-feedback-review/DNR",
+  "shared_branch_observed": "main",
+  "shared_files_written_by_run": false,
+  "shared_services_restarted": false,
+  "production_feedback_writes": false,
+  "production_inference": false,
+  "deployment": false
+}
