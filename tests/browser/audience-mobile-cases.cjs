@@ -35,6 +35,7 @@ module.exports = fixture => {
  add('collection-report','view=collection-report&id='+f.collections.survey);
  add('inbox','view=inbox');
  add('inbox-thread','view=inbox&thread='+f.threads[0]);
+ add('inbox-review-sender','view=inbox&thread='+f.threads[0],[{selector:'.inbox-sender-details > summary'}]);
  for(const panel of ['compose','drafts','sources','labels','templates','notifications'])add('inbox-'+panel,'view=inbox&panel='+panel+(panel==='compose'?'&contact='+f.contacts[0].id:''));
  for(const section of ['email','audience','conversions','reports','activity','links','devices','insights'])add('analytics-'+section,'view=analytics&section='+section);
  add('analytics-custom','view=analytics&section=custom&report='+f.report);
@@ -55,7 +56,7 @@ module.exports = fixture => {
  add('template-filters','view=templates',[{selector:'[data-template-all-filters]'}]);
  add('template-list','view=templates',[{selector:'[data-template-layout="list"]'},{selector:'.template-card',first:true,op:'scroll'}]);
  add('template-card','view=templates',[{selector:'[data-template-layout="grid"]'},{selector:'.template-card',first:true,op:'scroll'}]);
- add('mobile-more','view=home',[{selector:'[data-mm-menu-open]'}],{mobileOnly:true});
+ add('mobile-more','view=inbox',[{selector:'[data-mm-menu-open]'}],{mobileOnly:true});
  add('mobile-counts','view=contacts',[{selector:'.mm-mobile-counts-toggle'}],{mobileOnly:true});
  add('mobile-record-details','view=contacts',[{selector:'.mm-mobile-details-toggle',first:true}],{mobileOnly:true});
  add('mobile-template-actions','view=templates',[{selector:'.mm-mobile-action-toggle',first:true}],{mobileOnly:true});

@@ -623,7 +623,7 @@
       ]
     },
     "audience_campaign_public.php": {
-      "sha256": "6c9d2c3c26e19baf4579137ee51fb24a7f39ef19da054bdddb55e3e054898138",
+      "sha256": "94de5716249fdf139841cf9f7c2ad4d236198594c8c4393b3e9872f5c3073cc9",
       "controls": [
         {
           "kind": "h1",
@@ -682,7 +682,7 @@
       ]
     },
     "audience_subscription.php": {
-      "sha256": "d43f7a7ecde31435b781d48175df55440d155f247601e4f0bbe6bc4b330cf9af",
+      "sha256": "ad7f63f16290b4a93760367320e7e4064c53a1055e9674f560a54b04409710fb",
       "controls": [
         {
           "kind": "h1",
@@ -1263,7 +1263,7 @@
       ]
     },
     "database_maintenance.php": {
-      "sha256": "ca35338358b00e026f854e34aa63e453160bbf69d31385d5f27449f62a30a70e",
+      "sha256": "5a2cae91fd28f2d2c29f13af828ef4e22a86ab8c9e11b7f7496ef855c81b6d31",
       "controls": [
         {
           "kind": "h1",
@@ -2495,7 +2495,7 @@
       ]
     },
     "map.php": {
-      "sha256": "b35d8f6752e8d42e0d0a5d1d1997c8de0c5ef86ab7129acd3431c7986e60a5e9",
+      "sha256": "595d9e6ebceeff43b2dcbbd761b9f3c0fd738c555fd24f1f6d2bd9eac1b26974",
       "controls": [
         {
           "kind": "h1",
@@ -2575,6 +2575,10 @@
         {
           "kind": "button",
           "label": "All on This Page"
+        },
+        {
+          "kind": "a",
+          "label": "On Map"
         },
         {
           "kind": "button",

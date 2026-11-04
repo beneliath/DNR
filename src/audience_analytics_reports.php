@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/audience_interaction_map.php';
 
 function audienceAnalyticsMetricLabels():array
 {
@@ -50,6 +51,37 @@ function audienceAnalyticsClientEvidence(string $agent,?string $country,string $
 
 trait AudienceAnalyticsReports
 {
+    public function analyticsInteractionLocations(array $window): array
+    {
+        // Use observation times, not the campaign send date. Every query stays in
+        // this audience, and only aggregate place counts leave the database.
+        $location = "JSON_UNQUOTE(JSON_EXTRACT(e.details_json,'$.interaction_location.";
+        $fields = "{$location}country_code')) country_code,{$location}region')) region,{$location}city')) city";
+        $messageBot = $window['bots'] === 'filtered'
+            ? " AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(e.details_json,'$.bot')),'false')<>'true'" : '';
+        $messageRows = $this->all("SELECT $fields,e.event_type,COUNT(*) observations
+            FROM marketing_message_events e
+            JOIN marketing_campaign_recipients r ON r.id=e.recipient_id AND r.audience_id=e.audience_id
+            WHERE e.audience_id=? AND e.event_at>=? AND e.event_at<?
+                AND e.event_type IN ('open','click')
+                AND JSON_EXTRACT(e.details_json,'$.interaction_location') IS NOT NULL $messageBot
+            GROUP BY country_code,region,city,e.event_type", [$this->audienceId,$window['from'],$window['until']]);
+        foreach ($messageRows as &$row) $row['source'] = 'message';
+        unset($row);
+        $contactRows = $this->all("SELECT $fields,e.event_type,COUNT(*) observations
+            FROM marketing_contact_events e
+            JOIN marketing_contacts c ON c.id=e.contact_id
+            WHERE c.audience_id=? AND e.created_at>=? AND e.created_at<?
+                AND e.actor_type='recipient'
+                AND e.event_type IN ('signup-permission','subscription-confirmed','preferences','status','survey-response')
+                AND (e.event_type<>'status' OR JSON_UNQUOTE(JSON_EXTRACT(e.details_json,'$.to'))='unsubscribed')
+                AND JSON_EXTRACT(e.details_json,'$.interaction_location') IS NOT NULL
+            GROUP BY country_code,region,city,e.event_type", [$this->audienceId,$window['from'],$window['until']]);
+        foreach ($contactRows as &$row) $row['source'] = 'contact';
+        unset($row);
+        return audienceInteractionMapSummarize([...$messageRows,...$contactRows]);
+    }
+
     private function analyticsRecipientScope(array $w):array
     {
         $sql="r.audience_id=? AND r.state='accepted' AND r.accepted_at>=? AND r.accepted_at<?";$p=[$this->audienceId,$w['from'],$w['until']];
@@ -217,18 +249,31 @@ trait AudienceAnalyticsReports
     public function analyticsSaveReport(array $input,bool $administrator=false):string
     {
         $key=audienceText($input,'report',32);$operation=audienceText($input,'report_action',20)?:'save';
-        if(!in_array($operation,['save','favorite','delete','restore','copy'],true))throw new InvalidArgumentException('Choose a supported report action.');
+        // Previously opened “Remove report” forms must remain reversible.
+        if($operation==='delete')$operation='archive';
+        if(!in_array($operation,['save','favorite','archive','restore','purge','copy'],true))throw new InvalidArgumentException('Choose a supported report action.');
+        if($operation==='purge'&&!$administrator)throw new InvalidArgumentException('Only an administrator can permanently delete an archived report.',403);
+        if($key===''&&$operation!=='save')throw new InvalidArgumentException('Choose an existing report.');
         return $this->transaction(function()use($input,$administrator,$key,$operation){
             $row=$this->one('SELECT settings_json FROM marketing_audiences WHERE id=? FOR UPDATE',[$this->audienceId]);$settings=audienceJson($row['settings_json']);$reports=$settings['analytics_reports']??[];$old=null;$index=null;
             foreach($reports as$i=>$r)if($r['key']===$key){$old=$r;$index=$i;break;}
-            if($key!==''&&(!$old||(!$administrator&&$old['owner']!==$this->actorId&&empty($old['shared']))))throw new InvalidArgumentException('This report is unavailable.',403);
-            if(!empty($old['deleted'])&&$operation!=='restore')throw new InvalidArgumentException('Restore this removed report before using it.',403);
+            if($key!==''&&(!$old||(!$administrator&&$old['owner']!==$this->actorId&&(empty($old['shared'])||!empty($old['deleted'])))))throw new InvalidArgumentException('This report is unavailable.',403);
             if($old&&!in_array($operation,['favorite','copy'],true)&&!$administrator&&$old['owner']!==$this->actorId)throw new InvalidArgumentException('Only the report owner or an administrator can change this report.',403);
             if($old&&(int)($input['report_version']??0)!==$old['version'])throw new InvalidArgumentException('This report changed. Reload before saving.');
+            $archived=!empty($old['deleted']);
+            if($archived&&!in_array($operation,['restore','purge'],true))throw new InvalidArgumentException('Restore this archived report before using it.',403);
+            if($operation==='purge'){
+                require_once __DIR__.'/two_factor_helpers.php';
+                if(!hasRecentAdminElevation())throw new InvalidArgumentException('Permanent deletion requires Admin Unlock.',403);
+                if(!$archived)throw new InvalidArgumentException('Archive this report before permanently deleting it.');
+                $this->write('UPDATE marketing_audiences SET settings_json=JSON_REMOVE(settings_json,?),version=version+1 WHERE id=?',
+                    ['$.analytics_reports['.$index.']',$this->audienceId]);
+                return $key;
+            }
+            if(!$archived&&$operation==='restore')throw new InvalidArgumentException('Only archived reports can be restored.');
             if($operation==='copy'){$input=array_replace($old['definition'],$input);$input['name']=$old['name'].' (copy)';$old=null;$index=null;$key='';}
             if($key===''){
-                if($operation!=='save'&&$operation!=='copy')throw new InvalidArgumentException('Save the report first.');
-                if(count(array_filter($reports,static fn($r)=>empty($r['deleted'])))>=50)throw new InvalidArgumentException('This audience can retain up to fifty active reports. Remove a report to free a place.');
+                if(count(array_filter($reports,static fn($r)=>empty($r['deleted'])))>=50)throw new InvalidArgumentException('This audience can retain up to fifty active reports. Archive a report to free a place.');
                 $key=bin2hex(random_bytes(12));$old=['key'=>$key,'owner'=>$this->actorId,'version'=>0,'favorites'=>[],'shared'=>false,'created_at'=>gmdate(DATE_ATOM)];$index=count($reports);
             }
             if($operation==='save'||$operation==='copy'){
@@ -238,8 +283,8 @@ trait AudienceAnalyticsReports
                 $this->analyticsRecipientScope($window);
                 $old['name']=$name;$old['description']=audienceText($input,'description',500);$old['definition']=$definition+array_intersect_key($window,array_flip(['start','end','bots','compare','channel','messages','messages_mode','segment']));$old['shared']=($input['shared']??'')==='1';
             }elseif($operation==='favorite'){$favorites=$old['favorites'];$actor=(string)$this->actorId;if(in_array($actor,$favorites,true))$favorites=array_values(array_diff($favorites,[$actor]));else$favorites[]=$actor;$old['favorites']=$favorites;}
-            elseif($operation==='delete')$old['deleted']=true;
-            elseif($operation==='restore'){if(count(array_filter($reports,static fn($r)=>empty($r['deleted'])))>=50)throw new InvalidArgumentException('Remove an active report before restoring this one.');$old['deleted']=false;}
+            elseif($operation==='archive')$old['deleted']=true;
+            elseif($operation==='restore'){if(count(array_filter($reports,static fn($r)=>empty($r['deleted'])))>=50)throw new InvalidArgumentException('Archive an active report before restoring this one.');$old['deleted']=false;}
             $old['version']++;$old['updated_at']=gmdate(DATE_ATOM);$reports[$index]=$old;$settings['analytics_reports']=$reports;
             $this->write('UPDATE marketing_audiences SET settings_json=?,version=version+1 WHERE id=?',[json_encode($settings,JSON_THROW_ON_ERROR),$this->audienceId]);return $key;
         });
@@ -260,12 +305,24 @@ trait AudienceAnalyticsReports
     {
         $scopeWindow=array_replace($w,['from'=>min($w['from'],$w['previous_from']),'until'=>max($w['until'],$w['previous_until'])]);
         [$scope,$params]=$this->analyticsRecipientScope($scopeWindow);$subjects=[];
-        foreach($this->all("SELECT DISTINCT d.id,d.campaign_id,d.snapshot_ciphertext FROM marketing_campaign_deliveries d JOIN marketing_campaign_recipients r ON r.delivery_id=d.id AND r.audience_id=d.audience_id WHERE $scope",$params)as$delivery){
-            try{$snapshot=audienceJson(\Dnr\Security\ApplicationKey::open($delivery['snapshot_ciphertext']));$subject=$snapshot['draft']['subject']??null;if(is_string($subject))$subjects[$delivery['campaign_id']][$subject]=true;}catch(Throwable){/* Missing immutable content stays unknown. */}
+        // Each delivery has one saved subject, regardless of how many recipients match the report.
+        $deliveries = $this->db->prepare("SELECT d.campaign_id,d.snapshot_ciphertext
+            FROM marketing_campaign_deliveries d
+            WHERE d.audience_id=? AND EXISTS (
+                SELECT 1 FROM marketing_campaign_recipients r
+                WHERE r.audience_id=d.audience_id AND r.delivery_id=d.id AND $scope
+            )");
+        $deliveries->execute([$this->audienceId, ...$params]);
+        foreach (\Dnr\Infrastructure\StatementRows::stream($deliveries) as $delivery) {
+            try {
+                $subject = audienceJson(\Dnr\Security\ApplicationKey::open($delivery['snapshot_ciphertext']))['draft']['subject'] ?? null;
+                if (is_string($subject)) $subjects[$delivery['campaign_id']][$subject] = $subject;
+            } catch (Throwable) { /* Missing immutable content stays unknown. */ }
         }
+        $deliveries->close();
         $buckets=[];$prior=[];
         foreach(['cohorts','previous_cohorts']as$period){$grouped=[];
-            foreach($overview[$period]as$row){$choices=array_keys($subjects[$row['campaign_id']]??[]);$length=count($choices)===1?mb_strlen($choices[0]):null;
+            foreach($overview[$period]as$row){$choices=array_values($subjects[$row['campaign_id']]??[]);$length=count($choices)===1?mb_strlen($choices[0]):null;
                 $label=count($choices)>1?'Multiple subjects':($length===null?'Subject unavailable':($length<=40?'Up to 40 characters':($length<=70?'41–70 characters':'Over 70 characters')));$grouped[$label][]=$row;
             }
             $out=[];foreach($grouped as$label=>$rows)$out[$label]=['label'=>$label]+$this->analyticsTotals($rows);
@@ -284,7 +341,8 @@ trait AudienceAnalyticsReports
         $sealed=$this->one('SELECT snapshot_ciphertext FROM marketing_campaign_deliveries WHERE audience_id=? AND id=?',[$this->audienceId,$selected['id']]);
         $snapshot=audienceJson(\Dnr\Security\ApplicationKey::open($sealed['snapshot_ciphertext']));$draft=$snapshot['draft']??[];
         $plain=htmlspecialchars((string)($draft['text']??''),ENT_QUOTES,'UTF-8');$plain=preg_replace_callback('~https://[^\s<>]+~u',static fn($m)=>'<a href="'.$m[0].'">'.$m[0].'</a>',$plain);
-        $html=isset($draft['design'])?audienceDesignHtml($draft['design']):('<!doctype html><html><head></head><body><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'.$plain.'</pre></body></html>');
+        $hasDesign=isset($draft['design']);
+        $html=$hasDesign?audienceDesignHtml($draft['design']):('<!doctype html><html><head></head><body><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'.$plain.'</pre></body></html>');
         $bot=$w['bots']==='filtered'?" AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(e.details_json,'$.bot')),'false')<>'true'":'';
         $counts=array_column($this->all("SELECT COALESCE(JSON_UNQUOTE(JSON_EXTRACT(e.details_json,'$.link_hash')),'unknown') link_hash,COUNT(DISTINCT r.id) messages FROM marketing_message_events e JOIN marketing_campaign_recipients r ON r.id=e.recipient_id AND r.audience_id=e.audience_id JOIN marketing_campaign_deliveries d ON d.id=r.delivery_id AND d.audience_id=r.audience_id WHERE $scope AND d.id=? AND e.event_type='click' AND e.event_at<? $bot AND NOT EXISTS(SELECT 1 FROM marketing_message_events failure WHERE failure.audience_id=r.audience_id AND failure.recipient_id=r.id AND failure.source='provider' AND failure.event_type IN ('hard-bounce','soft-bounce','rejected') AND failure.event_at<?) GROUP BY link_hash",[...$params,$selected['id'],$w['until'],$w['until']]),'messages','link_hash');
         $dom=new DOMDocument();@$dom->loadHTML('<?xml encoding="UTF-8">'.$html,LIBXML_NONET);
@@ -292,9 +350,10 @@ trait AudienceAnalyticsReports
         foreach($dom->getElementsByTagName('*')as$node){foreach(iterator_to_array($node->attributes)as$attribute)if(str_starts_with(strtolower($attribute->name),'on'))$node->removeAttribute($attribute->name);}
         foreach(iterator_to_array($dom->getElementsByTagName('img'))as$node){$placeholder=$dom->createElement('div');$placeholder->appendChild($dom->createTextNode($node->getAttribute('alt')?:'Template image'));$placeholder->setAttribute('style','padding:30px;background:#eef1f2;color:#52616b;text-align:center');$node->parentNode?->replaceChild($placeholder,$node);}
         foreach(iterator_to_array($dom->getElementsByTagName('a'))as$node){$target=$node->getAttribute('href');$node->removeAttribute('href');$node->removeAttribute('target');$badge=$dom->createElement('span');
-            $label=str_contains($target,'*|')?'Personalized link':((int)($counts[hash('sha256',$target)]??0).' observed clicks');$badge->appendChild($dom->createTextNode(' ['.$label.']'));$badge->setAttribute('style','background:#ffe781;color:#18252b;padding:4px 6px;font-size:12px;font-family:Arial,sans-serif');$node->appendChild($badge);}
+            $count=(int)($counts[hash('sha256',$target)]??0);
+            $label=str_contains($target,'*|')?'Personalized link':($count.' observed '.($count===1?'click':'clicks'));$badge->appendChild($dom->createTextNode(' ['.$label.']'));$badge->setAttribute('style','background:#ffe781;color:#18252b;padding:4px 6px;font-size:12px;font-family:Arial,sans-serif');$node->appendChild($badge);}
         $nonce=contentSecurityPolicyNonce();$meta=$dom->createElement('meta');$meta->setAttribute('http-equiv','Content-Security-Policy');$meta->setAttribute('content',"default-src 'none'; style-src 'nonce-$nonce'; img-src 'none'; base-uri 'none'; form-action 'none'");$head=$dom->getElementsByTagName('head')->item(0);$head?->insertBefore($meta,$head->firstChild);
         $preview=audienceDesignPreviewSource($dom->saveHTML(),$nonce);foreach($options as&$o)unset($o['snapshot_ciphertext']);unset($o);
-        return ['options'=>$options,'delivery'=>(int)$selected['id'],'html'=>$preview];
+        return ['options'=>$options,'delivery'=>(int)$selected['id'],'html'=>$preview,'preview_kind'=>$hasDesign?'design':'text'];
     }
 }

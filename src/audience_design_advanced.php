@@ -120,6 +120,11 @@ function audienceDesignDocument(array $input):array
                 if(++$count>150||!is_array($block)||!in_array($block['type']??'', ['heading','text','image','button','divider','spacer','image-card','image-group','video','social','code','toc','boxed-text','image-text','share'],true))throw new InvalidArgumentException('Invalid content block or too many blocks.');
                 $type=$block['type'];$b=['type'=>$type,'id'=>audienceDesignKey($block['id']??'block-'.$ri.'-'.$ci.'-'.$bi,$ids)];
                 foreach(['text'=>30000,'alt'=>300,'url'=>2048,'anchor'=>80,'caption'=>2000,'code'=>50000]as$key=>$limit)$b[$key]=audienceDesignString($block[$key]??'',$limit);
+                if ($type === 'video') {
+                    // Older designs stored only the caption text.
+                    $b['showCaption'] = $block['showCaption'] ?? (mb_trim($b['caption']) !== '');
+                    if (!is_bool($b['showCaption'])) throw new InvalidArgumentException('Invalid video caption setting.');
+                }
                 $b['url']=audienceDesignNormalizeLink($b['url']);if(!audienceDesignUrl($b['url']))throw new InvalidArgumentException('Use an HTTP, HTTPS, email, telephone, or anchor link.');
                 if($b['anchor']!==''){if(!preg_match('/^[a-zA-Z][a-zA-Z0-9_-]{0,79}$/D',$b['anchor'])||isset($anchors[$b['anchor']]))throw new InvalidArgumentException('Use a unique anchor name without spaces.');$anchors[$b['anchor']]=true;}
                 $b['html']=in_array($type,['heading','text','image-card','boxed-text','image-text'],true)?audienceDesignRichText(audienceDesignPayload($block['html']??'')):'';
@@ -212,7 +217,12 @@ function audienceDesignSafeCss(string $css,bool $sheet):string
 }
 function audienceDesignRender(array $input,?array $context=null):string
 {
-    $d=audienceDesign($input);$s=$d['styles'];$s['_typography']=$d['typography'];$e=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');$responsive='';$toc=[];
+    return audienceDesignRenderDocument(audienceDesign($input),$context);
+}
+/** @internal Render a document already validated by audienceDesign, without revalidating its assets per recipient. */
+function audienceDesignRenderDocument(array $d,?array $context=null):string
+{
+    $s=$d['styles'];$s['_typography']=$d['typography'];$e=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');$responsive='';$toc=[];
     foreach($d['rows']as$row)foreach($row['columns']as$column)foreach($column as$b)if($b['includeToc']&&$b['type']==='heading'&&($context===null||(audienceDesignMatches($row['condition'],$context)&&audienceDesignMatches($b['condition'],$context))))$toc[]=['anchor'=>$b['anchor']?:$b['id'],'label'=>$b['text']?:strip_tags($b['html'])];
     $tocHtml='<ul>';foreach($toc as$item)$tocHtml.='<li><a href="#'.$e($item['anchor']).'">'.$e($item['label']).'</a></li>';$tocHtml.='</ul>';
     $footer='<div class="email-footer" style="padding:32px;text-align:center;font-size:12px;color:#60676b;'.audienceDesignCss(array_replace($d['regions']['footer'],$d['footer']['styles'])).'">'.nl2br($e($d['footer']['text'])).($d['footer']['text']!==''?'<br><br>':'').'*|LIST:COMPANY|*<br><span style="white-space:pre-line">*|LIST:ADDRESS|*</span><br><br><a href="*|UPDATE_PROFILE|*">Update your preferences</a> or <a href="*|UNSUB|*">unsubscribe</a>.</div>';
@@ -242,7 +252,16 @@ function audienceDesignRender(array $input,?array $context=null):string
                 elseif($type==='image-text'){$iw=$b['imageWidth'];$media='<td class="email-media" width="'.$iw.'%" valign="top">'.$image($b,max(1,(int)($width*$iw/100))).'</td>';$copy='<td class="email-media" width="'.(100-$iw).'%" valign="top" style="padding:12px">'.$text.'</td>';$content='<table role="presentation" width="100%"><tr>'.($b['imagePosition']==='left'?$media.$copy:$copy.$media).'</tr></table>';}
                 elseif($type==='share')$content=audienceDesignShare($b['sharePlatforms'],$context);
                 elseif($type==='image-group'){$content='<table role="presentation" width="100%"><tr>';foreach($b['images']as$item)$content.='<td width="'.(100/max(1,count($b['images']))).'%" valign="top">'.$image($item,max(1,(int)($width/max(1,count($b['images']))))).'</td>';$content.='</tr></table>';}
-                elseif($type==='video')$content='<a href="'.$e($b['url']?:'https://example.com').'">'.$image(array_replace($b,['url'=>'']),$width).'<span style="display:block;text-align:center">▶ '.$e($b['caption']?:'Watch video').'</span></a>';
+                elseif($type==='video'){
+                    $hasCaption = $b['showCaption'] && mb_trim($b['caption']) !== '';
+                    $linkLabel = !$hasCaption && mb_trim($b['alt']) === '' ? ' aria-label="Open video"' : '';
+                    $content = '<a href="'.$e($b['url'] ?: 'https://example.com').'"'.$linkLabel.'>';
+                    $content .= $image(array_replace($b, ['url' => '']), $width);
+                    if ($hasCaption) {
+                        $content .= '<span style="display:block;text-align:center">'.$e($b['caption']).'</span>';
+                    }
+                    $content .= '</a>';
+                }
                 elseif($type==='social'){foreach($b['social']as$link)$content.='<a href="'.$e($link['url']).'" style="display:inline-block;margin:8px;color:'.$s['link'].'">'.$e($link['label']).'</a>';}
                 elseif($type==='code'){$safe=audienceDesignSafeCode('<html><body>'.$b['code'].'</body></html>');$content=preg_replace('~^.*?<body[^>]*>|</body>.*$~s','',$safe['html']);}
                 elseif($type==='toc')$content=$tocHtml;
@@ -265,8 +284,19 @@ function audienceDesignPlainText(array $design,?array $context=null,array $ident
         $text=$context===null?$design['plainText']:audienceDesignMerge($design['plainText'],$context,false);$reminder=audiencePermissionReminder($context??$identity);
         return $reminder!==''&&!audienceHasPermissionReminder($text,$reminder,false)?rtrim($text)."\n\n".$reminder:$text;
     }
-    $html=audiencePermissionReminderHtml(audienceDesignRender($design,$context),$context??$identity);$html=preg_replace('~<(head|style)[^>]*>.*?</\1>~si','',$html);
-    $html=preg_replace_callback('~<a\b[^>]*href="([^"]*)"[^>]*>(.*?)</a>~si',static fn($m)=>strip_tags($m[2]).' ('.html_entity_decode($m[1],ENT_QUOTES,'UTF-8').')',$html);
+    return audienceDesignPlainTextFromHtml(audienceDesignRender($design,$context),$context??$identity);
+}
+/** Derive the text alternative from the same personalized HTML, including its visible conditional content. */
+function audienceDesignPlainTextFromHtml(string $html,array $identity=[],?Closure $link=null):string
+{
+    $html=audiencePermissionReminderHtml($html,$identity);$html=preg_replace('~<(head|style)[^>]*>.*?</\1>~si','',$html);
+    $html = preg_replace_callback('~<a\b[^>]*href="([^"]*)"[^>]*>(.*?)</a>~si', static function (array $match) use ($link): string {
+        // Sign the exact href before adding the plain-text parentheses. Keep it
+        // HTML-escaped until the final strip/decode pass below.
+        $href = $match[1];
+        if ($link !== null) $href = htmlspecialchars($link(html_entity_decode($href, ENT_QUOTES, 'UTF-8')), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        return strip_tags($match[2]).' ('.$href.')';
+    }, $html);
     $html=preg_replace('~<(?:br|hr)\b[^>]*>|</(?:p|div|h[1-6]|tr|li)>~i',"\n",$html);$text=html_entity_decode(strip_tags($html),ENT_QUOTES|ENT_HTML5,'UTF-8');return trim(preg_replace('/[ \t]+\n/',"\n",preg_replace('/\n{3,}/',"\n\n",$text)));
 }
 function audienceDesignLinkReport(array $design,?array $context=null):array

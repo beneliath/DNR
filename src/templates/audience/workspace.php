@@ -2,6 +2,19 @@
 function audienceInputs(array $values,string $prefix=''):void{
     foreach($values as$key=>$value){$name=$prefix===''?(string)$key:$prefix.'['.$key.']';if(is_array($value))audienceInputs($value,$name);else echo '<input type="hidden" name="'.htmlspecialchars($name,ENT_QUOTES,'UTF-8').'" value="'.htmlspecialchars((string)$value,ENT_QUOTES,'UTF-8').'">';}
 }
+/** Render the initial filter choices and the native field that submits their value. */
+function audienceSelectFilter(string $label,string $name,array $options,string $selected):void{
+    $h=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
+    $showChoices=count($options)>=2 && count($options)<=12;
+    if($showChoices): ?>
+    <div class="mm-filter-group" role="group" aria-label="<?= $h($label) ?>" data-mm-select-choices>
+        <span class="mm-filter-label"><?= $h($label) ?></span>
+        <?php foreach($options as$value=>$text): ?><button type="button" class="mm-filter-choice" data-value="<?= $h($value) ?>" aria-pressed="<?= (string)$value===$selected?'true':'false' ?>"><?= $h($text) ?></button><?php endforeach; ?>
+    </div>
+    <?php endif; ?>
+    <label<?= $showChoices?' data-mm-native-filter':'' ?>><?= $h($label) ?><select name="<?= $h($name) ?>"><?php foreach($options as$value=>$text): ?><option value="<?= $h($value) ?>"<?= (string)$value===$selected?' selected':'' ?>><?= $h($text) ?></option><?php endforeach; ?></select></label>
+    <?php
+}
 function audienceFieldControl(array $field,mixed $value):void{
     $h=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');$name='custom['.$field['id'].']';$fid='person-field-'.$field['id'];$type=$field['field_type'];$options=audienceJson($field['options_json']);
     if($type==='address'){
@@ -35,7 +48,7 @@ function audienceTooltip(string $label):string {
         'Segments'=>'Filter connections that meet certain criteria so you can send them targeted messages.',
         'Groups'=>'Organize related audience choices for forms and subscriber preferences.',
         'Surveys'=>'Get insights by collecting feedback from your audience.',
-        'Subscriber preferences'=>'Create a way for your connections to manage their preferences.',
+        'Preferences'=>'Create a way for your connections to manage their preferences.',
         'Inbox'=>'Manage 1-1 conversations and responses from your audience.',
         'Analytics'=>'Track the performance of your email campaigns with near real-time analytics.',
         'Ask Analytics AI'=>'Ask questions about campaign performance, audience growth, and delivery using your MessageMonkey data.',
@@ -57,7 +70,8 @@ if(in_array($view,['home','analytics'],true)){
     if($view==='analytics')$analyticsAiQuery+=['dataset'=>$definition['dataset']??($section==='audience'?'audience':($section==='conversions'?'forms':'email')),'source'=>$source];
 }
 ?>
-<body class="audience-app<?= $view==='form'?' audience-collection-editor-mode':'' ?><?= $view==='contacts'?' audience-connections-mode':'' ?><?= $isFlowView?' audience-flow-workspace':'' ?><?= $isAiAnalytics?' audience-analytics-ai-mode':'' ?><?= $isAiWriting?' audience-writing-ai-mode':'' ?><?= $view==='manual'?' audience-manual-mode':'' ?>" data-mm-workspace="workspace" data-audience-key="<?= $h($themeKey) ?>">
+<body class="audience-app<?= $view==='form'?' audience-collection-editor-mode':'' ?><?= $view==='contacts'?' audience-connections-mode':'' ?><?= $isFlowView?' audience-flow-workspace':'' ?><?= $isAiAnalytics?' audience-analytics-ai-mode':'' ?><?= $isAiWriting?' audience-writing-ai-mode':'' ?><?= $view==='manual'?' audience-manual-mode':'' ?>" data-mm-workspace="workspace" data-audience-key="<?= $h($themeKey) ?>"<?= $view==='campaigns'?' data-mm-campaign-list':'' ?><?php if($view==='assistant' && !empty($aiConfig['history']['items'])): ?> data-mm-history-key="<?= $h('moed-audience-ai-history-reset-'.$aiConfig['key'].'-'.$aiMode) ?>"<?php endif; ?>>
+<?php renderScript('assets/js/audience-layout-init.min.js',false); ?>
 <?php include __DIR__.'/../deployment-notice.php'; ?>
 <?php include __DIR__.'/../account-identity-banner.php'; ?>
 <?php include __DIR__.'/../admin-unlock-banner.php'; ?>
@@ -78,14 +92,14 @@ if(in_array($view,['home','analytics'],true)){
         <a aria-label="Audience" class="audience-nav-item<?= !in_array($view,['home','analytics','assistant','manual'],true)&&!$isCampaignView&&!$isContentView&&!$isAiAnalytics&&!$isFormsView&&!$isFlowView?' selected':'' ?>"<?= audienceTooltip('Audience') ?> href="<?= $h($url()) ?>"<?= in_array($view,['contacts','contact'],true)?' aria-current="page"':'' ?>><?php audienceSidebarIcon('audience'); ?><span>Audience</span></a>
         <div class="audience-subnav"<?= in_array($view,['home','analytics','manual'],true)||$isCampaignView||$isContentView||$isAiAnalytics||$isFormsView||$isFlowView?' hidden':'' ?>>
             <?php foreach(['tags'=>'Tags','segments'=>'Segments','groups'=>'Groups']as$key=>$label): ?><a href="<?= $h($url(['view'=>$key])) ?>"<?= audienceTooltip($label) ?><?= $view===$key?' aria-current="page"':'' ?>><?= $label ?></a><?php endforeach; ?>
-            <?php foreach(['surveys'=>'Surveys','preferences'=>'Subscriber preferences']as$key=>$label): ?><a href="<?= $h($url(['view'=>$key])) ?>"<?= $view===$key||($isCollectionView&&$collectionKind===($key==='surveys'?'survey':'preferences'))?' aria-current="page"':'' ?><?= audienceTooltip($label) ?>><?= $label ?></a><?php endforeach; ?><?php if($canManage): ?><a href="<?= $h($url(['view'=>'inbox'])) ?>"<?= audienceTooltip('Inbox') ?>>Inbox</a><?php endif; ?>
+            <?php foreach(['surveys'=>'Surveys','preferences'=>'Preferences']as$key=>$label): ?><a href="<?= $h($url(['view'=>$key])) ?>"<?= $view===$key||($isCollectionView&&$collectionKind===($key==='surveys'?'survey':'preferences'))?' aria-current="page"':'' ?><?= audienceTooltip($label) ?>><?= $label ?></a><?php endforeach; ?><?php if($canManage): ?><a href="<?= $h($url(['view'=>'inbox'])) ?>"<?= audienceTooltip('Inbox') ?>>Inbox</a><?php endif; ?>
         </div>
-        <a class="audience-nav-item<?= $isContentView&&!$isAiWriting?' selected':'' ?>" href="<?= $h($url(['view'=>'content'])) ?>" aria-label="Content"<?= audienceTooltip('Content') ?>><?php audienceSidebarIcon('content-studio'); ?><span>Content</span></a><?php if(in_array($view,['content','brand'],true)): ?><div class="audience-subnav"><a href="<?= $h($url(['view'=>'content'])) ?>"<?= $view==='content'?' aria-current="page"':'' ?>>My files</a><a href="<?= $h($url(['view'=>'brand'])) ?>"<?= $view==='brand'?' aria-current="page"':'' ?>>Brand Kit</a></div><?php endif; ?><a class="audience-nav-item<?= $view==='analytics'?' selected':'' ?>" href="<?= $h($url(['view'=>'analytics'])) ?>" aria-label="Analytics"<?= $view==='analytics'?' aria-current="page"':'' ?><?= audienceTooltip('Analytics') ?>><?php audienceSidebarIcon('analytics'); ?><span>Analytics</span></a><?php if($view==='analytics'): ?><div class="audience-subnav"><a href="<?= $h($url(['view'=>'analytics'])) ?>"<?= $section==='email'?' aria-current="page"':'' ?>>Email dashboard</a><a href="<?= $h($url(['view'=>'analytics','section'=>'audience'])) ?>"<?= $section==='audience'?' aria-current="page"':'' ?>>Audience</a><a href="<?= $h($url(['view'=>'analytics','section'=>'conversions'])) ?>"<?= $section==='conversions'?' aria-current="page"':'' ?>>Conversion insights</a><?php foreach(['reports'=>'Custom reports','activity'=>'Recipient activity','links'=>'Link performance','devices'=>'Locations and clients','insights'=>'Benchmarks and timing']as$reportSection=>$label): ?><a href="<?= $h($url(['view'=>'analytics','section'=>$reportSection])) ?>"<?= $section===$reportSection||($reportSection==='reports'&&$section==='custom')?' aria-current="page"':'' ?>><?= $h($label) ?></a><?php endforeach; ?></div><?php endif; ?>
+        <a class="audience-nav-item<?= $isContentView&&!$isAiWriting?' selected':'' ?>" href="<?= $h($url(['view'=>'content'])) ?>" aria-label="Content"<?= audienceTooltip('Content') ?>><?php audienceSidebarIcon('content-studio'); ?><span>Content</span></a><?php if(in_array($view,['content','brand'],true)): ?><div class="audience-subnav"><a href="<?= $h($url(['view'=>'content'])) ?>"<?= $view==='content'?' aria-current="page"':'' ?>>My files</a><a href="<?= $h($url(['view'=>'brand'])) ?>"<?= $view==='brand'?' aria-current="page"':'' ?>>Brand Kit</a></div><?php endif; ?><a class="audience-nav-item<?= $view==='analytics'?' selected':'' ?>" href="<?= $h($url(['view'=>'analytics'])) ?>" aria-label="Analytics"<?= $view==='analytics'?' aria-current="page"':'' ?><?= audienceTooltip('Analytics') ?>><?php audienceSidebarIcon('analytics'); ?><span>Analytics</span></a><?php if($view==='analytics'): ?><div class="audience-subnav"><a href="<?= $h($url(['view'=>'analytics'])) ?>"<?= $section==='email'?' aria-current="page"':'' ?>>Email dashboard</a><a href="<?= $h($url(['view'=>'analytics','section'=>'audience'])) ?>"<?= $section==='audience'?' aria-current="page"':'' ?>>Audience</a><a href="<?= $h($url(['view'=>'analytics','section'=>'conversions'])) ?>"<?= $section==='conversions'?' aria-current="page"':'' ?>>Conversion insights</a><?php foreach(['reports'=>'Custom reports','activity'=>'Recipient activity','links'=>'Link performance','devices'=>'Locations and clients','locations'=>'Interaction Locations','insights'=>'Benchmarks and timing']as$reportSection=>$label): ?><a href="<?= $h($url(['view'=>'analytics','section'=>$reportSection])) ?>"<?= $section===$reportSection||($reportSection==='reports'&&$section==='custom')?' aria-current="page"':'' ?>><?= $h($label) ?></a><?php endforeach; ?></div><?php endif; ?>
         <a class="audience-nav-item<?= $isAiAnalytics?' selected':'' ?>" href="<?= $h($url($analyticsAiQuery)) ?>" aria-label="Ask Analytics AI"<?= $isAiAnalytics?' aria-current="page"':'' ?><?= audienceTooltip('Ask Analytics AI') ?>><?php audienceSidebarIcon('analytics-ai'); ?><span>Ask Analytics AI</span></a>
         <?php if($canManage): ?><a class="audience-nav-item<?= $isAiWriting?' selected':'' ?>" href="<?= $h($url(['view'=>'assistant','mode'=>'content'])) ?>" aria-label="Write with AI"<?= $isAiWriting?' aria-current="page"':'' ?><?= audienceTooltip('Write with AI') ?>><?php audienceSidebarIcon('writing-ai'); ?><span>Write with AI</span></a><?php endif; ?>
         <a class="audience-nav-item audience-manual-link<?= $view==='manual'?' selected':'' ?>" href="<?= $h($url(['view'=>'manual'])) ?>" aria-label="User Manual"<?= $view==='manual'?' aria-current="page"':'' ?><?= audienceTooltip('User Manual') ?>><?php audienceSidebarIcon('manual'); ?><span>User Manual</span></a>
     </nav>
-    <div class="audience-sidebar-footer"><a class="audience-return" href="dashboard.php" aria-label="Return to MOED dashboard" data-audience-tooltip="Return to MOED dashboard"><span aria-hidden="true">←</span><span class="audience-return-label">Return to MOED dashboard</span></a>
+    <div class="audience-sidebar-footer"><a class="audience-return" href="dashboard.php" aria-label="Return to MOED dashboard" data-audience-tooltip="Return to MOED dashboard"><span aria-hidden="true">←</span><span class="audience-return-label">MOED dashboard</span></a>
     <button type="button" class="audience-sidebar-toggle" data-sidebar-toggle aria-controls="audience-sidebar" aria-expanded="true" aria-label="Minimize navigation" title="Minimize navigation"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 5h6v14H4z" fill="var(--audience-primary)"/><path d="M10 4v16" stroke="currentColor" stroke-width="2"/></svg></button></div>
 </aside>
 <main id="audience-content" class="audience-content">
@@ -143,7 +157,7 @@ if(in_array($view,['home','analytics'],true)){
 <?php endif; ?>
 <script type="application/json" id="audience-config"><?= json_encode(['recovery'=>$editorRecovery??null,'canDelete'=>$canDelete,'audience'=>$audienceId,'url'=>$url(),'catalog'=>$catalog,'operators'=>array_combine(['text','number','date','choice','membership','set','event','engagement'],array_map('audienceRuleOperators',['text','number','date','choice','membership','set','event','engagement'])),'rules'=>$rules,'currentRules'=>audienceActiveRules($filters,$rules),'listContext'=>$view==='contacts'?['archived'=>$filters['archived'],'sort'=>$sort,'direction'=>$direction,'per_page'=>$pageSize]:[],'segment'=>$segment,'csrf'=>generateCsrfToken(),'job'=>$job?array_intersect_key($job,array_flip(['id','state','total','processed','job_type'])):null],JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_THROW_ON_ERROR) ?></script>
 <?php include __DIR__.'/../admin-unlock-dialog.php'; ?>
-<?php include __DIR__.'/mobile-navigation.php'; ?></body>
+</body>
 <?php
 /** Sidebar icons use the reference normal/active pairs; action icons stay independent. */
 function audienceSidebarIcon(string $name): void

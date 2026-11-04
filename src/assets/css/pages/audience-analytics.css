@@ -15,7 +15,12 @@
 .analytics-evidence-grid thead th:first-child{width:30%}.analytics-card{min-width:0}.analytics-card header{flex-wrap:wrap;gap:14px}.analytics-card h2{overflow-wrap:anywhere}.analytics-report-settings textarea{min-height:70px}.analytics-table-scroll table{min-width:500px}.analytics-builder-results .analytics-explanation{line-height:1.6}.analytics-builder-layout a,.analytics-report-access input{overflow-wrap:anywhere}
 @media(max-width:1100px){.analytics-builder-layout{grid-template-columns:240px minmax(0,1fr)}.analytics-report-plots{grid-template-columns:1fr}.analytics-builder-controls{padding:18px}}
 @media(max-width:800px){.analytics-builder-layout{grid-template-columns:1fr}.analytics-builder-controls{max-height:none}.analytics-inline-controls>label{flex:1 1 160px}.analytics-inline-controls>button{min-height:40px}.analytics-report-plots{grid-template-columns:1fr}.analytics-report-access{align-items:stretch}.analytics-report-access input{width:100%}.analytics-horizontal-bars>div{grid-template-columns:90px minmax(50px,1fr) 55px}}
+.analytics-link-destination a{overflow-wrap:anywhere}
 .analytics-click-map{display:block;width:100%;height:650px;border:1px solid var(--audience-border);border-radius:4px;background:white;margin:16px 0}
+.analytics-click-map-text{height:240px}
+.analytics-click-map-toggle:is(:hover,:focus-visible){background:var(--audience-action-hover-bg)!important;border-color:var(--audience-action-hover-color)!important;color:var(--audience-action-hover-color)!important}
+.analytics-message-options{scrollbar-gutter:stable;scroll-snap-type:y mandatory}
+.analytics-message-options>label.audience-check{margin:0;padding:15px 0;scroll-snap-align:start}
 .analytics-recipient-report .analytics-tabs{min-width:0;max-width:100%;overflow-x:auto;white-space:nowrap;flex-wrap:nowrap}.analytics-recipient-report .analytics-tabs a{flex:0 0 auto}
 .analytics-horizontal-bars svg{display:block;width:100%;height:18px}.analytics-horizontal-bars rect{fill:#4479bd}.analytics-horizontal-bars rect.negative{fill:#c34659}
 .analytics-ai-tools{display:grid;gap:12px;margin-bottom:24px}.analytics-ai-tools>p{margin:0}.analytics-ai-questions{display:flex;flex-wrap:wrap;gap:10px}.analytics-ai-question{gap:8px;white-space:normal;justify-content:flex-start;text-align:left}.analytics-ai-question svg{width:20px;height:20px;flex:0 0 20px;color:var(--audience-primary)}
@@ -64,6 +69,26 @@ html:has(.analytics-report-layout){scrollbar-gutter:stable}
 @media(max-width:680px){.analytics-home-heading>.analytics-home-range-summary{width:calc(100% + 8px)}}
 
 .analytics-recent-campaigns{grid-column:1/-1}
+.analytics-growth .analytics-horizontal-bars>div{grid-template-columns:minmax(10ch,1fr) minmax(0,2fr) 6ch}
+.analytics-growth .analytics-report-table:not([data-mm-card-table]) th:first-child{
+  min-width:14ch;
+  padding-inline-end:1.5em;
+  white-space:nowrap;
+}
+.analytics-growth .analytics-report-table:not([data-mm-card-table]) :is(th,td):not(:first-child){
+  text-align:right;
+  font-variant-numeric:tabular-nums;
+}
+.analytics-home-grid{container:home-panels/inline-size}
+.analytics-recent-campaigns .data-table td:first-child{min-width:0;overflow-wrap:anywhere}
+@container home-panels (max-width:64rem){
+  .analytics-home-grid>.analytics-card{grid-column:1/-1}
+}
+@media(min-width:1001px){
+  .analytics-home-grid .analytics-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+  [data-analytics-results="audience"] .analytics-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .analytics-workspace .analytics-metrics dt{min-height:3em}
+}
 
 .analytics-report-search>label.audience-check{min-height:var(--mm-search-control-height,44px);margin:0;padding:0}
 /* Let explanatory menus use the filter row's full width on phones. */
@@ -106,3 +131,78 @@ html:has(.analytics-report-layout){scrollbar-gutter:stable}
 .analytics-range-actions>button.analytics-range-pending{animation:brand-save-blink 1.2s ease-in-out infinite;outline-offset:3px}
 .analytics-range-actions>button.analytics-range-pending:focus-visible{animation:none;outline:3px solid var(--audience-primary)}
 @media(prefers-reduced-motion:reduce){.analytics-range-actions>button.analytics-range-pending{animation:none;outline:3px solid var(--audience-primary)}}
+
+.analytics-interaction-locations{display:grid;gap:16px}
+.analytics-interaction-map-heading{margin-bottom:0!important;justify-content:space-between}
+.analytics-interaction-map-heading>div{min-width:0}
+.analytics-interaction-map-heading p{margin:6px 0 0;color:var(--audience-muted);font-size:13px;line-height:1.5}
+.analytics-interaction-map-controls{display:flex;align-items:end;flex-wrap:wrap;gap:12px;max-width:100%}
+.analytics-interaction-map-controls label{display:grid;gap:6px;min-width:0;max-width:100%;margin:0;font-size:var(--analytics-note-size)}
+.analytics-interaction-map-controls select{max-width:100%;font-size:var(--analytics-text-size)}
+.analytics-interaction-map-controls>button{white-space:nowrap}
+.analytics-interaction-map-feedback,.analytics-interaction-map-note{margin:0;color:var(--audience-muted);font-size:13px;line-height:1.5}
+.analytics-interaction-map{position:relative;width:100%;height:min(62vh,600px);min-height:340px;overflow:hidden;border:1px solid var(--audience-border);border-radius:8px;background:var(--audience-hover);--surface:var(--audience-surface);--border:var(--audience-border);--text-muted:var(--audience-muted);--primary:var(--audience-primary);--radius-sm:8px;--shadow-sm:0 1px 4px var(--audience-shadow);--control-hover-bg:var(--audience-action-hover-bg);--control-hover-border:var(--audience-action-hover-color)}
+.analytics-interaction-map-empty{position:absolute;z-index:2;top:50%;left:50%;width:min(320px,calc(100% - 32px));transform:translate(-50%,-50%);margin:0;padding:14px;border:1px solid var(--audience-border);border-radius:6px;background:var(--audience-surface);color:var(--audience-text);text-align:center;box-shadow:0 4px 16px var(--audience-shadow)}
+.analytics-interaction-pin{display:grid;place-items:center;min-width:32px;height:32px;padding:0 7px;border:2px solid var(--audience-primary-text);border-radius:999px;background:var(--audience-primary);color:var(--audience-primary-text);font-size:12px;font-weight:700;line-height:1;box-shadow:0 2px 8px #0005;cursor:pointer}
+.analytics-interaction-pin:hover,.analytics-interaction-pin:focus-visible{background:var(--audience-primary-hover);outline:2px solid var(--audience-primary);outline-offset:2px}
+.analytics-interaction-popup{display:grid;gap:5px;color:var(--audience-text);font-size:13px}
+.analytics-interaction-popup strong{font-size:15px}
+.analytics-interaction-popup p{margin:0;font-weight:700}
+.analytics-interaction-popup small{color:var(--audience-muted);line-height:1.4}
+.analytics-interaction-map .maplibregl-popup-content{padding:18px 42px 18px 18px!important;border:1px solid var(--audience-control-border)!important;border-radius:8px!important;background:var(--audience-surface)!important;color:var(--audience-text)!important;box-shadow:0 8px 24px #0004!important}
+.analytics-interaction-map .maplibregl-popup-close-button{color:var(--audience-secondary)!important}
+.analytics-interaction-map .maplibregl-popup-close-button:hover,.analytics-interaction-map .maplibregl-popup-close-button:focus-visible{background:var(--audience-hover)!important;color:var(--audience-primary)!important}
+.analytics-interaction-map .maplibregl-popup-anchor-top .maplibregl-popup-tip,.analytics-interaction-map .maplibregl-popup-anchor-top-left .maplibregl-popup-tip,.analytics-interaction-map .maplibregl-popup-anchor-top-right .maplibregl-popup-tip{border-bottom-color:var(--audience-surface)!important}
+.analytics-interaction-map .maplibregl-popup-anchor-bottom .maplibregl-popup-tip,.analytics-interaction-map .maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,.analytics-interaction-map .maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip{border-top-color:var(--audience-surface)!important}
+.analytics-interaction-map .maplibregl-popup-anchor-left .maplibregl-popup-tip{border-right-color:var(--audience-surface)!important}
+.analytics-interaction-map .maplibregl-popup-anchor-right .maplibregl-popup-tip{border-left-color:var(--audience-surface)!important}
+.analytics-interaction-table{width:100%;border-collapse:collapse;font-size:13px}
+.analytics-interaction-list-title{margin:10px 0 0;font-size:16px;font-weight:700}
+.analytics-interaction-table-scroll{max-height:min(31rem,70vh);overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.analytics-interaction-table-scroll thead th{position:sticky;top:0;z-index:1;background:var(--audience-hover)}
+.analytics-interaction-table-scroll:focus-visible{outline:2px solid var(--audience-primary);outline-offset:2px}
+.analytics-interaction-table th,.analytics-interaction-table td{text-align:left;vertical-align:top;padding:12px;border-bottom:1px solid var(--audience-border)}
+.analytics-interaction-table thead th{background:var(--audience-hover)}
+.analytics-interaction-table tbody :is(th,td){background:var(--audience-surface)}
+.analytics-interaction-table tbody tr:hover :is(th,td){background:var(--audience-hover)}
+.analytics-interaction-table tbody tr.is-popup-open :is(th,td){background:var(--audience-action-hover-bg)}
+.analytics-interaction-table tbody tr[data-interaction-pin]{cursor:pointer}
+.analytics-interaction-table .analytics-interaction-location-action{color:inherit;text-decoration:none}
+.analytics-interaction-table .analytics-interaction-location-action:is(:hover,:focus-visible){color:var(--audience-primary);text-decoration:underline}
+.analytics-interaction-table tbody th{font-weight:600}
+.analytics-interaction-table tbody small{display:block;margin-top:4px;color:var(--audience-muted);font-weight:400}
+.analytics-interaction-table td:nth-child(2){white-space:nowrap}
+@media(max-width:600px){.analytics-interaction-map{height:420px;min-height:300px}.analytics-interaction-map-heading{align-items:flex-start}.analytics-interaction-table th,.analytics-interaction-table td{padding:9px}}
+
+/* Home and every Analytics view share the same hierarchy for figures, labels and supporting copy. */
+.analytics-workspace,.analytics-report-prompts,.analytics-home-heading{
+  --analytics-metric-size:calc(26px * var(--audience-font-scale,1));
+  --analytics-heading-size:calc(18px * var(--audience-font-scale,1));
+  --analytics-subheading-size:calc(17px * var(--audience-font-scale,1));
+  --analytics-text-size:calc(15px * var(--audience-font-scale,1));
+  --analytics-note-size:calc(13px * var(--audience-font-scale,1));
+  font-size:var(--analytics-text-size);
+}
+.analytics-workspace h2{font-size:var(--analytics-heading-size)}
+.analytics-workspace h3{font-size:var(--analytics-subheading-size)}
+.analytics-workspace .analytics-section-title{font-size:calc(22px * var(--audience-font-scale,1))}
+.analytics-workspace .analytics-card :is(.analytics-metrics,.analytics-audience) dd,
+.analytics-workspace .analytics-metric-choice strong{font-size:var(--analytics-metric-size)}
+.analytics-workspace .analytics-card :is(.analytics-metrics,.analytics-audience) dt,
+.analytics-workspace :is(.analytics-metric-choice>span:first-child,.analytics-trend,.analytics-horizontal-bars,.analytics-funnel-step,.analytics-resource-list span,.analytics-insight-grid article),
+.analytics-workspace :is(.data-table,.analytics-interaction-popup strong),
+.analytics-workspace .data-table th,
+.analytics-workspace .data-table [data-mm-card-row]>[data-mm-cell]{font-size:var(--analytics-text-size)}
+.analytics-workspace .data-table thead th{white-space:normal;hyphens:auto;overflow-wrap:anywhere}
+.analytics-builder-results .analytics-report-table{min-width:0}
+.analytics-builder-results .analytics-report-table:not([data-mm-card-table]) thead th{hyphens:manual;overflow-wrap:normal}
+.analytics-axis-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-size:var(--analytics-note-size)}
+.analytics-workspace :is(.analytics-prior,.analytics-explanation,.analytics-sample-note,.analytics-bot-info,.analytics-bot-info p,.analytics-show-drafts,.campaign-status),
+.analytics-workspace :is(.analytics-chart-legend,.analytics-chart-data,.analytics-chart-controls a,.analytics-plot text,.analytics-report-access),
+.analytics-workspace :is(.analytics-interaction-map-heading p,.analytics-interaction-map-note,.analytics-interaction-map-feedback,.analytics-interaction-table small,.analytics-interaction-pin,.analytics-interaction-popup,.analytics-interaction-popup small),
+.analytics-workspace .data-table [data-mm-card-row]>[data-mm-cell]::before,
+.analytics-workspace .analytics-card :is(.mm-mobile-details-toggle,.mm-mobile-explanation-toggle){font-size:var(--analytics-note-size)}
+:is(.analytics-workspace,.analytics-home-heading) .analytics-reference-filters label,
+.analytics-workspace :is(.analytics-inline-controls,.analytics-report-settings,.analytics-builder-controls) label{font-size:var(--analytics-note-size)}
+:is(.analytics-workspace,.analytics-home-heading) .analytics-reference-filters :is(.analytics-range-trigger,.analytics-message-control>button,select),
+.analytics-workspace :is(.analytics-inline-controls,.analytics-report-settings,.analytics-builder-controls) :is(select,input,textarea){font-size:var(--analytics-text-size)}
