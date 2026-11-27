@@ -23,6 +23,7 @@ $presentation_helper = file_get_contents($root . '/src/presentation_helpers.php'
 $template = file_get_contents($root . '/src/templates/presentation_form.php');
 $new_engagement = file_get_contents($root . '/src/index.php');
 $edit_engagement = file_get_contents($root . '/src/edit_engagement.php');
+$engagement_write = file_get_contents($root . '/src/app/Service/EngagementWrite.php');
 $view_engagement = file_get_contents($root . '/src/view_engagement.php');
 $presentation_script = file_get_contents($root . '/src/assets/js/presentation-form.js');
 $page_actions = readModuleSource($root . '/src/assets/js/page-actions.js');
@@ -51,7 +52,7 @@ expectPresentationAssetFeature(
     str_contains($new_engagement, 'enctype="multipart/form-data"')
         && str_contains($edit_engagement, 'enctype="multipart/form-data"')
         && str_contains($new_engagement, 'attachPresentationAssetChanges')
-        && str_contains($edit_engagement, 'attachPresentationAssetChanges'),
+        && str_contains($engagement_write, 'attachPresentationAssetChanges'),
     'new and edit engagement submissions should accept and validate presentation uploads.'
 );
 
@@ -275,5 +276,20 @@ expectPresentationAssetFeature(
         && str_contains($asset_route, 'Content-Range: bytes '),
     'asset delivery should validate stable metadata and 304 responses before reading BLOB bytes, with range support.'
 );
+
+// Upload references belong to the current submission, whether the source file was staged or uploaded normally.
+$rows = [['_form_key'=>'2', 'id'=>null], ['_form_key'=>'5', 'id'=>null]];
+$upload = ['filename'=>'session.pdf', 'size'=>30, 'path'=>'/example/staged'];
+$form = [2=>[], 5=>['upload_from'=>['speaker_notes'=>'2']]];
+$staged = [2=>['speaker_notes'=>$upload]];
+$changes = attachPresentationAssetChanges($rows, $form, [], $staged);
+expectPresentationAssetFeature($changes[1]['asset_changes']['speaker_notes'] === ['action'=>'replace', 'asset'=>$upload],
+    'the copy receives the same validated file from a single upload');
+foreach ([['ppt_slidedeck'=>'2'], ['speaker_notes'=>'99'], ['speaker_notes'=>['2']]] as $invalidSource) {
+    try {
+        attachPresentationAssetChanges($rows, [5=>['upload_from'=>$invalidSource]], [], $staged);
+        throw new RuntimeException('Unmatched duplicate file reference accepted');
+    } catch (InvalidArgumentException) {}
+}
 
 echo "Presentation asset feature tests passed.\n";

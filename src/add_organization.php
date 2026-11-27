@@ -289,7 +289,12 @@ if (isset($_SESSION['success_message'])) {
     <?php if (isset($message)) echo "<p class='success'>$message</p>"; ?>
     <?php if (isset($error) && $error && !empty($errorMessages)) echo formErrorSummary($errorMessages, $errorFieldIds); ?>
     <nav class="breadcrumb" aria-label="Breadcrumb"><a href="organizations.php">Organizations</a><span aria-hidden="true">/</span><span>New Organization</span></nav>
-    <div class="page-heading form-page-heading add-organization-heading"><div><h1>New Organization</h1><p class="page-intro">Start with a name; add contacts and address details as the relationship develops.</p></div></div>
+    <div class="page-heading form-page-heading add-organization-heading">
+        <div class="form-heading-content">
+            <h1>New Organization</h1>
+            <?php renderFormHeadingSummary('Start with a name; add contacts and address details as the relationship develops.'); ?>
+        </div>
+    </div>
     <noscript><form method="get" action="add_organization.php" class="card">
         <?php if ($creation_return !== ''): ?><input type="hidden" name="return_to" value="<?php echo htmlspecialchars($creation_return, ENT_QUOTES, 'UTF-8'); ?>"><?php endif; ?>
         <label for="existing-contact-search-fallback">Find an Existing Contact</label>
@@ -297,7 +302,6 @@ if (isset($_SESSION['success_message'])) {
         <button type="submit" class="button-secondary">Find Contacts</button>
         <p>Search before filling the organization form. The results show up to 25 contacts.</p>
     </form></noscript>
-    <p class="required-fields-note"><span aria-hidden="true">*</span> Required fields</p>
     <form method="post" enctype="multipart/form-data" action="add_organization.php" class="organization-form" data-duplicate-kind="organization">
 <?php renderCreationDuplicateWarning($duplicateWarning ?? ['matches'=>[], 'token'=>''], 'organization', $creation_return); ?>
 
@@ -334,7 +338,7 @@ if (isset($_SESSION['success_message'])) {
             <div class="form-group">
                 <label for="phone">Phone</label>
                 <div class="phone-input-group" data-phone-input-group>
-                    <?php echo phoneCountryPicker('phone_country_code', $phone_country_code_value, 'Organization phone country code'); ?>
+                    <?php echo phoneCountryPicker('phone_country_code', $phone_country_code_value, 'Organization Phone Country Code'); ?>
                     <input type="tel" id="phone" name="phone" value="<?php echo htmlspecialchars($phone_local_value, ENT_QUOTES, 'UTF-8'); ?>" placeholder="(111) 111-1111" autocomplete="tel-national" inputmode="tel" data-phone-number>
                 </div>
             </div>
@@ -342,7 +346,7 @@ if (isset($_SESSION['success_message'])) {
             <div class="form-group">
                 <label for="fax">Fax</label>
                 <div class="phone-input-group" data-phone-input-group>
-                    <?php echo phoneCountryPicker('fax_country_code', $fax_country_code_value, 'Organization fax country code'); ?>
+                    <?php echo phoneCountryPicker('fax_country_code', $fax_country_code_value, 'Organization Fax Country Code'); ?>
                     <input type="tel" id="fax" name="fax" value="<?php echo htmlspecialchars($fax_local_value, ENT_QUOTES, 'UTF-8'); ?>" placeholder="(111) 111-1111" inputmode="tel" data-phone-number>
                 </div>
             </div>
@@ -468,7 +472,7 @@ if (isset($_SESSION['success_message'])) {
                                 <div class="form-group contact-photo-field">
                                     <div class="contact-photo-upload">
                                         <div class="contact-photo-preview">
-                                            <img src="data:image/svg+xml;base64,<?php echo base64_encode(contactInitialsSvg(['contact_first_name' => $_POST['contact_first_name'] ?? '', 'contact_last_name' => $_POST['contact_last_name'] ?? ''])); ?>" width="96" height="96" alt="Contact photo preview" data-contact-photo-preview>
+                                            <img src="data:image/svg+xml;base64,<?php echo base64_encode(contactInitialsSvg(['contact_first_name' => $_POST['contact_first_name'] ?? '', 'contact_last_name' => $_POST['contact_last_name'] ?? ''])); ?>" width="96" height="96" alt="Contact Photo Preview" data-contact-photo-preview>
                                         </div>
                                         <div>
                                             <label for="contact_photo">Contact Photo</label>
@@ -509,7 +513,7 @@ if (isset($_SESSION['success_message'])) {
                                         <div class="contact-control-pair">
                                             <label for="contact_phone">Phone</label>
                                             <div class="phone-input-group" data-phone-input-group>
-                                                <?php echo phoneCountryPicker('contact_phone_country_code', $contact_phone_country_code_value, 'Contact phone country code'); ?>
+                                                <?php echo phoneCountryPicker('contact_phone_country_code', $contact_phone_country_code_value, 'Contact Phone Country Code'); ?>
                                                 <input type="tel" name="contact_phone" id="contact_phone" value="<?php echo htmlspecialchars($contact_phone_local_value, ENT_QUOTES, 'UTF-8'); ?>" placeholder="(111) 111-1111" autocomplete="tel-national" inputmode="tel" data-phone-number>
                                             </div>
                                         </div>
@@ -517,7 +521,7 @@ if (isset($_SESSION['success_message'])) {
                                     <div class="form-group contact-birthday-field">
                                         <div class="contact-control-pair">
                                             <label for="contact_birthday">Birthday</label>
-                                            <input type="text" name="contact_birthday" id="contact_birthday" value="<?php echo htmlspecialchars($_POST['contact_birthday'] ?? '', ENT_QUOTES, 'UTF-8'); ?>" placeholder="MM/DD" inputmode="numeric" autocomplete="bday" maxlength="5" pattern="[0-9]{2}/[0-9]{2}">
+                                            <input type="text" name="contact_birthday" id="contact_birthday" value="<?php echo htmlspecialchars($_POST['contact_birthday'] ?? '', ENT_QUOTES, 'UTF-8'); ?>" data-date-picker="birthday" placeholder="MM/DD" autocomplete="off" maxlength="5" pattern="[0-9]{2}/[0-9]{2}">
                                         </div>
                                         <p class="field-help">Optional; repeats annually.</p>
                                     </div>
@@ -561,7 +565,7 @@ if (isset($_SESSION['success_message'])) {
                                 <div class="form-group contact-photo-field">
                                     <div class="contact-photo-upload">
                                         <div class="contact-photo-preview">
-                                            <img src="data:image/svg+xml;base64,<?php echo base64_encode(contactInitialsSvg([])); ?>" width="96" height="96" alt="Contact photo preview" data-contact-photo-preview>
+                                            <img src="data:image/svg+xml;base64,<?php echo base64_encode(contactInitialsSvg([])); ?>" width="96" height="96" alt="Contact Photo Preview" data-contact-photo-preview>
                                         </div>
                                         <div>
                                             <label for="additional-__CONTACT_INDEX__-photo">Contact Photo</label>
@@ -602,7 +606,7 @@ if (isset($_SESSION['success_message'])) {
                                         <div class="contact-control-pair">
                                             <label for="additional-__CONTACT_INDEX__-phone">Phone</label>
                                             <div class="phone-input-group" data-phone-input-group>
-                                                <?php echo phoneCountryPicker('contacts[__CONTACT_INDEX__][phone_country_code]', applicationDefaultPhoneCountryCode(), 'Contact phone country code'); ?>
+                                                <?php echo phoneCountryPicker('contacts[__CONTACT_INDEX__][phone_country_code]', applicationDefaultPhoneCountryCode(), 'Contact Phone Country Code'); ?>
                                                 <input type="tel" id="additional-__CONTACT_INDEX__-phone" name="contacts[__CONTACT_INDEX__][phone]" placeholder="(111) 111-1111" autocomplete="tel-national" inputmode="tel" data-phone-number>
                                             </div>
                                         </div>
@@ -610,7 +614,7 @@ if (isset($_SESSION['success_message'])) {
                                     <div class="form-group contact-birthday-field">
                                         <div class="contact-control-pair">
                                             <label for="additional-__CONTACT_INDEX__-birthday">Birthday</label>
-                                            <input type="text" id="additional-__CONTACT_INDEX__-birthday" name="contacts[__CONTACT_INDEX__][birthday]" placeholder="MM/DD" inputmode="numeric" autocomplete="bday" maxlength="5" pattern="[0-9]{2}/[0-9]{2}">
+                                            <input type="text" id="additional-__CONTACT_INDEX__-birthday" name="contacts[__CONTACT_INDEX__][birthday]" data-date-picker="birthday" placeholder="MM/DD" autocomplete="off" maxlength="5" pattern="[0-9]{2}/[0-9]{2}">
                                         </div>
                                         <p class="field-help">Optional; repeats annually.</p>
                                     </div>
@@ -652,7 +656,7 @@ if (isset($_SESSION['success_message'])) {
         </details>
         <div class="form-group create-form-actions create-form-actions-end">
             <a href="<?php echo htmlspecialchars($creation_return ?: 'organizations.php', ENT_QUOTES, 'UTF-8'); ?>" class="cancel-button">Cancel</a>
-            <input type="submit" name="save_org" value="Create Organization" class="save-button">
+            <input type="submit" name="save_org" value="Create Organization" class="save-button" data-pending-reminder="organization">
         </div>
     </form>
 </div>

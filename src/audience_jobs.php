@@ -81,7 +81,7 @@ trait AudienceJobs
     {
         $emails=audienceUnsubscribeAddresses($input);
         $placeholders=implode(',',array_fill(0,count($emails),'?'));
-        return $this->queueSelection('bulk','Unsubscribe emails',[
+        return $this->queueSelection('bulk','Unsubscribe Emails',[
             "c.audience_id=? AND c.deleted_at IS NULL AND c.email_status NOT IN ('unsubscribed','cleaned') AND c.email IN ($placeholders)",
             [$this->audienceId,...$emails],
         ],['action'=>'unsubscribe']);
@@ -92,7 +92,11 @@ trait AudienceJobs
         return $this->transaction(function()use($type,$name,$where,$params){
             if($type==='bulk'){
                 $action=$params['action']??'';
-                if(!in_array($action,['archive','restore','unsubscribe','tag','untag','group','ungroup','delete'],true))throw new InvalidArgumentException('Choose a supported connections action.');
+                if(!in_array($action,['archive','restore','subscribe','unsubscribe','tag','untag','group','ungroup','delete'],true))throw new InvalidArgumentException('Choose a supported connections action.');
+                if($action==='subscribe'){
+                    $params['consent_note']=audienceText($params,'consent_note',1000);
+                    if($params['consent_note']==='')throw new InvalidArgumentException('Record when and how these connections gave permission before subscribing.');
+                }
                 if(in_array($action,['tag','untag'],true)&&!$this->one('SELECT id FROM marketing_tags WHERE id=? AND audience_id=?'.($action==='tag'&&$this->definitionArchiveAvailable()?' AND archived_at IS NULL':''),[(int)($params['tag_id']??0),$this->audienceId]))throw new InvalidArgumentException('Choose an available tag.');
                 if(in_array($action,['group','ungroup'],true)&&!$this->one('SELECT o.id FROM marketing_group_options o JOIN marketing_group_categories g ON g.id=o.category_id WHERE o.id=? AND g.audience_id=?'.($action==='group'&&$this->definitionArchiveAvailable()?' AND g.archived_at IS NULL':''),[(int)($params['option_id']??0),$this->audienceId]))throw new InvalidArgumentException('Choose an available group.');
             }
@@ -166,8 +170,16 @@ trait AudienceJobs
     }
     public function exportPerson(array $person,array $params):array
     {
-        $result=['Email Address'=>$person['email'],'First Name'=>$person['first_name'],'Last Name'=>$person['last_name'],'Status'=>$person['email_status'],'Tags'=>audienceListCell(array_intersect_key($params['tag_names'],array_flip($person['tag_ids']))),'Groups'=>audienceListCell(array_intersect_key($params['group_names'],array_flip($person['group_ids']))),'Language'=>$person['language'],'Time zone'=>$person['timezone'],'Source'=>$person['source'],'Archived'=>$person['is_archived']?'Yes':'No','Date Added'=>$person['created_at'],'Last Changed'=>$person['updated_at']];
+        $result=['Email Address'=>$person['email'],'First Name'=>$person['first_name'],'Last Name'=>$person['last_name'],'Status'=>$person['email_status'],'Tags'=>audienceListCell(array_intersect_key($params['tag_names'],array_flip($person['tag_ids']))),'Groups'=>audienceListCell(array_intersect_key($params['group_names'],array_flip($person['group_ids']))),'Language'=>$person['language'],'Time Zone'=>$person['timezone'],'Source'=>$person['source'],'Archived'=>$person['is_archived']?'Yes':'No','Date Added'=>$person['created_at'],'Last Changed'=>$person['updated_at']];
         foreach($params['fields']as$field){$v=$person['custom'][$field['id']]??'';$result[$field['label'].' ('.$field['merge_tag'].')']=is_array($v)?audienceListCell($v):$v;}return $result;
+    }
+    public function resumeJob(int $id):void
+    {
+        $this->transaction(function()use($id){
+            $job=$this->job($id,true);
+            if(!in_array($job['state'],['failed','processing'],true))throw new InvalidArgumentException('This job does not need to be resumed.');
+            $this->write("UPDATE marketing_jobs SET state='queued',error_message='',actor_user_id=?,actor_label=? WHERE id=?",[$this->actorId,$this->actorLabel,$id]);
+        });
     }
     public function cancelJob(int $id):void
     {

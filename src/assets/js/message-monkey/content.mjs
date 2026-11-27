@@ -6,6 +6,7 @@ import {setFileDropStatus, selectedUploadFile} from '../audience-file-drop.mjs';
 export function initializeContentWorkspace(show) {
     const contentStatus = (form, message) => { const status = $('[data-content-status]', form); if (status) status.textContent = message; };
     const brandDirtyStates = new WeakMap();
+    const fileDirtyStates = new WeakMap();
     $$('[data-brand-form]').forEach(form => {
         const controls = Array.from(form.elements).filter(input => input.name && !['csrf_token','action','version'].includes(input.name) && !['file','submit','button'].includes(input.type));
         const value = input => ['checkbox','radio'].includes(input.type) ? input.checked : input.value;
@@ -30,15 +31,17 @@ export function initializeContentWorkspace(show) {
         preview.addEventListener('load',update);update();
         const stage=preview.closest('.content-brand-logo-stage');if(stage&&typeof ResizeObserver!=='undefined')new ResizeObserver(()=>fitBrandLogoPreview(preview)).observe(stage);
     });
-    const setContentImage = (form, key, value) => {
-        form.elements[key].value = value;
+    const setContentImage = (form, key, value, stored = false) => {
+        // A private preview URL is for display only. Submit image bytes only for a replacement.
+        form.elements[key].value = stored ? '' : value;
         const preview = $(`[data-content-preview="${key}"]`, form);
-        if (preview) { delete preview.dataset.artworkFitted; preview.src = value; preview.hidden = !value; const stage=preview.closest('.content-brand-logo-stage');if(stage)stage.hidden=!value; }
+        if (preview) { delete preview.dataset.artworkFitted; if(value)preview.src = value;else preview.removeAttribute('src'); preview.hidden = !value; const stage=preview.closest('.content-brand-logo-stage');if(stage)stage.hidden=!value; }
         if(!value)brandLogoDimensions(form,key);
         brandDirtyStates.get(form)?.();
+        fileDirtyStates.get(form)?.update();
         if (key !== 'image' || !value) return;
         const image = new Image(); image.onload = () => {
-            if (form.elements[key].value !== value) return;
+            if (preview?.getAttribute('src') !== value) return;
             const dimensions = $('[data-content-dimensions]', form);
             if (dimensions) dimensions.textContent = `${image.naturalWidth} × ${image.naturalHeight} pixels`;
             for (const [field, number] of Object.entries({x:0,y:0,width:image.naturalWidth,height:image.naturalHeight,output_width:image.naturalWidth,output_height:image.naturalHeight})) {
@@ -62,6 +65,7 @@ export function initializeContentWorkspace(show) {
     const finishContentUpload = (form,input,token) => {
         const state=contentUploads.get(form); if(state.pending.get(input)!==token)return;
         state.pending.delete(input); if(!state.pending.size){for(const [button,disabled]of state.buttons)button.disabled=disabled;state.buttons=[];form.removeAttribute('aria-busy');}
+        fileDirtyStates.get(form)?.update();
     };
     $$('[data-content-upload],[data-brand-font]').forEach(input => input.addEventListener('change', async () => {
         const form = input.form; if (!form) return;
@@ -139,6 +143,23 @@ export function initializeContentWorkspace(show) {
     }
     const contentEditor = $('[data-content-editor]');
     if (contentEditor) {
+        const controls = Array.from(contentEditor.elements).filter(input => input.name && !['csrf_token','action','id','version'].includes(input.name) && !['file','submit','button'].includes(input.type));
+        const uploads = $$('input[type=file]', contentEditor);
+        const buttons = $$('[data-content-save]').filter(button => button.form === contentEditor);
+        const status = $('[data-content-unsaved-status]', contentEditor);
+        let saved = new Map(controls.map(input => [input, input.value]));
+        let recovered = contentEditor.dataset.contentRecovery === '1', previous = false;
+        const update = () => {
+            const dirty = recovered || controls.some(input => input.value !== saved.get(input)) || uploads.some(input => input.files.length > 0);
+            buttons.forEach(button => button.classList.toggle('content-save-unsaved', dirty));
+            if (status && dirty !== previous) status.textContent = dirty ? 'Unsaved file changes.' : 'No unsaved file changes.';
+            previous = dirty;
+        };
+        fileDirtyStates.set(contentEditor, {update, reset: () => {
+            saved = new Map(controls.map(input => [input, input.value])); recovered = false; update();
+        }});
+        contentEditor.addEventListener('input', update); contentEditor.addEventListener('change', update);
+        contentEditor.addEventListener('reset', () => queueMicrotask(update)); update();
         if (contentEditor.elements.image.value) setContentImage(contentEditor, 'image', contentEditor.elements.image.value);
         $('[data-content-new]')?.addEventListener('click', () => {
             contentEditor.reset(); for (const key of ['id','version']) contentEditor.elements[key].value = '0'; contentEditor.elements.file_kind.value = 'image';
@@ -149,7 +170,8 @@ export function initializeContentWorkspace(show) {
             if (pdfDownload) pdfDownload.hidden = true;
             const usage = $('[data-content-usage]', contentEditor);
             if (usage) usage.hidden = true;
-            $('#content-edit-title').textContent = 'Upload file'; contentStatus(contentEditor, ''); show('content-edit');
+            fileDirtyStates.get(contentEditor).reset();
+            $('#content-edit-title').textContent = 'Upload File'; contentStatus(contentEditor, ''); show('content-edit');
         });
         const editImage = rotate => {
             const image = new Image(); image.onerror = () => contentStatus(contentEditor, 'Upload an image first.');
@@ -163,11 +185,11 @@ export function initializeContentWorkspace(show) {
                 else ctx.drawImage(image,x,y,width,height,0,0,ow,oh);
                 const result = canvas.toDataURL('image/png'); if (result.length > 1333358) { contentStatus(contentEditor, 'The edited image is too large. Choose smaller output dimensions.'); return; }
                 setContentImage(contentEditor,'image',result); contentStatus(contentEditor,'Image edits applied. Save to keep this version.');
-            }; image.src = contentEditor.elements.image.value;
+            }; image.src = $('[data-content-preview="image"]',contentEditor).getAttribute('src') || '';
         };
         $('[data-content-crop-apply]',contentEditor)?.addEventListener('click', () => editImage(false));
         $('[data-content-rotate]',contentEditor)?.addEventListener('click', () => editImage(true));
-        contentEditor.addEventListener('submit',event => { if (!contentEditor.elements.image.value && !contentEditor.elements.image_file.files.length && !(contentEditor.elements.file_kind.value === 'file' && Number(contentEditor.elements.id.value) > 0)) { event.preventDefault(); contentStatus(contentEditor,'Upload an image or PDF before saving.'); } });
+        contentEditor.addEventListener('submit',event => { if (!contentEditor.elements.image.value && !contentEditor.elements.image_file.files.length && Number(contentEditor.elements.id.value) === 0) { event.preventDefault(); contentStatus(contentEditor,'Upload an image or PDF before saving.'); } });
     }
     const contentSection = $('#content-section');
     $$('[data-content-card] .content-thumbnail').forEach(link => link.addEventListener('click', event => {
@@ -196,7 +218,7 @@ export function initializeContentWorkspace(show) {
         const upload = $('[data-content-upload="image"]', contentEditor);
         if (upload) { upload.value = ''; setFileDropStatus(upload); }
         $('[data-content-dimensions]', contentEditor).textContent = '';
-        setContentImage(contentEditor, 'image', type === 'image' ? $('img', link)?.getAttribute('src') || '' : '');
+        setContentImage(contentEditor, 'image', type === 'image' ? $('img', link)?.getAttribute('src') || '' : '', true);
         let pdfDownload = $('a[href*="download=file"]', contentEditor)?.parentElement;
         if (type === 'file') {
             if (!pdfDownload) {
@@ -218,8 +240,9 @@ export function initializeContentWorkspace(show) {
             usage.textContent = 'Existing campaign or template snapshots keep their inserted copies when this file is replaced or deleted.';
             usage.hidden = false;
         }
-        $('#content-edit-title').textContent = 'Edit file';
+        $('#content-edit-title').textContent = 'Edit File';
         contentStatus(contentEditor, '');
+        fileDirtyStates.get(contentEditor).reset();
         show('content-edit');
     }));
     const contentFilters = $('.content-filters');
@@ -259,7 +282,7 @@ export function initializeContentWorkspace(show) {
     const contentSelection = $('[data-content-selection]');
     if (contentSelection) {
         const all = $('[data-content-all]',contentSelection), items = $$('[data-content-select]',contentSelection);
-        const update = () => { const count=items.filter(input=>input.checked).length; if (all) { all.checked=count>0&&count===items.length; all.indeterminate=count>0&&count<items.length; } const label=$('[data-content-count]',contentSelection);if(label)label.textContent=`${count} selected`; $$('button[name=operation]',contentSelection).forEach(button=>button.disabled=!count); };
+        const update = () => { const count=items.filter(input=>input.checked).length; if (all) { all.checked=count>0&&count===items.length; all.indeterminate=count>0&&count<items.length; } const label=$('[data-content-count]',contentSelection);if(label)label.textContent=`${count} Selected`; $$('button[name=operation]',contentSelection).forEach(button=>button.disabled=!count); };
         all?.addEventListener('change',()=>{items.forEach(input=>input.checked=all.checked);update();});items.forEach(input=>input.addEventListener('change',update));update();
         let trashApproved = false, checkingTrash = false;
         contentSelection.addEventListener('submit', async event => {

@@ -24,6 +24,9 @@ $forwardedPrefix = $_SERVER['HTTP_X_FORWARDED_PREFIX'] ?? '';
 $assetPrefix = is_string($forwardedPrefix) && preg_match('/\A\/a\/[a-z][a-z0-9-]{2,63}\z/', $forwardedPrefix) === 1
     ? $forwardedPrefix : '';
 $timerVersion = substr(hash_file('sha256', __DIR__ . '/assets/js/maintenance-timer.js'), 0, 12);
+// The standalone ingress can render this page while the application is offline.
+$loadingAssets = is_file(__DIR__.'/assets/js/page-loading.min.js') ? __DIR__.'/assets' : '/opt/dnr/account-assets';
+$maintenanceNonce ??= function_exists('contentSecurityPolicyNonce') ? contentSecurityPolicyNonce() : null;
 ?>
 <!doctype html>
 <html lang="en">
@@ -32,7 +35,9 @@ $timerVersion = substr(hash_file('sha256', __DIR__ . '/assets/js/maintenance-tim
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#101a24">
     <title>Under maintenance</title>
+    <script<?= isset($maintenanceNonce)?' nonce="'.htmlspecialchars($maintenanceNonce,ENT_QUOTES,'UTF-8').'"':'' ?>><?php readfile($loadingAssets.'/js/page-loading.min.js'); ?></script>
     <style>
+        <?php readfile($loadingAssets.'/css/page-loading.min.css'); ?>
         :root { color-scheme: dark; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
         body { min-height: 100vh; margin: 0; display: grid; place-items: center; background: #101a24; color: #f2f6f9; }
         main { box-sizing: border-box; width: min(100% - 2rem, 38rem); padding: clamp(1.5rem, 5vw, 3rem); background: #1d2b39; border-radius: 1rem; }
@@ -52,13 +57,13 @@ $timerVersion = substr(hash_file('sha256', __DIR__ . '/assets/js/maintenance-tim
       data-status-url="<?= htmlspecialchars($assetPrefix . '/deployment_status.php', ENT_QUOTES, 'UTF-8') ?>"
       data-ready-url="<?= htmlspecialchars($assetPrefix . '/ready.php', ENT_QUOTES, 'UTF-8') ?>"
       data-wait-for-deployment="<?= $deploying || $failed ? 'true' : 'false' ?>">
-    <div class="maintenance-banner" role="img" aria-label="Clock and workspace illustration"><?= $illustration ?></div>
-    <h1 id="heading"><?= $failed ? 'Maintenance is taking longer than expected' : 'Temporarily unavailable' ?></h1>
+    <div class="maintenance-banner" role="img" aria-label="Clock and Workspace Illustration"><?= $illustration ?></div>
+    <h1 id="heading"><?= $failed ? 'Maintenance Is Taking Longer Than Expected' : 'Temporarily Unavailable' ?></h1>
     <?php if ($deploying): ?>
         <p>Updates are underway. This page reopens automatically.</p>
         <?php if ($remaining !== null): ?>
-            <div class="timer<?= $remaining === 0 ? ' timer-expired' : '' ?>" role="timer" aria-label="<?= $remaining === 0 ? 'Estimated return time has passed' : 'Estimated time until service returns' ?>" data-maintenance-timer data-remaining-seconds="<?= $remaining ?>"><?= sprintf('%d:%02d:%02d', intdiv($remaining, 3600), intdiv($remaining % 3600, 60), $remaining % 60) ?></div>
-            <p class="detail" data-maintenance-estimate><?= $remaining === 0 ? 'The estimate has passed. Please check back soon.' : 'Estimated return: ' . htmlspecialchars($timeLabel, ENT_QUOTES, 'UTF-8') ?></p>
+            <div class="timer<?= $remaining === 0 ? ' timer-expired' : '' ?>" role="timer" aria-label="<?= $remaining === 0 ? 'Estimated Return Time Has Passed' : 'Estimated Time Until Service Returns' ?>" data-maintenance-timer data-remaining-seconds="<?= $remaining ?>"><?= sprintf('%d:%02d:%02d', intdiv($remaining, 3600), intdiv($remaining % 3600, 60), $remaining % 60) ?></div>
+            <p class="detail" data-maintenance-estimate><?= $remaining === 0 ? 'The estimate has passed. Please check back soon.' : 'Estimated Return: ' . htmlspecialchars($timeLabel, ENT_QUOTES, 'UTF-8') ?></p>
         <?php else: ?>
             <p class="detail">The estimate has passed. Please check back soon.</p>
         <?php endif; ?>

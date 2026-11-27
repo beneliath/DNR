@@ -43,6 +43,15 @@ function assetUrl($path) {
     return $path . (str_contains($path, '?') ? '&' : '?') . $identity . $fragment;
 }
 
+/** Attributes for calendar-valued MessageMonkey custom fields, including script-free embeds. */
+function audienceDatePickerAttributes(string $fieldType): string {
+    return match ($fieldType) {
+        'date' => ' data-date-picker="date" placeholder="YYYY-MM-DD" pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}"',
+        'birthday' => ' data-date-picker="birthday" placeholder="MM-DD" pattern="[0-9]{2}-[0-9]{2}"',
+        default => '',
+    };
+}
+
 function renderPageHead($title, array $options = []) {
     $full_title = trim((string) $title);
     if ($full_title === '') {
@@ -56,20 +65,38 @@ function renderPageHead($title, array $options = []) {
     }
     // Normalize native dropdowns after both MOED and MessageMonkey page styles.
     $styles[] = 'assets/css/pages/native-selects.min.css';
-    if (in_array('assets/css/pages/audience.min.css', $styles, true)) {
+    // Reserve common record-action columns after each page's own layout rules.
+    $styles[] = 'assets/css/record-actions.min.css';
+    $styles[] = 'assets/css/form-reminders.min.css';
+    $audienceWorkspace = in_array('assets/css/pages/audience.min.css', $styles, true);
+    if ($audienceWorkspace) {
         $styles[] = 'assets/css/pages/audience-ui-standards.min.css';
         $styles[] = 'assets/css/pages/audience-mobile.min.css';
     }
+    $styles[] = 'assets/css/date-picker.min.css';
+    $styles[] = 'assets/css/pages/visibility-context.min.css';
     echo '<head>' . PHP_EOL;
     echo '    <meta charset="UTF-8">' . PHP_EOL;
     echo '    <meta name="viewport" content="width=device-width, initial-scale=1">' . PHP_EOL;
     echo '    <meta name="user-timezone" content="'.htmlspecialchars(userDisplayTimezoneName(),ENT_QUOTES,'UTF-8').'">' . PHP_EOL;
     echo '    <title>' . htmlspecialchars($full_title, ENT_QUOTES, 'UTF-8') . '</title>' . PHP_EOL;
+    if ($audienceWorkspace) {
+        // Start the main sheet before head scripts compete for connections; its cascade order stays unchanged.
+        echo '<link rel="preload" as="style" fetchpriority="high" href="'
+            . htmlspecialchars(assetUrl('assets/css/pages/audience.min.css'), ENT_QUOTES, 'UTF-8') . '">' . PHP_EOL;
+    }
     echo '    <link rel="icon" type="image/svg+xml" href="'
         . htmlspecialchars(assetUrl('assets/favicon.svg'), ENT_QUOTES, 'UTF-8') . '">' . PHP_EOL;
-    renderScript('assets/js/account-context.min.js', false);
-    renderScript('assets/js/theme-init.min.js', false);
-    renderScript('assets/js/user-time.min.js', false);
+    array_unshift($styles,'assets/css/page-loading.min.css');
+    if ($audienceWorkspace) {
+        renderScript('assets/js/audience-head.min.js', false);
+    } else {
+        echo '    <script async src="'.htmlspecialchars(assetUrl('assets/js/page-loading.min.js'),ENT_QUOTES,'UTF-8').'"></script>'.PHP_EOL;
+        renderScript('assets/js/account-context.min.js', false);
+        renderScript('assets/js/theme-init.min.js', false);
+        renderScript('assets/js/user-time.min.js', false);
+        renderScript('assets/js/form-drafts.min.js', false);
+    }
     foreach ($styles as $style) {
         echo '    <link rel="stylesheet" href="'
             . htmlspecialchars(assetUrl((string) $style), ENT_QUOTES, 'UTF-8') . '">' . PHP_EOL;
@@ -78,6 +105,7 @@ function renderPageHead($title, array $options = []) {
     if (in_array('assets/css/pages/audience-designer.min.css', $styles, true)) {
         $layoutScripts[] = 'assets/js/audience-designer.min.js';
     }
+    renderScript('assets/js/date-picker.min.js');
     foreach ($scripts as $script) {
         $path = is_array($script) ? ($script['path'] ?? '') : $script;
         if ($path === '' || $path === 'assets/js/theme-init.min.js') {
@@ -89,6 +117,16 @@ function renderPageHead($title, array $options = []) {
     }
     renderScript('assets/js/form-ux.min.js');
     renderScript('assets/js/button-feedback.min.js');
+    $reminder = $_POST['_form_reminder'] ?? null;
+    $reminder = is_string($reminder) && strlen($reminder) <= 1024 ? json_decode($reminder, true) : null;
+    if (is_array($reminder) && is_string($reminder['key'] ?? null)
+        && strlen($reminder['key']) <= 300 && is_string($reminder['baseline'] ?? null)
+        && preg_match('/\A(?:[0-9a-f]{64})?\z/', $reminder['baseline']) === 1) {
+        echo '<script type="application/json" id="form-reminder-recovery">'
+            . json_encode(['key' => $reminder['key'], 'baseline' => $reminder['baseline'], 'pending' => !empty($reminder['pending'])],
+                JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . '</script>' . PHP_EOL;
+    }
+    renderScript('assets/js/form-reminders.min.js');
     echo '</head>' . PHP_EOL;
 }
 
@@ -122,6 +160,33 @@ function renderScript($path, $defer = true, $module = false, $blockRender = fals
         . ($defer ? ' defer' : '') . '></script>' . PHP_EOL;
 }
 
+function renderFormHeadingSummary(string $description, bool $showRequiredFields = true): void {
+    echo '<div class="form-heading-summary"><p class="page-intro">'
+        . htmlspecialchars($description, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</p>';
+    if ($showRequiredFields) {
+        renderRequiredFieldsNote();
+    }
+    echo '</div>' . PHP_EOL;
+}
+
+function renderRequiredFieldsNote(): void {
+    echo '<p class="required-fields-note"><span aria-hidden="true">*</span>Required Field</p>' . PHP_EOL;
+}
+
+function renderFormDraftPanel(bool $collapsible = true): void {
+    $cleared = array_values(array_filter($_SESSION['clear_form_drafts'] ?? [], 'is_string'));
+    $panel_tag = $collapsible ? 'details' : 'section';
+    echo '<' . $panel_tag . ' class="form-draft-panel" data-form-draft-panel data-cleared-drafts="'
+        . htmlspecialchars(json_encode($cleared, JSON_THROW_ON_ERROR), ENT_QUOTES, 'UTF-8') . '">'
+        . ($collapsible ? '<summary><span role="status">No saved draft</span></summary>' : '<p role="status">No saved draft</p>')
+        . '<button type="button" class="button-secondary" disabled>Save Draft</button>'
+        . '<p>Drafts are saved for 30 days in this browser. Files must be selected again. Saving a draft does not save the record or send email.</p>'
+        . '</' . $panel_tag . '>' . PHP_EOL;
+    echo '<script nonce="' . htmlspecialchars(contentSecurityPolicyNonce(), ENT_QUOTES, 'UTF-8') . '">'
+        . 'window.DnrFormDrafts?.initialize(document.currentScript.previousElementSibling.closest("form"));'
+        . '</script>' . PHP_EOL;
+}
+
 function actionIconSvg($action)
 {
     static $icons = [
@@ -143,9 +208,12 @@ function actionIconSvg($action)
         'archive' => '<svg class="action-icon action-icon-archive" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v12h14V8M9 12h6"/></svg>',
         'restore' => '<svg class="action-icon action-icon-restore" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>',
         'pause' => '<svg class="action-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg>',
+        'cancel' => '<svg class="action-icon action-icon-cancel" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M10 2h8l-5 8h6L6 22l4-10H5Z"/></svg>',
         'results' => '<svg class="action-icon action-icon-results" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M3 21V12h4v9Zm7 0V7h4v14Zm7 0V2h4v19Z"/></svg>',
         'delete' => '<svg class="action-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 10v6M14 10v6"/></svg>',
     ];
 
-    return $icons[$action] ?? '';
+    return isset($icons[$action])
+        ? str_replace('<svg ', '<svg data-action-icon="' . $action . '" ', $icons[$action])
+        : '';
 }

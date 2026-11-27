@@ -13,7 +13,16 @@ RUN --mount=type=cache,target=/tmp/composer-cache \
     --ignore-platform-req=ext-zip \
     --classmap-authoritative
 
-FROM php:8.5.12-apache@sha256:e25ab14ef2cfec3bab9dd66c6cf871691146f428fbd72241b1a2c38fcacf92f5
+FROM dependencies AS audience-geoip
+
+# DB-IP removes older monthly downloads. The archive serves the same pinned bytes.
+RUN edition=dbip-city-lite-2026-11.mmdb.gz \
+    && (curl -fsSL --retry 2 --max-time 180 "https://download.db-ip.com/free/$edition" -o /tmp/city.mmdb.gz \
+        || curl -fsSL --retry 2 --max-time 180 "https://dbip.mirror.framasoft.org/files/$edition" -o /tmp/city.mmdb.gz) \
+    && echo 'b69c625515f636ac92112b71df26bb92a5748f648c79bad124ecd9ba1c97bf4a  /tmp/city.mmdb.gz' | sha256sum -c - \
+    && gzip -dc /tmp/city.mmdb.gz > /tmp/dbip-city-lite.mmdb
+
+FROM php:8.6.0-apache@sha256:0b06b358a7d59cca80e0528aad0e49b43208c3a74754ffcd8a12d7727058511e
 
 # PHP 8.5 includes OPcache in the binary; do not build it as a shared extension.
 # Install the extensions used by the database and PDF export dependencies,
@@ -57,8 +66,10 @@ RUN a2enconf zz-dnr-security zz-dnr-capacity zz-dnr-short-links \
 # bind mount cannot hide or expose them.
 COPY --from=dependencies /app/vendor/ /opt/dnr/vendor/
 COPY VERSION /opt/dnr/VERSION
-RUN install -d -m 0755 /opt/dnr/bin /opt/dnr/backup-public \
+RUN install -d -m 0755 /opt/dnr/bin /opt/dnr/backup-public /opt/dnr/geoip \
     && install -d -o www-data -g www-data -m 0700 /var/lib/dnr/files
+COPY --from=audience-geoip --chmod=0444 /tmp/dbip-city-lite.mmdb /opt/dnr/geoip/dbip-city-lite.mmdb
+COPY docker/dbip-city-NOTICE /opt/dnr/geoip/NOTICE
 COPY --chmod=0644 scripts/compile_device_detector_yaml.php /opt/dnr/bin/compile_device_detector_yaml.php
 RUN php /opt/dnr/bin/compile_device_detector_yaml.php
 COPY --chmod=0644 scripts/create_admin.php /opt/dnr/bin/create_admin.php
@@ -73,6 +84,8 @@ COPY --chmod=0644 scripts/rotate_application_key.php /opt/dnr/bin/rotate_applica
 COPY --chmod=0644 scripts/process_receipt_previews.php /opt/dnr/bin/process_receipt_previews.php
 COPY --chmod=0644 scripts/process_document_scans.php /opt/dnr/bin/process_document_scans.php
 COPY --chmod=0644 scripts/process_data_maintenance.php /opt/dnr/bin/process_data_maintenance.php
+COPY --chmod=0644 scripts/process_audience_jobs.php /opt/dnr/bin/process_audience_jobs.php
+COPY --chmod=0644 scripts/report_queue_health.php /opt/dnr/bin/report_queue_health.php
 COPY --chmod=0644 scripts/maintain_file_storage.php /opt/dnr/bin/maintain_file_storage.php
 COPY --chmod=0644 scripts/check_schema.php /opt/dnr/bin/check_schema.php
 COPY --chmod=0644 scripts/check_config.php /opt/dnr/bin/check_config.php

@@ -17,9 +17,6 @@ foreach ($presentation_form_rows as $presentation_form_row) {
          data-default-speaker="<?php echo (int) $default_speaker_id; ?>">
     <div class="chron-log-heading">
         <h2>Presentation(s)</h2>
-        <?php if (!empty($archived_presentation_count) && !empty($engagement_id)): ?>
-            <a href="restore_presentations.php?engagement_id=<?php echo (int) $engagement_id; ?>" class="restore-button">Restore Archived Presentations (<?php echo (int) $archived_presentation_count; ?>)</a>
-        <?php endif; ?>
     </div>
     <?php if (!empty($presentation_action_message)): ?>
         <div class="success"><?php echo htmlspecialchars($presentation_action_message); ?></div>
@@ -27,9 +24,17 @@ foreach ($presentation_form_rows as $presentation_form_row) {
     <?php if (!empty($presentation_action_error)): ?>
         <div class="error"><?php echo htmlspecialchars($presentation_action_error); ?></div>
     <?php endif; ?>
-    <p class="field-help">Presentation details are optional and can be filled in after the event is created. Actual attendance can be recorded after the event. Add at least one presentation before setting the engagement status to confirmed.</p>
-    <p class="field-help"><a href="speakers.php" target="_blank" rel="noopener">View or Manage Speakers (Opens in a New Tab)</a></p>
-    <div class="presentations-outer-box<?php echo $has_saved_presentations ? ' has-saved-presentations' : ''; ?>">
+    <label class="checkbox-label" for="presentation_not_required">
+        <input type="checkbox" id="presentation_not_required" name="presentation_not_required" value="1" aria-controls="presentation-details"<?php echo !empty($presentation_not_required) ? ' checked' : ''; ?>>
+        No Presentation Required
+    </label>
+    <p class="field-help">Select this to confirm the event without adding a presentation.</p>
+    <fieldset id="presentation-details" aria-label="Presentation Details" class="presentations-outer-box<?php echo $has_saved_presentations ? ' has-saved-presentations' : ''; ?>"<?php echo !empty($presentation_not_required) ? ' hidden disabled' : ''; ?>>
+        <p class="field-help">Presentation details can be filled in later, and actual attendance can be recorded after the event.</p>
+        <p class="field-help"><a href="speakers.php" target="_blank" rel="noopener">View or Manage Speakers (Opens in a New Tab)</a></p>
+        <?php if (!empty($archived_presentation_count) && !empty($engagement_id)): ?>
+            <a href="restore_presentations.php?engagement_id=<?php echo (int) $engagement_id; ?>" class="restore-button">Restore Archived Presentations (<?php echo (int) $archived_presentation_count; ?>)</a>
+        <?php endif; ?>
         <div class="presentations-inner-container">
             <?php foreach ($presentation_form_rows as $presentation_index => $presentation): ?>
                 <?php
@@ -44,34 +49,22 @@ foreach ($presentation_form_rows as $presentation_form_row) {
                     && (count($presentation_form_rows) > 1 || $presentation_topic !== '');
                 ?>
                 <div class="presentation-entry<?php echo $is_saved_presentation ? ' is-saved-presentation' : ''; ?>" id="presentation-<?php echo $presentation_dom_id; ?>">
-                    <h3 class="presentation-entry-heading">Presentation <?php echo $presentation_dom_id; ?></h3>
+                    <div class="presentation-entry-banner">
+                        <h3 class="presentation-entry-heading">Presentation <?php echo $presentation_dom_id; ?></h3>
+                        <button type="button" class="button-secondary" data-duplicate-presentation aria-label="Duplicate Presentation <?php echo $presentation_dom_id; ?>">Duplicate Presentation</button>
+                    </div>
                     <?php if (!empty($presentation['id'])): ?>
                         <input type="hidden" name="presentations[<?php echo $presentation_dom_id; ?>][id]" value="<?php echo (int) $presentation['id']; ?>">
+                    <?php elseif (!empty($presentation['duplicate_from_id'])): ?>
+                        <input type="hidden" name="presentations[<?php echo $presentation_dom_id; ?>][duplicate_from_id]" value="<?php echo (int) $presentation['duplicate_from_id']; ?>">
                     <?php endif; ?>
                     <div class="presentation-fields">
-                        <div class="form-field topic">
-                            <label for="presentation_topic_<?php echo $presentation_dom_id; ?>">Topic/Title</label>
-                            <input type="text" name="presentations[<?php echo $presentation_dom_id; ?>][topic_title]" id="presentation_topic_<?php echo $presentation_dom_id; ?>" maxlength="255" value="<?php echo htmlspecialchars($presentation_topic, ENT_QUOTES, 'UTF-8'); ?>">
-                        </div>
-                        <div class="datetime-row">
+                        <div class="presentation-primary-fields">
                             <div class="form-field">
-                                <label for="presentation_date_<?php echo $presentation_dom_id; ?>">Date</label>
-                                <input type="date" name="presentations[<?php echo $presentation_dom_id; ?>][presentation_date]" id="presentation_date_<?php echo $presentation_dom_id; ?>" value="<?php echo htmlspecialchars((string) ($presentation['presentation_date'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
+                                <label for="presentation_topic_<?php echo $presentation_dom_id; ?>">Topic/Title</label>
+                                <input type="text" name="presentations[<?php echo $presentation_dom_id; ?>][topic_title]" id="presentation_topic_<?php echo $presentation_dom_id; ?>" maxlength="255" value="<?php echo htmlspecialchars($presentation_topic, ENT_QUOTES, 'UTF-8'); ?>">
                             </div>
                             <div class="form-field">
-                                <label for="presentation_time_<?php echo $presentation_dom_id; ?>">Time</label>
-                                <div class="time-input-container">
-                                    <input type="text" id="presentation_time_<?php echo $presentation_dom_id; ?>" inputmode="numeric" pattern="[0-9]{1,2}:[0-9]{2}" placeholder="HH:MM or 1530" value="<?php echo htmlspecialchars($presentation_time_value, ENT_QUOTES, 'UTF-8'); ?>">
-                                    <div class="ampm-radio">
-                                        <label><input type="radio" name="presentation_ampm_<?php echo $presentation_dom_id; ?>" value="AM" <?php echo $presentation_ampm === 'AM' ? 'checked' : ''; ?>> AM</label>
-                                        <label><input type="radio" name="presentation_ampm_<?php echo $presentation_dom_id; ?>" value="PM" <?php echo $presentation_ampm === 'PM' ? 'checked' : ''; ?>> PM</label>
-                                    </div>
-                                </div>
-                                <input type="hidden" name="presentations[<?php echo $presentation_dom_id; ?>][presentation_time]" id="presentation_time_hidden_<?php echo $presentation_dom_id; ?>" value="<?php echo htmlspecialchars((string) ($presentation['presentation_time'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
-                            </div>
-                        </div>
-                        <div class="speaker-row">
-                            <div class="form-field speaker">
                                 <label for="speaker_id_<?php echo $presentation_dom_id; ?>">Speaker</label>
                                 <select name="presentations[<?php echo $presentation_dom_id; ?>][speaker_id]" id="speaker_id_<?php echo $presentation_dom_id; ?>">
                                     <?php foreach ($speaker_options as $speaker_option): ?>
@@ -79,17 +72,32 @@ foreach ($presentation_form_rows as $presentation_form_row) {
                                     <?php endforeach; ?>
                                 </select>
                             </div>
-                            <div class="form-field attendance">
+                        </div>
+                        <div class="presentation-session-fields">
+                            <div class="form-field presentation-date-field">
+                                <label for="presentation_date_<?php echo $presentation_dom_id; ?>">Date</label>
+                                <input type="text" data-date-picker="date" placeholder="YYYY-MM-DD" name="presentations[<?php echo $presentation_dom_id; ?>][presentation_date]" id="presentation_date_<?php echo $presentation_dom_id; ?>" value="<?php echo htmlspecialchars((string) ($presentation['presentation_date'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
+                            </div>
+                            <div class="form-field presentation-time-field">
+                                <label for="presentation_time_<?php echo $presentation_dom_id; ?>">Time</label>
+                                <div class="time-input-container">
+                                    <input type="text" name="presentation_time_<?php echo $presentation_dom_id; ?>" id="presentation_time_<?php echo $presentation_dom_id; ?>" inputmode="numeric" pattern="[0-9]{1,2}:[0-9]{2}" placeholder="HH:MM or 1530" value="<?php echo htmlspecialchars($presentation_time_value, ENT_QUOTES, 'UTF-8'); ?>">
+                                    <div class="ampm-radio">
+                                        <label><input type="radio" name="presentation_ampm_<?php echo $presentation_dom_id; ?>" value="AM" <?php echo $presentation_ampm === 'AM' ? 'checked' : ''; ?>> AM</label>
+                                        <label><input type="radio" name="presentation_ampm_<?php echo $presentation_dom_id; ?>" value="PM" <?php echo $presentation_ampm === 'PM' ? 'checked' : ''; ?>> PM</label>
+                                    </div>
+                                </div>
+                                <input type="hidden" name="presentations[<?php echo $presentation_dom_id; ?>][presentation_time]" id="presentation_time_hidden_<?php echo $presentation_dom_id; ?>" value="<?php echo htmlspecialchars((string) ($presentation['presentation_time'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
+                            </div>
+                            <div class="form-field">
                                 <label for="duration_minutes_<?php echo $presentation_dom_id; ?>">Duration (Minutes)</label>
                                 <input type="number" name="presentations[<?php echo $presentation_dom_id; ?>][duration_minutes]" id="duration_minutes_<?php echo $presentation_dom_id; ?>" min="1" max="1440" step="1" value="<?php echo htmlspecialchars((string) (array_key_exists('duration_minutes', $presentation) ? $presentation['duration_minutes'] : ($is_saved_presentation ? '' : 60)), ENT_QUOTES, 'UTF-8'); ?>">
                             </div>
-                        </div>
-                        <div class="attendance-row">
-                            <div class="form-field attendance">
+                            <div class="form-field">
                                 <label for="expected_attendance_<?php echo $presentation_dom_id; ?>">Expected Attendance</label>
                                 <input type="number" name="presentations[<?php echo $presentation_dom_id; ?>][expected_attendance]" id="expected_attendance_<?php echo $presentation_dom_id; ?>" min="1" step="1" value="<?php echo htmlspecialchars((string) ($presentation['expected_attendance'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
                             </div>
-                            <div class="form-field attendance">
+                            <div class="form-field">
                                 <label for="actual_attendance_<?php echo $presentation_dom_id; ?>">Actual Attendance</label>
                                 <input type="number" name="presentations[<?php echo $presentation_dom_id; ?>][actual_attendance]" id="actual_attendance_<?php echo $presentation_dom_id; ?>" min="0" step="1" value="<?php echo htmlspecialchars((string) ($presentation['actual_attendance'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
                             </div>
@@ -99,8 +107,10 @@ foreach ($presentation_form_rows as $presentation_form_row) {
                                 <h3>Presentation Files &amp; QR Codes</h3>
                                 <p>PDF Speaker Notes may be up to 100 MB. PPT Slidedeck (.ppt or .pptx) may be up to 500 MB. Keep each save under 600 MB total. QR codes are generated when you save.</p>
                             </div>
-                            <?php include __DIR__ . '/presentation_pdf_upload.php'; ?>
-                            <?php include __DIR__ . '/presentation_slidedeck_upload.php'; ?>
+                            <div class="presentation-upload-cards">
+                                <?php include __DIR__ . '/presentation_pdf_upload.php'; ?>
+                                <?php include __DIR__ . '/presentation_slidedeck_upload.php'; ?>
+                            </div>
                             <?php if ($is_saved_presentation): ?>
                                 <?php
                                 $short_link_presentation_id = (int) $presentation['id'];
@@ -135,5 +145,5 @@ foreach ($presentation_form_rows as $presentation_form_row) {
             <?php endforeach; ?>
         </div>
         <button type="button" data-add-presentation class="add-presentation-btn">Add Presentation</button>
-    </div>
+    </fieldset>
 </section>

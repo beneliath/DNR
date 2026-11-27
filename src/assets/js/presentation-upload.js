@@ -92,6 +92,7 @@
         // Runs after the form's existing date/presentation validation listeners.
         document.addEventListener('submit', async function (event) {
             if (event.target !== form || event.defaultPrevented) return;
+            if (form.elements.namedItem('presentation_not_required')?.checked) return;
             if (ready) {
                 if (finalEvent) event.preventDefault();
                 else finalEvent = event;
@@ -99,7 +100,8 @@
             }
             if (busy) { event.preventDefault(); return; }
             const inputs = Array.from(form.elements).filter(function (input) {
-                return input.type === 'file' && !input.disabled && /\[(ppt_slidedeck|speaker_notes)\]$/.test(input.name) && input.files.length;
+                return input.type === 'file' && !input.disabled && !input.dataset.sharedUploadRow
+                    && /\[(ppt_slidedeck|speaker_notes)\]$/.test(input.name) && input.files.length;
             });
             if (!inputs.length) return;
             event.preventDefault();

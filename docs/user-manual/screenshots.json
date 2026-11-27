@@ -9,10 +9,10 @@
       "Open View Comprehensive User Guide for the illustrated PDF."
     ],
     "file": "screenshots/manual.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -23,7 +23,13 @@
         "width": 1280,
         "height": 1000
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        5800,
+        4531
+      ],
+      "sha256": "0dc3983fa13a3bc68b672fed4c1f6dabda1d166ef504935870019b9d6227f928"
     }
   },
   {
@@ -38,16 +44,10 @@
     "action": "dark",
     "shell": true,
     "file": "screenshots/dark.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "copyright_line_box": [
-      297,
-      1238,
-      476,
-      1255
-    ],
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -58,7 +58,13 @@
         "width": 1280,
         "height": 1000
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        5800,
+        4531
+      ],
+      "sha256": "0a3e314dd3aa7334587433080f21867f39047de592322b8f9cd912a51dafc117"
     }
   },
   {
@@ -74,9 +80,9 @@
     "action": "mobile",
     "shell": true,
     "file": "screenshots/mobile.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 390,
         "height": 844
@@ -87,7 +93,13 @@
         "width": 390,
         "height": 844
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        1767,
+        3824
+      ],
+      "sha256": "b35e6fc22ac37592e21cbc81fe53fc534fb748bb65db0a5bff3ffdaae8292f6d"
     },
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
   },
@@ -104,7 +116,7 @@
     "action": "roles",
     "shell": true,
     "file": "screenshots/roles.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "copyright_line_box": [
       299,
       774,
@@ -112,7 +124,7 @@
       802
     ],
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -123,7 +135,13 @@
         "width": 1280,
         "height": 1000
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        5800,
+        4531
+      ],
+      "sha256": "fc7e4b4f223d8fca3bf5ae7ac72b005f294bc801496ad702377dd39742672c9f"
     },
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
   },
@@ -137,10 +155,10 @@
       "Deadline bars show timing and urgency alongside the written due date; open a task for its details."
     ],
     "file": "screenshots/dashboard.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -151,7 +169,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "e322568bc5eca61f8bb243e4b6c5907b93099b8582869499934e2e041e85ee5b"
     }
   },
   {
@@ -165,10 +189,10 @@
       "Archive Inquiry is available for declined requests and recorded bookings. Archived Inquiries opens retained records outside the current pipeline."
     ],
     "file": "screenshots/pipeline.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -179,7 +203,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "09e81fad2c481d0e76cda9df8108b8756c5bd32788ed18aa833b226636bfce88"
     }
   },
   {
@@ -194,9 +224,9 @@
     ],
     "file": "screenshots/inquiry.png",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -207,7 +237,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "5dc89c506b937a6b78c1f03a302bb2b3657060b381bb9546f54abca5ea8125ba"
     }
   },
   {
@@ -222,9 +258,9 @@
     ],
     "file": "screenshots/inquiry-form.png",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-26",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -235,7 +271,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "9028764e4eebe4a8b442ee5b36be212fea2633b688a5288652d8e06399a58352"
     }
   },
   {
@@ -250,16 +292,10 @@
     ],
     "focus": "#inquiry-next-action",
     "file": "screenshots/inquiry-action.png",
-    "copyright_line_box": [
-      44,
-      1132,
-      654,
-      1149
-    ],
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -270,7 +306,13 @@
         "width": 1010,
         "height": 811
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3675
+      ],
+      "sha256": "2955a91fc2230cf320174cc2763b2c29e3ce8ff8aba4d574c0c0d9f15c22f01a"
     }
   },
   {
@@ -286,9 +328,9 @@
     ],
     "file": "screenshots/conversion.png",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -299,7 +341,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "e927e0fedeaee73019c9b3469022fcd023c578110cfe157b1166fbc51e135a11"
     }
   },
   {
@@ -315,9 +363,9 @@
     "note": "The screenshot preview has mail delivery disabled. The form is shown without sending a message.",
     "file": "screenshots/inquiry-email.png",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -328,7 +376,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "edffcf67f1703ae0671574f793bb0994c8cae1e5b4f2028c61a7b0f246a11694"
     }
   },
   {
@@ -342,10 +396,10 @@
       "The inquiry leaves ordinary pipeline views. Archiving this source inquiry does not archive its engagement."
     ],
     "file": "screenshots/inquiry-archive.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -356,7 +410,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "5ceb35c53ce0b7225638034680b8670796615145020742672aa28e7893800201"
     }
   },
   {
@@ -370,10 +430,10 @@
       "Open a title to read its retained information. Restore Inquiry returns it to its original stage; restore a declined inquiry before reopening it."
     ],
     "file": "screenshots/inquiry-archived.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -382,9 +442,15 @@
         "x": 270,
         "y": 0,
         "width": 1010,
-        "height": 656
+        "height": 716
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3244
+      ],
+      "sha256": "d01677481593eed59c9f4383c7bbc8b03b415c4948148e96eced1ae1a04aaced"
     }
   },
   {
@@ -393,26 +459,32 @@
     "title": "Find an engagement",
     "route": "engagements.php",
     "steps": [
-      "Start with All lifecycle states, or select Active, Postponed, Canceled, or Completed. Your choice is remembered for your account in this browser.",
-      "Current and Archived are separate from Lifecycle. Clear both filters when looking for a missing record.",
-      "Sort by organization, date, confirmation, or lifecycle. Open the event title or View action to continue planning."
+      "The list opens with Active visibility and Scheduled lifecycle. Select All, Scheduled, Postponed, Canceled, or Completed to change Lifecycle.",
+      "Active and Archived control visibility separately from Lifecycle. To find a missing record, check both views, select All, clear the search, and use Reset Dates.",
+      "Sort using the column headings. Administrators can select records using the toolbar inside the table pane; it stays visible while scrolling. Records Per Page is remembered."
     ],
     "file": "screenshots/engagement-list.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-24",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
-        "width": 1280,
+        "width": 1600,
         "height": 1000
       },
       "clip": {
         "x": 270,
         "y": 0,
-        "width": 1010,
-        "height": 850
+        "width": 1330,
+        "height": 736
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        6027,
+        3335
+      ],
+      "sha256": "72dd3e92428d7fe2f777c19973e4a15609c688949776d43a94bc67b07ff2d4f2"
     }
   },
   {
@@ -426,9 +498,9 @@
     ],
     "file": "screenshots/engagement.png",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -439,23 +511,62 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "3498f3f01e46d9c922ee51ecf22687e230853925d2948aec78fbd7246b1eb0d7"
     }
   },
   {
     "chapter": 5,
     "id": "engagement-form",
     "title": "Edit an engagement in focused cards",
-    "route": "edit_engagement.php?id=1",
+    "route": "edit_engagement.php?id=13",
     "steps": [
-      "Work through Event Details & Schedule and the related cards.",
-      "Keep unsaved changes in this browser with Save Draft where offered, or save the record using Save Changes."
+      "Use the engagement toolbar to change the dates, event type, lifecycle, and confirmation.",
+      "Review Event Details and use the Event Contacts pane to assign roles and choose a Caller.",
+      "Select Save Changes in the toolbar to save the whole engagement, including any pending presentation changes."
     ],
     "file": "screenshots/engagement-form.png",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-26",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "clip": {
+        "x": 270,
+        "y": 0,
+        "width": 1010,
+        "height": 1000
+      },
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        4531
+      ],
+      "sha256": "fed3e7e60d29d43442bf555e8e16bc56abff2ed45f09637890a1de527b360879"
+    }
+  },
+  {
+    "id": "new-engagement-toolbar",
+    "chapter": 5,
+    "title": "Start a new engagement",
+    "route": "index.php",
+    "steps": [
+      "Open Engagements and select New Engagement. Choose the organization and enter the event title.",
+      "Use the toolbar for dates, event type, lifecycle, and confirmation. Select Create Engagement when the form is ready."
+    ],
+    "file": "screenshots/new-engagement-toolbar.png",
+    "captured_at": "2026-11-26",
+    "capture": {
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -466,8 +577,83 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
-    }
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "d9f6c4d57761a91818e6c2d0b97580052a73078ada71b6db196915054331a2d0"
+    },
+    "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
+  },
+  {
+    "id": "organization-address-replacement",
+    "chapter": 5,
+    "title": "Copy the organization’s physical address",
+    "route": "edit_engagement.php?id=1",
+    "steps": [
+      "In Event Location, select Use Organization Address for the chosen organization.",
+      "If there is already an event location, confirm Replace Event Location before the fields change.",
+      "Review the copied address, edit it if needed, and select Save Changes."
+    ],
+    "file": "screenshots/organization-address-replacement.png",
+    "captured_at": "2026-11-24",
+    "capture": {
+      "device_scale_factor": 4.53125,
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "clip": {
+        "x": 384,
+        "y": 381,
+        "width": 496,
+        "height": 237
+      },
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        2248,
+        1074
+      ],
+      "sha256": "4679ca475a41f7024a0fd57edabde0ba62e9aabd2e3c7eed2ccc05f7b7795445"
+    },
+    "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
+  },
+  {
+    "id": "engagement-draft-restored",
+    "chapter": 5,
+    "title": "Restore an engagement draft",
+    "route": "edit_engagement.php?id=13",
+    "steps": [
+      "Expand the draft panel and select Save Draft to keep unsaved values in this browser.",
+      "Reopen the same engagement and select Restore Draft. Review each highlighted field.",
+      "Select Save Changes to persist the restored values to the engagement."
+    ],
+    "file": "screenshots/engagement-draft-restored.png",
+    "captured_at": "2026-11-26",
+    "capture": {
+      "device_scale_factor": 4.53125,
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "clip": {
+        "x": 270,
+        "y": 0,
+        "width": 1010,
+        "height": 850
+      },
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "7f3b50a18e3efc820a8c50538f4bb7c484078857a6d09bc2a88df11a1a0fb5e0"
+    },
+    "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
   },
   {
     "chapter": 5,
@@ -482,10 +668,10 @@
     "tab": "Contacts",
     "focus": "#engagement-workspace",
     "file": "screenshots/event-contacts.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -496,7 +682,13 @@
         "width": 1010,
         "height": 811
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3675
+      ],
+      "sha256": "8b25528078ee83e4964971d6035da53569ff376b62013eba61d86a68a9ee3dc9"
     }
   },
   {
@@ -514,10 +706,10 @@
     "focus": "#engagement-workspace",
     "file": "screenshots/presentations.png",
     "note": "The first row of resource codes is shown. Scroll down to find the file and custom-resource codes.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -528,7 +720,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "1a8dd6a1a7b236ecc3cb2bd0763bd9cc61e6f6171f1666d6dcb2376f856d7f0a"
     }
   },
   {
@@ -543,10 +741,10 @@
       "Use the QR image or PNG/SVG downloads in slides and handouts. Replacing the PowerPoint keeps these previously shared codes usable."
     ],
     "note": "Copying a link or image does not add a visit. Opening the shared QR link records activity before delivering the file.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -557,7 +755,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "bfa5265760edeccc653b995149cc871b7eedc902155c72d4c06e83c2f5de976f"
     }
   },
   {
@@ -574,21 +778,27 @@
     ],
     "note": "PPT Slidedeck and Speaker Notes are selected and moved to the top. Other available codes remain below the visible rows.",
     "file": "screenshots/qr-selection.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
       },
       "clip": {
-        "x": 342,
+        "x": 334,
         "y": 91,
         "width": 596,
         "height": 817
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        2701,
+        3702
+      ],
+      "sha256": "45f0931f9a08e7d0be1b0d0d55f08d608cf093220a2555f4f138a5c21e4129c7"
     }
   },
   {
@@ -600,15 +810,14 @@
       "Find the intended numbered presentation, check its topic and speaker, and enter the date, time, duration, and expected attendance.",
       "Record actual attendance after the event. Zero is valid when nobody attended.",
       "Continue to Presentation Files & QR Codes below these fields to add PDF notes and a PowerPoint file.",
-      "Use Save Changes in the persistent bottom bar to save the whole engagement form, including other edits on the page."
+      "Use Save Changes in the engagement toolbar to save the whole engagement form, including other edits on the page."
     ],
     "focus": ".presentation-entry",
     "file": "screenshots/presentation-form.png",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-10-13",
-    "note": "The retained illustration shows the same presentation fields; the current view and editor also number each presentation section.",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -619,7 +828,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "292d5c57d5df102d5b0600ddd20a3eb3077386eca63429837f76dced02f42304"
     }
   },
   {
@@ -631,14 +846,13 @@
     "steps": [
       "In the intended numbered presentation, choose a file or drop one onto Drop PDF here or Drop PowerPoint here. PPT Slidedeck accepts .ppt and .pptx. Choosing or dropping a file does not save it.",
       "PDF files may be up to 100 MB and PowerPoint files up to 500 MB. Save Changes uploads files in small chunks. Watch the progress indicator, keep the page open, and wait for saving to finish. Interrupted chunks retry automatically.",
-      "Use Replace PDF or Replace PPT to select an updated file. The pending notice remains until you select Save Changes in the persistent bottom bar, which saves the entire engagement form.",
+      "Use Replace PDF or Replace PPT to select an updated file. The pending notice remains until you select Save Changes in the engagement toolbar, which saves the entire engagement form.",
       "To stop sharing a file, select its Remove current checkbox, review Removal pending, then Save Changes. Choose replacement or removal, not both. The existing QR link and statistics are retained."
     ],
-    "note": "Only upload files intended for the audience: anyone with the relevant QR link can open the notes or download the PowerPoint without signing in. The retained illustration shows the file controls; the current editor also provides separate PDF and PowerPoint drop areas.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -649,7 +863,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "9a67d5c63ec564611b654c6269dede74227861dfb413aa8be251f070cbda5de3"
     }
   },
   {
@@ -658,17 +878,17 @@
     "title": "Save a pending presentation-file change",
     "route": "edit_engagement.php?id=1",
     "file": "screenshots/presentation-file-pending.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "steps": [
       "Use Replace PDF or Replace PPT for a new file, or check Remove current PDF/PPT to remove the current one. Choose only one action for each file.",
       "Read the pending notice. Selecting a file or checking Remove does not apply the change immediately.",
-      "Select Save Changes in the persistent bar at the bottom of the window. It saves the whole engagement form, including pending file changes.",
+      "Select Save Changes in the engagement toolbar. It saves the whole engagement form, including pending file changes.",
       "After saving, verify the file details and sharing links. Leave without saving to keep the existing file."
     ],
     "note": "Removal pending is illustrated with fictional speaker notes. The form was not saved and the file was kept.",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -679,7 +899,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "bb72923c9ba4f68be2bce42ff4f02479bead26c7ca583f27ca72f7407a1df4b9"
     }
   },
   {
@@ -695,9 +921,9 @@
     "tab": "Logistics",
     "focus": "#engagement-workspace",
     "file": "screenshots/logistics.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -708,7 +934,13 @@
         "width": 1010,
         "height": 811
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3675
+      ],
+      "sha256": "40781ea978a56f58aad213fcfe03a61173f7c4bdd32d44a4bab37ef43f073f7a"
     },
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
   },
@@ -718,16 +950,16 @@
     "title": "Lifecycle and rescheduling",
     "route": "edit_engagement.php?id=1",
     "steps": [
-      "Use Active, Postponed, Canceled, or Completed to describe the operational state.",
+      "Use Scheduled, Postponed, Canceled, or Completed to describe the operational state.",
       "Keep Work in Progress, Under Review, or Confirmed as the separate planning confidence.",
       "Provide a cancellation reason. When rescheduling, link the replacement event from the same organization."
     ],
     "focus": "[name=lifecycle_status]",
     "file": "screenshots/lifecycle.png",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-24",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -738,7 +970,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "7de7f60da90a14899619b21922cb9ddc9fac91bb0bc3a4daab7b0fa88321d4b9"
     }
   },
   {
@@ -755,9 +993,9 @@
     "note": "The chart uses fictional, seeded visit counts to illustrate the report.",
     "file": "screenshots/statistics.png",
     "captured_on": "2026-09-13",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -768,7 +1006,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "6081f8c84dc4aa934fde66f2c272a30ba07b04409c32adf2b7106b5e18a71911"
     },
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
   },
@@ -785,10 +1029,10 @@
     "tab": "Financials",
     "focus": "#engagement-workspace",
     "file": "screenshots/financial.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -799,7 +1043,13 @@
         "width": 1010,
         "height": 811
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3675
+      ],
+      "sha256": "c31c9c57eba84139ee2eedbc4d78df0a66920b3b7e7b04cb3898bc707e72a919"
     }
   },
   {
@@ -814,9 +1064,9 @@
       "For a final report, use correction to update amounts while retaining the original close date."
     ],
     "file": "screenshots/closeout.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -827,7 +1077,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "77a98830b9867b34176e06ff29535891b6fa61a39bbed1c0e7f4dd9dc52f4727"
     },
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
   },
@@ -843,42 +1099,10 @@
       "Only administrators can permanently delete an archived template after confirming access. Sent messages and history remain unchanged."
     ],
     "file": "screenshots/email-templates.png",
-    "captured_on": "2026-09-10",
     "note": "Fictional records from the isolated template preview; no email was queued during capture.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
-      "viewport": {
-        "width": 1280,
-        "height": 1000
-      },
-      "clip": {
-        "x": 270,
-        "y": 0,
-        "width": 1010,
-        "height": 786
-      },
-      "source": "native browser PNG; no resizing or sharpening"
-    },
-    "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
-  },
-  {
-    "chapter": 5,
-    "id": "email-template-editor",
-    "title": "Add or edit reusable email text",
-    "route": "edit_email_template.php?id=1",
-    "steps": [
-      "Enter a clear template name, a subject, and the starting plain-text message.",
-      "Use event fields such as {{event_name}} in the text. The engagement routing marker is added automatically when composing.",
-      "Existing templates can be edited too. Save Changes updates the template for future selections, leaving sent messages intact.",
-      "If another session changed the template, preserve your edits, reload, and review the current version before saving."
-    ],
-    "file": "screenshots/email-template-editor.png",
-    "captured_on": "2026-09-10",
-    "note": "Fictional records from the isolated template preview; no email was queued during capture.",
-    "captured_at": "2026-10-13",
-    "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -889,7 +1113,50 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "efae6db78b38db1b68f4ffba0f35895f8a8254b5d6ad7f1b9f5bb2a54d9c0054"
+    },
+    "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
+  },
+  {
+    "chapter": 5,
+    "id": "email-template-editor",
+    "title": "Add or edit reusable email text",
+    "route": "edit_email_template.php?id=1",
+    "steps": [
+      "Enter a name, subject, and plain-text message. On a wide screen, Display Order is beside Template Name and Recipient Suggestions is beside Subject.",
+      "Expand Draft above *Required Field and select Save Draft to keep your work in this browser. Reopen the same new-template form or the same template and select Restore Draft.",
+      "If someone saved a newer version, compare the current and draft values and restore the fields you want to keep.",
+      "Select Create Template or Save Changes to save the template for future emails. A successful save clears its browser draft."
+    ],
+    "file": "screenshots/email-template-editor.png",
+    "captured_on": "2026-09-10",
+    "note": "Fictional records from the isolated template preview; no email was queued during capture.",
+    "captured_at": "2026-11-26",
+    "capture": {
+      "device_scale_factor": 4.53125,
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "clip": {
+        "x": 270,
+        "y": 0,
+        "width": 1010,
+        "height": 850
+      },
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "9f109d7cc3b8a46f430cfdaddaa48818c914a98a46a521425c845724ca3f4cdd"
     },
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
   },
@@ -903,15 +1170,14 @@
     "steps": [
       "Expand Personalize with event fields. Place the cursor in the subject or message, then select a field button.",
       "Presentation schedule is available in the message only. Speaker names inserts text; it does not select recipients.",
-      "Choose suggested event contact roles. Leave all clear to choose contacts when composing. Lower Display order numbers appear first.",
+      "Choose event contact roles under Recipient Suggestions beside Subject. Leave them clear to choose contacts when composing. Lower Display Order numbers appear first.",
       "Save the template. Open an engagement email, choose it, and review the filled text and recipients before queuing."
     ],
     "file": "screenshots/email-template-fields.png",
-    "captured_on": "2026-09-10",
     "note": "Fictional records from the isolated template preview; no email was queued during capture.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-26",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -920,9 +1186,15 @@
         "x": 270,
         "y": 0,
         "width": 1010,
-        "height": 811
+        "height": 832
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3770
+      ],
+      "sha256": "74dcfb6782aa4216dd0791ab764fe48432011464d2f9d4cf42bc07a542e6239b"
     },
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
   },
@@ -934,24 +1206,30 @@
     "steps": [
       "Search by organization details or active contact information.",
       "Review Last Receipts and Lifetime Receipts: both combine finalized giving, lodging, travel, and book-table amounts.",
-      "Use Active/Archived, sorting, and Records per page to manage a longer directory."
+      "Use Active/Archived, sorting, and Records Per Page to manage a longer directory. Administrators can select records in the table pane; its selection toolbar stays visible while scrolling."
     ],
     "file": "screenshots/organizations.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
-        "width": 1280,
+        "width": 1600,
         "height": 1000
       },
       "clip": {
         "x": 270,
         "y": 0,
-        "width": 1010,
-        "height": 712
+        "width": 1330,
+        "height": 581
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        6027,
+        2633
+      ],
+      "sha256": "904058978e26d30c32dc7623da567a722c08f39752e11fc392c56071115cbc07"
     }
   },
   {
@@ -965,9 +1243,9 @@
     ],
     "file": "screenshots/organization.png",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -978,7 +1256,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "210dcaea8dea17f04025a0689bb95955783236d527779fb6624447f88a48a620"
     }
   },
   {
@@ -996,9 +1280,9 @@
     "note": "Amounts are fictional examples.",
     "file": "screenshots/organization-financial.png",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -1009,7 +1293,13 @@
         "width": 1010,
         "height": 811
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3675
+      ],
+      "sha256": "a2ee20d32151d766a666fda4287d15260d2ef48b8bccc9c704ed0d5128396a41"
     }
   },
   {
@@ -1024,9 +1314,9 @@
     ],
     "file": "screenshots/organization-form.png",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -1037,7 +1327,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "b78f982caa3a520c6965624ca51358b790da09878624cbab2ca8e94ba5516e7f"
     }
   },
   {
@@ -1046,26 +1342,32 @@
     "title": "Browse contacts",
     "route": "contacts.php?q=Parker",
     "steps": [
-      "Search by person or organization, sort the list, and adjust Records per page.",
+      "Search by person or organization, sort the list, and adjust Records Per Page.",
       "Open a contact to review history and affiliations; the row action icons remain available.",
-      "Administrators can select aligned checkboxes and choose Delete selected. Select all applies only to this page; Clear selection starts over.",
+      "Administrators can use the selection toolbar inside the table pane and choose Review Deletion. Select All Available applies to this page; Clear Selection starts over. The toolbar stays visible while scrolling.",
       "Review the selected names and related data, unlock if required, then confirm the Are you sure? dialog."
     ],
     "file": "screenshots/contacts.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
-        "width": 1280,
+        "width": 1600,
         "height": 1000
       },
       "clip": {
         "x": 270,
         "y": 0,
-        "width": 1010,
-        "height": 669
+        "width": 1330,
+        "height": 556
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        6027,
+        2519
+      ],
+      "sha256": "f9c20b3d1a767f144efdfddc474b1df618fcef4f66235ff5b4765492d294c42d"
     },
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
   },
@@ -1080,9 +1382,9 @@
     ],
     "file": "screenshots/contact.png",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -1093,14 +1395,20 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "21933f2bd675435488cfd329b16f4b9429ba1030ae9b26ab1e75bdadc1e4ef65"
     }
   },
   {
     "chapter": 6,
     "id": "contact-form",
     "title": "Maintain affiliations and a photo",
-    "route": "edit_contact.php?id=1",
+    "route": "edit_contact.php?id=54",
     "steps": [
       "Enter names and contact channels; an organization is optional.",
       "Set the primary organization role and add additional organization affiliations with their own roles.",
@@ -1109,9 +1417,9 @@
     ],
     "file": "screenshots/contact-form.png",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-26",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -1122,7 +1430,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "6186c38cbddde94045fc96bd47bdbddf8282526dc6512b7bbe6b85e06aee4fcf"
     }
   },
   {
@@ -1131,26 +1445,32 @@
     "title": "Find a saved speaker",
     "route": "speakers.php?q=Alex",
     "steps": [
-      "Search by name, email, or phone; use Name to reverse alphabetical order.",
+      "Search by name, email, or phone; use the Speaker column heading to reverse alphabetical order.",
       "Open a profile, or use New Speaker to create one. Editors and administrators can maintain speaker details.",
-      "Administrators can use the individual Delete icon or select multiple speakers and choose Delete selected.",
+      "Administrators can use the individual Delete icon or select multiple speakers in the table pane and choose Review Deletion. The selection toolbar stays visible while scrolling.",
       "Referenced speakers are protected; only unused profiles can be permanently deleted."
     ],
     "file": "screenshots/speakers.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
-        "width": 1280,
+        "width": 1600,
         "height": 1000
       },
       "clip": {
         "x": 270,
         "y": 0,
-        "width": 1010,
-        "height": 592
+        "width": 1330,
+        "height": 521
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        6027,
+        2361
+      ],
+      "sha256": "6aff9e0f04babe04423c8bbbe37158374ea969580d1f9d4f37e993aaa8e2451f"
     },
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
   },
@@ -1167,22 +1487,29 @@
     ],
     "note": "The fictional linked speaker is protected; no speaker was deleted during capture.",
     "file": "screenshots/bulk-speaker-review.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
       },
       "clip": {
-        "x": 337,
+        "x": 329,
         "y": 0,
         "width": 866,
-        "height": 623
+        "height": 667
       },
-      "source": "native browser PNG; no resizing or sharpening"
-    }
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        3924,
+        3022
+      ],
+      "sha256": "221a4d4431a896393a84779d7768fee394ff4db5e14b77f14a4431d21c2f3ad7"
+    },
+    "elevated": true
   },
   {
     "chapter": 6,
@@ -1195,9 +1522,9 @@
       "Edit the profile to maintain shared details. The written biography and Bio URL serve different purposes."
     ],
     "file": "screenshots/speaker.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -1208,7 +1535,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "a740bb37c8ecf275c8df99250c7b53214b8be92ea00bc0131ee4843a0065ab43"
     },
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
   },
@@ -1226,9 +1559,9 @@
     "focus": "#speaker-links-heading",
     "file": "screenshots/speaker-links.png",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -1237,26 +1570,67 @@
         "x": 270,
         "y": 0,
         "width": 1010,
-        "height": 850
+        "height": 812
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3679
+      ],
+      "sha256": "d7585c8e1910fcb8bdb9c13d72bcd3a9ac10d1f1a9467fa837e92f7e7ac01df8"
     }
   },
   {
     "chapter": 7,
     "id": "tasks",
     "title": "Filter and select work",
-    "route": "tasks.php?owner=me",
+    "route": "tasks.php?scope=mine",
     "steps": [
-      "Choose My Tasks, Everyone’s Tasks, or Unassigned Tasks. Apply status/date filters and review the visible filter summary.",
-      "Filters are remembered in this browser. Use Clear Filters to return to the default view.",
-      "Select tasks for a bulk update and review the planned changes before applying."
+      "Choose My Tasks, Everyone’s Tasks, or Unassigned Tasks. Use the summary cards, search, and Active/Archived tabs to focus the queue.",
+      "Records Per Page is remembered separately for each ownership view, including after leaving Tasks and returning. Select All Active and clear the search to widen a view.",
+      "Select an open engagement task’s title to open its Tasks tab. Use the pencil in Actions to edit directly.",
+      "Select tasks using the toolbar inside the table pane. Choose the update and Preview Updates, or Review Deletion when available. The toolbar stays visible while scrolling."
     ],
     "file": "screenshots/tasks.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-24",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
+      "viewport": {
+        "width": 1600,
+        "height": 1000
+      },
+      "clip": {
+        "x": 270,
+        "y": 0,
+        "width": 1330,
+        "height": 775
+      },
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        6027,
+        3512
+      ],
+      "sha256": "aecf6d4960dce16281e2d36592e86abb280136059b0e5d6d2b7b4c3e9b340f2a"
+    }
+  },
+  {
+    "id": "engagement-task-panel",
+    "chapter": 7,
+    "title": "Open a specific engagement task",
+    "route": "view_engagement.php?id=1#follow-up-task-10",
+    "focus": "#follow-up-work",
+    "steps": [
+      "Select the title of an open engagement task in Work Queue.",
+      "The engagement opens on its Tasks tab. Look for the outlined task card.",
+      "Select the pencil in Actions when you want to edit a task directly from Work Queue."
+    ],
+    "file": "screenshots/engagement-task-panel.png",
+    "captured_at": "2026-11-24",
+    "capture": {
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -1267,8 +1641,15 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
-    }
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "6b57663094bfdccb02f0c7a09904a02693f8282cc6aeb675406ed86b5c2f7de0"
+    },
+    "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
   },
   {
     "chapter": 7,
@@ -1281,20 +1662,26 @@
     ],
     "file": "screenshots/task-form.png",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-26",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
-        "height": 1000
+        "height": 1240
       },
       "clip": {
         "x": 270,
         "y": 0,
         "width": 1010,
-        "height": 850
+        "height": 1177
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        5333
+      ],
+      "sha256": "3aff266820d1648c2a948f310731e2c3781639ea0c575720641f2efb2cf89678"
     }
   },
   {
@@ -1310,9 +1697,9 @@
     ],
     "file": "screenshots/duplicate-task.png",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-26",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -1323,7 +1710,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "ea96d24ed7b1dae3edcc49117d4d95b15bf5e531b5f3ff00777509aece032054"
     }
   },
   {
@@ -1339,9 +1732,9 @@
     ],
     "file": "screenshots/standard-tasks.png",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -1352,7 +1745,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "f0883ba6ab0f7fa36fc96fe949d03b622fc6545a31405c33a54d0e17b611926a"
     }
   },
   {
@@ -1361,19 +1760,17 @@
     "title": "Schedule a standard task for existing engagements",
     "route": "add_standard_task.php",
     "steps": [
-      "Enter the reusable title and notes above the Scheduling section. Choose priority, date anchor, day offset, and display order.",
-      "Administrators can check Also add this task to all active, open engagements before Add standard task. Editors can maintain definitions but cannot use bulk generation.",
-      "This adds the task to unarchived engagements with an Active lifecycle and open financial closeout. Copies use the date rule and go to the active Caller, or to the administrator if none is assigned.",
-      "On a saved definition, administrators can use Add to Active, Open Engagements. Existing copies, including completed or canceled tasks, are kept without duplication."
+      "Enter the reusable title and notes in Task. Set priority, date anchor, day offset, and display order in Scheduling. The panes sit side by side on wide screens when adding or editing a definition.",
+      "Administrators can check Also add this task to all scheduled, open engagements before Add standard task. Editors can maintain definitions but cannot use bulk generation.",
+      "This adds the task to unarchived engagements with a Scheduled lifecycle and open financial closeout. Copies use the date rule and go to the active Caller, or to the administrator if none is assigned.",
+      "On a saved definition, administrators can use Add to Scheduled, Open Engagements. Existing copies, including completed or canceled tasks, are kept without duplication."
     ],
     "file": "screenshots/standard-form.png",
     "note": "The option is selected for illustration; the form was not submitted.",
-    "captured_on": "2026-09-13",
     "action": "standard-generation",
-    "focus": ".form-section:has(#standard-task-priority)",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-26",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -1382,9 +1779,15 @@
         "x": 270,
         "y": 0,
         "width": 1010,
-        "height": 811
+        "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "268d9a12e821a9f7b674cc7cd84d2e97c12aba511b05c2f85f3ce1b9149b305d"
     },
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
   },
@@ -1401,9 +1804,9 @@
     "action": "chron",
     "file": "screenshots/chron.png",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -1412,9 +1815,15 @@
         "x": 270,
         "y": 0,
         "width": 1010,
-        "height": 811
+        "height": 812
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3679
+      ],
+      "sha256": "4563419aa3a26dd106a3dcb0fb81e1334bdc4d05b21b8973b5eaf8dd314570a1"
     }
   },
   {
@@ -1430,10 +1839,10 @@
     "file": "screenshots/email.png",
     "captured_on": "2026-09-13",
     "action": "email-recipients",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -1444,7 +1853,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "4c02d417a5b4d54accd16a2d529472016823a45db470f05b83c6ec3f4ff811b1"
     }
   },
   {
@@ -1458,16 +1873,10 @@
     ],
     "focus": "#body",
     "file": "screenshots/email-message.png",
-    "copyright_line_box": [
-      44,
-      1131,
-      654,
-      1148
-    ],
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -1478,7 +1887,13 @@
         "width": 1010,
         "height": 811
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3675
+      ],
+      "sha256": "8b93b0b7b3d531d7e2a5f2e25a3c315a4e163582f044a877d5089ccf0af1699b"
     }
   },
   {
@@ -1495,9 +1910,9 @@
     "file": "screenshots/inbox.png",
     "shell": true,
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -1508,7 +1923,13 @@
         "width": 1280,
         "height": 1000
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        5800,
+        4531
+      ],
+      "sha256": "d9c27061db18121dbcb51f25a9acbd49e304661a0ad76d75ef9b34ee2b0aa929"
     }
   },
   {
@@ -1523,9 +1944,9 @@
     "file": "screenshots/inbound-message.png",
     "focus": "#inbound-queue-search",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -1536,7 +1957,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "30c71060419ceba5e53690925b5196aa91429a78f9e4ff97c7b2659e6ecb6592"
     }
   },
   {
@@ -1551,20 +1978,27 @@
     ],
     "focus": ".map-shell",
     "file": "screenshots/map.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
-        "width": 1280,
-        "height": 1000
+        "width": 1600,
+        "height": 1380
       },
       "clip": {
         "x": 270,
         "y": 0,
-        "width": 1010,
-        "height": 850
+        "width": 1330,
+        "height": 1380
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "map_provider": "amazon",
+      "dpi": 435,
+      "native_pixels": [
+        6027,
+        6253
+      ],
+      "sha256": "44cae3b3f2b1ca19d1574978772786b39cfa76e04655be8f1caf3980865990ad"
     },
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
   },
@@ -1582,20 +2016,27 @@
     "focus": "#pin-editor-map",
     "file": "screenshots/map-pin.png",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
-        "width": 1280,
-        "height": 1000
+        "width": 1600,
+        "height": 1440
       },
       "clip": {
         "x": 270,
         "y": 0,
-        "width": 1010,
-        "height": 850
+        "width": 1330,
+        "height": 1440
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "map_provider": "amazon",
+      "dpi": 435,
+      "native_pixels": [
+        6027,
+        6525
+      ],
+      "sha256": "44e73c6d87e746e11dd1cf234cf4c844a314c901e56b5a0270eaf0b0986a3666"
     }
   },
   {
@@ -1611,10 +2052,9 @@
     ],
     "file": "screenshots/calendar.png",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "note": "The retained illustration shows one month. The current desktop calendar also scrolls continuously, loading adjacent weeks and their items; the phone view remains a daily agenda.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -1625,7 +2065,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "0499ad5b0f068f4122682f094ff667986c94f077c0c5d3a0263b8bf515cd879a"
     }
   },
   {
@@ -1634,16 +2080,16 @@
     "title": "Private calendar subscriptions",
     "route": "view_calendar.php",
     "steps": [
-      "Name each device or service, and choose Events, Presentations, My Active Work, All Active Work, and/or Birthdays (from Contacts).",
+      "Select Calendar Subscriptions on My Profile. Name the device or service, then choose the content to include.",
       "Create the link, copy its private URL immediately, and add it in the calendar application as a subscribed calendar.",
       "Treat the URL as an access credential for its selected content, including task information when work is selected.",
       "Revoke one device link when no longer needed; purge revoked records separately."
     ],
     "focus": "#calendar-subscriptions-title",
     "file": "screenshots/subscription.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -1654,7 +2100,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "c180f076b5ce16f90211d03019b99d572ac84a7d3abb269ceddd2c7a59613c96"
     },
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
   },
@@ -1665,26 +2117,35 @@
     "route": "profile.php",
     "steps": [
       "Open My Profile from your name at the bottom of the sidebar. Update your name, phone, or optional picture.",
+      "Select Account Security in the profile header to manage your password, authenticator, and recovery codes.",
+      "Select Mattermost next to Account Security to manage linked Mattermost accounts.",
+      "Select Calendar Subscriptions to manage private calendar links. Calendar is highlighted in the sidebar.",
       "Use JPEG, PNG, or WebP for a photo, then review the crop before saving. The maximum upload is 5 MB.",
       "The recovery email is displayed here. Use the separate Change Recovery Email form to verify a new address.",
       "Scroll to Notifications to choose Daily Digest delivery time and days, then select Save Changes."
     ],
     "file": "screenshots/profile.png",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-21",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
-        "width": 1280,
+        "width": 1600,
         "height": 1000
       },
       "clip": {
         "x": 270,
         "y": 0,
-        "width": 1010,
-        "height": 850
+        "width": 1330,
+        "height": 948
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        6027,
+        4296
+      ],
+      "sha256": "8004b8270ffd21978ab10753a3910dac9a8a58b890551b1dbdb3c2c9861150dd"
     }
   },
   {
@@ -1693,7 +2154,7 @@
     "title": "Choose Daily Digest time and days",
     "route": "profile.php",
     "file": "screenshots/digest-preferences.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "steps": [
       "Open My Profile and scroll to Notifications. Enable Daily work digest to receive the Dashboard summary by email.",
@@ -1702,7 +2163,7 @@
       "To change delivery settings later, return to My Profile. The email footer contains plain text; Dashboard and record links remain available in the message."
     ],
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -1713,7 +2174,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "82801738666cf1da2d5ad72861f83cc6138b263a9cfb19ac61063be3fcfcca3f"
     }
   },
   {
@@ -1729,9 +2196,9 @@
     ],
     "file": "screenshots/security.png",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -1742,7 +2209,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "75a05b676253312bafcbca573fdf3aabe411947dd15825dbd164c9bd2d1f0454"
     }
   },
   {
@@ -1757,15 +2230,9 @@
     ],
     "note": "Only the initial confirmation screen is illustrated. Enrollment secrets and recovery codes are intentionally absent.",
     "file": "screenshots/setup.png",
-    "copyright_line_box": [
-      44,
-      930,
-      653,
-      947
-    ],
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -1776,7 +2243,13 @@
         "width": 1010,
         "height": 510
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        2311
+      ],
+      "sha256": "31d99b63f48ca30b18e7480e575f995dc30c2f6ca6b21580e1d28762604fbe02"
     },
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
   },
@@ -1793,9 +2266,9 @@
     ],
     "note": "The disposable preview is not connected to Mattermost. The chapter explains the configured plugin workflow; this screen shows its setup prerequisite.",
     "file": "screenshots/mattermost.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -1806,7 +2279,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "cfb5d02d629de3a064d6c25c3b2c033b615a4212383092e0004ec916d8aff580"
     },
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
   },
@@ -1822,11 +2301,11 @@
       "Only eligible accounts have deletion checkboxes. Individual Delete user remains available alongside Delete selected."
     ],
     "file": "screenshots/users.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "note": "Fictional accounts illustrate active and inactive states. No account was deactivated or deleted during capture.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -1837,8 +2316,15 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
-    }
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "e88473858e0c37a4e953902263febae85f67e613cdd7cdfbcdb709f189434968"
+    },
+    "elevated": true
   },
   {
     "chapter": 12,
@@ -1852,22 +2338,29 @@
     ],
     "note": "The confirmation is illustrated without submitting the deletion.",
     "file": "screenshots/delete-user.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
       },
       "clip": {
-        "x": 392,
-        "y": 275,
+        "x": 384,
+        "y": 305,
         "width": 496,
-        "height": 450
+        "height": 389
       },
-      "source": "native browser PNG; no resizing or sharpening"
-    }
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        2248,
+        1763
+      ],
+      "sha256": "0dcc20941828ccf5fae87cbd48bf61c1f81b8d1027699dd1ddc8779ee0207cc8"
+    },
+    "elevated": true
   },
   {
     "chapter": 12,
@@ -1881,22 +2374,29 @@
       "Cancel returns to the user list without deleting. Changing the list page or filters starts a new selection."
     ],
     "file": "screenshots/bulk-user-review.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
       },
       "clip": {
-        "x": 337,
+        "x": 329,
         "y": 0,
         "width": 866,
-        "height": 681
+        "height": 703
       },
-      "source": "native browser PNG; no resizing or sharpening"
-    }
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        3924,
+        3185
+      ],
+      "sha256": "cff96c5851a0c140cb35082152321d8e704277d7b22ca3f298544eec8d12a96e"
+    },
+    "elevated": true
   },
   {
     "chapter": 12,
@@ -1910,22 +2410,29 @@
     ],
     "note": "The confirmation phrase is entered for illustration. The request was not submitted and no accounts were deleted.",
     "file": "screenshots/bulk-user-confirmation.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
       },
       "clip": {
-        "x": 337,
+        "x": 329,
         "y": 0,
         "width": 866,
-        "height": 681
+        "height": 703
       },
-      "source": "native browser PNG; no resizing or sharpening"
-    }
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        3924,
+        3185
+      ],
+      "sha256": "2c8a0ff365642f91e5659ecf88f92e18092a482f4a3b5ef536c150b4a2178d5f"
+    },
+    "elevated": true
   },
   {
     "chapter": 12,
@@ -1937,12 +2444,11 @@
       "Review the recipient and access level before sending the invitation.",
       "The recipient creates their own password through the activation link. Configure digest preferences from the user editor afterward."
     ],
-    "elevated": true,
     "note": "This form is shown without submitting an invitation.",
     "file": "screenshots/invite.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -1953,7 +2459,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "4c9bb16283af066bdc23c96e53dffa838c12a18f3503d747a1fbd05634e06990"
     },
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
   },
@@ -1961,29 +2473,34 @@
     "chapter": 12,
     "id": "elevation",
     "title": "Confirm administrator access",
-    "route": "admin_elevation.php",
+    "route": "users.php",
     "steps": [
       "Select Admin Unlock in the sidebar or on Users, or select a protected action, to open the verification dialog over the current page.",
       "Enter your current administrator password and a fresh authenticator or unused recovery code.",
       "Select Unlock Sensitive Actions to continue on the same page. The five-minute unlock applies only to this signed-in session."
     ],
     "file": "screenshots/elevation.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "note": "Earlier full-page view of the verification fields. In version 2.5.3, these fields appear in a dialog that preserves the current page, edits, and scroll position.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
       },
       "clip": {
-        "x": 270,
-        "y": 0,
-        "width": 1010,
-        "height": 566
+        "x": 384,
+        "y": 275,
+        "width": 496,
+        "height": 450
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        2248,
+        2039
+      ],
+      "sha256": "f29694286dc2194c3b13f42279dde2d84986cccd1d68eada24c13082821ef0b9"
     }
   },
   {
@@ -1998,9 +2515,9 @@
     ],
     "file": "screenshots/audit.png",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -2011,7 +2528,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "4400a36e01448e53e0b8236faa2290cf0da98029dbffb16351c37afe7dd91da1"
     }
   },
   {
@@ -2027,9 +2550,9 @@
     "focus": "#audit-retention-title",
     "file": "screenshots/retention.png",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -2040,7 +2563,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "4d9b7ee49222ed9c5af1a4f78d9e71b1fb5b76934b13a2ed25e40e809525b98e"
     }
   },
   {
@@ -2056,10 +2585,10 @@
     ],
     "file": "screenshots/backup.png",
     "note": "The credential and download section is shown with empty fields. No backup was exported during capture.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -2070,7 +2599,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "3b4916db9da30567b8106f2d6f902332434a8533d6b0446e3086afc997334ab2"
     }
   },
   {
@@ -2083,10 +2618,10 @@
       "No report received means no reported result. A downloaded database backup is tracked separately; an operator must verify recovery before treating it as ready."
     ],
     "file": "screenshots/operations.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -2097,7 +2632,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "7dbb5ad8b66ed60593c4484d9c9a39a69b1e845d443aec2e2a581ab3e30ed51a"
     }
   },
   {
@@ -2110,10 +2651,10 @@
       "Choose Archive or Delete a Presentation to jump to instructions for the buttons within each saved presentation block."
     ],
     "file": "screenshots/manual-search.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -2124,7 +2665,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "63035ed77e932c2ed06cb6680ea6233ca3e35bdbda394696ec15127d8bcaaac0"
     }
   },
   {
@@ -2142,9 +2689,9 @@
     "focus": ".presentation-export",
     "file": "screenshots/presentation-exports.png",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -2155,7 +2702,13 @@
         "width": 1010,
         "height": 811
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3675
+      ],
+      "sha256": "5e4f1da79e1bf8511fa7c2385a5cfa12f49665df813a0aea0aad99c68994aed5"
     }
   },
   {
@@ -2172,9 +2725,9 @@
     "focus": "[name=target_url]",
     "file": "screenshots/link-controls.png",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -2185,7 +2738,13 @@
         "width": 1010,
         "height": 811
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3675
+      ],
+      "sha256": "d8e477e7ce62df663991cdac60f6d8a26630f8ef7827254da5ae30ce6b549a8f"
     }
   },
   {
@@ -2199,10 +2758,10 @@
       "Confirm only when the permanent loss of visit history is intended. Other presentations, files, and QR destinations stay intact."
     ],
     "file": "screenshots/reset-statistics.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -2211,10 +2770,17 @@
         "x": 270,
         "y": 0,
         "width": 1010,
-        "height": 523
+        "height": 591
       },
-      "source": "native browser PNG; no resizing or sharpening"
-    }
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        2678
+      ],
+      "sha256": "62583dfeb9dba03bf54e00690e9c38a8eba3da052b35d78ad5d0c54c36a7d439"
+    },
+    "elevated": true
   },
   {
     "chapter": 5,
@@ -2229,9 +2795,9 @@
     "focus": ".closeout-form",
     "file": "screenshots/closeout-amounts.png",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -2242,7 +2808,13 @@
         "width": 1010,
         "height": 826
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3743
+      ],
+      "sha256": "85e66473d5c109e8a6ace349b9b7dc58505f6b74d75a639d8d27e983da3b27fb"
     }
   },
   {
@@ -2260,9 +2832,9 @@
     "note": "This completed report contains fictional amounts.",
     "file": "screenshots/final-report.png",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -2271,9 +2843,15 @@
         "x": 270,
         "y": 0,
         "width": 1010,
-        "height": 812
+        "height": 811
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3675
+      ],
+      "sha256": "21254386cf9691b23addc3eeced0775bae3fc3b03a94eb1fea323a209b8c5cc9"
     }
   },
   {
@@ -2287,13 +2865,12 @@
       "Review daily digest settings and save. Ordinary profile edits preserve a paused digest.",
       "The account holder changes recovery email through the separate verification flow in My Profile."
     ],
-    "elevated": true,
     "file": "screenshots/edit-user.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "note": "The current form groups personal details together. Scroll to profile picture, username, role, digest preferences, and Save changes. No profile changes were saved.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -2304,7 +2881,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "17997c404af3504943dec3a769cb3a8a85e4394f59fead0ad45c54644b8cefa2"
     }
   },
   {
@@ -2321,9 +2904,9 @@
     "shell": true,
     "file": "screenshots/calendar-agenda.png",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 390,
         "height": 844
@@ -2334,7 +2917,13 @@
         "width": 390,
         "height": 844
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        1767,
+        3824
+      ],
+      "sha256": "6ab1da013c6b5c97ea0bdb4bb5db235e80d9d7c10c24950fec8681fac8008226"
     }
   },
   {
@@ -2351,10 +2940,9 @@
     "focus": "#recovery-email-heading",
     "file": "screenshots/recovery-email.png",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-10-13",
-    "note": "The retained illustration shows the earlier field arrangement. The current form places the new address on its own row, with the password and authenticator code below it.",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -2363,9 +2951,15 @@
         "x": 270,
         "y": 0,
         "width": 1010,
-        "height": 811
+        "height": 812
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3679
+      ],
+      "sha256": "5e5bbdcb0190e4c7bea6ef0d82297a04e93dade86d6424b97b63a40394e2a1a7"
     }
   },
   {
@@ -2382,9 +2976,9 @@
     "anonymous": true,
     "shell": true,
     "file": "screenshots/login.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -2395,7 +2989,13 @@
         "width": 1280,
         "height": 1000
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        5800,
+        4531
+      ],
+      "sha256": "bece259b7a79ab6b8e381c1ead986d3222af1efd9163a73fe610321bc6db3389"
     },
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
   },
@@ -2413,9 +3013,9 @@
     "anonymous": true,
     "shell": true,
     "file": "screenshots/forgot-password.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -2426,7 +3026,13 @@
         "width": 1280,
         "height": 1000
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        5800,
+        4531
+      ],
+      "sha256": "c9da33f45ed3159b87b0b7ae4dd24c69dceb933dee9d3a2c0144a572c9b305a5"
     },
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
   },
@@ -2436,29 +3042,35 @@
     "title": "Complete a Task and Review the Result",
     "route": "tasks.php?view=completed&scope=mine",
     "steps": [
-      "Select the check-mark Complete task action only when the work is finished.",
-      "If Complete Task? appears, confirm the named task with Complete Task, or use Cancel or Esc to leave it unchanged.",
-      "Review the completion notice and the Completed or Closed list. When the notice offers Undo, use it promptly to restore the previous status."
+      "Select the check-mark Complete task action only when the work is finished. On Tasks it completes the task immediately.",
+      "Review the completion notice and the Completed or canceled list. When the notice offers Undo, use it promptly to restore the previous status.",
+      "Completing a task keeps its details and status available for reference; it does not archive the task."
     ],
     "shell": true,
     "action": "task-confirmation",
     "note": "The completed list shows a fictional preview task. No task is completed by the capture utility.",
     "file": "screenshots/task-confirmation.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-24",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
-        "width": 1280,
+        "width": 1600,
         "height": 1000
       },
       "clip": {
         "x": 0,
         "y": 0,
-        "width": 1280,
-        "height": 964
+        "width": 1600,
+        "height": 678
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        7250,
+        3072
+      ],
+      "sha256": "1deb8c71282f43a12d99513f94a07e0a35c0592442a3828e62e8343825702245"
     }
   },
   {
@@ -2472,21 +3084,27 @@
       "Select the curved-arrow Restore task control. Details, status, owner, and due date are retained. An open overdue task becomes eligible for active reminders again."
     ],
     "file": "screenshots/task-archived.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-24",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
-        "width": 1280,
+        "width": 1600,
         "height": 1000
       },
       "clip": {
         "x": 270,
         "y": 0,
-        "width": 1010,
-        "height": 850
+        "width": 1330,
+        "height": 573
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        6027,
+        2596
+      ],
+      "sha256": "f21170cb31c6758f0e111924ff4b6de66d1c9b75161c0087578f22229c638a30"
     }
   },
   {
@@ -2499,10 +3117,10 @@
       "Browser page-load and document-response measurements are separate. No public-client samples in this isolated preview is not evidence of a network failure."
     ],
     "file": "screenshots/network.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -2513,7 +3131,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "a26dcc722fa8d92f970826bcc738a9ba237942dd3f5ea5098a0da3508ee32736"
     }
   },
   {
@@ -2527,10 +3151,10 @@
     ],
     "elevated": true,
     "file": "screenshots/admin-countdown.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -2541,7 +3165,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "da8dd2a4ee17367369c85a1e153dae1f1ccbc66e69584e55981da04e3f38c8ef"
     }
   },
   {
@@ -2559,20 +3189,26 @@
     "action": "network-reset",
     "note": "The confirmation was canceled; no statistics were reset during screenshot capture.",
     "file": "screenshots/network-reset.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
       },
       "clip": {
-        "x": 392,
-        "y": 275,
+        "x": 384,
+        "y": 357,
         "width": 496,
-        "height": 450
+        "height": 285
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        2248,
+        1291
+      ],
+      "sha256": "af1748619e91b3bc17255d255afee278cf0b365c8f64ea12dd7bbbde9fed0934"
     },
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
   },
@@ -2586,10 +3222,10 @@
       "Apply owner/date/state filters and check the current summary. View opens read-only detail; Edit returns through the allowed expense list."
     ],
     "file": "screenshots/reimbursement-expenses.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -2600,7 +3236,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "4146570d5ae9436a4cf82bc38899a9aac59655d7b40d63dee555d3b0c2e9f07c"
     }
   },
   {
@@ -2614,10 +3256,10 @@
       "Review Dates for New Request before Create Draft Request from Selected Expenses."
     ],
     "file": "screenshots/reimbursement-selection.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -2628,7 +3270,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "6f5950066975a01f01d9cfc1f2e78573dd2b63b1f0b0083546729d6de3b8ab38"
     }
   },
   {
@@ -2643,11 +3291,11 @@
     ],
     "shell": false,
     "file": "screenshots/reimbursement-expense-entry.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "note": "Fictional documentation records. The screen continues below the illustrated area.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -2658,7 +3306,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "59107db1c26e42b39a4fff469e3219a0585ea80aa626124a46b739af0fb321b5"
     }
   },
   {
@@ -2673,11 +3327,11 @@
     ],
     "shell": false,
     "file": "screenshots/reimbursement-receipts.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "note": "Scrolled expense editor. Preview is a fictional PDF receipt; the original remains downloadable.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -2688,7 +3342,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "b2f5d96be43ab9d76d2f33da1a5c3734bd438e5a7e17c5d0e7b52bf896dfa2c2"
     }
   },
   {
@@ -2703,11 +3363,11 @@
     ],
     "shell": false,
     "file": "screenshots/reimbursement-requests.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "note": "Fictional documentation records. The screen continues below the illustrated area.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -2718,7 +3378,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "bcef31abac2fd512787abbe6d244bbbd2233825c235c760027b4104f4e4f1275"
     }
   },
   {
@@ -2732,10 +3398,10 @@
       "Download Report PDF or Download Package ZIP for review, then Review and Submit."
     ],
     "file": "screenshots/reimbursement-draft.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -2746,7 +3412,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "96f221fbd2166a02a632ad1bf1fa1b819467ec9102332a49244af57d7747768d"
     }
   },
   {
@@ -2759,10 +3431,10 @@
       "Open Original Receipt for the complete file. Choose Edit Expense only when you own the editable expense."
     ],
     "file": "screenshots/reimbursement-detail.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -2773,7 +3445,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "c20748fbd1a7df72e8f1f2105d93a6f5eff6ff1a216bb590d0026b814d994a94"
     }
   },
   {
@@ -2783,13 +3461,13 @@
     "route": "reimbursement_submit.php?id=1",
     "steps": [
       "Check To, Cc, Bcc, and the readable Email Preview, including your saved note.",
-      "Only one ZIP is attached; it contains the report PDF, expense CSV, and original receipts. Download it before submitting."
+      "Only one ZIP is attached; it contains the report PDF, expense CSV, and receipts. This retained view shows original photos. Large requests now offer Reduce Photo Sizes to prepare smaller copies without changing uploads. Download the package and check readability before submitting."
     ],
     "file": "screenshots/reimbursement-review.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -2800,8 +3478,15 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
-    }
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "c1f3666d610b1d97fef19833b6b32de1b061a7f5fbb2e1885f0f7b9daf0aaae7"
+    },
+    "note": "Normal-size package example. Separate illustrations show an oversized photo package and its smaller prepared copies."
   },
   {
     "chapter": 14,
@@ -2810,14 +3495,14 @@
     "route": "reimbursement_submit.php?id=1",
     "steps": [
       "The gauge shows usage of the 18 MB ZIP limit. The encoded email, including headers and message, must also fit within 25 MB.",
-      "Match the PDF, CSV, and original receipt filenames to the expense list. The request also limits original files to 15 MB and 100 receipts.",
+      "Match the PDF, CSV, and receipt filenames to the expense list. The current request limit is 100 receipts and 25 MB of packaged receipt files. Reduce Photo Sizes can shrink photo copies; PDFs are unchanged and originals are retained.",
       "Check I Have Reviewed the Recipients, Email, and Package, then Submit Reimbursement Request. Wait for progress and check delivery afterward; Submitted does not mean paid."
     ],
     "file": "screenshots/reimbursement-confirm.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -2828,8 +3513,16 @@
         "width": 1010,
         "height": 811
       },
-      "source": "native browser PNG; no resizing or sharpening"
-    }
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3675
+      ],
+      "sha256": "d5e80c8576b8872222aea0373140af9985b8513ad1e8dcab3e2d59d07ba38311"
+    },
+    "elevated": false,
+    "note": "Normal-size package example. Separate illustrations show an oversized photo package and its smaller prepared copies."
   },
   {
     "chapter": 14,
@@ -2843,11 +3536,11 @@
     ],
     "shell": false,
     "file": "screenshots/reimbursement-delivery.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "note": "The fictional request is queued in an isolated environment with no mail worker. No email was sent.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -2856,9 +3549,15 @@
         "x": 270,
         "y": 0,
         "width": 1010,
-        "height": 850
+        "height": 811
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3675
+      ],
+      "sha256": "591b203567a314e4149e46772f708009c5ff6e678fff564ea631b928e4fb3038"
     }
   },
   {
@@ -2873,11 +3572,11 @@
     ],
     "shell": false,
     "file": "screenshots/reimbursement-accounts.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "note": "Fictional documentation records. The screen continues below the illustrated area.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -2888,7 +3587,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "36cbae474eb132f14ecd35fc7667590d88447cfc9f16fa7836ba90009a96f399"
     }
   },
   {
@@ -2903,11 +3608,10 @@
     ],
     "shell": false,
     "file": "screenshots/reimbursement-setup.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "note": "Fictional documentation records in an earlier setup view. Version 2.5.3 replaces Organization Name with the Account Name from Account Settings. The recipient fields continue below the illustrated area.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -2916,9 +3620,15 @@
         "x": 270,
         "y": 0,
         "width": 1010,
-        "height": 688
+        "height": 833
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3775
+      ],
+      "sha256": "e41a6447d1442dfaf0e17fa70b8c7734d073b1ccc789857ccbe1f907d6d4a31b"
     }
   },
   {
@@ -2933,11 +3643,11 @@
     ],
     "shell": false,
     "file": "screenshots/reimbursement-profile.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "note": "Personal Details section from the current profile screen, with fictional example.org addresses.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -2948,7 +3658,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "149bd9bc3136e65293f0ad5f01c842bd7354342798264c5a8d3f6a572cea849d"
     }
   },
   {
@@ -2961,10 +3677,10 @@
       "Read the elapsed time since the event alongside its dates, then open the event to finish its report."
     ],
     "file": "screenshots/dashboard-timing.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -2975,7 +3691,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "6add512587f500cb40cd7c9df863f61ff4c857dcb3ba560c42f6b967878824c4"
     }
   },
   {
@@ -2989,10 +3711,10 @@
       "Review restored text against the current record; files and changes on another browser are not restored."
     ],
     "file": "screenshots/browser-draft-recovery.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -3003,7 +3725,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "6015c0171de70bd593f671e6189803bfe192969269816545a8b841f327fecee0"
     }
   },
   {
@@ -3017,10 +3745,10 @@
       "These actions do not save other unsaved edits. Remove on an unsaved block and file-removal checkboxes are different actions."
     ],
     "file": "screenshots/presentation-management.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -3031,7 +3759,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "208f609630a672463dede4529f091310c768e430f4de12035a7f1bc674cc8a98"
     }
   },
   {
@@ -3045,22 +3779,29 @@
       "Select Delete Permanently only when its resources and visit history should also be removed. This cannot be undone."
     ],
     "file": "screenshots/presentation-delete-confirmation.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
       },
       "clip": {
-        "x": 392,
-        "y": 363,
+        "x": 384,
+        "y": 338,
         "width": 496,
-        "height": 273
+        "height": 323
       },
-      "source": "native browser PNG; no resizing or sharpening"
-    }
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        2248,
+        1464
+      ],
+      "sha256": "796a91393dc5065ed427c70ada8bc5f2fa8e76e8171eba131da49a7c5b809125"
+    },
+    "elevated": true
   },
   {
     "chapter": 5,
@@ -3073,10 +3814,10 @@
       "An administrator can delete an archived presentation permanently; it has no restore path afterward."
     ],
     "file": "screenshots/presentation-restore.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -3085,9 +3826,15 @@
         "x": 270,
         "y": 0,
         "width": 1010,
-        "height": 736
+        "height": 734
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3326
+      ],
+      "sha256": "e459cff2ea088d26b6dcd4189fa4617ea0c0f18262f00e45dac9e19492d632cb"
     }
   },
   {
@@ -3101,10 +3848,10 @@
       "Cancel or confirm Reset Statistics to Zero. This clears visit history permanently, while keeping the QR link and resource."
     ],
     "file": "screenshots/presentation-link-reset.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -3113,10 +3860,17 @@
         "x": 270,
         "y": 0,
         "width": 1010,
-        "height": 578
+        "height": 646
       },
-      "source": "native browser PNG; no resizing or sharpening"
-    }
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        2927
+      ],
+      "sha256": "f8f2a580cbbae07decb5a0061b0e4d377df64b692ae45ed37645baaba92f391e"
+    },
+    "elevated": true
   },
   {
     "chapter": 5,
@@ -3128,10 +3882,10 @@
       "Compare the original and corrected totals and the recorded reason. Finalized history is retained; archive a protected event instead of deleting it."
     ],
     "file": "screenshots/financial-history.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -3142,7 +3896,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "a0f86595a07ccf4e8ce3a7ab17e4785d215cd23e3c9d4d0c32bd6caf83d50b83"
     }
   },
   {
@@ -3155,10 +3915,10 @@
       "Enter Correction Reason and check each amount before Save Correction. Prior revisions remain available."
     ],
     "file": "screenshots/financial-correction.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -3169,7 +3929,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "8c23cd06d1542c7313fd96ab29cfab4d55ffde06633631207097555fc3b7d668"
     }
   },
   {
@@ -3182,10 +3948,10 @@
       "Open Use Existing when a match is correct. If these are distinct records, explicitly acknowledge that before creating the new one."
     ],
     "file": "screenshots/duplicate-record-warning.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-26",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -3196,7 +3962,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "fbe757b5fe53438868cc6abd489a348ebfeb01246e86ac3d7dc23b65d94b0873"
     }
   },
   {
@@ -3210,10 +3982,10 @@
       "Review errors and reload if the record changed; do not assume a failed operation completed."
     ],
     "file": "screenshots/record-merge.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -3224,7 +3996,13 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "a0113d5f24ca26fb55c6411c31ff4c0b7377d8dc0e0dc8b399ee910a7b075f96"
     }
   },
   {
@@ -3237,10 +4015,10 @@
       "Check each affected task, owner, status, and date. Apply Updates only when the review matches your intent."
     ],
     "file": "screenshots/task-bulk-preview.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -3249,9 +4027,15 @@
         "x": 270,
         "y": 0,
         "width": 1010,
-        "height": 445
+        "height": 481
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        2180
+      ],
+      "sha256": "43e00704712f6dccee55a86ffad78af390545ce6bd04a959815fed7cbe139f54"
     }
   },
   {
@@ -3264,10 +4048,10 @@
       "Edits affect future copies. Existing event tasks remain independent; review them separately when timing changes."
     ],
     "file": "screenshots/standard-task-details.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -3278,23 +4062,29 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "67c3d769123df48444b40375b39bc33e2db02fd08f857fb365c4a778b3e9e858"
     }
   },
   {
     "chapter": 9,
     "id": "map-pending-filters",
     "title": "Apply pending map filter changes",
-    "route": "map.php",
+    "route": "map.php?date_from=2026-11-10&date_to=2026-11-14",
     "steps": [
       "Change Lifecycle, Confirmation, dates, or Location.",
       "The highlighted Apply Filters button indicates that changes have not yet updated the results. Select it to refresh; Clear returns to the defaults."
     ],
     "file": "screenshots/map-pending-filters.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.53125,
       "viewport": {
         "width": 1280,
         "height": 1000
@@ -3305,7 +4095,14 @@
         "width": 1010,
         "height": 850
       },
-      "source": "native browser PNG; no resizing or sharpening"
+      "source": "native browser PNG; no resizing or sharpening",
+      "map_provider": "amazon",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "02ec64269e3ef6ec90c6b610144d2e55c586bb9f75c62f793484dcc72b55fa40"
     }
   },
   {
@@ -3318,11 +4115,226 @@
       "Review embedded receipt pages alongside Expense Detail and Receipt Files. The original receipt and CSV remain inside the ZIP."
     ],
     "file": "screenshots/reimbursement-report-receipt.png",
-    "captured_at": "2026-10-13",
+    "captured_at": "2026-11-18",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
-      "render_dpi": 300,
-      "source": "actual generated fictional report, receipt page 3"
+      "render_dpi": 435,
+      "source": "actual generated fictional report, receipt page 3",
+      "dpi": 435,
+      "native_pixels": [
+        3698,
+        4785
+      ],
+      "sha256": "74938d7b197186f13671967b147a799a9015f61dd715462a7628a1cb896c7cb9"
     }
+  },
+  {
+    "id": "engagement-cancel",
+    "chapter": 5,
+    "title": "Review an engagement cancellation",
+    "route": "engagements.php",
+    "steps": [
+      "Use the red Cancel Engagement action for the intended Scheduled engagement. Editors and administrators can cancel.",
+      "Enter the cancellation reason and type CANCEL exactly. Review the engagement name before confirming.",
+      "Confirm only when the event is canceled. Associated tasks are archived while their completion history is preserved. This preview dialog was not submitted."
+    ],
+    "file": "screenshots/engagement-cancel.png",
+    "captured_at": "2026-11-18",
+    "capture": {
+      "device_scale_factor": 4.53125,
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "clip": {
+        "x": 384,
+        "y": 185,
+        "width": 496,
+        "height": 630
+      },
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        2248,
+        2855
+      ],
+      "sha256": "de9277e7c2258bfcea2daf8dd697826293d214ffe578f8e1f6278cdbd74ae385"
+    },
+    "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
+  },
+  {
+    "id": "presentation-optional",
+    "chapter": 5,
+    "title": "Mark an engagement as not requiring a presentation",
+    "route": "edit_engagement.php?id=1",
+    "focus": "#presentations-container",
+    "steps": [
+      "Open Edit Engagement and find the Presentation(s) section.",
+      "Select No Presentation Required when the event does not need a presentation. The presentation fields are hidden without deleting saved presentations.",
+      "Use Save Changes to save the decision. Clear the option when presentations are needed again. This preview was not saved."
+    ],
+    "file": "screenshots/presentation-optional.png",
+    "captured_at": "2026-11-18",
+    "capture": {
+      "device_scale_factor": 4.53125,
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "clip": {
+        "x": 270,
+        "y": 0,
+        "width": 1010,
+        "height": 850
+      },
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "6438e616d459710787ec0c0c39306e67c495e17a6bf30f84d0c206fae603db33"
+    },
+    "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
+  },
+  {
+    "id": "presentation-duplicate",
+    "chapter": 5,
+    "title": "Prepare an independent presentation copy",
+    "route": "edit_engagement.php?id=1",
+    "focus": ".presentation-entry:has(input[name$=\"[duplicate_from_id]\"])",
+    "steps": [
+      "Choose Duplicate Presentation on the source presentation.",
+      "Review the copied topic, speaker, date, time and file choices, then adjust them for the new session.",
+      "Save Changes creates the new presentation and its own QR links. The original presentation remains independent. This illustration shows an unsaved copy."
+    ],
+    "file": "screenshots/presentation-duplicate.png",
+    "captured_at": "2026-11-18",
+    "capture": {
+      "device_scale_factor": 4.53125,
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "clip": {
+        "x": 270,
+        "y": 0,
+        "width": 1010,
+        "height": 850
+      },
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "e769fcea0f395a2ca3ff1f1d472e89e20025d5c21b569723c9fcba2136329f61"
+    },
+    "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
+  },
+  {
+    "id": "reimbursement-photo-reduction",
+    "chapter": 14,
+    "title": "Prepare smaller receipt photos for email",
+    "route": "reimbursement_submit.php?id=3",
+    "focus": "[aria-labelledby=\"receipt-photo-heading\"]",
+    "steps": [
+      "Review the Large Receipt Photos Detected panel and compare the package size with the displayed email limits.",
+      "Use Reduce Photo Sizes to prepare smaller email copies. The original stored receipts are preserved.",
+      "Download the prepared package to confirm that every receipt remains readable, then complete the submission review. Preparing smaller copies does not send the reimbursement email."
+    ],
+    "file": "screenshots/reimbursement-photo-reduction.png",
+    "captured_at": "2026-11-18",
+    "capture": {
+      "device_scale_factor": 4.53125,
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "clip": {
+        "x": 270,
+        "y": 0,
+        "width": 1010,
+        "height": 850
+      },
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "853859a676fe3e2df1408894de2619d16fe92c70dae89031de2527e14dc3070b"
+    },
+    "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
+  },
+  {
+    "id": "presentation-upload-progress",
+    "chapter": 5,
+    "title": "Watch a presentation upload before the final save",
+    "route": "edit_engagement.php?id=1",
+    "shell": true,
+    "steps": [
+      "Select the intended PDF notes or PowerPoint file, then choose Save Changes.",
+      "The upload panel reports the file and transferred percentage. Keep the page open through the Saving Changes stage.",
+      "Transient chunk failures retry automatically. If retry is needed, keep the same page open and select Retry Save. This illustration uses a large disposable preview file; the final engagement save was blocked."
+    ],
+    "file": "screenshots/presentation-upload-progress.png",
+    "captured_at": "2026-11-18",
+    "capture": {
+      "device_scale_factor": 4.53125,
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "clip": {
+        "x": 0,
+        "y": 0,
+        "width": 1280,
+        "height": 1000
+      },
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        5800,
+        4531
+      ],
+      "sha256": "cb2061c419a7995d0339b8a9fda1281f3651ce9af995dd9fd66ab62c86df5a4e"
+    },
+    "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
+  },
+  {
+    "id": "reimbursement-photo-reduced",
+    "chapter": 14,
+    "title": "Review the smaller email copies before submitting",
+    "route": "reimbursement_submit.php?id=3&photos=reduced",
+    "focus": "[aria-labelledby=\"receipt-photo-heading\"]",
+    "steps": [
+      "Compare the original receipt-file size with the smaller prepared copies. The original uploads remain unchanged.",
+      "Download the prepared package and check that every receipt remains readable. Review both the ZIP and encoded email limits.",
+      "Complete the normal submission review only after these checks. Preparing these copies does not send an email."
+    ],
+    "file": "screenshots/reimbursement-photo-reduced.png",
+    "captured_at": "2026-11-18",
+    "capture": {
+      "device_scale_factor": 4.53125,
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "clip": {
+        "x": 270,
+        "y": 0,
+        "width": 1010,
+        "height": 850
+      },
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        4577,
+        3852
+      ],
+      "sha256": "de2110d11fc202b07f988b57405e17665f081eac473fde852d139fbb7f09b5ff"
+    },
+    "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
   }
 ]

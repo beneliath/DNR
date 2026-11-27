@@ -68,7 +68,7 @@ expectFollowUpTaskFeature(
         && str_contains($helpers, "'my' => 'My Active Work'")
         && str_contains($helpers, "'overdue' => 'Overdue'")
         && str_contains($helpers, "'today' => 'Due Today'")
-        && str_contains($helpers, "'upcoming' => 'Next ' . \$upcomingDays . ' days'")
+        && str_contains($helpers, "'upcoming' => 'Next ' . \$upcomingDays . ' Days'")
         && str_contains($helpers, "applicationWorkflowSetting('task_upcoming_days')")
         && str_contains($queue, 'assigned_to IS NULL')
         && str_contains($queue, "t.status = 'waiting'"),
@@ -86,8 +86,8 @@ expectFollowUpTaskFeature(
     str_contains($queue, '<time class="task-due-date"')
         && str_contains($queue, 'datetime="<?php echo htmlspecialchars($task[\'due_date\']')
         && str_contains($queue, 'match ($row_due_key)')
-        && str_contains($queue, "'overdue' => 'Overdue, due ' . \$task['due_date']")
-        && str_contains($queue, "'today' => 'Due today, ' . \$task['due_date']")
+        && str_contains($queue, "'overdue' => 'Overdue, Due ' . \$task['due_date']")
+        && str_contains($queue, "'today' => 'Due Today, ' . \$task['due_date']")
         && str_contains($queue, "? 'Due ' . \$task['due_date']")
         && str_contains($queue, 'aria-label="<?php echo htmlspecialchars($task_due_aria_label')
         && str_contains($queue, "\$due_presentation['date_label']")
@@ -127,13 +127,10 @@ expectFollowUpTaskFeature(
     'active overdue and due-today rows should have neutral backgrounds with theme-aware edges, hover, and keyboard-focus feedback.'
 );
 expectFollowUpTaskFeature(
-    str_contains($queue, 'class="task-priority-legend"')
-        && str_contains($queue, "['urgent', 'high', 'normal', 'low']")
-        && str_contains($queue, "htmlspecialchars(\$priority_labels[\$priority_value], ENT_QUOTES, 'UTF-8')")
-        && !str_contains($queue, "\$priority_labels[\$priority_value] . ' Priority'")
+    str_contains($queue, "\$priority_labels[\$task['priority']] . ' Priority'")
         && str_contains($queue, 'task-priority-legend-item task-priority-')
         && preg_match('/\.task-priority-legend-item\s*\{[^}]*padding:\s*3px 7px;[^}]*border-radius:\s*999px;/s', $styles) === 1,
-    'the queue should explain every priority color with short, title-cased legend badges.'
+    'each task should identify its priority with a compact labeled badge.'
 );
 expectFollowUpTaskFeature(
     str_contains($queue, 'requireValidCsrfToken()')
@@ -187,10 +184,16 @@ expectFollowUpTaskFeature(
 );
 expectFollowUpTaskFeature(
     preg_match(
-        '/\.follow-up-task-form #task-subject-search\s*\{[^}]*width:\s*100%;[^}]*margin-bottom:\s*10px;/s',
+        '/\.task-record-search-dialog #task-subject-search\s*\{[^}]*width:\s*100%;[^}]*margin-bottom:\s*10px;/s',
         $styles
     ) === 1,
-    'the related-record search should span the task form and remain separated from its select.'
+    'the related-record search should span its dialog.'
+);
+expectFollowUpTaskFeature(
+    str_contains($form, '<dialog id="task-record-search-dialog"')
+        && str_contains($form, 'aria-controls="task-record-search-dialog"')
+        && str_contains($form, 'id="task-record-search-cancel"'),
+    'Change Record should open an accessible search dialog with a Cancel action.'
 );
 expectFollowUpTaskFeature(
     str_contains($helpers, 'LEFT JOIN organizations o ON o.id = c.organization_id')

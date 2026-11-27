@@ -72,12 +72,14 @@ require_once __DIR__.'/audience_collection_customization.php';
 require_once __DIR__.'/audience_collection_embed.php';
 
 const AUDIENCE_COLLECTION_KINDS = ['hosted','embedded','popup','landing','survey','preferences'];
+// Allow two 250-person sessions on the same venue Wi-Fi, with room for retries.
+const AUDIENCE_SIGNUP_IP_HOURLY_LIMIT = 600;
 const AUDIENCE_COLLECTION_QUESTIONS = ['radio','checkboxes','range','text','dropdown','email','contact','content'];
 const AUDIENCE_SURVEY_STARTERS = [
-    'event-scale'=>['Satisfaction','Post-event (1-10 scale) survey','Post-event satisfaction survey on a 1–10 scale. Includes an intro and 2 questions.'],
-    'growth'=>['Growth strategy','Growth opportunities','A five-question survey to engage your audience and identify opportunities for growth.'],
-    'channels'=>['Effectiveness','Where did you hear about us?','A simple one-question survey to learn which channels reach your audience.'],
-    'event-emojis'=>['Satisfaction','Post-event emojis survey','Post-event satisfaction using emojis. Includes an intro and 2 questions.'],
+    'event-scale'=>['Satisfaction','Post-Event (1-10 Scale) Survey','Post-event satisfaction survey on a 1–10 scale. Includes an intro and 2 questions.'],
+    'growth'=>['Growth Strategy','Growth Opportunities','A five-question survey to engage your audience and identify opportunities for growth.'],
+    'channels'=>['Effectiveness','Where Did You Hear About Us?','A simple one-question survey to learn which channels reach your audience.'],
+    'event-emojis'=>['Satisfaction','Post-Event Emojis Survey','Post-event satisfaction using emojis. Includes an intro and 2 questions.'],
 ];
 
 function audienceCollectionStarter(string $kind,string $starter,string $name): array
@@ -87,7 +89,7 @@ function audienceCollectionStarter(string $kind,string $starter,string $name): a
         $q=static fn($id,$type,$label,$options=[])=>['id'=>$id,'type'=>$type,'label'=>$label,'required'=>true,'options'=>$options];
         if($starter==='channels')$d['questions']=[$q('q1','radio','Where did you hear about us?',['Our website','Social media','A friend','An event','Other'])];
         elseif($starter==='growth')$d['questions']=[$q('q1','text','What do you value most about our work?'),$q('q2','text','What would you like to see more of?'),$q('q3','text','What could we improve?'),$q('q4','range','How likely are you to recommend us?'),$q('q5','text','Is there anything else you would like to share?')];
-        else{$label=str_starts_with($starter,'event')?'How was your experience at our event?':'How was your experience?';$d['questions']=[$q('q1',str_ends_with($starter,'emojis')?'radio':'range',$label,str_ends_with($starter,'emojis')?['😃 Great','🙂 Good','😐 Neutral','🙁 Could be better']:[]),$q('q2','text','What would you like us to know?')];$d['questions'][1]['required']=false;}
+        else{$label=str_starts_with($starter,'event')?'How was your experience at our event?':'How Was Your Experience?';$d['questions']=[$q('q1',str_ends_with($starter,'emojis')?'radio':'range',$label,str_ends_with($starter,'emojis')?['😃 Great','🙂 Good','😐 Neutral','🙁 Could be better']:[]),$q('q2','text','What would you like us to know?')];$d['questions'][1]['required']=false;}
     }elseif($kind==='landing'){
         if(!in_array($starter,['blank','grow','announcement'],true))$starter='grow';
         if($starter==='grow'){$d['title']='Join our community';$d['sections']=[['type'=>'heading','text'=>'Be the first to know','url'=>''],['type'=>'text','text'=>'Get our latest stories and updates delivered to your inbox.','url'=>'']];}
@@ -112,9 +114,9 @@ function audienceCollectionDefaults(string $kind, string $name = ''): array
         'required'=>['email'], 'group_ids'=>[], 'tag_ids'=>[], 'permissions'=>[],
         'color'=>$kind==='embedded'?'#111111':'#007c89', 'background'=>$kind==='embedded'?'#ffffff':'#f6f6f4', 'text_color'=>'#241c15',
         'font'=>'Arial', 'web_font'=>'', 'web_font_name'=>'', 'width'=>$kind==='embedded'?600:640, 'logo'=>'', 'logo_width'=>240, 'logo_resized'=>false, 'description'=>'', 'favicon'=>'',
-        'labels'=>['email'=>'Email address','first_name'=>'First name','last_name'=>'Last name','phone'=>'Phone number'],
-        'system'=>['unsubscribe_title'=>'Unsubscribe from emails?','unsubscribe_intro'=>'You can stop emails from this audience at any time.','unsubscribe_button'=>'Unsubscribe','unsubscribe_done'=>'You will no longer receive emails from this audience.','confirm_title'=>'Confirm your subscription','confirm_intro'=>'Confirm that you want to receive emails from *|LIST:COMPANY|*.','confirm_button'=>'Yes, subscribe me','confirm_done'=>'Your email subscription is confirmed.'],
-        'sections'=>[], 'questions'=>$kind==='survey'?[['id'=>'q1','type'=>'radio','label'=>'How was your experience?','required'=>true,'options'=>['Great','Good','Could be better']]]:[],
+        'labels'=>['email'=>'Email Address','first_name'=>'First Name','last_name'=>'Last Name','phone'=>'Phone Number'],
+        'system'=>['unsubscribe_title'=>'Unsubscribe from Emails?','unsubscribe_intro'=>'You can stop emails from this audience at any time.','unsubscribe_button'=>'Unsubscribe','unsubscribe_done'=>'You will no longer receive emails from this audience.','confirm_title'=>'Confirm Your Subscription','confirm_intro'=>'Confirm that you want to receive emails from *|LIST:COMPANY|*.','confirm_button'=>'Yes, Subscribe Me','confirm_done'=>'Your email subscription is confirmed.'],
+        'sections'=>[], 'questions'=>$kind==='survey'?[['id'=>'q1','type'=>'radio','label'=>'How Was Your Experience?','required'=>true,'options'=>['Great','Good','Could be better']]]:[],
         'origins'=>[], 'popup'=>['delay'=>5,'trigger'=>'delay','frequency'=>7,'device'=>'all','paths'=>[],'exclude_paths'=>[],'countries'=>[]],
         'variants'=>[], 'quiz'=>[],
     ];
@@ -229,7 +231,11 @@ function audienceCollectionDocument(array $input, string $kind, array $fields, a
     foreach (array_slice(is_array($input['sections']??null)?$input['sections']:[],0,30) as $s) {
         if (!is_array($s) || !in_array($s['type']??'', ['heading','text','image','button','divider'],true)) throw new InvalidArgumentException('Choose a supported section.');
         $section=['type'=>$s['type'],'text'=>audienceCollectionText($s['text']??'',5000),'url'=>audienceCollectionUrl($s['url']??'',$s['type']==='image')];
-        if($s['type']==='image'&&isset($s['width'])&&$s['width']!=='')$section['width']=audienceDesignNumber($s['width'],40,1200);
+        if($s['type']==='image'){
+            $section['align']=$s['align']??'left';
+            if(!in_array($section['align'],['left','center','right'],true))throw new InvalidArgumentException('Choose a supported image alignment.');
+            if(isset($s['width'])&&$s['width']!=='')$section['width']=audienceDesignNumber($s['width'],40,1200);
+        }
         $d['sections'][]=$section;
     }
     $d['questions']=[]; $ids=[];
@@ -295,7 +301,7 @@ trait AudienceCollection
                 $doc=audienceCollectionBrandFontDefaults($doc,$settings['brand']??[]);
                 foreach (['opt_in','permission','language'] as $key) if (isset($settings['collection'][$key])) $doc[$key]=$settings['collection'][$key];
                 foreach ($this->groups() as $group) if ($group['display_type']!=='hidden') $doc['group_ids'][]=(int)$group['id'];
-                if ($kind==='preferences') { $doc['title']='Update your preferences';$doc['intro']='Choose the information and interests you share with us.';$doc['button']='Save preferences';$doc['thanks']='Your preferences have been saved.'; }
+                if ($kind==='preferences') { $doc['title']='Update Your Preferences';$doc['intro']='Choose the information and interests you share with us.';$doc['button']='Save Preferences';$doc['thanks']='Your preferences have been saved.'; }
             }
             $doc=audienceCollectionDocument($doc,$kind,$this->fields(),$this->groups(),$this->tags());
             if ($old) $this->write('UPDATE marketing_collection_resources SET name=?,draft_json=?,version=version+1 WHERE audience_id=? AND id=?',[$name,json_encode($doc,JSON_THROW_ON_ERROR),$this->audienceId,$id]);
@@ -303,6 +309,18 @@ trait AudienceCollection
                 $this->write('INSERT INTO marketing_collection_resources(audience_id,kind,name,public_key,draft_json) VALUES (?,?,?,?,?)',[$this->audienceId,$kind,$name,bin2hex(random_bytes(32)),json_encode($doc,JSON_THROW_ON_ERROR)]);
                 $id=(int)$this->db->insert_id;
             }
+            return $id;
+        });
+    }
+
+    public function renameCollection(int $id, int $version, string $name): int
+    {
+        $name=audienceText(['name'=>$name],'name',100);
+        if($name==='')throw new InvalidArgumentException('Name this form or page.');
+        return $this->transaction(function()use($id,$version,$name):int{
+            $resource=$this->collectionResource($id,true);
+            if((int)$resource['version']!==$version)throw new InvalidArgumentException('This form changed. Reload before renaming.');
+            $this->write('UPDATE marketing_collection_resources SET name=?,version=version+1 WHERE audience_id=? AND id=?',[$name,$this->audienceId,$id]);
             return $id;
         });
     }
@@ -381,7 +399,12 @@ trait AudienceCollection
         catch (Throwable) { throw new InvalidArgumentException('This form expired. Reload the page and try again.'); }
         if (($p['account']??'')!==currentAccountKey() || ($p['audience']??0)!==$this->audienceId || ($p['resource']??0)!==(int)$r['id'] || ($p['revision']??0)!==(int)$r['published_revision'] || ($p['issued']??0)>time()-2 || ($p['issued']??0)<time()-7200 || !preg_match('/^[a-f0-9]{48}$/D',$p['nonce']??'') || !preg_match('/^[a-f0-9]{64}$/D',$p['visitor']??'')) throw new InvalidArgumentException('This form expired. Reload the page and try again.');
         if (audienceText($input,'website',200)!=='') throw new InvalidArgumentException('The response could not be accepted.');
-        $this->collectionRateLimit($ip,60);
+        $signup = in_array($r['kind'], ['hosted','embedded','popup','landing'], true);
+        if ($signup) {
+            $this->collectionRateLimit('signup-ip:'.$ip, AUDIENCE_SIGNUP_IP_HOURLY_LIMIT);
+        } else {
+            $this->collectionRateLimit($ip,60);
+        }
         return $this->transaction(function() use($r,$input,$p,$base,$interactionLocation) {
             $fresh=$this->collectionResource((int)$r['id'],true);
             if ($fresh['state']!=='published' || (int)$fresh['published_revision']!==(int)$p['revision']) throw new InvalidArgumentException('This form has changed. Reload and try again.');
@@ -418,16 +441,19 @@ trait AudienceCollection
                 if($contact)$this->write("INSERT INTO marketing_contact_events(contact_id,actor_user_id,actor_label,actor_type,event_type,details_json) VALUES (?,NULL,'Survey recipient','recipient','survey-response',?)",[$contact['id'],json_encode(['resource_id'=>(int)$r['id'],'response_id'=>$response]+($interactionLocation?['interaction_location'=>$interactionLocation]:[]),JSON_THROW_ON_ERROR)]);
             }
             return ['confirmed'=>$confirmation,'duplicate'=>false];
-        });
+        }, readCommitted: $signup);
     }
 
     public function collectionRateLimit(string $identifier, int $limit): void
     {
-        $this->write('DELETE FROM marketing_collection_limits WHERE audience_id=? AND hour_start<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 48 HOUR) LIMIT 100',[$this->audienceId]);
-        $bucket=hash('sha256',currentAccountKey().'|collection|'.$identifier); $hour=gmdate('Y-m-d H:00:00');
-        $this->write('INSERT INTO marketing_collection_limits(audience_id,bucket_hash,hour_start) VALUES (?,?,?) ON DUPLICATE KEY UPDATE attempts=attempts+1',[$this->audienceId,$bucket,$hour]);
-        $attempts=(int)$this->one('SELECT attempts FROM marketing_collection_limits WHERE audience_id=? AND bucket_hash=? AND hour_start=?',[$this->audienceId,$bucket,$hour])['attempts'];
-        if ($attempts>$limit) throw new AudienceRateLimitException('rate_limit','Too many attempts. Please try again later.');
+        $bucket = hash('sha256', currentAccountKey().'|collection|'.$identifier);
+        // Each writer learns whether it claimed a slot from its own statement.
+        $this->write('INSERT INTO marketing_collection_limits (audience_id,bucket_hash,hour_start) VALUES (?,?,?)
+            ON DUPLICATE KEY UPDATE attempts=IF(attempts < ?, attempts+1, attempts)',
+            [$this->audienceId, $bucket, gmdate('Y-m-d H:00:00'), $limit]);
+        if ($this->db->affected_rows === 0 || $limit < 1) {
+            throw new AudienceRateLimitException('rate_limit','Too many attempts. Please try again later.');
+        }
     }
 
     /** Bound anonymous analytics writes without blocking form access or consent. */
@@ -511,23 +537,99 @@ trait AudienceCollection
             $confirmation=$confirmation || $optout || (bool)$person;
             if($confirmation){$ses=$this->sesSettings();if(audienceSesReasons($ses,$ses['from_email']??''))throw new InvalidArgumentException('This signup form is temporarily unavailable. Please try again later.');}
             if (!$person) {
-                $this->write("INSERT INTO marketing_contacts(audience_id,email,first_name,last_name,email_status,custom_json,source,notes) VALUES (?,?,?,?,?,?,?, '')",[$this->audienceId,$email,$values['first_name'],$values['last_name'],$confirmation?'pending':'subscribed',json_encode((object)$custom,JSON_THROW_ON_ERROR),'Signup form']);
+                $this->write("INSERT INTO marketing_contacts(audience_id,email,first_name,last_name,email_status,custom_json,source,notes) VALUES (?,?,?,?,?,?,?, '')",[$this->audienceId,$email,$values['first_name'],$values['last_name'],$confirmation?'pending':'subscribed',json_encode((object)$custom,JSON_THROW_ON_ERROR),'Signup Form']);
                 $person=$this->person((int)$this->db->insert_id);
-                foreach ($d['tag_ids'] as $tag) if ($this->one('SELECT id FROM marketing_tags WHERE audience_id=? AND id=?',[$this->audienceId,$tag])) $this->write('INSERT IGNORE INTO marketing_contact_tags(contact_id,tag_id) VALUES (?,?)',[$person['id'],$tag]);
-                foreach ($chosen as $option) $this->write('INSERT IGNORE INTO marketing_contact_groups(contact_id,option_id) VALUES (?,?)',[$person['id'],$option]);
+            }
+            $memberships=['tag_ids'=>$d['tag_ids'],'group_ids'=>$chosen];
+            // Attach operator tags to a new pending connection, but defer their
+            // automation event until the connection actually becomes subscribed.
+            $pendingTags=[];
+            if ($confirmation && $newPerson) {
+                $pendingTags=$this->addCollectionSignupTags((int)$person['id'],audienceIds($memberships['tag_ids']));
+                $memberships['tag_ids']=[];
             }
             // Existing profiles remain unchanged until the owner confirms this submission.
-            $this->write("INSERT INTO marketing_contact_events(contact_id,actor_user_id,actor_label,actor_type,event_type,details_json) VALUES (?,NULL,'Signup form','recipient','signup-permission',?)",[$person['id'],json_encode(['resource_id'=>(int)$r['id'],'revision_id'=>(int)$r['published_revision'],'source'=>$r['kind'],'permission'=>$d['permission'],'choices'=>$permissions,'opt_in'=>$confirmation?'double':'single','email_format'=>$newPerson?$format:null,'at'=>gmdate(DATE_ATOM)]+($interactionLocation?['interaction_location'=>$interactionLocation]:[]),JSON_THROW_ON_ERROR)]);
+            $receipt = [
+                'resource_id'=>(int)$r['id'], 'revision_id'=>(int)$r['published_revision'],
+                'source'=>$r['kind'], 'permission'=>$d['permission'], 'choices'=>$permissions,
+                'opt_in'=>$confirmation ? 'double' : 'single', 'prior_status'=>$newPerson ? null : $person['email_status'],
+                'email_format'=>$newPerson ? $format : null, 'at'=>gmdate(DATE_ATOM),
+            ];
+            if ($pendingTags) $receipt['pending_tag_ids']=$pendingTags;
+            if ($interactionLocation) $receipt['interaction_location'] = $interactionLocation;
+            $this->write("INSERT INTO marketing_contact_events(contact_id,actor_user_id,actor_label,actor_type,event_type,details_json)
+                VALUES (?,NULL,'Signup Form','recipient','signup-permission',?)", [$person['id'],json_encode($receipt,JSON_THROW_ON_ERROR)]);
+            $context=['resource_id'=>(int)$r['id'],'revision_id'=>(int)$r['published_revision'],'variant_key'=>$r['variant']??'A'];
             if ($confirmation) {
-                $context=['resource_id'=>(int)$r['id'],'revision_id'=>(int)$r['published_revision'],'variant_key'=>$r['variant']??'A'];
+                $context['memberships']=$memberships;
                 if(!$newPerson)$context['profile']=['first_name'=>$values['first_name'],'last_name'=>$values['last_name'],'custom'=>$custom,'custom_types'=>$customTypes];
                 $this->requestSubscriptionConfirmation((int)$person['id'],$base,$context);
-            } elseif($person['email_status']!=='subscribed') {
-                $this->write("UPDATE marketing_contacts SET email_status='subscribed',version=version+1 WHERE audience_id=? AND id=?",[$this->audienceId,$person['id']]);
+            } else {
+                if($person['email_status']!=='subscribed')$this->write("UPDATE marketing_contacts SET email_status='subscribed',version=version+1 WHERE audience_id=? AND id=?",[$this->audienceId,$person['id']]);
+                $this->applyCollectionSignupMemberships((int)$person['id'],$memberships,$context);
             }
             if(!$wasSubscribed&&!$confirmation)$this->recordCollectionConversion((int)$person['id'],['resource_id'=>(int)$r['id'],'revision_id'=>(int)$r['published_revision'],'variant_key'=>$r['variant']??'A'],'single');
         }
         return [['signup'=>true,'permission'=>$d['permission'],'choices'=>$permissions,'email_format'=>$format,'quiz'=>audienceText($input,'quiz',200),'confirmation_required'=>$confirmation],$confirmation];
+    }
+
+    private function addCollectionSignupTags(int $contact,array $tags):array
+    {
+        $added=[];
+        foreach($tags as $tag){
+            $this->write('INSERT IGNORE INTO marketing_contact_tags(contact_id,tag_id) SELECT ?,id FROM marketing_tags WHERE audience_id=? AND id=?'.($this->definitionArchiveAvailable()?' AND archived_at IS NULL':''),[$contact,$this->audienceId,$tag]);
+            if($this->db->affected_rows>0)$added[]=$tag;
+        }
+        return $added;
+    }
+
+    private function recordCollectionSignupMembershipChange(int $contact,string $event,array $added,array $context):void
+    {
+        if(!$added)return;
+        $details=['added'=>$added,'removed'=>[],'source'=>'Signup form','resource_id'=>(int)$context['resource_id'],'revision_id'=>(int)$context['revision_id']];
+        $this->write("INSERT INTO marketing_contact_events(contact_id,actor_user_id,actor_label,actor_type,event_type,details_json)
+            VALUES (?,NULL,'Signup form','recipient',?,?)",[$contact,$event,json_encode($details,JSON_THROW_ON_ERROR)]);
+    }
+
+    /** Publish the initial tag additions on the first subscription, with the contact locked. */
+    private function activatePendingSignupTags(int $contact):void
+    {
+        $receipt=$this->one("SELECT e.details_json FROM marketing_contact_events e
+            WHERE e.contact_id=? AND e.event_type='signup-permission'
+                AND JSON_CONTAINS_PATH(e.details_json,'one','$.pending_tag_ids')
+                AND NOT EXISTS (SELECT 1 FROM marketing_contact_events n WHERE n.contact_id=e.contact_id AND n.id>e.id
+                    AND n.event_type IN ('subscription_changed','subscription-confirmed','status') AND n.details_json->>'$.to'='subscribed')
+            ORDER BY e.id DESC LIMIT 1",[$contact]);
+        if(!$receipt)return;
+        $context=audienceJson($receipt['details_json']);
+        // Respect tag removals and archived definitions while the signup was pending.
+        $activeTags=$this->all('SELECT t.id FROM marketing_contact_tags ct JOIN marketing_tags t ON t.id=ct.tag_id
+            WHERE t.audience_id=? AND ct.contact_id=?'.($this->definitionArchiveAvailable()?' AND t.archived_at IS NULL':''),[$this->audienceId,$contact]);
+        $retained=array_values(array_intersect(audienceIds($context['pending_tag_ids']),array_map('intval',array_column($activeTags,'id'))));
+        $this->recordCollectionSignupMembershipChange($contact,'tags_changed',$retained,$context);
+    }
+
+    /** Apply consented additions for every signup kind, retaining existing memberships. */
+    private function applyCollectionSignupMemberships(int $contact,array $memberships,array $context):void
+    {
+        $person=$this->person($contact,true);
+        $addedTags=$this->addCollectionSignupTags($contact,array_diff(audienceIds($memberships['tag_ids']??[]),$person['tag_ids']));
+        $addedGroups=[];
+        $chosen=audienceIds($memberships['group_ids']??[]);
+        foreach($chosen?$this->groups(false,false):[]as$group){
+            if($group['display_type']==='hidden')continue;
+            $options=array_map('intval',array_column($group['options'],'id'));
+            $additions=array_values(array_intersect($chosen,$options));
+            // Like profile additions, a repeat signup must not replace recorded choices.
+            if(in_array($group['display_type'],['radio','dropdown'],true)&&(count($additions)!==1||array_intersect($person['group_ids'],$options)))continue;
+            foreach(array_diff($additions,$person['group_ids'])as$option){
+                $this->write('INSERT IGNORE INTO marketing_contact_groups(contact_id,option_id) SELECT ?,o.id FROM marketing_group_options o JOIN marketing_group_categories g ON g.id=o.category_id WHERE g.audience_id=? AND g.id=? AND o.id=? AND g.display_type<>\'hidden\''.($this->definitionArchiveAvailable()?' AND g.archived_at IS NULL':''),[$contact,$this->audienceId,$group['id'],$option]);
+                if($this->db->affected_rows>0)$addedGroups[]=$option;
+            }
+        }
+        $this->recordCollectionSignupMembershipChange($contact,'tags_changed',$addedTags,$context);
+        $this->recordCollectionSignupMembershipChange($contact,'groups_changed',$addedGroups,$context);
+        if($addedTags||$addedGroups)$this->write('UPDATE marketing_contacts SET version=version+1 WHERE audience_id=? AND id=?',[$this->audienceId,$contact]);
     }
 
     /** Public repeat signups cannot overwrite an existing contact's preference. */

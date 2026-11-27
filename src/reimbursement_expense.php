@@ -106,7 +106,7 @@ $amountValue = isset($expense['amount']) ? (string) $expense['amount'] : ($id ? 
 <?= csrfInput() ?><input type="hidden" name="action" value="save"><input type="hidden" name="receipt_file_count" value="" data-receipt-file-count><input type="hidden" name="operation_token" value="<?= reimbursementExpenseH($operationToken) ?>"><input type="hidden" name="version" value="<?= (int) ($_POST['version'] ?? $expense['version'] ?? 1) ?>"><input type="hidden" name="return" value="<?= reimbursementExpenseH($returnUrl) ?>">
 <div class="reimbursement-form-grid">
 <?php if ($isMileage): include __DIR__ . "/templates/reimbursement_mileage_fields.php"; else: ?>
-<label>Expense Date <input type="date" name="expense_date" value="<?= reimbursementExpenseH($expense['expense_date']) ?>" required<?= !$canEdit ? ' disabled' : '' ?>></label>
+<label>Expense Date <input type="text" data-date-picker="date" placeholder="YYYY-MM-DD" name="expense_date" value="<?= reimbursementExpenseH($expense['expense_date']) ?>" required<?= !$canEdit ? ' disabled' : '' ?>></label>
 <label>Merchant or Payee <input type="text" name="merchant" maxlength="160" value="<?= reimbursementExpenseH($expense['merchant']) ?>" required<?= !$canEdit ? ' disabled' : '' ?>></label>
 <label>Amount (USD) <input type="number" name="amount" min="0.01" max="21474836.47" step="0.01" inputmode="decimal" value="<?= reimbursementExpenseH($amountValue) ?>" required<?= !$canEdit ? ' disabled' : '' ?>></label>
 <label>Account <select name="cost_center_id" required data-required-message="Choose an Account"<?= !$canEdit ? ' disabled' : '' ?>><option value="">Choose an Account</option><?php foreach ($centers as $center): ?><?php if (!$center['is_archived'] || (int) $center['id'] === (int) $expense['cost_center_id']): ?><option value="<?= (int) $center['id'] ?>"<?= (int) $center['id'] === (int) $expense['cost_center_id'] ? ' selected' : '' ?>><?= reimbursementExpenseH(($locked && (int)$center['id']===(int)$expense['cost_center_id'] ? $expense['coa_number'].' · '.$expense['coa_description'] : $center['coa_number'] . ' · ' . $center['description']) . ($center['is_archived'] ? ' (archived)' : '')) ?></option><?php endif; ?><?php endforeach; ?></select></label>
@@ -140,14 +140,14 @@ $amountValue = isset($expense['amount']) ? (string) $expense['amount'] : ($id ? 
         <button type="button" class="presentation-file-drop-button" data-receipt-drop-button aria-controls="receipt-files">
             <svg class="presentation-drop-icon" viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>
             <strong>Drop Receipts Here</strong>
-            <span>or click to choose · JPEG, PNG, WebP, PDF · up to 15 MB each</span>
-            <span>Select Save expense to upload.</span>
+            <span>Or Click to Choose · JPEG, PNG, WebP, PDF · Up to 15 MB Each</span>
+            <span>Select Save Expense to Upload.</span>
         </button>
 
     </div>
 </div>
 <?php endif; ?>
-<div class="reimbursement-actions"><?php if ($canEdit): ?><button type="submit" class="save-button"><?= $isMileage ? 'Save Mileage' : 'Save Expense' ?></button><?php endif; ?><a class="button-secondary" href="<?= reimbursementExpenseH($returnUrl) ?>"><?= !empty($expense['request_id']) ? 'Back to Request' : 'Back to Expenses' ?></a></div></form></section>
+<div class="reimbursement-actions"><?php if ($canEdit): ?><button type="submit" class="save-button" data-pending-reminder="expense"><?= $isMileage ? 'Save Mileage' : 'Save Expense' ?></button><?php endif; ?><a class="button-secondary" href="<?= reimbursementExpenseH($returnUrl) ?>"><?= !empty($expense['request_id']) ? 'Back to Request' : 'Back to Expenses' ?></a></div></form></section>
 <?php if ($id): ?><section class="reimbursement-card"><h2>Receipts (<?= count($receipts) ?>)</h2>
 <?php if (!$receipts): ?><p><?= $isMileage ? 'The trip details document this mileage reimbursement; a fuel receipt is not required.' : 'No receipts attached yet.' ?></p><?php endif; ?>
 <div class="reimbursement-receipts"><?php foreach ($receipts as $receipt): ?><div class="reimbursement-receipt">
@@ -157,7 +157,7 @@ $amountValue = isset($expense['amount']) ? (string) $expense['amount'] : ($id ? 
 </section>
 <?php if (!$isViewing && hasRole(['admin']) && empty($expense['request_id'])): ?><div class="reimbursement-actions"><form method="post" class="reimbursement-expense-delete" data-confirm="Delete this expense and its receipts?" data-confirm-title="Delete Expense?" data-confirm-label="Delete Expense" data-confirm-tone="danger" data-admin-unlock-required><?= csrfInput() ?><input type="hidden" name="action" value="delete_expense"><button class="delete-button" type="submit">Delete Expense</button></form></div><?php endif; ?>
 <?php endif; ?>
-<?php if ($expenseEvents): ?><section class="reimbursement-card"><details><summary>Expense History</summary><ul><?php foreach ($expenseEvents as $event): ?><li><?= reimbursementExpenseH(formatUserTimestamp($event['created_at'],'Y-m-d H:i:s').' · '.($event['username'] ?? 'System').' · '.ucwords(str_replace('_',' ',$event['action']))) ?><?php if ($event['detail'] !== ''): ?> · <small><?= reimbursementExpenseH($event['detail']) ?></small><?php endif; ?></li><?php endforeach; ?></ul></details></section><?php endif; ?>
+<?php if ($expenseEvents): ?><section class="reimbursement-card"><details><summary>Expense History</summary><ul><?php foreach ($expenseEvents as $event): ?><li><?= reimbursementExpenseH(formatUserTimestamp($event['created_at'],'Y-m-d H:i:s').' · '.($event['username'] ?? 'System').' · '.\Dnr\Domain\ReferenceData::label(str_replace('_',' ',$event['action']))) ?><?php if ($event['detail'] !== ''): ?> · <small><?= reimbursementExpenseH($event['detail']) ?></small><?php endif; ?></li><?php endforeach; ?></ul></details></section><?php endif; ?>
 <?php if ($showMileageReminder): ?>
 <dialog class="confirmation-dialog" data-mileage-saved aria-labelledby="mileage-reminder-title" aria-describedby="mileage-reminder-text">
 <h2 id="mileage-reminder-title">Mileage Saved: Fuel Reimbursement Reminder</h2>

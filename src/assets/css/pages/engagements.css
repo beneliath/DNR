@@ -1,15 +1,56 @@
 .engagements-page {
+            --engagement-summary-gap: 1.15rem;
             width: min(100%, var(--app-content-max));
             max-width: var(--app-content-max);
             padding-inline: var(--app-content-padding);
+            container: engagement-list / inline-size;
         }
+.engagements-page .summary-grid { gap: var(--engagement-summary-gap); margin-bottom: 16px; }
+html body .action-icon-button.cancel-engagement-button {
+    --action-current: var(--action-delete);
+    color: var(--action-delete) !important;
+}
+html body .action-icon-button.cancel-engagement-button:is(:hover, :focus-visible):not(:disabled):not([aria-disabled="true"]) {
+    border-color: var(--action-delete-hover) !important;
+    background: var(--engagement-cancel-hover-bg, var(--action-delete-hover)) !important;
+    color: var(--engagement-cancel-hover-fg, #fff) !important;
+    outline: 2px solid var(--action-delete-hover) !important;
+    outline-offset: 2px !important;
+    box-shadow: none !important;
+    transition: none;
+}
+html body .action-icon-button.cancel-engagement-button:hover:not(:disabled):not([aria-disabled="true"]) {
+    animation: engagement-cancel-hover-blink 1.2s steps(1, end) infinite;
+}
+@keyframes engagement-cancel-hover-blink {
+    0%, 49% {
+        --engagement-cancel-hover-bg: var(--action-delete-hover);
+        --engagement-cancel-hover-fg: #fff;
+    }
+    50%, 100% {
+        --engagement-cancel-hover-bg: transparent;
+        --engagement-cancel-hover-fg: var(--action-delete);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    html body .action-icon-button.cancel-engagement-button:hover:not(:disabled):not([aria-disabled="true"]) {
+        animation: none;
+    }
+}
+.cancel-engagement-button .action-icon-cancel {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke-width: 1.8;
+    stroke-linejoin: miter;
+}
         .engagements-heading h1 {
             font-size: clamp(1.8rem, 3vw, 2.3rem);
         }
         .engagements-page .summary-card {
-            min-height: 112px;
+            min-height: 0;
             gap: 1rem;
-            padding: 1.1rem 1.2rem;
+            padding: 18px;
             border-radius: 12px;
             color: inherit;
             text-decoration: none;
@@ -32,7 +73,7 @@
             outline-offset: 3px;
         }
         .engagements-page .summary-card > span:last-child {
-            min-height: 56px;
+            min-height: 0;
             align-self: center;
             gap: .2rem;
             justify-content: center;
@@ -89,7 +130,10 @@
         }
         @media (min-width: 761px) {
             .engagement-table .engagement-title {
-                width: 32%;
+                width: 24%;
+            }
+            .engagement-table .engagement-organization {
+                width: 18%;
             }
         }
         .page-heading {
@@ -106,37 +150,42 @@
             gap: 15px;
             margin: 15px 0 20px;
         }
-        .engagement-controls .list-search-form {
+        .engagement-controls .list-search-form { display: contents; }
+        .engagements-page > .bulk-delete-toolbar { margin-top: 8px; }
+        .engagement-date-filter-row {
+            display: flex;
+            align-items: end;
             flex-wrap: wrap;
+            gap: 12px 24px;
+            grid-column: 1 / -1;
+            width: 100%;
+            min-width: 0;
         }
         .engagement-date-window {
-            display: flex;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 20px 24px;
-            flex-basis: 100%;
+            display: grid;
+            grid-template-columns: repeat(2, minmax(9rem, 11rem)) auto auto;
+            align-items: end;
+            gap: 12px 24px;
+            flex: 0 1 auto;
+            min-width: 0;
             margin: 0;
-            padding: 8px 0;
+            padding: 0;
             border: 0;
-        }
-        .engagement-search-field {
-            position: relative;
-            display: flex;
-            align-items: center;
-            width: 100%;
         }
         .engagement-date-window label {
             display: flex;
-            align-items: center;
-            gap: 20px;
+            flex-direction: column;
+            align-items: stretch;
+            gap: 8px;
+            min-width: 0;
             margin: 0;
             font-family: inherit;
             font-size: 0.84rem;
             font-weight: 620;
             color: var(--text-muted) !important;
         }
-        .engagement-date-window input[type="date"] {
-            width: auto;
+        .engagement-date-window :is(input[data-date-picker], .date-picker-box input) {
+            width: 100%;
             min-width: 0;
             margin: 0;
             font-family: inherit;
@@ -144,6 +193,7 @@
             font-weight: 400;
             color: var(--text) !important;
         }
+        .engagement-date-window .date-picker-box { width: 100%; min-width: 0; }
         .engagement-date-window .button-secondary {
             margin: 0;
             white-space: nowrap;
@@ -166,17 +216,18 @@
             0%, 100% { outline-offset: 5px; }
             50% { outline-offset: 10px; outline-color: transparent; }
         }
-        .engagement-date-window.has-active-date-filter input[type="date"] {
+        .engagement-date-window.has-active-date-filter .date-picker-box {
+            border-radius: var(--radius-sm);
             outline: 3px solid var(--accent);
             outline-offset: 5px;
             animation: engagement-date-filter-blink 900ms ease-in-out 3;
         }
         @media (prefers-reduced-motion: reduce) {
             html body .engagement-date-window .engagement-apply-reminder { animation: none; }
-            .engagement-date-window.has-active-date-filter input[type="date"] { animation: none; }
+            .engagement-date-window.has-active-date-filter .date-picker-box { animation: none; }
         }
         @media (forced-colors: active) {
-            .engagement-date-window.has-active-date-filter input[type="date"] { outline-color: Highlight; }
+            .engagement-date-window.has-active-date-filter .date-picker-box { outline-color: Highlight; }
         }
         @media (max-width: 760px) {
             .engagement-date-window {
@@ -193,39 +244,7 @@
                 flex: 1 1 auto;
             }
         }
-        @media (min-width: 1001px) {
-            .engagement-controls .list-search-form {
-                min-width: min(100%, 38rem);
-                flex-basis: 38rem;
-            }
-        }
-        @media (min-width: 1201px) {
-            .engagement-controls {
-                display: grid !important;
-                grid-template-columns: minmax(12rem, 1fr) auto auto;
-            }
-            .engagement-controls .list-search-form {
-                display: contents;
-            }
-            .engagement-search-field {
-                grid-column: 1;
-                grid-row: 1;
-                min-width: 0;
-            }
-            .engagement-controls [aria-label="Engagement archive status"] {
-                grid-column: 2;
-                grid-row: 1;
-            }
-            .engagement-controls [aria-label="Engagement lifecycle filter"] {
-                grid-column: 3;
-                grid-row: 1;
-            }
-            .engagement-date-window,
-            .engagement-controls [aria-label="Engagement sort order"],
-            .engagement-controls .error {
-                grid-column: 1 / -1;
-            }
-        }
+        .engagement-controls .error { grid-column: 1 / -1; }
         .control-group {
             display: flex;
             align-items: center;
@@ -244,11 +263,6 @@
         }
         .engagement-table tr:hover {
             background-color: var(--surface-hover);
-        }
-        .sort-buttons {
-            margin: 15px 0;
-            display: flex;
-            gap: 10px;
         }
         .sort-button {
             padding: 8px 15px;
@@ -309,3 +323,123 @@
         .engagement-status {
             white-space: nowrap;
         }
+
+
+.engagement-controls .engagement-filter-group {
+    flex: 1 1 22rem;
+    min-width: 0;
+}
+.engagement-filter-options {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+}
+.engagement-controls .sort-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+}
+.engagement-date-window :is(input[data-date-picker], .date-picker-box input) {
+    height: 44px;
+}
+.engagement-controls .engagement-date-window .button-secondary {
+    height: 44px !important;
+}
+
+.engagements-page .engagement-controls {
+    padding: 0;
+    border: 0;
+    background: transparent !important;
+    box-shadow: none;
+    gap: 16px !important;
+    margin-bottom: 16px !important;
+}
+.engagements-page .directory-filter-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-areas: "visibility lifecycle search";
+}
+.engagements-page .directory-filter-row > .list-context-tabs {
+    grid-area: visibility;
+    transform: translateY(-8px);
+}
+.engagements-page .directory-filter-row > .engagement-filter-group {
+    grid-area: lifecycle;
+    justify-self: center;
+    justify-content: center;
+    width: fit-content;
+    max-width: 100%;
+    gap: 12px !important;
+}
+.engagements-page .engagement-filter-options { justify-content: center; gap: 16px; }
+.engagements-page .directory-search-control {
+    grid-area: search;
+    justify-self: end;
+    width: min(24rem, 100%);
+    margin: 0;
+}
+.engagements-page .engagement-date-filter-row { justify-content: flex-start; }
+.engagements-page .engagement-date-window {
+    grid-template-columns: max-content max-content auto auto;
+}
+.engagements-page .engagement-date-window label {
+    display: grid;
+    grid-template-columns: auto 11rem;
+    align-items: center;
+}
+@container engagement-list (max-width: 76rem) {
+    .engagements-page .directory-filter-row {
+        grid-template-columns: max-content minmax(0, 1fr);
+        grid-template-areas: "visibility search" "lifecycle lifecycle";
+    }
+}
+@container engagement-list (max-width: 40rem) {
+    .engagements-page .directory-filter-row {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "visibility" "lifecycle" "search";
+    }
+    .engagements-page .directory-search-control { width: 100%; }
+    .engagements-page .engagement-date-window label { grid-template-columns: minmax(0, 1fr); }
+    .engagements-page .record-table-pane [data-bulk-submit] { white-space: normal; }
+}
+
+@container engagement-list (max-width: 56rem) {
+    .engagements-page .summary-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .engagements-page .engagement-date-window {
+        grid-template-columns: repeat(2, 11rem) auto auto;
+    }
+    .engagements-page .engagement-date-window label { grid-template-columns: minmax(0, 1fr); }
+}
+@container engagement-list (max-width: 40rem) {
+    .engagements-heading {
+        align-items: start;
+        flex-direction: column;
+    }
+    .engagement-date-window {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .engagements-page .engagement-date-window { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .engagement-controls .engagement-filter-group {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px !important;
+    }
+    .engagement-controls .engagement-filter-options {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        width: 100%;
+    }
+}
+@container engagement-list (max-width: 24rem) {
+    .engagements-page .summary-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .engagement-date-window label {
+        grid-column: 1 / -1;
+    }
+}

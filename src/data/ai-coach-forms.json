@@ -9,15 +9,22 @@
         "admin",
         "editor"
       ],
-      "entry": "Engagements → + New Engagement",
-      "condition": "Choose Organization inside this form, not on Organization Details.",
+      "entry": "Engagements \u2192 + New Engagement",
+      "condition": "Choose Organization inside this form, not on Organization Details. After selecting an organization, Use Organization Address copies its saved physical address into the editable Event Location fields.",
       "source_files": {
-        "index.php": "44e3d4f000430025d7d7786ed2e7d2853886d6c6d155f1730ca6d9099f19d2c6"
+        "index.php": "f195fe0692dc254e97ead8ac2031589bf6e22a01aae88f33b7cd16213dbf213e",
+        "assets/js/date-picker.mjs": "f2eb49279a81ba810499b12deea80c3ddfe15d342dc8bd651c76275636a0f4c2",
+        "app/Service/EngagementWrite.php": "2936e68d516f8813ffc748fe4e2d1cc59628595615887989640facdca4d0b8c3",
+        "templates/engagement_schedule_form.php": "f0a208d62467235885eff933b86493bf33ba5bd9c123cefa33eba3644ca37520"
       },
       "controls": {
         "new-organization": {
           "label": "Organization",
           "selector": "#new-engagement-form #organization_id"
+        },
+        "new-organization-address": {
+          "label": "Use Organization Address",
+          "selector": "#new-engagement-form #use-organization-address"
         },
         "new-title": {
           "label": "Event Title",
@@ -25,11 +32,11 @@
         },
         "new-start-date": {
           "label": "Start",
-          "selector": "#new-engagement-form #event_start_date"
+          "selector": "#new-engagement-form #event_start_date-display, #new-engagement-form #event_start_date"
         },
         "new-end-date": {
           "label": "End",
-          "selector": "#new-engagement-form #event_end_date"
+          "selector": "#new-engagement-form #event_end_date-display, #new-engagement-form #event_end_date"
         },
         "new-event-type": {
           "label": "Event Type",
@@ -54,12 +61,16 @@
         "admin",
         "editor"
       ],
-      "entry": "Engagements → event → Presentations tab → Edit Presentations",
-      "condition": "Edit Presentations is visible only on the Presentations tab. Select the intended presentation; files attach to it, not to the whole event. When private document scanning is enabled, the new file stays pending until its scan passes; the previous approved file remains available. Check the status in Edit Presentations.",
+      "entry": "Engagements \u2192 event \u2192 Presentations tab \u2192 Edit Presentations",
+      "condition": "Edit Presentations is visible only on the Presentations tab. Select the intended presentation; files attach to it, not to the whole event. When private document scanning is enabled, the new file stays pending until its scan passes; the previous approved file remains available. Check the status in Edit Presentations. Duplicate Presentation is inside the intended presentation\u2019s colored banner. It adds an editable copy below that presentation within the same engagement; review its details and Save Changes to generate its own unique QR codes. Clear No presentation required to show the presentation fields.",
       "source_files": {
-        "view_engagement.php": "f34686710c3d4735c279b23a634f76cbfb44052cc0579da506febac9c334ba8a",
-        "templates/presentation_form.php": "7531c905711603f6654d651a320488aa4fc4246d8009d4ca0efd501e04196372",
-        "edit_engagement.php": "96275852a2b01cec97f2cc0ae520d708bcc2257ffaf2f2b477ada49fe0456456"
+        "view_engagement.php": "f0c9ba0f9a89e1b976cf915cf6372846d20e2c42ef31922f5042457553667aef",
+        "templates/presentation_form.php": "00cf4f3a8a4270da20bd5efa0f149b672e3b2d17620a1876fc38f0cc859f63d8",
+        "edit_engagement.php": "592de54aabc9d467691316ae4fac1b713f935a04e63b408102561e2e800deddb",
+        "presentation_helpers.php": "1bb33a515379eee4c105f5a7721e9919c5393b3d5706c36749b7853a08c88592",
+        "assets/js/presentation-form.js": "0cf6003ad351cabb4c334a2358f6eaff5717584fea8757b7f10b6dbfbc631dcf",
+        "app/Service/EngagementWrite.php": "2936e68d516f8813ffc748fe4e2d1cc59628595615887989640facdca4d0b8c3",
+        "templates/engagement_schedule_form.php": "f0a208d62467235885eff933b86493bf33ba5bd9c123cefa33eba3644ca37520"
       },
       "controls": {
         "presentations-tab": {
@@ -81,6 +92,10 @@
         "save-engagement": {
           "label": "Save Changes",
           "selector": "button[name=\"save_engagement\"][form=\"engagement-edit-form\"]"
+        },
+        "duplicate-presentation": {
+          "label": "Duplicate Presentation",
+          "selector": "[data-duplicate-presentation]"
         }
       }
     },
@@ -93,22 +108,24 @@
         "admin",
         "editor"
       ],
-      "entry": "Tasks → + New Task, or event → Tasks → Add Task. For an existing task use Edit Task.",
-      "condition": "Related Record is a search: type at least three characters in Find a Related Record, then choose a result. Searching alone does not select it. Change Record reveals search for an existing selection. Waiting On appears when Status is Waiting. Assigned To changes ownership; the check-mark completes work.",
+      "entry": "Tasks \u2192 + New Task, or event \u2192 Tasks \u2192 Add Task. For an existing task use Edit Task.",
+      "condition": "Use Change Record to open the Find a Related Record dialog. Type at least three characters, then choose a result. Searching alone does not change the selection. Cancel, Escape, or clicking outside the dialog keeps the selected record. Waiting On appears when Status is Waiting. Assigned To changes ownership; the check-mark completes work.",
       "source_files": {
-        "templates/follow_up_task_form.php": "9e90f7ff49f7be6c4c8cf8690c13c46db1f94230bfe8c2281117bd2c46adb6b3",
-        "add_task.php": "11ffec5b93d5ab34a77e22a242803f6e02951475548a4b70d2e6141a1f06709a",
-        "edit_task.php": "5a20c6ab29acd2c6f9e0321a363b74e9d302c1a3b7cba063e255f19a9a16f4b5",
-        "assets/js/task-form.js": "a9a1c8e8302a891a969964b3f1e48b5717a70dd6bfb0b807e2011c5184c49830",
+        "templates/follow_up_task_form.php": "12c1896e41a46c9d7042046c87daaf8ed93a47209dbaf538bb5fd7cb0dd4ae2e",
+        "add_task.php": "3fd6b9b12aca4de14a52e24392fb3634f16b9ee4cf0052a903baba386744d7cf",
+        "edit_task.php": "abc52ba46ee9e8cf349b6035e4635bc5f96ecac8591a204d90af49073a895ed4",
+        "assets/js/task-form.js": "bae97533386505e857f19ad4bb8eb2b795c812e4285a5a4f017329537c2a5f23",
         "follow_up_task_helpers.php": "de5a0ba8a1caac0158c26e943479b2de541d57e006b3ce114df18d927c3a6301",
-        "moed/tasks/generation.php": "62705064e24fd7fd6a4521f9929ce2fed9979bf835399a2ea0dfc17de95f7ef6",
+        "moed/tasks/generation.php": "cfe3aef866b6e2fdfea97c77c8e74bfebe3b3d5f8fea25811218e6d231b65578",
         "moed/tasks/input.php": "52bf58fa9ddd7055545efc30ffdcd5a157494c30b924a8c025a915be1d5f0622",
         "moed/tasks/lifecycle.php": "9f2a415061ae9536e82669a6ec04a7f28000b69b1ff9d583c3426cf28d99619a",
-        "moed/tasks/policy.php": "316dedd3c6aa1cf5e3e4c6e14861e07b333c0a2b51cdbac887c3781c109a73f2",
-        "moed/tasks/presentation.php": "f54b9b86f461bda8a65b32ad8eb86df8a80ff2d2f3a30167d6c1a8e39ae21904",
+        "moed/tasks/policy.php": "7defc234fe2b0eac7e6f49ef527c658563bab98b06bf688ca10ecbae0d13ba0d",
+        "moed/tasks/presentation.php": "552a08c08a59478d5dab1a86ddd02506ce4843d9d93b77fadfd037bdc7334bed",
         "moed/tasks/repository.php": "29af180c6c168067207e365e54d888df31bb4c6f81416530854f9b9f8d43ed6b",
-        "moed/tasks/subjects.php": "7b0ea616f3d1cf6ca0eb16c9eb326b03d7e2ab6c71d01753ecda748d51f16972",
-        "moed/tasks/templates.php": "5df81cd25625fe0ede008f248a5de9459628627b1c24cc5c8c3968285fcfc4ff"
+        "moed/tasks/subjects.php": "321813d237cefe7f31e6b36cfc151a554d32a46a1ff0b0d861507b304bf6fd6e",
+        "moed/tasks/templates.php": "5df81cd25625fe0ede008f248a5de9459628627b1c24cc5c8c3968285fcfc4ff",
+        "moed/tasks/activity.php": "6c39d3c67bb433066e27f16ee945ac57318601ab1c39e9557530b16e3488bd07",
+        "assets/js/date-picker.mjs": "f2eb49279a81ba810499b12deea80c3ddfe15d342dc8bd651c76275636a0f4c2"
       },
       "controls": {
         "task-title": {
@@ -121,7 +138,7 @@
         },
         "task-related": {
           "label": "Related Record",
-          "selector": "#task-selected-record, #task-record-search-panel"
+          "selector": "#task-selected-record, #task-record-search-dialog"
         },
         "task-change-record": {
           "label": "Change Record",
@@ -141,7 +158,7 @@
         },
         "task-due": {
           "label": "Due Date",
-          "selector": "#task-due-date"
+          "selector": "#task-due-date-display, #task-due-date"
         },
         "task-priority": {
           "label": "Priority",
@@ -162,7 +179,8 @@
       },
       "facts": [
         "Waiting does not lock a task's status. Waiting on is required when saving a task whose new Status is Waiting. It is not required merely because the task used to be Waiting; changing to another status clears that description.",
-        "The coach does not receive field contents or validation-message text. It cannot know which field caused a failure from the page name or a generic error flag; ask for the displayed error when diagnosing."
+        "The coach does not receive field contents or validation-message text. It cannot know which field caused a failure from the page name or a generic error flag; ask for the displayed error when diagnosing.",
+        "Saving or restoring an active presentation completes the generated Populate event record with one or more presentations task. Saving the final financial report completes the generated Complete the event financial closeout task. Receipt drafts leave it open."
       ],
       "guidance_rules": [
         {
@@ -178,7 +196,7 @@
             "\\b(cannot|can t|unable|not|error|failed)\\b"
           ],
           "source": "manual-topic-work-queue-fast-actions-and-record-level-work",
-          "message": "Waiting does not lock the task’s status. Waiting On is required only when the status you are saving is Waiting. When you change to another status, that description is cleared. I cannot see the form values or the validation message, so I cannot identify the cause of this failure yet.",
+          "message": "Waiting does not lock the task\u2019s status. Waiting On is required only when the status you are saving is Waiting. When you change to another status, that description is cleared. I cannot see the form values or the validation message, so I cannot identify the cause of this failure yet.",
           "question": "What exact error does MOED show when you save? Copy its text and any field label; if no error appears, say so and describe what happens instead."
         },
         {
@@ -211,11 +229,14 @@
         "admin",
         "editor"
       ],
-      "entry": "Engagements → existing event → Edit Engagement",
+      "entry": "Engagements \u2192 existing event \u2192 Edit Engagement",
       "condition": "Edit the event Start and End, keeping presentations within the date range. Do not create another event to change its dates.",
       "source_files": {
-        "view_engagement.php": "f34686710c3d4735c279b23a634f76cbfb44052cc0579da506febac9c334ba8a",
-        "edit_engagement.php": "96275852a2b01cec97f2cc0ae520d708bcc2257ffaf2f2b477ada49fe0456456"
+        "view_engagement.php": "f0c9ba0f9a89e1b976cf915cf6372846d20e2c42ef31922f5042457553667aef",
+        "edit_engagement.php": "592de54aabc9d467691316ae4fac1b713f935a04e63b408102561e2e800deddb",
+        "assets/js/date-picker.mjs": "f2eb49279a81ba810499b12deea80c3ddfe15d342dc8bd651c76275636a0f4c2",
+        "app/Service/EngagementWrite.php": "2936e68d516f8813ffc748fe4e2d1cc59628595615887989640facdca4d0b8c3",
+        "templates/engagement_schedule_form.php": "f0a208d62467235885eff933b86493bf33ba5bd9c123cefa33eba3644ca37520"
       },
       "controls": {
         "edit-event": {
@@ -224,11 +245,11 @@
         },
         "event-start-date": {
           "label": "Start",
-          "selector": "#engagement-edit-form #event_start_date"
+          "selector": "#engagement-edit-form #event_start_date-display, #engagement-edit-form #event_start_date"
         },
         "event-end-date": {
           "label": "End",
-          "selector": "#engagement-edit-form #event_end_date"
+          "selector": "#engagement-edit-form #event_end_date-display, #engagement-edit-form #event_end_date"
         }
       }
     },
@@ -241,10 +262,10 @@
         "editor",
         "reviewer"
       ],
-      "entry": "Calendar → Create Subscription",
-      "condition": "Create Private Link must be selected by the user. Save This New Link and its copy control appear only after creation. The URL is secret; never collect it.",
+      "entry": "Calendar \u2192 Create Subscription",
+      "condition": "Private subscriptions require a direct sign-in to the Account. Create Private Link must be selected by the user. Save This New Link and its copy control appear only after creation. The URL is secret; never collect it.",
       "source_files": {
-        "view_calendar.php": "f17ed82a2c9a78180b4778f01144f834e45de8b8956e2669e65245819f466583"
+        "view_calendar.php": "82b40679751339d1ebd5e1848eb6bc351c33938a9e4e584a5dde3ed8f2f6e63b"
       },
       "controls": {
         "calendar-device": {
@@ -291,11 +312,11 @@
         "admin",
         "editor"
       ],
-      "entry": "Tasks → + New Task, or event → Tasks → Add Task.",
+      "entry": "Tasks \u2192 + New Task, or event \u2192 Tasks \u2192 Add Task.",
       "condition": "Select Tasks before using the Add Task link inside its panel.",
       "source_files": {
-        "tasks.php": "e83000980aa058a3db086c0fa563840263e7703317785cb83d32be7ec3460532",
-        "view_engagement.php": "f34686710c3d4735c279b23a634f76cbfb44052cc0579da506febac9c334ba8a"
+        "tasks.php": "3ea38a77c2eba4f50f7ef8a18133684b44cedcb3eb94c5eeba8ce503414491e8",
+        "view_engagement.php": "f0c9ba0f9a89e1b976cf915cf6372846d20e2c42ef31922f5042457553667aef"
       },
       "controls": {
         "tasks-tab": {
@@ -325,18 +346,19 @@
         "admin",
         "editor"
       ],
-      "entry": "Reimbursements → + Add Expense",
+      "entry": "Reimbursements \u2192 + Add Expense",
       "condition": "Use + Add Expense for expense receipts and account selection. + Add Mileage opens Date, Origin Location, Destination Location, Starting Odometer Reading, optional Ending Odometer Reading, and Description or Purpose. Mileage uses 6110 Mileage Reimbursement automatically and retains its saved rate. Without an ending reading it stays Incomplete and cannot enter a request. Create and edit only your own active editable entries; submitted content is locked.",
       "source_files": {
-        "reimbursement_expense.php": "4d1b664fd84b302910668e885491b7e7752397188afa2ab3be29bd839e60bad1",
-        "reimbursement_helpers.php": "570810247327dde6e7c0225551a59fe0711767062be9a119e542f5cdc53268c7",
+        "reimbursement_expense.php": "b361b4a128fbcec0fca817ce24d389c10e90c7c327bbd447a740ff73aa01fb40",
+        "reimbursement_helpers.php": "66f22a921f124e25989341b654cbf182dfa2dcacd0c1a5a9a1a3b5bd1bf53249",
         "reimbursement_mileage_helpers.php": "29c40b2379741cc4622715b0647b0125fc1fc28412dc4c357d5eab6c0bae9cc3",
-        "templates/reimbursement_mileage_fields.php": "fe8942e2b6eba2785d0e30139644099a37e58627ac8fc71579832d13beddd5a8"
+        "templates/reimbursement_mileage_fields.php": "e62c022bb2817b8334020f291a607a4c49e4b79d024c6af3f393aada8f89035b",
+        "assets/js/date-picker.mjs": "f2eb49279a81ba810499b12deea80c3ddfe15d342dc8bd651c76275636a0f4c2"
       },
       "controls": {
         "reimbursement-expense-date": {
           "label": "Expense Date",
-          "selector": "input[name=\"expense_date\"]"
+          "selector": ".date-picker-field:has(> input[name=\"expense_date\"]) .date-picker-box > input, input[name=\"expense_date\"]"
         },
         "reimbursement-merchant": {
           "label": "Merchant or Payee",
@@ -397,12 +419,13 @@
         "admin",
         "editor"
       ],
-      "entry": "Reimbursements → select eligible expenses → Create Draft Request from Selected Expenses",
+      "entry": "Reimbursements \u2192 select eligible expenses \u2192 Create Draft Request from Selected Expenses",
       "condition": "Only the signed-in owner can select unclaimed Available expenses or edit an active draft. Mileage must have an Ending Odometer Reading before selection or addition to a request; incomplete mileage is excluded.",
       "source_files": {
-        "reimbursements.php": "4d3da72515c47064ab6f231411d6c762fef8ff6fcba2de1e61cb26d4c099511a",
-        "reimbursement_request.php": "dd699fb9f836e75e3311194e278d9e079cd90ea631211d0a597e5d667254b94b",
-        "reimbursement_requests.php": "43ec415554b2033b0399a1c6dd04c48ded00faea9e003f2fad683ddbc4aae09f"
+        "reimbursements.php": "d8d8808020eabb547afeed348dbc8d8c326b546ee8d643644d3c35f731b0d036",
+        "reimbursement_request.php": "09ca8926c75d021ab9493b6c06a0ae8c4422e37adbfe65105d1f537fc7d2bf2b",
+        "reimbursement_requests.php": "094d04a474925fe529d3d14b802213acf22b39f25c1faf939b2cf9632fa21803",
+        "assets/js/date-picker.mjs": "f2eb49279a81ba810499b12deea80c3ddfe15d342dc8bd651c76275636a0f4c2"
       },
       "controls": {
         "reimbursement-select-all-available": {
@@ -419,14 +442,14 @@
         },
         "reimbursement-request-start": {
           "label": "Start Date",
-          "selector": ".reimbursement-date-range-form input[name=\"start_date\"]"
+          "selector": ".reimbursement-date-range-form .date-picker-field:has(> input[name=\"start_date\"]) .date-picker-box > input, .reimbursement-date-range-form input[name=\"start_date\"]"
         },
         "reimbursement-request-end": {
           "label": "End Date",
-          "selector": ".reimbursement-date-range-form input[name=\"end_date\"]"
+          "selector": ".reimbursement-date-range-form .date-picker-field:has(> input[name=\"end_date\"]) .date-picker-box > input, .reimbursement-date-range-form input[name=\"end_date\"]"
         },
         "reimbursement-bookkeeper-note": {
-          "label": "Brief note or comment (optional)",
+          "label": "Brief Note or Comment (Optional)",
           "selector": "textarea[name=\"bookkeeper_note\"]"
         },
         "reimbursement-review-submit": {
@@ -447,21 +470,31 @@
         "admin",
         "editor"
       ],
-      "entry": "Requests → Submit icon on your active draft, or request → Review and Submit",
-      "condition": "Review recipients, report PDF, expense CSV, and receipts before confirming. Submission queues email and locks content.",
+      "entry": "Requests \u2192 Submit icon on your active draft, or request \u2192 Review and Submit",
+      "condition": "Review recipients, expense descriptions below each Merchant / Payee in the email preview, report PDF, expense CSV, and receipts before confirming. Reduce Photo Sizes creates smaller email copies without changing original uploads; download the package and check receipt readability. Submission queues email and locks content.",
       "source_files": {
-        "reimbursement_submit.php": "a17514c995aba74e9b8be28e15c3b14764ed7f95afd2218bb7d745b4ba642340",
-        "reimbursement_submission_helpers.php": "8fcfd9bbc9b805dfc6ae0813638f2418db91b999268f96d23e86e1f51c9a6377",
-        "reimbursement_request.php": "dd699fb9f836e75e3311194e278d9e079cd90ea631211d0a597e5d667254b94b"
+        "reimbursement_submit.php": "9695d252ad6adde5cfde35ecc3119e1a1fdf897af79a1154241ae5bb420deae3",
+        "reimbursement_submission_helpers.php": "0d2b3a8cf086acf5780877e3b9a260935054f9939761f703deefb8fa01d4f4b9",
+        "reimbursement_request.php": "09ca8926c75d021ab9493b6c06a0ae8c4422e37adbfe65105d1f537fc7d2bf2b",
+        "reimbursement_photo_helpers.php": "ac4c993d867110a05f8183b01fb6391209a9d34a652a24899cb4f5f063cec499",
+        "reimbursement_workflow_helpers.php": "3bca6cd9e12bc124c11c37f6fb85c31983d05ed77da8ca19c5f9f470e35d432d"
       },
       "controls": {
         "reimbursement-confirm": {
-          "label": "I have reviewed the recipients, email, and package.",
+          "label": "I Have Reviewed the Recipients, Email, and Package.",
           "selector": "input[name=\"confirm_submission\"]"
         },
         "reimbursement-send": {
           "label": "Submit Reimbursement Request",
           "selector": "form:has(input[name=\"confirm_submission\"]) button[type=\"submit\"]"
+        },
+        "reimbursement-reduce-photos": {
+          "label": "Reduce Photo Sizes",
+          "selector": ".reimbursement-photo-form button[type=\"submit\"]"
+        },
+        "reimbursement-original-photos": {
+          "label": "Use Original Photos",
+          "selector": "button[name=\"photo_action\"][value=\"originals\"]"
         }
       }
     },
@@ -472,10 +505,10 @@
       "roles": [
         "admin"
       ],
-      "entry": "Administration → Reimbursement Setup",
+      "entry": "Administration \u2192 Reimbursement Setup",
       "condition": "Administrator access and recent administrator unlock are required to save.",
       "source_files": {
-        "reimbursement_setup.php": "591fe015476b87fee8194e335ed73a31d8c0bcaa898e0672ce9442846403756b"
+        "reimbursement_setup.php": "ed6bbe2dde27216f3ffe00b897b1e277e09f01b6cf63f47c8067a1d882b98454"
       },
       "controls": {
         "reimbursement-bookkeeper": {
@@ -507,15 +540,17 @@
         "editor",
         "reviewer"
       ],
-      "entry": "Engagements → event → Presentations → Edit Presentations → bottom of the intended saved presentation block",
+      "entry": "Engagements \u2192 event \u2192 Presentations \u2192 Edit Presentations \u2192 bottom of the intended saved presentation block",
       "condition": "Only administrators can permanently delete a saved presentation, after fresh administrator confirmation. Editors may archive instead. Archive/Delete do not save unrelated edits. Remove on an unsaved block and file-removal checkboxes are separate actions. Confirm only the intended presentation; the coach must not select a Delete button among multiple blocks.",
       "source_files": {
-        "view_engagement.php": "f34686710c3d4735c279b23a634f76cbfb44052cc0579da506febac9c334ba8a",
-        "edit_engagement.php": "96275852a2b01cec97f2cc0ae520d708bcc2257ffaf2f2b477ada49fe0456456",
-        "templates/presentation_form.php": "7531c905711603f6654d651a320488aa4fc4246d8009d4ca0efd501e04196372",
-        "templates/footer.php": "585b8620ecfb524aa0631b1864c639e9cd03c1df4e92854cff45c0128c47184a",
-        "assets/js/footer.js": "2dfc94255b9e3998eb22869bb874a25efeadd2da057423ffa10ec829602c6103",
-        "admin_elevation.php": "0472c00887e3a2d55a241e3711e1d4b436f7c9be4d0c8fbf192677c8af54251c"
+        "view_engagement.php": "f0c9ba0f9a89e1b976cf915cf6372846d20e2c42ef31922f5042457553667aef",
+        "edit_engagement.php": "592de54aabc9d467691316ae4fac1b713f935a04e63b408102561e2e800deddb",
+        "templates/presentation_form.php": "00cf4f3a8a4270da20bd5efa0f149b672e3b2d17620a1876fc38f0cc859f63d8",
+        "templates/footer.php": "1d217a244076e5ab635b2c4e87e417dc7a0cf202068c063b7302b7117a8df706",
+        "assets/js/footer.js": "54ecc19b9767f221be009cfc8daeb6a88c2f93712942c7b882357f34369dc5ad",
+        "admin_elevation.php": "0472c00887e3a2d55a241e3711e1d4b436f7c9be4d0c8fbf192677c8af54251c",
+        "app/Service/EngagementWrite.php": "2936e68d516f8813ffc748fe4e2d1cc59628595615887989640facdca4d0b8c3",
+        "templates/engagement_schedule_form.php": "f0a208d62467235885eff933b86493bf33ba5bd9c123cefa33eba3644ca37520"
       },
       "controls": {
         "presentation-blocks": {

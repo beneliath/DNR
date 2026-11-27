@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Restore the immutable Test Account baseline; default to an isolated rehearsal."""
 import argparse,calendar,datetime,fcntl,hashlib,json,os,re,shutil,signal,subprocess,sys,tarfile,tempfile,time
+from contextlib import contextmanager
 from pathlib import Path
 from zoneinfo import ZoneInfo
 ROOT=Path('/home/dgilmore/moed');sys.path.insert(0,str(ROOT/'scripts'))
-from deployment_backup import query,root_command,crypto_command,sha
+from deployment_backup import query,root_command,crypto_command,sha,migrate_isolated_restore,stop_process
 from online_recovery_backup import create_online_backup,restored_database,upload_volume
 from account_production import saved_compose,saved_active_services,clean_environment
 KEY='test-account';PROJECT='moed-account-test-account';WEB=PROJECT+'-web-1';DB=PROJECT+'-db-1'
@@ -42,9 +43,10 @@ mattermost_post_reaction_notifications mattermost_reply_notifications
 record_creation_operations record_merge_journal notes_cache_purge_queue
 inbound_email_quarantine inbound_mail_reconciliation notification_outbox'''.split()
 CLEAR_TABLES += ['marketing_ses_alert_outbox']
-# These inbox records are scoped to inbound mail that the refresh replaces. They
-# must not retain stale references or make old mail look newly received/routed.
-CLEAR_TABLES += ['marketing_inbox_inbound_parts','marketing_inbox_route_receipts']
+# Bulk replacement disables foreign key checks, so clear these explicitly even
+# though individual source deletions cascade to their attachment parts and receipts.
+INBOUND_SOURCE_METADATA = ['marketing_inbox_inbound_parts','marketing_inbox_route_receipts']
+CLEAR_TABLES += INBOUND_SOURCE_METADATA
 # Forward recipients link discarded messages to their operational mail receipts.
 CLEAR_TABLES += ['marketing_inbox_forwards']
 # Dismissals refer to discarded notification identities; never carry them into
@@ -101,11 +103,31 @@ def check_external_references(db=DB):
  reset_tables=set(TABLES+CLEAR_TABLES)
  unexpected=[line for line in links.splitlines() if line.split('\t')[1] in reset_tables and line.split('\t')[0] not in reset_tables]
  require(not unexpected,'Review new business references before refresh: '+str(unexpected))
+ if query(db,"SELECT COUNT(*) FROM dnr.schema_migrations WHERE migration_name='20261110_cascade_inbound_attachment_parts.sql' AND state='applied'")=='1':
+  rule=query(db,"""SELECT DELETE_RULE FROM information_schema.REFERENTIAL_CONSTRAINTS
+   WHERE CONSTRAINT_SCHEMA='dnr' AND TABLE_NAME='marketing_inbox_inbound_parts'
+     AND REFERENCED_TABLE_NAME='inbound_email_messages'""")
+  require(rule=='CASCADE','Stored inbound attachments must cascade when their source email is deleted')
 
 MIGRATIONS_SQL='SELECT migration_name,checksum,state FROM dnr.schema_migrations ORDER BY migration_name'
 SCHEMA_COLUMNS_SQL="""SELECT TABLE_NAME,COLUMN_NAME,ORDINAL_POSITION,COLUMN_TYPE,IS_NULLABLE,
  COALESCE(COLUMN_DEFAULT,'<NULL>'),EXTRA,COALESCE(COLLATION_NAME,'')
  FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='dnr' ORDER BY TABLE_NAME,ORDINAL_POSITION"""
+
+def schema_column_definitions(columns):
+ # Full-row imports use --complete-insert (explicit column names), so physical
+ # order is immaterial. The approved snapshot predates a contact-column reorder.
+ # Keep every other property in the comparison, including defaults/collation.
+ definitions={}
+ for row in columns.splitlines():
+  fields=row.split('\t')
+  require(6<=len(fields)<=8 and fields[2].isdigit(),'Invalid schema column metadata')
+  fields += ['']*(8-len(fields)) # query() strips empty fields at the very end.
+  key=tuple(fields[:2])
+  require(key not in definitions,'Duplicate schema column metadata')
+  definitions[key]=tuple(fields[3:])
+ require(bool(definitions),'Schema column metadata is empty')
+ return definitions
 
 def migration_plan(baseline_ledger,current_ledger):
  def parse(ledger):
@@ -124,7 +146,7 @@ def migration_plan(baseline_ledger,current_ledger):
  return {'baseline_migration_count':len(baseline),'current_migration_count':len(current),
          'added_migrations':sorted(set(current)-set(baseline))}
 
-def upgrade_staged_schema(staged,current_ledger,current_columns,baseline_ledger):
+def upgrade_staged_schema(staged,current_ledger,current_columns,baseline_ledger,migration_sources=None):
  # The production DB is never eligible for this migration command. The restore
  # helper creates this labeled container with no network and an ephemeral DB.
  info=inspect(staged)
@@ -135,31 +157,18 @@ def upgrade_staged_schema(staged,current_ledger,current_columns,baseline_ledger)
  require(query(staged,MIGRATIONS_SQL)==baseline_ledger,'Restored migration ledger differs from approved baseline')
  plan=migration_plan(baseline_ledger,current_ledger)
  if plan['added_migrations']:
-  # Production supplies the qualified migrator through frozen, read-only binds.
-  # Copy this member's exact files into the disposable DB; do not mount live DB
-  # storage or use an independently versioned set of migration files.
-  targets=['/opt/dnr/migrations','/opt/dnr/bin/migrate']
-  mounts={m['Destination']:Path(m['Source']).resolve() for m in inspect(DB)['Mounts']
-          if m['Type']=='bind' and not m.get('RW',True) and m['Destination'] in targets}
-  frozen=(ROOT/'var/accounts'/KEY/'runtime-config').resolve()
-  require(all(t in mounts and mounts[t].is_relative_to(frozen) for t in targets),'Current Test Account qualified migration binds are unavailable')
-  migration_directory='/tmp/test-account-refresh-migrations'
-  migration_runner='/tmp/test-account-refresh-migrate.sh'
-  subprocess.run(['docker','cp',str(mounts[targets[0]]),staged+':'+migration_directory],check=True,capture_output=True)
-  subprocess.run(['docker','cp',str(mounts[targets[1]]),staged+':'+migration_runner],check=True,capture_output=True)
-  # Reuse the release's ordered/checksummed/locked migrator. This isolated
-  # root-only fixture has no application DB identities, so its grants phase is
-  # a harmless statement; production privilege configuration remains unchanged.
-  grants='/tmp/test-account-refresh-grants.sh'
-  source='#!/bin/sh\nprintf "SELECT 1;\\n" > "$DNR_PRIVILEGE_SQL_FILE"\n'
-  subprocess.run(root_command(staged,'sh','-c','cat > /tmp/test-account-refresh-grants.sh'),input=source,text=True,check=True)
-  command=root_command(staged,'env','MYSQL_USER=dnruser','DNR_REQUIRE_DATABASE_ENCRYPTION=0',
-                       'DNR_PRIVILEGE_SCRIPT='+grants,'DNR_MIGRATION_DIRECTORY='+migration_directory,
-                       'DNR_MIGRATION_ORDER_FILE='+migration_directory+'/order.txt','sh',migration_runner)
-  result=subprocess.run(command,text=True,capture_output=True)
-  require(result.returncode==0,'Isolated baseline migration failed: '+(result.stdout+result.stderr)[-2500:])
+  if migration_sources is None:
+   # Nightly refresh uses the currently deployed member’s frozen migration inputs.
+   targets=['/opt/dnr/migrations','/opt/dnr/bin/migrate']
+   mounts={m['Destination']:Path(m['Source']).resolve() for m in inspect(DB)['Mounts']
+           if m['Type']=='bind' and not m.get('RW',True) and m['Destination'] in targets}
+   frozen=(ROOT/'var/accounts'/KEY/'runtime-config').resolve()
+   require(all(t in mounts and mounts[t].is_relative_to(frozen) for t in targets),'Current Test Account qualified migration binds are unavailable')
+   migration_sources=(mounts[targets[0]],mounts[targets[1]])
+  migrate_isolated_restore(staged,*migration_sources)
  require(query(staged,MIGRATIONS_SQL)==current_ledger,'Migrated baseline ledger does not match the current Test Account schema')
- require(query(staged,SCHEMA_COLUMNS_SQL)==current_columns,'Migrated baseline columns do not match the current Test Account schema')
+ require(schema_column_definitions(query(staged,SCHEMA_COLUMNS_SQL))==schema_column_definitions(current_columns),
+         'Migrated baseline columns do not match the current Test Account schema')
  return dict(plan,isolated=True,migration_ledger_verified=True,schema_columns_verified=True)
 
 def wait_for_lock(lock,label,timeout=None,poll_interval=2):
@@ -205,12 +214,13 @@ def dump(db,tables):
  return subprocess.check_output(root_command(db,'mysqldump','-uroot','--no-create-info','--skip-triggers','--skip-add-locks','--skip-disable-keys','--skip-lock-tables','--complete-insert','--hex-blob','--set-gtid-purged=OFF','--no-tablespaces','--replace','dnr',*tables))
 def source_state():
  return subprocess.check_output(['docker','exec','-i',PRIMARY_WEB,'php','/dev/stdin'],input=(OPS/'test_account_source_fingerprint.php').read_bytes())
-def stage_php(db,work,image,source,args=()):
+def stage_php(db,work,image,source,args=(),*,member_directory=None):
+ member_directory=member_directory or ROOT/'var/accounts'/KEY
  command=['docker','run','--rm','-i','--network','container:'+db,'--read-only','--user',str(os.getuid())+':'+str(os.getgid()),'--cap-drop','ALL','--security-opt','no-new-privileges',
   '--tmpfs','/tmp:rw,nosuid,mode=1777','--tmpfs','/var/lib/php/sessions:rw,nosuid,mode=1777',
   '--mount','type=bind,src='+str(work/'files')+',dst=/var/lib/dnr/files',
   '--mount','type=bind,src='+str(work/'restore-root-password')+',dst=/run/secrets/password,readonly',
-  '--mount','type=bind,src='+str(ROOT/'var/accounts/test-account/dnr_2fa_key_file')+',dst=/run/secrets/key,readonly',
+  '--mount','type=bind,src='+str(member_directory/'dnr_2fa_key_file')+',dst=/run/secrets/key,readonly',
   '--mount','type=bind,src='+str(work/'tables.json')+',dst=/run/tables.json,readonly',
   '-e','DB_HOST=127.0.0.1','-e','MYSQL_USER=root','-e','MYSQL_PASSWORD_FILE=/run/secrets/password','-e','MYSQL_DATABASE=dnr',
   '-e','DNR_ACCOUNTS_ENABLED=1','-e','DNR_ACCOUNT_MODE=member','-e','DNR_ACCOUNT_KEY=test-account',
@@ -284,19 +294,206 @@ def validate_message_monkey(db,anchor):
  require(query(db,"SELECT COUNT(*) FROM dnr.marketing_contacts c WHERE c.audience_id=1 AND c.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM dnr.marketing_contact_events e WHERE e.contact_id=c.id AND "+location_where+" AND JSON_CONTAINS_PATH(e.details_json,'all','$.interaction_location.ip_address','$.interaction_location.country_code'))")=='0','Demo connection without a sample location')
  return dict(expected,outgoing_jobs=0,ses_unconfigured=True,saved_reports=2,brand_logos=2,interaction_locations=41)
 
+def check_baseline_presentation_requirement(db):
+ # The approved engagements predate the checkbox. Their full-row import carries
+ # the migrated default; the new column adds no dependent records to clear.
+ if query(db,"SELECT COUNT(*) FROM dnr.schema_migrations WHERE migration_name='20261111_add_engagement_presentation_not_required.sql' AND state='applied'")=='1':
+  require(query(db,'SELECT COUNT(*) FROM dnr.engagements WHERE presentation_not_required <> 0')=='0',
+          'Restored baseline engagements must retain the default presentation requirement')
+
+def check_baseline_speaker_sort_names(db):
+ # Speakers are already restored as full rows. This nullable display-order
+ # override has no dependent records; old baseline names use the fallback.
+ if query(db,"SELECT COUNT(*) FROM dnr.schema_migrations WHERE migration_name='20261116_add_speaker_sort_name.sql' AND state='applied'")=='1':
+  require(query(db,'SELECT COUNT(*) FROM dnr.speakers WHERE sort_name IS NOT NULL')=='0',
+          'Restored baseline speakers must retain automatic surname sorting')
+
+SIMULATED_FAILURE = """d.status='failed'
+ AND d.last_error='Simulated demo failure; no delivery attempted'
+ AND d.recipient_email LIKE '%@example.invalid' AND d.payload_ciphertext IS NULL
+ AND d.processing_started_at IS NULL AND d.delivery_started_at IS NULL
+ AND d.claim_token IS NULL AND d.sent_at IS NULL"""
+
+def simulated_correspondence_failures(db):
+ # Only complete, explicitly fictional messages qualify. A real/attempted
+ # sibling delivery prevents retiring the parent or any of its deliveries.
+ rows=query(db,"""SELECT m.id,d.id FROM dnr.engagement_email_messages m
+  JOIN dnr.engagement_email_deliveries d ON d.message_id=m.id
+  WHERE m.template_label='Demo correspondence (simulated)' AND """+SIMULATED_FAILURE+"""
+  AND NOT EXISTS (SELECT 1 FROM dnr.engagement_email_deliveries sibling
+    WHERE sibling.message_id=m.id AND NOT COALESCE(("""+SIMULATED_FAILURE.replace('d.','sibling.')+"""),FALSE))
+  ORDER BY m.id,d.id""")
+ pairs=[tuple(map(int,line.split('\t'))) for line in rows.splitlines()]
+ return {'message_ids':sorted({m for m,d in pairs}),'delivery_ids':sorted({d for m,d in pairs})}
+
+def retire_simulated_correspondence_failures(db):
+ info=inspect(db)
+ require(db.startswith('dnr-online-restore-nightly-baseline-stage-')
+         and info['HostConfig']['NetworkMode']=='none'
+         and info['Config'].get('Labels',{}).get('org.dnr.recovery-owner')=='test-account-baseline-refresh',
+         'Simulated correspondence retirement requires an isolated baseline stage')
+ require(query(db,'SELECT account_key FROM dnr.account_profile WHERE id=1')==KEY,'Test Account identity required')
+ retired=simulated_correspondence_failures(db)
+ if retired['message_ids']:
+  # Existing foreign keys retain chronology entries and clear their email link;
+  # only the explicitly simulated parent/delivery records are removed.
+  execute(db,'DELETE FROM dnr.engagement_email_messages WHERE id IN ('+','.join(map(str,retired['message_ids']))+')')
+ require(not simulated_correspondence_failures(db)['message_ids'],'Simulated failure retirement incomplete')
+ return retired
+
 def validate(db,anchor):
+ check_baseline_presentation_requirement(db)
+ check_baseline_speaker_sort_names(db)
+ for table in INBOUND_SOURCE_METADATA:
+  require(query(db,'SELECT COUNT(*) FROM dnr.`'+table+'`')=='0','Stale inbox receive/routing metadata remains: '+table)
  window=[month_shift(anchor,-3).isoformat(),month_shift(anchor,9).isoformat()]
  assert query(db,"SELECT MIN(event_start_date),MAX(event_end_date) FROM dnr.engagements")=='\t'.join(window),'Date coverage failed'
  assert query(db,"SELECT COUNT(DISTINCT DATE_FORMAT(event_start_date,'%Y-%m')) FROM dnr.engagements")=='13','Missing month'
  assert query(db,'SELECT COUNT(*) FROM dnr.follow_up_tasks')=='155','Wrong task total'
+ # The event-task backfill uses only existing restored business tables and adds no dependencies to clear.
+ if query(db,"SELECT COUNT(*) FROM dnr.schema_migrations WHERE migration_name='20261107_complete_performed_event_tasks.sql' AND state='applied'")=='1':
+  pending=query(db,"""SELECT COUNT(*) FROM dnr.follow_up_tasks task
+   LEFT JOIN dnr.standard_event_tasks template ON template.template_key=task.template_key
+   WHERE task.subject_type='engagement' AND task.is_archived=0 AND task.status IN ('open','in_progress','waiting')
+     AND ((task.template_key='standard.financial_closeout' AND EXISTS (
+       SELECT 1 FROM dnr.engagement_financial_reports r WHERE r.engagement_id=task.engagement_id))
+     OR (COALESCE(template.title,task.title)='Populate event record with one or more presentations'
+       AND (template.id IS NOT NULL OR task.template_key REGEXP '^(standard|custom|deployment)[.]')
+       AND EXISTS (SELECT 1 FROM dnr.presentations p WHERE p.engagement_id=task.engagement_id AND p.is_archived=0)))""")
+  require(pending=='0','A performed standard event task is still outstanding')
+ if query(db,"SELECT COUNT(*) FROM dnr.schema_migrations WHERE migration_name='20261107_complete_confirmed_presentation_tasks.sql' AND state='applied'")=='1':
+  pending=query(db,"""SELECT COUNT(*) FROM dnr.follow_up_tasks task
+   WHERE task.template_key='standard.confirm_presentations' AND task.subject_type='engagement'
+     AND task.is_archived=0 AND task.status IN ('open','in_progress','waiting')
+     AND EXISTS (SELECT 1 FROM dnr.presentations p WHERE p.engagement_id=task.engagement_id AND p.is_archived=0
+                 AND p.topic_title REGEXP '[^[:space:]]' AND p.presentation_date IS NOT NULL AND p.presentation_time IS NOT NULL)""")
+  require(pending=='0','A presentation confirmation task with a saved topic, date and time is still outstanding')
  assert query(db,"SELECT COUNT(*) FROM dnr.follow_up_tasks t JOIN dnr.users u ON u.id=t.assigned_to WHERE t.title LIKE '[Demo team task] %' AND u.username IN ('TestAdmin','TestReviewer') AND t.status IN ('open','in_progress','waiting') AND t.is_archived=0")=='6','Task examples missing'
  assert query(db,"SELECT COUNT(*) FROM dnr.follow_up_tasks t JOIN dnr.users u ON u.id=t.assigned_to WHERE t.title NOT LIKE '[Demo team task] %' AND u.username<>'TestEditor'")=='0','Baseline ownership failed'
  assert not foreign_key_errors(db),'Broken foreign keys: '+str(foreign_key_errors(db))
- assert query(db,"SELECT COUNT(*) FROM dnr.engagement_email_deliveries WHERE status IN ('queued','retry','processing') OR payload_ciphertext IS NOT NULL")=='0','Outbound replay risk'
+ assert query(db,"SELECT COUNT(*) FROM dnr.engagement_email_deliveries WHERE status IN ('pending','queued','retry','processing') OR payload_ciphertext IS NOT NULL")=='0','Outbound replay risk'
+ require(not simulated_correspondence_failures(db)['message_ids'],'Simulated correspondence failure remains active')
  assert query(db,'SELECT COUNT(*) FROM dnr.reimbursement_email_deliveries')=='0','Unexpected reimbursement delivery'
  assert query(db,"SELECT COUNT(*) FROM dnr.inbound_email_messages WHERE status IN ('queued','processing')")=='0','Unexpected inbound queue'
  assert int(query(db,"SELECT COUNT(*) FROM dnr.engagements e LEFT JOIN dnr.engagement_financial_reports r ON r.engagement_id=e.id WHERE e.is_deleted=0 AND e.lifecycle_status IN ('active','completed') AND e.event_end_date<'"+anchor.isoformat()+"' AND r.engagement_id IS NULL"))>0,'No dashboard closeout example'
  return query(db,"SELECT u.username,COUNT(*) FROM dnr.follow_up_tasks t JOIN dnr.users u ON u.id=t.assigned_to WHERE t.status IN ('open','in_progress','waiting') AND t.is_archived=0 GROUP BY u.username ORDER BY u.username")
+@contextmanager
+def open_baseline_archive(path,image,password):
+ with path.open('rb') as ciphertext:
+  decrypt=subprocess.Popen(crypto_command(image,password,'decrypt'),stdin=ciphertext,stdout=subprocess.PIPE)
+  try:
+   with tarfile.open(fileobj=decrypt.stdout,mode='r|gz') as archive:
+    yield archive
+   while decrypt.stdout.read(1048576):pass
+   require(decrypt.wait()==0,'Could not authenticate the approved baseline archive: '+path.name)
+  except tarfile.TarError as error:
+   raise RuntimeError('Could not decrypt the approved baseline archive with the configured member backup password: '+path.name) from error
+  finally:
+   decrypt.stdout.close()
+   stop_process(decrypt)
+
+
+def read_approved_baseline(baseline_path,member_directory,image):
+ (baseline_path/'README.md').read_text()
+ manifest=json.loads((baseline_path/'date-remap-manifest.json').read_text())
+ require(manifest['source_anchor']=='2026-10-12' and manifest['account_key']==KEY,'Wrong approved baseline manifest')
+ checks=json.loads((baseline_path/'SHA256SUMS.json').read_text());assert all(sha(baseline_path/f)==h for f,h in checks.items()),'Baseline changed'
+ baseline=json.loads((baseline_path/'receipt.json').read_text());password=member_directory/'dnr_backup_password_file'
+ # The release reader can decrypt the captured archive even if its original image is retired.
+ expected_keys={'dnr_2fa_key_file','dnr_inbound_routing_key_file'}
+ with open_baseline_archive(baseline_path/'member-encryption-keys.tar.gz.dnrenc',image,password) as archive:
+  names=set()
+  for entry in archive:
+   assert entry.isfile() and entry.name in expected_keys and entry.name not in names
+   with archive.extractfile(entry) as source:
+    assert hashlib.file_digest(source,'sha256').hexdigest()==sha(member_directory/entry.name),'Member key changed; re-encryption required'
+   names.add(entry.name)
+  assert names==expected_keys
+ return baseline,manifest,checks,password
+
+
+CONSISTENCY_SOURCE='<?php require "/var/www/html/bootstrap.php"; require_once "/var/www/html/data_consistency_helpers.php"; echo json_encode(applicationDataConsistencyCounts($conn));'
+
+
+@contextmanager
+def stage_approved_baseline(source_db,image,database_image,member_directory,baseline_path,work_directory,anchor,
+                            *,policy_before=None,migration_sources=None):
+ require(__debug__,'Run without Python optimization; safety assertions must remain enabled')
+ baseline_manifest_sha256=sha(baseline_path/'SHA256SUMS.json')
+ baseline,manifest,checks,password=read_approved_baseline(baseline_path,member_directory,image)
+ current_ledger=query(source_db,MIGRATIONS_SQL)
+ current_columns=query(source_db,SCHEMA_COLUMNS_SQL)
+ protected_before=table_state(source_db,PRESERVE)
+ window=[month_shift(anchor,-3).isoformat(),month_shift(anchor,9).isoformat()]
+ with tempfile.TemporaryDirectory(prefix='nightly-baseline-stage-',dir=work_directory) as temporary:
+  work=Path(temporary);files=work/'files';files.mkdir(mode=0o777);files.chmod(0o777)
+  (work/'tables.json').write_text(json.dumps(TABLES)); (work/'tables.json').chmod(0o444)
+  with restored_database(baseline_path/'database.sql.gz.dnrenc',database_image,image,password,work,'test-account-baseline-refresh') as staged:
+   schema_upgrade=upgrade_staged_schema(staged,current_ledger,current_columns,baseline['database_state']['migrations'],migration_sources)
+   def run_staged(source,args=()):
+    return stage_php(staged,work,image,source,args,member_directory=member_directory)
+   check_external_references(staged)
+   print('Isolated baseline schema qualified: '+json.dumps(schema_upgrade),flush=True)
+   before_counts={t:int(query(staged,'SELECT COUNT(*) FROM dnr.`'+t+'`')) for t in TABLES}
+   relationships=date_relationships(staged)
+   expected={k:(int(s),c) for k,s,c in (line.split('\t') for line in query(staged,'SELECT storage_key,size,checksum FROM dnr.stored_files').splitlines())}
+   with open_baseline_archive(baseline_path/'uploaded-files.tar.gz.dnrenc',image,password) as archive:
+    for entry in archive:
+     assert entry.isfile() and entry.name in expected
+     with archive.extractfile(entry) as source,(files/entry.name).open('xb') as target:shutil.copyfileobj(source,target)
+     assert ((files/entry.name).stat().st_size,sha(files/entry.name))==expected[entry.name]
+   assert len(list(files.iterdir()))==len(expected)
+   # Staging uses current users/profile/subscriptions; these tables are never imported into live.
+   sql=b'SET FOREIGN_KEY_CHECKS=0;\n'+b''.join(('DELETE FROM `'+t+'`;\n').encode() for t in PRESERVE)+dump(source_db,PRESERVE)+b'\nSET FOREIGN_KEY_CHECKS=1;'
+   subprocess.run(root_command(staged,'mysql','-uroot','dnr'),input=sql,check=True,stdout=subprocess.DEVNULL)
+   # Baseline migrations may add operational defaults; never replay baseline marketing data.
+   execute(staged,'SET FOREIGN_KEY_CHECKS=0;'+''.join('DELETE FROM `'+t+'`;' for t in CLEAR_TABLES+list(reversed(MESSAGE_MONKEY_TABLES)))+'SET FOREIGN_KEY_CHECKS=1;')
+   remap=run_staged((OPS/'test_account_baseline_remap.php').read_text(),['--tables=/run/tables.json','--source-anchor='+manifest['source_anchor'],'--as-of='+anchor.isoformat()])
+   retired_mail=retire_simulated_correspondence_failures(staged)
+   require(date_relationships(staged)==relationships,'Event durations, linked dates or reimbursement periods changed')
+   # Rebuild every submitted package, even if the captured owner already matches.
+   execute(staged,"UPDATE reimbursement_requests SET owner_name_snapshot='' WHERE status='submitted'")
+   ownership=run_staged((OPS/'test_account_set_owner.php').read_text(),['--apply'])
+   samples=run_staged((OPS/'test_account_task_samples.php').read_text(),['--apply','--as-of='+anchor.isoformat()])
+   assert len(samples['added_task_ids'])==6 and ownership['users_and_settings_unchanged']
+   message_monkey=run_staged((OPS/'test_account_message_monkey_samples.php').read_text(),['--apply','--as-of='+anchor.isoformat()])
+   # Rehearse the exact saved-report transfer, including MySQL JSON typing.
+   execute(staged,message_monkey_settings_import_sql(staged).decode())
+   message_monkey_validation=validate_message_monkey(staged,anchor)
+   assert protected_before==table_state(staged,PRESERVE),'Protected staging tables changed'
+   for t,n in before_counts.items():
+    if t in MESSAGE_MONKEY_TABLES:continue
+    extra=6 if t=='follow_up_tasks' else (1 if t in ['engagements','engagement_financial_drafts'] and samples['financial_closeout']['created'] else 0)
+    removed=len(retired_mail['message_ids']) if t=='engagement_email_messages' else len(retired_mail['delivery_ids']) if t=='engagement_email_deliveries' else 0
+    assert int(query(staged,'SELECT COUNT(*) FROM dnr.`'+t+'`'))==n+extra-removed,t+' changed row count'
+   owners=validate(staged,anchor)
+   staged_policy=run_staged(POLICY_CHECK)
+   require(policy_before is None or staged_policy==policy_before,'Staged demo policy changed')
+   consistency=run_staged(CONSISTENCY_SOURCE);assert sum(consistency.values())==0,consistency
+   filecheck=run_staged('<?php require "/var/www/html/bootstrap.php"; require_once "/var/www/html/persistent_file_helpers.php"; $count=0;foreach($conn->query("SELECT storage_key,size,checksum FROM stored_files")->fetch_all(MYSQLI_ASSOC) as $r){$p=persistentFilePath($r["storage_key"]);if(!is_file($p)||filesize($p)!==(int)$r["size"]||hash_file("sha256",$p)!==$r["checksum"])throw new RuntimeException("File mismatch");$count++;} echo json_encode(["verified_files"=>$count]);')
+   print('Isolated restore/remap validated: '+json.dumps({'remap':remap,'owners':owners,'files':filecheck}),flush=True)
+   qualification={'account':KEY,'anchor':anchor.isoformat(),'window':window,'qualified_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),
+     'code_sha256':code_hash(),'application_image':image,'baseline_unchanged':True,'isolated_restore_verified':True,
+     'live_business_records_changed':False,'baseline_manifest_sha256':baseline_manifest_sha256,'remap':remap,'retired_simulated_correspondence':retired_mail,'message_monkey':message_monkey_validation,'schema_upgrade':schema_upgrade,'consistency':consistency,'files':filecheck,'policy':staged_policy}
+   require(sha(baseline_path/'SHA256SUMS.json')==baseline_manifest_sha256
+           and all(sha(baseline_path/f)==h for f,h in checks.items()),'Immutable baseline changed')
+   yield staged,files,qualification,ownership,samples,message_monkey
+
+
+def qualify_release_baseline(restored,root,image,database_image,migration_sources):
+ """Rehearse the approved demo reset against the candidate schema without writes to any account."""
+ require(query(restored,"SELECT account_key FROM dnr.account_profile WHERE id=1")==KEY,
+         'Baseline rehearsal requires a verified Test Account restore')
+ check_external_references(restored)
+ account=root/'var/accounts'/KEY
+ baseline=root/BASE.relative_to(ROOT)
+ work=root/BUNDLE.relative_to(ROOT)
+ anchor=datetime.datetime.now(ZoneInfo('America/Chicago')).date()
+ with stage_approved_baseline(restored,image,database_image,account,baseline,work,anchor,
+                              migration_sources=migration_sources) as (_,_,qualification,*_details):
+  return qualification
+
+
 def refresh(args):
  require(not args.apply or not args.as_of,'Live refresh always uses the current Chicago date')
  with (ROOT/'.git/dnr-deploy/deploy.lock').open('a') as lock:
@@ -307,16 +504,10 @@ def refresh(args):
   directory=ROOT/'var/accounts'/KEY;metadata=json.loads((directory/'deployment.json').read_text())
   assert metadata['account_key']==KEY and metadata['project']==PROJECT and metadata['mode']=='production'
   assert query(DB,"SELECT CONCAT(account_key,'/',name) FROM dnr.account_profile WHERE id=1")=='test-account/Test Account'
-  (BASE/'README.md').read_text()
-  manifest=json.loads((BASE/'date-remap-manifest.json').read_text())
-  require(manifest['source_anchor']=='2026-10-12' and manifest['account_key']==KEY,'Wrong approved baseline manifest')
-  checks=json.loads((BASE/'SHA256SUMS.json').read_text());assert all(sha(BASE/f)==h for f,h in checks.items()),'Baseline changed'
-  baseline=json.loads((BASE/'receipt.json').read_text());password=directory/'dnr_backup_password_file'
   web=inspect(WEB);image=web['Image'];database_image=inspect(DB)['Image']
   assert inspect(PRIMARY_WEB)['Image']==image,'Active production image parity failed'
   require(shutil.disk_usage(BUNDLE).free>2*1024**3,'Less than 2 GiB free for staging and verified backups')
   current_ledger=query(DB,MIGRATIONS_SQL);current_columns=query(DB,SCHEMA_COLUMNS_SQL)
-  migration_plan(baseline['database_state']['migrations'],current_ledger)
   dc=saved_compose(directory,PROJECT,metadata); services=saved_active_services(directory)
   service_health(services);check_external_references()
   require(all(dict(e.split('=',1) for e in inspect(PROJECT+'-'+service+'-1')['Config']['Env']).get('DNR_MAIL_TRANSPORT')=='log' for service in ['web','mail-dispatch']),'Test Account outgoing mail must remain on the non-delivering log transport')
@@ -324,128 +515,73 @@ def refresh(args):
   require(query(DB,"SELECT COUNT(*) FROM dnr.marketing_ses_settings WHERE enabled<>0 OR sending_enabled<>0 OR production_access<>0")=='0','Test Account SES must be disabled')
   require(query(DB,"SELECT COUNT(*) FROM dnr.marketing_ses_credentials WHERE credential_ciphertext<>''")=='0','Test Account SES must be unconfigured')
   primary_before=source_state(); protected_before=table_state(DB,PRESERVE)
-  with (BASE/'member-encryption-keys.tar.gz.dnrenc').open('rb') as ciphertext:
-   # Use the qualified reader for all three archives. The capture image can be
-   # retired; the archive checksum and the two member-key hashes still must match.
-   decrypt=subprocess.Popen(crypto_command(image,password,'decrypt'),stdin=ciphertext,stdout=subprocess.PIPE)
-   with tarfile.open(fileobj=decrypt.stdout,mode='r|gz') as archive:
-    names=[]
-    for entry in archive:
-     assert entry.isfile() and entry.name in ['dnr_2fa_key_file','dnr_inbound_routing_key_file']
-     assert hashlib.sha256(archive.extractfile(entry).read()).hexdigest()==sha(directory/entry.name),'Member key changed; re-encryption required'
-     names.append(entry.name)
-   while decrypt.stdout.read(1048576):pass
-   assert decrypt.wait()==0 and len(names)==2;decrypt.stdout.close()
-  print('Verified immutable baseline, member keys, production image parity and migration compatibility.',flush=True)
-  with tempfile.TemporaryDirectory(prefix='nightly-baseline-stage-',dir=BUNDLE) as temporary:
-   work=Path(temporary);files=work/'files';files.mkdir(mode=0o777);files.chmod(0o777)
-   (work/'tables.json').write_text(json.dumps(TABLES)); (work/'tables.json').chmod(0o444)
-   with restored_database(BASE/'database.sql.gz.dnrenc',database_image,image,password,work,'test-account-baseline-refresh') as staged:
-    schema_upgrade=upgrade_staged_schema(staged,current_ledger,current_columns,baseline['database_state']['migrations'])
-    check_external_references(staged)
-    print('Isolated baseline schema qualified: '+json.dumps(schema_upgrade),flush=True)
-    before_counts={t:int(query(staged,'SELECT COUNT(*) FROM dnr.`'+t+'`')) for t in TABLES}
-    relationships=date_relationships(staged)
-    expected={k:(int(s),c) for k,s,c in (line.split('\t') for line in query(staged,'SELECT storage_key,size,checksum FROM dnr.stored_files').splitlines())}
-    with (BASE/'uploaded-files.tar.gz.dnrenc').open('rb') as ciphertext:
-     decrypt=subprocess.Popen(crypto_command(image,password,'decrypt'),stdin=ciphertext,stdout=subprocess.PIPE)
-     with tarfile.open(fileobj=decrypt.stdout,mode='r|gz') as archive:
-      for entry in archive:
-       assert entry.isfile() and entry.name in expected
-       with archive.extractfile(entry) as source,(files/entry.name).open('xb') as target:shutil.copyfileobj(source,target)
-       assert ((files/entry.name).stat().st_size,sha(files/entry.name))==expected[entry.name]
-     while decrypt.stdout.read(1048576):pass
-     assert decrypt.wait()==0;decrypt.stdout.close()
-    assert len(list(files.iterdir()))==len(expected)
-    # Staging uses current users/profile/subscriptions; these tables are never imported into live.
-    sql=b'SET FOREIGN_KEY_CHECKS=0;\n'+b''.join(('DELETE FROM `'+t+'`;\n').encode() for t in PRESERVE)+dump(DB,PRESERVE)+b'\nSET FOREIGN_KEY_CHECKS=1;'
-    subprocess.run(root_command(staged,'mysql','-uroot','dnr'),input=sql,check=True,stdout=subprocess.DEVNULL)
-    # Baseline migrations may add operational defaults; never replay baseline marketing data.
-    execute(staged,'SET FOREIGN_KEY_CHECKS=0;'+''.join('DELETE FROM `'+t+'`;' for t in CLEAR_TABLES+list(reversed(MESSAGE_MONKEY_TABLES)))+'SET FOREIGN_KEY_CHECKS=1;')
-    remap=stage_php(staged,work,image,(OPS/'test_account_baseline_remap.php').read_text(),['--tables=/run/tables.json','--source-anchor='+manifest['source_anchor'],'--as-of='+anchor.isoformat()])
-    require(date_relationships(staged)==relationships,'Event durations, linked dates or reimbursement periods changed')
-    # Rebuild every submitted package, even if the captured owner already matches.
-    execute(staged,"UPDATE reimbursement_requests SET owner_name_snapshot='' WHERE status='submitted'")
-    ownership=stage_php(staged,work,image,(OPS/'test_account_set_owner.php').read_text(),['--apply'])
-    samples=stage_php(staged,work,image,(OPS/'test_account_task_samples.php').read_text(),['--apply','--as-of='+anchor.isoformat()])
-    assert len(samples['added_task_ids'])==6 and ownership['users_and_settings_unchanged']
-    message_monkey=stage_php(staged,work,image,(OPS/'test_account_message_monkey_samples.php').read_text(),['--apply','--as-of='+anchor.isoformat()])
-    # Rehearse the exact saved-report transfer, including MySQL JSON typing.
-    execute(staged,message_monkey_settings_import_sql(staged).decode())
-    message_monkey_validation=validate_message_monkey(staged,anchor)
-    assert protected_before==table_state(staged,PRESERVE),'Protected staging tables changed'
-    for t,n in before_counts.items():
-     if t in MESSAGE_MONKEY_TABLES:continue
-     extra=6 if t=='follow_up_tasks' else (1 if t in ['engagements','engagement_financial_drafts'] and samples['financial_closeout']['created'] else 0)
-     assert int(query(staged,'SELECT COUNT(*) FROM dnr.`'+t+'`'))==n+extra,t+' changed row count'
-    owners=validate(staged,anchor)
-    require(stage_php(staged,work,image,POLICY_CHECK)==policy_before,'Staged demo policy changed')
-    consistency_source='<?php require "/var/www/html/bootstrap.php"; require_once "/var/www/html/data_consistency_helpers.php"; echo json_encode(applicationDataConsistencyCounts($conn));'
-    consistency=stage_php(staged,work,image,consistency_source);assert sum(consistency.values())==0,consistency
-    filecheck=stage_php(staged,work,image,'<?php require "/var/www/html/bootstrap.php"; require_once "/var/www/html/persistent_file_helpers.php"; $count=0;foreach($conn->query("SELECT storage_key,size,checksum FROM stored_files")->fetch_all(MYSQLI_ASSOC) as $r){$p=persistentFilePath($r["storage_key"]);if(!is_file($p)||filesize($p)!==(int)$r["size"]||hash_file("sha256",$p)!==$r["checksum"])throw new RuntimeException("File mismatch");$count++;} echo json_encode(["verified_files"=>$count]);')
-    print('Isolated restore/remap validated: '+json.dumps({'remap':remap,'owners':owners,'files':filecheck}),flush=True)
-    qualification={'account':KEY,'anchor':anchor.isoformat(),'window':window,'qualified_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),
-      'code_sha256':code_hash(),'application_image':image,'baseline_unchanged':True,'isolated_restore_verified':True,
-      'live_business_records_changed':False,'message_monkey':message_monkey_validation,'schema_upgrade':schema_upgrade,'consistency':consistency,'files':filecheck,'policy':policy_before}
-    if not args.apply:
-     require(protected_before==table_state(DB,PRESERVE),'Live protected data changed during rehearsal')
-     qualification['primary_business_unchanged']=source_state()==primary_before
-     save_state('rehearsal.json',qualification)
-     print(json.dumps(qualification,indent=2),flush=True)
-     return
-    sql=dump(staged,TABLES)
-    marketing_state=table_state(staged,MESSAGE_MONKEY_TABLES)
-    settings_sql=message_monkey_settings_import_sql(staged)
-    # Merge baseline/generated file inventory while preserving pre-existing metadata.
-    file_sql=dump(staged,['stored_files']).replace(b'REPLACE INTO `stored_files`',b'INSERT IGNORE INTO `stored_files`')
-    paused=[s for s in services if s not in ['web','account-control']]
-    changed=False;receipt_written=False
-    try:
-     subprocess.run(dc+['stop',*paused],check=True,stdout=subprocess.DEVNULL,env=clean_environment())
-     before=create_online_backup(DB,WEB,password,ROOT/'var/backups/test-account-demo-before',metadata['commit'],'nightly-pre-baseline-refresh')
-     assert protected_before==table_state(DB,PRESERVE),'Users/settings changed during staging'
-     require(query(DB,MIGRATIONS_SQL)==current_ledger and query(DB,SCHEMA_COLUMNS_SQL)==current_columns,'Live schema changed during staging')
-     print('Fresh encrypted backup restored and verified; replacing only Test Account business records.',flush=True)
-     volume=upload_volume(WEB)
-     copy=['docker','run','--rm','--network','none','--mount','type=bind,src='+str(files)+',dst=/staged,readonly',
-      '--mount','type=volume,src='+volume+',dst=/live','--entrypoint','sh',image,'-c',
-      'for f in /staged/*; do k=${f##*/}; case "$k" in *[!a-f0-9]*) exit 1;; esac; '
-      'test ${#k} -eq 64 || exit 1; if test -e "/live/$k"; then cmp -s "$f" "/live/$k" || exit 1; '
-      'else cp "$f" "/live/$k" && chown 33:33 "/live/$k" && chmod 0640 "/live/$k" || exit 1; fi; done']
-     subprocess.run(copy,check=True,stdout=subprocess.DEVNULL)
-     reset=('SET FOREIGN_KEY_CHECKS=0; START TRANSACTION;\n'+''.join('DELETE FROM `'+t+'`;\n' for t in CLEAR_TABLES+list(reversed(TABLES)))).encode()
-     final=reset+file_sql+sql+settings_sql+b'\nCOMMIT; SET FOREIGN_KEY_CHECKS=1;'
-     changed=True
-     subprocess.run(root_command(DB,'mysql','-uroot','dnr'),input=final,check=True,stdout=subprocess.DEVNULL)
-     assert protected_before==table_state(DB,PRESERVE),'Protected live tables changed'
-     require(query(DB,MIGRATIONS_SQL)==current_ledger and query(DB,SCHEMA_COLUMNS_SQL)==current_columns,'Refresh changed the live schema or migration ledger')
-     for table in ['marketing_inbox_inbound_parts','marketing_inbox_route_receipts']:
-      require(query(DB,'SELECT COUNT(*) FROM dnr.`'+table+'`')=='0','Stale inbox receive/routing metadata remains: '+table)
-     owners=validate(DB,anchor)
-     validate_message_monkey(DB,anchor)
-     require(table_state(DB,MESSAGE_MONKEY_TABLES)==marketing_state,'MessageMonkey staged/live data mismatch')
-     live_check=subprocess.check_output(['docker','exec','-i',WEB,'php','/dev/stdin'],input=consistency_source.encode())
-     assert sum(json.loads(live_check).values())==0
-     require(live_php(POLICY_CHECK)==policy_before,'Live demo policy changed')
-     after=create_online_backup(DB,WEB,password,ROOT/'var/backups/test-account-demo-pitstop',metadata['commit'],'nightly-refreshed-baseline')
-     assert all(sha(BASE/f)==h for f,h in checks.items()),'Immutable baseline changed'
-     receipt={'account':KEY,'anchor':anchor.isoformat(),'window':window,'approved_baseline':str(BASE),
-      'before_backup':before['backup_path'],'pitstop_backup':after['backup_path'],'restore_verified':True,'remap':remap,
-      'ownership':ownership,'team_task_samples':samples,'message_monkey':message_monkey,'message_monkey_validation':message_monkey_validation,'active_task_owners':owners,'primary_business_unchanged':source_state()==primary_before,
-      'users_other_settings_calendar_subscriptions_unchanged':True,'application_commit':metadata['commit'],'application_image':image,
-      'baseline_unchanged':True,'schema_upgrade':schema_upgrade,'cleared_operational_tables':CLEAR_TABLES,'consistency':json.loads(live_check),'files':filecheck}
-     save_state('latest-receipt.json',receipt)
-     receipt_written=True
-     print('Refresh and final encrypted snapshot verified.',flush=True)
-    except Exception:
-     if not changed:print('No live business records changed; resuming saved services.',flush=True)
-     else:print('Live replacement occurred; check the retained backup and paused services before recovery.',flush=True)
-     raise
-    finally:
-     if not changed or receipt_written:
-      subprocess.run(dc+['up','-d','--no-build','--no-deps','--no-recreate','--wait',*paused],check=True,stdout=subprocess.DEVNULL,env=clean_environment())
-      service_health(services)
-    print(json.dumps({k:receipt[k] for k in ['account','anchor','window','restore_verified','active_task_owners','primary_business_unchanged','users_other_settings_calendar_subscriptions_unchanged','baseline_unchanged']},indent=2),flush=True)
+  password=directory/'dnr_backup_password_file'
+  with stage_approved_baseline(DB,image,database_image,directory,BASE,BUNDLE,anchor,policy_before=policy_before) as (
+      staged,files,qualification,ownership,samples,message_monkey):
+   remap=qualification['remap']
+   schema_upgrade=qualification['schema_upgrade']
+   message_monkey_validation=qualification['message_monkey']
+   filecheck=qualification['files']
+
+   if not args.apply:
+    require(protected_before==table_state(DB,PRESERVE),'Live protected data changed during rehearsal')
+    qualification['primary_business_unchanged']=source_state()==primary_before
+    save_state('rehearsal.json',qualification)
+    print(json.dumps(qualification,indent=2),flush=True)
+    return
+   sql=dump(staged,TABLES)
+   marketing_state=table_state(staged,MESSAGE_MONKEY_TABLES)
+   settings_sql=message_monkey_settings_import_sql(staged)
+   # Merge baseline/generated file inventory while preserving pre-existing metadata.
+   file_sql=dump(staged,['stored_files']).replace(b'REPLACE INTO `stored_files`',b'INSERT IGNORE INTO `stored_files`')
+   paused=[s for s in services if s not in ['web','account-control']]
+   changed=False;receipt_written=False
+   try:
+    subprocess.run(dc+['stop',*paused],check=True,stdout=subprocess.DEVNULL,env=clean_environment())
+    before=create_online_backup(DB,WEB,password,ROOT/'var/backups/test-account-demo-before',metadata['commit'],'nightly-pre-baseline-refresh')
+    assert protected_before==table_state(DB,PRESERVE),'Users/settings changed during staging'
+    require(query(DB,MIGRATIONS_SQL)==current_ledger and query(DB,SCHEMA_COLUMNS_SQL)==current_columns,'Live schema changed during staging')
+    print('Fresh encrypted backup restored and verified; replacing only Test Account business records.',flush=True)
+    volume=upload_volume(WEB)
+    copy=['docker','run','--rm','--network','none','--mount','type=bind,src='+str(files)+',dst=/staged,readonly',
+     '--mount','type=volume,src='+volume+',dst=/live','--entrypoint','sh',image,'-c',
+     'for f in /staged/*; do k=${f##*/}; case "$k" in *[!a-f0-9]*) exit 1;; esac; '
+     'test ${#k} -eq 64 || exit 1; if test -e "/live/$k"; then cmp -s "$f" "/live/$k" || exit 1; '
+     'else cp "$f" "/live/$k" && chown 33:33 "/live/$k" && chmod 0640 "/live/$k" || exit 1; fi; done']
+    subprocess.run(copy,check=True,stdout=subprocess.DEVNULL)
+    reset=('SET FOREIGN_KEY_CHECKS=0; START TRANSACTION;\n'+''.join('DELETE FROM `'+t+'`;\n' for t in CLEAR_TABLES+list(reversed(TABLES)))).encode()
+    final=reset+file_sql+sql+settings_sql+b'\nCOMMIT; SET FOREIGN_KEY_CHECKS=1;'
+    changed=True
+    subprocess.run(root_command(DB,'mysql','-uroot','dnr'),input=final,check=True,stdout=subprocess.DEVNULL)
+    assert protected_before==table_state(DB,PRESERVE),'Protected live tables changed'
+    require(query(DB,MIGRATIONS_SQL)==current_ledger and query(DB,SCHEMA_COLUMNS_SQL)==current_columns,'Refresh changed the live schema or migration ledger')
+    owners=validate(DB,anchor)
+    validate_message_monkey(DB,anchor)
+    require(table_state(DB,MESSAGE_MONKEY_TABLES)==marketing_state,'MessageMonkey staged/live data mismatch')
+    live_check=subprocess.check_output(['docker','exec','-i',WEB,'php','/dev/stdin'],input=CONSISTENCY_SOURCE.encode())
+    assert sum(json.loads(live_check).values())==0
+    require(live_php(POLICY_CHECK)==policy_before,'Live demo policy changed')
+    after=create_online_backup(DB,WEB,password,ROOT/'var/backups/test-account-demo-pitstop',metadata['commit'],'nightly-refreshed-baseline')
+    checks=json.loads((BASE/'SHA256SUMS.json').read_text())
+    require(sha(BASE/'SHA256SUMS.json')==qualification['baseline_manifest_sha256']
+            and all(sha(BASE/f)==h for f,h in checks.items()),'Immutable baseline changed')
+    receipt={'account':KEY,'anchor':anchor.isoformat(),'window':window,'approved_baseline':str(BASE),
+     'before_backup':before['backup_path'],'pitstop_backup':after['backup_path'],'restore_verified':True,'remap':remap,
+     'ownership':ownership,'team_task_samples':samples,'message_monkey':message_monkey,'message_monkey_validation':message_monkey_validation,'active_task_owners':owners,'primary_business_unchanged':source_state()==primary_before,
+     'users_other_settings_calendar_subscriptions_unchanged':True,'application_commit':metadata['commit'],'application_image':image,
+     'baseline_unchanged':True,'schema_upgrade':schema_upgrade,'cleared_operational_tables':CLEAR_TABLES,'consistency':json.loads(live_check),'files':filecheck}
+    save_state('latest-receipt.json',receipt)
+    receipt_written=True
+    print('Refresh and final encrypted snapshot verified.',flush=True)
+   except Exception:
+    if not changed:print('No live business records changed; resuming saved services.',flush=True)
+    else:print('Live replacement occurred; check the retained backup and paused services before recovery.',flush=True)
+    raise
+   finally:
+    if not changed or receipt_written:
+     subprocess.run(dc+['up','-d','--no-build','--no-deps','--no-recreate','--wait',*paused],check=True,stdout=subprocess.DEVNULL,env=clean_environment())
+     service_health(services)
+   print(json.dumps({k:receipt[k] for k in ['account','anchor','window','restore_verified','active_task_owners','primary_business_unchanged','users_other_settings_calendar_subscriptions_unchanged','baseline_unchanged']},indent=2),flush=True)
 def main(argv=None):
  os.umask(0o077)
  require(__debug__,'Run without Python optimization; safety assertions must remain enabled')

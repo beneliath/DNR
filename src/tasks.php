@@ -30,7 +30,7 @@ $fulltext_query = fulltextSearchQuery($search);
 if ($fulltext_query === '') {
     $search = '';
 }
-$page_size = paginationPageSizePreference('tasks_' . $scope, $_GET['per_page'] ?? null);
+$page_size = followUpTaskPageSizePreference($scope, $current_user_id, $_GET['per_page'] ?? null);
 $cursor_keys = in_array($view, ['completed', 'archived'], true)
     ? ['updated_at', 'id']
     : ['due_date', 'priority_rank', 'id'];
@@ -356,7 +356,7 @@ $email_follow_up_states = emailFollowUpStatesForTasks($conn, array_column($tasks
 $queue_url = static function (array $overrides = []) use ($queue_parameters) {
     $parameters = array_merge($queue_parameters, $overrides);
     if ($parameters['scope'] !== $queue_parameters['scope']) {
-        // Let the destination ownership view restore its own saved row count.
+        // Restore the destination view's saved size instead of overwriting it.
         unset($parameters['per_page']);
     }
     return 'tasks.php?' . http_build_query($parameters);
@@ -374,7 +374,6 @@ if ($has_subject_filter) {
 $new_task_url = 'add_task.php?' . http_build_query($new_task_parameters);
 $view_labels = followUpTaskQueueViews();
 $view_labels['completed'] = 'Completed or canceled';
-$view_heading = $scope_labels[$scope] . ' · ' . $view_labels[$view];
 $status_labels = followUpTaskStatuses();
 $priority_labels = followUpTaskPriorities();
 $active_task_statuses = followUpTaskActiveStatuses();
@@ -409,52 +408,45 @@ $active_task_statuses = followUpTaskActiveStatuses();
     <?php if ($action_message !== ''): ?><p class="success" role="status"><?php echo htmlspecialchars($action_message, ENT_QUOTES, 'UTF-8'); ?></p><?php endif; ?>
     <?php if ($action_error !== ''): ?><p class="error" role="alert"><?php echo htmlspecialchars($action_error, ENT_QUOTES, 'UTF-8'); ?></p><?php endif; ?>
 
-    <nav class="task-scope-selector control-group" aria-label="Task Ownership">
-        <?php foreach ($scope_labels as $scope_value => $scope_label): ?><a class="sort-button<?php echo $scope === $scope_value ? ' active' : ''; ?>" href="<?php echo htmlspecialchars($queue_url(['scope' => $scope_value]), ENT_QUOTES, 'UTF-8'); ?>"<?php echo $scope === $scope_value ? ' aria-current="page"' : ''; ?>><?php echo htmlspecialchars($scope_label, ENT_QUOTES, 'UTF-8'); ?></a><?php endforeach; ?>
-    </nav>
     <div class="summary-grid task-summary-grid" aria-label="Filters for the Selected Task Ownership">
-        <?php foreach (['all', 'overdue', 'today', 'upcoming', 'waiting', 'completed', 'archived'] as $summary_view): ?>
+        <?php foreach (['all', 'overdue', 'today', 'upcoming', 'waiting', 'completed'] as $summary_view): ?>
             <a class="summary-card<?php echo $view === $summary_view ? ' is-selected' : ''; ?>" href="<?php echo htmlspecialchars($queue_url(['view' => $summary_view]), ENT_QUOTES, 'UTF-8'); ?>"<?php echo $view === $summary_view ? ' aria-current="page"' : ''; ?>><span><small><?php echo htmlspecialchars($view_labels[$summary_view], ENT_QUOTES, 'UTF-8'); ?></small><strong><?php echo $summary[$summary_view]; ?></strong></span></a>
         <?php endforeach; ?>
     </div>
 
-    <div class="list-controls task-list-controls">
-        <?php renderListFilterSummary(['Owner' => $scope_labels[$scope], 'Status' => $view_labels[$view], 'Search' => $search, 'Task' => $selected_task_id ?: ''], 'tasks.php?scope=mine&view=all'); ?>
-        <form method="get" action="tasks.php" class="list-search-form" role="search">
-            <input type="hidden" name="view" value="<?php echo htmlspecialchars($view, ENT_QUOTES, 'UTF-8'); ?>"><input type="hidden" name="scope" value="<?php echo htmlspecialchars($scope, ENT_QUOTES, 'UTF-8'); ?>">
-            <?php if ($has_subject_filter): ?>
-                <input type="hidden" name="subject_type" value="<?php echo htmlspecialchars($subject_filter_type, ENT_QUOTES, 'UTF-8'); ?>">
-                <input type="hidden" name="subject_id" value="<?php echo (int) $subject_filter_id; ?>">
-            <?php endif; ?>
-            <?php if ($selected_task_id): ?><input type="hidden" name="task_id" value="<?php echo $selected_task_id; ?>"><?php endif; ?>
-            <label class="visually-hidden" for="task-search">Search Tasks</label>
-            <span class="search-icon" aria-hidden="true">⌕</span>
-            <input type="search" id="task-search" name="q" value="<?php echo htmlspecialchars($search, ENT_QUOTES, 'UTF-8'); ?>" placeholder="Search Tasks, Records, and Assignees">
-            <?php if ($search !== ''): ?><a href="<?php echo htmlspecialchars($queue_url(['q' => '']), ENT_QUOTES, 'UTF-8'); ?>" class="clear-search">Clear</a><?php endif; ?>
-        </form>
-
+    <div class="list-controls task-list-controls directory-list-controls">
+        <div class="directory-filter-row">
+            <?php renderListContextTabs([
+                'active' => ['Active', $queue_url(['view' => $view === 'archived' ? 'all' : $view])],
+                'archived' => ['Archived', $queue_url(['view' => 'archived'])],
+            ], $view === 'archived' ? 'archived' : 'active', 'Task Context'); ?>
+            <nav class="task-scope-selector control-group" aria-label="Task Ownership">
+                <?php foreach ($scope_labels as $scope_value => $scope_label): ?><a class="sort-button<?php echo $scope === $scope_value ? ' active' : ''; ?>" href="<?php echo htmlspecialchars($queue_url(['scope' => $scope_value]), ENT_QUOTES, 'UTF-8'); ?>"<?php echo $scope === $scope_value ? ' aria-current="page"' : ''; ?>><?php echo htmlspecialchars($scope_label, ENT_QUOTES, 'UTF-8'); ?></a><?php endforeach; ?>
+            </nav>
+            <form method="get" action="tasks.php" class="list-search-form unified-list-filter" role="search">
+                <input type="hidden" name="view" value="<?php echo htmlspecialchars($view, ENT_QUOTES, 'UTF-8'); ?>"><input type="hidden" name="scope" value="<?php echo htmlspecialchars($scope, ENT_QUOTES, 'UTF-8'); ?>">
+                <?php if ($has_subject_filter): ?>
+                    <input type="hidden" name="subject_type" value="<?php echo htmlspecialchars($subject_filter_type, ENT_QUOTES, 'UTF-8'); ?>">
+                    <input type="hidden" name="subject_id" value="<?php echo (int) $subject_filter_id; ?>">
+                <?php endif; ?>
+                <?php if ($selected_task_id): ?><input type="hidden" name="task_id" value="<?php echo $selected_task_id; ?>"><?php endif; ?>
+                <label class="visually-hidden" for="task-search">Search Tasks</label>
+                <span class="search-icon" aria-hidden="true">⌕</span>
+                <input type="search" id="task-search" name="q" value="<?php echo htmlspecialchars($search, ENT_QUOTES, 'UTF-8'); ?>" placeholder="Search Tasks" title="Search Tasks, Records, and Assignees">
+                <?php if ($search !== ''): ?><a href="<?php echo htmlspecialchars($queue_url(['q' => '']), ENT_QUOTES, 'UTF-8'); ?>" class="clear-search">Clear</a><?php endif; ?>
+                <button type="submit" class="button-secondary" data-pending-reminder="list-search">Search</button>
+            </form>
+        </div>
     </div>
 
     <?php if ($subject_filter_record): ?>
         <p class="result-context">Showing tasks for <a href="<?php echo htmlspecialchars($subject_filter_record['url'], ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($subject_filter_record['label'], ENT_QUOTES, 'UTF-8'); ?></a>. <a href="<?php echo htmlspecialchars($queue_url(['subject_type' => '', 'subject_id' => '']), ENT_QUOTES, 'UTF-8'); ?>">Clear Record Filter</a></p>
     <?php endif; ?>
-    <div class="task-view-heading">
-        <h2><?php echo htmlspecialchars($view_heading, ENT_QUOTES, 'UTF-8'); ?></h2>
-        <div class="task-view-meta">
-            <div class="task-priority-legend" aria-label="Priority Color Legend">
-                <span class="task-priority-legend-title">Priority:</span>
-                <?php foreach (['urgent', 'high', 'normal', 'low'] as $priority_value): ?>
-                    <span class="task-priority-legend-item task-priority-<?php echo $priority_value; ?>"><?php echo htmlspecialchars($priority_labels[$priority_value], ENT_QUOTES, 'UTF-8'); ?></span>
-                <?php endforeach; ?>
-            </div>
-            <span class="task-count">Showing <?php echo count($tasks); ?> of <?php echo $summary[$view]; ?> task<?php echo count($tasks) === 1 ? '' : 's'; ?></span>
-        </div>
-    </div>
-
-    <?php include 'templates/task_bulk_toolbar.php'; ?>
     <?php renderPagination($pagination['total'], $current_page, $page_size, $task_return_to, 'tasks', 'Work queue pages'); ?>
+    <div class="task-table-pane record-table-pane">
+    <?php include 'templates/task_bulk_toolbar.php'; ?>
     <div class="data-table-scroll">
-    <table class="task-table data-table">
+    <table class="task-table data-table mobile-record-table">
         <thead><tr><th>Due</th><th>Task</th><th>Related Record</th><th>Owner</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>
         <?php if (!$tasks): ?><tr><td colspan="6" class="empty-state">No tasks match this work queue.</td></tr><?php endif; ?>
@@ -469,8 +461,8 @@ $active_task_statuses = followUpTaskActiveStatuses();
             $needs_overdue_attention = $row_due_key === 'overdue'
                 && $due_presentation['days_overdue'] > 3;
             $task_due_aria_label = match ($row_due_key) {
-                'overdue' => 'Overdue, due ' . $task['due_date'],
-                'today' => 'Due today, ' . $task['due_date'],
+                'overdue' => 'Overdue, Due ' . $task['due_date'],
+                'today' => 'Due Today, ' . $task['due_date'],
                 'upcoming' => $due_presentation['detail'] . ', due ' . $task['due_date'],
                 default => !empty($task['due_date'])
                     ? 'Due ' . $task['due_date']
@@ -482,9 +474,14 @@ $active_task_statuses = followUpTaskActiveStatuses();
                 'id' => (int) $task['id'],
                 'return_to' => $task_return_to,
             ]);
+            $task_record_url = $subject['type'] === 'engagement'
+                ? $subject['url'] . (in_array($task['status'], $active_task_statuses, true)
+                    ? '#follow-up-task-' . (int) $task['id']
+                    : '#engagement-tasks')
+                : $task_edit_url;
             ?>
             <tr class="task-row task-row-<?php echo htmlspecialchars($row_due_key, ENT_QUOTES, 'UTF-8'); ?><?php echo $needs_overdue_attention ? ' task-row-needs-attention' : ''; ?>">
-                <td>
+                <td data-field="Due">
                     <span class="bulk-delete-record">
                     <?php if ($can_manage_tasks): ?><input type="checkbox" form="task-bulk-form" name="selected_ids[]" value="<?php echo (int)$task['id']; ?>" data-task-selection aria-label="<?php echo htmlspecialchars('Select '.$task['title'],ENT_QUOTES,'UTF-8'); ?>"><input type="hidden" form="task-bulk-form" name="versions[<?php echo (int)$task['id']; ?>]" value="<?php echo htmlspecialchars($task['updated_at'],ENT_QUOTES,'UTF-8'); ?>"><?php endif; ?>
                     <span>
@@ -497,8 +494,8 @@ $active_task_statuses = followUpTaskActiveStatuses();
                     </span>
                     </span>
                 </td>
-                <td>
-                    <?php if ($can_manage_tasks && !$is_archived): ?><a class="record-link" href="<?php echo htmlspecialchars($task_edit_url, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($task['title'], ENT_QUOTES, 'UTF-8'); ?></a><?php else: ?><strong><?php echo htmlspecialchars($task['title'], ENT_QUOTES, 'UTF-8'); ?></strong><?php endif; ?>
+                <td data-field="Task">
+                    <?php if ($can_manage_tasks && !$is_archived): ?><a class="record-link" href="<?php echo htmlspecialchars($task_record_url, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($task['title'], ENT_QUOTES, 'UTF-8'); ?></a><?php else: ?><strong><?php echo htmlspecialchars($task['title'], ENT_QUOTES, 'UTF-8'); ?></strong><?php endif; ?>
                     <div class="task-record-priority"><span class="task-priority-legend-item task-priority-<?php echo htmlspecialchars($task['priority'], ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($task_priority_label, ENT_QUOTES, 'UTF-8'); ?></span></div>
                     <?php if (!empty($task['details'])): ?><small class="task-notes-preview"><?php echo htmlspecialchars(strlen($task['details']) > 160 ? substr($task['details'], 0, 157) . '…' : $task['details'], ENT_QUOTES, 'UTF-8'); ?></small><?php endif; ?>
                     <?php if (isset($email_follow_up_states[(int) $task['id']])): $emailState = $email_follow_up_states[(int) $task['id']]; ?>
@@ -506,10 +503,10 @@ $active_task_statuses = followUpTaskActiveStatuses();
                     <?php endif; ?>
                     <?php if ($task['status'] === 'waiting' && !empty($task['waiting_on'])): ?><small class="task-waiting-on">Waiting on: <?php echo htmlspecialchars($task['waiting_on'], ENT_QUOTES, 'UTF-8'); ?></small><?php endif; ?>
                 </td>
-                <td><a href="<?php echo htmlspecialchars($subject['url'], ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($subject['label'], ENT_QUOTES, 'UTF-8'); ?></a><small><?php echo htmlspecialchars(ucfirst($subject['type']), ENT_QUOTES, 'UTF-8'); ?></small></td>
-                <td><span class="table-username"><?php echo htmlspecialchars($task['assignee_username'] ?: 'Unassigned', ENT_QUOTES, 'UTF-8'); ?></span></td>
-                <td><?php if ($is_archived): ?><span class="task-status task-status-canceled">Archived</span> <?php endif; ?><span class="task-status task-status-<?php echo htmlspecialchars($task['status'], ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($status_labels[$task['status']], ENT_QUOTES, 'UTF-8'); ?></span></td>
-                <td>
+                <td data-field="Related Record"><a href="<?php echo htmlspecialchars($subject['url'], ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($subject['label'], ENT_QUOTES, 'UTF-8'); ?></a><small><?php echo htmlspecialchars(ucfirst($subject['type']), ENT_QUOTES, 'UTF-8'); ?></small></td>
+                <td data-field="Owner"><span class="table-username"><?php echo htmlspecialchars($task['assignee_username'] ?: 'Unassigned', ENT_QUOTES, 'UTF-8'); ?></span></td>
+                <td data-field="Status"><?php if ($is_archived): ?><span class="task-status task-status-canceled">Archived</span> <?php endif; ?><span class="task-status task-status-<?php echo htmlspecialchars($task['status'], ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($status_labels[$task['status']], ENT_QUOTES, 'UTF-8'); ?></span></td>
+                <td data-field="Actions">
                     <?php if ($can_manage_tasks): ?>
                     <div class="task-actions">
                         <?php if (!$is_archived): ?>
@@ -539,6 +536,7 @@ $active_task_statuses = followUpTaskActiveStatuses();
         <?php endforeach; ?>
         </tbody>
     </table>
+    </div>
     </div>
 
     <?php renderPagination($pagination['total'], $current_page, $page_size, $task_return_to, 'tasks', 'Work queue pages'); ?>

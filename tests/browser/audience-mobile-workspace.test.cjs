@@ -177,17 +177,17 @@ const visualDifference = (page, a, b) => page.evaluate(async ({a,b}) => {
 
             current='inbox';await visit('http://mobile-workspace.test/audience.php');await settle(page);
             await page.locator('[data-mm-menu-open]').tap();
-            assert.equal(await page.locator('#mm-mobile-menu a[href*="view=campaigns"]').isVisible(),true,'Inbox keeps access to the workspace destinations');
+            assert.equal(await page.locator('#mm-mobile-menu').getByRole('link',{name:'Campaigns',exact:true}).isVisible(),true,'Inbox keeps access to the workspace destinations');
             await page.keyboard.press('Escape');
             assert.equal(await page.locator('.inbox-list').isVisible(),true);
             const conversationUrl=await page.locator('.inbox-thread-item').first().getAttribute('href');
             current='conversation';await visit(new URL(conversationUrl,'http://mobile-workspace.test/').href);await settle(page);
             assert.equal(await page.locator('.inbox-list').isVisible(),false,'reading a conversation uses the screen');
             assert.equal(await page.locator('.inbox-return').isVisible(),true,'conversation has an obvious way back');
-            const forwardButton=page.getByRole('button',{name:'Forward email',exact:true});
+            const forwardButton=page.getByRole('button',{name:'Forward Email',exact:true});
             await forwardButton.click();
-            const forwardDialog=page.getByRole('dialog',{name:'Forward email'});
-            const submitForward=forwardDialog.getByRole('button',{name:'Forward email'});
+            const forwardDialog=page.getByRole('dialog',{name:'Forward Email'});
+            const submitForward=forwardDialog.getByRole('button',{name:'Forward Email'});
             assert.equal(await submitForward.isDisabled(),true,'a forward starts with no recipients');
             await forwardDialog.getByLabel(/alex@example.test/).check();
             await forwardDialog.getByLabel(/sam@example.test/).check();

@@ -37,8 +37,7 @@ $nav_groups = [
     'database' => ['database_maintenance.php'],
     'network' => ['network_diagnostics.php'],
     'ai_coach' => ['ai_coach_requests.php'],
-    'profile' => ['profile.php'],
-    'mattermost' => ['mattermost.php'],
+    'profile' => ['profile.php', 'two_factor_settings.php', 'setup_2fa.php', 'two_factor_recovery_codes.php', 'mattermost.php'],
     'help' => ['help.php'],
 ];
 $active_nav = '';
@@ -149,10 +148,10 @@ if (!empty($_SESSION['user_id'])) {
             <span class="visually-hidden">Open Navigation</span>
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
         </button>
-        <a href="dashboard.php" class="mobile-brand" aria-label="<?php echo htmlspecialchars($shell_brand_label . ' home', ENT_QUOTES, 'UTF-8'); ?>">
+        <a href="dashboard.php" class="mobile-brand" aria-label="<?php echo htmlspecialchars($shell_brand_label . ' Home', ENT_QUOTES, 'UTF-8'); ?>">
             <img class="mobile-brand-logo" src="<?php echo htmlspecialchars(assetUrl($shell_logo_light . '?rev=mobile-crop-1'), ENT_QUOTES, 'UTF-8'); ?>" data-theme-logo data-light-src="<?php echo htmlspecialchars(assetUrl($shell_logo_light . '?rev=mobile-crop-1'), ENT_QUOTES, 'UTF-8'); ?>" data-dark-src="<?php echo htmlspecialchars(assetUrl($shell_logo_dark . '?rev=mobile-dark-1'), ENT_QUOTES, 'UTF-8'); ?>" alt="" width="180" height="31">
         </a>
-        <a href="search.php" class="mobile-search-link" aria-label="Search all records">Search</a>
+        <a href="search.php" class="mobile-search-link" aria-label="Search All Records">Search</a>
         <button type="button" class="mobile-theme-button" data-theme-toggle aria-label="Switch to Dark Theme">
             <svg class="theme-icon-light" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"/></svg>
             <svg class="theme-icon-dark" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"/></svg>
@@ -167,14 +166,14 @@ if (!empty($_SESSION['user_id'])) {
 
     <div class="app-sidebar" id="app-sidebar" aria-label="Application Navigation" data-nav-preference-user="<?php echo htmlspecialchars($nav_preference_user, ENT_QUOTES, 'UTF-8'); ?>" data-nav-preference-cookie="<?php echo htmlspecialchars($nav_preference_cookie, ENT_QUOTES, 'UTF-8'); ?>">
         <button type="button" class="sidebar-close-button button-secondary" data-nav-close>Close Navigation</button>
-        <a class="app-brand" href="dashboard.php" aria-label="<?php echo htmlspecialchars($shell_brand_label . ' home', ENT_QUOTES, 'UTF-8'); ?>">
+        <a class="app-brand" href="dashboard.php" aria-label="<?php echo htmlspecialchars($shell_brand_label . ' Home', ENT_QUOTES, 'UTF-8'); ?>">
             <img class="app-brand-logo" src="<?php echo htmlspecialchars(assetUrl($shell_logo_light . '?rev=sidebar-crop-1'), ENT_QUOTES, 'UTF-8'); ?>" data-theme-logo data-light-src="<?php echo htmlspecialchars(assetUrl($shell_logo_light . '?rev=sidebar-crop-1'), ENT_QUOTES, 'UTF-8'); ?>" data-dark-src="<?php echo htmlspecialchars(assetUrl($shell_logo_dark . '?rev=sidebar-dark-1'), ENT_QUOTES, 'UTF-8'); ?>" alt="" width="228" height="39">
         </a>
 
-        <form class="shell-search" action="search.php" method="get" role="search" aria-label="Search all records">
+        <form class="shell-search" action="search.php" method="get" role="search" aria-label="Search All Records">
             <label for="shell-query" class="visually-hidden">Search All Records</label>
-            <input id="shell-query" type="search" name="q" placeholder="Search records" minlength="2" maxlength="100" required>
-            <button type="submit" class="button-secondary" aria-label="Search all records"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg></button>
+            <input id="shell-query" type="search" name="q" placeholder="Search Records" minlength="2" maxlength="100" required>
+            <button type="submit" class="button-secondary" aria-label="Search All Records" data-pending-reminder="shell-search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg></button>
         </form>
         <div class="sidebar-scroll-area">
             <nav class="site-navigation" aria-label="Primary">
@@ -303,18 +302,9 @@ if (!empty($_SESSION['user_id'])) {
 
             <nav class="utility-navigation" aria-label="Account and Application">
                 <a href="audience.php?view=home" class="nav-link">
+                    <img class="message-monkey-nav-logo-light" src="<?php echo htmlspecialchars(assetUrl('assets/audience-logo-transparent.svg'), ENT_QUOTES, 'UTF-8'); ?>" alt="" width="21" height="21">
                     <?php readfile(__DIR__ . '/../assets/icons/message-monkey.svg'); ?><span>MessageMonkey</span>
                 </a>
-                <?php if (accountMattermostAccessAllowed()): ?>
-                <a href="mattermost.php" class="nav-link<?php echo $active_nav === 'mattermost' ? ' active' : ''; ?>"<?php echo $active_nav === 'mattermost' ? ' aria-current="page"' : ''; ?>>
-                    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 3v-4.5A2 2 0 0 1 3 15V7a2 2 0 0 1 2-2Z"/><path d="M8 10h8M8 14h5"/></svg><span>Mattermost</span>
-                </a>
-                <?php endif; ?>
-                <?php if (accountSecurityAccessAllowed()): ?>
-                <a href="two_factor_settings.php" class="nav-link<?php echo in_array($shell_current_page, ['two_factor_settings.php', 'setup_2fa.php', 'two_factor_recovery_codes.php'], true) ? ' active' : ''; ?>"<?php echo in_array($shell_current_page, ['two_factor_settings.php', 'setup_2fa.php', 'two_factor_recovery_codes.php'], true) ? ' aria-current="page"' : ''; ?>>
-                    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg><span>Account Security</span>
-                </a>
-                <?php endif; ?>
                 <a href="help.php" class="nav-link<?php echo $active_nav === 'help' ? ' active' : ''; ?>"<?php echo $active_nav === 'help' ? ' aria-current="page"' : ''; ?>>
                     <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H11a3 3 0 0 1 3 3v15a3 3 0 0 0-3-3H6.5A2.5 2.5 0 0 0 4 20.5v-15Z"/><path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H14v18a3 3 0 0 1 3-3h.5a2.5 2.5 0 0 1 2.5 2.5v-15Z"/></svg><span>User Manual</span>
                 </a>
@@ -326,9 +316,11 @@ if (!empty($_SESSION['user_id'])) {
         </div>
 
         <div class="sidebar-account">
-            <a href="profile.php" class="sidebar-account-link<?php echo $active_nav === 'profile' ? ' active' : ''; ?>"<?php echo $active_nav === 'profile' ? ' aria-current="page"' : ''; ?> aria-label="Open Profile for <?php echo htmlspecialchars($user_display_name, ENT_QUOTES, 'UTF-8'); ?>">
+            <a href="profile.php" class="sidebar-account-link<?php echo $active_nav === 'profile' ? ' active' : ''; ?>"
+                <?php if ($active_nav === 'profile'): ?>aria-current="<?php echo $shell_current_page === 'profile.php' ? 'page' : 'location'; ?>"<?php endif; ?>
+                aria-label="Open Profile for <?php echo htmlspecialchars($user_display_name, ENT_QUOTES, 'UTF-8'); ?>">
                 <img class="account-avatar" src="profile_picture.php?v=<?php echo $profile_picture_version; ?>" alt="">
-                <span class="account-copy"><strong><?php echo htmlspecialchars($user_display_name, ENT_QUOTES, 'UTF-8'); ?></strong><small><?php echo htmlspecialchars($role_preview === null ? (accountsEnabled() ? accountRoleLabel(['role' => $user_role, 'is_superadmin' => isSuperAdmin()]) : ucfirst($user_role)) : $role_preview_label . ' preview', ENT_QUOTES, 'UTF-8'); ?></small></span>
+                <span class="account-copy"><strong><?php echo htmlspecialchars($user_display_name, ENT_QUOTES, 'UTF-8'); ?></strong><small><?php echo htmlspecialchars($role_preview === null ? (accountsEnabled() ? accountRoleLabel(['role' => $user_role, 'is_superadmin' => isSuperAdmin()]) : ucfirst($user_role)) : $role_preview_label . ' Preview', ENT_QUOTES, 'UTF-8'); ?></small></span>
             </a>
             <form method="post" action="logout.php" id="logout-form" class="sidebar-logout-form">
                 <?php echo csrfInput(); ?>

@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
-require_once __DIR__.'/../vendor/autoload.php';require_once __DIR__.'/../src/audience_store.php';require_once __DIR__.'/../src/audience_ses_worker.php';require_once __DIR__.'/../src/audience_ses_notifications.php';
+require_once __DIR__.'/../vendor/autoload.php';
+$source=getenv('DNR_TEST_SOURCE_DIR')?:__DIR__.'/../src';
+require_once $source.'/audience_store.php';require_once $source.'/audience_ses_worker.php';require_once $source.'/audience_ses_notifications.php';
 $checks=0;$expect=static function(bool $ok,string $why)use(&$checks):void{if(!$ok)throw new RuntimeException($why);$checks++;};$reject=static function(callable $call)use($expect):void{try{$call();}catch(Throwable){$expect(true,'Rejected invalid input');return;}throw new RuntimeException('Expected rejection');};
 $s=audienceSesInput(['region'=>'us-east-1','from_email'=>'Sender@Example.org','configuration_set'=>'message-monkey','topic_arn'=>'arn:aws:sns:us-east-1:123456789012:message-monkey']);$expect($s['from_email']==='sender@example.org'&&$s['aws_account_id']==='123456789012','Normalized scoped SES setup');
 foreach([['region'=>'http://localhost'],['topic_arn'=>'arn:aws:sns:eu-west-1:123456789012:topic'],['topic_arn'=>'arn:aws:sqs:us-east-1:123456789012:topic'],['configuration_set'=>'../bad'],['from_email'=>'a@gmail.com']]as$change)$reject(fn()=>audienceSesInput(array_replace($s,$change)));
@@ -14,6 +16,43 @@ foreach([['enabled'=>0],['access_key_tail'=>''],['subscription_arn'=>''],['produ
 $expect((bool)audienceSesReasons($expired,'other@example.org',requireFreshCheck:false),'Test enqueueing cannot change the configured sender');
 $certUrl='https://sns.us-east-1.amazonaws.com/SimpleNotificationService-fixture.pem';$expect(audienceSnsCertificateUrl($certUrl,$s),'Exact AWS certificate URL accepted');
 $eventSecond=gmdate('Y-m-d\TH:i:s');$expect(str_ends_with(audienceSnsEventTime($eventSecond.'.123456Z'),'.123456'),'SES receipts preserve subsecond consent ordering');$reject(fn()=>audienceSnsEventTime('tomorrow'));
+$bounceFixture=['bounceType'=>'Permanent','bounceSubType'=>'NoEmail','reportingMTA'=>'dns; mx.example.test',
+    'remoteMtaIp'=>'192.0.2.5','feedbackId'=>'bounce-feedback','headers'=>['private-header'],
+    'bouncedRecipients'=>[
+        ['emailAddress'=>'other@example.test','diagnosticCode'=>'OTHER-RECIPIENT-PRIVATE'],
+        ['emailAddress'=>' Recipient@Example.test ','action'=>'failed','status'=>'5.1.1','diagnosticCode'=>"smtp; 550 <recipient@example.test> does not exist\r\nMore detail"],
+    ]];
+$bounceDetails=audienceSnsBounceDiagnostics($bounceFixture,'recipient@example.test');
+$expect($bounceDetails===['type'=>'Permanent','subtype'=>'NoEmail','reporting_mta'=>'dns; mx.example.test',
+    'remote_mta_ip'=>'192.0.2.5','feedback_id'=>'bounce-feedback','action'=>'failed','status'=>'5.1.1',
+    'diagnostic_code'=>"smtp; 550 <recipient@example.test> does not exist\r\nMore detail"],
+    'Bounce diagnostics preserve the matching recipient response and allowlisted provider evidence only');
+$mismatch=audienceSnsBounceDiagnostics($bounceFixture,'unmatched@example.test');
+$expect(!isset($mismatch['diagnostic_code'],$mismatch['status'])&&$mismatch['type']==='Permanent','Another recipient’s diagnostic cannot be attributed to this contact');
+$expect(audienceSnsBounceDiagnostics(['bounceType'=>[],'bouncedRecipients'=>'invalid'],'recipient@example.test')===[],
+    'Malformed optional diagnostics do not prevent bounce processing');
+$bounded=audienceSnsBounceDiagnostics(['bouncedRecipients'=>[null,['emailAddress'=>[]],
+    ['emailAddress'=>'recipient@example.test','action'=>['invalid'],'status'=>null,'diagnosticCode'=>"\0".str_repeat('é',5000)]]],'recipient@example.test');
+$expect(mb_strlen($bounded['diagnostic_code'])===4096&&str_ends_with($bounded['diagnostic_code'],'…')
+    &&!str_contains($bounded['diagnostic_code'],"\0")&&!isset($bounded['action'],$bounded['status']),
+    'Diagnostic limits preserve UTF-8, omit malformed fields and remove control bytes');
+$renderBounce=static function(array $detail,string $type='status')use($source):string{
+    $event=['event_type'=>$type];$h=static fn($value)=>htmlspecialchars((string)$value,ENT_QUOTES,'UTF-8');
+    ob_start();include $source.'/templates/audience/person-bounce-reason.php';return ob_get_clean();
+};
+$legacyBounce=$renderBounce(['from'=>'subscribed','to'=>'cleaned','source'=>'hard-bounce']);
+$expect(str_contains($legacyBounce,'Cleaning reason:')&&str_contains($legacyBounce,'permanent delivery failure')
+    &&str_contains($legacyBounce,'Detailed bounce diagnostics were not recorded'),'Legacy hard-bounce history explains cleaning without inventing a server response');
+$expect(str_contains($renderBounce(['from'=>'subscribed','to'=>'cleaned']),'The cleaning reason was not recorded.'),
+    'Legacy cleaning without evidence does not claim a hard bounce');
+$expect($renderBounce(['from'=>'cleaned','to'=>'cleaned','source'=>'complaint'])==='','A later complaint does not invent a new cleaning reason');
+$renderedBounce=$renderBounce(['from'=>'subscribed','to'=>'cleaned','source'=>'hard-bounce','bounce'=>
+    array_replace($bounceDetails,['diagnostic_code'=>'550 <script>fixture</script> & unavailable'])]);
+$expect(str_contains($renderedBounce,'550 &lt;script&gt;fixture&lt;/script&gt; &amp; unavailable')
+    &&!str_contains($renderedBounce,'<script>')&&str_contains($renderedBounce,'NoEmail')&&str_contains($renderedBounce,'5.1.1'),
+    'Profile bounce reason renders SMTP status and subtype while escaping server-supplied markup');
+$expect(str_contains($renderBounce(['bounce'=>['type'=>'Transient','subtype'=>'MailboxFull']],'email_soft-bounce'),'temporary delivery failure'),
+    'Soft-bounce history is not presented as a cleaning event');
 foreach(['http://sns.us-east-1.amazonaws.com/SimpleNotificationService-x.pem','https://sns.us-east-1.amazonaws.com.evil.test/SimpleNotificationService-x.pem','https://sns.us-east-1.amazonaws.com:443/SimpleNotificationService-x.pem','https://sns.us-east-1.amazonaws.com/other.pem','https://sns.eu-west-1.amazonaws.com/SimpleNotificationService-x.pem',$certUrl.'?next=http://localhost']as$url)$expect(!audienceSnsCertificateUrl($url,$s),'Certificate fetch cannot redirect scope');
 $key=openssl_pkey_new(['private_key_bits'=>2048,'private_key_type'=>OPENSSL_KEYTYPE_RSA]);$csr=openssl_csr_new(['commonName'=>'SNS test certificate'],$key);$x509=openssl_csr_sign($csr,null,$key,1);openssl_x509_export($x509,$cert);
 $data=['Type'=>'Notification','MessageId'=>'fixture-123','TopicArn'=>$s['topic_arn'],'Timestamp'=>gmdate('c'),'Message'=>'{"eventType":"Send"}','SignatureVersion'=>'2','SigningCertURL'=>$certUrl,'Signature'=>'pending'];
@@ -27,6 +66,30 @@ $credentialError=new \Aws\Exception\AwsException('SECRET must not be emailed',$c
 $temporaryError=new \Aws\Exception\AwsException('SECRET must not be emailed',$command,['code'=>'InternalFailure','response'=>new \GuzzleHttp\Psr7\Response(503)]);
 $expect(str_contains(audienceSesVerificationError($credentialError),'credentials')&&!str_contains(audienceSesVerificationError($credentialError),'SECRET'),'Credential failure is actionable without leaking AWS diagnostics');
 $expect(str_contains(audienceSesVerificationError($temporaryError),'retry')&&!str_contains(audienceSesVerificationError($temporaryError),'SECRET'),'Temporary SES outage is identified for automatic retry');
+$diagnosticRequest=new \GuzzleHttp\Psr7\Request('GET','https://email.us-east-2.amazonaws.com/v2/email/account?X-Amz-Credential=SECRET',['Authorization'=>'SECRET'],'SECRET');
+$diagnosticError=new \Aws\Exception\AwsException('SECRET signed request',new \Aws\Command('GetAccount'),[
+    'code'=>'InternalFailure','request_id'=>'aws-request-fixture','request'=>$diagnosticRequest,
+    'response'=>new \GuzzleHttp\Psr7\Response(503,['X-Amzn-RequestId'=>'aws-request-fixture'],'SECRET'),
+    'transfer_stats'=>['total_time'=>1.25,'namelookup_time'=>0.03,'ssl_verify_result'=>0,'url'=>'SECRET','request_header'=>'SECRET'],
+]);
+$diagnostics=audienceSesErrorDiagnostics($diagnosticError);
+$expect($diagnostics['operation']==='GetAccount'&&$diagnostics['http_status']===503&&$diagnostics['aws_code']==='InternalFailure'
+    &&$diagnostics['aws_request_id']==='aws-request-fixture'&&$diagnostics['endpoint_host']==='email.us-east-2.amazonaws.com',
+    'SES diagnostics identify the failing AWS operation, response, request and host');
+$expect($diagnostics['total_time']===1.25&&$diagnostics['namelookup_time']===0.03&&$diagnostics['ssl_verify_result']===0,
+    'SES diagnostics retain numeric transfer and TLS details');
+$expect(!str_contains(json_encode($diagnostics,JSON_THROW_ON_ERROR),'SECRET'),'Signed query strings, authorization, bodies and raw provider messages are excluded from diagnostics');
+foreach ([6,7,28,35,60] as $errno) {
+    $transportError=new \GuzzleHttp\Exception\ConnectException('cURL error '.$errno.': SECRET connection detail',$diagnosticRequest);
+    $networkError=new \Aws\Exception\AwsException('SECRET',new \Aws\Command('GetEmailIdentity'),
+        ['connection_error'=>true,'request'=>$diagnosticRequest],$transportError);
+    $diagnostics=audienceSesErrorDiagnostics($networkError);
+    $expect($diagnostics['curl_errno']===$errno&&$diagnostics['transport_error']===curl_strerror($errno)
+        &&$diagnostics['connection_error']===true&&$diagnostics['http_status']===null&&!str_contains(json_encode($diagnostics,JSON_THROW_ON_ERROR),'SECRET'),
+        'DNS, connection, timeout and TLS errors remain identifiable without a response or secret material: '.$errno);
+}
+$expect(audienceSesErrorDiagnostics(new RuntimeException('SECRET'))===['exception'=>RuntimeException::class],
+    'Non-AWS failures expose their type without raw exception text');
 $client=audienceSesClient('ses',$s,['key'=>'AKIA'.str_repeat('A',16),'secret'=>str_repeat('b',40)]);$calls=0;$client->getHandlerList()->setHandler(static function($command,$request)use(&$calls){$calls++;return new \GuzzleHttp\Promise\RejectedPromise(new \Aws\Exception\AwsException('ambiguous',$command,['response'=>new \GuzzleHttp\Psr7\Response(500)]));});try{$client->getAccount([]);}catch(Throwable){}$expect($calls===1,'SDK does not replay ambiguous API requests');$shape=$client->getApi()->getOperation('SendEmail')->getInput()->getMembers();$expect(isset($shape['ConfigurationOverrides']),'SDK supports per-message tracking overrides');
 $client->getHandlerList()->setHandler(static function($command,$request){return new \GuzzleHttp\Promise\FulfilledPromise(new \Aws\Result(['MessageId'=>'fixture']));});
 $result=$client->sendEmail(['FromEmailAddress'=>'sender@example.org','Destination'=>['ToAddresses'=>['recipient@example.test']],'ConfigurationSetName'=>'message-monkey','Content'=>['Raw'=>['Data'=>"From: sender@example.org\r\nTo: recipient@example.test\r\nSubject: Test\r\n\r\nFixture"]],'EmailTags'=>[['Name'=>'moed-receipt','Value'=>str_repeat('a',64)]],'ConfigurationOverrides'=>['Tracking'=>['OpenTrackingEnabled'=>'DISABLED','ClickTrackingEnabled'=>'DISABLED']]]);$expect($result['MessageId']==='fixture','Actual SDK validates the raw API request and tracking overrides');

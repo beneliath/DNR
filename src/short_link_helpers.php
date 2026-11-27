@@ -9,6 +9,7 @@ require_once __DIR__ . '/presentation_asset_helpers.php';
 
 const SHORT_LINK_TYPES = ['website' => 'Website', 'bio' => 'Bio', 'donation' => 'Donate',
     'connection' => 'Connection', 'blog' => 'Blog', 'books' => 'Books', 'notes' => 'Speaker Notes', 'slidedeck' => 'PPT Slidedeck', 'custom' => 'Custom Links'];
+const SHORT_LINK_HOURLY_DIMENSION_LIMIT = 512;
 
 function shortLinkLabel(array $link): string
 {
@@ -67,14 +68,20 @@ function shortLinkTarget(string $value): string
 }
 
 /** Called inside the presentation transaction, with the presentation row locked. */
-function ensurePresentationShortLinks(mysqli $conn, int $presentationId, bool $customOnly = false): bool
+function ensurePresentationShortLinks(mysqli $conn, int $presentationId, bool $customOnly = false, ?int $copyFromId = null): bool
 {
-    $stmt = $conn->prepare('SELECT p.engagement_id, p.speaker_id, s.*,
-        EXISTS(SELECT 1 FROM presentation_notes n WHERE n.presentation_id = p.id
-            AND n.speaker_id = p.speaker_id AND (n.storage_key IS NOT NULL OR n.pdf IS NOT NULL)) AS has_notes,
-        EXISTS(SELECT 1 FROM presentation_slidedecks d WHERE d.presentation_id = p.id
-            AND d.speaker_id = p.speaker_id AND d.storage_key IS NOT NULL) AS has_slidedeck FROM presentations p
-        JOIN speakers s ON s.id = p.speaker_id WHERE p.id = ?');
+    // Allocate the code during save. The file resolver and QR cards still require a published file,
+    // so a queued upload becomes available after approval without a second engagement save.
+    $stmt = $conn->prepare("SELECT p.engagement_id, p.speaker_id, s.*,
+        (EXISTS(SELECT 1 FROM presentation_notes n WHERE n.presentation_id = p.id
+            AND n.speaker_id = p.speaker_id AND (n.storage_key IS NOT NULL OR n.pdf IS NOT NULL))
+         OR EXISTS(SELECT 1 FROM document_scan_jobs j WHERE j.presentation_id=p.id AND j.speaker_id=p.speaker_id
+            AND j.asset_kind='notes' AND j.state IN ('queued','scanning'))) AS needs_notes_link,
+        (EXISTS(SELECT 1 FROM presentation_slidedecks d WHERE d.presentation_id = p.id
+            AND d.speaker_id = p.speaker_id AND d.storage_key IS NOT NULL)
+         OR EXISTS(SELECT 1 FROM document_scan_jobs j WHERE j.presentation_id=p.id AND j.speaker_id=p.speaker_id
+            AND j.asset_kind='slidedeck' AND j.state IN ('queued','scanning'))) AS needs_slidedeck_link
+        FROM presentations p JOIN speakers s ON s.id = p.speaker_id WHERE p.id = ?");
     $stmt->bind_param('i', $presentationId);
     $stmt->execute();
     $speaker = $stmt->get_result()->fetch_assoc();
@@ -90,14 +97,27 @@ function ensurePresentationShortLinks(mysqli $conn, int $presentationId, bool $c
     $definitions = [];
     if (!$customOnly) {
         foreach (SHORT_LINK_TYPES as $type => $label) {
-            if ($type === 'custom' || ($type === 'notes' && !$speaker['has_notes'])
-                || ($type === 'slidedeck' && !$speaker['has_slidedeck'])) continue;
-            $definitions[] = ['type' => $type, 'key' => '', 'label' => null,
+            if ($type === 'custom' || ($type === 'notes' && !$speaker['needs_notes_link'])
+                || ($type === 'slidedeck' && !$speaker['needs_slidedeck_link'])) continue;
+            $definitions[$type . ':'] = ['type' => $type, 'key' => '', 'label' => null,
                 'url' => in_array($type, ['notes', 'slidedeck'], true) ? null : trim((string) ($speaker[$type . '_url'] ?? ''))];
         }
     }
     foreach (speakerCustomLinks($speaker) as $link) {
-        $definitions[] = ['type' => 'custom', 'key' => $link['key'], 'label' => $link['label'], 'url' => $link['url']];
+        $definitions['custom:' . $link['key']] = ['type' => 'custom', 'key' => $link['key'], 'label' => $link['label'], 'url' => $link['url']];
+    }
+    if ($copyFromId !== null) {
+        // Per-presentation destinations, labels, and disabled links can differ from today's speaker profile.
+        $sourceLinks = $conn->execute_query('SELECT link_type, custom_link_key, custom_label, target_url, is_enabled
+            FROM short_links WHERE engagement_id = ? AND presentation_id = ? AND speaker_id = ?',
+            [$speaker['engagement_id'], $copyFromId, $speaker['speaker_id']]);
+        foreach ($sourceLinks as $sourceLink) {
+            $type = $sourceLink['link_type'];
+            if (($type === 'notes' && !$speaker['needs_notes_link']) || ($type === 'slidedeck' && !$speaker['needs_slidedeck_link'])) continue;
+            $key = $sourceLink['custom_link_key'];
+            $definitions[$type . ':' . $key] = ['type' => $type, 'key' => $key, 'label' => $sourceLink['custom_label'],
+                'url' => $sourceLink['target_url'], 'enabled' => (int) $sourceLink['is_enabled']];
+        }
     }
     $changed = false;
     foreach ($definitions as $definition) {
@@ -116,12 +136,13 @@ function ensurePresentationShortLinks(mysqli $conn, int $presentationId, bool $c
         // Existing profile validation already restricts URLs to HTTP(S).
         if ($target !== null) $target = shortLinkTarget($target);
         $insert = $conn->prepare('INSERT INTO short_links
-            (code, engagement_id, presentation_id, speaker_id, link_type, target_url, custom_link_key, custom_label)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+            (code, engagement_id, presentation_id, speaker_id, link_type, target_url, custom_link_key, custom_label, is_enabled)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+        $enabled = $definition['enabled'] ?? 1;
         for ($attempt = 0; $attempt < 5; $attempt++) {
             $code = bin2hex(random_bytes(8));
-            $insert->bind_param('siiissss', $code, $speaker['engagement_id'], $presentationId, $speaker['speaker_id'],
-                $type, $target, $definition['key'], $definition['label']);
+            $insert->bind_param('siiissssi', $code, $speaker['engagement_id'], $presentationId, $speaker['speaker_id'],
+                $type, $target, $definition['key'], $definition['label'], $enabled);
             try { $insert->execute(); break; }
             catch (mysqli_sql_exception $exception) {
                 if ($exception->getCode() !== 1062 || $attempt === 4) throw $exception;
@@ -285,11 +306,7 @@ function shortLinkVisitDimensions(array $server): ?array
 {
     if (($server['REQUEST_METHOD'] ?? 'GET') !== 'GET') return null;
     if (preg_match('/prefetch|prerender/i', (string) ($server['HTTP_SEC_PURPOSE'] ?? $server['HTTP_PURPOSE'] ?? ''))) return null;
-    $ua = substr((string) ($server['HTTP_USER_AGENT'] ?? ''), 0, 2048);
-    $detector = new \DeviceDetector\DeviceDetector($ua);
-    $detector->setYamlParser(new \Dnr\Analytics\CompiledDeviceDetectorYaml());
-    $detector->discardBotInformation();
-    $detector->parse();
+    $detector = \Dnr\Analytics\ClientDetector::parse((string) ($server['HTTP_USER_AGENT'] ?? ''));
     if ($detector->isBot()) return null;
     $referrer = strtolower((string) parse_url(substr((string) ($server['HTTP_REFERER'] ?? ''), 0, 4096), PHP_URL_HOST));
     if (!preg_match('/\A[a-z0-9.\-]{1,253}\z/', $referrer)) $referrer = '';
@@ -298,18 +315,40 @@ function shortLinkVisitDimensions(array $server): ?array
         'country' => shortLinkCountry($server), 'referrer' => $referrer];
 }
 
-function recordShortLinkVisit(mysqli $conn, int $linkId, array $server): void
+/** The caller holds a transaction unless a standalone public request explicitly owns it here. */
+function recordShortLinkVisit(mysqli $conn, int $linkId, array $server, bool $standalone = false): void
 {
+    $ownsTransaction = false;
     try {
         $dimensions = shortLinkVisitDimensions($server);
         if ($dimensions === null) return;
         $hour = gmdate('Y-m-d H:00:00');
-        $stmt = $conn->prepare('INSERT INTO short_link_stats (link_id, visit_hour, browser, os, country, referrer)
-            VALUES (?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE visits = visits + 1');
-        $stmt->bind_param('isssss', $linkId, $hour, $dimensions['browser'], $dimensions['os'], $dimensions['country'], $dimensions['referrer']);
-        $stmt->execute();
-    } catch (Throwable $exception) {
+        $params = [$linkId, $hour, $dimensions['browser'], $dimensions['os'], $dimensions['country'], $dimensions['referrer']];
+        // START TRANSACTION would commit any transaction already held by the caller.
+        if ($standalone) {
+            $conn->begin_transaction();
+            $ownsTransaction = true;
+        }
+        // Serialize new dimension rows for this link. Referer is supplied by the client.
+        $link = $conn->execute_query('SELECT id FROM short_links WHERE id=? FOR UPDATE', [$linkId])->fetch_row();
+        if ($link) {
+            $conn->execute_query('UPDATE short_link_stats SET visits=visits+1
+                WHERE link_id=? AND visit_hour=? AND browser=? AND os=? AND country=? AND referrer=?', $params);
+            if ($conn->affected_rows === 0) {
+                $atCapacity = $conn->execute_query('SELECT 1 FROM short_link_stats
+                    WHERE link_id=? AND visit_hour=? LIMIT 1 OFFSET ?',
+                    [$linkId, $hour, SHORT_LINK_HOURLY_DIMENSION_LIMIT - 1])->fetch_row();
+                if ($atCapacity) $params = [$linkId, $hour, 'Unclassified', 'Unclassified', 'ZZ', ''];
+                $conn->execute_query('INSERT INTO short_link_stats (link_id, visit_hour, browser, os, country, referrer)
+                    VALUES (?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE visits=visits+1', $params);
+            }
+        }
+        if ($ownsTransaction) $conn->commit();
+    } catch (Throwable) {
         // A statistics outage must not break a distributed link.
+        if ($ownsTransaction) {
+            try { $conn->rollback(); } catch (mysqli_sql_exception) {}
+        }
         applicationLog('error', 'Unable to record short-link visit', ['link_id' => $linkId]);
     }
 }

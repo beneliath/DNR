@@ -19,7 +19,7 @@ changes/verification are blocked in this Account. Authentication MFA challenges
 still apply to users outside the three pinned demo exceptions. Account Settings
 remains hidden and forbidden for TestAdmin, including direct GET/POST requests.
 The operator's SuperAdmin login remains available with its existing MFA.
-Mattermost is hidden in the Test Account sidebar for every user, including linked
+Mattermost is hidden on My Profile for every Test Account user, including linked
 SuperAdmins. Direct page GET/POST and integration API access are also forbidden.
 Other Accounts retain their normal Mattermost access.
 
@@ -82,8 +82,9 @@ saved replies. Content → My files has six licensed, locally bundled sample pho
 Content → Brand Kit has two Test Account sample logos. Email/audience reports are
 shared with the demo users. All 24 fictional connections show Interaction Location
 examples for signup, confirmation, preference changes and unsubscribe, using
-41 fictional events and documentation-only IP ranges. Nine recent examples add
-city-level pins in Israel, Europe, Australia and Japan. Historical sends,
+41 fictional events and documentation-only IP ranges. Nine recent examples show
+city detail on connection profiles in Israel, Europe, Australia and Japan.
+Analytics groups these interactions by country. Historical sends,
 deliveries, opens, clicks and bounces are explicitly simulated; no mail was
 sent. All sample addresses use `example.invalid`.
 

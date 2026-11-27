@@ -145,13 +145,13 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON \`${MYSQL_DATABASE}\`.users TO '${MYSQL_
 GRANT SELECT, INSERT, UPDATE ON \`${MYSQL_DATABASE}\`.stored_files TO '${MYSQL_USER}'@'%';
 GRANT SELECT, INSERT, UPDATE, DELETE ON \`${MYSQL_DATABASE}\`.user_email_tokens TO '${MYSQL_USER}'@'%';
 GRANT INSERT, UPDATE ON \`${MYSQL_DATABASE}\`.email_outbox TO '${MYSQL_USER}'@'%';
-GRANT SELECT (token_id, status, claim_token, next_attempt_at, created_at) ON \`${MYSQL_DATABASE}\`.email_outbox TO '${MYSQL_USER}'@'%';
+GRANT SELECT (token_id, status, claim_token, next_attempt_at, processing_started_at, created_at, updated_at) ON \`${MYSQL_DATABASE}\`.email_outbox TO '${MYSQL_USER}'@'%';
 GRANT SELECT, INSERT, UPDATE, DELETE ON \`${MYSQL_DATABASE}\`.user_recovery_codes TO '${MYSQL_USER}'@'%';
 GRANT SELECT, INSERT ON \`${MYSQL_DATABASE}\`.security_audit_log TO '${MYSQL_USER}'@'%';
 GRANT SELECT, INSERT, UPDATE ON \`${MYSQL_DATABASE}\`.marketing_sending_domains TO '${MYSQL_USER}'@'%';
 GRANT SELECT, INSERT, UPDATE ON \`${MYSQL_DATABASE}\`.marketing_sending_addresses TO '${MYSQL_USER}'@'%';
 GRANT SELECT, INSERT, UPDATE ON \`${MYSQL_DATABASE}\`.marketing_delivery_setup_jobs TO '${MYSQL_USER}'@'%';
-GRANT SELECT (status,next_attempt_at,created_at) ON \`${MYSQL_DATABASE}\`.notification_outbox TO '${MYSQL_USER}'@'%';
+GRANT SELECT (status,next_attempt_at,processing_started_at,created_at,updated_at) ON \`${MYSQL_DATABASE}\`.notification_outbox TO '${MYSQL_USER}'@'%';
 GRANT SELECT, UPDATE ON \`${MYSQL_DATABASE}\`.marketing_ses_settings TO '${MYSQL_USER}'@'%';
 GRANT SELECT (audience_id), UPDATE (credential_ciphertext) ON \`${MYSQL_DATABASE}\`.marketing_ses_credentials TO '${MYSQL_USER}'@'%';
 GRANT SELECT ON \`${MYSQL_DATABASE}\`.marketing_ses_usage TO '${MYSQL_USER}'@'%';
@@ -373,7 +373,7 @@ GRANT SELECT, INSERT, UPDATE ON \`${MYSQL_DATABASE}\`.marketing_campaign_deliver
 GRANT SELECT, INSERT, UPDATE ON \`${MYSQL_DATABASE}\`.marketing_campaign_recipients TO '${mail_dispatch_user}'@'%';
 GRANT SELECT (id,audience_id,name,status,deleted_at,version), UPDATE (status,sent_at,version) ON \`${MYSQL_DATABASE}\`.marketing_campaigns TO '${mail_dispatch_user}'@'%';
 GRANT SELECT, UPDATE (first_name,last_name,custom_json,language,timezone,email_status,is_archived,version) ON \`${MYSQL_DATABASE}\`.marketing_contacts TO '${mail_dispatch_user}'@'%';
-GRANT SELECT (id,contact_id,event_type,details_json,created_at), INSERT ON \`${MYSQL_DATABASE}\`.marketing_contact_events TO '${mail_dispatch_user}'@'%';
+GRANT SELECT (id,contact_id,actor_type,event_type,details_json,created_at), INSERT ON \`${MYSQL_DATABASE}\`.marketing_contact_events TO '${mail_dispatch_user}'@'%';
 GRANT SELECT, INSERT ON \`${MYSQL_DATABASE}\`.marketing_email_optouts TO '${mail_dispatch_user}'@'%';
 GRANT SELECT ON \`${MYSQL_DATABASE}\`.marketing_deleted_emails TO '${mail_dispatch_user}'@'%';
 GRANT SELECT, UPDATE (cursor_json) ON \`${MYSQL_DATABASE}\`.marketing_flows TO '${mail_dispatch_user}'@'%';
@@ -382,6 +382,7 @@ GRANT SELECT, INSERT, UPDATE ON \`${MYSQL_DATABASE}\`.marketing_flow_runs TO '${
 GRANT SELECT, INSERT, UPDATE ON \`${MYSQL_DATABASE}\`.marketing_flow_steps TO '${mail_dispatch_user}'@'%';
 GRANT SELECT ON \`${MYSQL_DATABASE}\`.marketing_fields TO '${mail_dispatch_user}'@'%';
 GRANT SELECT ON \`${MYSQL_DATABASE}\`.marketing_tags TO '${mail_dispatch_user}'@'%';
+GRANT SELECT (id,audience_id,filters_json) ON \`${MYSQL_DATABASE}\`.marketing_segments TO '${mail_dispatch_user}'@'%';
 GRANT SELECT, INSERT, DELETE ON \`${MYSQL_DATABASE}\`.marketing_contact_tags TO '${mail_dispatch_user}'@'%';
 GRANT SELECT ON \`${MYSQL_DATABASE}\`.marketing_group_categories TO '${mail_dispatch_user}'@'%';
 GRANT SELECT ON \`${MYSQL_DATABASE}\`.marketing_group_options TO '${mail_dispatch_user}'@'%';
@@ -411,7 +412,7 @@ GRANT SELECT (template_key, due_anchor, due_offset_days)
     ON \`${MYSQL_DATABASE}\`.standard_event_tasks TO '${mail_dispatch_user}'@'%';
 GRANT SELECT (
     id, organization_id, event_title, event_start_date, event_end_date,
-    confirmation_status,
+    confirmation_status, presentation_not_required,
     event_address_line_1, event_address_line_2, event_city, event_state,
     event_zipcode, event_country, is_deleted, lifecycle_status
 ) ON \`${MYSQL_DATABASE}\`.engagements TO '${mail_dispatch_user}'@'%';

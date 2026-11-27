@@ -43,13 +43,20 @@ function followUpTaskQueueViews()
         'my' => 'My Active Work',
         'overdue' => 'Overdue',
         'today' => 'Due Today',
-        'upcoming' => 'Next ' . $upcomingDays . ' days',
+        'upcoming' => 'Next ' . $upcomingDays . ' Days',
         'waiting' => 'Waiting',
         'unassigned' => 'Unassigned',
         'completed' => 'Completed',
         'archived' => 'Archived',
         'all' => 'All Active',
     ];
+}
+
+/** Keep each user's ownership-view choice available on primary root URLs too. */
+function followUpTaskPageSizePreference(string $scope, int $userId, mixed $value): int
+{
+    $scope = in_array($scope, ['mine', 'everyone', 'unassigned'], true) ? $scope : 'mine';
+    return paginationUserPageSizePreference('tasks', $userId, $value, 20, [20, 50, 100], $scope);
 }
 
 function followUpTaskActiveStatuses()

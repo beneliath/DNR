@@ -13,11 +13,12 @@ try{
         $username='audience-'.$clientKey.'-'.$suffix;$password=bin2hex(random_bytes(16));
         $conn->execute_query('INSERT INTO users(username,password,role) VALUES (?,?,?)',[$username,password_hash($password,PASSWORD_DEFAULT),$role]);
         $cookie=tempnam(sys_get_temp_dir(),'audience-cookie-');$cookies[]=$cookie;
-        $client=static function(string $path,?array $post=null,bool $multipart=false)use($cookie):array{$curl=curl_init('http://127.0.0.1/'.$path);curl_setopt_array($curl,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_HEADER=>true,CURLOPT_COOKIEFILE=>$cookie,CURLOPT_COOKIEJAR=>$cookie,CURLOPT_TIMEOUT=>30]);if($post!==null)curl_setopt($curl,CURLOPT_POSTFIELDS,$multipart?$post:http_build_query($post));$raw=curl_exec($curl);if($raw===false)throw new RuntimeException(curl_error($curl));$size=curl_getinfo($curl,CURLINFO_HEADER_SIZE);$result=['status'=>curl_getinfo($curl,CURLINFO_RESPONSE_CODE),'headers'=>substr($raw,0,$size),'body'=>substr($raw,$size)];return $result;};
+        $client=static function(string $path,?array $post=null,bool $multipart=false,array $headers=[])use($cookie):array{$curl=curl_init('http://127.0.0.1/'.$path);curl_setopt_array($curl,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_HEADER=>true,CURLOPT_COOKIEFILE=>$cookie,CURLOPT_COOKIEJAR=>$cookie,CURLOPT_TIMEOUT=>30,CURLOPT_HTTPHEADER=>$headers]);if($post!==null)curl_setopt($curl,CURLOPT_POSTFIELDS,$multipart?$post:http_build_query($post));$raw=curl_exec($curl);if($raw===false)throw new RuntimeException(curl_error($curl));$size=curl_getinfo($curl,CURLINFO_HEADER_SIZE);$result=['status'=>curl_getinfo($curl,CURLINFO_RESPONSE_CODE),'headers'=>substr($raw,0,$size),'body'=>substr($raw,$size)];return $result;};
         $login=$client('login.php');$login=$client('login.php',['csrf_token'=>audienceHttpCsrf($login),'username'=>$username,'password'=>$password]);$login=finishIntegrationTestEnrollment($client,$login);audienceHttpExpect($login['status']===302,'Fixture login '.$clientKey);$clients[$clientKey]=$client;
     }
     $admin=$clients['admin'];$editor=$clients['editor'];$reviewer=$clients['reviewer'];
-    $page=$admin('audience.php');$csrf=audienceHttpCsrf($page);audienceHttpExpect($page['status']===200&&str_contains($page['body'],'Advanced filters'),'Connections renders');
+    $operations=$admin('operations.php');audienceHttpExpect($operations['status']===200&&str_contains($operations['body'],'Queue Health'),'Administrator sees live per-account queue outcomes');
+    $page=$admin('audience.php');$csrf=audienceHttpCsrf($page);audienceHttpExpect($page['status']===200&&str_contains($page['body'],'Advanced Filters'),'Connections renders');
     audienceHttpExpect(str_contains($page['body'],'<span>MOED MessageMonkey</span></div>'),'Brand Audience is plain text');audienceHttpExpect(!str_contains($page['body'],'aria-label="Return to MOED"'),'Logo is not linked');
     audienceHttpExpect(!str_contains($page['body'],'audience-switch')&&!str_contains($page['body'],'create-audience'),'No audience selection or creation UI');
     $before=(int)$conn->query('SELECT COUNT(*) n FROM marketing_audiences')->fetch_assoc()['n'];
@@ -27,7 +28,7 @@ try{
     $aid=1;$path='audience.php?view=contacts';$form=$editor($path);$token=audienceHttpCsrf($form);
     $stale=$editor($path,['csrf_token'=>$token,'audience'=>2,'action'=>'save_tag','name'=>'Stale scope']);audienceHttpExpect(str_contains($stale['body'],'Audience has been consolidated'),'Stale forms are rejected');
     $save=$editor($path,['csrf_token'=>$token,'audience'=>$aid,'action'=>'save_person','email'=>'fixture@example.test','first_name'=>'Fixture','email_status'=>'non-subscribed']);audienceHttpExpect($save['status']===302,'Editor adds connection');preg_match('/id=(\d+)/',$save['headers'],$m);$pid=(int)$m[1];
-    $profile=$editor($path.'&view=contact&id='.$pid);audienceHttpExpect($profile['status']===200&&str_contains($profile['body'],'Connection details')&&str_contains($profile['body'],'Insights'),'Profile renders');
+    $profile=$editor($path.'&view=contact&id='.$pid);audienceHttpExpect($profile['status']===200&&str_contains($profile['body'],'Connection Details')&&str_contains($profile['body'],'Insights'),'Profile renders');
     foreach(['tags','groups','fields','settings','segments','import','jobs']as$view){$res=$editor($path.'&view='.$view);audienceHttpExpect($res['status']===200&&str_contains($res['body'],'audience-config'),'Screen '.$view);audienceHttpExpect(!preg_match('/(?:Warning|Deprecated|Fatal error):/',$res['body']),'Screen without PHP warnings '.$view);}
     $review=$reviewer($path);$reviewToken=audienceHttpCsrf($review);audienceHttpExpect(!str_contains($review['body'],'data-segment-current')&&!str_contains($review['body'],'data-person-select'),'Reviewer has read-only Connections');
     audienceHttpExpect($reviewer($path,['csrf_token'=>$reviewToken,'audience'=>$aid,'action'=>'save_tag','name'=>'Forbidden'])['status']===403,'Reviewer writes denied');
@@ -50,12 +51,12 @@ try{
     $upload=$editor($path,['csrf_token'=>$token,'audience'=>$aid,'action'=>'import_upload','paste'=>"Email,First Name\nsecond@example.test,Second\ninvalid-email,Invalid"]);audienceHttpExpect($upload['status']===302,'Paste starts wizard');preg_match('/id=(\d+)/',$upload['headers'],$m);$job=(int)$m[1];
     foreach(['organize','tag','match','subscribe','review']as$step)audienceHttpExpect($editor($path.'&view=import&id='.$job.'&step='.$step)['status']===200,'Import step '.$step);
     $start=$editor($path,['csrf_token'=>$token,'audience'=>$aid,'action'=>'start_import','id'=>$job,'mapping'=>['email','first_name'],'import_status'=>'non-subscribed']);audienceHttpExpect($start['status']===302,'Import starts');
-    $worker=$editor($path,['csrf_token'=>$token,'audience'=>$aid,'action'=>'process_job','id'=>$job]);audienceHttpExpect($worker['status']===200&&json_decode($worker['body'],true)['accepted'],'Worker accepted');
+    // The independent worker must finish even if no browser asks it to process.
     for($i=0;$i<60;$i++){$status=json_decode($editor($path.'&api=job&id='.$job)['body'],true);if($status['state']==='complete')break;usleep(100000);}
     audienceHttpExpect($status['state']==='complete'&&(int)$status['added']===1&&(int)$status['errors']===1,'Durable import completes');
     $errors=$editor($path.'&id='.$job.'&download=errors');audienceHttpExpect($errors['status']===200&&str_contains($errors['body'],'invalid-email'),'Row errors downloadable');
     $export=$editor($path,['csrf_token'=>$token,'audience'=>$aid,'action'=>'queue_export','selection_scope'=>'all']);audienceHttpExpect($export['status']===302,'Export queued');preg_match('/id=(\d+)/',$export['headers'],$m);$exportId=(int)$m[1];
-    $editor($path,['csrf_token'=>$token,'audience'=>$aid,'action'=>'process_job','id'=>$exportId]);for($i=0;$i<60;$i++){$status=json_decode($editor($path.'&api=job&id='.$exportId)['body'],true);if($status['state']==='complete')break;usleep(100000);}
+    for($i=0;$i<60;$i++){$status=json_decode($editor($path.'&api=job&id='.$exportId)['body'],true);if($status['state']==='complete')break;usleep(100000);}
     $archive=$editor($path.'&id='.$exportId.'&download=zip');audienceHttpExpect($archive['status']===200&&str_contains($archive['headers'],'application/zip')&&str_contains($archive['headers'],'.zip'),'Audience export downloads a ZIP');
     audienceHttpExpect($admin($path.'&id='.$exportId.'&download=zip')['status']===200,'Administrator can download the audience ZIP');
     $exportPath=tempnam(sys_get_temp_dir(),'audience-archive-test-');file_put_contents($exportPath,$archive['body']);$exportZip=new ZipArchive();
@@ -72,6 +73,13 @@ try{
     $legacyDownload=$editor($path.'&id='.$legacyExport.'&download=csv');audienceHttpExpect($legacyDownload['status']===200&&str_contains($legacyDownload['headers'],'text/csv')&&str_contains($legacyDownload['body'],'legacy@example.test'),'Existing saved CSV exports remain downloadable');
     $conn->query("INSERT INTO marketing_audiences(name,settings_json) VALUES ('Internal isolation fixture',JSON_OBJECT())");$other=(int)$conn->insert_id;
     $otherStore=new AudienceStore($conn,$other,1,'Isolation fixture');$otherPerson=$otherStore->savePerson(['email'=>'other@example.test','email_status'=>'non-subscribed']);
+    $conn->execute_query("INSERT INTO marketing_jobs(audience_id,job_type,name,state,actor_user_id,actor_label,params_json) VALUES (1,'bulk','Protected resume fixture','failed',0,'Fixture',JSON_OBJECT('action','delete'))");$protectedResume=(int)$conn->insert_id;
+    $resumePost=['action'=>'resume_job','id'=>$protectedResume,'audience'=>1];
+    audienceHttpExpect($editor($path,$resumePost+['csrf_token'=>$token])['status']===403,'An editor cannot take over a failed delete job');
+    $lockedResume=$admin($path,$resumePost+['csrf_token'=>$csrf]);
+    audienceHttpExpect($lockedResume['status']===302&&str_contains($lockedResume['headers'],'admin_elevation.php'),'Delete-job resume requires a fresh Admin Unlock');
+    audienceHttpExpect($conn->execute_query('SELECT state FROM marketing_jobs WHERE id=?',[$protectedResume])->fetch_assoc()['state']==='failed','Rejected resumes leave the job unchanged');
+    $conn->execute_query("UPDATE marketing_jobs SET state='cancelled' WHERE id=?",[$protectedResume]);
     $otherJob=$otherStore->createImport(audienceParseImport("Email\nother@example.test"),'Foreign job');
     $conn->execute_query("UPDATE marketing_jobs SET state='complete' WHERE id=?",[$otherJob]);
     $notifications=$editor($path)['body'];
@@ -155,11 +163,11 @@ try{
     $note=$conn->execute_query('SELECT id FROM marketing_notes WHERE contact_id=? ORDER BY id DESC LIMIT 1',[$pid])->fetch_assoc();
     $profileStore->saveNote($pid,'Updated note',(int)$note['id'],1);
     $failedNote=$editor($profilePath.'&tab=notes',['csrf_token'=>$token,'action'=>'save_note','id'=>$pid,'note_id'=>$note['id'],'version'=>1,'body'=>'Keep my unsaved note']);
-    audienceHttpExpect(str_contains($failedNote['body'],'<details open><summary>Edit note</summary>')&&str_contains($failedNote['body'],'>Keep my unsaved note</textarea>'),'Stale note editor remains open and retains its draft');
+    audienceHttpExpect(str_contains($failedNote['body'],'<details open><summary>Edit Note</summary>')&&str_contains($failedNote['body'],'>Keep my unsaved note</textarea>'),'Stale note editor remains open and retains its draft');
     audienceHttpExpect($conn->execute_query('SELECT body FROM marketing_notes WHERE id=?',[$note['id']])->fetch_assoc()['body']==='Updated note','Stale note edit does not overwrite current text');
     // Stage 2 campaign management uses the authenticated application routes.
     $campaignPath='audience.php?view=campaigns';
-    $campaignHome=$editor($campaignPath);audienceHttpExpect($campaignHome['status']===200&&!preg_match('/(?:Warning|Deprecated|Fatal error):/',$campaignHome['body'])&&str_contains($campaignHome['body'],'All campaigns'),'Campaign list renders without warnings');
+    $campaignHome=$editor($campaignPath);audienceHttpExpect($campaignHome['status']===200&&!preg_match('/(?:Warning|Deprecated|Fatal error):/',$campaignHome['body'])&&str_contains($campaignHome['body'],'All Campaigns'),'Campaign list renders without warnings');
     $create=['csrf_token'=>$token,'action'=>'campaign_create','name'=>'Campaign fixture','campaign_type'=>'plain-text'];
     audienceHttpExpect($reviewer($campaignPath,array_replace($create,['csrf_token'=>$reviewToken]))['status']===403,'Reviewer cannot create campaigns');
     audienceHttpExpect($editor($campaignPath,array_replace($create,['csrf_token'=>'invalid']))['status']===400,'Campaign mutations require CSRF');
@@ -241,6 +249,20 @@ try{
     audienceHttpExpect($reuse['status']===302&&$campaignStore->campaign($reusedId)['draft']['design']==$newDesign,'Template creates independent campaign snapshot');
     $foreignTemplate=$otherStore->createEmailTemplate('Foreign design',$design);
     audienceHttpExpect($editor('audience.php?view=designer&kind=template&id='.$foreignTemplate)['status']===404,'Foreign template inaccessible');
+    $galleryPreview=static fn(string $tab,int|string $key)=>$reviewer('audience.php?'.http_build_query(['view'=>'templates','tab'=>$tab,'preview'=>$key]),null,false,['X-Audience-Preview-Nonce: GalleryTestNonce']);
+    $builtin=$reviewer('audience.php?view=templates&tab=built-in');
+    audienceHttpExpect(substr_count($builtin['body'],'data-preview-url=')===count(audienceDesignStarters(includeBanners:false))&&!str_contains($builtin['body'],'data-email-preview=')&&!str_contains($builtin['body'],'data:image/jpeg;base64,'),'Built-in gallery sends card names and controls without rendering every newsletter');
+    foreach([['built-in','newsletter'],['saved',$tid]]as[$tab,$key]){
+        $response=$galleryPreview($tab,$key);$preview=json_decode($response['body'],true);
+        audienceHttpExpect($response['status']===200&&array_keys($preview)===['html']&&str_contains($preview['html'],'nonce="GalleryTestNonce"'),'Reviewer can load the inert '.$tab.' preview without the editable document');
+    }
+    audienceHttpExpect($galleryPreview('saved',$foreignTemplate)['status']===404&&$galleryPreview('archived',$tid)['status']===404&&$galleryPreview('recent',$designCampaign)['status']===404,'Gallery previews reject foreign, wrong-state and unsent records');
+    $choice=['action'=>'design_template_choice','csrf_token'=>$token,'source'=>'saved','key'=>$tid,'preview_nonce'=>'PickerTestNonce'];
+    $result=json_decode($editor($designPath,$choice)['body'],true);
+    audienceHttpExpect(isset($result['design']['rows'],$result['preview'])&&str_contains($result['preview'],'PickerTestNonce'),'Template choices return the selected design and a preview with the editor nonce');
+    audienceHttpExpect($editor($designPath,array_replace($choice,['key'=>$foreignTemplate]))['status']===422,'Another audience’s template cannot be loaded by the picker');
+    audienceHttpExpect($editor('audience.php?view=designer&kind=template&id='.$foreignTemplate,$choice)['status']===422,'The picker requires access to the design being edited');
+    audienceHttpExpect($reviewer($designPath,array_replace($choice,['csrf_token'=>$reviewToken]))['status']===403,'Template choices require an editor');
     audienceHttpExpect($reviewer('audience.php?view=templates',array_replace($templateOp,['csrf_token'=>$reviewToken]))['status']===403,'Reviewer template mutations denied');
     $copyResponse=$editor('audience.php?view=templates&tab=saved',array_replace($templateOp,['operation'=>'replicate']));preg_match('/id=(\d+)/',$copyResponse['headers'],$copyMatch);$copy=(int)($copyMatch[1]??0);
     audienceHttpExpect($copyResponse['status']===302&&str_contains($copyResponse['headers'],'kind=template')&&$copy!==$tid&&$campaignStore->emailTemplate($copy)['design']==$newDesign,'Template duplication opens an independent copy in the editor');
@@ -265,6 +287,7 @@ try{
     $archivedTemplate=$editor($templateList,array_replace($templateOp,['operation'=>'archive']));
     audienceHttpExpect($archivedTemplate['status']===302&&$editor($templatePath)['status']===404&&$campaignStore->campaign($reusedId)['draft']['design']==$newDesign,'Archiving preserves campaign snapshots and disables template editing');
     $archivedPage=$editor($templateArchive);
+    audienceHttpExpect($galleryPreview('archived',$tid)['status']===200&&$galleryPreview('saved',$tid)['status']===404,'Archived previews remain readable only in the archive');
     audienceHttpExpect(str_contains($archivedPage['body'],'data-template-key="archived:'.$tid.'"')&&!str_contains($archivedPage['body'],'data-template-operation="delete"'),'Editors can see and restore archives without delete controls');
     audienceHttpExpect(!str_contains($editor($templateList)['body'],'data-template-key="saved:'.$tid.'"'),'Archived templates leave the Saved library');
     audienceHttpExpect($editor($templateArchive,array_replace($templateOp,['operation'=>'restore','version'=>2]))['status']===200,'Stale archive version cannot restore a template');
@@ -297,23 +320,25 @@ try{
     $plainReview='audience.php?view=campaign-review&id='.$plain;
     $preview=$editor($plainReview);
     audienceHttpExpect($preview['status']===200&&str_contains($preview['body'],"Plain preview &lt;script&gt;not markup&lt;/script&gt; &amp; line one\nLine two"),'Plain-text Preview renders escaped content and preserves line breaks');
-    audienceHttpExpect(str_contains($preview['body'],'No comments yet.')&&str_contains($preview['body'],'Add a comment'),'Plain-text draft exposes team review');
+    audienceHttpExpect(str_contains($preview['body'],'No comments yet.')&&str_contains($preview['body'],'Add a Comment'),'Plain-text draft exposes team review');
     $plainComment=['csrf_token'=>$token,'action'=>'campaign_comment','id'=>$plain,'body'=>'Plain-text review comment'];
     audienceHttpExpect($editor($plainReview,$plainComment)['status']===302&&str_contains($editor($plainReview)['body'],'Plain-text review comment'),'Plain-text review comment saves and reloads');
     $plainComments=$campaignStore->designComments('campaign',$plain);
     $campaignStore->resolveDesignComment('campaign',$plain,(int)$plainComments[0]['id'],1,true);
     audienceHttpExpect(str_contains($editor($plainReview)['body'],'<small>Resolved</small>'),'Plain-text comments can be resolved');
-    audienceHttpExpect($reviewer($plainReview)['status']===200&&!str_contains($reviewer($plainReview)['body'],'Add a comment'),'Read-only users can view plain-text reviews');
+    audienceHttpExpect($reviewer($plainReview)['status']===200&&!str_contains($reviewer($plainReview)['body'],'Add a Comment'),'Read-only users can view plain-text reviews');
     audienceHttpExpect($reviewer($plainReview,array_replace($plainComment,['csrf_token'=>$reviewToken]))['status']===403,'Read-only users cannot add plain-text comments');
     audienceHttpExpect($editor($plainReview,array_replace($plainComment,['csrf_token'=>'invalid']))['status']===400,'Plain-text comments require CSRF');
     $foreignPlain=$otherStore->createCampaign(['name'=>'Foreign plain review','campaign_type'=>'plain-text']);
     audienceHttpExpect($editor('audience.php?view=campaign-review&id='.$foreignPlain)['status']===404,'Plain-text review remains audience scoped');
     $conn->execute_query("UPDATE marketing_campaigns SET status='sent' WHERE id=?",[$plain]);
-    audienceHttpExpect($editor($plainReview)['status']===200&&!str_contains($editor($plainReview)['body'],'Add a comment'),'Sent plain-text review remains readable without editing controls');
+    audienceHttpExpect($editor($plainReview)['status']===200&&!str_contains($editor($plainReview)['body'],'Add a Comment'),'Sent plain-text review remains readable without editing controls');
     $blockedPlainComment=$editor($plainReview,$plainComment);
     audienceHttpExpect($blockedPlainComment['status']===200&&str_contains($blockedPlainComment['body'],'Only email drafts can be commented on.')&&count($campaignStore->designComments('campaign',$plain))===1,'Sent plain-text campaigns reject new comments');
     $conn->execute_query("UPDATE marketing_campaigns SET status='sent' WHERE id=?",[$designCampaign]);audienceHttpExpect($editor($designPath,array_replace($designPost,['version'=>2]))['status']===422,'Sent designs cannot be overwritten');
 
+    $recentGallery=$reviewer('audience.php?view=templates&tab=recent');
+    audienceHttpExpect(str_contains($recentGallery['body'],'data-template-key="recent:'.$designCampaign.'"')&&!str_contains($recentGallery['body'],'data-email-preview=')&&$galleryPreview('recent',$designCampaign)['status']===200,'Recently sent gallery loads its selected campaign preview separately');
     $recentReuse=$editor('audience.php?view=templates',['csrf_token'=>$token,'action'=>'template_from_campaign','id'=>$designCampaign]);
     audienceHttpExpect($recentReuse['status']===302&&str_contains($recentReuse['headers'],'kind=template'),'Recently sent design can become a reusable template');
     $foreignReuse=$editor('audience.php?view=templates',['csrf_token'=>$token,'action'=>'template_from_campaign','id'=>$foreignCampaign]);
@@ -416,5 +441,6 @@ try{
     require __DIR__.'/audience_analytics_http.php';
     require __DIR__.'/audience_ai_http.php';
     require __DIR__.'/audience_settings_http.php';
+    require __DIR__.'/audience_bulk_subscribe_http.php';
     echo "Audience HTTP integration passed ($checks checks): permissions, CSRF, profiles, management screens, segmentation, import wizard, detached worker, exports and isolation.\n";
 }finally{foreach($cookies as$cookie)@unlink($cookie);}

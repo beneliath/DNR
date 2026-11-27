@@ -17,11 +17,11 @@ if (isset($_GET['id']) && !$speaker) {
     http_response_code(404);
     exit('Speaker not found.');
 }
-$form_values = $speaker ?? ['name' => '', 'email' => '', 'phone' => '', 'bio' => '', 'version' => ''];
+$form_values = $speaker ?? ['name' => '', 'sort_name' => '', 'email' => '', 'phone' => '', 'bio' => '', 'version' => ''];
 $error_message = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireValidCsrfToken();
-    foreach (array_merge(['name', 'email', 'phone', 'bio', 'version'], array_keys(SPEAKER_URL_FIELDS)) as $field) {
+    foreach (array_merge(['name', 'sort_name', 'email', 'phone', 'bio', 'version'], array_keys(SPEAKER_URL_FIELDS)) as $field) {
         $form_values[$field] = \Dnr\Http\RequestInput::string($_POST, $field);
     }
     $input = $_POST;
@@ -67,9 +67,13 @@ if (!$custom_links) $custom_links = [['key' => '', 'label' => '', 'url' => '']];
 <?php include 'templates/header.php'; ?>
 <div class="container" role="main">
     <nav class="breadcrumb" aria-label="Breadcrumb"><a href="speakers.php">Speakers</a><span aria-hidden="true">/</span><span><?php echo $page_title; ?></span></nav>
-    <div class="page-heading form-page-heading"><div><h1><?php echo $page_title; ?></h1><p class="page-intro">Keep the speaker’s name and contact details together. Changes appear on all associated presentations.</p></div></div>
+    <div class="page-heading form-page-heading">
+        <div class="form-heading-content">
+            <h1><?php echo $page_title; ?></h1>
+            <?php renderFormHeadingSummary('Keep the speaker’s name and contact details together. Changes appear on all associated presentations.'); ?>
+        </div>
+    </div>
     <?php if ($error_message !== ''): ?><p class="error" role="alert"><?php echo htmlspecialchars($error_message, ENT_QUOTES, 'UTF-8'); ?></p><?php endif; ?>
-    <p class="required-fields-note"><span aria-hidden="true">*</span> Required fields</p>
     <form method="post" enctype="multipart/form-data" action="<?php echo htmlspecialchars('edit_speaker.php' . ($speaker_id === null ? '' : '?id=' . $speaker_id), ENT_QUOTES, 'UTF-8'); ?>">
         <?php echo csrfInput(); ?>
         <input type="hidden" name="return_to" value="<?php echo htmlspecialchars($return_to, ENT_QUOTES, 'UTF-8'); ?>">
@@ -77,7 +81,7 @@ if (!$custom_links) $custom_links = [['key' => '', 'label' => '', 'url' => '']];
         <section class="form-section" aria-label="Speaker Details">
             <div class="speaker-details-row">
                 <div class="form-group contact-photo-field">
-                    <div class="contact-photo-preview"><img src="<?php echo htmlspecialchars($photo_url, ENT_QUOTES, 'UTF-8'); ?>" alt="Current speaker photo" data-contact-photo-preview></div>
+                    <div class="contact-photo-preview"><img src="<?php echo htmlspecialchars($photo_url, ENT_QUOTES, 'UTF-8'); ?>" alt="Current Speaker Photo" data-contact-photo-preview></div>
                     <div>
                         <label for="speaker_photo">Speaker Photo</label>
                         <input type="hidden" name="MAX_FILE_SIZE" value="<?php echo SPEAKER_PHOTO_MAX_BYTES; ?>">
@@ -88,7 +92,10 @@ if (!$custom_links) $custom_links = [['key' => '', 'label' => '', 'url' => '']];
                         <?php if (!empty($speaker['photo_mime'])): ?><label class="contact-photo-remove"><input type="checkbox" name="remove_speaker_photo" value="1" <?php echo isset($_POST['remove_speaker_photo']) ? 'checked' : ''; ?> data-remove-contact-photo> Remove Current Photo</label><?php endif; ?>
                     </div>
                 </div>
-                <div class="form-field"><label for="speaker_name" class="required">Name</label><input type="text" id="speaker_name" name="name" maxlength="255" autocomplete="name" required value="<?php echo htmlspecialchars($form_values['name'], ENT_QUOTES, 'UTF-8'); ?>"></div>
+                <div class="speaker-name-fields">
+                    <div class="form-field"><label for="speaker_name" class="required">Name</label><input type="text" id="speaker_name" name="name" maxlength="255" autocomplete="name" required value="<?php echo htmlspecialchars($form_values['name'], ENT_QUOTES, 'UTF-8'); ?>"></div>
+                    <div class="form-field"><label for="speaker_sort_name">Sort Name</label><input type="text" id="speaker_sort_name" name="sort_name" maxlength="255" aria-describedby="speaker-sort-name-help" value="<?php echo htmlspecialchars((string) ($form_values['sort_name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>"><p class="field-help" id="speaker-sort-name-help">Optional. Enter the surname first, such as “Smith, John Jr.” or “García Márquez, Gabriel,” to control alphabetical order. The displayed name stays unchanged.</p></div>
+                </div>
                 <div class="form-field"><label for="speaker_email" class="required">Email Address</label><input type="email" id="speaker_email" name="email" maxlength="254" autocomplete="email" required value="<?php echo htmlspecialchars($form_values['email'], ENT_QUOTES, 'UTF-8'); ?>"></div>
                 <div class="form-group">
                     <label for="speaker_phone">Phone Number</label>
@@ -129,7 +136,7 @@ if (!$custom_links) $custom_links = [['key' => '', 'label' => '', 'url' => '']];
             <button type="button" class="button-secondary" data-add-custom-link>Add Custom Link</button>
             <p class="field-help" role="status" aria-live="polite" data-custom-link-status></p>
         </section>
-        <div class="form-actions speaker-form-actions"><a class="button button-secondary" href="<?php echo htmlspecialchars($cancel_url, ENT_QUOTES, 'UTF-8'); ?>">Cancel</a><button type="submit" class="save-button">Save Speaker</button></div>
+        <div class="form-actions speaker-form-actions"><a class="button button-secondary" href="<?php echo htmlspecialchars($cancel_url, ENT_QUOTES, 'UTF-8'); ?>">Cancel</a><button type="submit" class="save-button" data-pending-reminder="speaker">Save Speaker</button></div>
     </form>
 </div>
 <?php include 'templates/footer.php'; ?>

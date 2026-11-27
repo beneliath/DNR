@@ -52,7 +52,7 @@ html body main.container.engagement-email-page.compose-engagement-email-page > f
     font-size: 0.75rem;
     font-weight: 800;
     letter-spacing: 0.12em;
-    text-transform: uppercase;
+    text-transform: none;
 }
 
 .engagement-email-form {
@@ -341,6 +341,7 @@ html body main.container.engagement-email-page.compose-engagement-email-page > f
     margin: 0;
 }
 
+.engagement-email-page .reply-follow-up .date-picker-field,
 .engagement-email-page .reply-follow-up-date {
     width: min(100%, 18rem);
 }
@@ -372,7 +373,8 @@ html body main.container.engagement-email-page.compose-engagement-email-page > f
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: 10px;
+    flex-wrap: wrap;
+    gap: 10px 16px;
     margin-top: 4px;
 }
 
@@ -440,7 +442,7 @@ html body main.container.engagement-email-page.compose-engagement-email-page > f
     font-size: 0.75rem;
     font-weight: 800;
     letter-spacing: 0.05em;
-    text-transform: uppercase;
+    text-transform: none;
 }
 
 .outbound-message-summary dd {

@@ -85,22 +85,17 @@ releaseApplicationSessionLock();
 
 $page_size = paginationPageSizePreference('contacts', $_GET['per_page'] ?? null, 20, $allowed_page_sizes);
 
-$legacy_sort = \Dnr\Http\RequestInput::string($_GET, 'sort');
-$last_name_sort = strtolower(\Dnr\Http\RequestInput::string(
-    $_GET,
-    'last_name_sort',
-    $legacy_sort
-)) === 'desc' ? 'desc' : 'asc';
-$organization_sort = strtolower(\Dnr\Http\RequestInput::string(
-    $_GET,
-    'organization_sort'
-)) === 'desc' ? 'desc' : 'asc';
-$sort_column = \Dnr\Http\RequestInput::enum(
-    $_GET,
-    'sort_by',
-    ['last_name', 'organization'],
-    'last_name'
-);
+$sort_input = $_GET;
+if (!array_key_exists('last_name_sort', $sort_input) && array_key_exists('sort', $sort_input)) {
+    $sort_input['last_name_sort'] = $sort_input['sort'];
+}
+$selected_sort = listSortSelection($sort_input, [
+    'last_name' => ['last_name_sort', 'asc'],
+    'organization' => ['organization_sort', 'asc'],
+], 'last_name');
+$sort_column = $selected_sort['column'];
+$last_name_sort = $sort_column === 'last_name' ? $selected_sort['direction'] : 'asc';
+$organization_sort = $sort_column === 'organization' ? $selected_sort['direction'] : 'asc';
 $search = \Dnr\Http\RequestInput::string($_GET, 'q', '', 256);
 $fulltext_query = fulltextSearchQuery($search);
 if ($fulltext_query === '') {
@@ -287,9 +282,9 @@ $list_current_url = contactsPageUrl($current_page, $page_size, $sort_column, $la
 <?php include 'templates/header.php'; ?>
 <main class="container contacts-page">
     <div class="page-heading contacts-heading">
-        <div><h1><?php echo $show_archived ? 'Archived Contacts' : 'Contacts'; ?></h1><p class="page-intro">Find the people connected to every organization and engagement.</p></div>
-        <?php if (!$show_archived && ($user_role === 'admin' || $user_role === 'editor')): ?>
-            <a href="add_contact.php" class="button-add">+ New Contact</a>
+        <div><h1 data-width-label="Archived Contacts"><span><?php echo $show_archived ? 'Archived Contacts' : 'Contacts'; ?></span></h1><p class="page-intro">Find the people connected to every organization and engagement.</p></div>
+        <?php if ($user_role === 'admin' || $user_role === 'editor'): ?>
+            <a href="add_contact.php" class="button-add"<?php if ($show_archived): ?> data-visibility-placeholder aria-hidden="true" tabindex="-1"<?php endif; ?>>+ New Contact</a>
         <?php endif; ?>
     </div>
 
@@ -300,59 +295,43 @@ $list_current_url = contactsPageUrl($current_page, $page_size, $sort_column, $la
         <p class="error"><?php echo htmlspecialchars($action_error, ENT_QUOTES, 'UTF-8'); ?></p>
     <?php endif; ?>
 
-    <div class="list-controls">
-        <?php renderListFilterSummary(['Status' => ucfirst($list_status), 'Search' => $search], 'contacts.php?status=active'); ?>
-        <form method="get" action="contacts.php" class="list-search-form" role="search">
-            <input type="hidden" name="status" value="<?php echo htmlspecialchars($list_status, ENT_QUOTES, 'UTF-8'); ?>">
-            <input type="hidden" name="per_page" value="<?php echo $page_size; ?>">
-            <input type="hidden" name="sort_by" value="<?php echo htmlspecialchars($sort_column, ENT_QUOTES, 'UTF-8'); ?>">
-            <input type="hidden" name="last_name_sort" value="<?php echo htmlspecialchars($last_name_sort, ENT_QUOTES, 'UTF-8'); ?>">
-            <input type="hidden" name="organization_sort" value="<?php echo htmlspecialchars($organization_sort, ENT_QUOTES, 'UTF-8'); ?>">
-            <label class="visually-hidden" for="contact-search">Search Contacts</label>
-            <span class="search-icon" aria-hidden="true">⌕</span>
-            <input type="search" id="contact-search" name="q" value="<?php echo htmlspecialchars($search, ENT_QUOTES, 'UTF-8'); ?>" placeholder="Search Contacts">
-            <?php if ($search !== ''): ?><a href="<?php echo htmlspecialchars(contactsPageUrl(null, $page_size, $sort_column, $last_name_sort, $organization_sort, $list_status), ENT_QUOTES, 'UTF-8'); ?>" class="clear-search">Clear</a><?php endif; ?>
-        </form>
-        <div class="control-group" aria-label="Contact Archive Status">
-            <a href="<?php echo htmlspecialchars(contactsPageUrl(null, $page_size, $sort_column, $last_name_sort, $organization_sort, 'active', $search), ENT_QUOTES, 'UTF-8'); ?>"
-               class="sort-button<?php echo !$show_archived ? ' active' : ''; ?>">Active</a>
-            <a href="<?php echo htmlspecialchars(contactsPageUrl(null, $page_size, $sort_column, $last_name_sort, $organization_sort, 'archived', $search), ENT_QUOTES, 'UTF-8'); ?>"
-               class="sort-button<?php echo $show_archived ? ' active' : ''; ?>">Archived</a>
+    <div class="list-controls directory-list-controls">
+        <div class="directory-filter-row">
+            <?php renderListContextTabs([
+                'active' => ['Active', contactsPageUrl(null, $page_size, $sort_column, $last_name_sort, $organization_sort, 'active', $search)],
+                'archived' => ['Archived', contactsPageUrl(null, $page_size, $sort_column, $last_name_sort, $organization_sort, 'archived', $search)],
+            ], $list_status, 'Contact Status'); ?>
+            <form method="get" action="contacts.php" class="list-search-form unified-list-filter" role="search">
+                <input type="hidden" name="status" value="<?php echo htmlspecialchars($list_status, ENT_QUOTES, 'UTF-8'); ?>">
+                <input type="hidden" name="per_page" value="<?php echo $page_size; ?>">
+                <input type="hidden" name="sort_by" value="<?php echo htmlspecialchars($sort_column, ENT_QUOTES, 'UTF-8'); ?>">
+                <input type="hidden" name="last_name_sort" value="<?php echo htmlspecialchars($last_name_sort, ENT_QUOTES, 'UTF-8'); ?>">
+                <input type="hidden" name="organization_sort" value="<?php echo htmlspecialchars($organization_sort, ENT_QUOTES, 'UTF-8'); ?>">
+                <label class="visually-hidden" for="contact-search">Search Contacts</label>
+                <span class="search-icon" aria-hidden="true">⌕</span>
+                <input type="search" id="contact-search" name="q" value="<?php echo htmlspecialchars($search, ENT_QUOTES, 'UTF-8'); ?>" placeholder="Search Contacts">
+                <?php if ($search !== ''): ?><a href="<?php echo htmlspecialchars(contactsPageUrl(null, $page_size, $sort_column, $last_name_sort, $organization_sort, $list_status), ENT_QUOTES, 'UTF-8'); ?>" class="clear-search">Clear</a><?php endif; ?>
+                <button type="submit" class="button-secondary" data-pending-reminder="list-search">Search</button>
+            </form>
         </div>
-
-        <div class="control-group" aria-label="Contact Sort Order">
-            <span class="control-label">Sort:</span>
-            <div class="sort-buttons">
-                <a href="<?php echo htmlspecialchars(contactsPageUrl(null, $page_size, 'last_name', $last_name_sort === 'asc' ? 'desc' : 'asc', $organization_sort, $list_status, $search), ENT_QUOTES, 'UTF-8'); ?>"
-                   class="sort-button sort-selection<?php echo $sort_column === 'last_name' ? ' active' : ''; ?>"
-                   <?php echo $sort_column === 'last_name' ? 'aria-current="true"' : ''; ?>>
-                    Last Name <?php echo $last_name_sort === 'asc' ? '↑' : '↓'; ?>
-                </a>
-                <a href="<?php echo htmlspecialchars(contactsPageUrl(null, $page_size, 'organization', $last_name_sort, $organization_sort === 'asc' ? 'desc' : 'asc', $list_status, $search), ENT_QUOTES, 'UTF-8'); ?>"
-                   class="sort-button sort-selection<?php echo $sort_column === 'organization' ? ' active' : ''; ?>"
-                   <?php echo $sort_column === 'organization' ? 'aria-current="true"' : ''; ?>>
-                    Primary organization <?php echo $organization_sort === 'asc' ? '↑' : '↓'; ?>
-                </a>
-            </div>
-        </div>
-
     </div>
 
     <?php if ($search !== ''): ?>
         <p class="result-context">Showing contacts matching “<?php echo htmlspecialchars($search, ENT_QUOTES, 'UTF-8'); ?>”.</p>
     <?php endif; ?>
 
-    <?php renderBulkDeleteToolbar('contact', $list_current_url); ?>
     <?php renderPagination($total_contacts, $current_page, $page_size, $list_current_url, 'contacts', 'Contact pages'); ?>
-    <div class="contact-table-wrapper">
-        <table class="contact-table data-table">
+    <div class="record-table-pane contact-table-pane">
+        <?php renderBulkDeleteToolbar('contact', $list_current_url, true); ?>
+        <div class="contact-table-wrapper data-table-scroll">
+        <table class="contact-table data-table mobile-record-table sortable-table">
             <thead>
                 <tr>
-                    <th>Contact</th>
-                    <th>Organizations</th>
-                    <th>Phone Number</th>
-                    <th>Email Address</th>
-                    <th>Actions</th>
+                    <th scope="col" aria-sort="<?php echo listSortState($sort_column === 'last_name', $last_name_sort); ?>"><a class="table-sort-link" aria-label="Sort Contacts by Last Name" href="<?php echo htmlspecialchars(contactsPageUrl(null, $page_size, 'last_name', $sort_column === 'last_name' && $last_name_sort === 'asc' ? 'desc' : 'asc', $organization_sort, $list_status, $search), ENT_QUOTES, 'UTF-8'); ?>">Contact <span aria-hidden="true"><?php echo listSortArrow($sort_column === 'last_name', $last_name_sort); ?></span></a></th>
+                    <th scope="col" aria-sort="<?php echo listSortState($sort_column === 'organization', $organization_sort); ?>"><a class="table-sort-link" aria-label="Sort Contacts by Primary Organization" href="<?php echo htmlspecialchars(contactsPageUrl(null, $page_size, 'organization', $last_name_sort, $sort_column === 'organization' && $organization_sort === 'asc' ? 'desc' : 'asc', $list_status, $search), ENT_QUOTES, 'UTF-8'); ?>">Organizations <span aria-hidden="true"><?php echo listSortArrow($sort_column === 'organization', $organization_sort); ?></span></a></th>
+                    <th scope="col">Phone Number</th>
+                    <th scope="col">Email Address</th>
+                    <th scope="col">Actions</th>
                 </tr>
             </thead>
             <tbody>
@@ -361,9 +340,9 @@ $list_current_url = contactsPageUrl($current_page, $page_size, $sort_column, $la
                         <td colspan="5" class="empty-state">No contacts match the current view.</td>
                     </tr>
                 <?php else: ?>
-                    <?php foreach ($contacts as $contact): ?>
+                    <?php foreach ($contacts as $rowIndex => $contact): ?>
                         <tr>
-                            <td>
+                            <td data-field="Contact">
                                 <span class="contact-name-cell">
                                     <?php renderBulkDeleteCheckbox((int) $contact['id'], $contact['contact_first_name'] . ' ' . $contact['contact_last_name']); ?>
                                     <?php if (!empty($contact['contact_photo_mime'])): ?>
@@ -372,7 +351,7 @@ $list_current_url = contactsPageUrl($current_page, $page_size, $sort_column, $la
                                                 . '&v=' . (string) ($contact['contact_photo_version'] ?? ''),
                                             ENT_QUOTES,
                                             'UTF-8'
-                                        ); ?>" alt="">
+                                        ); ?>" alt="" width="42" height="42" decoding="async"<?= $rowIndex >= 5 ? ' loading="lazy"' : '' ?>>
                                     <?php else: ?>
                                         <span class="contact-list-avatar" aria-hidden="true"><?php echo htmlspecialchars(contactInitials($contact), ENT_QUOTES, 'UTF-8'); ?></span>
                                     <?php endif; ?>
@@ -383,7 +362,7 @@ $list_current_url = contactsPageUrl($current_page, $page_size, $sort_column, $la
                                     ); ?></a>
                                 </span>
                             </td>
-                            <td>
+                            <td data-field="Organizations">
                                 <?php $listed_affiliations = $contact_organizations_by_id[(int) $contact['id']] ?? []; ?>
                                 <?php if ($listed_affiliations !== []): ?>
                                     <ul class="contact-affiliation-list">
@@ -400,21 +379,21 @@ $list_current_url = contactsPageUrl($current_page, $page_size, $sort_column, $la
                                     No organizations linked
                                 <?php endif; ?>
                             </td>
-                            <td>
+                            <td data-field="Phone Number">
                                 <?php if (!empty($contact['contact_phone'])): ?>
                                     <a class="contact-phone-link" href="tel:<?php echo htmlspecialchars($contact['contact_phone'], ENT_QUOTES, 'UTF-8'); ?>">
                                         <?php echo htmlspecialchars(formatPhoneNumberForDisplay($contact['contact_phone']), ENT_QUOTES, 'UTF-8'); ?>
                                     </a>
                                 <?php endif; ?>
                             </td>
-                            <td>
+                            <td data-field="Email Address">
                                 <?php if (!empty($contact['contact_email'])): ?>
                                     <a href="mailto:<?php echo htmlspecialchars($contact['contact_email'], ENT_QUOTES, 'UTF-8'); ?>">
                                         <?php echo htmlspecialchars($contact['contact_email'], ENT_QUOTES, 'UTF-8'); ?>
                                     </a>
                                 <?php endif; ?>
                             </td>
-                            <td>
+                            <td data-field="Actions">
                                 <div class="action-buttons">
                                     <a href="view_contact.php?id=<?php echo (int) $contact['id']; ?>&amp;return_to=<?php echo urlencode($list_current_url); ?>" class="action-button action-icon-button view-button" aria-label="View Contact" title="View" data-tooltip="View"><?php echo actionIconSvg('view'); ?></a>
                                     <?php if (!$show_archived && empty($contact['organization_is_archived']) && ($user_role === 'admin' || $user_role === 'editor')): ?>
@@ -460,9 +439,10 @@ $list_current_url = contactsPageUrl($current_page, $page_size, $sort_column, $la
                 <?php endif; ?>
             </tbody>
         </table>
+        </div>
     </div>
 
-        <?php renderPagination($total_contacts, $current_page, $page_size, $list_current_url, 'contacts', 'Contact pages'); ?>
+    <?php renderPagination($total_contacts, $current_page, $page_size, $list_current_url, 'contacts', 'Contact pages'); ?>
 </main>
 <?php include 'templates/footer.php'; ?>
 </body>

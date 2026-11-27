@@ -10,6 +10,10 @@ $demo_self_only = isRestrictedDemoSession();
 // Fetch the user ID from the URL parameter
 $user_id = \Dnr\Http\RequestInput::positiveInt($_GET, 'id');
 if ($user_id !== null) {
+    if ($_SERVER['REQUEST_METHOD'] === 'GET' && isOwnPrimarySuperAdminProfile($user_id)) {
+        header('Location: profile.php');
+        exit();
+    }
     try { requireManageableAccountUser($conn, $user_id); }
     catch (InvalidArgumentException $error) { http_response_code(403); exit(htmlspecialchars($error->getMessage())); }
 
@@ -270,7 +274,7 @@ $task_digest_day_options = [
         </section>
         <section class="form-section profile-picture-card" aria-labelledby="profile-picture-heading">
             <div class="profile-picture-preview">
-                <img src="profile_picture.php?id=<?php echo (int) $user['id']; ?>&amp;size=full&amp;v=<?php echo rawurlencode($profile_picture_version); ?>" alt="Current profile picture" data-profile-picture-preview>
+                <img src="profile_picture.php?id=<?php echo (int) $user['id']; ?>&amp;size=full&amp;v=<?php echo rawurlencode($profile_picture_version); ?>" alt="Current Profile Picture" data-profile-picture-preview>
             </div>
             <div class="profile-picture-controls">
                 <h2 id="profile-picture-heading">Profile Picture</h2>
@@ -330,7 +334,7 @@ $task_digest_day_options = [
                 </fieldset>
             </div>
         </section>
-        <div class="action-buttons"><a href="users.php" class="cancel-button">Cancel</a><input type="submit" value="Save Changes" class="save-button"></div>
+        <div class="action-buttons"><a href="users.php" class="cancel-button">Cancel</a><input type="submit" value="Save Changes" class="save-button" data-pending-reminder="user"></div>
     </form>
 </div>
 <?php include 'templates/footer.php'; ?>

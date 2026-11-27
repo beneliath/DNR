@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 function audienceCampaignDatePresets(): array
 {
-    return [''=>'All dates','last7'=>'Last 7 days','last30'=>'Last 30 days','last90'=>'Last 90 days','last365'=>'Last 365 days','week'=>'Last week','month'=>'Last month','quarter'=>'Last quarter','qtd'=>'Quarter-to-date','ytd'=>'Year-to-date','custom'=>'Custom dates'];
+    return [''=>'All Dates','last7'=>'Last 7 Days','last30'=>'Last 30 Days','last90'=>'Last 90 Days','last365'=>'Last 365 Days','week'=>'Last Week','month'=>'Last Month','quarter'=>'Last Quarter','qtd'=>'Quarter-to-date','ytd'=>'Year-to-date','custom'=>'Custom Dates'];
 }
 function audienceCampaignDateRange(string $preset, ?DateTimeImmutable $today=null): array
 {
@@ -23,6 +23,25 @@ function audienceCampaignType(array $row):string
     $kind=$draft['experiment']['kind']??null;
     return $kind===null?$row['campaign_type']:($kind==='ab'?'ab':'unsupported');
 }
+// Rasterize only the requested card. No original artwork or active document leaves this endpoint.
+function audienceCampaignListThumbnail(array $draft):?string
+{
+    foreach($draft['design']['rows']??[]as$row)foreach($row['columns']??[]as$column)foreach($column as$block){
+        if(($block['type']??'')!=='image')continue;
+        try{$uri=audienceDesignImage($block['image']??'');}catch(InvalidArgumentException){continue;}
+        if($uri==='')continue;
+        $source=@imagecreatefromstring(base64_decode(substr($uri,strpos($uri,',')+1),true));
+        if(!$source)continue;
+        // The card is 44 × 64 CSS pixels; keep two physical pixels per CSS pixel.
+        $canvas=imagecreatetruecolor(88,128);imagefill($canvas,0,0,0xffffff);
+        $scale=min(88/imagesx($source),128/imagesy($source));
+        $w=max(1,(int)round(imagesx($source)*$scale));$h=max(1,(int)round(imagesy($source)*$scale));
+        imagecopyresampled($canvas,$source,intdiv(88-$w,2),intdiv(128-$h,2),0,0,$w,$h,imagesx($source),imagesy($source));
+        ob_start();imagepng($canvas);return ob_get_clean();
+    }
+    return null;
+}
+
 function audienceCampaignGoals():array
 {
     return ['Advertise a sale or promotion','Educate or inform','Sell products','Gather sign-ups','Make an announcement','Promote an event','Sell a service/get bookings','Other'];
@@ -84,7 +103,8 @@ trait AudienceCampaignAdvanced
         }
         if(preg_match('/^segment:([1-9][0-9]*)$/D',$target,$m)){
             $segment=$this->one('SELECT filters_json FROM marketing_segments WHERE audience_id=? AND id=?',[$this->audienceId,(int)$m[1]]);if(!$segment)throw new InvalidArgumentException('A selected segment is unavailable.');
-            return audienceLegacyRules(audienceJson($segment['filters_json']),$this->tags(true));
+            $filters=audienceJson($segment['filters_json']);
+            return audienceLegacyRules($filters,empty($filters['tag'])?[]:$this->tags(true,withCounts:false));
         }
         throw new InvalidArgumentException('Choose an available tag or segment.');
     }
@@ -99,8 +119,9 @@ trait AudienceCampaignAdvanced
         foreach($include as$value){if(!is_string($value))throw new InvalidArgumentException('Choose valid recipients.');$includeRules[]=$this->campaignTargetRule($value);}
         if($includeRules)$root['rules'][]=['match'=>'any','rules'=>$includeRules];
         if(isset($draft['recipient_rules'])){if(!is_array($draft['recipient_rules']))throw new InvalidArgumentException('The audience filters are invalid.');if(!empty($draft['recipient_rules']['rules']))$root['rules'][]=$draft['recipient_rules'];}
-        [$where,$params]=$this->where(['status'=>['subscribed']],$root);
-        foreach($exclude as$value){if(!is_string($value))throw new InvalidArgumentException('Choose valid exclusions.');$rule=$this->campaignTargetRule($value);[$excluded,$values]=$this->where(['status'=>['subscribed']],isset($rule['field'])?['match'=>'all','rules'=>[$rule]]:$rule);$where.=' AND NOT ('.$excluded.')';array_push($params,...$values);}
+        $catalog=$this->catalogForDefinitions($this->fields(),$this->tags(true,withCounts:false),$this->groups(true,withCounts:false));
+        [$where,$params]=$this->where(['status'=>['subscribed']],$root,$catalog);
+        foreach($exclude as$value){if(!is_string($value))throw new InvalidArgumentException('Choose valid exclusions.');$rule=$this->campaignTargetRule($value);[$excluded,$values]=$this->where(['status'=>['subscribed']],isset($rule['field'])?['match'=>'all','rules'=>[$rule]]:$rule,$catalog);$where.=' AND NOT ('.$excluded.')';array_push($params,...$values);}
         return [$where,$params];
     }
     public function campaignDesign(array $row,int $variant=0):?array
@@ -147,7 +168,9 @@ trait AudienceCampaignAdvanced
     }
     public function saveCampaignPlan(array $input,int $id,int $version):int
     {
-        $name=audienceText($input,'name',100);$goal=audienceText($input,'goal',100);if($name===''||!in_array($goal,audienceCampaignGoals(),true))throw new InvalidArgumentException('Enter a name and choose a campaign goal.');
+        $name=audienceText($input,'name',100);$goal=audienceText($input,'goal',100);
+        if($goal==='Make an Announcement')$goal='Make an announcement';
+        if($name===''||!in_array($goal,audienceCampaignGoals(),true))throw new InvalidArgumentException('Enter a name and choose a campaign goal.');
         $data=['goal'=>$goal,'start'=>audienceCampaignDate(audienceText($input,'start')),'end'=>audienceCampaignDate(audienceText($input,'end')),'notes'=>audienceText($input,'notes',4000),'tracking'=>audienceCampaignTracking($input)];if($data['end']<$data['start'])throw new InvalidArgumentException('End date must follow start date.');
         return $this->transaction(function()use($id,$version,$name,$data){if($id){$old=$this->campaignPlan($id,true);if((int)$old['version']!==$version)throw new InvalidArgumentException('This plan changed. Reload before saving.');$this->write('UPDATE marketing_campaign_plans SET name=?,data_json=?,actor_label=?,version=version+1 WHERE audience_id=? AND id=?',[$name,json_encode($data,JSON_THROW_ON_ERROR),$this->actorLabel,$this->audienceId,$id]);}else{$this->write('INSERT INTO marketing_campaign_plans(audience_id,name,data_json,actor_label) VALUES (?,?,?,?)',[$this->audienceId,$name,json_encode($data,JSON_THROW_ON_ERROR),$this->actorLabel]);$id=(int)$this->db->insert_id;}return $id;});
     }

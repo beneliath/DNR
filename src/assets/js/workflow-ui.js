@@ -7,7 +7,7 @@
         const operation = taskBulk.querySelector('[data-task-operation]');
         const update = function () {
             const count = items.filter(item => item.checked).length;
-            taskBulk.querySelector('[data-task-selection-count]').textContent = count + (count === 1 ? ' task selected' : ' tasks selected');
+            taskBulk.querySelector('[data-task-selection-count]').textContent = count + (count === 1 ? ' Task Selected' : ' Tasks Selected');
             taskBulk.querySelectorAll('[data-task-bulk-submit]').forEach(button => { button.disabled = !count; });
             all.disabled = items.length === 0 || count === items.length;
             taskBulk.querySelector('[data-task-clear]').hidden = count === 0;
@@ -20,7 +20,31 @@
         operation.addEventListener('change', update);
         window.addEventListener('pageshow', update);
         update();
+
     }
+    document.querySelectorAll('.record-table-pane > [data-task-bulk], .record-table-pane > [data-bulk-delete], [data-sticky-toolbar]').forEach(function (taskBulk) {
+            let scheduled = false;
+            const updateStickyState = function () {
+                scheduled = false;
+                let top = parseFloat(window.getComputedStyle(taskBulk).top);
+                for (let parent = taskBulk.parentElement; parent && parent !== document.documentElement; parent = parent.parentElement) {
+                    const style = window.getComputedStyle(parent);
+                    if (!/^(auto|scroll|hidden|overlay)$/.test(style.overflowY)) continue;
+                    if (parent !== document.scrollingElement) top += parent.getBoundingClientRect().top + parent.clientTop + (parseFloat(style.paddingTop) || 0);
+                    break;
+                }
+                taskBulk.classList.toggle('is-stuck', taskBulk.getBoundingClientRect().top <= top + 1);
+            };
+            const scheduleStickyState = function () {
+                if (scheduled) return;
+                scheduled = true;
+                window.requestAnimationFrame(updateStickyState);
+            };
+            document.addEventListener('scroll', scheduleStickyState, {passive: true, capture: true});
+            window.addEventListener('resize', scheduleStickyState);
+            window.addEventListener('pageshow', scheduleStickyState);
+            updateStickyState();
+    });
     const pipeline = document.querySelector('.dashboard-pipeline-disclosure');
     if (pipeline) {
         const sidebar = document.getElementById('app-sidebar');
@@ -57,7 +81,8 @@
                 row.setAttribute('role', 'row');
                 Array.from(row.cells).forEach(function (cell, index) {
                     cell.setAttribute('role', 'cell');
-                    if (cell.colSpan === 1) cell.dataset.field = headers[index] || '';
+                    // Server-rendered labels already exclude decorative sorting arrows.
+                    if (cell.colSpan === 1 && !cell.hasAttribute('data-field')) cell.dataset.field = headers[index] || '';
                 });
             });
         });
@@ -68,6 +93,10 @@
             const button = document.createElement('button');
             button.type = 'submit'; button.className = 'button-secondary'; button.textContent = 'Search';
             form.appendChild(button);
+        }
+        if (form.matches('form.list-search-form')) {
+            const submit = form.querySelector('button[type="submit"], button:not([type]), input[type="submit"]');
+            if (submit) submit.dataset.pendingReminder = 'list-search';
         }
     });
 }());

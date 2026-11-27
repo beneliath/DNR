@@ -12,6 +12,14 @@ function expectEngagementView(bool $condition, string $message): void
     }
 }
 
+expectEngagementView(engagementLifecycleFilter(null) === 'active', 'The default lifecycle is Scheduled.');
+foreach (['all', 'active', 'postponed', 'canceled', 'completed'] as $filter) {
+    expectEngagementView(engagementLifecycleFilter($filter) === $filter, 'Explicit lifecycle filters remain selectable.');
+}
+foreach (['', 'invalid', [], true] as $invalidFilter) {
+    expectEngagementView(engagementLifecycleFilter($invalidFilter) === 'active', 'Invalid lifecycle filters use the Scheduled default.');
+}
+
 $draft = [
     'confirmation_status' => 'work_in_progress',
     'lifecycle_status' => 'active',
@@ -77,6 +85,11 @@ expectEngagementView(
     array_column(engagementViewReadiness($complete_details, [['id' => 7]], $partial_presentation), 'ready')
         === [true, true, true, true, true],
     'a partial presentation is enough for the informational presentation indicator.'
+);
+$noPresentation = engagementViewReadiness($complete_details + ['presentation_not_required' => 1], [], [])[3];
+expectEngagementView(
+    $noPresentation['ready'] && $noPresentation['label'] === 'No Presentation Required',
+    'the readiness card should explain why an event is ready without a presentation.'
 );
 expectEngagementView(
     array_column(engagementViewReadiness(['event_country' => 'US'], [], []), 'ready')

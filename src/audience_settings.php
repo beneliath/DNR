@@ -1,12 +1,14 @@
 <?php
 declare(strict_types=1);
 
-function audienceSubscriptionChange(string $type,array $details):?string
+const AUDIENCE_DAILY_SUMMARY_TIME_ZONE = 'America/Chicago';
+
+function audienceSubscriptionChange(string $type,array $details,bool $includePending=false):?string
 {
     if(($details['origin']??'')==='Import')return null;
     $to=$type==='contact_added'?($details['status']??null):($details['to']??null);
     if(!in_array($type,['contact_added','subscription_changed','subscription-confirmed','status'],true)||($details['from']??null)===$to)return null;
-    return match($to){'subscribed'=>'signup','unsubscribed'=>'unsubscribe',default=>null};
+    return match($to){'subscribed'=>'signup','unsubscribed'=>'unsubscribe','pending'=>$includePending?'pending':null,default=>null};
 }
 
 function audienceNotificationPreferences(array $input,array $users):array
@@ -25,7 +27,7 @@ function audienceNotificationPreferences(array $input,array $users):array
 /** Most recent daily email slot: 23:11 Chicago time, including daylight saving. */
 function audienceDailySummaryDue(int $now):int
 {
-    $local=(new DateTimeImmutable('@'.$now))->setTimezone(new DateTimeZone('America/Chicago'));
+    $local=(new DateTimeImmutable('@'.$now))->setTimezone(new DateTimeZone(AUDIENCE_DAILY_SUMMARY_TIME_ZONE));
     $due=$local->setTime(23,11);
     if($due>$local)$due=$due->modify('-1 day');
     return $due->getTimestamp();

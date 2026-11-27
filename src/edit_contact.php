@@ -466,7 +466,12 @@ try {
 <?php include 'templates/header.php'; ?>
 <div class="container edit-contact-page" role="main">
     <nav class="breadcrumb" aria-label="Breadcrumb"><a href="contacts.php">Contacts</a><span aria-hidden="true">/</span><span>Edit Contact</span></nav>
-    <div class="page-heading form-page-heading edit-contact-heading"><div><h1>Edit Contact</h1><p class="page-intro">Update contact information and roles at each organization.</p></div></div>
+    <div class="page-heading form-page-heading edit-contact-heading">
+        <div class="form-heading-content">
+            <h1>Edit Contact</h1>
+            <?php renderFormHeadingSummary('Update contact information and roles at each organization.'); ?>
+        </div>
+    </div>
 
     <?php if ($error_messages): ?>
         <?php echo formErrorSummary($error_messages, $error_field_ids); ?>
@@ -479,7 +484,6 @@ try {
     <?php endif; ?>
 
     <?php include __DIR__ . '/templates/organization_search_fallback.php'; ?>
-    <p class="required-fields-note"><span aria-hidden="true">*</span> Required fields</p>
     <form id="contact-edit-form" class="contact-layout-form" method="post" enctype="multipart/form-data" action="edit_contact.php?id=<?php echo $contact_id; ?><?php echo ($_GET['from'] ?? '') === 'view' ? '&amp;from=view' : ''; ?>" data-chron-form>
         <?php echo csrfInput(); ?>
         <input type="hidden" name="return_to" value="<?php echo htmlspecialchars($record_edit_return, ENT_QUOTES, 'UTF-8'); ?>">
@@ -541,7 +545,7 @@ try {
                     <div class="form-group contact-birthday-field">
                         <div class="contact-control-pair">
                             <label for="contact_birthday">Birthday</label>
-                            <input type="text" name="contact_birthday" id="contact_birthday" value="<?php echo htmlspecialchars($contact_birthday_input, ENT_QUOTES, 'UTF-8'); ?>" placeholder="MM/DD" inputmode="numeric" autocomplete="bday" maxlength="5" pattern="[0-9]{2}/[0-9]{2}" aria-describedby="contact-birthday-help">
+                            <input type="text" name="contact_birthday" id="contact_birthday" value="<?php echo htmlspecialchars($contact_birthday_input, ENT_QUOTES, 'UTF-8'); ?>" data-date-picker="birthday" placeholder="MM/DD" autocomplete="off" maxlength="5" pattern="[0-9]{2}/[0-9]{2}" aria-describedby="contact-birthday-help">
                         </div>
                         <p class="field-help" id="contact-birthday-help">Optional; repeats annually.</p>
                     </div>
@@ -551,7 +555,7 @@ try {
                 <div class="contact-form-organization-selector">
                     <div class="form-group">
                         <label for="primary-organization-search">Find an Organization</label>
-                        <input type="search" id="primary-organization-search" placeholder="Find an organization" aria-label="Find an organization for Primary Organization" data-relationship-search-input>
+                        <input type="search" id="primary-organization-search" placeholder="Find an Organization" aria-label="Find an Organization for Primary Organization" data-relationship-search-input>
                     </div>
                     <div class="form-group contact-form-primary-organization">
                         <label for="organization_id">Primary Organization</label>
@@ -608,7 +612,7 @@ try {
 
     <div class="action-buttons">
         <a href="<?php echo htmlspecialchars($cancel_url, ENT_QUOTES, 'UTF-8'); ?>" class="action-button cancel-button">Cancel</a>
-        <button type="submit" name="save_contact" value="1" class="action-button save-button" form="contact-edit-form">Save Changes</button>
+        <button type="submit" name="save_contact" value="1" class="action-button save-button" form="contact-edit-form" data-pending-reminder="contact">Save Changes</button>
     </div>
 </div>
 

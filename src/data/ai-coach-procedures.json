@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "verified_against": "October 10, 2026: affected reimbursement and profile workflows reviewed against source; general note wording updated; unrelated procedures retain their hashes. October 13, 2026: Account Security sidebar navigation rechecked after the Tasks badge count change; its procedure and manual topic are unchanged. October 16, 2026: Account Security navigation rechecked after adding Audience below Speakers; password instructions are unchanged.",
+  "verified_against": "October 10, 2026: affected reimbursement and profile workflows reviewed against source; general note wording updated; unrelated procedures retain their hashes. October 13, 2026: Account Security sidebar navigation rechecked after the Tasks badge count change; its procedure and manual topic are unchanged. October 16, 2026: Account Security navigation rechecked after adding Audience below Speakers; password instructions are unchanged. November 6, 2026: reimbursement photo reduction, email-size review, progress forms, and request filters reviewed; original uploads remain unchanged. November 7, 2026: pending-change reminders, task record search dialog, and initial layouts reviewed; existing workflow actions remain the same. November 10, 2026: presentation banner duplication and unique QR codes reviewed; existing file removal, attendance, and saved-presentation deletion controls remain accurate. November 11, 2026: reviewed optional presentations, confirmation, and the collapsed presentation editor. November 11, 2026: reviewed Title Case interface labels, status pills, and accessible control labels.",
   "procedures": [
     {
       "id": "edit-event-dates",
@@ -16,15 +16,16 @@
       ],
       "steps": [
         "Open Engagements, open the existing event, and select Edit Engagement.",
-        "Change Start and End in the engagement form. Keep each presentation within the event date range.",
+        "Change Start and End under Schedule in Event Details. Keep each presentation within the event date range.",
         "Select Save Changes in the bottom bar, then check the save confirmation."
       ],
       "on_pages": {
-        "edit_engagement.php": "You are already in Edit Engagement. Change Start and End in the event fields."
+        "edit_engagement.php": "You are already in Edit Engagement. Change Start and End under Schedule in Event Details."
       },
       "source_files": {
-        "view_engagement.php": "f34686710c3d4735c279b23a634f76cbfb44052cc0579da506febac9c334ba8a",
-        "edit_engagement.php": "96275852a2b01cec97f2cc0ae520d708bcc2257ffaf2f2b477ada49fe0456456"
+        "view_engagement.php": "f0c9ba0f9a89e1b976cf915cf6372846d20e2c42ef31922f5042457553667aef",
+        "edit_engagement.php": "592de54aabc9d467691316ae4fac1b713f935a04e63b408102561e2e800deddb",
+        "app/Service/EngagementWrite.php": "2936e68d516f8813ffc748fe4e2d1cc59628595615887989640facdca4d0b8c3"
       },
       "subjects": [
         "event",
@@ -120,7 +121,7 @@
           "event-dates-start": {
             "message": "Open Engagements and choose the existing event whose dates need changing.",
             "href": "engagements.php",
-            "label": "open engagements"
+            "label": "Open Engagements"
           },
           "event-dates-record": {
             "message": "Open the intended event from Engagements; do not create another event to change the dates."
@@ -128,28 +129,28 @@
           "event-dates-open": {
             "message": "Select Edit Engagement to open this event’s form.",
             "target": "edit-event",
-            "label": "show edit engagement"
+            "label": "Show Edit Engagement"
           },
           "event-dates-review": {
-            "message": "Update Start and End in the event form. Keep End on or after Start, and keep every presentation within that range. Review those dates, then select i have reviewed the details.",
+            "message": "Update Start and End under Schedule in Event Details. Keep End on or after Start, and keep every presentation within that range. Review those dates, then select i have reviewed the details.",
             "target": "event-start-date",
-            "label": "show start",
+            "label": "Show Start",
             "acknowledge": true
           },
           "event-dates-order": {
             "message": "End is earlier than Start. Correct the date range before saving.",
             "target": "event-end-date",
-            "label": "show end"
+            "label": "Show End"
           },
           "event-dates-save": {
             "message": "Select Save Changes in the persistent bottom bar, then check the saved event dates and confirmation.",
             "target": "save-engagement",
-            "label": "show save changes"
+            "label": "Show Save Changes"
           },
           "event-dates-errors": {
             "message": "Read the validation message and correct the date or presentation fields before saving again.",
             "target": "form-errors",
-            "label": "show validation message"
+            "label": "Show Validation Message"
           },
           "event-dates-check": {
             "message": "Check the event’s displayed dates and the application confirmation. Navigation alone does not confirm a successful save."
@@ -157,12 +158,12 @@
           "event-dates-start-required": {
             "message": "Start is required. Choose the event’s start date before reviewing the form.",
             "target": "event-start-date",
-            "label": "show start"
+            "label": "Show Start"
           },
           "event-dates-end-required": {
             "message": "End is required. Choose the event’s end date before reviewing the form.",
             "target": "event-end-date",
-            "label": "show end"
+            "label": "Show End"
           }
         }
       },
@@ -200,9 +201,9 @@
         "edit_task.php": "You are already in Edit Task. Find Assigned To in the form."
       },
       "source_files": {
-        "tasks.php": "e83000980aa058a3db086c0fa563840263e7703317785cb83d32be7ec3460532",
-        "edit_task.php": "5a20c6ab29acd2c6f9e0321a363b74e9d302c1a3b7cba063e255f19a9a16f4b5",
-        "templates/follow_up_task_form.php": "9e90f7ff49f7be6c4c8cf8690c13c46db1f94230bfe8c2281117bd2c46adb6b3"
+        "tasks.php": "3ea38a77c2eba4f50f7ef8a18133684b44cedcb3eb94c5eeba8ce503414491e8",
+        "edit_task.php": "abc52ba46ee9e8cf349b6035e4635bc5f96ecac8591a204d90af49073a895ed4",
+        "templates/follow_up_task_form.php": "12c1896e41a46c9d7042046c87daaf8ed93a47209dbaf538bb5fd7cb0dd4ae2e"
       },
       "subjects": [
         "task",
@@ -268,7 +269,7 @@
           "task-assign-start": {
             "message": "Open Tasks and find the existing task. Use its Edit Task action to change the owner. The green check-mark completes work; it does not assign it.",
             "href": "tasks.php",
-            "label": "open tasks"
+            "label": "Open Tasks"
           },
           "task-assign-record": {
             "message": "Find the intended task and select Edit Task. Do not use the green completion check-mark to assign it."
@@ -276,18 +277,18 @@
           "task-assign-owner": {
             "message": "In Assigned To, choose the intended user, or Unassigned if nobody should own it. Review your selection, then select i have reviewed the details here.",
             "target": "task-assignee",
-            "label": "show assigned to",
+            "label": "Show Assigned To",
             "acknowledge": true
           },
           "task-assign-save": {
             "message": "Review the task and select Save Changes. Check the saved owner afterward; selecting a user alone has not saved the change.",
             "target": "save-task",
-            "label": "show save changes"
+            "label": "Show Save Changes"
           },
           "task-assign-errors": {
             "message": "Read the validation message before saving again.",
             "target": "form-errors",
-            "label": "show validation message"
+            "label": "Show Validation Message"
           },
           "task-assign-check": {
             "message": "Check the application confirmation and the task’s owner. A page change alone does not prove the reassignment succeeded."
@@ -320,10 +321,10 @@
         "add_task.php": "You are already in the task form. Start with Title and verify Related Record."
       },
       "source_files": {
-        "tasks.php": "e83000980aa058a3db086c0fa563840263e7703317785cb83d32be7ec3460532",
-        "view_engagement.php": "f34686710c3d4735c279b23a634f76cbfb44052cc0579da506febac9c334ba8a",
-        "add_task.php": "11ffec5b93d5ab34a77e22a242803f6e02951475548a4b70d2e6141a1f06709a",
-        "templates/follow_up_task_form.php": "9e90f7ff49f7be6c4c8cf8690c13c46db1f94230bfe8c2281117bd2c46adb6b3"
+        "tasks.php": "3ea38a77c2eba4f50f7ef8a18133684b44cedcb3eb94c5eeba8ce503414491e8",
+        "view_engagement.php": "f0c9ba0f9a89e1b976cf915cf6372846d20e2c42ef31922f5042457553667aef",
+        "add_task.php": "3fd6b9b12aca4de14a52e24392fb3634f16b9ee4cf0052a903baba386744d7cf",
+        "templates/follow_up_task_form.php": "12c1896e41a46c9d7042046c87daaf8ed93a47209dbaf538bb5fd7cb0dd4ae2e"
       },
       "subjects": [
         "task",
@@ -415,38 +416,38 @@
           "task-create-start": {
             "message": "Open Tasks (Tasks) and select + New Task. To attach work to an event, open that event and use its Tasks tab.",
             "href": "tasks.php",
-            "label": "open tasks"
+            "label": "Open Tasks"
           },
           "task-create-list": {
             "message": "Select + New Task to open the task form. You choose whether this is general work or belongs to a record.",
             "target": "new-task",
-            "label": "show new task"
+            "label": "Show New Task"
           },
           "task-create-event": {
             "message": "Select the Tasks tab first. Add Task is inside that panel.",
             "target": "tasks-tab",
-            "label": "show tasks"
+            "label": "Show Tasks"
           },
           "task-create-title": {
             "message": "Enter Title to describe the task. Notes can hold the details; the coach does not read either field.",
             "target": "task-title",
-            "label": "show title"
+            "label": "Show Title"
           },
           "task-create-review": {
             "message": "Review Related Record. To change it, use Change Record, type at least three characters in Find a Related Record, then select the matching result. Review Assigned To, Due Date, Priority, Status, and Notes. Select i have reviewed the details when ready.",
             "target": "task-related",
-            "label": "show related record",
+            "label": "Show Related Record",
             "acknowledge": true
           },
           "task-create-save": {
             "message": "Select Add task when ready. Check the application confirmation and that the new task belongs to the intended record. The coach has not saved it.",
             "target": "save-task",
-            "label": "show add task"
+            "label": "Show Add Task"
           },
           "task-create-errors": {
             "message": "Read the validation message and correct the form before trying Add task again.",
             "target": "form-errors",
-            "label": "show validation message"
+            "label": "Show Validation Message"
           },
           "task-create-check": {
             "message": "Check the application confirmation and find the new task on the intended record or in Tasks. Navigation alone does not confirm it was saved."
@@ -454,7 +455,7 @@
           "task-create-event-add": {
             "message": "Select Add Task inside Tasks. The event is carried into the task form as its Related Record.",
             "target": "event-add-task",
-            "label": "show add task"
+            "label": "Show Add Task"
           }
         }
       },
@@ -494,7 +495,7 @@
       ],
       "on_pages": {},
       "source_files": {
-        "tasks.php": "e83000980aa058a3db086c0fa563840263e7703317785cb83d32be7ec3460532"
+        "tasks.php": "3ea38a77c2eba4f50f7ef8a18133684b44cedcb3eb94c5eeba8ce503414491e8"
       },
       "subjects": [
         "task"
@@ -520,7 +521,7 @@
       ],
       "on_pages": {},
       "source_files": {
-        "tasks.php": "e83000980aa058a3db086c0fa563840263e7703317785cb83d32be7ec3460532"
+        "tasks.php": "3ea38a77c2eba4f50f7ef8a18133684b44cedcb3eb94c5eeba8ce503414491e8"
       },
       "subjects": [
         "task"
@@ -546,7 +547,7 @@
       ],
       "on_pages": {},
       "source_files": {
-        "tasks.php": "e83000980aa058a3db086c0fa563840263e7703317785cb83d32be7ec3460532"
+        "tasks.php": "3ea38a77c2eba4f50f7ef8a18133684b44cedcb3eb94c5eeba8ce503414491e8"
       },
       "subjects": [
         "task"
@@ -568,13 +569,14 @@
         "reviewer"
       ],
       "steps": [
-        "Open Calendar and find Create Subscription. Enter Device or Service and choose the content to include.",
+        "Sign in directly to the Account. Select Calendar Subscriptions in My Profile, or open Calendar from Schedule in the sidebar and find Create Subscription. Enter Device or Service and choose the content to include.",
         "Select Create Private Link. The Save This New Link section appears after creation.",
         "Copy its one-time private URL into your calendar app as a subscribed calendar. Keep it private; it grants access to the selected content."
       ],
       "on_pages": {},
       "source_files": {
-        "view_calendar.php": "f17ed82a2c9a78180b4778f01144f834e45de8b8956e2669e65245819f466583"
+        "view_calendar.php": "82b40679751339d1ebd5e1848eb6bc351c33938a9e4e584a5dde3ed8f2f6e63b",
+        "profile.php": "8ffa6d7bbf8f67a446984f09d838a5af67baefe0309621353df97055552a1e87"
       },
       "subjects": [
         "calendar",
@@ -645,35 +647,35 @@
         "default_step": "calendar-start",
         "steps": {
           "calendar-start": {
-            "message": "Open Calendar and find Create Subscription. This creates a personal private link for your calendar application.",
+            "message": "Sign in directly to the Account, then open Calendar and find Create Subscription to create a private calendar link.",
             "href": "view_calendar.php",
-            "label": "open calendar"
+            "label": "Open Calendar"
           },
           "calendar-name": {
-            "message": "Under Create Subscription, enter Device or Service, such as Personal phone.",
+            "message": "Under Create Subscription, enter Device or Service, such as Personal phone. If the form is unavailable after switching Accounts, sign in directly to that Account.",
             "target": "calendar-device",
-            "label": "show device or service"
+            "label": "Show Device or Service"
           },
           "calendar-content": {
             "message": "Choose one or more content options under Include in This Subscription. Review what you want to share with your calendar app, then select i have reviewed the details.",
             "target": "calendar-content",
-            "label": "show content options",
+            "label": "Show Content Options",
             "acknowledge": true
           },
           "calendar-create-link": {
             "message": "Select Create Private Link when ready. Save This New Link appears only after creation. The coach will not create the link for you.",
             "target": "calendar-create",
-            "label": "show create private link"
+            "label": "Show Create Private Link"
           },
           "calendar-copy-link": {
             "message": "Save This New Link is available. Use Copy Calendar URL, then add it as a subscribed calendar in your calendar app. Keep the URL private and do not paste it into the coach.",
             "target": "calendar-copy",
-            "label": "show copy calendar url"
+            "label": "Show Copy Calendar Url"
           },
           "calendar-errors": {
             "message": "Read the validation message and check the device label and content selection.",
             "target": "form-errors",
-            "label": "show validation message"
+            "label": "Show Validation Message"
           }
         }
       }
@@ -696,8 +698,8 @@
       ],
       "on_pages": {},
       "source_files": {
-        "view_inquiry.php": "de5406d939e3339f11518955e4b9323da2f96b47933c158d121b3ac5e01de6c8",
-        "convert_inquiry.php": "5b6c84d188654ca430deb4b09e1ef2885f7169a956d788a731e7b3af3fd8c038"
+        "view_inquiry.php": "e1a46d10923bb5a2ead8b2b8d6d0cf3f9c8a1ea4646270813432ab6be02faff5",
+        "convert_inquiry.php": "cad20c634d2717362987da0e065748185fa953558facb806a33f997ad9884c4d"
       },
       "subjects": [
         "inquiry"
@@ -721,7 +723,7 @@
       ],
       "on_pages": {},
       "source_files": {
-        "organizations.php": "f2d1c151dbe5c42bce1b8d64044146f7066c96b9a07aca0aa756e86db836cfdf"
+        "organizations.php": "54fe08b775591409ca8e18180ce6fbb745fb39cdbfd37904c035c352667778a9"
       },
       "subjects": [
         "organization"
@@ -746,7 +748,7 @@
       ],
       "on_pages": {},
       "source_files": {
-        "contacts.php": "c2b6f09b4d239e6fd6367743de409af26d0efee6ddeccd2450bac610f6471c31"
+        "contacts.php": "1eb19c5390b8b63b15b667bf427401c2d831ea2cd3d06aea1066c5c67076631b"
       },
       "subjects": [
         "contact"
@@ -771,7 +773,7 @@
       ],
       "on_pages": {},
       "source_files": {
-        "engagements.php": "f42bbcb9cd777c953382e6adb001a0286f65c1e95e5d1874d66003c00b9918f2"
+        "engagements.php": "60c7758f2d2717951f384c738d0d3dfd3b5ac549f8765958055681736b694c69"
       },
       "subjects": [
         "event",
@@ -799,9 +801,10 @@
         "edit_engagement.php": "You are already in Edit Engagement. Find the intended presentation’s file fields."
       },
       "source_files": {
-        "view_engagement.php": "f34686710c3d4735c279b23a634f76cbfb44052cc0579da506febac9c334ba8a",
-        "templates/presentation_form.php": "7531c905711603f6654d651a320488aa4fc4246d8009d4ca0efd501e04196372",
-        "edit_engagement.php": "96275852a2b01cec97f2cc0ae520d708bcc2257ffaf2f2b477ada49fe0456456"
+        "view_engagement.php": "f0c9ba0f9a89e1b976cf915cf6372846d20e2c42ef31922f5042457553667aef",
+        "templates/presentation_form.php": "00cf4f3a8a4270da20bd5efa0f149b672e3b2d17620a1876fc38f0cc859f63d8",
+        "edit_engagement.php": "592de54aabc9d467691316ae4fac1b713f935a04e63b408102561e2e800deddb",
+        "app/Service/EngagementWrite.php": "2936e68d516f8813ffc748fe4e2d1cc59628595615887989640facdca4d0b8c3"
       },
       "subjects": [
         "powerpoint",
@@ -832,9 +835,10 @@
         "edit_engagement.php": "You are already in Edit Engagement. Find the intended presentation’s file fields."
       },
       "source_files": {
-        "view_engagement.php": "f34686710c3d4735c279b23a634f76cbfb44052cc0579da506febac9c334ba8a",
-        "templates/presentation_form.php": "7531c905711603f6654d651a320488aa4fc4246d8009d4ca0efd501e04196372",
-        "edit_engagement.php": "96275852a2b01cec97f2cc0ae520d708bcc2257ffaf2f2b477ada49fe0456456"
+        "view_engagement.php": "f0c9ba0f9a89e1b976cf915cf6372846d20e2c42ef31922f5042457553667aef",
+        "templates/presentation_form.php": "00cf4f3a8a4270da20bd5efa0f149b672e3b2d17620a1876fc38f0cc859f63d8",
+        "edit_engagement.php": "592de54aabc9d467691316ae4fac1b713f935a04e63b408102561e2e800deddb",
+        "app/Service/EngagementWrite.php": "2936e68d516f8813ffc748fe4e2d1cc59628595615887989640facdca4d0b8c3"
       },
       "subjects": [
         "speaker notes",
@@ -862,8 +866,8 @@
       ],
       "on_pages": {},
       "source_files": {
-        "organizations.php": "f2d1c151dbe5c42bce1b8d64044146f7066c96b9a07aca0aa756e86db836cfdf",
-        "add_organization.php": "07211dc145fc2d96fb1af1b774a64873f719b19ca364eb118c85a7eefc4ecfb2"
+        "organizations.php": "54fe08b775591409ca8e18180ce6fbb745fb39cdbfd37904c035c352667778a9",
+        "add_organization.php": "002eda45342a4575667edef45eb9f2688a9c4cbe5298f022cfb4cc60ca28fa43"
       },
       "subjects": [
         "organization"
@@ -888,8 +892,8 @@
       ],
       "on_pages": {},
       "source_files": {
-        "contacts.php": "c2b6f09b4d239e6fd6367743de409af26d0efee6ddeccd2450bac610f6471c31",
-        "add_contact.php": "335f5b08bffb8ab8adfb5ce6e36b981e218931572823d6e00a8b7efaa483d88d"
+        "contacts.php": "1eb19c5390b8b63b15b667bf427401c2d831ea2cd3d06aea1066c5c67076631b",
+        "add_contact.php": "ca7966edbbfd36f4d902201deed0d2ab128d4a1c33143ce4c317db0f5d4277da"
       },
       "subjects": [
         "contact"
@@ -915,7 +919,7 @@
       ],
       "on_pages": {},
       "source_files": {
-        "view_engagement.php": "f34686710c3d4735c279b23a634f76cbfb44052cc0579da506febac9c334ba8a"
+        "view_engagement.php": "f0c9ba0f9a89e1b976cf915cf6372846d20e2c42ef31922f5042457553667aef"
       },
       "subjects": [
         "event",
@@ -935,13 +939,14 @@
         "reviewer"
       ],
       "steps": [
-        "Account Security is unavailable in Test Account, where demo credentials are managed by the operator. In other accounts, open Account Security in the sidebar and find Change Password.",
+        "Account Security is unavailable in Test Account, where demo credentials are managed by the operator. In other accounts, open My Profile from your name in the sidebar, select Account Security in the profile header, and find Change Password.",
         "Enter Current Password, New Password, and Confirm New Password. Use 12 or more characters, no more than 72 UTF-8 bytes. Do not put passwords in the coach.",
         "Select Change Password. Check the confirmation; other sessions will be signed out. If MOED requests recent two-factor verification, sign in again first."
       ],
       "source_files": {
         "two_factor_settings.php": "7f1ba88a7867ba359ab0b7a9ff9ea7740ba9368bc1f1839b5c5a27b1b83e2ed0",
-        "templates/header.php": "4824611b8659617dfae2f17987b4767a6f20d8f45dbbd3a52be9462db2e2252a",
+        "templates/header.php": "80d225c5c3500ec145026cd58b00769bc23e86c2fe0a8d62b614a7c9408a0576",
+        "profile.php": "8ffa6d7bbf8f67a446984f09d838a5af67baefe0309621353df97055552a1e87",
         "templates/deployment-notice.php": "985aee2d55a646d05733893b93cc3e6e4d4782955568730128191e8ac9b0e6cc"
       },
       "subjects": [
@@ -968,8 +973,8 @@
         "edit_task.php": "You are already in Edit Task. Find Related Record."
       },
       "source_files": {
-        "templates/follow_up_task_form.php": "9e90f7ff49f7be6c4c8cf8690c13c46db1f94230bfe8c2281117bd2c46adb6b3",
-        "edit_task.php": "5a20c6ab29acd2c6f9e0321a363b74e9d302c1a3b7cba063e255f19a9a16f4b5"
+        "templates/follow_up_task_form.php": "12c1896e41a46c9d7042046c87daaf8ed93a47209dbaf538bb5fd7cb0dd4ae2e",
+        "edit_task.php": "abc52ba46ee9e8cf349b6035e4635bc5f96ecac8591a204d90af49073a895ed4"
       },
       "subjects": [
         "task",
@@ -1004,8 +1009,8 @@
         "edit_task.php": "You are already in Edit Task. Find Notes."
       },
       "source_files": {
-        "templates/follow_up_task_form.php": "9e90f7ff49f7be6c4c8cf8690c13c46db1f94230bfe8c2281117bd2c46adb6b3",
-        "edit_task.php": "5a20c6ab29acd2c6f9e0321a363b74e9d302c1a3b7cba063e255f19a9a16f4b5"
+        "templates/follow_up_task_form.php": "12c1896e41a46c9d7042046c87daaf8ed93a47209dbaf538bb5fd7cb0dd4ae2e",
+        "edit_task.php": "abc52ba46ee9e8cf349b6035e4635bc5f96ecac8591a204d90af49073a895ed4"
       },
       "subjects": [
         "task",
@@ -1040,7 +1045,7 @@
       ],
       "on_pages": {},
       "source_files": {
-        "reimbursement_expense.php": "4d1b664fd84b302910668e885491b7e7752397188afa2ab3be29bd839e60bad1"
+        "reimbursement_expense.php": "b361b4a128fbcec0fca817ce24d389c10e90c7c327bbd447a740ff73aa01fb40"
       },
       "subjects": [
         "reimbursement",
@@ -1069,8 +1074,8 @@
       ],
       "on_pages": {},
       "source_files": {
-        "reimbursement_expense.php": "4d1b664fd84b302910668e885491b7e7752397188afa2ab3be29bd839e60bad1",
-        "assets/js/reimbursements.js": "82dd7ad5513e74358e7c14eb0f95c1499d987faa6e302bb8ef078b130f5520b5"
+        "reimbursement_expense.php": "b361b4a128fbcec0fca817ce24d389c10e90c7c327bbd447a740ff73aa01fb40",
+        "assets/js/reimbursements.js": "2e90f06629eb5f8c2be57f3b4da7452b4123b6e22e2804884ad6596eee1c1da6"
       },
       "subjects": [
         "reimbursement",
@@ -1101,8 +1106,8 @@
       ],
       "on_pages": {},
       "source_files": {
-        "reimbursements.php": "4d3da72515c47064ab6f231411d6c762fef8ff6fcba2de1e61cb26d4c099511a",
-        "reimbursement_request.php": "dd699fb9f836e75e3311194e278d9e079cd90ea631211d0a597e5d667254b94b"
+        "reimbursements.php": "d8d8808020eabb547afeed348dbc8d8c326b546ee8d643644d3c35f731b0d036",
+        "reimbursement_request.php": "09ca8926c75d021ab9493b6c06a0ae8c4422e37adbfe65105d1f537fc7d2bf2b"
       },
       "subjects": [
         "reimbursement",
@@ -1127,18 +1132,21 @@
       ],
       "steps": [
         "Open Requests and use the Submit icon beside your active draft, or open the draft, enter an optional brief note or comment, and select Review and Submit. That button saves the note before opening review.",
-        "Review Email Details, Email Preview, Submission Readiness, and Package Contents. Check the bookkeeper, note, Cc/Bcc recipients, amounts, and matching receipt filenames. The email attaches only the ZIP, containing the report PDF, expense CSV, and every original receipt. The ZIP is capped at 18 MB; the submission review meter reaches 100% at 18 MB. The complete encoded email, including headers and body, must also fit within 25 MB. Submission is disabled if either limit is exceeded or size cannot be calculated. The CSV has one row per expense with matching receipt filenames, dates such as 6/30/2026, and Amount (USD) values such as $2488.57.",
+        "Review Email Details, Email Preview, Submission Readiness, and Package Contents. Check the bookkeeper, note, Cc/Bcc recipients, expense descriptions below each Merchant / Payee, amounts, and matching receipt filenames. The email attaches only the ZIP, containing the report PDF, expense CSV, and every receipt, using originals unless you choose Reduce Photo Sizes. The ZIP is capped at 18 MB; the submission review meter reaches 100% at 18 MB. The complete encoded email, including headers and body, must also fit within 25 MB. Submission is disabled if either limit is exceeded or size cannot be calculated. The CSV has one row per expense with matching receipt filenames, dates such as 6/30/2026, and Amount (USD) values such as $2488.57.",
+        "When Large Receipt Photos Detected appears, select Reduce Photo Sizes. The app prepares smaller JPEG copies for supported photos, preserves the original uploads, and rechecks both size limits. PDFs remain unchanged. Download Package for Review and confirm every receipt is readable. Use Original Photos restores the original preview. If the package still exceeds a limit, return to the draft and remove expenses to submit smaller requests.",
         "Select the review checkbox, then Submit Reimbursement Request. This queues delivery and locks the expenses and receipts; it does not mark them paid."
       ],
       "on_pages": {},
       "source_files": {
-        "reimbursement_submit.php": "a17514c995aba74e9b8be28e15c3b14764ed7f95afd2218bb7d745b4ba642340",
-        "reimbursement_submission_helpers.php": "8fcfd9bbc9b805dfc6ae0813638f2418db91b999268f96d23e86e1f51c9a6377",
+        "reimbursement_submit.php": "9695d252ad6adde5cfde35ecc3119e1a1fdf897af79a1154241ae5bb420deae3",
+        "reimbursement_submission_helpers.php": "0d2b3a8cf086acf5780877e3b9a260935054f9939761f703deefb8fa01d4f4b9",
         "reimbursement_email_helpers.php": "04515a01f172e3f10d6c302a5d2ee71d50ca75b9d58335922a1b0aae3439520e",
         "email_helpers.php": "5c317c86b63b97607e619500dfc9437984f28d6cd9ed7f30e495840ff879ce3f",
-        "reimbursement_request.php": "dd699fb9f836e75e3311194e278d9e079cd90ea631211d0a597e5d667254b94b",
-        "reimbursement_requests.php": "43ec415554b2033b0399a1c6dd04c48ded00faea9e003f2fad683ddbc4aae09f",
-        "restore_security_helpers.php": "3237f9df32d0f624922bbb6332993b240bb3fa68b4f1855c815665070067dcc6"
+        "reimbursement_request.php": "09ca8926c75d021ab9493b6c06a0ae8c4422e37adbfe65105d1f537fc7d2bf2b",
+        "reimbursement_requests.php": "094d04a474925fe529d3d14b802213acf22b39f25c1faf939b2cf9632fa21803",
+        "restore_security_helpers.php": "3237f9df32d0f624922bbb6332993b240bb3fa68b4f1855c815665070067dcc6",
+        "reimbursement_photo_helpers.php": "ac4c993d867110a05f8183b01fb6391209a9d34a652a24899cb4f5f063cec499",
+        "reimbursement_workflow_helpers.php": "3bca6cd9e12bc124c11c37f6fb85c31983d05ed77da8ca19c5f9f470e35d432d"
       },
       "subjects": [
         "reimbursement",
@@ -1168,7 +1176,7 @@
       ],
       "on_pages": {},
       "source_files": {
-        "reimbursement_cost_centers.php": "ff9f986ddce42208cbf24178417e4e79fdbd796313a92de51aa6d7ea84741227"
+        "reimbursement_cost_centers.php": "12b63e7e1659bec0ab34f9a650e234f1c69ad0518880c11cd42a05a8fa213466"
       },
       "subjects": [
         "chart of accounts",
@@ -1197,7 +1205,7 @@
       ],
       "on_pages": {},
       "source_files": {
-        "reimbursement_setup.php": "591fe015476b87fee8194e335ed73a31d8c0bcaa898e0672ce9442846403756b"
+        "reimbursement_setup.php": "ed6bbe2dde27216f3ffe00b897b1e277e09f01b6cf63f47c8067a1d882b98454"
       },
       "subjects": [
         "reimbursement",
@@ -1229,7 +1237,7 @@
       ],
       "on_pages": {},
       "source_files": {
-        "profile.php": "e49a2a1f7ffae48c83e81b6f95e8093ece776f69e371af2189565f9eb50b4c31"
+        "profile.php": "8ffa6d7bbf8f67a446984f09d838a5af67baefe0309621353df97055552a1e87"
       },
       "subjects": [
         "reviewer",
@@ -1255,8 +1263,8 @@
       ],
       "on_pages": {},
       "source_files": {
-        "templates/reimbursement_delivery_history.php": "727a1f30e5e820ef6ea33307007a7c819bae28af98806efcbb3677cba740e3fd",
-        "reimbursement_workflow_helpers.php": "3cde9c6414f7cc3188fb1e5256373e9c6f475f6b1b45274422d711e538224278"
+        "templates/reimbursement_delivery_history.php": "5c29f128a5eff8db9d927ca9d72de35b4dd182c4546838c8a7c82e250524350e",
+        "reimbursement_workflow_helpers.php": "3bca6cd9e12bc124c11c37f6fb85c31983d05ed77da8ca19c5f9f470e35d432d"
       },
       "subjects": [
         "reimbursement",
@@ -1284,8 +1292,8 @@
       ],
       "on_pages": {},
       "source_files": {
-        "templates/reimbursement_delivery_history.php": "727a1f30e5e820ef6ea33307007a7c819bae28af98806efcbb3677cba740e3fd",
-        "reimbursement_workflow_helpers.php": "3cde9c6414f7cc3188fb1e5256373e9c6f475f6b1b45274422d711e538224278"
+        "templates/reimbursement_delivery_history.php": "5c29f128a5eff8db9d927ca9d72de35b4dd182c4546838c8a7c82e250524350e",
+        "reimbursement_workflow_helpers.php": "3bca6cd9e12bc124c11c37f6fb85c31983d05ed77da8ca19c5f9f470e35d432d"
       },
       "subjects": [
         "reimbursement",
@@ -1326,24 +1334,25 @@
       ],
       "forms": [],
       "source_files": {
-        "view_engagement.php": "f34686710c3d4735c279b23a634f76cbfb44052cc0579da506febac9c334ba8a",
-        "edit_engagement.php": "96275852a2b01cec97f2cc0ae520d708bcc2257ffaf2f2b477ada49fe0456456",
-        "templates/presentation_form.php": "7531c905711603f6654d651a320488aa4fc4246d8009d4ca0efd501e04196372",
-        "presentation_helpers.php": "aee24db6fb6171ff1c576ab141878d388a6d1e4ba59a10630eea06190994901c",
-        "functions.php": "0ff3029e949349809d729c205ed882d814da795b9cda6d98e73733998f0b07d9",
+        "view_engagement.php": "f0c9ba0f9a89e1b976cf915cf6372846d20e2c42ef31922f5042457553667aef",
+        "edit_engagement.php": "592de54aabc9d467691316ae4fac1b713f935a04e63b408102561e2e800deddb",
+        "templates/presentation_form.php": "00cf4f3a8a4270da20bd5efa0f149b672e3b2d17620a1876fc38f0cc859f63d8",
+        "presentation_helpers.php": "1bb33a515379eee4c105f5a7721e9919c5393b3d5706c36749b7853a08c88592",
+        "functions.php": "4dda1268d2fda14ce520dee5ab6615426c099e8ba46cf3f8bb722de421bfef02",
         "shared/addresses.php": "2658b9a5e9a25f6a726ba3448d71a9ed383f7d73c3de920c4723e3987b299a74",
         "shared/audit.php": "34d611625881a3ad143480b14f96654485f423f93cda1c4b3aef610bc4fe7ac3",
         "shared/authentication-limits.php": "d2893060688e2f31d6928ac4f2aefa9f0fae427b4770d7732a9f82796c072222",
         "shared/authentication.php": "3a5ad55f9df98d2dfd193eed8690122a8f678511b649f7bb441a6f66b906d6b4",
         "shared/authorization.php": "15f71dc6b5a403196e9d4b092ea8fffc24c1c331a39e7b8091d62ef9fc85e62c",
         "shared/csrf.php": "5b4092f1bf66d1f12a7ff80a35bc6fd36bc037bc6387e5a78377003b656d9ca6",
-        "shared/http-security.php": "b0d94380179c50b1924870ba8bfdd068397d02a43c94c1c2797a8172f69c0425",
+        "shared/http-security.php": "30f910e9e7114ec9751842e16a99752f1329b89db5bee1e2463381bcf3c0d702",
         "shared/phones.php": "38b57339ae328bccba4dd8cf98da72730419e1eb94ea3201fe8ef39647a38727",
         "shared/records.php": "feeca9aaac38cfd803a987ea7f1f8e58c4546fd4e0a649b11f24f8a12d31df8d",
-        "shared/rendering.php": "80aed24ceca0645d5c6f2d728a91e08396611b2f49fb3055f968386bd77992f2",
+        "shared/rendering.php": "69536fd1457b5f05e40a185af6d7da90bf544891a6bd6947be88d65778b1e970",
         "shared/sessions.php": "b4a0ba7db450b19afa16eab2a89693752da0ac37afc77a022fbf71a5e332aaa9",
         "shared/validation.php": "e963190190c2037a0f4f0b9b13c518adf8eeef9f67960b75f0ef3a86a559b1aa",
-        "restore_security_helpers.php": "3237f9df32d0f624922bbb6332993b240bb3fa68b4f1855c815665070067dcc6"
+        "restore_security_helpers.php": "3237f9df32d0f624922bbb6332993b240bb3fa68b4f1855c815665070067dcc6",
+        "app/Service/EngagementWrite.php": "2936e68d516f8813ffc748fe4e2d1cc59628595615887989640facdca4d0b8c3"
       }
     },
     {
@@ -1367,13 +1376,13 @@
       ],
       "on_pages": {},
       "source_files": {
-        "view_engagement.php": "f34686710c3d4735c279b23a634f76cbfb44052cc0579da506febac9c334ba8a",
-        "edit_engagement.php": "96275852a2b01cec97f2cc0ae520d708bcc2257ffaf2f2b477ada49fe0456456",
-        "templates/presentation_form.php": "7531c905711603f6654d651a320488aa4fc4246d8009d4ca0efd501e04196372",
-        "presentation_helpers.php": "aee24db6fb6171ff1c576ab141878d388a6d1e4ba59a10630eea06190994901c",
-        "functions.php": "0ff3029e949349809d729c205ed882d814da795b9cda6d98e73733998f0b07d9",
-        "templates/footer.php": "585b8620ecfb524aa0631b1864c639e9cd03c1df4e92854cff45c0128c47184a",
-        "assets/js/footer.js": "2dfc94255b9e3998eb22869bb874a25efeadd2da057423ffa10ec829602c6103",
+        "view_engagement.php": "f0c9ba0f9a89e1b976cf915cf6372846d20e2c42ef31922f5042457553667aef",
+        "edit_engagement.php": "592de54aabc9d467691316ae4fac1b713f935a04e63b408102561e2e800deddb",
+        "templates/presentation_form.php": "00cf4f3a8a4270da20bd5efa0f149b672e3b2d17620a1876fc38f0cc859f63d8",
+        "presentation_helpers.php": "1bb33a515379eee4c105f5a7721e9919c5393b3d5706c36749b7853a08c88592",
+        "functions.php": "4dda1268d2fda14ce520dee5ab6615426c099e8ba46cf3f8bb722de421bfef02",
+        "templates/footer.php": "1d217a244076e5ab635b2c4e87e417dc7a0cf202068c063b7302b7117a8df706",
+        "assets/js/footer.js": "54ecc19b9767f221be009cfc8daeb6a88c2f93712942c7b882357f34369dc5ad",
         "admin_elevation.php": "0472c00887e3a2d55a241e3711e1d4b436f7c9be4d0c8fbf192677c8af54251c",
         "ai_coach_guidance_helpers.php": "a01283579213f7ce89f8827004b307547dddcf796e77680fa5875fcc2cb17fbe",
         "shared/addresses.php": "2658b9a5e9a25f6a726ba3448d71a9ed383f7d73c3de920c4723e3987b299a74",
@@ -1382,13 +1391,14 @@
         "shared/authentication.php": "3a5ad55f9df98d2dfd193eed8690122a8f678511b649f7bb441a6f66b906d6b4",
         "shared/authorization.php": "15f71dc6b5a403196e9d4b092ea8fffc24c1c331a39e7b8091d62ef9fc85e62c",
         "shared/csrf.php": "5b4092f1bf66d1f12a7ff80a35bc6fd36bc037bc6387e5a78377003b656d9ca6",
-        "shared/http-security.php": "b0d94380179c50b1924870ba8bfdd068397d02a43c94c1c2797a8172f69c0425",
+        "shared/http-security.php": "30f910e9e7114ec9751842e16a99752f1329b89db5bee1e2463381bcf3c0d702",
         "shared/phones.php": "38b57339ae328bccba4dd8cf98da72730419e1eb94ea3201fe8ef39647a38727",
         "shared/records.php": "feeca9aaac38cfd803a987ea7f1f8e58c4546fd4e0a649b11f24f8a12d31df8d",
-        "shared/rendering.php": "80aed24ceca0645d5c6f2d728a91e08396611b2f49fb3055f968386bd77992f2",
+        "shared/rendering.php": "69536fd1457b5f05e40a185af6d7da90bf544891a6bd6947be88d65778b1e970",
         "shared/sessions.php": "b4a0ba7db450b19afa16eab2a89693752da0ac37afc77a022fbf71a5e332aaa9",
         "shared/validation.php": "e963190190c2037a0f4f0b9b13c518adf8eeef9f67960b75f0ef3a86a559b1aa",
-        "restore_security_helpers.php": "3237f9df32d0f624922bbb6332993b240bb3fa68b4f1855c815665070067dcc6"
+        "restore_security_helpers.php": "3237f9df32d0f624922bbb6332993b240bb3fa68b4f1855c815665070067dcc6",
+        "app/Service/EngagementWrite.php": "2936e68d516f8813ffc748fe4e2d1cc59628595615887989640facdca4d0b8c3"
       },
       "subjects": [
         "presentation",
@@ -1546,7 +1556,7 @@
             "message": "Read the application error or validation message. Do not assume the presentation was removed. Check the current record and administrator access before trying again."
           },
           "presentation-delete-check": {
-            "message": "Check the application confirmation and that the intended presentation is absent. A page change alone does not prove deletion succeeded. If the last active presentation was removed from a confirmed active event, its confirmation returns to Under Review. Permanent deletion cannot be undone; an archived presentation can be restored."
+            "message": "Check the application confirmation and that the intended presentation is absent. A page change alone does not prove deletion succeeded. If the event requires a presentation and its last active presentation was removed, a confirmed active event returns to Under Review. Permanent deletion cannot be undone; an archived presentation can be restored."
           }
         }
       },

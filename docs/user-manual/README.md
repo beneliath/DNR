@@ -37,16 +37,51 @@ The local authoring output is `output/pdf/moed-comprehensive-user-manual.pdf`.
 `build-report.json` records page locations and `verification.json` records the
 checks performed against the finished PDF.
 
-All 114 figures were recaptured on October 13, 2026. Browser views use native
-3x-resolution PNGs; the generated receipt-report page is rendered at 300 DPI.
-The PDF limits image enlargement to retain at least 300 effective DPI and
-verification compares every embedded image with its included source pixels.
+The November 18 refresh recaptures all 120 figures at 435 DPI. Chromium captures
+at 4.53125 device pixels per CSS pixel, and the receipt-report page is rendered
+directly from the fictional report PDF at 435 DPI. The build preserves at least
+435 effective DPI. Verification checks PNG density, capture checksums, and the
+exact pixels embedded in the PDF.
+
+The list figures for Engagements, Organizations, Contacts, Speakers, and the
+active, completed, and archived Tasks views use a 1600-pixel desktop viewport
+so the controls and table actions fit.
+
+The new illustrations cover engagement cancellation, optional and duplicate
+presentations, actual chunk-upload progress, and receipt-photo reduction. The
+preview uses fictional records, a separate Docker network and volumes, log mail
+transport, and no mail dispatch worker. No production data was changed.
 
 ## Current edition
 
-The October 27, 2026 edition applies to application version **2.8.4** and
-covers user-visible changes since the 2.4.0 PDF. The sidebar manual stays
-high-level; the PDF adds illustrated steps for the same current workflows.
+The November 26, 2026 edition uses application version **2.11.42**. It
+documents the single-pane email template editor, browser drafts for templates,
+the Task and Scheduling panes, and the position of required-field notes on
+forms with a Draft block. Updated screenshots use fictional preview records.
+
+The November 24, 2026 edition applied to application version **2.11.35**.
+Eight figures were recaptured, and four new figures show the New Engagement
+toolbar, the venue replacement confirmation, restored draft highlights, and
+the selected engagement task. The Work Queue guidance explains the difference
+between opening a task from its title and editing it with the pencil action.
+The toolbar groups the schedule, lifecycle, confirmation, and form actions.
+Other figures retain their recorded capture dates.
+The My Profile figure shows Account Security, Mattermost, and Calendar Subscriptions in the page header.
+The engagement lifecycle uses Scheduled, Postponed, Canceled, and Completed.
+Active and Archived describe record visibility; Engagements opens on Active visibility and Scheduled lifecycle.
+Refreshed screenshots show Scheduled lifecycle wording and the current list controls.
+The Engagements chapter documents the red lightning-bolt Cancel Engagement action,
+Editor/Admin access, the required reason and exact `CANCEL` confirmation, and
+archiving all associated tasks while preserving completed-task history.
+The operator appendix documents the offline city database used for member profiles and Daily Audience Summary emails.
+The Work Queue chapter explains which Standard Event Tasks complete when a
+presentation is saved or restored and when a financial report is finalized.
+The README appendix includes the closeout prerequisites.
+
+The reimbursement email review now offers Reduce Photo Sizes for large receipt
+photos. It prepares smaller email copies while preserving the original uploads,
+then rechecks the 18 MB ZIP and 25 MB encoded email limits. Users download the
+package to confirm receipt readability before submitting. New review illustrations show the size warning and the prepared smaller copies.
 
 The operator appendix now documents Major.Minor.Patch versioning. The Inbox uses
 a conversation list and content pane, with explicit selection before reading,
@@ -60,7 +95,7 @@ undated tasks, completed/canceled/archived work, and shared financial closeout
 reminders are excluded. The badge is hidden at zero and capped at 99+. The
 Dashboard's My Active Tasks card continues to show all active assignments.
 
-This release adds an Admin Unlock dialog that preserves the current page, orange outlines for locked sensitive actions, review-count badges, and aligned action columns. Platform-only views and preview controls require SuperAdmin access. Reimbursement reports and emails use the Account Name from Account Settings. Retained screenshots of the earlier unlock page and reimbursement setup are labeled with the current workflow.
+This release adds an Admin Unlock dialog that preserves the current page, orange outlines for locked sensitive actions, review-count badges, and aligned action columns. Platform-only views and preview controls require SuperAdmin access. Reimbursement reports and emails use the Account Name from Account Settings. Refreshed screenshots show the Admin Unlock dialog and current reimbursement setup.
 
 The financial closeout now requires Giving Received, Lodging Received, Travel Received, and Book Table Received before finalization. Drafts retain unknown amounts, confirmed zero remains explicit, and book-table amounts are included in totals and correction history. Existing finalized reports retain an unrecorded book-table amount until corrected.
 
@@ -75,13 +110,12 @@ undo limits, email reply follow-up, Inbox filing, pending map filters, network
 windows, administrator unlock extension, and reimbursement selection, notes,
 progress, CSV/receipt packages, and mail size checks.
 
-38 refreshed or new illustrations show the current application or an actual
-generated report using fictional records in an isolated preview. Existing figures
-are retained only for unchanged controls. No external email was sent. See
+75 refreshed or new illustrations show the current application using fictional
+records in an isolated preview. The other 45 figures are retained for unchanged
+controls or generated reports. No external email was sent. See
 `refresh-coverage.json` for the feature-to-figure inventory and limitations.
-The merge review documents the 90-day undo boundary; the preview merge fixture
-rolled back on a database privilege error, so a completed merge/undo is not
-represented as verified by this documentation refresh.
+The merge review documents the 90-day undo boundary. A completed merge/undo is not
+represented as verified by this screenshot refresh.
 
 Run `scripts/manual/export-online.py` before building to export the current sidebar
 chapters without a database or user session. `release-supplements.json` supplies
@@ -99,9 +133,8 @@ sequence. The sidebar manual keeps these instructions concise. Invitation and
 administrator-unlock button spacing and network-column alignment do not change
 those workflows, so their existing instructions are retained.
 
-The calendar and presentation-file walkthroughs explain the new controls. Existing
-illustrations remain reference views; captions identify the older one-month/file
-layout where relevant. No real localhost records or sample-calendar fixtures were
+The calendar and presentation-file walkthroughs explain the current controls.
+Their browser figures were retaken in November. No real localhost records were
 included in the guide. The PDF retrieval index and static application-control map
 are regenerated; the unchanged calendar-subscription procedure/form source hashes
 are reverified. This is retrieval maintenance, not model training. Existing approved
@@ -124,8 +157,9 @@ implying that a local development automation is installed on every MOED deployme
 
 Presentation instructions now begin at the event's Presentations tab and Edit
 Presentations. PowerPoint .ppt/.pptx files allow 500 MB per file; PDF notes remain
-100 MB. The engagement editor uploads both formats in small chunks with visible progress and retries, followed by a saving stage. Existing screenshot crops retain
-the unchanged file controls and exclude the obsolete size-limit line. The event
+100 MB. The engagement editor uploads both formats in small chunks with visible
+progress and retries, followed by a saving stage. The November captures show the
+current file controls and an actual upload in progress. The event
 creation procedure starts at Engagements, then + New Engagement, with organization
 selection inside that form. Account Security also names the current Change Password
 panel and its confirmation fields.
@@ -177,7 +211,8 @@ appendix version reference, and metadata. Reconcile stale draft wording and incl
 the verified PDF and updated sources/reports in the release commit. Follow the
 [s1 guide version requirement](../release-workflow.md#comprehensive-guide-version-for-s1).
 
-Use Python with the dependencies in `scripts/manual/requirements.txt`:
+Use Python with the dependencies in `scripts/manual/requirements.txt` and
+Poppler for rendering and pixel verification:
 
 ```sh
 python3 scripts/manual/build.py
@@ -225,17 +260,17 @@ account, and refuses to overwrite an existing manual organization.
 birthday, user, and manually confirmed map pin. Pass the seed's ID JSON as its
 first argument. These scripts are CLI-only and never send mail.
 
-For a manual refresh, use CUA to sign in, navigate, and save screenshots with the
-viewports and crops described in `screenshots.json`. Prefer lossless PNG captures
-at three device pixels per CSS pixel; do not resize or convert them to JPEG.
+For an individual manual capture, sign in and use the viewport and crop
+described in `screenshots.json`. Capture lossless PNGs at
+435 DPI using 4.53125 device pixels per CSS pixel.
 Crop and omitted-region coordinates refer to source image pixels, so update them
 when replacing a capture at a different resolution. Check the actual image format
 instead of relying on its extension. Export each
 `[data-manual-section]` element’s id, h2 text, inner HTML, and keywords to
 `online-chapters.json`. Do not capture entered passwords or authentication codes.
 
-The existing CLI capture utility waits for fonts and captures lossless PNGs at
-3x device resolution without enlarging the CSS viewport. It can be run with
+The CLI capture utility waits for fonts and captures lossless PNGs at a native
+435 DPI using the recorded CSS viewports. It can be run with
 `node scripts/manual/capture.cjs`, supplying:
 
 - `PLAYWRIGHT_MODULE`: installed Playwright module path, if not on Node's path.
@@ -247,21 +282,36 @@ The existing CLI capture utility waits for fonts and captures lossless PNGs at
 - `DNR_MANUAL_FIXTURE_JSON`: local seed result JSON.
 - `DNR_MANUAL_EXTRA_JSON`: local augmentation result JSON.
 - Optional `DNR_MANUAL_ONLY`: comma-separated screenshot IDs to refresh.
+- Optional `DNR_MANUAL_VIEWPORT_WIDTH`: override the recorded desktop widths with
+  a width from 1280 to 2560 CSS pixels. Mobile figures retain their phone viewports.
+- `DNR_MANUAL_MAP_PROVIDER`: set this to the active deployment's provider
+  (`amazon` for the current MOED release). Use the same map style in the preview.
+  Capture requires a successful tile response and a rendered pin.
 - Optional `DNR_MANUAL_WORK_DIR`: ignored directory for page snapshots and capture results.
 - Optional `DNR_MANUAL_OUTPUT_DIR`: staging directory for PNGs and an updated manifest;
   omit to update the checked-in guide sources.
 - Optional `DNR_MANUAL_SLIDEDECK_FILE`: sample PowerPoint for the unsaved replacement view.
+- `DNR_MANUAL_LARGE_SLIDEDECK_FILE`: disposable PowerPoint large enough to
+  demonstrate chunked upload progress.
 
 The fixture ID JSON retains `org`, `contact`, `speaker`, `event`, `task`, `inquiry`,
 and `mail`. The augmentation JSON supplies `past_event`, `target_user`, `link`,
 `presentation`, and IDs for the newer figures: `expenses` (an array), `request`,
 `submitted`, `duplicate_org`, `archived_inquiry`, `template`, and `standard`.
-Prepare their fictional states in the disposable preview before capturing.
+Prepare their fictional states in the disposable preview before capturing. Set
+`photo_request` to a draft reimbursement with large fictional receipt photos for
+the two photo-reduction figures. Seed at least two eligible inactive users for
+the batch deletion review figures.
 The utility reads the existing manifest to preserve titles and instructions,
 captures separate anonymous sign-in views, and blocks business-changing POSTs.
 Authentication and selection-review POSTs are allowed. It replaces old crop
 bounds with the new capture's native pixel dimensions and records its viewport
 and CSS clip separately. Review every replacement before rebuilding the PDF.
+
+Set `"elevated": true` only for figures that show unlock-only controls,
+a protected review or confirmation, or the unlock timer itself. The utility
+checks the preview's administrator session before each figure and locks it for
+all other signed-in views, including the initial Admin Unlock dialog.
 
 Keep credentials, session cookies, enrollment keys, and raw captured page HTML
 out of Git. Captures submit only account authentication when needed; they
@@ -277,8 +327,12 @@ records each illustrated view and its steps. `scripts/manual/build.py` renders
 the shared chapter text, replaces two decorative-footer descriptions for the
 PDF edition, and adds calendar, recovery-email, map-pin, presentation, and form
 details. Reconcile these supplements with the
-live source when updating the manual. The CLI capture utility preserves
-supplementary CUA figures that are absent from its capture list; refresh those
-figures explicitly when their workflows change. Supplementary figures include presentation-files, presentation-ppt-qr, presentation-file-pending, and the September 21 deletion reviews; attach an illustrative .pptx to the first fictional presentation before capturing its QR selector. Set a fictional task due on the day after capture to illustrate Due tomorrow. The September 21 figures use a 1265 by 712 browser viewport, with crop bounds in source-image pixels. The Mattermost chapter describes the configured
+live source when updating the manual. Attach an illustrative PowerPoint to the
+first fictional presentation before capturing its QR selector. Set a fictional
+task due on the day after capture to illustrate Due tomorrow. For the selected
+engagement task figure, keep the example task visible among the first active
+cards. For the lifecycle figure, add an active engagement named Replacement
+workshop for the fictional host organization. Include separate completed and
+completed/archived tasks for the two queue figures. The Mattermost chapter describes the configured
 plugin from the application guide; the preview screenshot explicitly shows the
 unconfigured state rather than a simulated connected service.

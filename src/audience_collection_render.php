@@ -24,7 +24,7 @@ function audienceCollectionPhoneControl(string $name,string $label,mixed $value,
     }else [$country,$number]=phoneNumberInputParts(is_scalar($value)?(string)$value:'');
     $mark=$required?' <span aria-label="'.$h($messages['required']).'">*</span>':'';
     $html='<label for="'.$id.'">'.$h($label).$mark.'</label><div class="collection-phone phone-input-group" data-phone-input-group>';
-    $html.=phoneCountryPicker($name.'[country_code]',$country,$label.' country code',$native);
+    $html.=phoneCountryPicker($name.'[country_code]',$country,$label.' Country Code',$native);
     $html.='<input type="tel" id="'.$id.'" name="'.$h($name.'[number]').'" value="'.$h($number).'" maxlength="80" autocomplete="tel-national" inputmode="tel" data-phone-number'.($required?' required':'').($help!==''?' aria-describedby="'.$id.'-help"':'').'></div>';
     if($help!=='')$html.='<small class="collection-field-help" id="'.$id.'-help">'.$h($help).'</small>';
     return $html;
@@ -73,8 +73,8 @@ function audienceCollectionControl(string $name,string $label,string $type,mixed
         return $html.'</select>'.$hint;
     }
     if (in_array($type,['textarea','address'],true)) return $html.'<textarea id="'.$id.'" name="'.$h($name).'" rows="4" maxlength="5000"'.$need.$description.'>'.$h($v).'</textarea>'.$hint;
-    $inputType=match($type){'email'=>'email','date'=>'date','number'=>'number','url'=>'url','phone'=>'tel',default=>'text'};
-    return $html.'<input id="'.$id.'" name="'.$h($name).'" type="'.$inputType.'" value="'.$h($v).'" maxlength="2000"'.($type==='number'?' step="any"':'').($type==='birthday'?' placeholder="MM-DD" pattern="[0-9]{2}-[0-9]{2}"':'').$need.$description.'>'.$hint;
+    $inputType=match($type){'email'=>'email','number'=>'number','url'=>'url','phone'=>'tel',default=>'text'};
+    return $html.'<input id="'.$id.'" name="'.$h($name).'" type="'.$inputType.'" value="'.$h($v).'" maxlength="2000"'.($type==='number'?' step="any"':'').audienceDatePickerAttributes($type).$need.$description.'>'.$hint;
 }
 
 /** Shared branded document; preview controls use trusted application code without executing frame scripts. */
@@ -90,12 +90,18 @@ function audienceCollectionHtml(array $r,array $fields,array $groups,string $act
     $hasAddress=audienceCollectionHasAddress($r,$fields);
     $hasPhone=audienceCollectionHasPhone($r,$fields);
     $nativeAddress=$embedded&&($embedOptions['disable_javascript']||$embedOptions['remove_css']);
+    $hasDates = !($embedded && $embedOptions['disable_javascript']) && array_filter($fields, static fn($field) =>
+        !empty($field['is_public']) && in_array($field['field_type'], ['date', 'birthday'], true)
+        && in_array('custom:'.$field['id'], $d['fields'], true));
+    $pageLoading=!$preview&&!$nativeAddress&&!in_array($r['kind'],['confirm','unsubscribe'],true);
     $control=static fn($name,$label,$type,$value,$required=false,$options=[],$help='')=>audienceCollectionControl($name,$label,$type,$value,$required,$options,$messages,$help,$nativeAddress);
     // All pages use their canonical content; historical variation receipts remain readable.
     ob_start();
     ?>
-    <!doctype html><html<?= $nativeAddress?' data-address-inputs="native" data-phone-inputs="native"':'' ?> lang="<?= $h($d['language']) ?>" dir="<?= preg_match('/^(he|ar|fa|ur)(-|$)/',$d['language'])?'rtl':'ltr' ?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?= $h($d['title']) ?></title><meta name="description" content="<?= $h($d['description']) ?>"><meta property="og:title" content="<?= $h($d['title']) ?>"><meta property="og:description" content="<?= $h($d['description']) ?>"><?php if($d['favicon']): ?><link rel="icon" href="<?= $h($d['favicon']) ?>"><?php endif; ?>
+    <!doctype html><html<?= $embedded&&$embedOptions['disable_javascript']?' data-disable-date-picker':'' ?><?= $nativeAddress?' data-address-inputs="native" data-phone-inputs="native"':'' ?> lang="<?= $h($d['language']) ?>" dir="<?= preg_match('/^(he|ar|fa|ur)(-|$)/',$d['language'])?'rtl':'ltr' ?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?= $h($d['title']) ?></title><meta name="description" content="<?= $h($d['description']) ?>"><meta property="og:title" content="<?= $h($d['title']) ?>"><meta property="og:description" content="<?= $h($d['description']) ?>"><?php if($d['favicon']): ?><link rel="icon" href="<?= $h($d['favicon']) ?>"><?php endif; ?>
+    <?php if($pageLoading): ?><script nonce="<?= $h($nonce) ?>" async src="<?= $h(assetUrl('assets/js/page-loading.min.js')) ?>"></script><?php endif; ?>
     <style nonce="<?= $h($nonce) ?>">
+    <?php if($pageLoading)readfile(__DIR__.'/assets/css/page-loading.min.css'); ?>
     <?php if($d['web_font']!==''): ?>@font-face{font-family:MOEDCollectionBrandFont;src:url(<?= audienceDesignWebFont($d['web_font']) ?>);font-display:swap}<?php endif; ?>
     :root{--collection-accent:<?= $d['color'] ?>;--collection-background:<?= $d['background'] ?>;--collection-text:<?= $d['text_color'] ?>;--collection-font:<?= $d['web_font']!==''?'MOEDCollectionBrandFont,':'' ?><?= $d['font'] ?>;--collection-width:<?= $d['width']?(int)$d['width'].'px':'100%' ?><?php if($r['kind']==='landing'||!empty($d['logo_resized'])): ?>;--collection-logo-width:<?= (int)$d['logo_width'] ?>px;--collection-logo-height:none<?php endif; ?>}
     <?php if(!$embedded||!$embedOptions['remove_css']): ?>
@@ -103,6 +109,7 @@ function audienceCollectionHtml(array $r,array $fields,array $groups,string $act
     <?php // Keep branded public pages self-contained; share only native-control normalization. ?>
     <?= file_get_contents(__DIR__.'/assets/css/pages/native-selects.min.css') ?>
     <?php endif; ?>
+    <?php if($hasDates)readfile(__DIR__.'/assets/css/date-picker.min.css'); ?>
     <?php if($preview): ?>
     .collection-editable-block{position:relative;min-height:24px;cursor:pointer}
     .collection-editable-block:hover,.collection-editable-block:focus-within,.collection-editable-block.is-selected{outline:3px double #007c89;outline-offset:4px}
@@ -114,6 +121,7 @@ function audienceCollectionHtml(array $r,array $fields,array $groups,string $act
     .collection-image-block>.collection-block-remove{top:-8px;left:-8px;right:auto}
     .collection-image-block>img{display:block;margin:0}
     button.collection-image-resize{position:absolute;z-index:3;bottom:-8px;right:-8px;display:flex;align-items:center;justify-content:center;width:26px;height:26px;min-height:26px;margin:0;padding:0;border:2px solid #fff;border-radius:4px;background:#007c89;color:#fff;font:20px/1 Arial;cursor:nwse-resize;touch-action:none;opacity:0}
+    .collection-image-section[data-image-align="right"]>.collection-image-resize{left:-8px;right:auto;cursor:nesw-resize}
     .collection-image-block:hover>.collection-image-resize,.collection-image-block:focus-within>.collection-image-resize,.collection-image-block.is-selected>.collection-image-resize{opacity:1}
     button.collection-image-resize:focus-visible{outline:3px solid #007c89;outline-offset:2px}
     <?php endif; ?>
@@ -123,16 +131,20 @@ function audienceCollectionHtml(array $r,array $fields,array $groups,string $act
     <?php if($success!==''): ?><div class="success" role="status"><p><?= $h($success) ?></p></div>
     <?php else: ?>
     <?php if($d['intro']!==''): ?><p class="collection-intro"><?= $h($d['intro']) ?></p><?php endif; ?>
-    <?php foreach($d['sections']as$sectionIndex=>$s): ?><?php if($preview): ?><div data-collection-section="<?= $sectionIndex ?>"><?php endif; ?><?php if($s['type']==='heading'): ?><h2><?= $h($s['text']) ?></h2><?php elseif($s['type']==='text'): ?><p><?= $h($s['text']) ?></p><?php elseif($s['type']==='image'&&$s['url']): ?><img class="section-image"<?php if(isset($s['width'])): ?> width="<?= (int)$s['width'] ?>"<?php endif; ?> src="<?= $h($s['url']) ?>" alt="<?= $h($s['text']) ?>" referrerpolicy="no-referrer"><?php elseif($s['type']==='button'&&$s['url']): ?><a class="button" href="<?= $h($s['url']) ?>" rel="noopener noreferrer"><?= $h($s['text']) ?></a><?php elseif($s['type']==='divider'): ?><hr><?php endif; ?><?php if($preview): ?></div><?php endif; ?><?php endforeach; ?>
+    <?php foreach($d['sections']as$sectionIndex=>$s): ?>
+    <?php if($preview||$s['type']==='image'): ?><div<?php if($preview): ?> data-collection-section="<?= $sectionIndex ?>"<?php endif; ?><?php if($s['type']==='image'): ?> class="collection-image-section" data-image-align="<?= $h(in_array($s['align']??'', ['left','center','right'],true)?$s['align']:'left') ?>"<?php endif; ?>><?php endif; ?>
+    <?php if($s['type']==='heading'): ?><h2><?= $h($s['text']) ?></h2><?php elseif($s['type']==='text'): ?><p><?= $h($s['text']) ?></p><?php elseif($s['type']==='image'&&$s['url']): ?><img class="section-image"<?php if(isset($s['width'])): ?> width="<?= (int)$s['width'] ?>"<?php endif; ?> src="<?= $h($s['url']) ?>" alt="<?= $h($s['text']) ?>" referrerpolicy="no-referrer"><?php elseif($s['type']==='button'&&$s['url']): ?><a class="button" href="<?= $h($s['url']) ?>" rel="noopener noreferrer"><?= $h($s['text']) ?></a><?php elseif($s['type']==='divider'): ?><hr><?php endif; ?>
+    <?php if($preview||$s['type']==='image'): ?></div><?php endif; ?>
+    <?php endforeach; ?>
     <?php if($error!==''): ?><div class="error" role="alert" tabindex="-1"><strong><?= $h($messages['error_title']) ?></strong><p><?= $h($messages[$publicErrorKey]) ?></p></div><?php endif; ?>
     <form method="post" action="<?= $h($action) ?>">
-    <?php if($unavailable!==''): ?><div class="error" role="status"><p><?= $h($unavailable) ?></p></div><fieldset disabled><legend class="trap">Signup temporarily unavailable</legend><?php endif; ?>
-    <input type="hidden" name="proof" value="<?= $h($proof) ?>"><div class="trap" hidden aria-hidden="true"><label>Leave this field empty<input name="website" tabindex="-1" autocomplete="off"></label></div>
+    <?php if($unavailable!==''): ?><div class="error" role="status"><p><?= $h($unavailable) ?></p></div><fieldset disabled><legend class="trap">Signup Temporarily Unavailable</legend><?php endif; ?>
+    <input type="hidden" name="proof" value="<?= $h($proof) ?>"><div class="trap" hidden aria-hidden="true"><label>Leave This Field Empty<input name="website" tabindex="-1" autocomplete="off"></label></div>
     <?php if($r['kind']==='unsubscribe'): ?><input type="hidden" name="unsubscribe" value="1">
     <?php elseif($r['kind']==='confirm'): ?><input type="hidden" name="csrf_token" value="<?= $h(generateCsrfToken()) ?>">
     <?php elseif($r['kind']==='survey'): ?>
     <?php foreach($d['questions']as$q): ?>
-    <?php if($q['type']==='content'): ?><p><?= $h($q['label']) ?></p><?php elseif($q['type']==='contact'): ?><fieldset><legend><?= $h($q['label']) ?><?= $q['required']?' *':'' ?></legend><?php foreach(['first_name'=>'First name','last_name'=>'Last name','email'=>'Email address','phone'=>'Phone number']as$key=>$label)echo $control('answers['.$q['id'].']['.$key.']',$d['labels'][$key]??$label,$key==='email'?'email':($key==='phone'?'phone':'text'),$values['answers'][$q['id']][$key]??''); ?><small><?= $h($messages['contact_note']) ?></small></fieldset><?php else: $options=$q['type']==='range'?range(1,10):$q['options'];if(!empty($q['other']))$options[]='__message_monkey_other__';echo $control('answers['.$q['id'].']',$q['label'],match($q['type']){'range'=>'dropdown','text'=>'textarea',default=>$q['type']},$values['answers'][$q['id']]??'',$q['required'],$options);if(!empty($q['other']))echo $control('answers_other['.$q['id'].']',$messages['other_answer'],'text',$values['answers_other'][$q['id']]??'');endif; ?>
+    <?php if($q['type']==='content'): ?><p><?= $h($q['label']) ?></p><?php elseif($q['type']==='contact'): ?><fieldset><legend><?= $h($q['label']) ?><?= $q['required']?' *':'' ?></legend><?php foreach(['first_name'=>'First Name','last_name'=>'Last Name','email'=>'Email Address','phone'=>'Phone Number']as$key=>$label)echo $control('answers['.$q['id'].']['.$key.']',$d['labels'][$key]??$label,$key==='email'?'email':($key==='phone'?'phone':'text'),$values['answers'][$q['id']][$key]??''); ?><small><?= $h($messages['contact_note']) ?></small></fieldset><?php else: $options=$q['type']==='range'?range(1,10):$q['options'];if(!empty($q['other']))$options[]='__message_monkey_other__';echo $control('answers['.$q['id'].']',$q['label'],match($q['type']){'range'=>'dropdown','text'=>'textarea',default=>$q['type']},$values['answers'][$q['id']]??'',$q['required'],$options);if(!empty($q['other']))echo $control('answers_other['.$q['id'].']',$messages['other_answer'],'text',$values['answers_other'][$q['id']]??'');endif; ?>
     <?php endforeach; ?>
     <?php else: ?>
     <?php if($r['kind']==='preferences'&&$person): ?><input type="hidden" name="version" value="<?= (int)$person['version'] ?>"><?php endif; ?>
@@ -140,17 +152,17 @@ function audienceCollectionHtml(array $r,array $fields,array $groups,string $act
     <?php if($embedded): ?><p class="collection-required-note"><span>*</span> indicates required</p><?php endif; ?>
     <?php foreach($d['fields']as$key): ?><div class="collection-field<?= in_array($key,['first_name','last_name'],true)?' collection-name-field':'' ?>">
     <?php if(in_array($key,['email','first_name','last_name'],true)): ?>
-    <?php if($key==='email'&&$r['kind']==='preferences'&&$person): ?><p><strong><?= $h($d['labels']['email']??'Email address') ?></strong><br><?= $h($person['email']) ?></p><?php else: echo $control($key,$d['labels'][$key]??match($key){'email'=>'Email address','first_name'=>'First name',default=>'Last name'},$key==='email'?'email':'text',$values[$key]??$person[$key]??'',in_array($key,$d['required'],true),[],$d['help_text'][$key]??''); endif; ?>
+    <?php if($key==='email'&&$r['kind']==='preferences'&&$person): ?><p><strong><?= $h($d['labels']['email']??'Email Address') ?></strong><br><?= $h($person['email']) ?></p><?php else: echo $control($key,$d['labels'][$key]??match($key){'email'=>'Email Address','first_name'=>'First Name',default=>'Last Name'},$key==='email'?'email':'text',$values[$key]??$person[$key]??'',in_array($key,$d['required'],true),[],$d['help_text'][$key]??''); endif; ?>
     <?php else: foreach($fields as$f)if('custom:'.$f['id']===$key&&$f['is_public'])echo $control('custom['.$f['id'].']',$d['labels'][$key]??$f['label'],$f['field_type'],$values['custom'][$f['id']]??(isset($person['custom_json'])?(audienceJson($person['custom_json'])[$f['id']]??''):''),in_array($key,$d['required'],true),audienceJson($f['options_json']),$d['help_text'][$key]??''); endif; ?>
     </div><?php endforeach; ?></div>
     <?php foreach($groups as$g): if($g['display_type']==='hidden'||!in_array((int)$g['id'],$d['group_ids'],true))continue; $selected=$values['group_ids']??($person['group_ids']??[]); ?><fieldset><legend><?= $h($g['name']) ?></legend><?php if($g['display_type']==='dropdown'): ?><select name="group_pick[<?= (int)$g['id'] ?>]"><option value=""><?= $h($messages['choose']) ?></option><?php foreach($g['options']as$o): ?><option value="<?= (int)$o['id'] ?>"<?= in_array((int)$o['id'],(array)$selected,true)?' selected':'' ?>><?= $h($o['name']) ?></option><?php endforeach; ?></select><?php else: foreach($g['options']as$o): ?><label class="choice"><input type="<?= $g['display_type']==='radio'?'radio':'checkbox' ?>" name="<?= $g['display_type']==='radio'?'group_pick['.$g['id'].']':'group_ids[]' ?>" value="<?= (int)$o['id'] ?>"<?= in_array((int)$o['id'],(array)$selected,true)?' checked':'' ?>><?= $h($o['name']) ?></label><?php endforeach; endif; ?></fieldset><?php endforeach; ?>
-    <?php if($embedded&&$embedOptions['show_format']): ?><fieldset class="collection-format"><legend>Email format</legend><?php foreach(['html'=>'HTML','text'=>'Plain text']as$format=>$label): ?><label class="choice"><input type="radio" name="email_format" value="<?= $format ?>"<?= ($values['email_format']??'html')===$format?' checked':'' ?>><?= $label ?></label><?php endforeach; ?></fieldset><?php endif; ?>
+    <?php if($embedded&&$embedOptions['show_format']): ?><fieldset class="collection-format"><legend>Email Format</legend><?php foreach(['html'=>'HTML','text'=>'Plain text']as$format=>$label): ?><label class="choice"><input type="radio" name="email_format" value="<?= $format ?>"<?= ($values['email_format']??'html')===$format?' checked':'' ?>><?= $label ?></label><?php endforeach; ?></fieldset><?php endif; ?>
     <?php if($r['kind']!=='preferences'): ?><label class="choice"><input type="checkbox" name="permission" value="1" required<?= ($values['permission']??'')==='1'?' checked':'' ?>><?= $h($d['permission']) ?></label><?php foreach($d['permissions']as$permission): ?><label class="choice"><input type="checkbox" name="permissions[]" value="<?= $h($permission) ?>"<?= in_array($permission,(array)($values['permissions']??[]),true)?' checked':'' ?>><?= $h($permission) ?></label><?php endforeach; ?><?php if($d['quiz']): echo $control('quiz',$messages['quiz'],'radio',$values['quiz']??'',true,array_column($d['quiz'],'label')); endif; ?><?php else: ?><p class="collection-preferences-note"><?= $h($messages['preferences_note']) ?></p><?php endif; ?>
     <?php endif; ?>
     <button<?= $preview||$unavailable!==''?' disabled':'' ?>><?= $h($d['button']) ?></button>
     <?php if($unavailable!==''): ?></fieldset><?php endif; ?></form>
     <?php if($embedded): ?>
-    <?php if($embedOptions['show_archive']&&($r['archive_url']??'')!==''): ?><p class="collection-archive"><a href="<?= $h($r['archive_url']) ?>" target="_blank" rel="noopener">View previous emails</a></p><?php endif; ?>
+    <?php if($embedOptions['show_archive']&&($r['archive_url']??'')!==''): ?><p class="collection-archive"><a href="<?= $h($r['archive_url']) ?>" target="_blank" rel="noopener">View Previous Emails</a></p><?php endif; ?>
     <?php if($embedOptions['badge']): ?><div class="collection-referral collection-referral-<?= $h($embedOptions['badge_style']) ?>"><span aria-hidden="true">MM</span><strong>Made with<br>MessageMonkey</strong></div><?php endif; ?>
     <?php else: ?>
     <?php if($d['show_footer']): ?><small class="collection-footer-credit"><?= $h($messages['powered']) ?></small><?php endif; ?>
@@ -163,6 +175,7 @@ function audienceCollectionHtml(array $r,array $fields,array $groups,string $act
     <?php if(!$preview&&!$nativeAddress): ?><script nonce="<?= $h($nonce) ?>" src="<?= $h(assetUrl('assets/js/address-inputs-public.min.js')) ?>" defer></script><?php endif; ?>
     <?php endif; ?>
     <?php if(!$preview&&!$nativeAddress&&!in_array($r['kind'],['confirm','unsubscribe'],true)): ?><script nonce="<?= $h($nonce) ?>" src="<?= $h(assetUrl('assets/js/audience-collection-public.min.js')) ?>" defer></script><?php endif; ?>
+    <?php if($hasDates&&!$preview): ?><script nonce="<?= $h($nonce) ?>" src="<?= $h(assetUrl('assets/js/date-picker.min.js')) ?>" defer></script><?php endif; ?>
     <?php if($hasPhone&&!$preview&&!$nativeAddress): ?><script nonce="<?= $h($nonce) ?>" src="<?= $h(assetUrl('assets/js/phone-input.min.js')) ?>" defer></script><?php endif; ?>
     <?php if($embedded&&!$preview&&!$embedOptions['disable_javascript']&&isset($r['resize_script'])): ?>
     <script type="application/json" id="collection-resize-config"><?= json_encode(['key'=>$r['public_key'],'origins'=>$d['origins']],JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_THROW_ON_ERROR) ?></script>

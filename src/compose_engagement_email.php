@@ -229,11 +229,7 @@ $safeBrief = engagementEmailSafeEventBrief($engagement, $presentations);
         <?php echo csrfInput(); ?>
         <input type="hidden" name="id" value="<?php echo $engagementId; ?>">
 
-        <section class="form-draft-panel" data-form-draft-panel>
-            <p role="status">No saved draft</p>
-            <button type="button" class="button-secondary" disabled>Save Draft</button>
-            <p>Drafts are saved for 30 days in this browser. Files must be selected again. Saving a draft does not save the record or send email.</p>
-        </section>
+        <?php renderFormDraftPanel(); ?>
 
         <div class="email-compose-options">
             <section class="email-compose-card">
@@ -256,7 +252,7 @@ $safeBrief = engagementEmailSafeEventBrief($engagement, $presentations);
                 </div>
                 <label class="reply-follow-up-toggle"><input type="checkbox" name="track_reply" value="1" <?php echo isset($_POST['track_reply']) ? 'checked' : ''; ?>> Create a Task to Review the Reply</label>
                 <label for="follow-up-date">Follow-Up Date</label>
-                <input class="reply-follow-up-date" id="follow-up-date" name="follow_up_date" type="date" value="<?php echo htmlspecialchars((string) ($_POST['follow_up_date'] ?? date('Y-m-d', strtotime(applicationBusinessDate() . ' +3 days'))), ENT_QUOTES, 'UTF-8'); ?>">
+                <input class="reply-follow-up-date" id="follow-up-date" name="follow_up_date" type="text" data-date-picker="date" placeholder="YYYY-MM-DD" value="<?php echo htmlspecialchars((string) ($_POST['follow_up_date'] ?? date('Y-m-d', strtotime(applicationBusinessDate() . ' +3 days'))), ENT_QUOTES, 'UTF-8'); ?>">
                 <p class="field-help">The task is assigned to you. Receiving a reply does not complete it; review the correspondence before marking it complete.</p>
             </section>
         </div>
@@ -291,7 +287,7 @@ $safeBrief = engagementEmailSafeEventBrief($engagement, $presentations);
                                <?php echo isset($selectedContactIds[$contactId]) && $contactEmailAvailable ? 'checked' : ''; ?>
                                <?php echo !$contactEmailAvailable ? 'disabled' : ''; ?>>
                         <span class="recipient-copy">
-                            <strong><?php echo htmlspecialchars($contactName !== '' ? $contactName : 'Unnamed contact', ENT_QUOTES, 'UTF-8'); ?></strong>
+                            <strong><?php echo htmlspecialchars($contactName !== '' ? $contactName : 'Unnamed Contact', ENT_QUOTES, 'UTF-8'); ?></strong>
                             <small><?php echo htmlspecialchars($contactEmailAvailable ? $contactEmail : 'No Valid Email Address', ENT_QUOTES, 'UTF-8'); ?></small>
                             <span class="recipient-role-list">
                                 <?php foreach ($contactRoles as $role): ?><span><?php echo htmlspecialchars(engagementContactRoleLabel($role), ENT_QUOTES, 'UTF-8'); ?></span><?php endforeach; ?>
@@ -321,7 +317,7 @@ $safeBrief = engagementEmailSafeEventBrief($engagement, $presentations);
                                <?php echo isset($selectedSpeakerIds[$speakerId]) && $speakerEmailAvailable ? 'checked' : ''; ?>
                                <?php echo !$speakerEmailAvailable ? 'disabled' : ''; ?>>
                         <span class="recipient-copy">
-                            <strong><?php echo htmlspecialchars($speakerName !== '' ? $speakerName : 'Unnamed speaker', ENT_QUOTES, 'UTF-8'); ?></strong>
+                            <strong><?php echo htmlspecialchars($speakerName !== '' ? $speakerName : 'Unnamed Speaker', ENT_QUOTES, 'UTF-8'); ?></strong>
                             <small><?php echo htmlspecialchars($speakerEmailAvailable ? $speakerEmail : 'No Valid Email Address', ENT_QUOTES, 'UTF-8'); ?></small>
                             <span class="recipient-role-list"><span>Speaker</span></span>
                         </span>

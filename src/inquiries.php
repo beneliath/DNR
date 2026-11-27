@@ -241,11 +241,8 @@ if ($exportCsv) {
         abortApplication(503, 'The pipeline export could not be created.');
     }
     fputcsv($output, ['ID', 'Inquiry', 'Organization', 'Contact', 'Stage', 'Priority', 'Preferred Dates', 'Next action', 'Due', 'Owner', 'Open Tasks', 'Archived at (' . applicationTimezoneName() . ')'], ',', '"', '');
+    $safe = static fn(mixed $value): string => spreadsheetCsvText(trim((string) $value));
     foreach (\Dnr\Infrastructure\StatementRows::stream($stmt) as $inquiry) {
-        $safe = static function (mixed $value): string {
-            $text = trim((string) $value);
-            return preg_match('/^[=+\-@]/', $text) === 1 ? "'" . $text : $text;
-        };
         fputcsv($output, [
             (int) $inquiry['id'],
             $safe($inquiry['title']),
@@ -308,14 +305,18 @@ $exportQuery = http_build_query(array_filter([
 <?php include 'templates/header.php'; ?>
 <main class="container inquiry-pipeline-page">
     <header class="page-heading inquiry-pipeline-heading">
-        <div><h1><?php echo $pageTitle; ?></h1><p class="page-intro"><?php echo $view === 'archived' ? 'Review retained inquiries or restore them to the booking pipeline.' : 'Capture and qualify opportunities before they become engagements.'; ?></p><a href="inquiries.php<?php echo $view === 'archived' ? '' : '?view=archived'; ?>"><?php echo $view === 'archived' ? 'Back to Booking Pipeline' : 'Archived Inquiries'; ?></a></div>
+        <div><h1><?php echo $pageTitle; ?></h1><p class="page-intro"><?php echo $view === 'archived' ? 'Review retained inquiries or restore them to the booking pipeline.' : 'Capture and qualify opportunities before they become engagements.'; ?></p></div>
         <div class="page-heading-actions"><a href="inquiries.php?<?php echo htmlspecialchars($exportQuery, ENT_QUOTES, 'UTF-8'); ?>" class="button-secondary inquiry-export-action"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4M5 13v7h14v-7"/></svg>Export</a><?php if ($canManage): ?><a href="add_inquiry.php" class="button-add inquiry-primary-action"><span class="inquiry-button-icon" aria-hidden="true">+</span>New Inquiry</a><?php endif; ?></div>
     </header>
     <?php if ($notice !== ''): ?><p class="success" role="status"><?php echo htmlspecialchars($notice, ENT_QUOTES, 'UTF-8'); ?></p><?php endif; ?>
     <?php if ($error !== ''): ?><p class="error" role="alert"><?php echo htmlspecialchars($error, ENT_QUOTES, 'UTF-8'); ?></p><?php endif; ?>
 
-    <?php renderListFilterSummary(['Status' => ucfirst($view), 'Owner' => ucfirst($owner), 'Priority' => ucfirst($priority), 'Timing' => ucfirst(str_replace('_', ' ', $timing)), 'Search' => $search], 'inquiries.php'); ?>
-        <form method="get" action="inquiries.php" class="inquiry-filter-bar" role="search" data-inquiry-filter>
+    <?php renderListContextTabs([
+        'active' => ['Active', 'inquiries.php?' . http_build_query(['view' => $view === 'archived' ? 'active' : $view, 'owner' => $owner, 'priority' => $priority, 'timing' => $timing, 'q' => $search, 'per_page' => $pageSize])],
+        'archived' => ['Archived', 'inquiries.php?' . http_build_query(['view' => 'archived', 'owner' => $owner, 'priority' => $priority, 'timing' => $timing, 'q' => $search, 'per_page' => $pageSize])],
+    ], $view === 'archived' ? 'archived' : 'active', 'Inquiry Context'); ?>
+    <?php renderListFilterSummary(['Visibility' => $view === 'archived' ? 'Archived' : 'Active', 'Stage' => in_array($view, ['active', 'archived'], true) ? null : ucfirst($view), 'Owner' => ucfirst($owner), 'Priority' => ucfirst($priority), 'Timing' => \Dnr\Domain\ReferenceData::label($timing), 'Search' => $search], 'inquiries.php'); ?>
+        <form method="get" action="inquiries.php" class="inquiry-filter-bar unified-list-filter" role="search" data-inquiry-filter>
         <label class="inquiry-search-field"><span class="visually-hidden">Search Inquiries</span><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="search" name="q" value="<?php echo htmlspecialchars($search, ENT_QUOTES, 'UTF-8'); ?>" placeholder="Search Inquiries, Organizations, or Contacts"></label>
         <div class="inquiry-filter-controls">
             <label><span class="visually-hidden">Owner</span><select name="owner" aria-label="Owner"><option value="">All</option><option value="mine_or_unassigned"<?php echo $owner === 'mine_or_unassigned' ? ' selected' : ''; ?>>Mine &amp; Unassigned</option><option value="me"<?php echo $owner === 'me' ? ' selected' : ''; ?>>My Inquiries</option><option value="unassigned"<?php echo $owner === 'unassigned' ? ' selected' : ''; ?>>Unassigned</option></select></label>
@@ -343,7 +344,7 @@ $exportQuery = http_build_query(array_filter([
                             <?php if (!empty($inquiry['preferred_start_date'])): ?><p class="inquiry-card-date"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg><?php echo htmlspecialchars(bookingInquiryDateLabel($inquiry), ENT_QUOTES, 'UTF-8'); ?></p><?php endif; ?>
                             <div class="inquiry-card-owner"><span class="inquiry-owner-avatar" aria-hidden="true"><?php echo htmlspecialchars(bookingInquiryInitials($inquiry['owner_username'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></span><span><?php echo htmlspecialchars((string) ($inquiry['owner_username'] ?: 'Unassigned'), ENT_QUOTES, 'UTF-8'); ?></span><small><?php echo (int) $inquiry['days_in_stage']; ?>d</small></div>
                             <footer><span class="inquiry-card-next<?php echo $stage === 'booked' || $view === 'archived' ? '' : $dueClass; ?>"><?php if ($view === 'archived'): ?>Archived <?php echo htmlspecialchars(formatUserTimestamp($inquiry['archived_at'], 'M j, Y, g:i A'), ENT_QUOTES, 'UTF-8'); ?><?php elseif ($stage === 'booked'): ?>Booked<?php if (!empty($inquiry['converted_at'])): ?> <?php echo htmlspecialchars(formatUserTimestamp($inquiry['converted_at'], 'M j, Y, g:i A'), ENT_QUOTES, 'UTF-8'); ?><?php endif; ?><?php else: ?>Next: <?php echo htmlspecialchars((string) ($inquiry['next_action'] ?: 'set next action'), ENT_QUOTES, 'UTF-8'); ?><?php endif; ?></span><span class="inquiry-priority"><?php echo htmlspecialchars(bookingInquiryPriorities()[$inquiry['priority']], ENT_QUOTES, 'UTF-8'); ?></span></footer>
-                            <?php if ((int) $inquiry['open_task_count'] > 0): ?><a class="inquiry-card-task-count" href="tasks.php?view=all&amp;subject_type=inquiry&amp;subject_id=<?php echo (int) $inquiry['id']; ?>"><?php echo (int) $inquiry['open_task_count']; ?> open task<?php echo (int) $inquiry['open_task_count'] === 1 ? '' : 's'; ?></a><?php endif; ?>
+                            <?php if ((int) $inquiry['open_task_count'] > 0): ?><a class="inquiry-card-task-count" href="tasks.php?view=all&amp;subject_type=inquiry&amp;subject_id=<?php echo (int) $inquiry['id']; ?>"><?php echo (int) $inquiry['open_task_count']; ?> Open Task<?php echo (int) $inquiry['open_task_count'] === 1 ? '' : 's'; ?></a><?php endif; ?>
                             <?php if ($canManage && ($view === 'archived' || canArchiveBookingInquiry($inquiry))): ?>
                                 <form method="post" action="inquiries.php" class="inquiry-archive-action">
                                     <?php echo csrfInput(); ?>

@@ -14,14 +14,16 @@ generateCsrfToken();
 releaseApplicationSessionLock();
 $page_size = paginationPageSizePreference('speakers', $_GET['per_page'] ?? null, 20, [20, 50, 100]);
 $search = \Dnr\Http\RequestInput::string($_GET, 'q', '', 255);
-$name_sort = \Dnr\Http\RequestInput::enum($_GET, 'name_sort', ['asc', 'desc'], 'asc');
+$selected_sort = listSortSelection($_GET, ['name' => ['name_sort', 'asc']], 'name');
+$name_sort = $selected_sort['direction'];
 $direction = $name_sort === 'desc' ? 'DESC' : 'ASC';
 $from = 'FROM speakers WHERE LOCATE(?, name) > 0 OR LOCATE(?, email) > 0 OR LOCATE(?, phone) > 0';
 $pagination = queryPagination($conn, $from, 'sss', [$search, $search, $search], $page_size, $_GET['page'] ?? null);
 $total_speakers = $pagination['total'];
 $current_page = $pagination['page'];
 $offset = $pagination['offset'];
-$stmt = $conn->prepare("SELECT id, name, email, phone, photo_mime, version {$from} ORDER BY name {$direction}, id {$direction} LIMIT ? OFFSET ?");
+$sortName = speakerSortNameSql();
+$stmt = $conn->prepare("SELECT id, name, email, phone, photo_mime, version {$from} ORDER BY {$sortName} {$direction}, name {$direction}, id {$direction} LIMIT ? OFFSET ?");
 $stmt->bind_param('sssii', $search, $search, $search, $page_size, $offset);
 $stmt->execute();
 $speakers = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
@@ -41,40 +43,40 @@ $list_current_url = 'speakers.php?' . http_build_query(['page' => $current_page,
     </div>
     <?php if ($action_message !== ''): ?><p class="success"><?php echo htmlspecialchars($action_message, ENT_QUOTES, 'UTF-8'); ?></p><?php endif; ?>
     <?php if ($action_error !== ''): ?><p class="error"><?php echo htmlspecialchars($action_error, ENT_QUOTES, 'UTF-8'); ?></p><?php endif; ?>
-    <div class="list-controls">
-        <?php renderListFilterSummary(['Search' => $search], 'speakers.php'); ?>
-        <form method="get" action="speakers.php" class="list-search-form" role="search">
-            <input type="hidden" name="per_page" value="<?php echo $page_size; ?>">
-            <input type="hidden" name="name_sort" value="<?php echo $name_sort; ?>">
-            <label class="visually-hidden" for="speaker-search">Search Speakers</label>
-            <span class="search-icon" aria-hidden="true">⌕</span>
-            <input type="search" id="speaker-search" name="q" maxlength="255" value="<?php echo htmlspecialchars($search, ENT_QUOTES, 'UTF-8'); ?>" placeholder="Search Speakers">
-            <?php if ($search !== ''): ?><a class="clear-search" href="<?php echo htmlspecialchars(recordUrlWithQuery($list_current_url, ['q' => null, 'page' => 1]), ENT_QUOTES, 'UTF-8'); ?>">Clear</a><?php endif; ?>
-        </form>
-        <div class="control-group" aria-label="Speaker Sort Order">
-            <span class="control-label">Sort:</span>
-            <div class="sort-buttons">
-                <a class="sort-button sort-selection active" aria-current="true" href="<?php echo htmlspecialchars(recordUrlWithQuery($list_current_url, ['page' => 1, 'name_sort' => $name_sort === 'asc' ? 'desc' : 'asc']), ENT_QUOTES, 'UTF-8'); ?>">Name <?php echo $name_sort === 'asc' ? '↑' : '↓'; ?></a>
-            </div>
+    <div class="list-controls directory-list-controls">
+        <div class="directory-filter-row">
+            <form method="get" action="speakers.php" class="list-search-form unified-list-filter" role="search">
+                <input type="hidden" name="per_page" value="<?php echo $page_size; ?>">
+                <input type="hidden" name="name_sort" value="<?php echo $name_sort; ?>">
+                <label class="visually-hidden" for="speaker-search">Search Speakers</label>
+                <span class="search-icon" aria-hidden="true">⌕</span>
+                <input type="search" id="speaker-search" name="q" maxlength="255" value="<?php echo htmlspecialchars($search, ENT_QUOTES, 'UTF-8'); ?>" placeholder="Search Speakers">
+                <?php if ($search !== ''): ?><a class="clear-search" href="<?php echo htmlspecialchars(recordUrlWithQuery($list_current_url, ['q' => null, 'page' => 1]), ENT_QUOTES, 'UTF-8'); ?>">Clear</a><?php endif; ?>
+                <button type="submit" class="button-secondary" data-pending-reminder="list-search">Search</button>
+            </form>
         </div>
     </div>
     <?php if ($search !== ''): ?><p class="result-context">Showing speakers matching “<?php echo htmlspecialchars($search, ENT_QUOTES, 'UTF-8'); ?>”.</p><?php endif; ?>
-    <?php renderBulkDeleteToolbar('speaker', $list_current_url); ?>
     <?php renderPagination($total_speakers, $current_page, $page_size, $list_current_url, 'speakers', 'Speaker pages'); ?>
-    <div class="contact-table-wrapper">
-        <table class="contact-table speaker-table data-table">
-            <thead><tr><th scope="col">Speaker</th><th scope="col">Phone Number</th><th scope="col">Email Address</th><th scope="col">Actions</th></tr></thead>
+    <div class="record-table-pane speaker-table-pane">
+        <?php renderBulkDeleteToolbar('speaker', $list_current_url, true); ?>
+        <div class="contact-table-wrapper data-table-scroll">
+        <table class="contact-table speaker-table data-table mobile-record-table sortable-table">
+            <thead><tr>
+                <th scope="col" aria-sort="<?php echo listSortState(true, $name_sort); ?>"><a class="table-sort-link" aria-label="Sort Speakers by Last Name" href="<?php echo htmlspecialchars(recordUrlWithQuery($list_current_url, ['page' => 1, 'name_sort' => $name_sort === 'asc' ? 'desc' : 'asc']), ENT_QUOTES, 'UTF-8'); ?>">Speaker <span aria-hidden="true"><?php echo listSortArrow(true, $name_sort); ?></span></a></th>
+                <th scope="col">Phone Number</th><th scope="col">Email Address</th><th scope="col">Actions</th>
+            </tr></thead>
             <tbody>
             <?php foreach ($speakers as $speaker): ?>
                 <tr>
-                    <td><span class="contact-name-cell"><?php renderBulkDeleteCheckbox((int) $speaker['id'], $speaker['name']); ?>
+                    <td data-field="Speaker"><span class="contact-name-cell"><?php renderBulkDeleteCheckbox((int) $speaker['id'], $speaker['name']); ?>
                         <?php if (!empty($speaker['photo_mime'])): ?><img class="contact-list-avatar" src="speaker_photo.php?id=<?php echo (int) $speaker['id']; ?>&amp;v=<?php echo (int) $speaker['version']; ?>" alt="" loading="lazy" width="40" height="40">
                         <?php else: ?><span class="contact-list-avatar" aria-hidden="true"><?php echo htmlspecialchars(speakerInitials($speaker), ENT_QUOTES, 'UTF-8'); ?></span><?php endif; ?>
                         <a class="record-link" href="view_speaker.php?id=<?php echo (int) $speaker['id']; ?>&amp;return_to=<?php echo urlencode($list_current_url); ?>"><?php echo htmlspecialchars($speaker['name'], ENT_QUOTES, 'UTF-8'); ?></a>
                     </span></td>
-                    <td><a class="contact-phone-link" href="tel:<?php echo htmlspecialchars($speaker['phone'], ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars(formatPhoneNumberForDisplay($speaker['phone']), ENT_QUOTES, 'UTF-8'); ?></a></td>
-                    <td><a href="mailto:<?php echo htmlspecialchars($speaker['email'], ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($speaker['email'], ENT_QUOTES, 'UTF-8'); ?></a></td>
-                    <td><div class="action-buttons">
+                    <td data-field="Phone Number"><a class="contact-phone-link" href="tel:<?php echo htmlspecialchars($speaker['phone'], ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars(formatPhoneNumberForDisplay($speaker['phone']), ENT_QUOTES, 'UTF-8'); ?></a></td>
+                    <td data-field="Email Address"><a href="mailto:<?php echo htmlspecialchars($speaker['email'], ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($speaker['email'], ENT_QUOTES, 'UTF-8'); ?></a></td>
+                    <td data-field="Actions"><div class="action-buttons">
                         <a href="view_speaker.php?id=<?php echo (int) $speaker['id']; ?>&amp;return_to=<?php echo urlencode($list_current_url); ?>" class="action-button action-icon-button view-button" aria-label="View Speaker" title="View" data-tooltip="View"><?php echo actionIconSvg('view'); ?></a>
                         <?php if ($can_manage_speakers): ?><a href="edit_speaker.php?id=<?php echo (int) $speaker['id']; ?>&amp;return_to=<?php echo urlencode($list_current_url); ?>" class="action-button action-icon-button edit-button" aria-label="Edit Speaker" title="Edit" data-tooltip="Edit"><?php echo actionIconSvg('edit'); ?></a><?php endif; ?>
                         <?php if (canDeleteEntries($_SESSION['role'] ?? null)): ?>
@@ -93,6 +95,7 @@ $list_current_url = 'speakers.php?' . http_build_query(['page' => $current_page,
             <?php if ($speakers === []): ?><tr><td colspan="4" class="empty-state">No speakers match the current view.</td></tr><?php endif; ?>
             </tbody>
         </table>
+        </div>
     </div>
     <?php renderPagination($total_speakers, $current_page, $page_size, $list_current_url, 'speakers', 'Speaker pages'); ?>
 </main>

@@ -10,7 +10,7 @@ include 'map_helpers.php';
 include 'follow_up_task_helpers.php';
 include 'engagement_contact_helpers.php';
 require_once __DIR__ . '/engagement_contact_input_helpers.php';
-include 'engagement_lifecycle_helpers.php';
+require_once __DIR__ . '/engagement_lifecycle_helpers.php';
 startSecureSession();
 requireLogin();
 requireFollowUpTaskSchema($conn);
@@ -62,12 +62,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_engagement'])) {
         $caller = \Dnr\Domain\EngagementInput::resolveCaller($conn, $caller_user_id);
         $caller_user_id = $caller['id'];
         $caller_name = $caller['username'];
-        $presentation_files = is_array($_FILES['presentations'] ?? null)
+        $submitted_presentations = $presentation_not_required ? null : ($_POST['presentations'] ?? null);
+        $presentation_files = !$presentation_not_required && is_array($_FILES['presentations'] ?? null)
             ? $_FILES['presentations']
             : [];
         $presentation_asset_uploads = presentationAssetUploadMap($presentation_files);
         $presentations = normalizeEngagementPresentations(
-            $_POST['presentations'] ?? null,
+            $submitted_presentations,
             $event_start_date,
             $event_end_date,
             $default_speaker_id,
@@ -76,13 +77,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_engagement'])) {
         );
         $presentations = attachPresentationAssetChanges(
             $presentations,
-            $_POST['presentations'] ?? null,
+            $submitted_presentations,
             $presentation_files
         );
         requirePresentationForConfirmedEngagement(
             $confirmation_status,
             $presentations,
-            $lifecycle_status
+            $lifecycle_status,
+            (bool) $presentation_not_required
         );
     } catch (Throwable $exception) {
         $presentations = [];
@@ -97,13 +99,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_engagement'])) {
     }
 
     if (empty($error_message)) {
-        // Start transaction
         $conn->begin_transaction();
-
-
         try {
-        $replayed_id = beginRecordCreation($conn, (int) $_SESSION['user_id'], $creation_operation_token, 'engagement');
-        if ($replayed_id !== null) { $conn->commit(); header('Location: view_engagement.php?id=' . $replayed_id, true, 303); exit(); }
+            $current_user_id = (int) $_SESSION['user_id'];
+            $replayed_id = beginRecordCreation($conn, $current_user_id, $creation_operation_token, 'engagement');
+            if ($replayed_id !== null) {
+                $conn->commit();
+                header('Location: view_engagement.php?id=' . $replayed_id, true, 303);
+                exit();
+            }
             requireActiveOrganization($conn, $organization_id, true);
             validateEngagementRescheduleLink(
                 $conn,
@@ -111,148 +115,80 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_engagement'])) {
                 $lifecycle_status,
                 $rescheduled_to_engagement_id
             );
-            $current_user_id = (int) $_SESSION['user_id'];
             $standard_task_assignee_id = initialEngagementChecklistAssigneeId(
                 $caller_user_id,
                 $current_user_id
             );
-            $standard_task_assignee_label = $caller_user_id === null
-                ? 'you'
-                : $caller_name;
-            // Insert engagement data
-            $stmt = $conn->prepare("INSERT INTO engagements (
-                organization_id, event_title, event_description, event_start_date, event_end_date,
-                event_type, event_type_other, book_table, brochures, caller_name, caller_user_id,
-                confirmation_status, lifecycle_status, cancellation_reason,
-                rescheduled_to_engagement_id, lifecycle_changed_by,
-                event_address_line_1, event_address_line_2, event_city, event_state,
-                event_zipcode, event_country,
-                travel_covered, travel_amount, compensation_type, other_compensation,
-                housing_type, other_housing, housing_amount
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            $standard_task_assignee_label = $caller_user_id === null ? 'you' : $caller_name;
+            $engagement_input['caller_user_id'] = $caller_user_id;
+            $engagement_input['caller_name'] = $caller_name;
+            $engagement_id = \Dnr\Service\EngagementWrite::insert($conn, $engagement_input, $current_user_id);
 
-            if ($stmt) {
-                $stmt->bind_param(
-                    "issssssiisisssiisssssssssssss",
-                    $organization_id,
-                    $event_title,
-                    $event_description,
-                    $event_start_date,
-                    $event_end_date,
-                    $event_type,
-                    $event_type_other,
-                    $book_table,
-                    $brochures,
-                    $caller_name,
-                    $caller_user_id,
-                    $confirmation_status,
-                    $lifecycle_status,
-                    $cancellation_reason,
-                    $rescheduled_to_engagement_id,
-                    $current_user_id,
-                    $event_address_line_1,
-                    $event_address_line_2,
-                    $event_city,
-                    $event_state,
-                    $event_zipcode,
-                    $event_country,
-                    $travel_covered,
-                    $travel_amount,
-                    $compensation_type,
-                    $other_compensation,
-                    $housing_type,
-                    $other_housing,
-                    $housing_amount
+            $saved_engagement_contacts = prepareEngagementContactAssignments(
+                $conn,
+                $organization_id,
+                $submitted_engagement_contacts,
+                $submitted_engagement_added_contact_ids,
+                $submitted_engagement_new_contacts
+            );
+            syncEngagementContacts(
+                $conn,
+                $engagement_id,
+                $saved_engagement_contacts,
+                $current_user_id,
+                false
+            );
+
+            syncEngagementPresentations($conn, $engagement_id, $presentations, $current_user_id);
+
+            if ($chron_entry !== '') {
+                $chron_stmt = $conn->prepare(
+                    "INSERT INTO engagement_chron_entries
+                        (engagement_id, entry_text, created_by,
+                         created_by_username_snapshot, updated_by)
+                     VALUES (?, ?, ?, ?, ?)"
                 );
-
-                if ($stmt->execute()) {
-                    $engagement_id = $conn->insert_id;
-
-                    $saved_engagement_contacts = prepareEngagementContactAssignments(
-                        $conn,
-                        $organization_id,
-                        $submitted_engagement_contacts,
-                        $submitted_engagement_added_contact_ids,
-                        $submitted_engagement_new_contacts
-                    );
-                    syncEngagementContacts(
-                        $conn,
-                        $engagement_id,
-                        $saved_engagement_contacts,
-                        $current_user_id,
-                        false
-                    );
-
-                    syncEngagementPresentations($conn, $engagement_id, $presentations, $current_user_id);
-
-                    if ($chron_entry !== '') {
-                        $chron_stmt = $conn->prepare(
-                            "INSERT INTO engagement_chron_entries
-                                (engagement_id, entry_text, created_by,
-                                 created_by_username_snapshot, updated_by)
-                             VALUES (?, ?, ?, ?, ?)"
-                        );
-                        if (!$chron_stmt) {
-                            throw new Exception("Unable to prepare the initial Chron entry.");
-                        }
-                        $current_username = (string) $_SESSION['username'];
-                        $chron_stmt->bind_param(
-                            "isisi",
-                            $engagement_id,
-                            $chron_entry,
-                            $current_user_id,
-                            $current_username,
-                            $current_user_id
-                        );
-                        if (!$chron_stmt->execute()) {
-                            throw new Exception("Unable to save the initial Chron entry: " . $chron_stmt->error);
-                        }
-                        $chron_stmt->close();
-                    }
-
-                    $standard_task_count = $lifecycle_status === 'active'
-                        ? generateEngagementFollowUpChecklist(
-                            $conn,
-                            $engagement_id,
-                            $standard_task_assignee_id,
-                            $current_user_id,
-                            false
-                        )
-                        : 0;
-
-                    $map_address = engagementMapAddress([
-                        'event_address_line_1' => $event_address_line_1,
-                        'event_address_line_2' => $event_address_line_2,
-                        'event_city' => $event_city,
-                        'event_state' => $event_state,
-                        'event_zipcode' => $event_zipcode,
-                        'event_country' => $event_country,
-                    ]);
-                    if ($map_address !== ''
-                        && !queueEngagementMapAddress($conn, $map_address, true)
-                    ) {
-                        throw new RuntimeException('Unable to queue the engagement location.');
-                    }
-
-                    completeRecordCreation($conn, (int) $_SESSION['user_id'], $creation_operation_token, (int) $engagement_id);
-                    $conn->commit();
-                    $_SESSION['engagement_action_message'] = 'Engagement saved successfully.'
-                        . ($standard_task_count > 0
-                            ? ' ' . $standard_task_count . ' standard task'
-                                . ($standard_task_count === 1 ? ' was' : 's were')
-                                . ' added and assigned to ' . $standard_task_assignee_label . '.'
-                            : '');
-        $_SESSION['clear_form_drafts'][] = 'index.php:new';
-                    header('Location: engagements.php');
-                    exit();
-                } else {
-                    throw new Exception("Unable to save engagement: " . $stmt->error);
+                if (!$chron_stmt) {
+                    throw new Exception("Unable to prepare the initial Chron entry.");
                 }
-
-                $stmt->close();
-            } else {
-                throw new Exception("Unable to prepare engagement insert: " . $conn->error);
+                $current_username = (string) $_SESSION['username'];
+                $chron_stmt->bind_param(
+                    "isisi",
+                    $engagement_id,
+                    $chron_entry,
+                    $current_user_id,
+                    $current_username,
+                    $current_user_id
+                );
+                if (!$chron_stmt->execute()) {
+                    throw new Exception("Unable to save the initial Chron entry: " . $chron_stmt->error);
+                }
+                $chron_stmt->close();
             }
+
+            $standard_task_count = $lifecycle_status === 'active'
+                ? generateEngagementFollowUpChecklist(
+                    $conn,
+                    $engagement_id,
+                    $standard_task_assignee_id,
+                    $current_user_id,
+                    false
+                )
+                : 0;
+
+            \Dnr\Service\EngagementWrite::queueLocation($conn, $engagement_input);
+
+            completeRecordCreation($conn, $current_user_id, $creation_operation_token, $engagement_id);
+            $conn->commit();
+            $_SESSION['engagement_action_message'] = 'Engagement saved successfully.'
+                . ($standard_task_count > 0
+                    ? ' ' . $standard_task_count . ' standard task'
+                        . ($standard_task_count === 1 ? ' was' : 's were')
+                        . ' added and assigned to ' . $standard_task_assignee_label . '.'
+                    : '');
+            $_SESSION['clear_form_drafts'][] = 'index.php:new';
+            header('Location: engagements.php');
+            exit();
         } catch (Throwable $e) {
             $conn->rollback();
             applicationLog('error', 'Engagement creation failed', ['error' => $e->getMessage()]);
@@ -332,6 +268,7 @@ try {
     2 => 'assets/css/pages/index.min.css',
     3 => 'assets/css/pages/engagement_contacts.min.css',
     4 => 'assets/css/pages/engagement_lifecycle.min.css',
+    5 => 'assets/css/pages/engagement_form.min.css',
   ),
   'scripts' =>
   array (
@@ -350,9 +287,9 @@ try {
 <div class="container" role="main">
     <nav class="breadcrumb" aria-label="Breadcrumb"><a href="engagements.php">Engagements</a><span aria-hidden="true">/</span><span>New Engagement</span></nav>
     <div class="page-heading form-page-heading">
-        <div>
+        <div class="form-heading-content">
             <h1>New Engagement</h1>
-            <p class="page-intro">Create the event, schedule, presentations, and logistics in one place.</p>
+            <?php renderFormHeadingSummary('Create the event, schedule, presentations, and logistics in one place.', false); ?>
         </div>
     </div>
     <?php include __DIR__ . '/templates/organization_search_fallback.php'; ?>
@@ -366,18 +303,25 @@ try {
 
     <form method="post" action="index.php" class="engagement-form" id="new-engagement-form" data-recoverable-draft="index.php:new" enctype="multipart/form-data">
         <?php echo csrfInput(); echo creationTokenInput($creation_operation_token); ?>
-        <section class="form-draft-panel" data-form-draft-panel>
-            <p role="status">No saved draft</p>
-            <button type="button" class="button-secondary" disabled>Save Draft</button>
-            <p>Drafts are saved for 30 days in this browser. Files must be selected again. Saving a draft does not save the record or send email.</p>
-        </section>
+        <?php renderFormDraftPanel(true); ?>
+        <?php renderRequiredFieldsNote(); ?>
+        <?php
+        $engagement_form_editing = false;
+        $engagement_form_values = [
+            'event_start_date' => !empty($error_message) ? ($_POST['event_start_date'] ?? '') : '',
+            'event_end_date' => !empty($error_message) ? ($_POST['event_end_date'] ?? '') : '',
+            'event_type' => $_POST['event_type'] ?? '',
+            'event_type_other' => $_POST['event_type_other'] ?? '',
+        ];
+        include 'templates/engagement_lifecycle_form.php';
+        unset($engagement_form_editing, $engagement_form_values);
+        ?>
         <div class="engagement-section-row engagement-primary-row">
-            <p class="required-fields-note"><span aria-hidden="true">*</span> Required fields</p>
         <section class="form-section engagement-details-section">
         <h2>Event Details</h2>
 <div class="organization-container">
     <label for="organization_id">Organization</label>
-    <input type="search" placeholder="Find an organization…" aria-label="Find an organization for Organization" data-relationship-search-input>
+    <input type="search" placeholder="Find an Organization…" aria-label="Find an Organization for Organization" data-relationship-search-input>
     <select name="organization_id" id="organization_id" data-organization-search required>
         <option value="" disabled<?php echo $selected_engagement_organization_id < 1 ? ' selected' : ''; ?>>Select an Organization</option>
         <?php foreach ($engagement_organization_options as $organization_option): ?>
@@ -388,7 +332,7 @@ try {
     <a href="add_organization.php?return_to=index.php" class="add-org-button">Add New Organization</a>
 </div>
 
-        <label for="event_title">Event Title</label>
+        <label for="event_title" class="required"><span aria-hidden="true">*</span>Event Title</label>
         <input type="text" name="event_title" id="event_title" maxlength="255" required value="<?php echo !empty($error_message) ? htmlspecialchars($_POST['event_title'] ?? '') : ''; ?>">
 
         <label for="event_description">Event Description</label>
@@ -406,51 +350,9 @@ try {
         </div>
 
         <div class="engagement-section-row">
-        <section class="form-section engagement-schedule-section">
-        <h2>Schedule</h2>
-
-        <div class="date-fields">
-            <div class="date-field">
-                <label for="event_start_date">Start<span class="required">*</span></label>
-                <input type="date" name="event_start_date" id="event_start_date" required value="<?php echo !empty($error_message) ? htmlspecialchars($_POST['event_start_date'] ?? '') : ''; ?>">
-            </div>
-            <div class="date-field">
-                <label for="event_end_date">End<span class="required">*</span></label>
-                <input type="date" name="event_end_date" id="event_end_date" required value="<?php echo !empty($error_message) ? htmlspecialchars($_POST['event_end_date'] ?? '') : ''; ?>">
-            </div>
-        </div>
-        <br>
-
-        <!-- Event type fields -->
-        <div class="event-row">
-            <div class="event-group">
-                <label class="label-container" for="event_type">Event Type</label>
-                <select name="event_type" id="event_type">
-                    <?php
-                    $event_types = \Dnr\Domain\ReferenceData::eventTypes();
-                    $selected_type = $_POST['event_type'] ?? '';
-                    foreach ($event_types as $type) {
-                        $selected = ($selected_type === $type) ? 'selected' : '';
-                        echo "<option value='" . htmlspecialchars($type) . "' {$selected}>" . htmlspecialchars($type) . "</option>";
-                    }
-                    ?>
-                </select>
-            </div>
-
-            <div class="event-group" id="other_event_type_div" <?php echo isset($_POST['event_type']) && $_POST['event_type'] === 'other' ? '' : 'hidden'; ?>>
-                <label class="label-container" for="event_type_other">Other Event Type<span class="required">*</span></label>
-                <input type="text" name="event_type_other" id="event_type_other" value="<?php echo htmlspecialchars($_POST['event_type_other'] ?? ''); ?>">
-            </div>
-        </div>
-        </section>
-            <?php include 'templates/engagement_lifecycle_form.php'; ?>
-        </div>
-
-        <div class="engagement-section-row">
         <section class="form-section engagement-logistics-section">
-        <h2>Logistics &amp; Compensation</h2>
-
-        <div class="checkbox-row">
+        <div class="engagement-logistics-heading">
+            <h2>Logistics and Compensation</h2>
             <div class="checkbox-group">
                 <label class="checkbox-label">
                     <input type="checkbox" name="book_table" <?php echo isset($_POST['book_table']) ? 'checked' : ''; ?>> Book Table Provided
@@ -472,7 +374,6 @@ try {
                 </div>
             </fieldset>
         </div>
-<br>
         <div class="compensation-grid">
             <div class="compensation-type-row">
                 <div class="form-field">
@@ -493,7 +394,7 @@ try {
 
                 <div class="form-field" id="other_compensation_div" <?php echo isset($_POST['compensation_type']) && $_POST['compensation_type'] === 'Other' ? '' : 'hidden'; ?>>
                     <div class="field-group">
-                        <label for="other_compensation">Describe Other Compensation<span class="required">*</span></label>
+                        <label for="other_compensation" class="required"><span aria-hidden="true">*</span>Describe Other Compensation</label>
                         <input type="text" name="other_compensation" id="other_compensation" value="<?php echo htmlspecialchars($_POST['other_compensation'] ?? ''); ?>">
                     </div>
                 </div>
@@ -536,7 +437,7 @@ try {
 
             <div class="form-field" id="other_housing_div" <?php echo isset($_POST['housing_type']) && $_POST['housing_type'] === 'Other' ? '' : 'hidden'; ?>>
                 <div class="field-group">
-                    <label for="other_housing">Describe Other Lodging<span class="required">*</span></label>
+                    <label for="other_housing" class="required"><span aria-hidden="true">*</span>Describe Other Lodging</label>
                     <input type="text" name="other_housing" id="other_housing" value="<?php echo htmlspecialchars($_POST['other_housing'] ?? ''); ?>">
                 </div>
             </div>
@@ -546,16 +447,23 @@ try {
 
         <section class="form-section engagement-location-section">
             <h2>Event Location</h2>
+            <div id="organization-address-option" hidden>
+                <button type="button" class="button-secondary" id="use-organization-address" aria-describedby="organization-address-status">Use Organization Address</button>
+                <p class="field-help" id="organization-address-status" role="status"></p>
+            </div>
+            <?php include 'templates/organization_address_confirmation.php'; ?>
             <div class="address-fields">
-                <div class="form-field">
-                    <label for="event_address_line_1">Address Line 1</label>
-                    <input type="text" name="event_address_line_1" id="event_address_line_1" maxlength="255" value="<?php echo htmlspecialchars($_POST['event_address_line_1'] ?? '', ENT_QUOTES, 'UTF-8'); ?>">
+                <div class="event-address-lines">
+                    <div class="form-field">
+                        <label for="event_address_line_1">Address Line 1</label>
+                        <input type="text" name="event_address_line_1" id="event_address_line_1" maxlength="255" value="<?php echo htmlspecialchars($_POST['event_address_line_1'] ?? '', ENT_QUOTES, 'UTF-8'); ?>">
+                    </div>
+                    <div class="form-field">
+                        <label for="event_address_line_2">Address Line 2</label>
+                        <input type="text" name="event_address_line_2" id="event_address_line_2" maxlength="255" value="<?php echo htmlspecialchars($_POST['event_address_line_2'] ?? '', ENT_QUOTES, 'UTF-8'); ?>">
+                    </div>
                 </div>
-                <div class="form-field">
-                    <label for="event_address_line_2">Address Line 2</label>
-                    <input type="text" name="event_address_line_2" id="event_address_line_2" maxlength="255" value="<?php echo htmlspecialchars($_POST['event_address_line_2'] ?? '', ENT_QUOTES, 'UTF-8'); ?>">
-                </div>
-                <div class="address-row event-address-row">
+                <div class="event-address-row">
                     <div class="form-field event-address-city-field">
                         <label for="event_city">City</label>
                         <input type="text" name="event_city" id="event_city" maxlength="100" value="<?php echo htmlspecialchars($_POST['event_city'] ?? '', ENT_QUOTES, 'UTF-8'); ?>">
@@ -566,6 +474,8 @@ try {
                             <input type="text" name="event_state" id="event_state" maxlength="100" value="<?php echo htmlspecialchars($_POST['event_state'] ?? '', ENT_QUOTES, 'UTF-8'); ?>" data-address-region-input>
                         </div>
                     </div>
+                </div>
+                <div class="event-address-row event-address-postal-row">
                     <div class="form-field event-address-zipcode-field">
                         <label for="event_zipcode">Zipcode</label>
                         <input type="text" name="event_zipcode" id="event_zipcode" maxlength="20" value="<?php echo htmlspecialchars($_POST['event_zipcode'] ?? '', ENT_QUOTES, 'UTF-8'); ?>">
@@ -584,24 +494,20 @@ try {
         </div>
 
         <?php
-        $presentation_form_rows = !empty($error_message) && is_array($_POST['presentations'] ?? null)
+        $presentation_not_required = ($_POST['presentation_not_required'] ?? '') === '1';
+        $presentation_form_rows = !$presentation_not_required && !empty($error_message) && is_array($_POST['presentations'] ?? null)
             ? $_POST['presentations']
             : [[]];
         include 'templates/presentation_form.php';
         ?>
 
-        <section class="form-section chron-log-section" id="chron-log">
-            <h2>Chron Log</h2>
-            <p class="field-help">Add an optional first entry. The system will timestamp it when the engagement is created.</p>
-            <label for="chron_entry">Initial Chron Entry</label>
-            <textarea name="chron_entry" id="chron_entry" rows="6" maxlength="100000" placeholder="Add scheduling notes, important information, or reminders."><?php echo !empty($error_message) ? htmlspecialchars($_POST['chron_entry'] ?? '') : ''; ?></textarea>
-        </section>
-
-        <div class="form-row">
-            <div class="form-group create-form-actions create-form-actions-flush">
-                <a href="engagements.php" class="cancel-button">Cancel</a>
-                <input type="submit" name="save_engagement" value="Create engagement" class="save-button save-button-flush">
-            </div>
+        <div class="engagement-section-row engagement-chron-row">
+            <section class="form-section chron-log-section" id="chron-log">
+                <h2>Chron Log</h2>
+                <p class="field-help">Add an optional first entry. The system will timestamp it when the engagement is created.</p>
+                <label for="chron_entry">Initial Chron Entry</label>
+                <textarea name="chron_entry" id="chron_entry" rows="6" maxlength="100000" placeholder="Add scheduling notes, important information, or reminders."><?php echo !empty($error_message) ? htmlspecialchars($_POST['chron_entry'] ?? '') : ''; ?></textarea>
+            </section>
         </div>
     </form>
 </div>

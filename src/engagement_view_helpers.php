@@ -2,29 +2,11 @@
 
 declare(strict_types=1);
 
-/** Remember the lifecycle choice for this user in the current browser. */
-function engagementLifecycleFilterPreference(mixed $requested, int $userId): string
+/** Fresh visits show Scheduled engagements; explicit URL filters select other views. */
+function engagementLifecycleFilter(mixed $requested): string
 {
     $allowed = ['all', 'active', 'postponed', 'canceled', 'completed'];
-    $cookieName = 'dnr_engagement_lifecycle_' . $userId;
-    $remembered = $_COOKIE[$cookieName] ?? 'all';
-    if (!in_array($remembered, $allowed, true)) {
-        $remembered = 'all';
-    }
-    if (!in_array($requested, $allowed, true)) {
-        return $remembered;
-    }
-    if (($_COOKIE[$cookieName] ?? null) !== $requested && !headers_sent()) {
-        setcookie($cookieName, $requested, [
-            'expires' => time() + 365 * 86400,
-            'path' => accountCookiePath(),
-            'secure' => requestUsesHttps() || applicationRequiresHttps(),
-            'httponly' => true,
-            'samesite' => 'Lax',
-        ]);
-        $_COOKIE[$cookieName] = $requested;
-    }
-    return $requested;
+    return in_array($requested, $allowed, true) ? $requested : 'active';
 }
 
 /**
@@ -106,11 +88,15 @@ function engagementViewReadiness(array $engagement, array $contacts, array $pres
     }
 
     return [
-        ['target' => 'organization_id', 'action' => 'Choose organization', 'label' => 'Organization Linked', 'ready' => (int) $organization_id > 0 && $organization_name !== ''],
-        ['target' => 'event_start_date', 'action' => 'Set event dates', 'label' => 'Event Dates Set', 'ready' => $start !== null && $end !== null && $start <= $end],
-        ['target' => 'engagement-contact-selector', 'action' => 'Assign event contacts', 'label' => 'Event Contacts Assigned', 'ready' => $contacts !== []],
-        ['target' => 'presentations-container', 'action' => 'Add presentation', 'label' => 'Presentation Added', 'ready' => $presentations !== []],
-        ['target' => 'event_address_line_1', 'action' => 'Add venue address', 'label' => 'Location Recorded', 'ready' => $location_recorded],
+        ['target' => 'organization_id', 'action' => 'Choose Organization', 'label' => 'Organization Linked', 'ready' => (int) $organization_id > 0 && $organization_name !== ''],
+        ['target' => 'event_start_date', 'action' => 'Set Event Dates', 'label' => 'Event Dates Set', 'ready' => $start !== null && $end !== null && $start <= $end],
+        ['target' => 'engagement-contact-selector', 'action' => 'Assign Event Contacts', 'label' => 'Event Contacts Assigned', 'ready' => $contacts !== []],
+        [
+            'target' => 'presentations-container', 'action' => 'Add Presentation',
+            'label' => !empty($engagement['presentation_not_required']) ? 'No Presentation Required' : 'Presentation Added',
+            'ready' => !empty($engagement['presentation_not_required']) || $presentations !== [],
+        ],
+        ['target' => 'event_address_line_1', 'action' => 'Add Venue Address', 'label' => 'Location Recorded', 'ready' => $location_recorded],
     ];
 }
 

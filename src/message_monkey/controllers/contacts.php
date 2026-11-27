@@ -14,7 +14,10 @@ function renderAudienceContactsWorkspace(
     $h = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
     $url = static fn(array $params = []): string => 'audience.php' . ($params ? '?' . http_build_query($params) : '');
     $redirect = $url(['view' => $view]);
-$tags=$store->tags(true);$groups=$store->groups(true);$fields=$store->fields();
+$withDefinitionCounts=$view!=='segments';
+$withArchivedTagCounts = $view === 'tags';
+$tags=$store->tags(true,$withDefinitionCounts,withArchivedCounts:$withArchivedTagCounts);$groups=$store->groups(true,$withDefinitionCounts);$fields=$store->fields();
+$catalog = $store->catalogForDefinitions($fields, $tags, $groups);
 $definitionArchiveAvailable=$store->definitionArchiveAvailable();
 $rules=['match'=>'all','rules'=>[]];$filters=audienceListFilters([]);$segment=null;
 try{
@@ -23,7 +26,7 @@ try{
     $rulesText=audienceText($isPost?$_POST:$_GET,'rules',50000);if($rulesText!=='')$rules=audienceJson($rulesText);
     $segmentId=\Dnr\Http\RequestInput::positiveInt($_GET,'segment')??0;
     if($segmentId){$segment=$store->one('SELECT * FROM marketing_segments WHERE id=? AND audience_id=?',[$segmentId,$audienceId]);if(!$segment)throw new InvalidArgumentException('That segment is unavailable.');if($rulesText==='')$rules=audienceLegacyRules(audienceJson($segment['filters_json']),$tags);}
-    audienceCompileRules(audienceActiveRules($filters,$rules),$store->catalog());
+    audienceCompileRules(audienceActiveRules($filters,$rules),$catalog);
 }catch(InvalidArgumentException $e){$error=$e->getMessage();$rules=['match'=>'all','rules'=>[]];$filters=audienceListFilters([]);}
 
 if($isPost){
@@ -33,6 +36,10 @@ if($isPost){
         $action=audienceText($_POST,'action');$version=\Dnr\Http\RequestInput::positiveInt($_POST,'version')??0;
         $protectedViews=['delete_tag'=>'tags','delete_segment'=>'segments','delete_group'=>'groups','delete_field'=>'fields','undo_import'=>'job','delete_export_history'=>'jobs'];
         $protectedView=$protectedViews[$action]??null;
+        if($action==='resume_job'){
+            $resumeJob=$store->job($id);
+            if($resumeJob['job_type']==='bulk'&&($resumeJob['params']['action']??'')==='delete')$protectedView='job';
+        }
         if($action==='archive_definition')$protectedView=match(audienceText($_POST,'kind')){'tag'=>'tags','segment'=>'segments','group'=>'groups',default=>throw new InvalidArgumentException('Choose a tag, segment, or group.')};
         if(in_array($action,['person_action','bulk'],true)&&audienceText($_POST,'operation')==='delete')$protectedView=$action==='person_action'?'contact':'contacts';
         if($action==='delete_selected_definitions'&&in_array(audienceText($_POST,'kind'),['tags','segments'],true))$protectedView=audienceText($_POST,'kind');
@@ -43,7 +50,7 @@ if($isPost){
         }
         if($protectedView!==null){
             if(!$canDelete){http_response_code(403);exit('This operation requires an administrator and Admin Unlock.');}
-            $return=['view'=>$protectedView];if($action==='undo_import')$return['id']=$id;if($action==='delete_export_history')$return['kind']='export';
+            $return=['view'=>$protectedView];if(in_array($action,['undo_import','resume_job'],true))$return['id']=$id;if($action==='delete_export_history')$return['kind']='export';
             if($action==='person_action')$return['id']=$id;
             requireRecentAdminElevation($url($return));
         }
@@ -89,12 +96,12 @@ if($isPost){
             case 'queue_export':$id=$store->queueSelection('export','Connections export',$store->selectedWhere($_POST,$filters,$rules));$redirect=$url(['view'=>'job','id'=>$id]);break;
             case 'unsubscribe_emails':$id=$store->queueEmailUnsubscribe(audienceText($_POST,'emails',1300000));$redirect=$url(['view'=>'job','id'=>$id]);break;
             case 'bulk':
-                $operation=audienceText($_POST,'operation');if(!in_array($operation,['archive','restore','unsubscribe','tag','untag','group','ungroup','delete'],true))throw new InvalidArgumentException('Choose a bulk action.');
+                $operation=audienceText($_POST,'operation');if(!in_array($operation,['archive','restore','subscribe','unsubscribe','tag','untag','group','ungroup','delete'],true))throw new InvalidArgumentException('Choose a bulk action.');
                 if($operation==='delete'&&(!$canDelete||audienceText($_POST,'confirm_text')!=='DELETE'))throw new InvalidArgumentException('An administrator must type DELETE to permanently remove selected connections.');
-                $id=$store->queueSelection('bulk',ucfirst($operation).' connections',$store->selectedWhere($_POST,$filters,$rules),['action'=>$operation,'tag_id'=>(int)($_POST['tag_id']??0),'option_id'=>(int)($_POST['option_id']??0)]);$redirect=$url(['view'=>'job','id'=>$id]);break;
+                $id=$store->queueSelection('bulk',ucfirst($operation).' connections',$store->selectedWhere($_POST,$filters,$rules),['action'=>$operation,'tag_id'=>(int)($_POST['tag_id']??0),'option_id'=>(int)($_POST['option_id']??0),'consent_note'=>audienceText($_POST,'consent_note',1000)]);$redirect=$url(['view'=>'job','id'=>$id]);break;
             case 'bulk_tag_paste':
                 $emails=preg_split('/[\s,;]+/',audienceText($_POST,'emails',200000),-1,PREG_SPLIT_NO_EMPTY);if(!$emails)throw new InvalidArgumentException('Enter at least one email address.');$selected=[];foreach(array_unique(array_map('strtolower',$emails))as$email){if(!filter_var($email,FILTER_VALIDATE_EMAIL))throw new InvalidArgumentException('Invalid address: '.$email);$p=$store->one('SELECT id FROM marketing_contacts WHERE audience_id=? AND email=? AND deleted_at IS NULL',[$audienceId,$email]);if(!$p)throw new InvalidArgumentException('No connection found for '.$email.'. Import new connections first.');$selected[]=(int)$p['id'];}
-                $id=$store->queueSelection('bulk','Bulk tag connections',$store->selectedWhere(['selected'=>$selected],audienceListFilters(['archived'=>'all']),['match'=>'all','rules'=>[]]),['action'=>audienceText($_POST,'operation')==='untag'?'untag':'tag','tag_id'=>(int)($_POST['tag_id']??0)]);$redirect=$url(['view'=>'job','id'=>$id]);break;
+                $id=$store->queueSelection('bulk','Bulk Tag Connections',$store->selectedWhere(['selected'=>$selected],audienceListFilters(['archived'=>'all']),['match'=>'all','rules'=>[]]),['action'=>audienceText($_POST,'operation')==='untag'?'untag':'tag','tag_id'=>(int)($_POST['tag_id']??0)]);$redirect=$url(['view'=>'job','id'=>$id]);break;
             case 'import_upload':
                 $file=$_FILES['import_file']??null;
                 if(is_array($file)&&($file['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_NO_FILE){if($file['error']!==UPLOAD_ERR_OK||!is_uploaded_file($file['tmp_name']))throw new InvalidArgumentException('The upload failed. Check the file size and try again.');if($file['size']>20*1024*1024)throw new InvalidArgumentException('Use a file of 20 MB or less.');$name=basename((string)$file['name']);$extension=strtolower(pathinfo($name,PATHINFO_EXTENSION));if(!in_array($extension,['csv','txt','tsv','xlsx'],true))throw new InvalidArgumentException('Choose a CSV, TXT, TSV or XLSX file.');$parsed=$extension==='xlsx'?audienceParseXlsx($file['tmp_name']):audienceParseImport((string)file_get_contents($file['tmp_name']));}
@@ -105,13 +112,12 @@ if($isPost){
             case 'cancel_job':$store->cancelJob($id);$redirect=$url(['view'=>'job','id'=>$id]);$message='Operation cancelled. Completed rows have been kept.';break;
             case 'undo_import':$result=$store->undoImport($id);$redirect=$url(['view'=>'job','id'=>$id]);$message=$result['undone'].' newly imported connections archived; '.$result['changed'].' subsequently changed connections kept. Existing updates were not reverted.';break;
             case 'process_job':
-                $store->job($id);releaseApplicationSessionLock();ignore_user_abort(true);set_time_limit(0);header('Content-Type: application/json');header('Cache-Control: no-store');$response=json_encode(['accepted'=>true]);header('Content-Length: '.strlen($response));header('Connection: close');echo $response;while(ob_get_level()>0)ob_end_flush();flush();
-                $deadline=microtime(true)+240;
-                try{do{$job=$store->processJob($id);if(!in_array($job['state'],['queued','processing'],true))break;}while(microtime(true)<$deadline);}catch(Throwable $e){applicationLog('error','Audience job failed',['job_id'=>$id,'error'=>$e->getMessage()]);$store->write("UPDATE marketing_jobs SET state='failed',error_message='Processing stopped. Resume to retry the remaining rows.' WHERE id=? AND audience_id=?",[$id,$audienceId]);}exit;
+                // Compatibility for already-open pages. Work is owned by the CLI worker.
+                $job=$store->job($id);releaseApplicationSessionLock();header('Content-Type: application/json');header('Cache-Control: no-store');echo json_encode(['accepted'=>true,'state'=>$job['state']],JSON_THROW_ON_ERROR);exit;
             case 'delete_export_history':
                 if(!$canDelete){http_response_code(403);exit('Only administrators can delete export history.');}
                 $deleted=$store->deleteExportHistory(is_array($_POST['export_ids']??null)?$_POST['export_ids']:[],($_POST['delete_all']??'')==='1');$redirect=$url(['view'=>'jobs','kind'=>'export']);$message=$deleted.' export history entries and saved downloads deleted. Connections were kept.';break;
-            case 'resume_job':$job=$store->job($id);if(!in_array($job['state'],['failed','processing'],true))throw new InvalidArgumentException('This job does not need to be resumed.');$store->write("UPDATE marketing_jobs SET state='queued',error_message='' WHERE id=? AND audience_id=?",[$id,$audienceId]);$redirect=$url(['view'=>'job','id'=>$id]);break;
+            case 'resume_job':$store->resumeJob($id);$redirect=$url(['view'=>'job','id'=>$id]);break;
             case 'save_audience':
                 if(!$canDelete)throw new InvalidArgumentException('Only administrators can change audience defaults.');$store->saveAudienceDefaults($_POST,$version);$redirect=$url(['view'=>'settings']);$message='Audience defaults saved.';break;
             default:throw new InvalidArgumentException('Unknown Audience action.');
@@ -151,20 +157,29 @@ if(isset($_GET['download'])){
 if(($_GET['export']??'')==='person'){
     if(!$canExport){http_response_code(403);exit;}$person=$store->person($id);$data=['person'=>$store->exportPerson($person,['fields'=>$store->fields(),'tag_names'=>array_column($store->tags(),'name','id'),'group_names'=>$store->catalog()['groups']['options']]),'notes'=>$store->all('SELECT body,actor_label,created_at,updated_at FROM marketing_notes WHERE contact_id=? ORDER BY id',[$id]),'activity'=>$store->all('SELECT event_type,details_json,actor_label,created_at FROM marketing_contact_events WHERE contact_id=? ORDER BY id',[$id])];releaseApplicationSessionLock();header('Content-Type: application/json; charset=UTF-8');header('Content-Disposition: attachment; filename="audience-person-'.$id.'.json"');header('Cache-Control: no-store');echo json_encode($data,JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);exit;
 }
-$tags=$store->tags(true);$groups=$store->groups(true);$fields=$store->fields();$catalog=$store->catalog();
+if ($isPost) {
+    // A submitted operation may have changed the choices or membership counts.
+    $tags=$store->tags(true,$withDefinitionCounts,withArchivedCounts:$withArchivedTagCounts);$groups=$store->groups(true,$withDefinitionCounts);$fields=$store->fields();
+    $catalog = $store->catalogForDefinitions($fields, $tags, $groups);
+}
 $activeTags=array_values(array_filter($tags,static fn($tag)=>empty($tag['archived_at'])));
 $activeGroups=array_values(array_filter($groups,static fn($group)=>empty($group['archived_at'])));
 $segments=$store->all('SELECT * FROM marketing_segments WHERE audience_id=? ORDER BY name,id',[$audienceId]);
-$sources=$store->all('SELECT DISTINCT c.source,'.audienceSignupSourceExpression().' source_type FROM marketing_contacts c WHERE c.audience_id=? AND c.deleted_at IS NULL ORDER BY c.source',[$audienceId]);
-$counts=$store->one("SELECT COALESCE(SUM(is_archived=0),0) records,COALESCE(SUM(is_archived=0 AND email_status IN ('subscribed','unsubscribed','non-subscribed')),0) total,COALESCE(SUM(is_archived=0 AND email_status='subscribed'),0) subscribed,COALESCE(SUM(is_archived=0 AND email_status='unsubscribed'),0) unsubscribed,COALESCE(SUM(is_archived=0 AND email_status='non-subscribed'),0) non_subscribed,COALESCE(SUM(is_archived=0 AND email_status='pending'),0) pending,COALESCE(SUM(is_archived=1),0) archived,COALESCE(SUM(is_archived=0 AND email_status='cleaned'),0) cleaned FROM marketing_contacts WHERE audience_id=? AND deleted_at IS NULL",[$audienceId]);
-[$where,$params]=$store->where($filters,$rules);$total=(int)$store->one("SELECT COUNT(*) n FROM marketing_contacts c WHERE $where",$params)['n'];
-$pageSize=audiencePageSize($_GET);$page=max(1,min(max(1,(int)ceil($total/$pageSize)),\Dnr\Http\RequestInput::positiveInt($_GET,'page')??1));
-$sort=audienceText($_GET,'sort')?:'created_at';$sortColumns=['email','first_name','last_name','email_status','source','created_at','updated_at'];foreach($fields as$field)if($field['field_type']==='date')$sortColumns[]='custom:'.(int)$field['id'];if(!in_array($sort,$sortColumns,true))$sort='created_at';$direction=($_GET['direction']??'desc')==='asc'?'asc':'desc';
-$connectionOrder=audienceConnectionOrder($sort,$direction,$fields);
-$rows=$store->all("SELECT c.* FROM marketing_contacts c WHERE $where ORDER BY $connectionOrder LIMIT ? OFFSET ?",[...$params,$pageSize,($page-1)*$pageSize]);
-['tags'=>$rowTags,'groups'=>$rowGroups]=$store->contactListRelations(array_column($rows,'id'));
+$pageSize=audiencePageSize($_GET);
+$sortColumns=['email','first_name','last_name','email_status','source','created_at','updated_at'];foreach($fields as$field)if($field['field_type']==='date')$sortColumns[]='custom:'.(int)$field['id'];
+['sort'=>$sort,'direction'=>$direction]=audienceConnectionSortPreference($_GET,$sortColumns,$view==='contacts'?$actor:0);
+if ($view === 'contacts') {
+    $sources=$store->all('SELECT DISTINCT c.source,'.audienceSignupSourceExpression().' source_type FROM marketing_contacts c WHERE c.audience_id=? AND c.deleted_at IS NULL ORDER BY c.source',[$audienceId]);
+    $counts=$store->one("SELECT COALESCE(SUM(is_archived=0),0) records,COALESCE(SUM(is_archived=0 AND email_status IN ('subscribed','unsubscribed','non-subscribed')),0) total,COALESCE(SUM(is_archived=0 AND email_status='subscribed'),0) subscribed,COALESCE(SUM(is_archived=0 AND email_status='unsubscribed'),0) unsubscribed,COALESCE(SUM(is_archived=0 AND email_status='non-subscribed'),0) non_subscribed,COALESCE(SUM(is_archived=0 AND email_status='pending'),0) pending,COALESCE(SUM(is_archived=1),0) archived,COALESCE(SUM(is_archived=0 AND email_status='cleaned'),0) cleaned FROM marketing_contacts WHERE audience_id=? AND deleted_at IS NULL",[$audienceId]);
+    [$where,$params] = $store->where($filters, $rules, $catalog);
+    $total = (int)$store->one("SELECT COUNT(*) n FROM marketing_contacts c WHERE $where",$params)['n'];
+    $page = max(1,min(max(1,(int)ceil($total/$pageSize)),\Dnr\Http\RequestInput::positiveInt($_GET,'page')??1));
+    $connectionOrder=audienceConnectionOrder($sort,$direction,$fields);
+    $rows=$store->all("SELECT c.* FROM marketing_contacts c WHERE $where ORDER BY $connectionOrder LIMIT ? OFFSET ?",[...$params,$pageSize,($page-1)*$pageSize]);
+    ['tags'=>$rowTags,'groups'=>$rowGroups]=$store->contactListRelations(array_column($rows,'id'));
+}
 $query=$filters+['rules'=>json_encode($rules,JSON_THROW_ON_ERROR),'sort'=>$sort,'direction'=>$direction,'per_page'=>$pageSize];if($segment)$query['segment']=(int)$segment['id'];
-$contact=['id'=>0,'version'=>0,'email'=>'','first_name'=>'','last_name'=>'','email_status'=>'non-subscribed','source'=>'Manual entry','custom'=>[],'tag_ids'=>[],'group_ids'=>[],'language'=>'','timezone'=>'','is_archived'=>0,'consent_note'=>''];
+$contact=['id'=>0,'version'=>0,'email'=>'','first_name'=>'','last_name'=>'','email_status'=>'non-subscribed','source'=>'Manual Entry','custom'=>[],'tag_ids'=>[],'group_ids'=>[],'language'=>'','timezone'=>'','is_archived'=>0,'consent_note'=>''];
 $events=[];$notes=[];$interactionHistory=[];$eventTotal=0;$eventSize=audiencePageSize($_GET,'activity_size');$eventPage=max(1,(int)($_GET['activity_page']??1));$tab=\Dnr\Http\RequestInput::enum($_GET,'tab',['overview','insights','notes','settings'],'overview');
 if($view==='contact'&&$id){try{$contact=array_replace($contact,$store->person($id));$eventFilter=audienceText($_GET,'activity_type');$days=(int)($_GET['activity_days']??30);if(!in_array($days,[0,7,30,90,365],true))$days=30;$activityYear=(int)($_GET['activity_year']??0);$activityRange=audienceText($_GET,'activity_range');if(preg_match('/^year:(20[0-9]{2})$/D',$activityRange,$rangeMatch))$activityYear=(int)$rangeMatch[1];elseif(in_array($activityRange,['30','90','0'],true)){$days=(int)$activityRange;$activityYear=0;}if($activityYear<2000||$activityYear>(int)gmdate('Y'))$activityYear=0;$notes=$store->all('SELECT * FROM marketing_notes WHERE contact_id=? ORDER BY id DESC',[$id]);}catch(InvalidArgumentException $e){http_response_code(404);exit($h($e->getMessage()));}}
 if($view==='contact'&&$id){
@@ -176,7 +191,7 @@ if($view==='contact'&&$id){
 }
 if($isPost&&$error!==''&&($_POST['action']??'')==='save_person'){$view='contact';$contact=array_replace($contact,array_intersect_key($_POST,$contact));}
 $job=null;if(in_array($view,['job','import'],true)&&$id){try{$job=$store->job($id);}catch(InvalidArgumentException $e){http_response_code(404);exit($h($e->getMessage()));}}
-$pageTitle=match($view){'tags'=>'Tags','groups'=>'Groups','fields'=>'Fields and merge tags','segments'=>'Segments','contact'=>$id?'Connection profile':'Add a single connection','settings'=>'Audience settings','import'=>'Import Connections','jobs'=>(($_GET['kind']??'import')==='export'?'Export history':'Import history'),'job'=>$job['name']??'Operation',default=>$filters['archived']==='1'?'Archived connections':'Connections'};
+$pageTitle=match($view){'tags'=>'Tags','groups'=>'Groups','fields'=>'Fields and Merge Tags','segments'=>'Segments','contact'=>$id?'Connection Profile':'Add a Single Connection','settings'=>'Audience Settings','import'=>'Import Connections','jobs'=>(($_GET['kind']??'import')==='export'?'Export History':'Import History'),'job'=>$job['name']??'Operation',default=>$filters['archived']==='1'?'Archived Connections':'Connections'};
 $editorRecovery=null;
 if($isPost&&$error!==''){
     $recoveryDialogs=['save_tag'=>'tag-editor','save_group'=>'group-editor','save_field'=>'field-editor','save_segment'=>'segment-builder','rename_segment'=>'rename-segment','bulk_tag_paste'=>'bulk-tag','unsubscribe_emails'=>'unsubscribe-emails'];

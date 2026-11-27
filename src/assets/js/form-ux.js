@@ -16,7 +16,7 @@
                 content.remove();
             });
             return textOnly.textContent.replace(/\s+/g, ' ').trim().replace(/[\s*:]+$/, '');
-        }).filter(Boolean).join(' ') || field.getAttribute('aria-label') || 'This field';
+        }).filter(Boolean).join(' ') || field.getAttribute('aria-label') || 'This Field';
     }
 
     function fieldValidationMessage(field) {
@@ -27,7 +27,7 @@
             if (!field.multiple && prompt && prompt.length <= 80 && /^(choose|select)\b/i.test(prompt)) {
                 return prompt.replace(/[.!…]+$/, '');
             }
-            return field.multiple ? 'Choose at least one option' : 'Choose an option';
+            return field.multiple ? 'Choose at least one option' : 'Choose an Option';
         }
         return field.validationMessage;
     }
@@ -105,6 +105,20 @@
             item.appendChild(link);
         }
 
+        function connectErrorMessage(field, item, message) {
+            const target = errorTarget(field);
+            if (target.closest('[data-sticky-toolbar]')) {
+                connect(target, item);
+                return;
+            }
+            const inline = doc.createElement('span');
+            inline.className = 'form-field-error';
+            inline.textContent = message;
+            const placement = target.closest('.date-picker-field, [data-phone-input-group], [data-address-region-control], [data-address-country-picker], label') || target;
+            placement.insertAdjacentElement('afterend', inline);
+            connect(target, inline);
+        }
+
         function showValidationErrors() {
             scheduled = false;
             pending.forEach(function (fields, form) {
@@ -119,18 +133,13 @@
                 const list = doc.createElement('ul');
                 fields.forEach(function (field) {
                     if (field.disabled || field.validity.valid) return;
+                    if (field.dataset?.datePicker && fields.has(errorTarget(field))) return;
                     clearFieldError(field);
                     const message = fieldValidationMessage(field);
                     const label = fieldLabel(field);
-                    const inline = doc.createElement('span');
-                    inline.className = 'form-field-error';
-                    inline.textContent = message;
-                    const target = errorTarget(field);
-                    const placement = target.closest('[data-phone-input-group], [data-address-region-control], [data-address-country-picker], label') || target;
-                    placement.insertAdjacentElement('afterend', inline);
-                    connect(errorTarget(field), inline);
                     const item = doc.createElement('li');
                     linkToField(item, field, label + ': ' + message);
+                    connectErrorMessage(field, item, message);
                     list.appendChild(item);
                 });
                 if (!list.children.length) return;
@@ -166,15 +175,9 @@
                 const field = doc.getElementById(item.dataset.errorFor);
                 if (!field) return;
                 const text = item.textContent;
-                const inline = doc.createElement('span');
-                inline.className = 'form-field-error';
-                inline.textContent = text;
-                const target = errorTarget(field);
-                const placement = target.closest('[data-phone-input-group], [data-address-region-control], [data-address-country-picker], label') || target;
-                placement.insertAdjacentElement('afterend', inline);
-                connect(target, inline);
                 item.replaceChildren();
                 linkToField(item, field, text);
+                connectErrorMessage(field, item, text);
             });
         });
         const firstSummary = summaries.find(function (summary) {

@@ -8,6 +8,7 @@ require_once __DIR__ . '/account_email_change_helpers.php';
 startSecureSession();
 requireLogin();
 $account_security_access = accountSecurityAccessAllowed();
+$account_mattermost_access = accountMattermostAccessAllowed();
 
 $user_id = (int) $_SESSION['user_id'];
 
@@ -354,7 +355,21 @@ $task_digest_day_options = [
 <body class="profile-page">
 <?php include 'templates/header.php'; ?>
 <main class="container profile-container">
-    <div class="page-heading profile-heading"><div><h1>My Profile</h1><p class="page-intro">Manage your personal details and profile picture.</p></div></div>
+    <div class="page-heading profile-heading">
+        <div>
+            <h1>My Profile</h1>
+            <p class="page-intro">Manage your personal details and profile picture.</p>
+        </div>
+        <div class="page-heading-actions">
+            <?php if ($account_security_access): ?>
+                <a href="two_factor_settings.php" class="button-secondary">Account Security</a>
+            <?php endif; ?>
+            <?php if ($account_mattermost_access): ?>
+                <a href="mattermost.php" class="button-secondary">Mattermost</a>
+            <?php endif; ?>
+            <a href="view_calendar.php#calendar-subscriptions-title" class="button-secondary">Calendar Subscriptions</a>
+        </div>
+    </div>
 
     <?php if (isset($error)): ?>
         <?php echo formErrorSummary($error); ?>
@@ -377,7 +392,7 @@ $task_digest_day_options = [
         <input type="hidden" name="action" value="save">
         <section class="profile-card profile-picture-card" aria-labelledby="profile-picture-heading" data-profile-picture-field>
             <div class="profile-picture-preview">
-                <img src="profile_picture.php?size=full&amp;v=<?php echo rawurlencode($profile_picture_version); ?>" alt="Current profile picture" data-profile-picture-preview>
+                <img src="profile_picture.php?size=full&amp;v=<?php echo rawurlencode($profile_picture_version); ?>" alt="Current Profile Picture" data-profile-picture-preview>
             </div>
             <div class="profile-picture-controls">
                 <h2 id="profile-picture-heading">Profile Picture</h2>
@@ -427,7 +442,7 @@ $task_digest_day_options = [
             <div class="form-group profile-timezone-field">
                 <label for="display_timezone">Display Timezone</label>
                 <select id="display_timezone" name="display_timezone" aria-describedby="display-timezone-help">
-                    <option value="">Not selected — UTC</option>
+                    <option value="">Not Selected — UTC</option>
                     <?php foreach(userTimezoneOptions()as$timezone=>$label): ?>
                     <option value="<?= htmlspecialchars($timezone,ENT_QUOTES,'UTF-8') ?>"<?= ($user['display_timezone']??'')===$timezone?' selected':'' ?>><?= htmlspecialchars($label,ENT_QUOTES,'UTF-8') ?></option>
                     <?php endforeach; ?>

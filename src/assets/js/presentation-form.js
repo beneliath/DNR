@@ -17,6 +17,8 @@
             if (heading) {
                 heading.textContent = "Presentation " + (index + 1);
             }
+            var duplicate = entry.querySelector("[data-duplicate-presentation]");
+            if (duplicate) duplicate.setAttribute("aria-label", "Duplicate Presentation " + (index + 1));
         });
     }
 
@@ -102,8 +104,7 @@
             input.dispatchEvent(new Event("change", { bubbles: true }));
         });
         input.addEventListener("change", function () {
-            status.textContent = input.files && input.files[0]
-                ? input.files[0].name + " selected. Select Save Changes to upload or replace." : "";
+            status.textContent = "";
         });
     }
 
@@ -189,7 +190,7 @@
     }
 
     function presentationEntryHasContent(entry) {
-        if (entry.querySelector('input[name$="[id]"]')) {
+        if (entry.querySelector('input[name$="[id]"]') || entry.querySelector('input[name$="[duplicate_from_id]"]')) {
             return true;
         }
         var id = presentationId(entry);
@@ -217,10 +218,17 @@
         );
     }
 
-    function hasPresentation() {
-        return presentationEntries().some(function (entry) {
-            return presentationEntryHasContent(entry);
-        });
+    function presentationNotRequired() {
+        return document.getElementById("presentation_not_required")?.checked === true;
+    }
+
+    function syncPresentationDetails() {
+        var details = document.getElementById("presentation-details");
+        if (details) {
+            details.hidden = presentationNotRequired();
+            details.disabled = details.hidden;
+        }
+        updateConfirmedAvailability();
     }
 
     function updateConfirmedAvailability() {
@@ -230,7 +238,7 @@
         }
         var confirmedOption = status.querySelector('option[value="confirmed"]');
         if (confirmedOption) {
-            confirmedOption.disabled = !hasPresentation();
+            confirmedOption.disabled = !presentationNotRequired() && !presentationEntries().some(presentationEntryHasContent);
         }
         status.setCustomValidity("");
     }
@@ -372,7 +380,9 @@
                     } else if (hasRemoval) {
                         notice.textContent = "Removal pending. Select Save Changes to remove the current " + fileType + ".";
                     } else if (hasReplacement) {
-                        notice.textContent = "Replacement pending. Select Save Changes to replace the current " + fileType + ".";
+                        notice.textContent = remove
+                            ? "Replacement pending. Select Save Changes to replace the current " + fileType + "."
+                            : "Select Save Changes to upload this file.";
                     } else {
                         notice.textContent = "";
                     }
@@ -406,11 +416,11 @@
             '  <p>' + description + '</p>',
             '  <button type="button" class="presentation-qr-preview" data-qr-preview-button data-copy-qr-url="" aria-label="Copy ' + label + '" hidden>',
             '    <img data-qr-preview alt="' + label + '">',
-            '    <span>Click QR code to copy</span>',
+            '    <span>Click QR Code to Copy</span>',
             '  </button>',
             '  <div class="presentation-qr-actions">',
-            '    <button type="button" class="presentation-paste-button" data-paste-qr aria-describedby="' + statusId + '">Paste QR code</button>',
-            '    <label class="presentation-file-picker" for="' + inputId + '">Choose image</label>',
+            '    <button type="button" class="presentation-paste-button" data-paste-qr aria-describedby="' + statusId + '">Paste QR Code</button>',
+            '    <label class="presentation-file-picker" for="' + inputId + '">Choose Image</label>',
             '  </div>',
             '  <input type="file" class="presentation-native-file" name="presentations[' + id + '][' + key + ']" id="' + inputId + '" accept="image/jpeg,image/png,image/webp" data-qr-file>',
             '  <span class="presentation-qr-status" id="' + statusId + '" data-copy-status role="status" aria-live="polite"></span>',
@@ -428,18 +438,18 @@
             '    <p>Anyone with the Speaker Notes QR code can open this PDF without signing in.</p>',
             '    <div class="presentation-pdf-picker-row">',
             '    <label class="presentation-file-picker" for="' + inputId + '">Choose PDF</label>',
-            '    <input type="file" class="presentation-native-file" name="presentations[' + id + '][' + key + ']" id="' + inputId + '" accept="application/pdf,.pdf" data-presentation-file-name>',
-            '    <span class="presentation-selected-file" data-selected-file-name>No PDF selected</span>',
+            '    <input type="file" class="presentation-native-file" name="presentations[' + id + '][' + key + ']" id="' + inputId + '" accept="application/pdf,.pdf" aria-describedby="' + inputId + '_save_notice" data-presentation-file-name>',
+            '    <span class="presentation-selected-file" role="status" data-selected-file-name data-empty-file-label="No PDF Selected">No PDF Selected</span>',
             '    </div>',
             '    </div>',
             '    <div class="presentation-file-drop" data-file-drop>',
             '      <button type="button" class="presentation-file-drop-button" data-file-drop-button>',
             '        <svg class="presentation-drop-icon" viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>',
-            '        <strong>Drop PDF here</strong>',
-            '        <span>or click to choose · .pdf · up to 100 MB</span>',
-            '        <span>Select Save Changes to upload or replace.</span>',
+            '        <strong>Drop PDF Here</strong>',
+            '        <span>Or Click to Choose · .pdf · Up to 100 MB</span>',
             '      </button>',
             '      <span class="presentation-drop-status" data-file-drop-status role="status" aria-live="polite"></span>',
+            '      <p id="' + inputId + '_save_notice" class="presentation-file-save-notice" data-file-save-notice data-file-type="PDF" role="status" hidden></p>',
             '    </div>',
             '  </div>'
         ].join("");
@@ -455,18 +465,18 @@
             '    <p>Anyone with the PPT Slidedeck QR code can download this PowerPoint file without signing in.</p>',
             '    <div class="presentation-pdf-picker-row">',
             '    <label class="presentation-file-picker" for="' + inputId + '">Choose PPT</label>',
-            '    <input type="file" class="presentation-native-file" name="presentations[' + id + '][' + key + ']" id="' + inputId + '" accept=".ppt,.pptx,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation" data-presentation-file-name>',
-            '    <span class="presentation-selected-file" data-selected-file-name>No PowerPoint selected</span>',
+            '    <input type="file" class="presentation-native-file" name="presentations[' + id + '][' + key + ']" id="' + inputId + '" accept=".ppt,.pptx,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation" aria-describedby="' + inputId + '_save_notice" data-presentation-file-name>',
+            '    <span class="presentation-selected-file" role="status" data-selected-file-name data-empty-file-label="No PowerPoint Selected">No PowerPoint Selected</span>',
             '    </div>',
             '    </div>',
             '    <div class="presentation-file-drop" data-file-drop>',
             '      <button type="button" class="presentation-file-drop-button" data-file-drop-button>',
             '        <svg class="presentation-drop-icon" viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>',
-            '        <strong>Drop PowerPoint here</strong>',
-            '        <span>or click to choose · .ppt or .pptx · up to 500 MB</span>',
-            '        <span>Select Save Changes to upload or replace.</span>',
+            '        <strong>Drop PowerPoint Here</strong>',
+            '        <span>Or Click to Choose · .ppt or .pptx · Up to 500 MB</span>',
             '      </button>',
             '      <span class="presentation-drop-status" data-file-drop-status role="status" aria-live="polite"></span>',
+            '      <p id="' + inputId + '_save_notice" class="presentation-file-save-notice" data-file-save-notice data-file-type="PPT" role="status" hidden></p>',
             '    </div>',
             '  </div>'
         ].join("");
@@ -479,8 +489,10 @@
             '    <h3>Presentation Files &amp; QR Codes</h3>',
             '    <p>PDF Speaker Notes may be up to 100 MB. PPT Slidedeck (.ppt or .pptx) may be up to 500 MB. Keep each save under 600 MB total. QR codes are generated when you save.</p>',
             '  </div>',
+            '  <div class="presentation-upload-cards">',
             pdfUploadMarkup(id),
             slidedeckUploadMarkup(id),
+            '  </div>',
             '  <p>Save the presentation to download its unique QR codes.</p>',
             '</div>'
         ].join("");
@@ -623,21 +635,30 @@
 
     function presentationMarkup(id) {
         return [
-            '<h3 class="presentation-entry-heading">Presentation</h3>',
+            '<div class="presentation-entry-banner">',
+            '  <h3 class="presentation-entry-heading">Presentation</h3>',
+            '  <button type="button" class="button-secondary" data-duplicate-presentation>Duplicate Presentation</button>',
+            '</div>',
             '<div class="presentation-fields">',
-            '  <div class="form-field topic">',
-            '    <label for="presentation_topic_' + id + '">Topic/Title</label>',
-            '    <input type="text" name="presentations[' + id + '][topic_title]" id="presentation_topic_' + id + '" maxlength="255">',
-            '  </div>',
-            '  <div class="datetime-row">',
+            '  <div class="presentation-primary-fields">',
             '    <div class="form-field">',
-            '      <label for="presentation_date_' + id + '">Date</label>',
-            '      <input type="date" name="presentations[' + id + '][presentation_date]" id="presentation_date_' + id + '">',
+            '      <label for="presentation_topic_' + id + '">Topic/Title</label>',
+            '      <input type="text" name="presentations[' + id + '][topic_title]" id="presentation_topic_' + id + '" maxlength="255">',
             '    </div>',
             '    <div class="form-field">',
+            '      <label for="speaker_id_' + id + '">Speaker</label>',
+            '      <select name="presentations[' + id + '][speaker_id]" id="speaker_id_' + id + '"></select>',
+            '    </div>',
+            '  </div>',
+            '  <div class="presentation-session-fields">',
+            '    <div class="form-field presentation-date-field">',
+            '      <label for="presentation_date_' + id + '">Date</label>',
+            '      <input type="text" data-date-picker="date" placeholder="YYYY-MM-DD" name="presentations[' + id + '][presentation_date]" id="presentation_date_' + id + '">',
+            '    </div>',
+            '    <div class="form-field presentation-time-field">',
             '      <label for="presentation_time_' + id + '">Time</label>',
             '      <div class="time-input-container">',
-            '        <input type="text" id="presentation_time_' + id + '" inputmode="numeric" pattern="[0-9]{1,2}:[0-9]{2}" placeholder="HH:MM or 1530">',
+            '        <input type="text" name="presentation_time_' + id + '" id="presentation_time_' + id + '" inputmode="numeric" pattern="[0-9]{1,2}:[0-9]{2}" placeholder="HH:MM or 1530">',
             '        <div class="ampm-radio">',
             '          <label><input type="radio" name="presentation_ampm_' + id + '" value="AM" checked> AM</label>',
             '          <label><input type="radio" name="presentation_ampm_' + id + '" value="PM"> PM</label>',
@@ -645,23 +666,15 @@
             '      </div>',
             '      <input type="hidden" name="presentations[' + id + '][presentation_time]" id="presentation_time_hidden_' + id + '">',
             '    </div>',
-            '  </div>',
-            '  <div class="speaker-row">',
-            '    <div class="form-field speaker">',
-            '      <label for="speaker_id_' + id + '">Speaker</label>',
-            '      <select name="presentations[' + id + '][speaker_id]" id="speaker_id_' + id + '"></select>',
-            '    </div>',
-            '    <div class="form-field attendance">',
-            '      <label for="duration_minutes_' + id + '">Duration (minutes)</label>',
+            '    <div class="form-field">',
+            '      <label for="duration_minutes_' + id + '">Duration (Minutes)</label>',
             '      <input type="number" name="presentations[' + id + '][duration_minutes]" id="duration_minutes_' + id + '" min="1" max="1440" step="1" value="60">',
             '    </div>',
-            '  </div>',
-            '  <div class="attendance-row">',
-            '    <div class="form-field attendance">',
+            '    <div class="form-field">',
             '      <label for="expected_attendance_' + id + '">Expected Attendance</label>',
             '      <input type="number" name="presentations[' + id + '][expected_attendance]" id="expected_attendance_' + id + '" min="1" step="1">',
             '    </div>',
-            '    <div class="form-field attendance">',
+            '    <div class="form-field">',
             '      <label for="actual_attendance_' + id + '">Actual Attendance</label>',
             '      <input type="number" name="presentations[' + id + '][actual_attendance]" id="actual_attendance_' + id + '" min="0" step="1">',
             '    </div>',
@@ -674,9 +687,69 @@
         ].join("");
     }
 
-    window.addPresentation = function () {
+    function copyPresentationFields(source, copy) {
+        var sourceId = presentationId(source);
+        var copyId = presentationId(copy);
+        for (var field of ["presentation_topic", "speaker_id", "presentation_date", "presentation_time",
+            "duration_minutes", "expected_attendance", "actual_attendance"]) {
+            document.getElementById(field + "_" + copyId).value = document.getElementById(field + "_" + sourceId).value;
+        }
+        var period = source.querySelector('input[type="radio"]:checked');
+        if (period) copy.querySelector('input[type="radio"][value="' + period.value + '"]').checked = true;
+        updatePresentationTime(copyId);
+
+        // Carry the saved source only as provenance. The copy never submits an existing presentation ID.
+        var saved = source.querySelector('input[name$="[id]"], input[name$="[duplicate_from_id]"]');
+        if (saved) {
+            var origin = document.createElement("input");
+            origin.type = "hidden";
+            origin.name = "presentations[" + copyId + "][duplicate_from_id]";
+            origin.value = saved.value;
+            copy.appendChild(origin);
+        }
+        for (var asset of ["speaker_notes", "ppt_slidedeck"]) {
+            var originalInput = document.getElementById(asset + "_" + sourceId);
+            var newInput = document.getElementById(asset + "_" + copyId);
+            if (originalInput.files.length) newInput.files = originalInput.files;
+            var originalCard = originalInput.closest(".presentation-notes-card");
+            var newCard = newInput.closest(".presentation-notes-card");
+            for (var detail of originalCard.querySelectorAll("[data-presentation-pending-upload], .presentation-existing-asset")) {
+                var metadata = detail.cloneNode(true);
+                var remove = metadata.querySelector('input[type="checkbox"]');
+                if (remove) {
+                    remove.name = "presentations[" + copyId + "][remove_" + asset + "]";
+                    remove.checked = detail.querySelector('input[type="checkbox"]').checked;
+                    remove.setAttribute("aria-describedby", newInput.id + "_save_notice");
+                }
+                newCard.querySelector(".presentation-pdf-picker-row").before(metadata);
+            }
+            newCard.querySelector(".presentation-file-picker").textContent = originalCard.querySelector(".presentation-file-picker").textContent;
+            newCard.querySelector("[data-selected-file-name]").dataset.emptyFileLabel = originalCard.querySelector("[data-selected-file-name]").dataset.emptyFileLabel;
+        }
+    }
+
+    // Copies can share a selected File until one of the inputs changes. Send the bytes once,
+    // including when the original draft row was removed and a copy is now the first owner.
+    function identifySharedUploads(form) {
+        var sources = new Map();
+        for (var input of form.querySelectorAll("input[data-presentation-file-name]")) {
+            delete input.dataset.sharedUploadRow;
+            var file = input.files[0];
+            if (!file) continue;
+            var entry = input.closest(".presentation-entry");
+            var asset = input.name.endsWith("[speaker_notes]") ? "speaker_notes" : "ppt_slidedeck";
+            var first = sources.get(file);
+            if (first && first.asset === asset && !entry.querySelector('input[name$="[id]"]')) {
+                input.dataset.sharedUploadRow = first.row;
+            } else {
+                sources.set(file, {row: presentationId(entry), asset: asset});
+            }
+        }
+    }
+
+    window.addPresentation = function (source) {
         updateAllPresentationTimes();
-        var entries = presentationEntries();
+        var entries = source ? [source] : presentationEntries();
         var startInput = document.getElementById("event_start_date");
         var endInput = document.getElementById("event_end_date");
         for (var existingEntry of entries) {
@@ -690,7 +763,8 @@
         entry.className = "presentation-entry";
         entry.id = "presentation-" + id;
         entry.innerHTML = presentationMarkup(id);
-        presentationContainer().appendChild(entry);
+        if (source) source.after(entry);
+        else presentationContainer().appendChild(entry);
         updatePresentationHeadings();
         var speakerSelect = document.getElementById("speaker_id_" + id);
         var sourceSelect = document.getElementById("presentations-container").querySelector('select[name$="[speaker_id]"]');
@@ -698,6 +772,7 @@
             speakerSelect.appendChild(option.cloneNode(true));
         });
         speakerSelect.value = defaultSpeaker();
+        if (source) copyPresentationFields(source, entry);
         wirePresentationEntry(entry);
         applyPresentationDateConstraints();
         updateConfirmedAvailability();
@@ -715,6 +790,7 @@
     };
 
     window.validateEngagementPresentations = function () {
+        if (presentationNotRequired()) return true;
         updateAllPresentationTimes();
         var startInput = document.getElementById("event_start_date");
         var endInput = document.getElementById("event_end_date");
@@ -726,8 +802,8 @@
             }
         }
 
-        if (status && status.value === "confirmed" && !hasPresentation()) {
-            status.setCustomValidity("Add at least one presentation before confirming this engagement.");
+        if (status && status.value === "confirmed" && !presentationEntries().some(presentationEntryHasContent)) {
+            status.setCustomValidity("Add at least one presentation or select “No Presentation Required” before confirming this engagement.");
             status.reportValidity();
             status.focus();
             return false;
@@ -748,6 +824,10 @@
         var startInput = document.getElementById("event_start_date");
         var endInput = document.getElementById("event_end_date");
         var status = document.getElementById("confirmation_status");
+        var requirementCheckbox = document.getElementById("presentation_not_required");
+        if (requirementCheckbox) {
+            requirementCheckbox.addEventListener("change", syncPresentationDetails);
+        }
         if (startInput) {
             startInput.addEventListener("change", applyPresentationDateConstraints);
         }
@@ -758,9 +838,27 @@
             status.addEventListener("change", updateConfirmedAvailability);
         }
         document.querySelectorAll(".engagement-form").forEach(function (form) {
-            form.addEventListener("submit", updateAllPresentationTimes);
+            form.addEventListener("submit", function () {
+                if (presentationNotRequired()) return;
+                updateAllPresentationTimes();
+                identifySharedUploads(form);
+            });
+            form.addEventListener("formdata", function (event) {
+                if (presentationNotRequired()) return;
+                for (var input of form.querySelectorAll("[data-shared-upload-row]")) {
+                    var match = input.name.match(/^presentations\[(\d+)\]\[(speaker_notes|ppt_slidedeck)\]$/);
+                    if (!match) continue;
+                    event.formData.delete(input.name);
+                    event.formData.set("presentations[" + match[1] + "][upload_from][" + match[2] + "]", input.dataset.sharedUploadRow);
+                }
+            });
         });
         document.addEventListener("click", function (event) {
+            var duplicateButton = event.target.closest("[data-duplicate-presentation]");
+            if (duplicateButton) {
+                window.addPresentation(duplicateButton.closest(".presentation-entry"));
+                return;
+            }
             var addButton = event.target.closest("[data-add-presentation]");
             if (addButton) {
                 window.addPresentation();
@@ -779,6 +877,6 @@
             document.querySelectorAll("[data-qr-uploader]").forEach(releaseQrPreview);
         });
         applyPresentationDateConstraints();
-        updateConfirmedAvailability();
+        syncPresentationDetails();
     });
 })();

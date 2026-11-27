@@ -6,7 +6,7 @@ require_once __DIR__.'/audience_flow_presentation.php';
 function renderAudienceFlowWorkspace(AudienceStore $store,array $audience,string $view,int $id,string $message,string $error,bool $canManage,bool $canDelete,string $displayName,int $actor): void
 {
     $h=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');$url=static fn(array $p=[])=>'audience.php'.($p?'?'.http_build_query($p):'');
-    $audienceId=$store->audienceId;$available=$store->flowAvailable();$recover=null;
+    $audienceId=$store->audienceId;$available=$store->flowAvailable();$recover=null;$renameRecovery=null;
     $json=($_POST['format']??'')==='json';$respond=static function(array $data,int $status=200):void{http_response_code($status);header('Content-Type: application/json; charset=UTF-8');header('Cache-Control: no-store');echo json_encode($data,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_THROW_ON_ERROR);};
     if($_SERVER['REQUEST_METHOD']==='POST'){
         requireValidCsrfToken();if(!$canManage){http_response_code(403);exit('An editor or administrator must manage automations.');}
@@ -35,8 +35,10 @@ function renderAudienceFlowWorkspace(AudienceStore $store,array $audience,string
                     requireRecentAdminElevation($url(['view'=>$view,'id'=>$id]));
                     if(audienceText($_POST,'confirm',10)!=='DELETE')throw new InvalidArgumentException('Type DELETE to permanently delete this archived flow and its execution history.');
                 }
-                $id=$store->flowOperation($id,$version,$op,audienceText($_POST,'node',40));$message=match($op){'activate'=>'Flow turned on. New qualifying activity can enter.','pause'=>'Flow paused. Connections keep their positions.','archive','remove'=>'Flow archived. Queued actions were cancelled.','restore'=>'Flow restored as a draft.','delete'=>'Flow permanently deleted.',default=>'Flow updated.'};
-                if(in_array($op,['archive','remove','restore','delete'],true)){$redirectView='automations';$id=0;$redirectUrl=$url(['view'=>'automations']+array_intersect_key($_GET,array_flip(['tab','trash','q','state','sort','page','per_page'])));}
+                $name=$op==='rename'?audienceText($_POST,'name',100):'';
+                $id=$store->flowOperation($id,$version,$op,audienceText($_POST,'node',40),$name);
+                $message=match($op){'rename'=>'Flow name saved.','activate'=>'Flow turned on. New qualifying activity can enter.','pause'=>'Flow paused. Connections keep their positions.','archive','remove'=>'Flow archived. Queued actions were cancelled.','restore'=>'Flow restored as a draft.','delete'=>'Flow permanently deleted.',default=>'Flow updated.'};
+                if(in_array($op,['rename','archive','remove','restore','delete'],true)){$redirectView='automations';$id=0;$redirectUrl=$url(['view'=>'automations']+array_intersect_key($_GET,array_flip(['tab','trash','q','state','sort','page','per_page'])));}
             }elseif($action==='flow_classic'){
                 try{$classic=json_decode(audienceText($_POST,'classic',100000),true,32,JSON_THROW_ON_ERROR);}catch(JsonException){throw new InvalidArgumentException('Enter a valid supported classic workflow.');}
                 if(!is_array($classic))throw new InvalidArgumentException('Enter a supported classic workflow.');$d=audienceFlowClassicDocument($classic);$id=$store->saveFlow(audienceText($_POST,'name',100),$d);$message='Classic workflow converted to a private draft. Review it before turning it on.';
@@ -63,7 +65,13 @@ function renderAudienceFlowWorkspace(AudienceStore $store,array $audience,string
             }else throw new InvalidArgumentException('Choose a supported flow action.');
             if($json){$respond(['redirect'=>$redirectUrl??$url(array_filter(['view'=>$redirectView,'id'=>$id]))]);return;}
             $_SESSION['audience_message']=$message;header('Location: '.($redirectUrl??$url(array_filter(['view'=>$redirectView,'id'=>$id]))));return;
-        }catch(InvalidArgumentException $e){$error=$e->getMessage();if($json){$respond(['error'=>$error],422);return;}if(($_POST['action']??'')==='flow_save')$recover=$_POST;}
+        }catch(InvalidArgumentException $e){
+            $error=$e->getMessage();if($json){$respond(['error'=>$error],422);return;}
+            if(($_POST['action']??'')==='flow_save')$recover=$_POST;
+            if(($_POST['action']??'')==='flow_operation'&&($_POST['operation']??'')==='rename'){
+                $renameRecovery=['id'=>$id,'version'=>(int)($_POST['version']??0),'name'=>is_string($_POST['name']??null)?$_POST['name']:''];
+            }
+        }
     }
     if($view==='automations')$id=0;
     $flow=null;if($id&&$available){try{$flow=$store->flow($id,false,$view==='flow-report');}catch(InvalidArgumentException){http_response_code(404);exit('This flow is unavailable.');}}
@@ -71,13 +79,42 @@ function renderAudienceFlowWorkspace(AudienceStore $store,array $audience,string
     if($recover&&$flow){try{$flow['document']=audienceFlowDocument(json_decode($recover['document'],true,48,JSON_THROW_ON_ERROR));$flow['version']=(int)$recover['version'];$flow['name']=audienceText($recover,'name',100);}catch(Throwable){}}
     try{$listOptions=audienceFlowListOptions($view==='automations'?$_GET:[]);}catch(InvalidArgumentException $e){http_response_code(400);$error=$e->getMessage();$listOptions=audienceFlowListOptions([]);}
     $q=$view==='flow-templates'?audienceText($_GET,'q',100):$listOptions['q'];$state=$listOptions['state'];$flowSort=$listOptions['sort'];$flowOrder=match($flowSort){'updated'=>'f.updated_at DESC,f.id DESC','oldest'=>'f.created_at ASC,f.id ASC',default=>'f.created_at DESC,f.id DESC'};$classic=($_GET['tab']??'')==='classic';$trash=($_GET['trash']??'')==='1';$flows=[];$flowSize=audiencePageSize($_GET);$flowPage=max(1,(int)($_GET['page']??1));$flowTotal=0;
-    if($available){$where='f.audience_id=? AND f.deleted_at IS '.($trash?'NOT NULL':'NULL');$params=[$audienceId];if($q!==''){$where.=' AND LOCATE(?,f.name)>0';$params[]=$q;}if(in_array($state,['draft','running','paused'],true)){$where.=' AND f.state=?';$params[]=$state;}$where.=" AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(f.draft_json,'$.classic')),'false')='".($classic?'true':'false')."'";$flowTotal=(int)$store->one('SELECT COUNT(*) n FROM marketing_flows f WHERE '.$where,$params)['n'];$flowPage=min($flowPage,max(1,(int)ceil($flowTotal/$flowSize)));$flows=$store->all('SELECT f.id,f.name,f.state,f.version,f.created_at,f.updated_at,f.deleted_at,f.published_revision,(SELECT COUNT(*) FROM marketing_flow_runs r WHERE r.flow_id=f.id) started,(SELECT COUNT(*) FROM marketing_flow_runs r WHERE r.flow_id=f.id AND r.state=\'active\') active,(SELECT COUNT(*) FROM marketing_flow_runs r WHERE r.flow_id=f.id AND r.state=\'completed\') completed FROM marketing_flows f WHERE '.$where.' ORDER BY '.$flowOrder.' LIMIT ? OFFSET ?',[...$params,$flowSize,($flowPage-1)*$flowSize]);}
-    $tags=$store->tags();$groups=$store->groups();$fields=$store->fields();$catalog=$store->catalog();$rules=['match'=>'all','rules'=>[]];$filters=audienceListFilters([]);$segment=null;$job=null;$editorRecovery=null;
-    $campaignOptions=$store->all("SELECT id,name,campaign_type,JSON_UNQUOTE(JSON_EXTRACT(draft_json,'$.send_time.mode')) send_mode FROM marketing_campaigns WHERE audience_id=? AND deleted_at IS NULL AND campaign_type IN ('regular','plain-text') ORDER BY updated_at DESC LIMIT 500",[$audienceId]);
-    $surveyOptions=$store->all("SELECT id,name FROM marketing_collection_resources WHERE audience_id=? AND kind='survey' AND deleted_at IS NULL ORDER BY name LIMIT 500",[$audienceId]);
-    $flowOptions=$available?$store->all('SELECT id,name FROM marketing_flows WHERE audience_id=? AND deleted_at IS NULL ORDER BY name LIMIT 500',[$audienceId]):[];
+    if ($available && $view === 'automations') {
+        $where = 'f.audience_id=? AND f.deleted_at IS '.($trash ? 'NOT NULL' : 'NULL');
+        $params = [$audienceId];
+        if ($q !== '') { $where .= ' AND LOCATE(?,f.name)>0'; $params[] = $q; }
+        if (in_array($state, ['draft','running','paused'], true)) { $where .= ' AND f.state=?'; $params[] = $state; }
+        $where .= " AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(f.draft_json,'$.classic')),'false')='".($classic ? 'true' : 'false')."'";
+        $flowTotal = (int) $store->one('SELECT COUNT(*) n FROM marketing_flows f WHERE '.$where, $params)['n'];
+        $flowPage = min($flowPage, max(1, (int) ceil($flowTotal / $flowSize)));
+        $flows = $store->all('SELECT f.id,f.name,f.state,f.version,f.created_at,f.updated_at,f.deleted_at,f.published_revision
+            FROM marketing_flows f WHERE '.$where.' ORDER BY '.$flowOrder.' LIMIT ? OFFSET ?',
+            [...$params, $flowSize, ($flowPage - 1) * $flowSize]);
+        $runTotals = $store->flowRunTotals(array_column($flows, 'id'));
+        foreach ($flows as &$listedFlow) $listedFlow += $runTotals[(int) $listedFlow['id']];
+        unset($listedFlow);
+    }
+    $setup=$view==='automations'&&$available&&!$classic&&!$trash;
+    $editing=$view==='flow';
+    $tags=($setup||$editing)?$store->tags(withCounts:false):[];
+    $groups=($setup||$editing)?$store->groups(withCounts:false):[];
+    $fields=$editing?$store->fields():[];
+    $catalog=$editing?$store->catalog():[];
+    $rules=['match'=>'all','rules'=>[]];$filters=audienceListFilters([]);$segment=null;$job=null;$editorRecovery=null;
+    $campaignOptions=[];
+    if($editing||($view==='automations'&&$classic&&$canManage)){
+        // Sort only IDs. Including draft_json in this sort can exceed MySQL's sort buffer on one newsletter.
+        $ids=array_column($store->all("SELECT id FROM marketing_campaigns WHERE audience_id=? AND deleted_at IS NULL AND campaign_type IN ('regular','plain-text') ORDER BY updated_at DESC,id DESC LIMIT 500",[$audienceId]),'id');
+        if($ids){
+            $choices=$store->all("SELECT id,name,campaign_type,JSON_UNQUOTE(JSON_EXTRACT(draft_json,'$.send_time.mode')) send_mode FROM marketing_campaigns WHERE audience_id=? AND id IN (".implode(',',array_fill(0,count($ids),'?')).')',[$audienceId,...$ids]);
+            $byId=array_column($choices,null,'id');
+            foreach($ids as$campaignId)if(isset($byId[$campaignId]))$campaignOptions[]=$byId[$campaignId];
+        }
+    }
+    $surveyOptions=$editing?$store->all("SELECT id,name FROM marketing_collection_resources WHERE audience_id=? AND kind='survey' AND deleted_at IS NULL ORDER BY name LIMIT 500",[$audienceId]):[];
+    $flowOptions=$editing&&$available?$store->all('SELECT id,name FROM marketing_flows WHERE audience_id=? AND deleted_at IS NULL ORDER BY name LIMIT 500',[$audienceId]):[];
     $flowSetupTasks=[];$nativeFlowTotal=0;
-    if($view==='automations'&&$available&&!$classic&&!$trash){
+    if($setup){
         $nativeFlowTotal=(int)$store->one("SELECT COUNT(*) n FROM marketing_flows WHERE audience_id=? AND deleted_at IS NULL AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(draft_json,'$.classic')),'false')='false'",[$audienceId])['n'];
         $welcome=$store->one("SELECT id FROM marketing_flows WHERE audience_id=? AND deleted_at IS NULL AND (JSON_UNQUOTE(JSON_EXTRACT(draft_json,'$.trigger.type'))='signup' OR JSON_CONTAINS(JSON_EXTRACT(draft_json,'$.additional_triggers'),JSON_OBJECT('type','signup'))) AND JSON_CONTAINS(JSON_EXTRACT(draft_json,'$.nodes'),JSON_OBJECT('type','email')) LIMIT 1",[$audienceId]);
         $hosted=$store->collectionAvailable()?$store->one("SELECT id FROM marketing_collection_resources WHERE audience_id=? AND kind='hosted' AND state='published' AND deleted_at IS NULL LIMIT 1",[$audienceId]):null;
@@ -85,17 +122,17 @@ function renderAudienceFlowWorkspace(AudienceStore $store,array $audience,string
         if($store->sesAvailable()){$ses=$store->sesSettings();$readiness=$store->sendingReadiness($ses['from_email']??'',audienceJson($audience['settings_json']));$ready=$readiness['ready'];}
         $flowSetupTasks=audienceFlowSetupTasks(['welcome'=>(bool)$welcome,'form'=>(bool)$hosted,'organize'=>(bool)($tags||$groups),'delivery'=>$ready],$canDelete);
     }
-    $report=$flow?$store->flowReport($id,$_GET):null;$validation=$flow?$store->flowValidate($flow['document']):[];
     if($view==='flow-report'&&($_GET['download']??'')==='csv'){
         if(!$canManage){http_response_code(403);exit('Export requires an editor or administrator.');}
         releaseApplicationSessionLock();
         // Finish staging before emitting CSV headers, so a query/disk failure cannot masquerade as a complete export.
         $out=tmpfile();if($out===false)throw new RuntimeException('Unable to stage the flow export.');
         try{
-            if(fputcsv($out,['Execution','Connection','State','Step','Started','Finished'],',','"','')===false)throw new RuntimeException('Unable to write the flow export.');
+            if(fputcsv($out,['Execution','Connection','State','Step','Started','Finished','Outcome'],',','"','')===false)throw new RuntimeException('Unable to write the flow export.');
             $exported=0;
             foreach($store->flowExportRuns($id,$_GET)as$r){
-                if(fputcsv($out,array_map('audienceCsvCell',[(string)$r['id'],$r['deleted_at']?'Removed connection':$r['email'],$r['state'],$r['node_key'],$r['started_at'],$r['ended_at']??'']),',','"','')===false)throw new RuntimeException('Unable to write the flow export.');
+                $outcome = audienceFlowRunOutcome($r);
+                if(fputcsv($out,array_map('audienceCsvCell',[(string)$r['id'],$r['deleted_at']?'Removed connection':$r['email'],$r['state'],$r['node_key'],$r['started_at'],$r['ended_at']??'',AUDIENCE_FLOW_RUN_LABELS[$outcome]??$outcome]),',','"','')===false)throw new RuntimeException('Unable to write the flow export.');
                 $exported++;
             }
             $bytes=ftell($out);if($bytes===false||!rewind($out))throw new RuntimeException('Unable to read the flow export.');
@@ -105,8 +142,14 @@ function renderAudienceFlowWorkspace(AudienceStore $store,array $audience,string
         }finally{fclose($out);}
         return;
     }
+    $report = match ($view) {
+        'flow' => ['nodes'=>$store->flowNodeCounts($id)],
+        'flow-report' => $store->flowReport($id, $_GET),
+        default => null,
+    };
+    $validation=$flow?$store->flowValidate($flow['document']):[];
     $flowPreview=$view==='flow-templates'&&isset(audienceFlowTemplates()[$_GET['preview']??''])?audienceText($_GET,'preview',30):null;
-    $pageTitle=$flow?$flow['name']:($view==='flow-templates'?($flowPreview?'Flow template':'Flow templates'):'Automations');$csrf=csrfInput();$themeKey=currentAccountKey().':'.$actor.':'.$audienceId;
+    $pageTitle=$flow?$flow['name']:($view==='flow-templates'?($flowPreview?'Flow template':'Flow Templates'):'Automations');$csrf=csrfInput();$themeKey=currentAccountKey().':'.$actor.':'.$audienceId;
     releaseApplicationSessionLock();
     ?><!doctype html><html lang="en"><?php renderPageHead(applicationPageTitle($pageTitle),['styles'=>['assets/css/pages/audience.min.css','assets/css/pages/audience-flows.min.css'],'scripts'=>['assets/js/audience.min.js','assets/js/audience-flows.min.js']]);include __DIR__.'/templates/audience/workspace.php';?></html><?php
 }

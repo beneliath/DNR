@@ -21,11 +21,12 @@ trait AudienceContacts
     public function personInteractionHistory(int $personId): array
     {
         $this->person($personId);
-        $rows=$this->all("SELECT event_type,details_json,created_at FROM marketing_contact_events WHERE contact_id=? AND event_type IN ('signup-permission','subscription-confirmed','preferences','status','survey-response') AND JSON_CONTAINS_PATH(details_json,'one','$.interaction_location.ip_address') ORDER BY id",[$personId]);
+        $rows=$this->all("SELECT event_type,details_json,created_at FROM marketing_contact_events WHERE contact_id=? AND event_type IN ('signup-permission','subscription-confirmed','preferences','status','survey-response') AND JSON_CONTAINS_PATH(details_json,'one','$.interaction_location') ORDER BY id",[$personId]);
         $history=[];
         foreach($rows as $row){
             $details=audienceJson($row['details_json']);
-            if(!is_array($details['interaction_location']??null))continue;
+            $location=$details['interaction_location']??null;
+            if(!is_array($location)||(empty($location['ip_address'])&&audienceInteractionPlace($location)===''))continue;
             $key=match($row['event_type']){
                 'signup-permission'=>'signup',
                 'subscription-confirmed'=>'confirmed',
@@ -36,7 +37,7 @@ trait AudienceContacts
             };
             if($key==='')continue;
             if(in_array($key,['signup','confirmed'],true)&&isset($history[$key]))continue;
-            $history[$key]=['at'=>$row['created_at'],'location'=>$details['interaction_location']];
+            $history[$key]=['at'=>$row['created_at'],'location'=>$location];
         }
         return $history;
     }
@@ -69,13 +70,13 @@ trait AudienceContacts
         return compact('tags', 'groups');
     }
 
-    public function where(array $filters, array $rules = ['match'=>'all','rules'=>[]]): array
+    public function where(array $filters, array $rules = ['match'=>'all','rules'=>[]], ?array $catalog = null): array
     {
         $sql = '1=1'; $params = [];
         if (($filters['archived'] ?? '0') !== 'all') { $sql .= ' AND c.is_archived=?'; $params[] = (int)($filters['archived'] ?? 0); }
         if (($filters['q'] ?? '') !== '') { $sql .= " AND (LOCATE(?,c.email)>0 OR LOCATE(?,CONCAT(c.first_name,' ',c.last_name))>0)"; array_push($params,$filters['q'],$filters['q']); }
         foreach(['status','source']as$key)if(isset($filters[$key])&&!is_array($filters[$key]))$filters[$key]=$filters[$key]===''?[]:[$filters[$key]];
-        [$advanced,$values] = audienceCompileRules(audienceActiveRules($filters,$rules,false),$this->catalog());
+        [$advanced,$values] = audienceCompileRules(audienceActiveRules($filters,$rules,false),$catalog ?? $this->catalog());
         return ['c.audience_id=? AND c.deleted_at IS NULL AND (' . $sql . ') AND (' . $advanced . ')',[$this->audienceId,...$params,...$values]];
     }
 
@@ -90,7 +91,7 @@ trait AudienceContacts
         return [$sql,$params];
     }
 
-    public function savePerson(array $input, int $id = 0, int $version = 0, string $origin = 'Manual entry'): int
+    public function savePerson(array $input, int $id = 0, int $version = 0, string $origin = 'Manual Entry'): int
     {
         return $this->transaction(function () use ($input,$id,$version,$origin) {
             $previous = $id ? $this->person($id,true) : null;
@@ -132,7 +133,10 @@ trait AudienceContacts
             foreach ($groupIds as $group) $this->write('INSERT INTO marketing_contact_groups (contact_id,option_id) VALUES (?,?)',[$id,$group]);
             $changed=[];foreach(['first_name','last_name','language','timezone']as$key)if(!$previous||($previous[$key]??'')!==($key==='language'?$language:($key==='timezone'?$timezone:$data[$key])))$changed[]=$key;foreach($custom as$key=>$value)if(!$previous||($previous['custom'][$key]??'')!==$value)$changed[]=(string)$key;
             $this->event($id,$previous?'contact_updated':'contact_added',['email'=>$data['email'],'status'=>$data['email_status'],'consent_note'=>$data['consent_note'],'changed_fields'=>$changed,'origin'=>$origin]);
-            if ($previous && $previous['email_status']!==$data['email_status']) $this->event($id,'subscription_changed',['from'=>$previous['email_status'],'to'=>$data['email_status'],'consent_note'=>$data['consent_note'],'origin'=>$origin]);
+            if ($previous && $previous['email_status']!==$data['email_status']) {
+                if ($data['email_status']==='subscribed') $this->activatePendingSignupTags($id);
+                $this->event($id,'subscription_changed',['from'=>$previous['email_status'],'to'=>$data['email_status'],'consent_note'=>$data['consent_note'],'origin'=>$origin]);
+            }
             if ($tagIds !== ($previous['tag_ids']??[])) $this->event($id,'tags_changed',['tag_ids'=>$tagIds,'added'=>array_values(array_diff($tagIds,$previous['tag_ids']??[])),'removed'=>array_values(array_diff($previous['tag_ids']??[],$tagIds))]);
             if ($groupIds !== ($previous['group_ids']??[])) $this->event($id,'groups_changed',['group_ids'=>$groupIds,'added'=>array_values(array_diff($groupIds,$previous['group_ids']??[])),'removed'=>array_values(array_diff($previous['group_ids']??[],$groupIds))]);
             return $id;
@@ -159,7 +163,10 @@ trait AudienceContacts
                     && audienceDeletedEmailSuppressed($this->db,$this->audienceId,$id,hash('sha256',$data['email']))) throw new InvalidArgumentException('This address was permanently deleted. It can only resubscribe through a signup form and email confirmation.');
                 $this->write('UPDATE marketing_contacts SET email=?,email_status=?,version=version+1 WHERE id=? AND audience_id=?',[$data['email'],$status,$id,$this->audienceId]);
                 $detail+=['email'=>$data['email'],'status'=>$status,'consent_note'=>$data['consent_note']];
-                if ($person['email_status']!==$status) $this->event($id,'subscription_changed',['from'=>$person['email_status'],'to'=>$status,'consent_note'=>$data['consent_note']]);
+                if ($person['email_status']!==$status) {
+                    if ($status==='subscribed') $this->activatePendingSignupTags($id);
+                    $this->event($id,'subscription_changed',['from'=>$person['email_status'],'to'=>$status,'consent_note'=>$data['consent_note']]);
+                }
             } elseif ($section==='groups') {
                 $ids=audienceIds([...(array)($input['group_ids']??[]),...array_filter((array)($input['group_pick']??[]),fn($v)=>$v!=='')]);
                 $available=[];
@@ -196,11 +203,19 @@ trait AudienceContacts
     public function mutatePerson(int $id,int $version,string $action,array $params=[]): void
     {
         $this->transaction(function()use($id,$version,$action,$params){$person=$this->person($id,true);if((int)$person['version']!==$version)throw new InvalidArgumentException('This connection changed since selection. Reload before retrying.');
+            if ($action === 'subscribe') {
+                $consent = audienceText($params, 'consent_note', 1000);
+                if ($consent === '') throw new InvalidArgumentException('Record when and how these connections gave permission before subscribing.');
+                $this->saveProfileSection($id, $version, 'marketing', [
+                    'email' => $person['email'], 'email_consent' => '1', 'consent_note' => $consent,
+                ]);
+                return;
+            }
             if($action==='delete'){
                 $this->write('INSERT IGNORE INTO marketing_deleted_emails (audience_id,email_hash) VALUES (?,?)',[$this->audienceId,hash('sha256',$person['email'])]);
                 $this->write('DELETE FROM marketing_contact_tags WHERE contact_id=?',[$id]);$this->write('DELETE FROM marketing_contact_groups WHERE contact_id=?',[$id]);$this->write('DELETE FROM marketing_notes WHERE contact_id=?',[$id]);
                 $this->write("UPDATE marketing_contact_events SET details_json=JSON_OBJECT('redacted',true) WHERE contact_id=?",[$id]);
-                $this->write("UPDATE marketing_message_events e JOIN marketing_campaign_recipients r ON r.id=e.recipient_id AND r.audience_id=e.audience_id SET e.details_json=JSON_REMOVE(e.details_json,'$.interaction_location') WHERE r.audience_id=? AND r.contact_id=? AND JSON_CONTAINS_PATH(e.details_json,'one','$.interaction_location')",[$this->audienceId,$id]);
+                $this->write("UPDATE marketing_message_events e JOIN marketing_campaign_recipients r ON r.id=e.recipient_id AND r.audience_id=e.audience_id SET e.details_json=JSON_REMOVE(e.details_json,'$.interaction_location','$.bounce') WHERE r.audience_id=? AND r.contact_id=? AND JSON_CONTAINS_PATH(e.details_json,'one','$.interaction_location','$.bounce')",[$this->audienceId,$id]);
                 if($this->collectionAvailable()&&$this->one('SELECT id FROM marketing_collection_responses WHERE audience_id=? AND contact_id=? LIMIT 1',[$this->audienceId,$id]))$this->write('UPDATE marketing_collection_responses SET contact_id=NULL,payload_ciphertext=? WHERE audience_id=? AND contact_id=?',[\Dnr\Security\ApplicationKey::seal('{"redacted":true}'),$this->audienceId,$id]);
                 $this->redactPersonJobs($id,$person['email']);
                 $this->write("UPDATE marketing_contacts SET email=?,first_name='',last_name='',source='',notes='',custom_json=JSON_OBJECT(),language='',timezone='',email_status='unsubscribed',is_archived=1,deleted_at=UTC_TIMESTAMP(6),version=version+1 WHERE id=?",['deleted-'.$id.'@invalid.example',$id]);$this->event($id,'person_deleted');return;

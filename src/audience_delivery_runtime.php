@@ -19,15 +19,25 @@ function audienceExperimentVariants(array $draft):array
     foreach($experiment['variables'][$key]as$i=>$value){$copy=$base;switch($key){case 'subject':$copy['subject']=$value;break;case 'from':$copy['from_name']=$value;break;case 'content':$copy['content']=$i;$copy['design']=$i?($draft['design_variants'][$i]??$draft['design']):$draft['design'];break;case 'time':$copy['local']=$value;break;}$variants[]=$copy;}
     return $variants;
 }
+function audienceLocalSendTime(string $local,string $zone):string
+{
+    return (new DateTimeImmutable($local,new DateTimeZone($zone)))->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+}
+/** UTC deadlines for the confirmed wall time, including zones with no current subscribers. */
+function audienceTimewarpTimes(array $send):array
+{
+    $times=[];
+    foreach(DateTimeZone::listIdentifiers()as$zone)$times[$zone]=audienceLocalSendTime($send['local'],$zone);
+    return $times;
+}
 function audienceRecipientDue(array $send,string $zone,?int $now=null):string
 {
     if(($send['mode']??'')!=='schedule'||($send['delivery']??'specific')!=='timewarp')return audienceDispatchDue($send,$now);
     $now??=time();if(strtotime(($send['utc']??'').' UTC')<$now+86400)throw new InvalidArgumentException('Schedule Timewarp at least 24 hours ahead.');
-    $copy=$send;$copy['delivery']='specific';if(in_array($zone,DateTimeZone::listIdentifiers(),true))$copy['timezone']=$zone;
     // Per-recipient DST gaps move forward to the first valid local instant; repeated hours use PHP's first occurrence once.
-    $local=new DateTimeImmutable($copy['local'],new DateTimeZone($copy['timezone']));
-    if($local->getTimestamp()<$now+300)throw new InvalidArgumentException('A recipient’s local send time is too soon. Choose a later date.');
-    return $local->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+    $due=audienceLocalSendTime($send['local'],in_array($zone,DateTimeZone::listIdentifiers(),true)?$zone:$send['timezone']);
+    if(strtotime($due.' UTC')<$now+300)throw new InvalidArgumentException('A recipient’s local send time is too soon. Choose a later date.');
+    return $due;
 }
 /** Personal instructions belong in both alternatives of a test email. */
 function audienceTestEmailInstructions(array $message,string $instructions):array
@@ -111,7 +121,7 @@ function audienceServiceMailStatus(array $mail,array $events):array
             'cancelled'=>'This email request was cancelled.',
             default=>'No delivery details are recorded.',
         };
-        return ['label'=>ucfirst($mail['state']),'event_at'=>null,'detail'=>$detail];
+        return ['label'=>\Dnr\Domain\ReferenceData::label($mail['state']),'event_at'=>null,'detail'=>$detail];
     }
     $detail=match($chosen['event_type']){
         'send'=>'SES accepted the email; delivery is not yet confirmed.',
@@ -164,7 +174,8 @@ trait AudienceDeliveryRuntime
             $row=$kind==='template'?$this->emailTemplate($id):$this->campaign($id,true);if($kind!=='template'&&(!empty($row['draft']['experiment'])||!empty($row['draft']['design_variants'])))throw new InvalidArgumentException('A/B testing is not available in MessageMonkey.');if((int)$row['version']!==$version)throw new InvalidArgumentException('This email changed. Reload before sending a test.');
             if(!$this->sesAvailable())throw new InvalidArgumentException('Configure SES in Email delivery first.');
             if($kind==='template'){$draft=['design'=>$row['design'],'subject'=>audienceText($input,'test_subject',200)?:$row['name'],'from_email'=>audienceText($input,'test_from',254),'from_name'=>'MOED MessageMonkey'];$row['campaign_type']='regular';}else{$draft=$row['draft'];if($variant>0)$draft['design']=$this->campaignDesign($row,$variant);}$ready=$this->sendingReadiness($draft['from_email']??'',audienceJson($audience['settings_json']),true);if(!$ready['ready'])throw new InvalidArgumentException(implode(' ',$ready['reasons']));
-            if(empty($draft['subject'])||($row['campaign_type']==='plain-text'?empty($draft['text']):empty($draft['design'])))throw new InvalidArgumentException('Add a subject and email content before sending a test.');
+            if(trim((string)($draft['subject']??''))==='')throw new InvalidArgumentException('Add a subject line before sending a test.');
+            if($row['campaign_type']==='plain-text'?empty($draft['text']):empty($draft['design']))throw new InvalidArgumentException('Add email content before sending a test.');
             $recent=(int)$this->one("SELECT COUNT(*) n FROM marketing_service_mail WHERE audience_id=? AND actor_id=? AND kind='test' AND created_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 HOUR)",[$this->audienceId,$this->actorId])['n'];
             $operations=[];foreach($emails as$email)$operations[$email]=hash('sha256',$this->actorId.':'.$kind.':'.$id.':'.$version.':'.$key.':'.$email);$existing=(int)$this->one('SELECT COUNT(*) n FROM marketing_service_mail WHERE audience_id=? AND operation_key IN ('.implode(',',array_fill(0,count($operations),'?')).')',[$this->audienceId,...array_values($operations)])['n'];
             if($recent+count($emails)-$existing>50)throw new InvalidArgumentException('Wait before sending more tests. Each editor can queue 50 test recipients per hour.');
@@ -208,6 +219,8 @@ trait AudienceDeliveryRuntime
     }
     public function requestSubscriptionConfirmation(int $personId,string $base,array $collection=[]):void
     {
+        // The contact row serializes its confirmations. READ COMMITTED lets other contacts
+        // insert challenges while this transaction retires the previous token for this contact.
         $this->transaction(function()use($personId,$base,$collection){
             $ses=$this->sesSettings();if(audienceSesReasons($ses,$ses['from_email']??''))throw new InvalidArgumentException('Configure SES in Email delivery before requesting a confirmation.');
             $person=$this->person($personId,true);$context=$collection?$this->collectionConversionContext($collection):[];if(($person['is_archived']&&!$context)||$person['email_status']==='cleaned')throw new InvalidArgumentException('This address is not eligible for a subscription confirmation.');
@@ -220,14 +233,14 @@ trait AudienceDeliveryRuntime
             $this->write('UPDATE marketing_consent_challenges SET used_at=UTC_TIMESTAMP() WHERE audience_id=? AND contact_id=? AND used_at IS NULL',[$this->audienceId,$personId]);
             $this->write('INSERT INTO marketing_consent_challenges(audience_id,contact_id,email_hash,token_hash,service_mail_id,expires_at) VALUES (?,?,?,?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 24 HOUR))',[$this->audienceId,$personId,audienceDispatchEmailHash($person['email']),hash('sha256',$token),$mail]);
             $challengeId=(int)$this->db->insert_id;
-            // Keep pending profile additions server-side, separate from the PII-free email body.
+            // Bind pending signup additions to this contact and challenge, outside the email body.
             if($collection){
                 $context['challenge_id']=$challengeId;
                 if($person['is_archived'])$context['archive_event_id']=audienceLatestArchiveEvent($this->db,$this->audienceId,$personId);
-                if(isset($collection['profile']))$context['profile_ciphertext']=\Dnr\Security\ApplicationKey::seal(json_encode(['audience'=>$this->audienceId,'contact'=>$personId,'challenge'=>$challengeId,'email_hash'=>audienceDispatchEmailHash($person['email']),'profile'=>$collection['profile']],JSON_THROW_ON_ERROR));
+                if(isset($collection['profile'])||isset($collection['memberships']))$context['profile_ciphertext']=\Dnr\Security\ApplicationKey::seal(json_encode(['audience'=>$this->audienceId,'contact'=>$personId,'challenge'=>$challengeId,'email_hash'=>audienceDispatchEmailHash($person['email']),'profile'=>$collection['profile']??[],'memberships'=>$collection['memberships']??[]],JSON_THROW_ON_ERROR));
                 $this->write("INSERT INTO marketing_contact_events(contact_id,actor_user_id,actor_label,actor_type,event_type,details_json) VALUES (?,NULL,'Signup form','recipient','collection-confirmation',?)",[$personId,json_encode($context,JSON_THROW_ON_ERROR)]);
             }
-        });
+        }, readCommitted: true);
     }
     public function confirmSubscription(string $token,array $interactionLocation=[]):bool
     {
@@ -243,9 +256,12 @@ trait AudienceDeliveryRuntime
             if($deleted&&(!$attribution||$person['created_at']<$deleted['deleted_at']||$challenge['created_at']<$deleted['deleted_at']||$attribution['created_at']<$deleted['deleted_at']))return false;
             $context=$attribution?audienceJson($attribution['details_json']):[];
             if(!audienceConfirmationArchiveAllowed($this->db,$this->audienceId,$person,(int)$challenge['id'],$context))return false;
+            $memberships=null;
             if(isset($context['profile_ciphertext'])){
                 try{$pending=json_decode(\Dnr\Security\ApplicationKey::open($context['profile_ciphertext']),true,64,JSON_THROW_ON_ERROR);}catch(Throwable){return false;}
                 if(($pending['audience']??null)!==$this->audienceId||($pending['contact']??null)!==(int)$person['id']||($pending['challenge']??null)!==(int)$challenge['id']||!hash_equals($challenge['email_hash'],$pending['email_hash']??'')||!is_array($pending['profile']??null))return false;
+                if(isset($pending['memberships'])&&!is_array($pending['memberships']))return false;
+                $memberships=$pending['memberships']??null;
                 $profile=audienceCollectionProfileAdditions($person,$pending['profile'],$this->fields());
                 if($profile['changed_fields']){
                     $this->write('UPDATE marketing_contacts SET first_name=?,last_name=?,custom_json=? WHERE audience_id=? AND id=?',[$profile['first_name'],$profile['last_name'],json_encode((object)$profile['custom'],JSON_THROW_ON_ERROR),$this->audienceId,$person['id']]);
@@ -253,6 +269,13 @@ trait AudienceDeliveryRuntime
                 }
                 $this->write("UPDATE marketing_contact_events SET details_json=JSON_REMOVE(details_json,'$.profile_ciphertext') WHERE id=?",[$attribution['id']]);
             }
+            if($memberships===null&&$attribution){
+                // Links issued before membership staging still use their original published tags.
+                $revision=$this->one('SELECT document_json FROM marketing_collection_revisions WHERE audience_id=? AND resource_id=? AND id=?',[$this->audienceId,(int)($context['resource_id']??0),(int)($context['revision_id']??0)]);
+                $memberships=['tag_ids'=>$revision?(audienceJson($revision['document_json'])['tag_ids']??[]):[]];
+            }
+            if($person['email_status']!=='subscribed')$this->activatePendingSignupTags((int)$person['id']);
+            if($memberships!==null)$this->applyCollectionSignupMemberships((int)$person['id'],$memberships,$context);
             $this->write("UPDATE marketing_contacts SET email_status='subscribed',is_archived=0,version=version+1 WHERE audience_id=? AND id=?",[$this->audienceId,$person['id']]);$this->write('DELETE FROM marketing_email_optouts WHERE audience_id=? AND email_hash=?',[$this->audienceId,$challenge['email_hash']]);$this->write('UPDATE marketing_consent_challenges SET used_at=UTC_TIMESTAMP() WHERE id=?',[$challenge['id']]);
             if($person['is_archived'])$this->write("INSERT INTO marketing_contact_events(contact_id,actor_user_id,actor_label,actor_type,event_type,details_json) VALUES (?,NULL,'Email recipient','recipient','contact_restored',?)",[$person['id'],json_encode(['source'=>'Confirmed signup form','resource_id'=>$context['resource_id'],'challenge_id'=>(int)$challenge['id']],JSON_THROW_ON_ERROR)]);
             $details=['from'=>$person['email_status'],'to'=>'subscribed','source'=>'Delivered single-use confirmation'];
@@ -294,11 +317,16 @@ trait AudienceDeliveryRuntime
         return $this->transaction(function()use($recipientId,$type,$key,$source,$at,$details){
             $recipient=$this->one('SELECT * FROM marketing_campaign_recipients WHERE audience_id=? AND id=? FOR UPDATE',[$this->audienceId,$recipientId]);if(!$recipient)throw new InvalidArgumentException('This recipient is unavailable.');
             if($source==='browser'&&!in_array($type,['open','click'],true))throw new InvalidArgumentException('Only a verified provider can record delivery or suppression events.');
+            $person=null;
+            if(isset($details['bounce'])||in_array($type,['hard-bounce','complaint'],true)){
+                $person=$this->one('SELECT id,email,email_status FROM marketing_contacts WHERE audience_id=? AND id=? AND deleted_at IS NULL FOR UPDATE',[$this->audienceId,$recipient['contact_id']]);
+                // Diagnostics can contain an address. Late receipts must not undo deletion redaction.
+                if(!$person)unset($details['bounce']);
+            }
             $this->write('INSERT IGNORE INTO marketing_message_events(audience_id,recipient_id,event_type,event_key,source,event_at,details_json) VALUES (?,?,?,?,?,?,?)',[$this->audienceId,$recipientId,$type,$key,$source,$at,json_encode($details,JSON_THROW_ON_ERROR)]);$inserted=(int)$this->one('SELECT ROW_COUNT() n')['n']===1;if(!$inserted)return false;
             if(in_array($type,['hard-bounce','complaint'],true)){
-                $person=$this->one('SELECT id,email,email_status FROM marketing_contacts WHERE audience_id=? AND id=? AND deleted_at IS NULL FOR UPDATE',[$this->audienceId,$recipient['contact_id']]);
                 $confirmed=$person?$this->one("SELECT created_at FROM marketing_contact_events WHERE contact_id=? AND event_type='subscription-confirmed' ORDER BY id DESC LIMIT 1",[$person['id']]):null;
-                if($person&&hash_equals($recipient['email_hash'],audienceDispatchEmailHash($person['email']))&&(!$confirmed||new DateTimeImmutable($confirmed['created_at'],new DateTimeZone('UTC'))<=new DateTimeImmutable($at,new DateTimeZone('UTC')))){$status=$type==='hard-bounce'?'cleaned':'unsubscribed';if($person['email_status']==='cleaned')$status='cleaned';$this->write('UPDATE marketing_contacts SET email_status=?,version=version+1 WHERE audience_id=? AND id=?',[$status,$this->audienceId,$person['id']]);if($type==='complaint')$this->write('INSERT IGNORE INTO marketing_email_optouts(audience_id,email_hash) VALUES (?,?)',[$this->audienceId,$recipient['email_hash']]);$this->write("INSERT INTO marketing_contact_events(contact_id,actor_user_id,actor_label,actor_type,event_type,details_json) VALUES (?,NULL,'Authenticated event source','provider','status',?)",[$person['id'],json_encode(['from'=>$person['email_status'],'to'=>$status,'source'=>$type],JSON_THROW_ON_ERROR)]);}
+                if($person&&hash_equals($recipient['email_hash'],audienceDispatchEmailHash($person['email']))&&(!$confirmed||new DateTimeImmutable($confirmed['created_at'],new DateTimeZone('UTC'))<=new DateTimeImmutable($at,new DateTimeZone('UTC')))){$status=$type==='hard-bounce'?'cleaned':'unsubscribed';if($person['email_status']==='cleaned')$status='cleaned';$this->write('UPDATE marketing_contacts SET email_status=?,version=version+1 WHERE audience_id=? AND id=?',[$status,$this->audienceId,$person['id']]);if($type==='complaint')$this->write('INSERT IGNORE INTO marketing_email_optouts(audience_id,email_hash) VALUES (?,?)',[$this->audienceId,$recipient['email_hash']]);$this->write("INSERT INTO marketing_contact_events(contact_id,actor_user_id,actor_label,actor_type,event_type,details_json) VALUES (?,NULL,'Authenticated event source','provider','status',?)",[$person['id'],json_encode(['from'=>$person['email_status'],'to'=>$status,'source'=>$type]+array_intersect_key($details,array_flip(['provider','message_id','bounce'])),JSON_THROW_ON_ERROR)]);}
             }return true;
         });
     }

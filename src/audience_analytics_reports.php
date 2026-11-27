@@ -1,10 +1,11 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/audience_interaction_map.php';
+require_once __DIR__.'/application_runtime.php';
 
 function audienceAnalyticsMetricLabels():array
 {
-    return ['accepted'=>'Total sends','delivered'=>'Confirmed deliveries','successful'=>'Rate denominator','awaiting_receipt'=>'Pending receipts','total_opens'=>'Total opens','total_clicks'=>'Total clicks','complaints'=>'Complaints','complaint_rate'=>'Complaint rate','opens'=>'Opened','open_rate'=>'Open rate','clicks'=>'Clicked','click_rate'=>'Click rate','clicks_per_open'=>'Clicks per unique opens','bounced'=>'Bounces','bounce_rate'=>'Bounce rate','unsubscribed'=>'Unsubscribed','unsubscribe_rate'=>'Unsubscribe rate','delivery_rate'=>'Delivery rate','added'=>'Connections added','subscriptions'=>'Observed subscriptions','optouts'=>'Observed unsubscribes','net'=>'Observed net subscription changes','visitors'=>'Daily unique visitors','responses'=>'Submissions','confirmed'=>'Confirmed subscriptions','conversion_rate'=>'Visitor-to-subscription rate','runs'=>'Started','completed'=>'Completed','exited'=>'Exited','failed'=>'Failed','active'=>'Active','completion_rate'=>'Completion rate'];
+    return ['accepted'=>'Total Sends','delivered'=>'Confirmed Deliveries','successful'=>'Rate Denominator','awaiting_receipt'=>'Pending Receipts','total_opens'=>'Total Opens','total_clicks'=>'Total Clicks','complaints'=>'Complaints','complaint_rate'=>'Complaint Rate','opens'=>'Opened','open_rate'=>'Open Rate','clicks'=>'Clicked','click_rate'=>'Click Rate','clicks_per_open'=>'Clicks Per Unique Opens','bounced'=>'Bounces','bounce_rate'=>'Bounce Rate','unsubscribed'=>'Unsubscribed','unsubscribe_rate'=>'Unsubscribe Rate','delivery_rate'=>'Delivery Rate','added'=>'Connections Added','subscriptions'=>'Observed Subscriptions','optouts'=>'Observed Unsubscribes','net'=>'Observed Net Subscription Changes','visitors'=>'Daily Unique Visitors','responses'=>'Submissions','confirmed'=>'Confirmed Subscriptions','conversion_rate'=>'Visitor-To-Subscription Rate','runs'=>'Started','completed'=>'Completed','exited'=>'Exited','failed'=>'Failed','active'=>'Active','completion_rate'=>'Completion Rate'];
 }
 
 function audienceAnalyticsReportCapabilities():array
@@ -38,13 +39,29 @@ function audienceAnalyticsReportDefinition(array $input):array
     return ['dataset'=>$dataset,'dimension'=>$dimension,'columns'=>$columns,'plots'=>array_values(array_unique($plots)),'source'=>audienceText($input,'source',100)];
 }
 
-/** Coarse observations only. No raw IP, raw user-agent or URL query is retained. */
+/** Retain classification names only, never raw IPs, user-agents, versions or URL queries. */
 function audienceAnalyticsClientEvidence(string $agent,?string $country,string $url=''):array
 {
-    $device=$agent===''||preg_match('/proxy|bot|crawler|scanner/i',$agent)?'Unknown':(preg_match('/ipad|tablet/i',$agent)?'Tablet':(preg_match('/mobi|iphone|android/i',$agent)?'Mobile':'Desktop'));
-    $client='Unknown';foreach(['Edge'=>'Edg/','Opera'=>'OPR/','Chrome'=>'Chrome/','Firefox'=>'Firefox/','Safari'=>'Safari/','Outlook'=>'Outlook','Thunderbird'=>'Thunderbird','Image proxy'=>'GoogleImageProxy']as$name=>$needle)if(str_contains($agent,$needle)){$client=$name;break;}
-    if(str_contains($agent,'GoogleImageProxy'))$client='Image proxy';
-    $evidence=['device'=>$device,'client'=>$client,'country'=>$country??'Unknown'];
+    $agent=substr($agent,0,2048);
+    $detector=\Dnr\Analytics\ClientDetector::parse($agent);
+    $name=static fn(string $value):string=>in_array($value,['',\DeviceDetector\DeviceDetector::UNKNOWN],true)?'Unknown':mb_substr($value,0,64);
+    $client=$name((string)$detector->getClient('name'));
+    $os=$name((string)$detector->getOs('name'));
+    $device=match($detector->getDeviceName()){
+        ''=>'Unknown','tv'=>'TV',default=>ucfirst($detector->getDeviceName()),
+    };
+    // A proxy's advertised browser/OS describes its fetcher, not the recipient.
+    $proxy=match(true){
+        stripos($agent,'GoogleImageProxy')!==false=>'Gmail Image Proxy',
+        stripos($agent,'YahooMailProxy')!==false=>'Yahoo Mail Image Proxy',
+        preg_match('/proxy/i',$agent)===1=>'Image Proxy',
+        default=>'',
+    };
+    if($proxy!=='')$client=$proxy;
+    if($proxy!==''||$detector->isBot()||preg_match('/bot|crawler|spider|scanner|headless|preview|curl|python|wget/i',$agent)){
+        $device='Unknown';$os='Unknown';
+    }
+    $evidence=['device'=>$device,'client'=>$client,'os'=>$os,'country'=>$country??'Unknown'];
     if($url!==''){$parts=parse_url($url);$evidence['link_label']=mb_substr(($parts['host']??'').($parts['path']??'/'),0,250);}
     return $evidence;
 }
@@ -54,21 +71,20 @@ trait AudienceAnalyticsReports
     public function analyticsInteractionLocations(array $window): array
     {
         // Use observation times, not the campaign send date. Every query stays in
-        // this audience, and only aggregate place counts leave the database.
-        $location = "JSON_UNQUOTE(JSON_EXTRACT(e.details_json,'$.interaction_location.";
-        $fields = "{$location}country_code')) country_code,{$location}region')) region,{$location}city')) city";
+        // this audience, and only aggregate country counts leave the database.
+        $country = "JSON_UNQUOTE(JSON_EXTRACT(e.details_json,'$.interaction_location.country_code')) AS country_code";
         $messageBot = $window['bots'] === 'filtered'
             ? " AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(e.details_json,'$.bot')),'false')<>'true'" : '';
-        $messageRows = $this->all("SELECT $fields,e.event_type,COUNT(*) observations
+        $messageRows = $this->all("SELECT $country,e.event_type,COUNT(*) observations
             FROM marketing_message_events e
             JOIN marketing_campaign_recipients r ON r.id=e.recipient_id AND r.audience_id=e.audience_id
             WHERE e.audience_id=? AND e.event_at>=? AND e.event_at<?
                 AND e.event_type IN ('open','click')
                 AND JSON_EXTRACT(e.details_json,'$.interaction_location') IS NOT NULL $messageBot
-            GROUP BY country_code,region,city,e.event_type", [$this->audienceId,$window['from'],$window['until']]);
+            GROUP BY country_code,e.event_type", [$this->audienceId,$window['from'],$window['until']]);
         foreach ($messageRows as &$row) $row['source'] = 'message';
         unset($row);
-        $contactRows = $this->all("SELECT $fields,e.event_type,COUNT(*) observations
+        $contactRows = $this->all("SELECT $country,e.event_type,COUNT(*) observations
             FROM marketing_contact_events e
             JOIN marketing_contacts c ON c.id=e.contact_id
             WHERE c.audience_id=? AND e.created_at>=? AND e.created_at<?
@@ -76,7 +92,7 @@ trait AudienceAnalyticsReports
                 AND e.event_type IN ('signup-permission','subscription-confirmed','preferences','status','survey-response')
                 AND (e.event_type<>'status' OR JSON_UNQUOTE(JSON_EXTRACT(e.details_json,'$.to'))='unsubscribed')
                 AND JSON_EXTRACT(e.details_json,'$.interaction_location') IS NOT NULL
-            GROUP BY country_code,region,city,e.event_type", [$this->audienceId,$window['from'],$window['until']]);
+            GROUP BY country_code,e.event_type", [$this->audienceId,$window['from'],$window['until']]);
         foreach ($contactRows as &$row) $row['source'] = 'contact';
         unset($row);
         return audienceInteractionMapSummarize([...$messageRows,...$contactRows]);
@@ -121,29 +137,45 @@ trait AudienceAnalyticsReports
             if(!preg_match('/^[a-f0-9]{64}$/D',$link))throw new InvalidArgumentException('Choose a valid tracked link.');
             $scope.=" AND EXISTS(SELECT 1 FROM marketing_message_events le WHERE le.recipient_id=r.id AND le.audience_id=r.audience_id AND le.event_type='click' AND le.event_at<? AND JSON_UNQUOTE(JSON_EXTRACT(le.details_json,'$.link_hash'))=?".($w['bots']==='filtered'?" AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(le.details_json,'$.bot')),'false')<>'true'":'').')';array_push($params,$w['until'],$link);
         }
-        $query="SELECT r.id,r.contact_id,r.accepted_at,r.context_ciphertext,c.email,c.first_name,c.last_name,c.deleted_at,d.campaign_id,m.name campaign,
-            $columns,
-            EXISTS(SELECT 1 FROM marketing_contact_events ce WHERE ce.contact_id=r.contact_id AND ce.event_type='status'
-                AND JSON_UNQUOTE(JSON_EXTRACT(ce.details_json,'$.to'))='unsubscribed'
-                AND JSON_UNQUOTE(JSON_EXTRACT(ce.details_json,'$.recipient_id'))=CAST(r.id AS CHAR) AND ce.created_at<?) unsubscribed
-            FROM marketing_campaign_recipients r JOIN marketing_campaign_deliveries d ON d.id=r.delivery_id AND d.audience_id=r.audience_id
+        $recipients="FROM marketing_campaign_recipients r
+            JOIN marketing_campaign_deliveries d ON d.id=r.delivery_id AND d.audience_id=r.audience_id
             JOIN marketing_campaigns m ON m.id=d.campaign_id AND m.audience_id=d.audience_id
-            JOIN marketing_contacts c ON c.id=r.contact_id AND c.audience_id=r.audience_id
-            LEFT JOIN marketing_message_events e ON e.recipient_id=r.id AND e.audience_id=r.audience_id AND e.event_at<?
-            WHERE $scope GROUP BY r.id";
-        $params=[$w['until'],$w['until'],...$params];$where=$activity==='accepted'?'1=1':$activity.'=1';
-        $total=(int)$this->one("SELECT COUNT(*) n FROM ($query) observations WHERE $where",$params)['n'];
+            JOIN marketing_contacts c ON c.id=r.contact_id AND c.audience_id=r.audience_id";
+        $events="LEFT JOIN marketing_message_events e ON e.recipient_id=r.id AND e.audience_id=r.audience_id AND e.event_at<?";
+        $unsubscribed="EXISTS(SELECT 1 FROM marketing_contact_events ce WHERE ce.contact_id=r.contact_id AND ce.event_type='status'
+                AND JSON_UNQUOTE(JSON_EXTRACT(ce.details_json,'$.to'))='unsubscribed'
+                AND JSON_UNQUOTE(JSON_EXTRACT(ce.details_json,'$.recipient_id'))=CAST(r.id AS CHAR) AND ce.created_at<?)";
+        $matches="SELECT r.id $recipients WHERE $scope";
+        if($activity==='unsubscribed'){
+            $matches.=" AND $unsubscribed";
+            $params[]=$w['until'];
+        }elseif($activity!=='accepted'){
+            // Only the selected flag is needed to rank matches; compute full metrics for the visible page.
+            $matchColumns=audienceEngagementColumns($w['bots'],[$activity]);
+            $matches="SELECT r.id,$matchColumns $recipients $events WHERE $scope GROUP BY r.id HAVING $activity=1";
+            array_unshift($params,$w['until']);
+        }
+        // Rank only matching IDs. For Sent, event history and encrypted receipts are read only for the visible page.
+        $rows=$this->all("WITH matches AS ($matches), ranked AS (
+                SELECT id,ROW_NUMBER() OVER (ORDER BY id DESC) row_num,COUNT(*) OVER () matched_total FROM matches
+            )
+            SELECT r.id,r.contact_id,r.accepted_at,r.context_ciphertext,c.email,c.first_name,c.last_name,c.deleted_at,
+                d.campaign_id,m.name campaign,ranked.matched_total,$columns,$unsubscribed unsubscribed
+            $recipients JOIN ranked ON ranked.id=r.id $events
+            WHERE (ranked.row_num-1) DIV $size = LEAST(?, (ranked.matched_total-1) DIV $size)
+            GROUP BY r.id,ranked.matched_total ORDER BY r.id DESC",
+            [...$params,$w['until'],$w['until'],$page-1]);
+        $total=(int)($rows[0]['matched_total']??0);
         $page=min($page,max(1,(int)ceil($total/$size)));
-        $rows=$this->all("SELECT * FROM ($query) observations WHERE $where ORDER BY id DESC LIMIT $size OFFSET ".(($page-1)*$size),$params);
         foreach($rows as&$row){
             $row['destination']='Deleted connection';
             if($row['deleted_at']===null){$row['destination']=$row['email'];try{$context=audienceJson(\Dnr\Security\ApplicationKey::open($row['context_ciphertext']));$row['destination']=$context['email']??$row['email'];}catch(Throwable){/* Old receipt may no longer be decryptable. */}}
-            unset($row['context_ciphertext']);foreach(['delivered','opens','clicks','bounced','complaints','unsubscribed']as$key)$row[$key]=(int)($row[$key]??0);
+            unset($row['context_ciphertext'],$row['matched_total']);foreach(['delivered','opens','clicks','bounced','complaints','unsubscribed']as$key)$row[$key]=(int)($row[$key]??0);
         }unset($row);
         return ['rows'=>$rows,'total'=>$total,'page'=>$page,'size'=>$size];
     }
 
-    public function analyticsEvidence(array $w):array
+    public function analyticsEvidence(array $w, string $report = 'all'):array
     {
         [$scope,$params]=$this->analyticsRecipientScope($w);$bot=$w['bots']==='filtered'?" AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(e.details_json,'$.bot')),'false')<>'true'":'';
         $base="FROM marketing_message_events e JOIN marketing_campaign_recipients r ON r.id=e.recipient_id AND r.audience_id=e.audience_id
@@ -151,28 +183,49 @@ trait AudienceAnalyticsReports
             WHERE $scope AND e.event_at<? AND e.event_type IN ('open','click') $bot
             AND NOT EXISTS(SELECT 1 FROM marketing_message_events failure WHERE failure.recipient_id=r.id AND failure.audience_id=r.audience_id AND failure.source='provider' AND failure.event_type IN ('hard-bounce','soft-bounce','rejected') AND failure.event_at<?)";
         $p=[...$params,$w['until'],$w['until']];$result=[];
-        foreach(['country','client','device']as$key)$result[$key]=$this->all("SELECT COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(e.details_json,'$.$key')),''),'Unknown') label,COUNT(DISTINCT r.id) messages,COUNT(*) observations $base GROUP BY label ORDER BY messages DESC,label",$p);
+        if ($report !== 'links') {
+            // Read the filtered observations once. A recipient can appear under several
+            // labels, so deduplicate messages separately for each final breakdown.
+            $dimensions = ['country','client','os','device'];
+            $result = array_fill_keys($dimensions, []);
+            $labels = $breakdowns = [];
+            foreach ($dimensions as $dimension) {
+                $labels[] = "COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(e.details_json,'$.$dimension')),''),'Unknown') $dimension";
+                $breakdowns[] = "SELECT '$dimension' dimension,$dimension label,COUNT(DISTINCT recipient) messages,
+                    CAST(SUM(observations) AS UNSIGNED) observations FROM observed GROUP BY $dimension";
+            }
+            $sql = 'WITH observed AS (SELECT r.id recipient,'.implode(',', $labels).",COUNT(*) observations $base
+                GROUP BY r.id,country,client,os,device) ".implode(' UNION ALL ', $breakdowns).' ORDER BY dimension,messages DESC,label';
+            foreach ($this->all($sql, $p) as $row) {
+                $key = $row['dimension'];
+                unset($row['dimension']);
+                $result[$key][] = $row;
+            }
+            if ($report === 'devices') return $result;
+        }
         $result['links']=$this->all("SELECT COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(e.details_json,'$.link_hash')),''),'unknown') link_hash,
             MAX(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(e.details_json,'$.link_label')),'')) label,COUNT(DISTINCT r.id) messages,COUNT(*) observations $base AND e.event_type='click' GROUP BY link_hash ORDER BY messages DESC,link_hash",$p);
+        if ($report === 'links') return $result;
         $result['hours']=$this->all("SELECT HOUR(e.event_at) hour,COUNT(DISTINCT r.contact_id) contacts,COUNT(DISTINCT r.id) messages $base AND e.event_type='click' GROUP BY hour ORDER BY contacts DESC,messages DESC,hour",$p);
         $result['timing_contacts']=(int)$this->one("SELECT COUNT(DISTINCT r.contact_id) n $base AND e.event_type='click'",$p)['n'];
         return $result;
     }
 
-    public function analyticsAudienceHistory(array $w,string $source=''):array
+    public function analyticsAudienceHistory(array $w,string $source='',bool $bySource=true):array
     {
         $sourceWhere=$source!==''?' AND c.source=?':'';$sp=$source!==''?[$source]:[];
-        $sources=$this->all("SELECT c.source label,COUNT(*) total,SUM(c.email_status='subscribed') subscribed,
-            SUM(c.created_at>=? AND c.created_at<?) added FROM marketing_contacts c WHERE c.audience_id=? AND c.deleted_at IS NULL AND c.is_archived=0 AND c.email_status NOT IN ('cleaned','pending') $sourceWhere GROUP BY c.source ORDER BY total DESC,label",[$w['from'],$w['until'],$this->audienceId,...$sp]);
+        $label=$bySource?'c.source':"''";$group=$bySource?',c.source':'';
+        $sources=$bySource?$this->all("SELECT c.source label,COUNT(*) total,SUM(c.email_status='subscribed') subscribed,
+            SUM(c.created_at>=? AND c.created_at<?) added FROM marketing_contacts c WHERE c.audience_id=? AND c.deleted_at IS NULL AND c.is_archived=0 AND c.email_status NOT IN ('cleaned','pending') $sourceWhere GROUP BY c.source ORDER BY total DESC,label",[$w['from'],$w['until'],$this->audienceId,...$sp]):[];
         $history=[];$unknown=0;
         $from=min($w['from'],$w['previous_from']);$until=max($w['until'],$w['previous_until']);
-        foreach($this->all("SELECT DATE(c.created_at) day,c.source label,COUNT(*) added FROM marketing_contacts c WHERE c.audience_id=? AND c.deleted_at IS NULL AND c.created_at>=? AND c.created_at<? $sourceWhere GROUP BY day,c.source",[$this->audienceId,$from,$until,...$sp])as$row)$history[$row['day'].'|'.$row['label']]=['day'=>$row['day'],'source'=>$row['label'],'added'=>(int)$row['added'],'subscriptions'=>0,'optouts'=>0,'net'=>0];
-        $events=$this->all("SELECT DATE(e.created_at) day,c.source label,
+        foreach($this->all("SELECT DATE(c.created_at) day,$label label,COUNT(*) added FROM marketing_contacts c WHERE c.audience_id=? AND c.deleted_at IS NULL AND c.created_at>=? AND c.created_at<? $sourceWhere GROUP BY day$group",[$this->audienceId,$from,$until,...$sp])as$row)$history[$row['day'].'|'.$row['label']]=['day'=>$row['day'],'source'=>$row['label'],'added'=>(int)$row['added'],'subscriptions'=>0,'optouts'=>0,'net'=>0];
+        $events=$this->all("SELECT DATE(e.created_at) day,$label label,
             JSON_UNQUOTE(JSON_EXTRACT(e.details_json,'$.from')) old_status,
             COALESCE(JSON_UNQUOTE(JSON_EXTRACT(e.details_json,'$.to')),IF(e.event_type='contact_added',JSON_UNQUOTE(JSON_EXTRACT(e.details_json,'$.status')),NULL)) new_status,
             COUNT(*) n FROM marketing_contact_events e JOIN marketing_contacts c ON c.id=e.contact_id
             WHERE c.audience_id=? AND c.deleted_at IS NULL AND e.created_at>=? AND e.created_at<? $sourceWhere
-            AND e.event_type IN ('status','subscription_changed','subscription-confirmed','contact_added') GROUP BY day,c.source,old_status,new_status",[$this->audienceId,$from,$until,...$sp]);
+            AND e.event_type IN ('status','subscription_changed','subscription-confirmed','contact_added') GROUP BY day$group,old_status,new_status",[$this->audienceId,$from,$until,...$sp]);
         foreach($events as$row){$key=$row['day'].'|'.$row['label'];$history[$key]??=['day'=>$row['day'],'source'=>$row['label'],'added'=>0,'subscriptions'=>0,'optouts'=>0,'net'=>0];
             $n=(int)$row['n'];if(!$row['new_status']){$unknown+=$n;continue;}
             if($row['new_status']==='subscribed'&&$row['old_status']!=='subscribed')$history[$key]['subscriptions']+=$n;
@@ -186,21 +239,39 @@ trait AudienceAnalyticsReports
 
     public function analyticsNativeFunnels(array $w):array
     {
+        return ['forms'=>$this->analyticsFormMetrics($w),'flows'=>$this->analyticsFlowMetrics($w)];
+    }
+
+    private function analyticsFormMetrics(array $w):array
+    {
         $forms=$this->all("SELECT c.id,c.name label,c.kind,
             (SELECT COUNT(*) FROM marketing_collection_visits v WHERE v.resource_id=c.id AND v.day>=? AND v.day<=?) visitors,
             (SELECT COUNT(*) FROM marketing_collection_responses r WHERE r.audience_id=c.audience_id AND r.resource_id=c.id AND r.created_at>=? AND r.created_at<?) responses,
-            (SELECT COUNT(DISTINCT e.contact_id) FROM marketing_contact_events e JOIN marketing_contacts p ON p.id=e.contact_id AND p.audience_id=c.audience_id WHERE p.deleted_at IS NULL AND e.event_type='collection-converted' AND JSON_UNQUOTE(JSON_EXTRACT(e.details_json,'$.resource_id'))=CAST(c.id AS CHAR) AND e.created_at>=? AND e.created_at<?) confirmed
-            FROM marketing_collection_resources c WHERE c.audience_id=? AND c.deleted_at IS NULL ORDER BY label,c.id",[$w['start'],$w['end'],$w['from'],$w['until'],$w['from'],$w['until'],$this->audienceId]);
+            COALESCE(conversions.confirmed,0) confirmed
+            FROM marketing_collection_resources c
+            LEFT JOIN (
+                SELECT JSON_UNQUOTE(JSON_EXTRACT(e.details_json,'$.resource_id')) resource_key,COUNT(DISTINCT e.contact_id) confirmed
+                FROM marketing_contact_events e JOIN marketing_contacts p ON p.id=e.contact_id
+                WHERE p.audience_id=? AND p.deleted_at IS NULL AND e.event_type='collection-converted' AND e.created_at>=? AND e.created_at<?
+                GROUP BY resource_key
+            ) conversions ON conversions.resource_key=CAST(c.id AS CHAR)
+            WHERE c.audience_id=? AND c.deleted_at IS NULL ORDER BY label,c.id",
+            [$w['start'],$w['end'],$w['from'],$w['until'],$this->audienceId,$w['from'],$w['until'],$this->audienceId]);
         foreach($forms as&$r){foreach(['visitors','responses','confirmed']as$key)$r[$key]=(int)$r[$key];$r['conversion_rate']=audienceAnalyticsRate($r['confirmed'],$r['visitors']);}unset($r);
+        return $forms;
+    }
+
+    private function analyticsFlowMetrics(array $w):array
+    {
         $flows=$this->all("SELECT f.id,f.name label,COUNT(r.id) runs,COALESCE(SUM(r.state='completed'),0) completed,
             COALESCE(SUM(r.state='exited'),0) exited,COALESCE(SUM(r.state='failed'),0) failed,COALESCE(SUM(r.state='active'),0) active
             FROM marketing_flows f LEFT JOIN marketing_flow_runs r ON r.flow_id=f.id AND r.audience_id=f.audience_id AND r.started_at>=? AND r.started_at<?
             WHERE f.audience_id=? AND f.deleted_at IS NULL GROUP BY f.id ORDER BY label,f.id",[$w['from'],$w['until'],$this->audienceId]);
         foreach($flows as&$r){foreach(['runs','completed','exited','failed','active']as$key)$r[$key]=(int)$r[$key];$r['completion_rate']=audienceAnalyticsRate($r['completed'],$r['runs']);}unset($r);
-        return ['forms'=>$forms,'flows'=>$flows];
+        return $flows;
     }
 
-    public function analyticsReportRows(array $w,array $definition):array
+    public function analyticsReportRows(array $w,array $definition,?array $audienceHistory = null):array
     {
         $d=audienceAnalyticsReportDefinition($definition);$groups=[];$previous=[];
         $groupRows=static function(array $rows,string $dimension,string $dataset,array $names=[])use(&$groups):array{
@@ -214,12 +285,13 @@ trait AudienceAnalyticsReports
                 if($period==='current')$groups=$out;else$previous=$out;
             }
         }elseif($d['dataset']==='audience'){
-            $history=$this->analyticsAudienceHistory($w,$d['source']);
+            $history=$audienceHistory ?? $this->analyticsAudienceHistory($w,$d['source']);
             foreach(['current','previous']as$period){$out=[];foreach($groupRows($history[$period],$d['dimension'],'audience')as$key=>$g){$out[$key]=['label'=>$g['label']];foreach(['added','subscriptions','optouts','net']as$m)$out[$key][$m]=array_sum(array_column($g['rows'],$m));}if($period==='current')$groups=$out;else$previous=$out;}
         }else{
             $prior=array_replace($w,['from'=>$w['previous_from'],'until'=>$w['previous_until'],'start'=>substr($w['previous_from'],0,10),'end'=>(new DateTimeImmutable($w['previous_until']))->modify('-1 day')->format('Y-m-d')]);
-            foreach($this->analyticsNativeFunnels($w)[$d['dataset']]as$row)$groups[$row['id']]=$row;
-            foreach($this->analyticsNativeFunnels($prior)[$d['dataset']]as$row)$previous[$row['id']]=$row;
+            $metrics=$d['dataset']==='forms'?$this->analyticsFormMetrics(...):$this->analyticsFlowMetrics(...);
+            foreach($metrics($w)as$row)$groups[$row['id']]=$row;
+            foreach($metrics($prior)as$row)$previous[$row['id']]=$row;
         }
         // Align dated comparison buckets by their relative position, not their different calendar dates.
         if(in_array($d['dimension'],['day','week','month'],true)){
@@ -303,32 +375,74 @@ trait AudienceAnalyticsReports
 
     public function analyticsContentPatterns(array $w,array $overview):array
     {
-        $scopeWindow=array_replace($w,['from'=>min($w['from'],$w['previous_from']),'until'=>max($w['until'],$w['previous_until'])]);
-        [$scope,$params]=$this->analyticsRecipientScope($scopeWindow);$subjects=[];
-        // Each delivery has one saved subject, regardless of how many recipients match the report.
-        $deliveries = $this->db->prepare("SELECT d.campaign_id,d.snapshot_ciphertext
-            FROM marketing_campaign_deliveries d
-            WHERE d.audience_id=? AND EXISTS (
-                SELECT 1 FROM marketing_campaign_recipients r
-                WHERE r.audience_id=d.audience_id AND r.delivery_id=d.id AND $scope
-            )");
-        $deliveries->execute([$this->audienceId, ...$params]);
-        foreach (\Dnr\Infrastructure\StatementRows::stream($deliveries) as $delivery) {
-            try {
-                $subject = audienceJson(\Dnr\Security\ApplicationKey::open($delivery['snapshot_ciphertext']))['draft']['subject'] ?? null;
-                if (is_string($subject)) $subjects[$delivery['campaign_id']][$subject] = $subject;
-            } catch (Throwable) { /* Missing immutable content stays unknown. */ }
+        $windows = ['cohorts'=>$w];
+        if ($w['compare'] !== 'none') {
+            $windows['previous_cohorts'] = array_replace($w, ['from'=>$w['previous_from'], 'until'=>$w['previous_until']]);
         }
-        $deliveries->close();
-        $buckets=[];$prior=[];
-        foreach(['cohorts','previous_cohorts']as$period){$grouped=[];
-            foreach($overview[$period]as$row){$choices=array_values($subjects[$row['campaign_id']]??[]);$length=count($choices)===1?mb_strlen($choices[0]):null;
-                $label=count($choices)>1?'Multiple subjects':($length===null?'Subject unavailable':($length<=40?'Up to 40 characters':($length<=70?'41–70 characters':'Over 70 characters')));$grouped[$label][]=$row;
+        $queries = $params = [];
+        foreach ($windows as $period => $window) {
+            [$scope, $values] = $this->analyticsRecipientScope($window);
+            $queries[] = "SELECT ? AS period_key,d.id,d.campaign_id,SHA2(d.snapshot_ciphertext,256) fingerprint
+                FROM marketing_campaign_deliveries d
+                WHERE d.audience_id=? AND EXISTS (
+                    SELECT 1 FROM marketing_campaign_recipients r
+                    WHERE r.audience_id=d.audience_id AND r.delivery_id=d.id AND $scope
+                )";
+            array_push($params, $period, $this->audienceId, ...$values);
+        }
+        $deliveries = $this->all(implode(' UNION ALL ', $queries), $params);
+        // A delivery may have accepted recipients in both periods. Read its subject only once.
+        $cache = new \Dnr\MessageMonkey\DeliverySubjectCache();
+        $missing = $subjectsByDelivery = [];
+        foreach (array_column($deliveries, 'fingerprint', 'id') as $id => $fingerprint) {
+            $subject = $cache->get($fingerprint);
+            if ($subject === null) $missing[] = $id;
+            else $subjectsByDelivery[$id] = $subject;
+        }
+        // Stream each missing snapshot once, with a bounded ID list and no recipient fan-out.
+        foreach (array_chunk($missing, 100) as $ids) {
+            $placeholders = implode(',', array_fill(0, count($ids), '?'));
+            $statement = $this->db->prepare("SELECT d.id,d.snapshot_ciphertext
+                FROM marketing_campaign_deliveries d WHERE d.audience_id=? AND d.id IN ($placeholders)");
+            $statement->execute([$this->audienceId, ...$ids]);
+            foreach (\Dnr\Infrastructure\StatementRows::stream($statement) as $delivery) {
+                try {
+                    $subject = audienceJson(\Dnr\Security\ApplicationKey::open($delivery['snapshot_ciphertext']))['draft']['subject'] ?? null;
+                    if (!is_string($subject)) continue;
+                    $subjectsByDelivery[$delivery['id']] = $subject;
+                    $cache->put(hash('sha256', $delivery['snapshot_ciphertext']), $subject);
+                } catch (Throwable) { /* Missing immutable content stays unknown; cache failures are harmless. */ }
             }
-            $out=[];foreach($grouped as$label=>$rows)$out[$label]=['label'=>$label]+$this->analyticsTotals($rows);
-            if($period==='cohorts')$buckets=$out;else$prior=$out;
+            $statement->close();
         }
-        foreach($buckets as$key=>&$row)$row['previous']=$prior[$key]??null;unset($row);return array_values($buckets);
+        $subjects = [];
+        foreach ($deliveries as $delivery) {
+            $subject = $subjectsByDelivery[$delivery['id']] ?? null;
+            if ($subject !== null) $subjects[$delivery['period_key']][$delivery['campaign_id']][$subject] = $subject;
+        }
+        $groups = [];
+        foreach (array_keys($windows) as $period) {
+            foreach ($overview[$period] as $row) {
+                $choices = $subjects[$period][$row['campaign_id']] ?? [];
+                $length = count($choices) === 1 ? mb_strlen(reset($choices)) : null;
+                $label = match (true) {
+                    count($choices) > 1 => 'Multiple Subjects',
+                    $length === null => 'Subject Unavailable',
+                    $length <= 40 => 'Up to 40 Characters',
+                    $length <= 70 => '41–70 characters',
+                    default => 'Over 70 Characters',
+                };
+                $groups[$label][$period][] = $row;
+            }
+        }
+        $rows = [];
+        foreach ($groups as $label => $periods) {
+            $row = ['label'=>$label] + $this->analyticsTotals($periods['cohorts'] ?? []);
+            $row['previous'] = isset($periods['previous_cohorts'])
+                ? ['label'=>$label] + $this->analyticsTotals($periods['previous_cohorts']) : null;
+            $rows[] = $row;
+        }
+        return $rows;
     }
 
     public function analyticsClickMap(array $w,int $delivery=0):array

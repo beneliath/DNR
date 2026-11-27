@@ -334,14 +334,14 @@ try {
             <div class="form-group">
                 <label for="phone">Phone</label>
                 <div class="phone-input-group" data-phone-input-group>
-                    <?php echo phoneCountryPicker('phone_country_code', $phone_country_code_value, 'Organization phone country code'); ?>
+                    <?php echo phoneCountryPicker('phone_country_code', $phone_country_code_value, 'Organization Phone Country Code'); ?>
                     <input type="tel" id="phone" name="phone" value="<?php echo htmlspecialchars($phone_local_value, ENT_QUOTES, 'UTF-8'); ?>" placeholder="(111) 111-1111" autocomplete="tel-national" inputmode="tel" data-phone-number>
                 </div>
             </div>
             <div class="form-group">
                 <label for="fax">Fax</label>
                 <div class="phone-input-group" data-phone-input-group>
-                    <?php echo phoneCountryPicker('fax_country_code', $fax_country_code_value, 'Organization fax country code'); ?>
+                    <?php echo phoneCountryPicker('fax_country_code', $fax_country_code_value, 'Organization Fax Country Code'); ?>
                     <input type="tel" id="fax" name="fax" value="<?php echo htmlspecialchars($fax_local_value, ENT_QUOTES, 'UTF-8'); ?>" placeholder="(111) 111-1111" inputmode="tel" data-phone-number>
                 </div>
             </div>
@@ -434,7 +434,7 @@ try {
 
     <div class="action-buttons">
         <a href="<?php echo htmlspecialchars($cancel_url, ENT_QUOTES, 'UTF-8'); ?>" class="action-button back-button cancel-button">Cancel</a>
-        <button type="submit" name="save_organization" value="1" class="action-button save-button" form="organization-edit-form">Save Changes</button>
+        <button type="submit" name="save_organization" value="1" class="action-button save-button" form="organization-edit-form" data-pending-reminder="organization">Save Changes</button>
     </div>
 </div>
 <script nonce="<?php echo htmlspecialchars(contentSecurityPolicyNonce(), ENT_QUOTES, 'UTF-8'); ?>" type="application/json" id="address-region-data"><?php echo json_encode(

@@ -42,6 +42,7 @@
     let nextIndex = newList.querySelectorAll('[data-new-contact-row]').length;
     let displayedOrganization = organization.value;
     let organizationContactsReady = true;
+    let pendingContactLoad;
     const organizationDrafts = new Map();
 
     function updateCount() {
@@ -173,7 +174,7 @@
         }
         const currentRequest = new AbortController();
         request = currentRequest;
-        status.textContent = 'Loading contacts';
+        status.textContent = 'Loading Contacts';
         list.setAttribute('aria-busy', 'true');
         // Old organization contacts must never be submitted for the newly selected organization.
         list.replaceChildren();
@@ -208,7 +209,7 @@
         }
         const currentRequest = new AbortController();
         searchRequest = currentRequest;
-        searchStatus.textContent = 'Searching contacts';
+        searchStatus.textContent = 'Searching Contacts';
         try {
             const payload = await contactOptions(currentRequest.signal, query);
             if (currentRequest.signal.aborted) return;
@@ -221,7 +222,7 @@
                 button.type = 'button';
                 button.className = 'button-secondary';
                 button.textContent = 'Add to Event';
-                button.setAttribute('aria-label', 'Add ' + String(contact.name || 'contact') + ' to event');
+                button.setAttribute('aria-label', 'Add ' + String(contact.name || 'Contact') + ' to Event');
                 button.addEventListener('click', function () {
                     let card = existingCard(contact.id);
                     if (!card) {
@@ -283,8 +284,19 @@
         searchResults.replaceChildren();
         searchStatus.textContent = '';
     });
-    organization.addEventListener('change', loadContacts);
-    retryLoad?.addEventListener('click', loadContacts);
+    function queueContactLoad() {
+        if (organization.value === displayedOrganization && organizationContactsReady) return pendingContactLoad;
+        const loading = loadContacts();
+        pendingContactLoad = loading;
+        loading.finally(function () { if (pendingContactLoad === loading) pendingContactLoad = null; });
+        return loading;
+    }
+    organization.dataset.draftDependency = '';
+    organization.addEventListener('change', queueContactLoad);
+    retryLoad?.addEventListener('click', queueContactLoad);
+    picker.closest('form')?.addEventListener('form-draft-ready', function (event) {
+        if (pendingContactLoad) event.detail.waitUntil(pendingContactLoad);
+    });
     picker.closest('form')?.addEventListener('submit', function (event) {
         if (organizationContactsReady) return;
         event.preventDefault();

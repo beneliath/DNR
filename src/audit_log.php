@@ -481,7 +481,7 @@ function auditLogTimestamps($created_at, DateTimeZone $display_timezone) {
 
     <?php endif; ?>
     <div class="audit-controls">
-        <form method="get" action="audit_log.php" class="list-search-form audit-filter-form" role="search">
+        <form method="get" action="audit_log.php" class="list-search-form audit-filter-form unified-list-filter" role="search">
             <input type="hidden" name="category" value="<?php echo htmlspecialchars($category, ENT_QUOTES, 'UTF-8'); ?>">
             <input type="hidden" name="per_page" value="<?php echo $page_size; ?>">
             <span class="audit-search-field">
@@ -491,12 +491,12 @@ function auditLogTimestamps($created_at, DateTimeZone $display_timezone) {
                 <?php if ($search !== '' || $from_date !== '' || $to_date !== '' || $ip_filter !== ''): ?><a href="<?php echo htmlspecialchars(auditLogPageUrl(null, $category, $page_size), ENT_QUOTES, 'UTF-8'); ?>" class="clear-search">Clear</a><?php endif; ?>
             </span>
             <label class="visually-hidden" for="audit-from">From Date</label>
-            <input type="date" id="audit-from" name="from" value="<?php echo htmlspecialchars($from_date, ENT_QUOTES, 'UTF-8'); ?>">
+            <input type="text" data-date-picker="date" placeholder="YYYY-MM-DD" id="audit-from" name="from" value="<?php echo htmlspecialchars($from_date, ENT_QUOTES, 'UTF-8'); ?>">
             <label class="visually-hidden" for="audit-to">To Date</label>
-            <input type="date" id="audit-to" name="to" value="<?php echo htmlspecialchars($to_date, ENT_QUOTES, 'UTF-8'); ?>">
+            <input type="text" data-date-picker="date" placeholder="YYYY-MM-DD" id="audit-to" name="to" value="<?php echo htmlspecialchars($to_date, ENT_QUOTES, 'UTF-8'); ?>">
             <label class="visually-hidden" for="audit-ip">Exact IP Address</label>
             <input type="text" id="audit-ip" name="ip" value="<?php echo htmlspecialchars($ip_filter, ENT_QUOTES, 'UTF-8'); ?>" placeholder="Exact IP">
-            <button type="submit" class="filter-button">Apply</button>
+            <button type="submit" data-pending-reminder="list-search" class="filter-button">Apply</button>
         </form>
         <nav class="audit-filters" aria-label="Audit Log Filters">
             <a href="<?php echo htmlspecialchars(auditLogPageUrl(null, '', $page_size, $search, $from_date, $to_date, $ip_filter), ENT_QUOTES, 'UTF-8'); ?>"
@@ -539,13 +539,13 @@ function auditLogTimestamps($created_at, DateTimeZone $display_timezone) {
                         $event_label = $entry['event_type'];
                         if ($entry_category === 'login') {
                             $event_label = $login_event_labels[$entry['event_type']]
-                                ?? ucwords(str_replace('_', ' ', $entry['event_type']));
+                                ?? \Dnr\Domain\ReferenceData::label(str_replace('_', ' ', $entry['event_type']));
                         } elseif ($entry_category === 'database_change') {
                             $event_label = $database_action_labels[$entry['event_type']] ?? ucfirst($entry['event_type']);
                         } elseif (isset($security_event_labels[$entry['event_type']])) {
                             $event_label = $security_event_labels[$entry['event_type']];
                         } else {
-                            $event_label = ucwords(str_replace('_', ' ', $entry['event_type']));
+                            $event_label = \Dnr\Domain\ReferenceData::label(str_replace('_', ' ', $entry['event_type']));
                         }
 
                         $record = '—';

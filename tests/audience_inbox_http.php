@@ -2,13 +2,13 @@
 if(getenv('DNR_INTEGRATION_TEST')!=='1'||getenv('DNR_INTEGRATION_TARGET')!=='disposable')exit("Disposable suite required.\n");
 require_once $source.'/audience_inbox_runtime.php';require_once $source.'/audience_inbox_public.php';require_once $source.'/inbound_email_helpers.php';
 $inboxStart=$checks;$inboxPath='audience.php?view=inbox';$inboxPage=$editor($inboxPath);$inboxCsrf=audienceHttpCsrf($inboxPage);
-audienceHttpExpect($inboxPage['status']===200&&str_contains($inboxPage['body'],'Choose a conversation'),'Standalone Inbox renders without selecting a conversation');
+audienceHttpExpect($inboxPage['status']===200&&str_contains($inboxPage['body'],'Choose a Conversation'),'Standalone Inbox renders without selecting a conversation');
 foreach(['','&panel=sources','&panel=labels','&panel=templates','&panel=compose','&panel=notifications','&inbox_api=notifications','&inbox_api=recipients&q=fixture']as$tail)audienceHttpExpect($reviewer($inboxPath.$tail)['status']===403,'Reviewer cannot access Inbox private surfaces '.$tail);
 foreach(['sources','labels','templates','compose','notifications','drafts']as$panel){$page=$editor($inboxPath.'&panel='.$panel);audienceHttpExpect($page['status']===200&&!preg_match('/(?:Warning|Deprecated|Fatal error):/',$page['body']),'Inbox panel renders '.$panel);}
 $sourcePanel=$editor($inboxPath.'&panel=sources');
 audienceHttpExpect(!str_contains($sourcePanel['body'],'aria-label="Conversations"')&&str_contains($sourcePanel['body'],'inbox-has-panel'),'Settings use the full work area without a conversation-list column');
 audienceHttpExpect($editor($inboxPath,['csrf_token'=>$inboxCsrf,'format'=>'json','action'=>'inbox_prepare_route'])['status']===403,'Editors cannot prepare receiving addresses');
-$settingsInput=['version'=>1,'title'=>'Contact us','intro'=>'Get in touch','button'=>'Send message','success'=>'Message received','contact_enabled'=>'1','survey_replies'=>'1'];
+$settingsInput=['version'=>1,'title'=>'Contact us','intro'=>'Get in touch','button'=>'Send Message','success'=>'Message received','contact_enabled'=>'1','survey_replies'=>'1'];
 audienceHttpExpect($editor($inboxPath,['csrf_token'=>$inboxCsrf,'format'=>'json','action'=>'inbox_sources']+$settingsInput)['status']===403,'Only administrator configures sources');
 audienceHttpExpect($admin($inboxPath,['csrf_token'=>'invalid','action'=>'inbox_sources']+$settingsInput)['status']===400,'Inbox writes require CSRF');
 $adminInbox=$admin($inboxPath);$adminInboxCsrf=audienceHttpCsrf($adminInbox);$saved=$admin($inboxPath,['csrf_token'=>$adminInboxCsrf,'action'=>'inbox_sources']+$settingsInput);audienceHttpExpect($saved['status']===302,'Administrator connects native contact and survey sources');
@@ -40,8 +40,8 @@ $label=$ib->saveInboxNamed('label',['name'=>'Stage6 label']);$thread=$ib->inboxT
 audienceHttpExpect((int)$ib->inboxList(['label'=>$label])['total']===1,'Label filter uses native assignments');
 $filteredInbox=$inboxPath.'&source=direct&label='.$label;
 $workspace=$editor($filteredInbox);
-audienceHttpExpect($workspace['status']===200&&str_contains($workspace['body'],'"thread":0')&&!str_contains($workspace['body'],'data-inbox-inline')&&str_contains($workspace['body'],'Choose a conversation'),'Filtered Inbox leaves conversations unselected until the user chooses one');
-$openedWorkspace=$editor($filteredInbox.'&thread='.$tid);audienceHttpExpect(str_contains($openedWorkspace['body'],'data-inbox-inline')&&str_contains($openedWorkspace['body'],'Mark as unread'),'An explicitly chosen conversation opens with reply and unread controls');
+audienceHttpExpect($workspace['status']===200&&str_contains($workspace['body'],'"thread":0')&&!str_contains($workspace['body'],'data-inbox-inline')&&str_contains($workspace['body'],'Choose a Conversation'),'Filtered Inbox leaves conversations unselected until the user chooses one');
+$openedWorkspace=$editor($filteredInbox.'&thread='.$tid);audienceHttpExpect(str_contains($openedWorkspace['body'],'data-inbox-inline')&&str_contains($openedWorkspace['body'],'Mark as Unread'),'An explicitly chosen conversation opens with reply and unread controls');
 audienceHttpExpect(str_contains($workspace['body'],'inbox-label-tag">Stage6 label')&&str_contains($workspace['body'],'data-inbox-time="short"'),'Conversation list shows assigned labels and machine-readable message times');
 $thread=$ib->inboxThread($tid);$completed=$editor($filteredInbox,['csrf_token'=>$inboxCsrf,'action'=>'inbox_thread','thread_id'=>$tid,'version'=>$thread['version'],'operation'=>'done']);
 audienceHttpExpect($completed['status']===302&&str_contains($completed['headers'],'source=direct')&&str_contains($completed['headers'],'label='.$label)&&!str_contains($completed['headers'],'thread='),'Completing a conversation returns to its filtered queue');
@@ -49,18 +49,18 @@ $thread=$ib->inboxThread($tid);$ib->inboxThreadOperation($tid,(int)$thread['vers
 $unreadResult=$editor($filteredInbox,['csrf_token'=>$inboxCsrf,'action'=>'inbox_read','thread_id'=>$tid,'read'=>'0']);
 audienceHttpExpect($unreadResult['status']===302&&str_contains($unreadResult['headers'],'selection=none'),'Mark unread clears the reader selection');
 $unselected=$editor($filteredInbox.'&selection=none');
-audienceHttpExpect(str_contains($unselected['body'],'"thread":0')&&str_contains($unselected['body'],'Choose a conversation'),'An explicitly cleared selection does not reopen and reread the conversation');
+audienceHttpExpect(str_contains($unselected['body'],'"thread":0')&&str_contains($unselected['body'],'Choose a Conversation'),'An explicitly cleared selection does not reopen and reread the conversation');
 $thread=$ib->inboxThread($tid);$stale=false;try{$ib->inboxThreadOperation($tid,1,'done');}catch(InvalidArgumentException){$stale=true;}audienceHttpExpect($stale,'Stale status updates are rejected');
 $ib->inboxMarkRead($tid,true);audienceHttpExpect((int)$ib->inboxList(['label'=>$label,'unread'=>'1'])['total']===0,'Read state belongs to current user');$ib->inboxMarkRead($tid,false);
 $owner=new AudienceStore($conn,1,$actor+1,'Other user');$privateDraft=$ib->saveInboxDraft(['contact_id'=>$inboxPerson,'subject'=>'Hello *|FNAME|*','body_html'=>'<p>Personal message</p>','include_optout'=>'1']);$denied=false;try{$owner->inboxDraft($privateDraft);}catch(InvalidArgumentException){$denied=true;}audienceHttpExpect($denied,'Draft privacy applies across users in same account');
 $unknownDraft=$ib->saveInboxDraft(['thread_id'=>$unknown,'subject'=>'Reply to claimed sender','body_html'=>'<p>Unsent</p>']);$unknownPage=$editor($inboxPath.'&panel=compose&draft='.$unknownDraft);audienceHttpExpect($unknownPage['status']===200&&str_contains($unknownPage['body'],'<strong>inbox-person@example.test</strong>'),'Saved draft retains unlinked thread recipient display');
 $draftPage=$editor($inboxPath.'&panel=drafts');$draftDoc=new DOMDocument();@$draftDoc->loadHTML($draftPage['body']);$draftXPath=new DOMXPath($draftDoc);
 audienceHttpExpect(str_contains($draftPage['body'],'aria-label="Conversations"')&&str_contains($draftPage['body'],'inbox-draft-workspace')&&!str_contains($draftPage['body'],'inbox-has-panel'),'Drafts use the shared conversation list and content panes');
-audienceHttpExpect($draftXPath->query('//form[@data-inbox-compose]')->length===0&&str_contains($draftPage['body'],'Choose a draft'),'Drafts wait for an explicit selection and display guidance');
+audienceHttpExpect($draftXPath->query('//form[@data-inbox-compose]')->length===0&&str_contains($draftPage['body'],'Choose a Draft'),'Drafts wait for an explicit selection and display guidance');
 audienceHttpExpect(!in_array($privateDraft,array_map('intval',array_column($owner->inboxDrafts(),'id')),true),'The draft list excludes another user’s private drafts');
 $searchedDrafts=$editor($inboxPath.'&panel=drafts&draft_q=Hello');$searchDoc=new DOMDocument();@$searchDoc->loadHTML($searchedDrafts['body']);$searchXPath=new DOMXPath($searchDoc);
 audienceHttpExpect($searchXPath->query('//a[@data-inbox-draft-id]')->length===1&&(int)$searchXPath->query('//a[@data-inbox-draft-id]')->item(0)->getAttribute('data-inbox-draft-id')===$privateDraft&&$searchXPath->query('//form[@data-inbox-compose]')->length===0,'Draft search filters the list without selecting a draft');
-$emptyDrafts=$editor($inboxPath.'&panel=drafts&draft_q=no-such-draft-fixture');audienceHttpExpect(str_contains($emptyDrafts['body'],'No matching drafts')&&!str_contains($emptyDrafts['body'],'data-inbox-compose'),'Draft search has a safe empty state without opening unrelated content');
+$emptyDrafts=$editor($inboxPath.'&panel=drafts&draft_q=no-such-draft-fixture');audienceHttpExpect(str_contains($emptyDrafts['body'],'No Matching Drafts')&&!str_contains($emptyDrafts['body'],'data-inbox-compose'),'Draft search has a safe empty state without opening unrelated content');
 $savedDraft=$editor($inboxPath.'&panel=drafts&draft='.$unknownDraft,['csrf_token'=>$inboxCsrf,'format'=>'json','action'=>'inbox_draft_save','draft_id'=>$unknownDraft,'version'=>1,'subject'=>'Reply to claimed sender','body_html'=>'<p>Unsent</p>']);$savedDraftData=json_decode($savedDraft['body'],true);
 audienceHttpExpect($savedDraft['status']===200&&str_contains($savedDraftData['redirect']??'','panel=drafts')&&(int)($savedDraftData['draft']['version']??0)===2,'Saving a selected draft keeps the shared Drafts workspace and advances its version');
 $discardDraft=$ib->saveInboxDraft(['contact_id'=>$inboxPerson,'subject'=>'Disposable layout draft','body_html'=>'<p>Unsent draft to discard.</p>']);
@@ -79,10 +79,54 @@ putenv('DNR_INBOUND_TRUSTED_AUTH_SERVERS=mx.inbox.test');$gateway=$ib->inboxRepl
 $raw="Authentication-Results: mx.inbox.test; dmarc=pass header.from=example.test\r\nFrom: Inbox sender <inbox-person@example.test>\r\nTo: $gateway\r\nSubject: Native gateway reply\r\nMessage-ID: <gateway-inbox@example.test>\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\nAuthenticated gateway message";
 $parsed=parseInboundEmail($raw);$stored=storeInboundEmailMessage($conn,'file','inbox-fixture',$parsed,inboundEmailGatewayAddress());audienceHttpExpect(processInboundEmailMessage($conn,$stored['id'])==='processed','Signed authenticated message routes to Inbox');audienceHttpExpect(processInboundEmailMessage($conn,$stored['id'])==='processed','Gateway processing replay is idempotent');
 $spoof=parseInboundEmail(str_replace(['gateway-inbox@example.test','dmarc=pass'],['gateway-spoof@example.test','dmarc=fail'],$raw));$stored=storeInboundEmailMessage($conn,'file','inbox-spoof',$spoof,inboundEmailGatewayAddress());audienceHttpExpect(processInboundEmailMessage($conn,$stored['id'])==='review','Untrusted sender is quarantined for review');
+// A previously held campaign reply has the subscriber's address and can quote a real conversation.
+$campaignAddress = $ib->inboxReplyRoute('email');
+$campaignRouteId = (int)$ib->one("SELECT id FROM marketing_inbox_routes WHERE audience_id=1 AND source='email' AND reference_id=0")['id'];
+$campaignRaw = "From: inbox-person@example.test\r\nTo: $campaignAddress\r\nSubject: Held campaign reply\r\n"
+    ."Message-ID: <held-campaign@example.test>\r\nReferences: <inbox-original@example.test>\r\n"
+    ."Authentication-Results: mx.inbox.test; dmarc=none header.from=example.test\r\n\r\nCampaign reply for review";
+$held = storeInboundEmailMessage($conn,'file','held-campaign',parseInboundEmail($campaignRaw,'2026-10-01T12:30:00Z'),inboundEmailGatewayAddress());
+$ib->write("UPDATE inbound_email_messages SET status='review' WHERE id=?",[$held['id']]);
+$ib->write("INSERT INTO marketing_inbox_route_receipts(audience_id,inbound_id,route_id,sender_verified,authentication_method,received_at) VALUES (1,?,?,0,'unverified','2026-10-01 12:30:00')",[$held['id'],$campaignRouteId]);
+$preferencesBefore = $ib->one('SELECT * FROM marketing_inbox_preferences WHERE audience_id=1 AND email_hash=?',[audienceDispatchEmailHash('inbox-person@example.test')]);
+try {
+    processInboundEmailMessage($conn,$held['id'],[],[],$actor);
+    throw new RuntimeException('Manual Chron filing accepted a campaign reply for MessageMonkey review');
+} catch (InvalidArgumentException $e) {
+    audienceHttpExpect(str_contains($e->getMessage(),'belongs in MessageMonkey'),'An old Chron form cannot claim a held campaign reply');
+}
+audienceHttpExpect(processInboundEmailMessage($conn,$held['id'])==='processed' && processInboundEmailMessage($conn,$held['id'])==='processed','A held campaign reply can be rerouted and retried');
+$reviews = $ib->inboxList(['status'=>'review','q'=>'Held campaign reply']);
+audienceHttpExpect($reviews['total']===1 && $ib->inboxList(['status'=>'todo','q'=>'Held campaign reply'])['total']===0,'Campaign reply appears once in Needs Review, separate from To do');
+$reviewThread = $ib->inboxThread((int)$reviews['items'][0]['id']);
+$reviewMessages = $ib->inboxMessages((int)$reviewThread['id']);
+audienceHttpExpect($reviewThread['folder']==='review' && !(int)$reviewThread['sender_verified'] && $reviewThread['contact_id']===null
+    && count($reviewMessages)===1 && str_starts_with($reviewMessages[0]['occurred_at'],'2026-10-01 12:30:00')
+    && $reviewMessages[0]['body_text']==='Campaign reply for review','Review isolates the original reply with its received time and no claimed connection');
+audienceHttpExpect($preferencesBefore===$ib->one('SELECT * FROM marketing_inbox_preferences WHERE audience_id=1 AND email_hash=?',[audienceDispatchEmailHash('inbox-person@example.test')])
+    && !$ib->one('SELECT id FROM marketing_inbox_notifications WHERE audience_id=1 AND thread_id=?',[$reviewThread['id']]),'A held reply cannot change consent or trigger a new-mail alert');
+$reviewPage = $editor($inboxPath.'&status=review&thread='.$reviewThread['id']);
+audienceHttpExpect($reviewPage['status']===200 && str_contains($reviewPage['body'],'Needs Review') && str_contains($reviewPage['body'],'Unverified sender.')
+    && str_contains($reviewPage['body'],'Campaign reply for review'),'Editor can read the flagged reply in the Needs Review folder');
+$originalPage = $editor('inbound_mail.php?status=all&id='.$held['id']);
+audienceHttpExpect(str_contains($originalPage['body'],'Open in Audience Inbox') && !str_contains($originalPage['body'],'Saved to Chron'),'Original source identifies its MessageMonkey destination');
+foreach ([
+    'wrong-domain'=>preg_replace('/@[^@]+$/','@elsewhere.example',$campaignAddress),
+    'wrong-mailbox'=>'other'.substr($campaignAddress,strpos($campaignAddress,'+')),
+    'body-only'=>inboundEmailGatewayAddress(),
+] as $case=>$to) {
+    $rawCase = str_replace([$campaignAddress,'held-campaign@example.test'],[$to,$case.'@example.test'],$campaignRaw)."\r\n".accountMailMarker('M',$campaignRouteId);
+    $heldCase = storeInboundEmailMessage($conn,'file','campaign-'.$case,parseInboundEmail($rawCase),inboundEmailGatewayAddress());
+    audienceHttpExpect(processInboundEmailMessage($conn,$heldCase['id'])==='review','Only the full campaign recipient address admits unverified mail: '.$case);
+}
+$ib->inboxThreadOperation((int)$reviewThread['id'],(int)$reviewThread['version'],'done');
+audienceHttpExpect($ib->inboxList(['status'=>'review','q'=>'Held campaign reply'])['total']===0 && !(int)$ib->inboxThread((int)$reviewThread['id'])['sender_verified'],'Completing review keeps the sender unverified');
 // MIME bytes survive ingestion only through the private, validated attachment path.
 $png=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=');
 $multipart=str_replace(['gateway-inbox@example.test',"Content-Type: text/plain; charset=UTF-8\r\n\r\nAuthenticated gateway message"],['gateway-attachment@example.test',"MIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=stage6\r\n\r\n--stage6\r\nContent-Type: text/plain\r\n\r\nAttachment message\r\n--stage6\r\nContent-Type: image/png\r\nContent-Disposition: attachment; filename=pixel.png\r\nContent-Transfer-Encoding: base64\r\n\r\n".base64_encode($png)."\r\n--stage6--\r\n"],$raw);
-$parsed=parseInboundEmail($multipart);$stored=storeInboundEmailMessage($conn,'file','inbox-attachment',$parsed,inboundEmailGatewayAddress());audienceHttpExpect(processInboundEmailMessage($conn,$stored['id'])==='processed','Multipart Inbox message routes normally');
+$parsed=parseInboundEmail($multipart);
+$attachmentSource=storeInboundEmailMessage($conn,'file','inbox-attachment',$parsed,inboundEmailGatewayAddress());
+audienceHttpExpect(processInboundEmailMessage($conn,$attachmentSource['id'])==='processed','Multipart Inbox message routes normally');
 $attachment=$ib->one("SELECT a.id,a.content,m.thread_id FROM marketing_inbox_attachments a JOIN marketing_inbox_messages m ON m.id=a.message_id WHERE m.rfc_message_id='<gateway-attachment@example.test>'");audienceHttpExpect($attachment&&hash_equals($png,$attachment['content']),'Validated attachment retains exact bytes');
 audienceHttpExpect($reviewer($inboxPath.'&attachment='.$attachment['id'])['status']===403,'Attachment download checks Inbox role');$download=$editor($inboxPath.'&attachment='.$attachment['id']);audienceHttpExpect($download['status']===200&&str_contains($download['headers'],'Content-Disposition: attachment;')&&hash_equals($png,$download['body']),'Authorized attachment download is forced as a file');
 // Hosted forms never create newsletter consent or match a typed identity.
@@ -105,8 +149,8 @@ audienceHttpExpect($event('wrong@example.test','inbox-wrong')==='ignored','Provi
 // Exercise the actual signature-validation-to-Inbox boundary, rather than only
 // calling the Inbox helper with a hand-built array.
 $inboxSes=$ib->sesSettings();$inboxSigningKey=openssl_pkey_new(['private_key_bits'=>2048,'private_key_type'=>OPENSSL_KEYTYPE_RSA]);$inboxCsr=openssl_csr_new(['commonName'=>'Inbox SNS boundary fixture'],$inboxSigningKey);$inboxX509=openssl_csr_sign($inboxCsr,null,$inboxSigningKey,1);openssl_x509_export($inboxX509,$inboxCertificate);
-$signedInboxEvent=static function(string $notification,string $correlation)use($inboxSes,$inboxSigningKey):array{
-    $payload=['eventType'=>'Delivery','mail'=>['sendingAccountId'=>$inboxSes['aws_account_id'],'messageId'=>'inbox-provider-receipt','destination'=>['inbox-person@example.test'],'timestamp'=>gmdate('c'),'tags'=>['moed-receipt'=>[$correlation],'moed-account'=>[hash('sha256',currentAccountKey())]]]];
+$signedInboxEvent=static function(string $notification,string $correlation,string $kind='Delivery')use($inboxSes,$inboxSigningKey):array{
+    $payload=['eventType'=>$kind,'mail'=>['sendingAccountId'=>$inboxSes['aws_account_id'],'messageId'=>'inbox-provider-receipt','destination'=>['inbox-person@example.test'],'timestamp'=>gmdate('c'),'tags'=>['moed-receipt'=>[$correlation],'moed-account'=>[hash('sha256',currentAccountKey())]]]];
     $envelope=['Type'=>'Notification','MessageId'=>$notification,'TopicArn'=>$inboxSes['topic_arn'],'Timestamp'=>gmdate('c'),'Message'=>json_encode($payload),'SignatureVersion'=>'2','SigningCertURL'=>'https://'.audienceSnsHost($inboxSes).'/SimpleNotificationService-inbox-fixture.pem','Signature'=>'pending'];
     openssl_sign((new \Aws\Sns\MessageValidator())->getStringToSign(new \Aws\Sns\Message($envelope)),$signature,$inboxSigningKey,OPENSSL_ALGO_SHA256);$envelope['Signature']=base64_encode($signature);return $envelope;
 };
@@ -150,6 +194,20 @@ audienceHttpExpect($editor($inboxPath.'&status=trash',array_replace($bulkPurge,[
 $lockedPurge=$admin($inboxPath.'&status=trash',$bulkPurge);
 audienceHttpExpect($lockedPurge['status']===302&&str_contains($lockedPurge['headers'],'admin_elevation.php')&&$ib->inboxThread($purgeOne),'Bulk purge requires a fresh Admin Unlock');
 session_name($adminSessionName);session_id($adminSessionId);startSecureSession();$_SESSION['_admin_elevated_at']=time();unset($_SESSION['_admin_elevation_expires_at']);session_write_close();
+$sourceId = $attachmentSource['id'];
+$sourcePart = $ib->one('SELECT content FROM marketing_inbox_inbound_parts WHERE inbound_id=?', [$sourceId]);
+audienceHttpExpect($sourcePart && hash_equals($png, $sourcePart['content']), 'Retained source has its own copy of the PNG before purge');
+$sourcePurge = $admin('inbound_mail.php', [
+    'csrf_token' => $adminInboxCsrf, 'action' => 'purge', 'message_id' => $sourceId, 'status' => 'all',
+]);
+audienceHttpExpect($sourcePurge['status'] === 302
+    && str_contains($admin('inbound_mail.php?status=all')['body'], 'The inbound mail entry was purged.')
+    && !$ib->one('SELECT id FROM inbound_email_messages WHERE id=?', [$sourceId])
+    && !$ib->one('SELECT part_number FROM marketing_inbox_inbound_parts WHERE inbound_id=?', [$sourceId]),
+    'Unlocked Inbox purge removes the retained email and its stored parts');
+$filedDownload = $editor($inboxPath.'&attachment='.$attachment['id']);
+audienceHttpExpect($filedDownload['status'] === 200 && hash_equals($png, $filedDownload['body']),
+    'The filed MessageMonkey attachment remains downloadable after purging its source');
 $activePurge=$admin($inboxPath.'&status=trash',['csrf_token'=>$adminInboxCsrf,'format'=>'json','action'=>'inbox_thread','thread_id'=>$tid,'version'=>$ib->inboxThread($tid)['version'],'operation'=>'purge']);
 audienceHttpExpect($activePurge['status']===422&&$ib->inboxThread($tid),'Purge rejects conversations outside Trash');
 $staleBulk=$admin($inboxPath.'&status=trash',array_replace($bulkPurge,['format'=>'json','threads'=>[$purgeOne.':'.$purgeOneVersion,$purgeTwo.':'.($purgeTwoVersion-1)]]));
@@ -163,5 +221,24 @@ $singleDeleted=$admin($inboxPath.'&status=trash&thread='.$queuedThread['id'],['c
 audienceHttpExpect($singleDeleted['status']===302&&!$ib->one('SELECT id FROM marketing_inbox_threads WHERE audience_id=1 AND id=?',[$queuedThread['id']])&&$ib->one('SELECT id FROM marketing_inbox_delivery_events WHERE service_mail_id=?',[$job['id']])&&$ib->one('SELECT payload_ciphertext FROM marketing_service_mail WHERE id=?',[$job['id']])['payload_ciphertext']==='','Single purge keeps delivery receipts but erases frozen mail content');
 // The later restricted-ingest suite needs an active route for this sender.
 $ib->inboxReplyRoute('thread',$tid);
+$inboxComplaintRules=['match'=>'all','rules'=>[['field'=>'email_complaint','operator'=>'ever','value'=>'']]];
+$ib->mutatePerson($inboxPerson,(int)$ib->person($inboxPerson)['version'],'unsubscribe');
+audienceHttpExpect(!$ib->flowMatches($inboxPerson,$inboxComplaintRules),'An ordinary unsubscribe does not match the complaint segment');
+$inboxComplaintTag=$ib->ensureTag('Inbox spam complaint');
+$inboxComplaintFlow=audienceFlowDefault();
+$inboxComplaintFlow['trigger']=['type'=>'complaint'];
+$inboxComplaintFlow['start']='tag';
+$inboxComplaintFlow['nodes']=[['id'=>'tag','type'=>'tag','tag_id'=>$inboxComplaintTag]];
+$inboxComplaintFlowId=$ib->saveFlow('Inbox complaint tagging fixture',$inboxComplaintFlow);
+$ib->flowOperation($inboxComplaintFlowId,1,'activate');
+$inboxComplaint=$signedInboxEvent('signed-inbox-complaint',str_repeat('a',64),'Complaint');
+audienceHttpExpect(audienceSnsReceive($ib,$inboxComplaint,$inboxCertificateFetch)==='accepted'
+    &&audienceSnsReceive($ib,$inboxComplaint,$inboxCertificateFetch)==='duplicate','Verified Inbox complaint is recorded once');
+processAudienceFlows($conn,20);
+audienceHttpExpect($ib->flowMatches($inboxPerson,$inboxComplaintRules)
+    &&in_array($inboxComplaintTag,$ib->person($inboxPerson)['tag_ids'],true)
+    &&(int)$ib->one('SELECT COUNT(*) n FROM marketing_flow_runs WHERE flow_id=?',[$inboxComplaintFlowId])['n']===1,
+    'A complaint matches the segment and tags an already-unsubscribed Inbox contact once');
+$ib->flowOperation($inboxComplaintFlowId,(int)$ib->flow($inboxComplaintFlowId)['version'],'pause');
 session_id($adminSessionId);startSecureSession();unset($_SESSION['_admin_elevated_at'],$_SESSION['_admin_elevation_expires_at']);session_write_close();
 echo 'Inbox HTTP/storage qualification passed ('.($checks-$inboxStart)." checks); no external messages sent.\n";

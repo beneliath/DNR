@@ -11,13 +11,12 @@ $due_anchor_labels = standardEventTaskDueAnchors();
 $selected_priority = (string) ($standard_task_form_values['priority'] ?? 'normal');
 $selected_anchor = (string) ($standard_task_form_values['due_anchor'] ?? 'event_start');
 ?>
-<p class="required-fields-note"><span aria-hidden="true">*</span> Required fields</p>
 <form method="post" action="<?php echo htmlspecialchars($standard_task_form_action, ENT_QUOTES, 'UTF-8'); ?>" class="standard-event-task-form">
     <?php echo csrfInput(); if (isset($creation_operation_token)) echo creationTokenInput($creation_operation_token); ?>
     <?php if (!empty($standard_task_form_values['updated_at'])): ?>
         <input type="hidden" name="task_version" value="<?php echo htmlspecialchars($standard_task_form_values['updated_at'], ENT_QUOTES, 'UTF-8'); ?>">
     <?php endif; ?>
-    <section class="form-section">
+    <section class="form-section standard-task-form-pane">
         <h2>Task</h2>
         <div class="form-group">
             <label for="standard-task-title" class="required">Title</label>
@@ -30,7 +29,7 @@ $selected_anchor = (string) ($standard_task_form_values['due_anchor'] ?? 'event_
         </div>
     </section>
 
-    <section class="form-section">
+    <section class="form-section standard-task-form-pane">
         <h2>Scheduling</h2>
         <div class="task-form-grid">
             <div class="form-group">
@@ -67,14 +66,14 @@ $selected_anchor = (string) ($standard_task_form_values['due_anchor'] ?? 'event_
             <h2>Existing Engagements</h2>
             <label class="standard-task-generation-option" for="generate-existing-engagements">
                 <input type="checkbox" id="generate-existing-engagements" name="generate_existing_engagements" value="1" aria-describedby="standard-task-generation-help"<?php echo ($standard_task_form_values['generate_existing_engagements'] ?? '') === '1' ? ' checked' : ''; ?>>
-                <span>Also Add This Task to All Active, Open Engagements</span>
+                <span>Also Add This Task to All Scheduled, Open Engagements</span>
             </label>
-            <p id="standard-task-generation-help" class="field-help">Creates this task for every unarchived engagement with an Active lifecycle and an open financial closeout. Each copy uses the due-date rule above and is assigned to the engagement’s active Caller, or to you if no active Caller is assigned. Existing copies are kept.</p>
+            <p id="standard-task-generation-help" class="field-help">Creates this task for every unarchived engagement with a Scheduled lifecycle and an open financial closeout. Each copy uses the due-date rule above and is assigned to the engagement’s active Caller, or to you if no active Caller is assigned. Existing copies are kept.</p>
         </section>
     <?php endif; ?>
 
     <div class="engagement-page-actions">
         <a href="<?php echo htmlspecialchars($standard_task_form_cancel_url, ENT_QUOTES, 'UTF-8'); ?>" class="cancel-button">Cancel</a>
-        <button type="submit" name="save_standard_task" value="1" class="save-button"><?php echo htmlspecialchars($standard_task_form_submit_label, ENT_QUOTES, 'UTF-8'); ?></button>
+        <button type="submit" name="save_standard_task" value="1" class="save-button" data-pending-reminder="standard-task"><?php echo htmlspecialchars($standard_task_form_submit_label, ENT_QUOTES, 'UTF-8'); ?></button>
     </div>
 </form>

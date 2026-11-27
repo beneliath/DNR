@@ -98,7 +98,7 @@ function followUpTaskDuePresentation($due_date, $status, $today = null, bool $ar
     $active = !$archived && in_array($status, followUpTaskActiveStatuses(), true);
     $detail = match (true) {
         !$active => $archived ? 'Archived' : (followUpTaskStatuses()[$status] ?? ''),
-        $days_overdue > 0 => $days_overdue . ' day' . ($days_overdue === 1 ? '' : 's') . ' overdue',
+        $days_overdue > 0 => $days_overdue . ' Day' . ($days_overdue === 1 ? '' : 's') . ' Overdue',
         $due_date === $today => 'Due Today',
         $date == $business_day->modify('+1 day') => 'Due Tomorrow',
         default => 'Upcoming',
@@ -114,6 +114,6 @@ function standardTaskGenerationMessage(int $count): string
 {
     return $count > 0
         ? $count . ' task' . ($count === 1 ? ' was' : 's were')
-            . ' added to active, open engagements. Assigned to each active Caller, or to you when no active Caller is assigned.'
-        : 'No tasks were added. Eligible engagements already have this task, or none are active with an open financial closeout.';
+            . ' added to scheduled, open engagements. Assigned to each active Caller, or to you when no active Caller is assigned.'
+        : 'No tasks were added. Eligible engagements already have this task, or none are scheduled with an open financial closeout.';
 }

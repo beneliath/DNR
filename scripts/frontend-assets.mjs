@@ -1,15 +1,19 @@
 // Browser entry points shared by MOED and MessageMonkey. Imported modules are
 // bundled through their entry point; map workers and PDF.js retain their own builds.
 export const javascriptAssets = [
+    {name: 'date-picker', bundle: true},
     {name: 'user-time'},
+    {name: 'page-loading'},
     {name: 'audience-ai', bundle: true},
     {name: 'audience-analytics', bundle: true},
     {name: 'audience-inbox'},
     {name: 'audience-designer', bundle: true},
     {name: 'audience', bundle: true},
+    {name: 'audience-home', bundle: true},
+    {name: 'audience-head', bundle: true},
     {name: 'audience-layout-init', bundle: true},
     {name: 'audience-import'},
-    {name: 'audience-flows'},
+    {name: 'audience-flows', bundle: true},
     {name: 'audience-collection', bundle: true},
     {name: 'audience-collection-public', bundle: true},
     {name: 'account-context'},
@@ -38,7 +42,9 @@ export const javascriptAssets = [
     {name: 'presentation-upload'},
     {name: 'presentation-form'},
     {name: 'engagement-contacts'},
+    {name: 'edit-engagement'},
     {name: 'engagement-lifecycle'},
+    {name: 'engagement-cancel'},
     {name: 'engagement-date-reminder'},
     {name: 'engagement-email'},
     {name: 'email-template-editor'},
@@ -47,6 +53,7 @@ export const javascriptAssets = [
     {name: 'ai-coach'},
     {name: 'button-feedback'},
     {name: 'form-ux'},
+    {name: 'form-reminders'},
     {name: 'inquiry-workflow'},
     {name: 'record-workspace'},
     {name: 'map-list'},
@@ -62,7 +69,11 @@ export const javascriptAssets = [
 ];
 
 export const stylesheetAssets = [
+    {name: 'date-picker'},
+    {name: 'page-loading'},
     {name: 'style'},
     {name: 'modern'},
+    {name: 'form-reminders'},
+    {name: 'record-actions'},
     {name: 'map', bundle: true, loader: {'.png': 'dataurl'}},
 ];

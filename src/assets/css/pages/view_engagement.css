@@ -3,6 +3,7 @@
             max-width: var(--app-content-max);
             margin: 0 auto;
             padding: 44px var(--app-content-padding) 36px;
+            container: engagement-record / inline-size;
         }
 
 .view-engagement-page .engagement-card.engagement-compact-overview { margin-bottom: 24px; }
@@ -888,7 +889,7 @@ html body .engagement-next-action-content p.task-due {
     display: grid !important;
     grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
     margin: 14px 0 0;
-    gap: 9px !important;
+    gap: 9px 16px !important;
 }
 
 .presentation-export-actions.export-actions > * {
@@ -1073,6 +1074,24 @@ html body #engagement-workspace .engagement-tab-list button:focus-visible {
     gap: 12px;
 }
 
+.engagement-workspace .context-task-card:target {
+    box-shadow: 0 0 0 3px var(--primary);
+    scroll-margin-block: 24px;
+    animation: engagement-task-highlight-pulse 2s ease-in-out infinite;
+}
+
+@keyframes engagement-task-highlight-pulse {
+    50% {
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 20%, transparent);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .engagement-workspace .context-task-card:target {
+        animation: none;
+    }
+}
+
 .engagement-workspace .context-task-title-row {
     font-size: 0.88rem;
 }
@@ -1200,4 +1219,13 @@ html body #engagement-workspace .engagement-tab-list button:focus-visible {
     .engagement-routing-card { width: 100%; }
     .engagement-planning-summary { grid-template-columns: minmax(0, 1fr); gap: 12px; }
     .engagement-planning-summary .engagement-readiness-card ul { grid-template-columns: minmax(0, 1fr); }
+}
+
+@container engagement-record (max-width: 60rem) {
+    .engagement-detail-layout { grid-template-columns: minmax(0, 1fr); }
+    .engagement-detail-sidebar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@container engagement-record (max-width: 44rem) {
+    .engagement-detail-sidebar { grid-template-columns: minmax(0, 1fr); }
 }

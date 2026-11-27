@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__.'/user_time_helpers.php';
 require_once __DIR__.'/audience_pagination.php';
+require_once __DIR__.'/shared/csv.php';
 
 final class AudienceRateLimitException extends InvalidArgumentException
 {
@@ -79,7 +80,7 @@ function audienceContactInput(array $input): array
     return [
         'email' => $email, 'first_name' => audienceText($input, 'first_name'),
         'last_name' => audienceText($input, 'last_name'), 'email_status' => $status,
-        'source' => audienceText($input, 'source') ?: 'Manual entry',
+        'source' => audienceText($input, 'source') ?: 'Manual Entry',
         'notes' => audienceText($input, 'notes', 10000), 'tags' => array_values($tags),
         'consent_note' => audienceText($input, 'consent_note', 1000),
     ];
@@ -196,8 +197,7 @@ function audienceArchiveContact(mysqli $db, int $id, int $version, bool $archive
 
 function audienceCsvCell(string $value): string
 {
-    // Prevent spreadsheet formula execution, including whitespace-prefixed input.
-    return preg_match('/^[\s\x00-\x1f]*[=+@-]/u', $value) ? "'" . $value : $value;
+    return spreadsheetCsvText($value);
 }
 
 /** Conversion is recorded only when a signup actually becomes subscribed. */
@@ -210,7 +210,7 @@ function audiencePermissionStatus(array $details,string $type):string
 function audienceMarketingDetails(array $person, ?array $permissionEvent, ?array $importEvent): array
 {
     $status=$person['email_status'];
-    $label=match($status){'subscribed'=>'Opt in','unsubscribed'=>'Opt out','cleaned'=>'Cleaned','pending'=>'Requested',default=>'Added'};
+    $label=match($status){'subscribed'=>'Opt In','unsubscribed'=>'Opt Out','cleaned'=>'Cleaned','pending'=>'Requested',default=>'Added'};
     $source=(string)$person['source'];$raw='';$isImport=$importEvent&&(!$permissionEvent||(int)$importEvent['id']>(int)$permissionEvent['id']);
     if($isImport){
         $detail=audienceJson($importEvent['details_json']);$metadata=$detail['source_metadata']??[];
@@ -239,7 +239,7 @@ function audienceProfileDate(string $value): string
 /** Selection values use the same language codes accepted by connection settings. */
 function audienceLanguageOptions(string $current=''):array
 {
-    $languages=[''=>'Not set','ar'=>'Arabic','bg'=>'Bulgarian','ca'=>'Catalan','zh'=>'Chinese','hr'=>'Croatian','cs'=>'Czech','da'=>'Danish','nl'=>'Dutch','en'=>'English','en-US'=>'English (United States)','en-GB'=>'English (United Kingdom)','et'=>'Estonian','fi'=>'Finnish','fr'=>'French','de'=>'German','el'=>'Greek','he'=>'Hebrew','hi'=>'Hindi','hu'=>'Hungarian','id'=>'Indonesian','it'=>'Italian','ja'=>'Japanese','ko'=>'Korean','lv'=>'Latvian','lt'=>'Lithuanian','ms'=>'Malay','no'=>'Norwegian','fa'=>'Persian','pl'=>'Polish','pt'=>'Portuguese','pt-BR'=>'Portuguese (Brazil)','ro'=>'Romanian','ru'=>'Russian','sr'=>'Serbian','sk'=>'Slovak','sl'=>'Slovenian','es'=>'Spanish','sw'=>'Swahili','sv'=>'Swedish','th'=>'Thai','tr'=>'Turkish','uk'=>'Ukrainian','ur'=>'Urdu','vi'=>'Vietnamese'];
+    $languages=[''=>'Not Set','ar'=>'Arabic','bg'=>'Bulgarian','ca'=>'Catalan','zh'=>'Chinese','hr'=>'Croatian','cs'=>'Czech','da'=>'Danish','nl'=>'Dutch','en'=>'English','en-US'=>'English (United States)','en-GB'=>'English (United Kingdom)','et'=>'Estonian','fi'=>'Finnish','fr'=>'French','de'=>'German','el'=>'Greek','he'=>'Hebrew','hi'=>'Hindi','hu'=>'Hungarian','id'=>'Indonesian','it'=>'Italian','ja'=>'Japanese','ko'=>'Korean','lv'=>'Latvian','lt'=>'Lithuanian','ms'=>'Malay','no'=>'Norwegian','fa'=>'Persian','pl'=>'Polish','pt'=>'Portuguese','pt-BR'=>'Portuguese (Brazil)','ro'=>'Romanian','ru'=>'Russian','sr'=>'Serbian','sk'=>'Slovak','sl'=>'Slovenian','es'=>'Spanish','sw'=>'Swahili','sv'=>'Swedish','th'=>'Thai','tr'=>'Turkish','uk'=>'Ukrainian','ur'=>'Urdu','vi'=>'Vietnamese'];
     if($current!==''&&!isset($languages[$current]))$languages[$current]=$current;
     return $languages;
 }
@@ -257,6 +257,38 @@ function audienceParseListCell(string $value): array
 {
     if (trim($value)==='') return [];
     return array_values(array_filter(array_map(static fn($v)=>trim((string)$v),str_getcsv($value,'|','"','')),static fn($v)=>$v!==''));
+}
+
+/** Remember the Connections sort in this browser for the current account and user. */
+function audienceConnectionSortPreference(array $input,array $sortColumns,int $userId):array
+{
+    $default=['sort'=>'created_at','direction'=>'desc'];
+    $valid=static fn(array $value):bool=>is_string($value['sort']??null)
+        &&in_array($value['sort'],$sortColumns,true)
+        &&in_array($value['direction']??null,['asc','desc'],true);
+    $requested=['sort'=>$input['sort']??null,'direction'=>$input['direction']??'desc'];
+    if($userId<1)return $valid($requested)?$requested:$default;
+
+    $cookieName='dnr_mm_connection_sort_'.substr(hash('sha256',currentAccountKey().':'.$userId),0,24);
+    $cookie=$_COOKIE[$cookieName]??null;
+    $stored=is_string($cookie)?json_decode($cookie,true):null;
+    $remembered=is_array($stored)&&$valid($stored)
+        ?['sort'=>$stored['sort'],'direction'=>$stored['direction']]:$default;
+    if(!$valid($requested))return $remembered;
+
+    $encoded=json_encode($requested,JSON_THROW_ON_ERROR);
+    if($cookie!==$encoded&&!headers_sent()){
+        setcookie($cookieName,$encoded,[
+            'expires'=>time()+365*86400,
+            // The primary account also supports root URLs on localhost.
+            'path'=>accountIsPrimary()?'/':accountCookiePath(),
+            'secure'=>requestUsesHttps()||applicationRequiresHttps(),
+            'httponly'=>true,
+            'samesite'=>'Lax',
+        ]);
+        $_COOKIE[$cookieName]=$encoded;
+    }
+    return $requested;
 }
 
 /** Date columns use typed values, with empty dates last in either direction. */

@@ -318,10 +318,11 @@ be supplied together.
 ### Daily operations dashboard
 
 The application root and completed sign-ins open **Dashboard**, a role-aware daily operations
-view. It combines active engagements in the configured upcoming window, the signed-in user's active and overdue
+view. It combines scheduled engagements in the configured upcoming window, the signed-in user's active and overdue
 work, event-readiness gaps, and ended events that still need a financial closeout. Readiness flags
-identify unconfirmed events, missing venue addresses, missing presentations, and organizations
-without an assigned event contact. The greeting uses the signed-in user's first name when it is
+identify unconfirmed events, missing venue addresses, missing required presentations, and events
+without an assigned contact. Select **No Presentation Required** on an engagement to confirm it
+without adding a presentation and clear its presentation warning in the dashboard and Daily Digest. The greeting uses the signed-in user's first name when it is
 available. Administrators and editors also see inbound messages awaiting routing
 review and quick actions for creating engagements and tasks; reviewers receive the same operational
 context without write controls.
@@ -388,7 +389,10 @@ administrators can permanently delete archived definitions after fresh authentic
 archiving, or deleting a definition does not rewrite tasks already generated for events.
 The required built-in **Complete the event financial closeout** task cannot be edited, archived, or
 deleted; it is due seven days after the event end date and directs staff to finalize giving/income,
-lodging, and travel received.
+lodging, and travel received. Finalizing the report completes this task. Saving or restoring a
+presentation completes the generated **Populate event record with one or more presentations** task.
+When one active presentation has a saved topic, date, and time, **Confirm presentation topics, dates, and times** also completes.
+If the activity has already happened when its checklist task is added, the task starts completed.
 
 ### Task-backed follow-up and recoverable drafts
 
@@ -406,14 +410,15 @@ never completes the task automatically; forwarded messages without those headers
 
 Tasks supports bulk reassignment, due-date changes, and completion with a preview. Each task is
 checked again on Apply; changed, archived, or completed tasks are skipped and reported. Clearing a
-bulk due date removes dates, and manual due-date changes override checklist rescheduling. Selection
+bulk due date removes dates, and manual due-date changes override checklist rescheduling. An open
+engagement task title opens that task on the engagement’s **Tasks** tab. Use the pencil icon to edit directly. Selection
 buttons affect only the current page. Administrative bulk deletion retains its separate review and unlock.
 
 Engagement, inquiry, and email forms offer **Save Draft**, **Restore Draft**, and **Discard Draft**.
 Drafts are scoped to the signed-in user in this browser, expire after 30 days, and are cleared after
 a successful save or send. Changed record versions block automatic restoration and expose saved values
 for manual recovery. Uploaded files must be selected again; values from removed or newly added repeat
-rows are retained for manual recovery when matching controls are unavailable. Drafts do not save records
+rows are retained for manual recovery when matching controls are unavailable. The engagement forms group these controls in a collapsible draft panel and highlight restored fields for review. Drafts do not save records
 or send mail, and browser storage must be available for recovery.
 
 New Contact and New Organization forms warn about likely existing records by name, email, and phone.
@@ -443,17 +448,17 @@ overdue and due-today colors and semantic edge.
 ### Engagement lifecycle
 
 Engagements track operational lifecycle separately from planning confirmation. Lifecycle states are
-**Active**, **Postponed**, **Canceled**, and **Completed**; confirmation remains **Work in
+**Scheduled**, **Postponed**, **Canceled**, and **Completed**; confirmation remains **Work in
 progress**, **Under review**, or **Confirmed**. Canceling an engagement requires a reason, and a
 postponed or canceled engagement may link to a replacement event from the same organization.
 Replacement links cannot point to the same event or form a cycle.
 
 Canceling an engagement also cancels its open, in-progress, and waiting follow-up tasks while
 preserving completed work. Postponed and canceled events cannot receive a new standard checklist or
-financial closeout. Finalizing the first financial report marks an active event completed, and an
+financial closeout. Finalizing the first financial report marks a scheduled event completed, and an
 event with a final report cannot be moved back to another lifecycle state. Engagement lists,
 exports, maps, calendar feeds, and detail screens expose lifecycle and confirmation independently;
-daily operational queues default to active events so postponed, canceled, and completed records do
+daily operational queues default to scheduled events so postponed, canceled, and completed records do
 not appear as current work.
 
 ### Speaker records
@@ -502,12 +507,11 @@ Editors and administrators can close an active event from its detail page by fin
 Giving, Lodging, Travel, and Book Table amounts received. Every category requires an explicit
 amount: enter zero when nothing was received; a blank draft amount remains unknown. These actual
 receipts are stored separately from the anticipated travel, lodging, and compensation fields used
-during planning. Before the first
-report can be finalized, every event task due on or before the last active presentation must be
-marked Completed. Tasks due after that presentation and tasks without due dates do not hold the
-closeout. A report can be corrected later without changing its original closer or close timestamp;
-concurrent corrections are rejected rather than silently overwriting newer figures. Every insert and
-correction is captured by the database audit log.
+during planning. Finalization completes the outstanding financial closeout task. Other tasks due
+on or before the last active presentation must first be marked Completed. Canceled tasks due by
+that date also hold finalization. Later and undated tasks do not hold the closeout.
+Corrections preserve the original closer and close timestamp. The app rejects stale corrections,
+and the database audit log records each finalization and correction.
 
 Organization detail pages calculate lifetime giving, latest-event giving, average giving per closed
 event, and aggregate lodging, travel, and book-table receipts from finalized reports only.
@@ -518,8 +522,8 @@ all four receipt categories, for quick review.
 ### Map and venue locations
 
 Authenticated users can open **Map** in the primary navigation to view engagements on an interactive,
-zoomable map. The initial view contains active lifecycle records; lifecycle, confirmation, and date
-filters can include other records when needed. Active pins use confirmation colors, while
+zoomable map. The initial view contains scheduled lifecycle records; lifecycle, confirmation, and date
+filters can include other records when needed. Scheduled pins use confirmation colors, while
 postponed, canceled, and completed pins display their lifecycle state. Selecting a pin opens the
 event summary and a link to the full engagement. Events without an address are counted but cannot
 be placed.
@@ -528,8 +532,10 @@ The web request never calls the geocoder. New or changed addresses enter a datab
 
 ### Calendar and private subscriptions
 
-Authenticated users can open **Calendar** in the navigation to create, label, copy, and revoke
-private subscription URLs per device. The feed includes non-archived engagements in the configured
+Users signed in directly to an Account can open **Calendar** to create, label, copy, and revoke
+private subscription URLs per device. SuperAdmins who switch into another Account can use its
+interactive calendar. Private subscription URLs issued to those switched identities are unavailable.
+The feed includes non-archived engagements in the configured
 bounded calendar window, regardless of lifecycle. Entries are all-day events covering the event
 date range and include lifecycle, confirmation, organization, title, type, and location. Canceled
 events use the calendar-standard `CANCELLED` status; postponed and canceled entries are marked
@@ -929,7 +935,9 @@ The installable server plugin under `mattermost-plugin/` exposes private daily
 summaries, engagement search/cards, editor/admin channel bindings, and
 role-checked follow-up buttons while keeping MOED authoritative. It uses
 single-use account-link codes and a deployment secret; it never connects to the
-database directly. Build it with `make -C mattermost-plugin dist` and follow
+database directly. Linking requires a direct sign-in to that MOED Account. Existing links
+issued to SuperAdmins who switched in from the primary Account are unavailable.
+Build it with `make -C mattermost-plugin dist` and follow
 the complete deployment, installation, verification, and rotation guide in
 [`docs/mattermost-plugin.md`](docs/mattermost-plugin.md). End-user behavior is
 documented in the in-app **User Manual → Mattermost** chapter.
@@ -1011,6 +1019,17 @@ Configure these values as needed:
 
 #### Database and protected secrets
 
+MessageMonkey looks up public interaction IPs locally with [DB-IP City Lite](https://db-ip.com/db/download/ip-to-city-lite).
+The shared web and mail-dispatch image contains a monthly snapshot, pinned by SHA-256 in the Dockerfile. To refresh it for a release,
+update the edition and compressed-file hash in the Dockerfile and the edition in `docker/dbip-city-NOTICE`.
+A newer verified DB-IP file can also be placed at `geoip/dbip-city-lite.mmdb` in the web service’s
+read-only `/run/dnr/deployment` mount. Mount that same directory read-only at `/run/dnr/deployment/geoip`
+on the mail worker. Publish the file by atomic rename so both services see a complete edition.
+The optional `docker-compose.geoip.yaml` overlay accepts an operator-supplied MMDB via `DNR_GEOIP_DATABASE_FILE` for the web service.
+If using that override, give mail-dispatch the same read-only file and `DNR_GEOIP_DATABASE` container path.
+Interaction Locations analytics counts recorded countries. Member profiles and Daily Audience Summary emails
+can also show a labeled current estimate from the saved IP alongside an incomplete recorded location.
+
 - `DNR_MYSQL_ROOT_PASSWORD_FILE`, `DNR_MYSQL_APP_PASSWORD_FILE`, `DNR_MYSQL_BACKUP_PASSWORD_FILE`, `DNR_MYSQL_MAINTENANCE_PASSWORD_FILE`, `DNR_MYSQL_GEOCODER_PASSWORD_FILE`, `DNR_MYSQL_MAIL_INGEST_PASSWORD_FILE`, and `DNR_MYSQL_MAIL_DISPATCH_PASSWORD_FILE`: host paths to independent secret files. The isolated `backup` service uses the read-only full-schema backup identity after independently checking the administrator’s current role, password, and fresh 2FA or recovery code; the everyday `web` service has no backup credential; ordinary web requests, geocoding, inbound parsing, outbound delivery, migration, and destructive maintenance retain separate identities with only their required privileges.
 - `DNR_BACKUP_PASSWORD_FILE`: host path to the temporary file containing the exact password of the backup being restored. It is mounted only in the maintenance profile and should be emptied or removed immediately after the restore is verified.
 - `DNR_2FA_KEY_FILE`: host path to the Docker secret containing the base64-encoded 2FA encryption key; defaults to `./secrets/dnr_2fa_encryption_key`.
@@ -1080,12 +1099,13 @@ restrictions for the worker's outgoing IP if desired; browser referrer-only
 restrictions do not work for background requests.
 
 Lookups retain provider, confidence, match type, and matched-address metadata.
-Automatic Geoapify pins require a building or amenity result with at least 0.95
+Automatic Geoapify pins require a building or amenity result with at least 0.85
 provider confidence, matching the requested house number and explicit country
 code when present. Confidence is a provider score, not a guarantee of accuracy.
 Broad or uncertain results remain unresolved instead of placing a city-center
-pin. Searches preserve street directions and the stored address; bounded
-fallbacks remove a venue prefix or normalize US highway wording. Provider
+pin. Searches preserve street directions and the stored address. US lookups
+can expand a street suffix of `Fwy` to `Freeway` while keeping the venue name.
+Other fallbacks remove a venue prefix or normalize US highway wording. Provider
 errors are retried by the worker and never cached as address misses.
 
 **Show missing addresses** filters for records needing address details;
@@ -1145,6 +1165,7 @@ This protects database files taken without their keys. It does not prevent a run
 - `/health.php` is a dependency-free liveness response.
 - `/ready.php` verifies database connectivity and every migration filename/checksum before reporting ready.
 - Application errors are logged as structured JSON with a request ID. Public error responses omit database and exception details and include the request ID for correlation.
+- Administrators can inspect [queue outcomes](docs/queue-operations.md) in Operations. [Gatus monitoring](docs/gatus-monitoring.md) covers deployed workers, host services, and scheduled-job freshness.
 
 Every DNR Compose service opts out of host-wide Watchtower polling. Production images are built and qualified by CI on the final merged commit, then promoted by digest through the [guarded deployment workflow](docs/release-workflow.md).
 The opt-out prevents Watchtower from treating Compose's local `project-service:latest` image names
@@ -1489,21 +1510,25 @@ HTTP entry points load `src/bootstrap.php`, which initializes Composer/local aut
 
 Telephone numbers are validated with libphonenumber metadata and stored in canonical E.164 form. National and international formatting is applied only when values are rendered or returned to an edit form.
 
-Run the complete local quality gate before opening a pull request:
+Install dependencies and the pinned browser runtimes, then run the local quality gate before opening a pull request:
 
 ```sh
 composer install
 npm ci
+npx playwright install chromium webkit
 composer validate --strict --no-check-publish
 composer audit --no-interaction
 npm audit --audit-level=high
-composer check
-npm test
+npm run verify
 ```
 
 `composer check` runs PHP syntax checks, PHPStan level 6 on the typed domain/runtime layer, PHPStan level 5 on the legacy helper layer, level 3 on migrated request/controller routes, level 0 on the remaining HTTP surface, and all unit/feature tests. `npm test` rebuilds every committed production asset and runs JavaScript syntax and behavior tests. GitHub Actions runs the PHP checks on PHP 8.4 and 8.5 while frontend checks, locked-dependency audits, plugin checks, and integration checks run once in parallel. Dependency audits have bounded retries so an advisory-service outage fails promptly without weakening the security threshold, and superseded runs for the same branch or pull request are cancelled. CI also validates every Compose overlay combination and starts a disposable Docker/MySQL environment through the documented automatic-migration path before exercising HTTP and database behavior. Dependabot proposes weekly Composer, npm, Docker, and pinned GitHub Actions updates.
 
-Database integration suites are discovered automatically from `tests/*_integration_test.php` and `tests/integration_*_test.php`. Run them only against the disposable Compose environment with `sh scripts/run_integration_tests.sh disposable`; the runner sends destructive backup/restore coverage to the isolated maintenance container.
+`npm run verify` runs PHP, JavaScript, Python, Mattermost Go, desktop/mobile browser checks, disposable database/HTTP suites, and packaged browser workflows. Docker must be running. It compares generated assets with their contents before the build, so stale bundles fail even in a dirty checkout; review the rebuilt files and rerun. `python3 scripts/verify_project.py --quick` omits only the Docker checks and explicitly reports that omission. `npm run test:browser` runs the same layout/interaction gate used by frontend CI.
+
+Database integration suites are discovered automatically from `tests/*_integration_test.php` and `tests/integration_*_test.php`. Use `python3 scripts/integration_environment.py` to create, verify, and remove their disposable environment; the runner sends destructive backup/restore coverage to an isolated maintenance container. Teardown includes stopped profile services before removing test images.
+
+MessageMonkey imports, exports, and bulk changes run in the `audience-jobs` service for each account. They continue after the browser closes, commit bounded batches, and resume remaining rows after a restart. See [queue operations](docs/queue-operations.md) for health thresholds, failure recovery, and independent per-account alerts.
 
 `VERSION` is the single source of release-version metadata. DNR uses SemVer
 `[major].[minor].[patch]` = `x.y.z`: a major release is `(x+1).0.0`, a minor release is

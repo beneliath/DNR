@@ -11,6 +11,7 @@ foreach([0,1,70]as$total)foreach([1,2,999]as$page){
  ob_start();audiencePagination(['total'=>$total,'page'=>$page,'size'=>25,'page_key'=>'activity_page','size_key'=>'activity_size','label'=>'Connection activity pages','url'=>static fn(array $p=[])=>'audience.php?'.http_build_query(array_replace($base,$p))]);$html=ob_get_clean();
  $doc=new DOMDocument();@$doc->loadHTML('<?xml encoding="UTF-8">'.$html);$xpath=new DOMXPath($doc);$pages=max(1,(int)ceil($total/25));$current=min($pages,$page);
  paginationExpect($xpath->query('//select/option')->length===4,'One standard size selector');
+ paginationExpect($xpath->query('//nav[@aria-label="Connection Activity Pages"]')->length===1,'Generated pagination labels use Title Case');
  paginationExpect($xpath->query('//input[@name="activity_page"]')->item(0)->getAttribute('value')==='1','Size changes reset the correct page parameter');
  paginationExpect($xpath->query('//input[@name="tags[1]"]')->item(0)->getAttribute('value')==='2','Nested filters are retained');
  paginationExpect(trim($xpath->query('//*[@class="mm-pagination-page"]')->item(0)->textContent)==="$current / $pages",'Page is clamped to the available results');
@@ -32,6 +33,9 @@ paginationExpect(audienceRememberPageSizes(['per_page'=>100,'page_size_change'=>
 paginationExpect(audienceRememberPageSizes(['per_page'=>20,'page_size_change'=>'per_page'],'contacts',31)['per_page']===100,'An invalid explicit selection cannot erase the preference');
 paginationExpect(audienceRememberPageSizes([],'segments',31)['segment_size']===10,'Segments restores a separate choice');
 paginationExpect(audienceRememberPageSizes([],'segments',32)===[],'Users do not share list preferences');
+audienceRememberPageSizes(['client_size'=>10,'os_size'=>50],'analytics',31);
+$remembered=audienceRememberPageSizes([],'analytics',31);
+paginationExpect($remembered['client_size']===10&&$remembered['os_size']===50&&!isset($remembered['device_size']),'Client and OS reports remember independent page sizes');
 audienceRememberPageSizes(['activity_size'=>'50'],'contact',31);
 audienceRememberPageSizes(['per_page'=>'10'],'contact',31);
 $remembered=audienceRememberPageSizes(['id'=>7],'contact',31);paginationExpect($remembered['per_page']===10&&$remembered['activity_size']===50&&$remembered['id']===7,'Independent pagers and request scope are retained');

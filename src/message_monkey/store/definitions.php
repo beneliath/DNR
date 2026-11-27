@@ -24,18 +24,35 @@ trait AudienceDefinitions
 
     public function fields(): array { return $this->all('SELECT * FROM marketing_fields WHERE audience_id=? ORDER BY position,id',[$this->audienceId]); }
 
-    public function tags(bool $includeArchived = false): array
+    public function tags(bool $includeArchived = false, bool $withCounts = true, bool $withArchivedCounts = false): array
     {
-        $base=' FROM marketing_tags t LEFT JOIN marketing_contact_tags ct ON ct.tag_id=t.id LEFT JOIN marketing_contacts c ON c.id=ct.contact_id AND c.audience_id=t.audience_id AND c.deleted_at IS NULL AND c.is_archived=0 WHERE t.audience_id=?';
-        return $this->archiveAwareRows('SELECT t.*,t.archived_at AS archive_state,COUNT(c.id) AS contact_count'.$base.($includeArchived?'':' AND t.archived_at IS NULL').' GROUP BY t.id ORDER BY t.name','SELECT t.*,NULL AS archived_at,COUNT(c.id) AS contact_count'.$base.' GROUP BY t.id ORDER BY t.name',[$this->audienceId]);
+        $counts = '';
+        $base = ' FROM marketing_tags t';
+        if ($withCounts) {
+            $base .= ' LEFT JOIN marketing_contact_tags ct ON ct.tag_id=t.id'
+                .' LEFT JOIN marketing_contacts c ON c.id=ct.contact_id AND c.audience_id=t.audience_id AND c.deleted_at IS NULL';
+            if ($withArchivedCounts) {
+                $counts = ',COUNT(CASE WHEN c.is_archived=0 THEN c.id END) AS contact_count'
+                    .',COUNT(CASE WHEN c.is_archived=1 THEN c.id END) AS archived_contact_count';
+            } else {
+                $counts = ',COUNT(c.id) AS contact_count';
+                $base .= ' AND c.is_archived=0';
+            }
+        }
+        $base .= ' WHERE t.audience_id=?';
+        $order=($withCounts?' GROUP BY t.id':'').' ORDER BY t.name';
+        return $this->archiveAwareRows('SELECT t.*,t.archived_at AS archive_state'.$counts.$base.($includeArchived?'':' AND t.archived_at IS NULL').$order,'SELECT t.*,NULL AS archived_at'.$counts.$base.$order,[$this->audienceId]);
     }
 
-    public function groups(bool $includeArchived = false): array
+    public function groups(bool $includeArchived = false, bool $withCounts = true): array
     {
         $groups = $this->archiveAwareRows('SELECT *,archived_at AS archive_state FROM marketing_group_categories WHERE audience_id=?'.($includeArchived?'':' AND archived_at IS NULL').' ORDER BY name,id','SELECT *,NULL AS archived_at FROM marketing_group_categories WHERE audience_id=? ORDER BY name,id',[$this->audienceId]);
         $options = [];
         if ($groups) {
-            foreach ($this->all('SELECT o.*,COUNT(c.id) AS contact_count FROM marketing_group_options o JOIN marketing_group_categories g ON g.id=o.category_id LEFT JOIN marketing_contact_groups cg ON cg.option_id=o.id LEFT JOIN marketing_contacts c ON c.id=cg.contact_id AND c.audience_id=g.audience_id AND c.deleted_at IS NULL AND c.is_archived=0 WHERE g.audience_id=? GROUP BY o.id ORDER BY o.position,o.id',[$this->audienceId]) as $option) {
+            $sql='SELECT o.*'.($withCounts?',COUNT(c.id) AS contact_count':'').' FROM marketing_group_options o JOIN marketing_group_categories g ON g.id=o.category_id';
+            if($withCounts)$sql.=' LEFT JOIN marketing_contact_groups cg ON cg.option_id=o.id LEFT JOIN marketing_contacts c ON c.id=cg.contact_id AND c.audience_id=g.audience_id AND c.deleted_at IS NULL AND c.is_archived=0';
+            $sql.=' WHERE g.audience_id=?'.($withCounts?' GROUP BY o.id':'').' ORDER BY o.position,o.id';
+            foreach ($this->all($sql,[$this->audienceId]) as $option) {
                 $options[$option['category_id']][] = $option;
             }
         }
@@ -46,10 +63,16 @@ trait AudienceDefinitions
 
     public function catalog(): array
     {
+        return $this->catalogForDefinitions($this->fields(), $this->tags(true), $this->groups(true));
+    }
+
+    /** Include archived definitions so existing saved rules can still be read. */
+    public function catalogForDefinitions(array $fields, array $tags, array $groups): array
+    {
         $campaigns=array_column($this->all('SELECT id,name FROM marketing_campaigns WHERE audience_id=? AND deleted_at IS NULL ORDER BY name,id',[$this->audienceId]),'name','id');
         $links=[];
         if($this->deliveryRuntimeAvailable())foreach($this->all("SELECT JSON_UNQUOTE(JSON_EXTRACT(details_json,'$.link_hash')) hash,MAX(JSON_UNQUOTE(JSON_EXTRACT(details_json,'$.link_label'))) label FROM marketing_message_events WHERE audience_id=? AND event_type='click' GROUP BY hash",[$this->audienceId])as$link)if(preg_match('/^[a-f0-9]{64}$/D',(string)$link['hash']))$links[$link['hash']]=$link['label']?:'Tracked link '.substr($link['hash'],0,8);
-        return audienceRuleCatalog($this->fields(),$this->tags(true),$this->groups(true),$campaigns,$links);
+        return audienceRuleCatalog($fields,$tags,$groups,$campaigns,$links);
     }
 
     public function ensureTag(string $name): int
@@ -213,12 +236,14 @@ trait AudienceDefinitions
         });
     }
 
-    /** Count only the visible saved segments using the same active-connection scope as Connections. */
-    public function segmentConnectionCounts(array $segments): array
+    /** Count a batch of saved segments using the same active-connection scope as Connections. */
+    public function segmentConnectionCounts(array $segments, ?array $catalog=null, ?array $tags=null): array
     {
-        if(count($segments)>100)throw new InvalidArgumentException('Count up to 100 visible segments at a time.');
+        if(count($segments)>100)throw new InvalidArgumentException('Count up to 100 segments at a time.');
         if(!$segments)return [];
-        $catalog=$this->catalog();$tags=$this->tags(true);$expressions=[];$params=[];$ids=[];
+        $tags??=$this->tags(true, withCounts:false);
+        $catalog??=$this->catalogForDefinitions($this->fields(),$tags,$this->groups(true, withCounts:false));
+        $expressions=[];$params=[];$ids=[];
         foreach($segments as$segment){
             $id=(int)($segment['id']??0);
             if($id<1||(isset($segment['audience_id'])&&(int)$segment['audience_id']!==$this->audienceId))throw new InvalidArgumentException('This segment is unavailable.');

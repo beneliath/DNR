@@ -1,7 +1,9 @@
 """Date boundaries and cron preservation for the recurring baseline restore."""
 import datetime
+from contextlib import closing
 import fcntl
 import json
+import sqlite3
 from pathlib import Path
 import subprocess
 import sys
@@ -70,10 +72,99 @@ class BaselineRefreshTest(unittest.TestCase):
                 with self.assertRaises(RuntimeError):upgrade_staged_schema(name,'','','')
                 command.assert_not_called()
 
+    def test_simulated_mail_retirement_refuses_live_or_unowned_databases(self):
+        for name,network,owner in [('moed-account-test-account-db-1','none','test-account-baseline-refresh'),
+                ('dnr-online-restore-nightly-baseline-stage-fixture','bridge','test-account-baseline-refresh'),
+                ('dnr-online-restore-nightly-baseline-stage-fixture','none','unrelated')]:
+            with patch.object(refresh_operator,'inspect',return_value={'HostConfig':{'NetworkMode':network},
+                    'Config':{'Labels':{'org.dnr.recovery-owner':owner}}}),patch.object(refresh_operator,'execute') as write:
+                with self.assertRaisesRegex(RuntimeError,'isolated baseline stage'):
+                    refresh_operator.retire_simulated_correspondence_failures(name)
+                write.assert_not_called()
+
+    def test_simulated_mail_retirement_requires_test_account_identity(self):
+        info={'HostConfig':{'NetworkMode':'none'},'Config':{'Labels':{'org.dnr.recovery-owner':'test-account-baseline-refresh'}}}
+        with patch.object(refresh_operator,'inspect',return_value=info),patch.object(refresh_operator,'query',return_value='primary'),\
+                patch.object(refresh_operator,'execute') as write:
+            with self.assertRaisesRegex(RuntimeError,'Test Account identity'):
+                refresh_operator.retire_simulated_correspondence_failures('dnr-online-restore-nightly-baseline-stage-fixture')
+            write.assert_not_called()
+
+    def test_simulated_mail_selection_excludes_real_attempts_and_mixed_messages(self):
+        with closing(sqlite3.connect(':memory:')) as db:
+            db.executescript('''CREATE TABLE engagement_email_messages(id INTEGER,template_label TEXT);
+                CREATE TABLE engagement_email_deliveries(id INTEGER,message_id INTEGER,status TEXT,last_error TEXT,
+                recipient_email TEXT,payload_ciphertext TEXT,processing_started_at TEXT,delivery_started_at TEXT,
+                claim_token TEXT,sent_at TEXT);
+                INSERT INTO engagement_email_messages VALUES(12,'Demo correspondence (simulated)');
+                INSERT INTO engagement_email_deliveries VALUES(12,12,'failed','Simulated demo failure; no delivery attempted',
+                    'fixture@example.invalid',NULL,NULL,NULL,NULL,NULL);''')
+            def query(database, sql):
+                return '\n'.join('\t'.join(map(str,row)) for row in db.execute(sql.replace('dnr.','main.')))
+            with patch.object(refresh_operator,'query',side_effect=query):
+                selected=lambda: refresh_operator.simulated_correspondence_failures('fixture')['message_ids']
+                self.assertEqual(selected(),[12])
+                for field,value in [('status','delivery_uncertain'),('last_error',None),('last_error','SMTP rejected'),
+                        ('recipient_email','real@example.org'),('payload_ciphertext','sealed'),
+                        ('processing_started_at','2026-11-24'),('delivery_started_at','2026-11-24'),
+                        ('claim_token','claim'),('sent_at','2026-11-24')]:
+                    db.execute('SAVEPOINT fixture')
+                    db.execute('UPDATE engagement_email_deliveries SET '+field+'=?',(value,))
+                    self.assertEqual(selected(),[],field)
+                    db.execute('ROLLBACK TO fixture');db.execute('RELEASE fixture')
+                db.execute("INSERT INTO engagement_email_deliveries(id,message_id,status,recipient_email) VALUES(13,12,'failed','fixture@example.invalid')")
+                self.assertEqual(selected(),[],'A sibling with NULL/unknown error must preserve the entire message')
+                db.execute('DELETE FROM engagement_email_deliveries WHERE id=13')
+                db.execute("UPDATE engagement_email_messages SET template_label='Real correspondence'")
+                self.assertEqual(selected(),[])
+
+    def test_simulated_mail_retirement_is_empty_after_removal(self):
+        info={'HostConfig':{'NetworkMode':'none'},'Config':{'Labels':{'org.dnr.recovery-owner':'test-account-baseline-refresh'}}}
+        with patch.object(refresh_operator,'inspect',return_value=info),\
+                patch.object(refresh_operator,'query',side_effect=['test-account','12\t12','']),\
+                patch.object(refresh_operator,'execute') as write:
+            self.assertEqual(refresh_operator.retire_simulated_correspondence_failures('dnr-online-restore-nightly-baseline-stage-fixture'),
+                             {'message_ids':[12],'delivery_ids':[12]})
+            self.assertEqual(write.call_count,1)
+        with patch.object(refresh_operator,'inspect',return_value=info),\
+                patch.object(refresh_operator,'query',side_effect=['test-account','','']),\
+                patch.object(refresh_operator,'execute') as write:
+            self.assertEqual(refresh_operator.retire_simulated_correspondence_failures('dnr-online-restore-nightly-baseline-stage-fixture'),
+                             {'message_ids':[],'delivery_ids':[]})
+            write.assert_not_called()
+
+    def test_legacy_speaker_names_keep_automatic_sorting_after_restore(self):
+        self.assertIn('speakers', refresh_operator.TABLES)
+        with patch('test_account_baseline_refresh.query', side_effect=['1', '0']):
+            refresh_operator.check_baseline_speaker_sort_names('isolated-stage')
+        with patch('test_account_baseline_refresh.query', return_value='0') as query:
+            refresh_operator.check_baseline_speaker_sort_names('pre-migration-stage')
+            self.assertEqual(query.call_count, 1)
+        with patch('test_account_baseline_refresh.query', side_effect=['1', '1']):
+            with self.assertRaisesRegex(RuntimeError, 'automatic surname sorting'):
+                refresh_operator.check_baseline_speaker_sort_names('isolated-stage')
+
+    def test_schema_check_allows_physical_order_but_rejects_definition_changes(self):
+        columns='contacts\tid\t1\tint\tNO\t<NULL>\tauto_increment\t\ncontacts\tname\t2\tvarchar(255)\tYES\t<NULL>\t\tutf8mb4_0900_ai_ci'
+        reordered='contacts\tname\t1\tvarchar(255)\tYES\t<NULL>\t\tutf8mb4_0900_ai_ci\ncontacts\tid\t2\tint\tNO\t<NULL>\tauto_increment'
+        expected=refresh_operator.schema_column_definitions(columns)
+        self.assertEqual(expected,refresh_operator.schema_column_definitions(reordered))
+        for old,new in [('varchar(255)','text'),('YES','NO'),('<NULL>','0'),('utf8mb4_0900_ai_ci','utf8mb4_bin'),('auto_increment',''),('contacts\tname','contacts\tsurname')]:
+            self.assertNotEqual(expected,refresh_operator.schema_column_definitions(columns.replace(old,new)))
+        self.assertNotEqual(expected,refresh_operator.schema_column_definitions(columns.splitlines()[0]))
+        for invalid in ['', 'incomplete', columns+'\n'+columns.splitlines()[0]]:
+            with self.assertRaises(RuntimeError):refresh_operator.schema_column_definitions(invalid)
+
     def test_reviewed_inbox_dependencies_are_accepted(self):
         links='marketing_inbox_inbound_parts\tinbound_email_messages\nmarketing_inbox_route_receipts\tinbound_email_messages'
-        with patch('test_account_baseline_refresh.query',return_value=links):
+        with patch('test_account_baseline_refresh.query',side_effect=[links,'1','CASCADE']):
             check_external_references()
+        with patch('test_account_baseline_refresh.query',side_effect=[links,'0']):
+            check_external_references()
+        for rule in ['NO ACTION','']:
+            with self.subTest(rule=rule), patch('test_account_baseline_refresh.query',side_effect=[links,'1',rule]):
+                with self.assertRaisesRegex(RuntimeError,'attachments must cascade'):
+                    check_external_references()
 
     def test_unknown_business_dependency_still_blocks_refresh(self):
         with patch('test_account_baseline_refresh.query',return_value='future_inbox_records\tinbound_email_messages'):

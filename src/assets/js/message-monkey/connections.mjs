@@ -37,9 +37,21 @@ export function initializeConnectionsWorkspace(config, show) {
         const reserveRows = () => {
             const height = ['.audience-table-tools','.audience-bulk-toolbar','.mm-pagination','thead']
                 .reduce((sum,selector) => sum + ($(selector,peopleResults)?.getBoundingClientRect().height || 0),120);
-            document.body.style.setProperty('--audience-connections-reserve',`${Math.ceil(height + 2)}px`);
+            const reserve = `${Math.ceil(height + 2)}px`;
+            if (document.body.style.getPropertyValue('--audience-connections-reserve') !== reserve) {
+                document.body.style.setProperty('--audience-connections-reserve', reserve);
+            }
         };
-        const sizes = new ResizeObserver(reserveRows);
+        // The reservation changes the observed results height. Apply it outside
+        // resize delivery so wrapping controls cannot create a notification loop.
+        let reserveFrame = null;
+        const sizes = new ResizeObserver(() => {
+            if (reserveFrame !== null) return;
+            reserveFrame = requestAnimationFrame(() => {
+                reserveFrame = null;
+                reserveRows();
+            });
+        });
         const observeResults = () => {
             sizes.disconnect();
             [peopleResults,...$$('.audience-table-tools,.audience-bulk-toolbar,.mm-pagination,thead',peopleResults)].forEach(node => sizes.observe(node));
@@ -55,6 +67,7 @@ export function initializeConnectionsWorkspace(config, show) {
         for (const [key,value] of data) if (!['open_filter','filter_query'].includes(key)) url.searchParams.append(key,String(value));
         peopleResults.inert = true; peopleResults.setAttribute('aria-busy','true'); $('[data-filter-error]').hidden = true;
         filterPending = (async () => {
+            const finishLoading = window.DnrPageLoading?.begin();
             try {
                 const response = await fetch(url,{credentials:'same-origin',headers:{Accept:'text/html'},cache:'no-store',signal:filterRequest.signal});
                 if (!response.ok) throw new Error('Unable to update these filters. Try again.');
@@ -88,7 +101,10 @@ export function initializeConnectionsWorkspace(config, show) {
             } catch (error) {
                 if (error.name === 'AbortError' || sequence !== filterSequence) return false;
                 const notice = $('[data-filter-error]'); notice.textContent = error.message; notice.hidden = false; return false;
-            } finally { if (sequence === filterSequence) { peopleResults.inert = false; peopleResults.removeAttribute('aria-busy'); } }
+            } finally {
+                finishLoading?.();
+                if (sequence === filterSequence) { peopleResults.inert = false; peopleResults.removeAttribute('aria-busy'); }
+            }
         })();
         return filterPending;
     };
@@ -303,7 +319,7 @@ export function initializeConnectionsWorkspace(config, show) {
             setValue(form, 'selection_scope', allMatching || (!active && selector === '#people-export') ? 'all' : 'selected');
             $(target, form).replaceChildren(...(allMatching ? [] : ids.map(id => hidden('selected[]', id))));
         }
-        if ($('[data-export-label]')) $('[data-export-label]').textContent = active ? '↓ Export selection' : ($('[data-export-label]').dataset.exportBaseLabel || '↓ Export connections');
+        if ($('[data-export-label]')) $('[data-export-label]').textContent = active ? 'Export Selection' : ($('[data-export-label]').dataset.exportBaseLabel || 'Export Connections');
     };
     peopleResults?.addEventListener('change',event => {
         if (event.target.matches('[data-auto-submit]')) { event.target.form.requestSubmit(); return; }
@@ -325,6 +341,7 @@ export function initializeConnectionsWorkspace(config, show) {
     const descriptions = {
         archive: 'Archive connections to exclude them from campaigns while retaining their profiles and permission history.',
         restore: 'Unarchive connections. Their existing email subscription status is preserved.',
+        subscribe: 'Cleaned addresses require a corrected email address before subscription.',
         unsubscribe: 'Stop audience email for these connections. Cleaned addresses remain suppressed.',
         delete: 'Permanently remove personal data and prevent these addresses from being imported again. This cannot be undone.',
         tag: 'Add this tag without changing other tags.', untag: 'Remove this tag. Connections and their other tags will be kept.',
@@ -338,6 +355,8 @@ export function initializeConnectionsWorkspace(config, show) {
         $('#bulk-selection-tag').required = ['tag', 'untag'].includes(action);
         $('[data-bulk-group]').hidden = !['group', 'ungroup'].includes(action);
         $('#bulk-selection-group').required = ['group', 'ungroup'].includes(action);
+        $('[data-bulk-consent]').hidden = action !== 'subscribe';
+        $('#bulk-consent-note').required = action === 'subscribe';
         $('[data-bulk-delete]').hidden = action !== 'delete';
         $('#bulk-delete-word').required = action === 'delete';
         $('[data-bulk-description]').textContent = descriptions[action];
@@ -347,7 +366,7 @@ export function initializeConnectionsWorkspace(config, show) {
         const action = b.dataset.personOperation, form = $('#person-action form');
         if (action === 'delete' && !(await window.DnrAdminUnlock?.request())) return;
         setValue(form, 'operation', action); setValue(form, 'confirm_text', '');
-        $('[data-person-action-title]').textContent = `${({restore: 'Unarchive', delete: 'Permanently delete'})[action] || action[0].toUpperCase() + action.slice(1)} connection`;
+        $('[data-person-action-title]').textContent = `${({restore: 'Unarchive', delete: 'Permanently Delete'})[action] || action[0].toUpperCase() + action.slice(1)} connection`;
         $('[data-person-action-description]').textContent = descriptions[action];
         $('[data-person-delete-confirm]').hidden = action !== 'delete';
         $('#person-delete-word').required = action === 'delete';
@@ -356,7 +375,7 @@ export function initializeConnectionsWorkspace(config, show) {
     $$('[data-tag-edit]').forEach(b => b.addEventListener('click', () => {
         const data = JSON.parse(b.dataset.tagEdit), form = $('#tag-editor form');
         ['id', 'version', 'name'].forEach(key => setValue(form, key, data[key]));
-        $('[data-tag-heading]').textContent = data.id ? 'Rename tag' : 'Create tag'; show('tag-editor');
+        $('[data-tag-heading]').textContent = data.id ? 'Rename Tag' : 'Create Tag'; show('tag-editor');
     }));
     $$('[data-bulk-tag-id]').forEach(b => b.addEventListener('click', () => { $('#bulk-tag-id').value = b.dataset.bulkTagId; show('bulk-tag'); }));
     const groupOptions = $('[data-group-options]'), groupDialog = $('#group-editor');
@@ -366,7 +385,7 @@ export function initializeConnectionsWorkspace(config, show) {
             $('input[type=hidden]', row).name = `options[${index}][id]`;
             const input = $('input[type=text]', row);
             input.name = `options[${index}][name]`;
-            $('[data-group-drag]', row)?.setAttribute('aria-label', `Reorder ${input.value.trim() || 'group option ' + (index + 1)}`);
+            $('[data-group-drag]', row)?.setAttribute('aria-label', `Reorder ${input.value.trim() || 'Group Option ' + (index + 1)}`);
         });
     };
     const addGroupOption = (option = {}) => {
@@ -374,8 +393,8 @@ export function initializeConnectionsWorkspace(config, show) {
         const handle = el('button', {type:'button', class:'group-option-drag', 'data-group-drag':'', 'aria-describedby':'group-options-reorder-help'});
         const icon = $('[data-group-drag-icon]');
         if (icon) handle.append(icon.content.cloneNode(true)); else handle.textContent = '⋮⋮';
-        row.append(hidden('', option.id || 0), handle, el('input', {type: 'text', value: option.name || '', maxlength: 100, required: true, 'aria-label': 'Group choice name'}));
-        const announce = () => { $('[data-group-order-announcement]').textContent = `${$('input[type=text]', row).value || 'Group option'}, position ${Array.from(groupOptions.children).indexOf(row) + 1}`; };
+        row.append(hidden('', option.id || 0), handle, el('input', {type: 'text', value: option.name || '', maxlength: 100, required: true, 'aria-label': 'Group Choice Name'}));
+        const announce = () => { $('[data-group-order-announcement]').textContent = `${$('input[type=text]', row).value || 'Group Option'}, position ${Array.from(groupOptions.children).indexOf(row) + 1}`; };
         handle.addEventListener('keydown', event => {
             if (!['ArrowUp','ArrowDown'].includes(event.key)) return;
             event.preventDefault();
@@ -421,7 +440,7 @@ export function initializeConnectionsWorkspace(config, show) {
         const remove = button('×', async () => {
             if (option.id && !(await window.DnrAdminUnlock?.request())) return;
             const next = row.nextElementSibling || row.previousElementSibling; row.remove(); renumberOptions(); (next?.querySelector('input[type=text]') || $('[data-add-group-option]')).focus();
-        }, 'Remove group choice');
+        }, 'Remove Group Choice');
         if (option.id) { remove.setAttribute('data-admin-unlock-required', ''); remove.hidden = !config.canDelete; }
         row.append(remove);
         groupOptions.append(row); renumberOptions();
@@ -433,9 +452,26 @@ export function initializeConnectionsWorkspace(config, show) {
         const data = JSON.parse(b.dataset.groupEdit), form = $('#group-editor form');
         ['id', 'version', 'name', 'display_type'].forEach(key => setValue(form, key, data[key]));
         groupOptions.replaceChildren(); (data.options?.length ? data.options : [{}]).forEach(addGroupOption);
-        $('[data-group-heading]').textContent = data.id ? 'Edit group' : 'Create group'; show('group-editor');
+        $('[data-group-heading]').textContent = data.id ? 'Edit Group' : 'Create Group'; show('group-editor');
     }));
-    const updateFieldChoices = () => { if ($('[data-field-choices]')) $('[data-field-choices]').hidden = !['dropdown', 'radio', 'checkboxes'].includes($('#field-type').value); };
+    const updateFieldChoices = () => {
+        const type = $('#field-type').value;
+        $('[data-field-choices]').hidden = !['dropdown', 'radio', 'checkboxes'].includes(type);
+        const input = $('#field-default');
+        const mode = ['date', 'birthday'].includes(type) ? type : '';
+        if ((input.dataset.datePicker || '') === mode) return;
+        const next = document.createElement('input');
+        next.id = input.id;
+        next.name = input.name;
+        next.maxLength = input.maxLength;
+        next.value = input.value;
+        if (mode) {
+            next.dataset.datePicker = mode;
+            next.placeholder = mode === 'birthday' ? 'MM-DD' : 'YYYY-MM-DD';
+        }
+        (input.closest('.date-picker-field') || input).replaceWith(next);
+        $('#field-default-label').htmlFor = next.id;
+    };
     $('#field-type')?.addEventListener('change', updateFieldChoices);
     let mergeTagEdited = false;
     $('#field-merge')?.addEventListener('input', () => { mergeTagEdited = true; });
@@ -449,11 +485,13 @@ export function initializeConnectionsWorkspace(config, show) {
     };
     $$('[data-field-edit]').forEach(b => b.addEventListener('click', () => {
         const data = JSON.parse(b.dataset.fieldEdit), form = $('#field-editor form'); lockFieldType(0); form.reset();
-        ['id', 'version', 'label', 'merge_tag', 'field_type', 'position', 'default_value'].forEach(key => setValue(form, key, data[key] ?? (key === 'position' ? 0 : '')));
+        ['id', 'version', 'label', 'merge_tag', 'field_type', 'position'].forEach(key => setValue(form, key, data[key] ?? (key === 'position' ? 0 : '')));
+        updateFieldChoices();
+        setValue(form, 'default_value', data.default_value ?? '');
         setValue(form, 'options_text', (typeof data.options_json === 'string' ? JSON.parse(data.options_json) : data.options_json || []).join('\n'));
         ['required', 'is_public'].forEach(key => { form.elements.namedItem(key).checked = Number(data[key]) === 1; });
-        lockFieldType(data.id); updateFieldChoices(); mergeTagEdited = Number(data.id) > 0;
-        $('[data-field-heading]').textContent = Number(data.id) ? 'Edit field' : 'Create new field';
+        lockFieldType(data.id); mergeTagEdited = Number(data.id) > 0;
+        $('[data-field-heading]').textContent = Number(data.id) ? 'Edit field' : 'Create New Field';
         show('field-editor');
     }));
     const importMethods = $$('input[name="import_method"]');
@@ -470,13 +508,8 @@ export function initializeConnectionsWorkspace(config, show) {
 
     const openSegment = initializeSegmentBuilder(config, show, currentFiltersReady, filterSummary);
     if (config.job && ['queued', 'processing'].includes(config.job.state) && $('[data-job-panel]')) {
-        let stopped = false, startedAt = 0;
+        let stopped = false;
         const showError = message => { $('[data-job-error]').textContent = message; $('[data-job-error]').hidden = false; };
-        const start = async () => {
-            startedAt = Date.now();
-            const data = new FormData(); for (const [key, value] of Object.entries({action: 'process_job', id: config.job.id, audience: config.audience, csrf_token: config.csrf})) data.set(key, value);
-            try { await request(config.url, {method: 'POST', body: data}); } catch (error) { if (!stopped) showError(error.message); }
-        };
         const poll = async () => {
             if (stopped) return;
             try {
@@ -485,11 +518,10 @@ export function initializeConnectionsWorkspace(config, show) {
                 $('[data-job-progress-label]').textContent = `${Number(status.processed).toLocaleString()} of ${Number(status.total).toLocaleString()} processed`;
                 $$('[data-job-stat]').forEach(node => { node.textContent = Number(status[node.dataset.jobStat]).toLocaleString(); });
                 if (!['queued', 'processing'].includes(status.state)) { stopped = true; location.reload(); return; }
-                if (Date.now() - startedAt > 245000) start();
                 window.setTimeout(poll, 1500);
             } catch (error) { showError(`${error.message} You can reload or resume this operation from history.`); }
         };
-        start(); window.setTimeout(poll, 1000);
+        window.setTimeout(poll, 1000);
         window.addEventListener('pagehide', () => { stopped = true; });
     }
     // Reopen failed editors with submitted values and the original version token.
@@ -504,7 +536,7 @@ export function initializeConnectionsWorkspace(config, show) {
                 if (['checkbox', 'radio'].includes(control.type)) control.checked = String(values[control.name]) === control.value;
                 else if (typeof values[control.name] !== 'object') control.value = values[control.name];
             }
-            if (id === 'tag-editor') $('[data-tag-heading]').textContent = Number(values.id) ? 'Rename tag' : 'Create tag';
+            if (id === 'tag-editor') $('[data-tag-heading]').textContent = Number(values.id) ? 'Rename Tag' : 'Create Tag';
             if (id === 'field-editor') { lockFieldType(values.id); updateFieldChoices(); mergeTagEdited = true; }
             const notice = el('p', {class: 'audience-notice error', role: 'alert', tabindex: '-1'}, error);
             form.prepend(notice); show(id); notice.focus();
