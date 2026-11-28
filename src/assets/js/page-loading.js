@@ -1,6 +1,6 @@
 (() => {
     'use strict';
-    const delay = 1000;
+    const delay = 500;
     const jobs = new Map();
     let indicator;
     let finishNavigation;
@@ -13,7 +13,7 @@
         if (indicator.showPopover) indicator.setAttribute('popover', 'manual');
         (document.body || document.documentElement).append(indicator);
         indicator.showPopover?.();
-        indicator.textContent = 'Loading…';
+        indicator.textContent = 'Loading';
     }
 
     function begin(elapsed = 0) {
@@ -36,9 +36,21 @@
 
     // Page fragments share the indicator, even when a newer request cancels an older one.
     window.DnrPageLoading = Object.freeze({begin: () => begin()});
-    if (document.readyState !== 'complete') {
-        const loaded = begin(performance.now());
-        window.addEventListener('load', loaded, {once: true});
+    if (document.readyState !== 'complete' && performance.getEntriesByType('paint').length === 0) {
+        const painted = begin(performance.now());
+        if (window.PerformanceObserver?.supportedEntryTypes?.includes('paint')) {
+            const observer = new PerformanceObserver(() => {
+                painted();
+                observer.disconnect();
+            });
+            observer.observe({type: 'paint', buffered: true});
+            window.addEventListener('pagehide', () => observer.disconnect(), {once: true});
+        } else {
+            // Older browsers can clear the indicator once the parsed page has had a rendering frame.
+            const afterPaint = () => requestAnimationFrame(() => requestAnimationFrame(painted));
+            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', afterPaint, {once: true});
+            else afterPaint();
+        }
     }
     const reset = () => {
         for (const finish of jobs.keys()) finish();
