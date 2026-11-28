@@ -153,7 +153,9 @@ trait AudienceJobs
     {
         $params=$job['params'];if(count($raw)!==count($params['headers']))throw new InvalidArgumentException('Column count differs from the header row.');
         $mapped=[];foreach($params['mapping']as$column=>$field)if($field!=='skip')$mapped[$field]=$raw[(int)$column]??'';
-        $email=strtolower(trim($mapped['email']??''));if(!filter_var($email,FILTER_VALIDATE_EMAIL))throw new InvalidArgumentException('Enter a valid email address.');
+        $email=strtolower(trim($mapped['email']??''));
+        if($email==='')return ['state'=>'skipped'];
+        if(!filter_var($email,FILTER_VALIDATE_EMAIL))throw new InvalidArgumentException('Enter a valid email address.');
         $existing=$this->one('SELECT id FROM marketing_contacts WHERE audience_id=? AND email=? AND deleted_at IS NULL FOR UPDATE',[$this->audienceId,$email]);$old=$existing?$this->person((int)$existing['id'],true):null;
         if($old&&!$params['update_existing']&&$params['status']!=='unsubscribed')return ['state'=>'skipped','person_id'=>$old['id'],'version'=>$old['version']];
         if($old&&$this->one("SELECT id FROM marketing_job_items WHERE job_id=? AND contact_id=? AND state IN ('added','updated') LIMIT 1",[$job['id'],$old['id']]))return ['state'=>'skipped','person_id'=>$old['id'],'version'=>$old['version']];

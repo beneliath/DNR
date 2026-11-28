@@ -82,7 +82,7 @@ function audienceDailySummaryRows(AudienceStore $store, int $from, int $until, i
     $groups = ['signup'=>[], 'pending'=>[], 'unsubscribe'=>[]];
     // Older form receipts omit the prior status. The next transition's "from"
     // describes it at sign-up time. With no later transition the current status still applies.
-    $events = $store->db->execute_query(
+    $events = $store->all(
         "SELECT e.contact_id, e.event_type, e.details_json, e.created_at,
                 c.first_name, c.last_name, c.custom_json,
                 CASE WHEN e.event_type='signup-permission' AND e.details_json->>'$.opt_in'='double'
@@ -101,6 +101,10 @@ function audienceDailySummaryRows(AudienceStore $store, int $from, int $until, i
          ORDER BY e.created_at DESC, e.id DESC",
         [$store->audienceId, $startEvent, gmdate('Y-m-d H:i:s', $from), gmdate('Y-m-d H:i:s', $until)]
     );
+    $tagsByContact = [];
+    foreach (array_chunk(array_unique(array_column($events, 'contact_id')), 500) as $contactIds) {
+        $tagsByContact += $store->contactListRelations($contactIds)['tags'];
+    }
     $fields = $store->fields();
     $utc = new DateTimeZone('UTC');
     $chicago = new DateTimeZone(AUDIENCE_DAILY_SUMMARY_TIME_ZONE);
@@ -133,6 +137,7 @@ function audienceDailySummaryRows(AudienceStore $store, int $from, int $until, i
         $estimatePlace = audienceSummaryLabel($estimate['place'] ?? '');
         $groups[$kind][] = [
             'contact_id'=>$contactId, 'name'=>$name, 'address'=>$address,
+            'tags'=>array_column($tagsByContact[$contactId] ?? [], 'name'),
             'location'=>$place !== '' ? $place : 'Not Recorded',
             'current_estimate'=>$estimatePlace,
             'dbip_location'=>($place !== '' && ($location['source'] ?? '') === 'DB-IP City Lite')
@@ -178,7 +183,11 @@ function audienceDailySummaryEmail(string $audienceName, int $from, int $until, 
             if (!empty($row['dbip_location'])) $usesDbip = true;
             $url = applicationPublicUrl('audience.php', ['view'=>'contact', 'id'=>$row['contact_id']]);
             $groups[$kind][$index]['url'] = $url;
+            $tags = array_values(array_filter(array_map('audienceSummaryLabel', $row['tags'] ?? []),
+                static fn(string $tag): bool => $tag !== ''));
+            $groups[$kind][$index]['tags'] = $tags;
             $lines[] = $row['name'].($row['address'] !== '' ? ' · '.$row['address'] : '');
+            $lines[] = 'Tags · '.($tags ? implode(', ', $tags) : 'None');
             $lines[] = $section['place'].' · '.$row['location'];
             if (!empty($row['current_estimate'])) $lines[] = 'Current IP Estimate · '.$row['current_estimate'];
             $lines[] = $section['action'].' · '.$row['time'];
