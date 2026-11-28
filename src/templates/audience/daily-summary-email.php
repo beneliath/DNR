@@ -79,6 +79,15 @@
                                     <?php if ($row['address'] !== ''): ?>
                                         <span style="color:#475467;font-size:13px"> · <?= $h($row['address']) ?></span>
                                     <?php endif; ?>
+                                    <span style="display:block;margin-top:6px;color:#667085;font-size:12px;line-height:1.8">
+                                        <span style="margin-right:5px">Tags</span>
+                                        <?php if (!$row['tags']): ?>
+                                            <span>None</span>
+                                        <?php endif; ?>
+                                        <?php foreach ($row['tags'] as $tag): ?>
+                                            <span style="display:inline-block;box-sizing:border-box;max-width:100%;margin:0 4px 4px 0;padding:2px 8px;border:1px solid #dbe4f5;border-radius:6px;background:#eff4ff;color:#344e87;font-size:11px;line-height:1.5;vertical-align:middle;word-wrap:break-word;overflow-wrap:anywhere"><?= $h($tag) ?></span>
+                                        <?php endforeach; ?>
+                                    </span>
                                     <span style="display:block;margin-top:4px;color:#475467;font-size:12px;line-height:1.5"><?= $section['place'] ?> · <?= $h($row['location']) ?></span>
                                     <?php if (!empty($row['current_estimate'])): ?>
                                         <span style="display:block;color:#475467;font-size:12px;line-height:1.5">Current IP Estimate · <?= $h($row['current_estimate']) ?></span>
