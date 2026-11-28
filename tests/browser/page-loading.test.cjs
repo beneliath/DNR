@@ -5,13 +5,21 @@ const engines = require(process.env.DNR_PLAYWRIGHT_MODULE || 'playwright');
 const assets = path.resolve(__dirname, '../../src/assets');
 const origin = 'http://loading.test';
 const indicator = '.page-loading-indicator';
+const locations = '/audience.php?view=analytics&section=locations';
+const insights = '/audience.php?view=analytics&section=insights';
+const pageDestinations = [
+    '/dashboard.php', '/contacts.php', '/tasks.php',
+    '/audience.php?view=campaigns', '/audience.php?view=contacts', locations, insights,
+];
 
-function documentFor(url) {
+function documentFor(url, workspace) {
     return `<!doctype html><html><head><meta charset="utf-8">
-        <script async src="/assets/js/page-loading.min.js"></script><link rel="stylesheet" href="/assets/css/page-loading.min.css">
+        <script ${workspace ? '' : 'async'} src="/assets/js/${workspace ? 'audience-head' : 'page-loading'}.min.js"></script>
+        <link rel="stylesheet" href="/assets/css/page-loading.min.css">
         <script defer src="/assets/js/button-feedback.min.js"></script><script defer src="/assets/js/audience-analytics.min.js"></script>
         </head><body>
         <a href="/slow">Next page</a><a href="#details">Details</a><a href="/export?download=csv" download>Export</a>
+        <nav>${pageDestinations.map(destination => `<a href="${destination}">${destination}</a>`).join('')}</nav>
         <div id="details"></div><form method="post" action="/slow"><button>Save form</button></form>
         <button id="analytics-message-trigger">All messages</button>
         <form data-analytics-messages><input name="messages_mode" value="all" type="hidden"><input data-analytics-message-search>
@@ -21,7 +29,7 @@ function documentFor(url) {
         ${url.pathname === '/incoming' ? '<img src="/slow-image" alt="">' : ''}</body></html>`;
 }
 
-async function exercise(browser, fallback) {
+async function exercise(browser, fallback, workspace) {
     const page = await browser.newPage({reducedMotion:fallback?'reduce':'no-preference'});
     page.setDefaultTimeout(6000);
     const errors = [], shown = [];
@@ -32,13 +40,17 @@ async function exercise(browser, fallback) {
     });
     page.on('pageerror', e => errors.push(e.message));
     await page.addInitScript(fallback => {
-        if (fallback) Object.defineProperty(window, 'navigation', {value:undefined, configurable:true});
+        if (fallback) {
+            Object.defineProperty(window, 'navigation', {value:undefined, configurable:true});
+            Object.defineProperty(window, 'PerformanceObserver', {value:undefined, configurable:true});
+        }
         window.spinnerTimes = [];
         new MutationObserver(changes => {
             for (const change of changes) for (const node of change.addedNodes) {
                 if (node.classList?.contains('page-loading-indicator')) {
                     window.spinnerTimes.push(performance.now());
-                    window.recordLoadingIndicator({role:node.getAttribute('role'), motion:getComputedStyle(node,'::before').animationName});
+                    window.recordLoadingIndicator({role:node.getAttribute('role'), text:node.textContent,
+                        elapsed:performance.now() - window.navigationStarted, motion:getComputedStyle(node,'::before').animationName});
                 }
             }
         }).observe(document, {subtree:true, childList:true});
@@ -53,38 +65,51 @@ async function exercise(browser, fallback) {
             await hold();
             return route.fulfill({contentType:'image/svg+xml', body:'<svg xmlns="http://www.w3.org/2000/svg"/>'});
         }
-        if (url.pathname === '/slow' || route.request().resourceType() === 'fetch') await hold();
+        if (url.pathname === '/slow' || pageDestinations.includes(url.pathname + url.search) || route.request().resourceType() === 'fetch') await hold();
         if (route.request().resourceType() === 'fetch' && failReport) return route.fulfill({status:500, body:''});
         if (url.pathname === '/export') return route.fulfill({headers:{'Content-Disposition':'attachment; filename=report.csv'}, body:'count\n1'});
-        return route.fulfill({contentType:'text/html', body:documentFor(url)});
+        return route.fulfill({contentType:'text/html', body:documentFor(url, workspace)});
     });
     const visible = page.locator(indicator);
     try {
         await page.goto(origin+'/fast');
         assert.deepEqual(await page.evaluate(() => window.spinnerTimes), []);
-        for (const target of ['a[href="/slow"]','form[action="/slow"] button']) {
-            const before = shown.length, started = Date.now();
+        const destinations = [['a[href="/slow"]', '/slow'], ['form[action="/slow"] button', '/slow']];
+        destinations.push(...pageDestinations.map(destination => [`a[href="${destination}"]`, destination]));
+        for (const [target, destination] of destinations) {
+            const before = shown.length;
+            const previousUrl = page.url();
             const appeared = new Promise((resolve,reject) => {
                 const timeout = setTimeout(() => reject(new Error('Outgoing page did not show the spinner')),5000);
                 nextIndicator = event => { clearTimeout(timeout); resolve(event); };
             });
-            await page.evaluate(selector => document.querySelector(selector).click(), target);
+            await page.evaluate(selector => {
+                window.navigationStarted = performance.now();
+                document.querySelector(selector).click();
+            }, target);
             await new Promise(resolve => setTimeout(resolve,250));
             assert.equal(shown.length, before);
             const event = await appeared;
-            assert.ok(Date.now()-started >= 995);
-            assert.deepEqual(event,{role:'status',motion:fallback?'none':'page-loading-spin'});
+            assert.ok(event.elapsed >= 495 && event.elapsed < 900, `Loading feedback appears after half a second (${event.elapsed} ms)`);
+            assert.equal(event.role, 'status');
+            assert.equal(event.text, 'Loading');
+            assert.equal(event.motion, fallback ? 'none' : 'page-loading-spin');
+            assert.equal(page.url(), previousUrl, 'Feedback appears while the server response is still pending');
             nextIndicator = null;
             release();
-            await page.waitForURL(origin+'/slow');
+            await page.waitForURL(origin+destination);
             await page.waitForLoadState('load');
+            await page.waitForFunction(() => performance.getEntriesByType('paint').length > 0);
+            await visible.waitFor({state:'detached'});
             assert.equal(await visible.count(), 0);
-            await page.goto(origin+'/fast');
+            if (destination === '/slow') await page.goto(origin+'/fast');
         }
 
         await page.goto(origin+'/incoming', {waitUntil:'domcontentloaded'});
-        await visible.waitFor();
-        assert.ok((await page.evaluate(() => window.spinnerTimes))[0] >= 995);
+        await page.waitForFunction(() => performance.getEntriesByType('paint').length > 0);
+        await page.waitForTimeout(700);
+        assert.equal(await page.evaluate(() => document.readyState), 'interactive', 'The image is still loading');
+        assert.deepEqual(await page.evaluate(() => window.spinnerTimes), [], 'An already painted page needs no loading indicator');
         release();
         await page.waitForLoadState('load');
         assert.equal(await visible.count(), 0);
@@ -130,9 +155,11 @@ async function exercise(browser, fallback) {
     for (const engine of (process.env.DNR_BROWSER_ENGINES || 'chromium').split(',')) {
         const browser = await engines[engine].launch({timeout:30000});
         try {
-            await exercise(browser, false);
-            await exercise(browser, true);
-            console.log(engine+': slow navigations, incoming loads, report updates, downloads and overlapping operations passed.');
+            await exercise(browser, false, false);
+            await exercise(browser, true, false);
+            await exercise(browser, false, true);
+            await exercise(browser, true, true);
+            console.log(engine+': MOED and MessageMonkey navigation, first paint, report updates, downloads and overlapping operations passed.');
         } finally { await browser.close(); }
     }
 })().catch(e => { console.error(e); process.exitCode=1; });
