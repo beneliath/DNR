@@ -30,7 +30,7 @@ function documentFor(url, workspace) {
 }
 
 async function exercise(browser, fallback, workspace) {
-    const page = await browser.newPage({reducedMotion:fallback?'reduce':'no-preference'});
+    const page = await browser.newPage({reducedMotion:fallback?'reduce':'no-preference', hasTouch:true});
     page.setDefaultTimeout(6000);
     const errors = [], shown = [];
     let nextIndicator;
@@ -49,8 +49,10 @@ async function exercise(browser, fallback, workspace) {
             for (const change of changes) for (const node of change.addedNodes) {
                 if (node.classList?.contains('page-loading-indicator')) {
                     window.spinnerTimes.push(performance.now());
+                    const box = node.getBoundingClientRect();
                     window.recordLoadingIndicator({role:node.getAttribute('role'), text:node.textContent,
-                        elapsed:performance.now() - window.navigationStarted, motion:getComputedStyle(node,'::before').animationName});
+                        elapsed:performance.now() - window.navigationStarted, motion:getComputedStyle(node,'::before').animationName,
+                        x:box.x, y:box.y});
                 }
             }
         }).observe(document, {subtree:true, childList:true});
@@ -83,10 +85,17 @@ async function exercise(browser, fallback, workspace) {
                 const timeout = setTimeout(() => reject(new Error('Outgoing page did not show the spinner')),5000);
                 nextIndicator = event => { clearTimeout(timeout); resolve(event); };
             });
-            await page.evaluate(selector => {
-                window.navigationStarted = performance.now();
-                document.querySelector(selector).click();
-            }, target);
+            if (target === 'a[href="/slow"]') {
+                const link = await page.locator(target).boundingBox();
+                await page.evaluate(() => { window.navigationStarted = performance.now(); });
+                await page.mouse.click(link.x + link.width / 2, link.y + link.height / 2);
+                await page.mouse.move(400, 300);
+            } else {
+                await page.evaluate(selector => {
+                    window.navigationStarted = performance.now();
+                    document.querySelector(selector).click();
+                }, target);
+            }
             await new Promise(resolve => setTimeout(resolve,250));
             assert.equal(shown.length, before);
             const event = await appeared;
@@ -95,6 +104,10 @@ async function exercise(browser, fallback, workspace) {
             assert.equal(event.text, 'Loading');
             assert.equal(event.motion, fallback ? 'none' : 'page-loading-spin');
             assert.equal(page.url(), previousUrl, 'Feedback appears while the server response is still pending');
+            if (target === 'a[href="/slow"]') {
+                assert.equal(event.x, 416, 'Slow link navigation uses the current mouse position');
+                assert.equal(event.y, 316);
+            }
             nextIndicator = null;
             release();
             await page.waitForURL(origin+destination);
@@ -144,6 +157,44 @@ async function exercise(browser, fallback, workspace) {
         assert.equal(await visible.isVisible(), true);
         await page.evaluate(() => window.finishSecond());
         assert.equal(await visible.count(), 0);
+
+        await page.goto(origin+'/fast');
+        await page.setViewportSize({width:800, height:600});
+        await page.evaluate(() => {
+            document.body.style.height = '1600px';
+            window.scrollTo(0, 500);
+        });
+        for (const [x, y] of [[400, 300], [1, 1], [799, 1], [1, 599], [799, 599]]) {
+            await page.mouse.move(100, 100);
+            await page.evaluate(() => { window.finishPosition = window.DnrPageLoading.begin(); });
+            // Movement during the delay must update where the indicator will appear.
+            await page.mouse.move(x, y);
+            await visible.waitFor();
+            const box = await visible.boundingBox();
+            assert.ok(box.x >= 12 && box.y >= 12 && box.x + box.width <= 788 && box.y + box.height <= 588,
+                'Pointer feedback stays inside the viewport, including after scrolling');
+            const horizontalGap = box.x > x ? box.x - x : x - box.x - box.width;
+            const verticalGap = box.y > y ? box.y - y : y - box.y - box.height;
+            assert.ok(Math.abs(horizontalGap - 16) < 1 && Math.abs(verticalGap - 16) < 1,
+                'Feedback appears beside the current pointer and flips at screen edges');
+            assert.equal(await visible.evaluate(node => getComputedStyle(node).pointerEvents), 'none');
+            await page.mouse.move(200, 150);
+            assert.deepEqual(await visible.boundingBox(), box, 'Feedback stays where it first appeared');
+            await page.evaluate(() => window.finishPosition());
+            assert.equal(await visible.count(), 0);
+        }
+        for (const input of ['keyboard', 'touch', 'outside']) {
+            await page.mouse.move(400, 300);
+            if (input === 'keyboard') await page.keyboard.press('Tab');
+            if (input === 'touch') await page.touchscreen.tap(400, 300);
+            if (input === 'outside') await page.mouse.move(-1, -1);
+            await page.evaluate(() => { window.finishPosition = window.DnrPageLoading.begin(); });
+            await visible.waitFor();
+            const box = await visible.boundingBox();
+            assert.ok(Math.abs(box.x + box.width / 2 - 400) < 1 && box.y === 12,
+                `${input} input uses the top-center fallback`);
+            await page.evaluate(() => window.finishPosition());
+        }
         assert.deepEqual(errors, []);
     } finally {
         release?.();
@@ -159,7 +210,7 @@ async function exercise(browser, fallback, workspace) {
             await exercise(browser, true, false);
             await exercise(browser, false, true);
             await exercise(browser, true, true);
-            console.log(engine+': MOED and MessageMonkey navigation, first paint, report updates, downloads and overlapping operations passed.');
+            console.log(engine+': navigation, first paint, pointer placement, input fallbacks, report updates and downloads passed for MOED and MessageMonkey.');
         } finally { await browser.close(); }
     }
 })().catch(e => { console.error(e); process.exitCode=1; });
