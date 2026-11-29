@@ -17,6 +17,7 @@ foreach(['Alexandria Montgomery','Jordan Lee']as$i=>$name)$items[]=['id'=>$i+1,'
 $list=['items'=>$items,'total'=>2,'page'=>1,'per_page'=>25,'status'=>'todo','q'=>'','source'=>'','label'=>'','unread'=>0,'counts'=>['todo'=>2],'sources'=>['email'=>2]];
 $thread=$threadId?$items[0]:null;
 $messages=$threadId?[['id'=>1,'parent_id'=>0,'direction'=>'inbound','sender_name'=>$items[0]['sender_name'],'sender_email'=>$items[0]['sender_email'],'occurred_at'=>'2026-10-28 14:00:00','body_text'=>$items[0]['preview'],'body_html'=>'<p>'.$items[0]['preview'].'</p>','attachments'=>[],'delivery_state'=>'received','delivery_error'=>'','delivery_events'=>[]]]:[];
+if ($threadId) $messages[0]['forwards']=[['email'=>'sam@example.test','forwarded_at'=>'2026-10-28 14:30:00']];
 $messageTotal=1;$messagePage=1;$messageSize=25;$before=0;
 $forwardMessages=$threadId?[$messages[0]+['email_subject'=>$items[0]['subject']]]:[];
 $forwardUsers=[['id'=>11,'username'=>'Alex','email'=>'alex@example.test'],['id'=>12,'username'=>'Sam','email'=>'sam@example.test']];

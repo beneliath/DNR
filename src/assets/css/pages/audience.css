@@ -908,7 +908,7 @@ dialog[open]{overflow-y:auto}
 .campaign-folder-name{min-width:0;overflow-wrap:anywhere}
 .campaign-folder-row>[data-campaign-filter=folder]{flex:1}
 .campaign-folder-row small{margin-left:auto;flex-shrink:0;padding:1px 6px;border-radius:999px;background:var(--audience-hover);color:var(--audience-muted);font-size:calc(13px * var(--audience-font-scale,1))}
-.campaign-folder-actions{display:flex;flex:0 0 auto;gap:4px}
+.campaign-folder-actions{display:flex;flex:0 0 auto;gap:var(--audience-action-gap)}
 .campaign-folder-empty{padding:12px 16px;margin:0;color:var(--audience-muted)}
 .campaign-folder-footer{padding:8px;border-top:1px solid var(--audience-border)}
 .audience-app .campaign-folder-footer>button{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;min-height:44px;padding:10px 12px;margin:0;border:0;border-radius:6px;background:transparent;color:var(--audience-link);font:inherit}
@@ -1713,6 +1713,8 @@ html.dark-mode .campaign-calendar{--campaign-grid-line:#71818b}
 
 
 /* Active/Archive shares a compact row aligned to the right throughout MessageMonkey. */
+.audience-app .list-count-badge{display:inline-flex;align-items:center;justify-content:center;min-width:1.5em;padding:1px 7px;border-radius:5px;background:color-mix(in srgb,var(--audience-primary) 9%,var(--audience-surface));color:var(--audience-text);font-size:.875em;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.5}
+.audience-app :is(.campaign-tabs,.audience-definition-tabs)>a:has(>.list-count-badge){display:inline-flex;align-items:center;gap:8px}
 .audience-app .audience-lifecycle-tabs{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:24px;width:max-content;max-width:100%;margin:0 0 24px auto;padding:0;border-bottom:1px solid var(--audience-border);background:transparent}
 .audience-app .audience-lifecycle-tabs>a{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box;padding:12px 0;border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;color:var(--audience-text);text-decoration:none;font-size:inherit;font-weight:400}
 .audience-app .audience-lifecycle-tabs>a[aria-current=page]{background:transparent;border-bottom-color:var(--audience-primary);font-weight:600}

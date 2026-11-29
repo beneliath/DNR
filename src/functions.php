@@ -18,6 +18,7 @@ require_once __DIR__ . '/shared/csrf.php';
 require_once __DIR__ . '/shared/csv.php';
 
 require_once __DIR__.'/audience_pagination.php';
+require_once __DIR__.'/list_ui_helpers.php';
 require_once __DIR__ . '/application_runtime.php';
 require_once __DIR__ . '/user_time_helpers.php';
 require_once __DIR__ . '/account_helpers.php';

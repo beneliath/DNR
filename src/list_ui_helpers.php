@@ -32,15 +32,36 @@ function listSortArrow(bool $active, string $direction): string
     return $active ? ($direction === 'desc' ? '↓' : '↑') : '↕';
 }
 
+/** Count each tab over the same authorized, filtered result set, before pagination.
+ * SQL fragments are application-defined; request values belong in $params.
+ * @param array<string,string> $conditions Tab key => SQL condition.
+ * @return array<string,int>
+ */
+function listStatusCounts(mysqli $db, string $from, array $params, array $conditions): array
+{
+    $columns = [];
+    foreach ($conditions as $key => $condition) {
+        if (!preg_match('/^[a-z_]+$/D', $key)) throw new InvalidArgumentException('Invalid list status.');
+        $columns[] = "COUNT(CASE WHEN ($condition) THEN 1 END) AS `$key`";
+    }
+    return array_map('intval', $db->execute_query('SELECT ' . implode(',', $columns) . ' ' . $from, $params)->fetch_assoc());
+}
+
+function listCountBadge(int $count): string
+{
+    return '<span class="list-count-badge">' . number_format($count) . '</span>';
+}
+
 /** @param array<string, array{string, string}> $tabs */
-function renderListContextTabs(array $tabs, string $current, string $ariaLabel): void
+function renderListContextTabs(array $tabs, string $current, string $ariaLabel, array $counts = []): void
 {
     echo '<nav class="list-context-tabs" aria-label="' . htmlspecialchars($ariaLabel, ENT_QUOTES, 'UTF-8') . '">';
     foreach ($tabs as $key => [$label, $url]) {
         echo '<a href="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '"'
             . ($key === $current ? ' aria-current="page"' : '')
             . ' data-width-label="' . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . '"><span>'
-            . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . '</span></a>';
+            . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . '</span>'
+            . (array_key_exists($key, $counts) ? ' ' . listCountBadge($counts[$key]) : '') . '</a>';
     }
     echo '</nav>';
 }

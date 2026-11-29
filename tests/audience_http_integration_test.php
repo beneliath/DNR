@@ -7,11 +7,12 @@ $source=getenv('DNR_TEST_SOURCE_DIR')?:__DIR__.'/../src';require_once $source.'/
 $conn=applicationDatabaseConnection();$checks=0;
 function audienceHttpExpect(bool $condition,string $message):void{global $checks;if(!$condition)throw new RuntimeException($message);$checks++;}
 function audienceHttpCsrf(array $response):string{preg_match('/name="csrf_token"[^>]*value="([^"]+)"/',$response['body'],$m);if(empty($m[1]))preg_match('/"csrf":"([^"]+)"/',$response['body'],$m);if(empty($m[1]))throw new RuntimeException('Missing Audience CSRF: '.$response['status']);return html_entity_decode($m[1],ENT_QUOTES);}
-$clients=[];$cookies=[];$suffix=bin2hex(random_bytes(5));
+$clients=[];$clientUserIds=[];$cookies=[];$suffix=bin2hex(random_bytes(5));
 try{
     foreach(['admin'=>'admin','editor'=>'editor','reviewer'=>'reviewer','queue-editor'=>'editor']as$clientKey=>$role){
         $username='audience-'.$clientKey.'-'.$suffix;$password=bin2hex(random_bytes(16));
         $conn->execute_query('INSERT INTO users(username,password,role) VALUES (?,?,?)',[$username,password_hash($password,PASSWORD_DEFAULT),$role]);
+        $clientUserIds[$clientKey]=(int)$conn->insert_id;
         $cookie=tempnam(sys_get_temp_dir(),'audience-cookie-');$cookies[]=$cookie;
         $client=static function(string $path,?array $post=null,bool $multipart=false,array $headers=[])use($cookie):array{$curl=curl_init('http://127.0.0.1/'.$path);curl_setopt_array($curl,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_HEADER=>true,CURLOPT_COOKIEFILE=>$cookie,CURLOPT_COOKIEJAR=>$cookie,CURLOPT_TIMEOUT=>30,CURLOPT_HTTPHEADER=>$headers]);if($post!==null)curl_setopt($curl,CURLOPT_POSTFIELDS,$multipart?$post:http_build_query($post));$raw=curl_exec($curl);if($raw===false)throw new RuntimeException(curl_error($curl));$size=curl_getinfo($curl,CURLINFO_HEADER_SIZE);$result=['status'=>curl_getinfo($curl,CURLINFO_RESPONSE_CODE),'headers'=>substr($raw,0,$size),'body'=>substr($raw,$size)];return $result;};
         $login=$client('login.php');$login=$client('login.php',['csrf_token'=>audienceHttpCsrf($login),'username'=>$username,'password'=>$password]);$login=finishIntegrationTestEnrollment($client,$login);audienceHttpExpect($login['status']===302,'Fixture login '.$clientKey);$clients[$clientKey]=$client;
@@ -442,5 +443,6 @@ try{
     require __DIR__.'/audience_ai_http.php';
     require __DIR__.'/audience_settings_http.php';
     require __DIR__.'/audience_bulk_subscribe_http.php';
+    require __DIR__.'/list_status_counts_http.php';
     echo "Audience HTTP integration passed ($checks checks): permissions, CSRF, profiles, management screens, segmentation, import wizard, detached worker, exports and isolation.\n";
 }finally{foreach($cookies as$cookie)@unlink($cookie);}

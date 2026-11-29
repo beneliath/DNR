@@ -1,6 +1,8 @@
 <?php
 $definitionStatus = ($_GET['definition_status']??'active')==='archived'?'archived':'active';
 $search = audienceText($_GET,'list_search');
+$definitionStatusCounts=['active'=>0,'archived'=>0];
+foreach($segments as$definition)if($search===''||mb_stripos($definition['name'],$search)!==false)++$definitionStatusCounts[empty($definition['archived_at'])?'active':'archived'];
 $segmentRows = array_values(array_filter($segments,fn($s)=>($definitionStatus==='archived'?!empty($s['archived_at']):empty($s['archived_at']))&&($search===''||mb_stripos($s['name'],$search)!==false)));
 $segmentOrders = [
     'name'=>['name','asc','Name (A–Z)'],
@@ -39,7 +41,7 @@ $segmentCounts ??= $store->segmentConnectionCounts($visibleSegments,$catalog,$ta
 $segmentHeaderParams = ['view'=>'segments','definition_status'=>$definitionStatus,'list_search'=>$search,'segment_size'=>$segmentSize];
 ?>
 <section class="audience-segments-card" aria-label="Saved Segments">
-<?php if($definitionArchiveAvailable): ?><nav class="audience-tabs audience-definition-tabs" aria-label="Segment Status"><?php foreach(['active'=>'Active','archived'=>'Archived']as$status=>$label): ?><a href="<?= $h($url(['view'=>'segments','definition_status'=>$status])) ?>"<?= $definitionStatus===$status?' aria-current="page"':'' ?>><?= $label ?></a><?php endforeach; ?></nav><?php endif; ?>
+<?php if($definitionArchiveAvailable): ?><nav class="audience-tabs audience-definition-tabs" aria-label="Segment Status"><?php foreach(['active'=>'Active','archived'=>'Archived']as$status=>$label): ?><a href="<?= $h($url(array_replace(array_intersect_key($_GET,array_flip(['list_search','segment_size','segment_order'])),['view'=>'segments','definition_status'=>$status]))) ?>"<?= $definitionStatus===$status?' aria-current="page"':'' ?>><?= $label ?> <?= listCountBadge($definitionStatusCounts[$status]) ?></a><?php endforeach; ?></nav><?php endif; ?>
 <div class="audience-segment-summary"><h2>Saved by You <span><?= count($segmentRows) ?> <?= count($segmentRows)===1?'Segment':'Segments' ?></span></h2><button class="text-button segment-about" type="button" popovertarget="segments-help">ⓘ About Segments</button></div>
 <div id="segments-help" class="audience-filter-panel" role="dialog" aria-label="About Segments" popover="auto"><h3>About Segments</h3><p>Segments find connections who meet your conditions. Combine tags, groups, personal details, and activity with AND or OR. Saved segments update automatically as your connections change.</p></div>
 <div class="audience-definition-controls mm-search-row">

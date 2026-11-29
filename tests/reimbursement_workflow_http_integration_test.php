@@ -462,7 +462,7 @@ try {
         && !str_contains($invalidMileage['body'], 'data-mileage-saved'), 'Invalid mileage keeps entered values without a success dialog');
     $savedMileage = $editor('reimbursement_expense.php?type=mileage', $mileageInput);
     preg_match('/Location: ([^\r\n]+)/', $savedMileage['headers'], $mileageRedirect);
-    expectReimbursement($savedMileage['status'] === 302 && isset($mileageRedirect[1]), 'Mileage save redirects to saved entry');
+    expectReimbursement($savedMileage['status'] === 302 && ($mileageRedirect[1] ?? '') === 'reimbursements.php', 'Mileage save redirects to the expense list');
     $mileage = $conn->execute_query('SELECT * FROM reimbursement_expenses WHERE user_id=? AND operation_token=?', [$users['editor'], $mileageInput['operation_token']])->fetch_assoc();
     $mileageId = (int) $mileage['id']; $expenses[] = $mileageId;
     expectReimbursement($mileage['expense_type'] === 'mileage' && (int) $mileage['amount_cents'] === 19000 && $mileage['mileage_rate'] === '0.760', 'Server calculates amount and stores the configured rate');

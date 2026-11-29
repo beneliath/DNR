@@ -38,7 +38,7 @@ if($segment)$chips[]=['key'=>'segment','value'=>'','label'=>$segment['name']];el
     <?php if($canManage): ?><button type="button" class="audience-advanced-filters" data-segment-current><?php audienceNavIcon('filters'); ?>Advanced Filters</button><?php endif; ?>
     <button type="submit" class="filter-search-submit sr-only" aria-label="Search Connections">Search</button>
 </form>
-<nav class="audience-lifecycle-tabs" aria-label="Connection Status" data-audience-lifecycle><?php foreach(['0'=>'Active','1'=>'Archived']as$value=>$label): ?><a href="<?= $h($url(array_replace($query,['view'=>'contacts','archived'=>$value,'page'=>1]))) ?>"<?= $filters['archived']===(string)$value?' aria-current="page"':'' ?>><?= $label ?></a><?php endforeach; ?></nav>
+<nav class="audience-lifecycle-tabs" aria-label="Connection Status" data-audience-lifecycle><?php foreach(['0'=>'Active','1'=>'Archived']as$value=>$label): ?><a href="<?= $h($url(array_replace($query,['view'=>'contacts','archived'=>$value,'page'=>1]))) ?>"<?= $filters['archived']===(string)$value?' aria-current="page"':'' ?>><?= $label ?> <?= listCountBadge($connectionStatusCounts[(string)$value==='1'?'archived':'active']) ?></a><?php endforeach; ?></nav>
 </div>
 <p class="audience-notice error" data-filter-error role="alert" hidden></p>
 <div data-audience-filter-summary>

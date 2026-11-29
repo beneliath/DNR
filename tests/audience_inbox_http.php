@@ -162,11 +162,63 @@ foreach(['&thread='.$tid,'&panel=compose&draft='.$privateDraft]as$tail){$page=$e
 $foreignThread=$otherStore->inboxReceive('direct',0,'foreign@example.test','','Foreign subject','Foreign body',hash('sha256','foreign-inbox'),false);$denied=$editor($inboxPath.'&inbox_api=thread&thread='.$foreignThread);audienceHttpExpect($denied['status']===422&&!str_contains($denied['body'],'Foreign body'),'Cross-audience thread lookup fails closed');
 $conn->query('UPDATE marketing_ses_settings SET production_access=0 WHERE audience_id=1');
 $allConversations=$ib->inboxList(['status'=>'all'],true);audienceHttpExpect($allConversations['counts']['all']===$allConversations['total']&&!in_array('trash',array_column($allConversations['items'],'status'),true),'All conversations and its total exclude conversations held in Trash');
-for($scrollIndex=0;$scrollIndex<26;$scrollIndex++)$ib->inboxReceive('direct',0,'scroll-'.$scrollIndex.'@example.test','Scroll fixture '.$scrollIndex,'Scroll queue '.$scrollIndex,'Continuous scrolling fixture',hash('sha256','inbox-scroll-'.$scrollIndex),false);
+$scrollIds=[];
+for($scrollIndex=0;$scrollIndex<26;$scrollIndex++){
+    // The first inserted conversation is newest. The remaining dates tie.
+    $scrollIds[]=$ib->inboxReceive('direct',0,'scroll-'.$scrollIndex.'@example.test','Scroll fixture '.$scrollIndex,'Scroll queue '.$scrollIndex,'Continuous scrolling fixture',hash('sha256','inbox-scroll-'.$scrollIndex),false,
+        receivedAt:$scrollIndex===0?'2026-10-02 12:00:00':'2026-10-01 12:00:00');
+}
 $continuous=$ib->inboxList(['per_page'=>10,'page'=>99],true);
 audienceHttpExpect(count($continuous['items'])===$continuous['total']&&$continuous['page']===1,'Continuous Inbox returns the full matching queue despite old page-size preferences');
 $scrollPage=$editor($inboxPath.'&per_page=10&page=99');
 audienceHttpExpect(substr_count($scrollPage['body'],'class="inbox-thread-item')===$continuous['total']&&!str_contains($scrollPage['body'],'aria-label="Conversation pages"'),'Inbox renders every conversation in one scrollable list without pagination');
+$oldestIds=[...array_slice($scrollIds,1),$scrollIds[0]];
+$sortFilters=['source'=>'direct','q'=>'Scroll queue'];
+foreach(['oldest'=>$oldestIds,'newest'=>array_reverse($oldestIds)] as $sort=>$expectedIds){
+    $sorted=$ib->inboxList($sortFilters+['sort'=>$sort],true);
+    audienceHttpExpect(array_map('intval',array_column($sorted['items'],'id'))===$expectedIds,
+        'Conversation sort uses activity date and stable ordering for equal dates: '.$sort);
+    $sortedPage=$ib->inboxList($sortFilters+['sort'=>$sort,'per_page'=>10,'page'=>2]);
+    audienceHttpExpect(array_map('intval',array_column($sortedPage['items'],'id'))===array_slice($expectedIds,10,10),
+        'Pagination uses the chosen conversation order: '.$sort);
+    $sortPath=$inboxPath.'&'.http_build_query($sortFilters+['sort'=>$sort]);
+    $sortResponse=$editor($sortPath.'&thread='.$expectedIds[1]);
+    $sortDom=new DOMDocument();
+    $sortDom->loadHTML($sortResponse['body'],LIBXML_NOERROR|LIBXML_NOWARNING);
+    $sortXpath=new DOMXPath($sortDom);
+    $renderedIds=[];
+    foreach($sortXpath->query('//a[starts-with(@class,"inbox-thread-item")]/@href') as $href){
+        parse_str(parse_url($href->value,PHP_URL_QUERY),$params);
+        audienceHttpExpect(($params['sort']??'')===$sort,'Opening a conversation retains the sort order');
+        $renderedIds[]=(int)$params['thread'];
+    }
+    audienceHttpExpect($renderedIds===$expectedIds
+        &&$sortXpath->evaluate('string(//select[@id="inbox-sort"]/option[@selected]/@value)')===$sort,
+        'The Inbox renders the selected conversation order: '.$sort);
+    foreach(['Older'=>$sort==='oldest'?$expectedIds[0]:$expectedIds[2],
+             'Newer'=>$sort==='oldest'?$expectedIds[2]:$expectedIds[0]] as $direction=>$expectedId){
+        $href=$sortXpath->evaluate('string(//a[@aria-label="'.$direction.' Conversation"]/@href)');
+        parse_str(parse_url($href,PHP_URL_QUERY),$params);
+        audienceHttpExpect((int)($params['thread']??0)===$expectedId&&($params['sort']??'')===$sort,
+            $direction.' navigation respects the selected order');
+    }
+    audienceHttpExpect($sortXpath->evaluate('string(//form[contains(@class,"inbox-unread-form")]/input[@name="sort"]/@value)')===$sort
+        &&$sortXpath->evaluate('string(//form[contains(@class,"inbox-search")]/input[@name="sort"]/@value)')===$sort,
+        'Unread and search controls retain the sort order');
+}
+$defaultOrder=$ib->inboxList($sortFilters,true);
+$invalidOrder=$ib->inboxList($sortFilters+['sort'=>'invalid'],true);
+audienceHttpExpect(array_map('intval',array_column($defaultOrder['items'],'id'))===array_reverse($oldestIds)
+    &&array_column($defaultOrder['items'],'id')===array_column($invalidOrder['items'],'id'),
+    'Default and invalid sort options use newest first');
+$sortThread=$ib->inboxThread($scrollIds[0]);
+$sortedTrash=$editor($inboxPath.'&sort=oldest',['csrf_token'=>$inboxCsrf,'action'=>'inbox_thread',
+    'thread_id'=>$sortThread['id'],'version'=>$sortThread['version'],'operation'=>'trash']);
+audienceHttpExpect($sortedTrash['status']===302&&str_contains($sortedTrash['headers'],'sort=oldest'),
+    'Conversation actions retain the chosen sort order');
+$trashOrder=$ib->inboxList($sortFilters+['status'=>'trash','sort'=>'oldest'],true);
+audienceHttpExpect(array_map('intval',array_column($trashOrder['items'],'id'))===[$scrollIds[0]],
+    'Sorting respects the Trash folder');
 // Leave one eligible, labelled reply for the actual restricted worker qualification.
 $conn->query("INSERT INTO marketing_contacts(audience_id,email,first_name,email_status,notes) VALUES (1,'inbox-worker-ready@example.test','Worker','subscribed','')");$workerPerson=(int)$conn->insert_id;
 $workerThread=$ib->inboxReceive('direct',0,'inbox-worker-ready@example.test','Worker','Restricted worker fixture','Synthetic inbound',hash('sha256','restricted-worker-ready'),true);
@@ -193,7 +245,27 @@ $bulkPurge=['csrf_token'=>$adminInboxCsrf,'action'=>'inbox_thread_bulk_purge','t
 audienceHttpExpect($editor($inboxPath.'&status=trash',array_replace($bulkPurge,['csrf_token'=>$inboxCsrf]))['status']===403&&$ib->inboxThread($purgeOne),'Editors cannot purge Trash by direct request');
 $lockedPurge=$admin($inboxPath.'&status=trash',$bulkPurge);
 audienceHttpExpect($lockedPurge['status']===302&&str_contains($lockedPurge['headers'],'admin_elevation.php')&&$ib->inboxThread($purgeOne),'Bulk purge requires a fresh Admin Unlock');
+$labelsPath=$inboxPath.'&panel=labels';
+$editorLabels=$editor($labelsPath)['body'];
+$adminLabels=$admin($labelsPath)['body'];
+audienceHttpExpect(str_contains($editorLabels,'aria-label="Edit Label Stage6 label"')&&!str_contains($editorLabels,'aria-label="Delete Label Stage6 label"')
+    &&str_contains($adminLabels,'data-admin-unlock-required aria-label="Delete Label Stage6 label" data-tooltip="Delete"'),
+    'Editors can edit labels and administrators see a protected remove action');
+$removeLabel=['csrf_token'=>$adminInboxCsrf,'action'=>'inbox_named_remove','kind'=>'label','id'=>$label,
+    'version'=>$ib->one('SELECT version FROM marketing_inbox_labels WHERE audience_id=1 AND id=?',[$label])['version']];
+audienceHttpExpect($editor($labelsPath,array_replace($removeLabel,['csrf_token'=>$inboxCsrf,'format'=>'json']))['status']===403,
+    'Editors cannot remove labels by direct request');
+$lockedLabel=$admin($labelsPath,$removeLabel);
+audienceHttpExpect($lockedLabel['status']===302&&str_contains($lockedLabel['headers'],'admin_elevation.php')
+    &&$ib->one('SELECT id FROM marketing_inbox_labels WHERE audience_id=1 AND id=? AND deleted_at IS NULL',[$label]),
+    'Removing a label requires a fresh Admin Unlock');
 session_name($adminSessionName);session_id($adminSessionId);startSecureSession();$_SESSION['_admin_elevated_at']=time();unset($_SESSION['_admin_elevation_expires_at']);session_write_close();
+$labeledMessageIds=array_column($ib->inboxMessages($tid),'id');
+$removedLabel=$admin($labelsPath,$removeLabel);
+audienceHttpExpect($removedLabel['status']===302&&str_contains($removedLabel['headers'],'panel=labels')
+    &&!$ib->one('SELECT id FROM marketing_inbox_labels WHERE audience_id=1 AND id=? AND deleted_at IS NULL',[$label])
+    &&array_column($ib->inboxMessages($tid),'id')===$labeledMessageIds,
+    'An unlocked administrator can remove a label while preserving conversation history');
 $sourceId = $attachmentSource['id'];
 $sourcePart = $ib->one('SELECT content FROM marketing_inbox_inbound_parts WHERE inbound_id=?', [$sourceId]);
 audienceHttpExpect($sourcePart && hash_equals($png, $sourcePart['content']), 'Retained source has its own copy of the PNG before purge');

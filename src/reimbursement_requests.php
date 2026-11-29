@@ -42,7 +42,7 @@ $selectedSort = listSortSelection($_GET,
     array_map(static fn(string $value): array => ['sort_dir', $value], $sortDefaults), 'created');
 $sort = $selectedSort['column'];
 $direction = $selectedSort['direction'];
-$where='r.is_archived=? AND (r.user_id=? OR ?=1)'; $params=[(int)$showArchived,$userId,(int)$canViewAll];
+$where='(r.user_id=? OR ?=1)'; $params=[$userId,(int)$canViewAll];
 if ($filterOwner) { $where.=' AND r.user_id=?'; $params[]=$filterOwner; }
 if ($status!=='') { $where.=' AND r.status=?'; $params[]=$status; }
 if ($start!=='') { $where.=' AND r.end_date>=?'; $params[]=$start; }
@@ -52,7 +52,9 @@ if ($search!=='') {
     $pattern='%'.strtr($search,['!'=>'!!','%'=>'!%','_'=>'!_']).'%'; array_push($params,$pattern,$pattern,ltrim($search,'#'));
 }
 $pageSize=paginationPageSizePreference('reimbursement_requests',$_GET['per_page'] ?? null,20);
-$total=(int)$conn->execute_query('SELECT COUNT(*) FROM reimbursement_requests r JOIN users u ON u.id=r.user_id WHERE '.$where,$params)->fetch_row()[0];
+$listCounts=listStatusCounts($conn,'FROM reimbursement_requests r JOIN users u ON u.id=r.user_id WHERE '.$where,$params,['active'=>'r.is_archived=0','archived'=>'r.is_archived=1']);
+$where='r.is_archived=? AND '.$where;$params=[(int)$showArchived,...$params];
+$total=$listCounts[$showArchived?'archived':'active'];
 $pagination=paginationState($total,$pageSize,$_GET['page'] ?? null);
 $requests=$conn->execute_query("SELECT r.*, COALESCE(r.owner_name_snapshot,NULLIF(TRIM(CONCAT_WS(' ',u.first_name,u.last_name)),''),u.username) AS owner_name,
     COUNT(ri.expense_id) AS expense_count,
@@ -80,7 +82,7 @@ function reimbursementRequestsH(mixed $value): string { return htmlspecialchars(
     <?php renderListContextTabs([
         'active' => ['Active', 'reimbursement_requests.php?' . http_build_query(array_replace($listParams, ['show' => 'active']))],
         'archived' => ['Archived', 'reimbursement_requests.php?' . http_build_query(array_replace($listParams, ['show' => 'archived']))],
-    ], $showArchived ? 'archived' : 'active', 'Request Status'); ?>
+    ], $showArchived ? 'archived' : 'active', 'Request Status', $listCounts); ?>
     <section class="reimbursement-request-filters">
 <form method="get" class="reimbursement-filter-form unified-list-filter" data-reimbursement-filters>
 <input type="hidden" name="show" value="<?= $showArchived?'archived':'active' ?>">

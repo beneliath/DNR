@@ -138,6 +138,10 @@ if ($view === 'active') {
 } elseif ($view === 'declined') {
     $where[] = "inquiry.stage = 'declined'";
 }
+$tabViewWhere = array_slice($where, 1);
+$tabViewValues = $values;
+$tabScopeStart = count($where);
+$tabScopeParamStart = count($values);
 if ($owner === 'me') {
     $where[] = 'inquiry.owner_user_id = ?';
     $types .= 'i';
@@ -184,6 +188,14 @@ if ($search !== '') {
     $types .= 'ssss';
     array_push($values, $fulltext, $search, $search, $search);
 }
+$tabScope = array_slice($where, $tabScopeStart);
+$tabScopeSql = $tabScope ? implode(' AND ', $tabScope) : '1=1';
+if ($view === 'archived') {
+    $tabViewWhere = ["(inquiry.stage IN ('new','contacted','qualified','awaiting_details','proposal_sent') OR (inquiry.stage='booked' AND inquiry.converted_at>=? AND inquiry.converted_at<?))"];
+    $tabViewValues = [$monthStartUtc,$nextMonthStartUtc];
+}
+$tabActiveSql = 'inquiry.archived_at IS NULL' . ($tabViewWhere ? ' AND '.implode(' AND ', $tabViewWhere) : '');
+$listCounts = listStatusCounts($conn, "FROM booking_inquiries inquiry LEFT JOIN organizations organization ON organization.id=inquiry.organization_id LEFT JOIN contacts contact ON contact.id=inquiry.primary_contact_id LEFT JOIN users owner ON owner.id=inquiry.owner_user_id WHERE $tabScopeSql", [...$tabViewValues,...array_slice($values,$tabScopeParamStart)], ['active'=>$tabActiveSql,'archived'=>'inquiry.archived_at IS NOT NULL']);
 $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
 $fromSql = "FROM booking_inquiries inquiry
      LEFT JOIN organizations organization ON organization.id = inquiry.organization_id
@@ -314,7 +326,7 @@ $exportQuery = http_build_query(array_filter([
     <?php renderListContextTabs([
         'active' => ['Active', 'inquiries.php?' . http_build_query(['view' => $view === 'archived' ? 'active' : $view, 'owner' => $owner, 'priority' => $priority, 'timing' => $timing, 'q' => $search, 'per_page' => $pageSize])],
         'archived' => ['Archived', 'inquiries.php?' . http_build_query(['view' => 'archived', 'owner' => $owner, 'priority' => $priority, 'timing' => $timing, 'q' => $search, 'per_page' => $pageSize])],
-    ], $view === 'archived' ? 'archived' : 'active', 'Inquiry Context'); ?>
+    ], $view === 'archived' ? 'archived' : 'active', 'Inquiry Context', $listCounts); ?>
     <form method="get" action="inquiries.php" class="inquiry-filter-bar unified-list-filter" role="search" data-inquiry-filter>
         <label class="inquiry-search-field"><span class="visually-hidden">Search Inquiries</span><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="search" name="q" value="<?php echo htmlspecialchars($search, ENT_QUOTES, 'UTF-8'); ?>" placeholder="Search Inquiries, Organizations, or Contacts"></label>
         <div class="inquiry-filter-controls">

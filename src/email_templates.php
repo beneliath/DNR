@@ -51,6 +51,7 @@ $message = (string) ($_SESSION['email_template_message'] ?? '');
 $error = (string) ($_SESSION['email_template_error'] ?? '');
 unset($_SESSION['email_template_message'], $_SESSION['email_template_error']);
 $pageSize = paginationPageSizePreference('email_templates', $_GET['per_page'] ?? null, 20, [20, 50, 100]);
+$listCounts = listStatusCounts($conn, 'FROM email_message_templates WHERE LOCATE(?, name)>0 OR LOCATE(?, subject_template)>0', [$search,$search], ['active'=>'is_archived=0','archived'=>'is_archived=1']);
 $from = 'FROM email_message_templates WHERE is_archived = ? AND (LOCATE(?, name) > 0 OR LOCATE(?, subject_template) > 0)';
 $pagination = queryPagination($conn, $from, 'iss', [$archived, $search, $search], $pageSize, $_GET['page'] ?? null);
 $offset = $pagination['offset'];
@@ -81,7 +82,7 @@ $paginationUrl = $listUrl . '&' . http_build_query(['q' => $search, 'per_page' =
     <?php renderListContextTabs([
         'active' => ['Active', 'email_templates.php?' . http_build_query(['status' => 'active', 'engagement_id' => $engagementId, 'q' => $search, 'per_page' => $pageSize])],
         'archived' => ['Archived', 'email_templates.php?' . http_build_query(['status' => 'archived', 'engagement_id' => $engagementId, 'q' => $search, 'per_page' => $pageSize])],
-    ], $status, 'Email Template Status'); ?>
+    ], $status, 'Email Template Status', $listCounts); ?>
     <div class="list-controls">
         <form method="get" action="email_templates.php" class="list-search-form unified-list-filter" role="search">
             <input type="hidden" name="status" value="<?php echo $status; ?>">

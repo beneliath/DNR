@@ -46,6 +46,8 @@ require_once $source.'/audience_delivery_lifecycle.php';
         $queue($key[1],$form['recipient_ids']);$queue($key[1],$form['recipient_ids']);
         $jobs=$ib->all('SELECT s.* FROM marketing_service_mail s JOIN marketing_inbox_forwards f ON f.service_mail_id=s.id WHERE f.message_id=? ORDER BY s.id',[$original]);
         audienceHttpExpect(count($jobs)===2&&$ib->inboxForwardStates([$thread])[$thread]==='pending','Two distinct recipients have independent pending receipts');
+        $conversation=$inboxPath.'&thread='.$thread.'&message_size=25';
+        audienceHttpExpect(!str_contains($editor($conversation)['body'],'class="inbox-message-forwards"'),'Queued forwards have no sent entries in the conversation');
         $profile='audience.php?view=contact&id='.$person.'&activity_type=inbox_forward';
         $pending=$editor($profile);
         audienceHttpExpect(str_contains($pending['body'],'Queued For:')&&!str_contains($pending['body'],'<h3>Email Forwarded</h3>'),'Queued mail is not shown as forwarded');
@@ -62,8 +64,21 @@ require_once $source.'/audience_delivery_lifecycle.php';
             'The encrypted copy retains only the selected message and leaves sender configuration to the SMTP worker');
         // Here we exercise the HTTP views against accepted receipts. The separate
         // dispatch-role test below uses a real loopback SMTP exchange for its receipts.
-        foreach($jobs as $job)$ib->write("UPDATE marketing_service_mail SET state='accepted' WHERE id=?",[$job['id']]);
+        $forwardTimes=['2026-11-16 15:42:03','2026-11-16 15:44:18'];
+        foreach($jobs as $index=>$job)$ib->write("UPDATE marketing_service_mail SET state='accepted',delivery_started_at=? WHERE id=?",[$forwardTimes[$index],$job['id']]);
         $sent=array_slice($addresses,0,2);
+        $detail=$editor($conversation);
+        $dom=new DOMDocument();
+        $dom->loadHTML($detail['body'], LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath=new DOMXPath($dom);
+        $allForwards=$xpath->query('//ul[@class="inbox-message-forwards"]/li');
+        $originalForwards=$xpath->query('//article[@id="message-'.$original.'"]/ul[@class="inbox-message-forwards"]/li');
+        audienceHttpExpect($allForwards->length===2&&$originalForwards->length===2,'Only the original email displays the accepted forwards');
+        foreach($originalForwards as $index=>$row){
+            audienceHttpExpect($xpath->evaluate('string(strong)',$row)===$sent[$index]
+                &&$xpath->evaluate('string(time/@datetime)',$row)===str_replace(' ','T',$forwardTimes[$index]).'Z',
+                'Each recipient is paired with its own send time');
+        }
         $accepted=$editor($profile);
         audienceHttpExpect(substr_count($accepted['body'],'<h3>Email Forwarded</h3>')===1&&str_contains($accepted['body'],implode(', ',$sent))&&str_contains($accepted['body'],'First subject'),'One connection activity entry lists both forwarded addresses and the selected subject');
         audienceHttpExpect(!str_contains($reviewer($profile)['body'],$addresses[0]),'Inbox recipient history stays private to Inbox staff');
