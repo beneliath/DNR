@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/bulk_delete_helpers.php';
+require_once __DIR__ . '/inbound_email_helpers.php';
 require_once __DIR__ . '/two_factor_helpers.php';
 require_once __DIR__ . '/user_lifecycle_helpers.php';
 require_once __DIR__ . '/record_workspace_helpers.php';
