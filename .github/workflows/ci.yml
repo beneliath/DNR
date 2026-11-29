@@ -422,4 +422,11 @@ jobs:
         if: failure()
         run: |
           docker ps -a --format '{{.Names}} {{.Status}}'
-          docker logs --tail 80 dnr-web-1
+          for container in $(docker ps -aq --filter label=com.docker.compose.service=db); do
+            docker inspect --format '{{.Name}} memory={{.HostConfig.Memory}} oom={{.State.OOMKilled}} exit={{.State.ExitCode}} restarts={{.RestartCount}}' "$container"
+            docker logs --tail 80 "$container"
+          done
+          docker events --since 1h --until "$(date --iso-8601=seconds)" --filter event=oom --format '{{json .}}'
+          if docker container inspect dnr-web-1 >/dev/null 2>&1; then
+            docker logs --tail 80 dnr-web-1
+          fi
