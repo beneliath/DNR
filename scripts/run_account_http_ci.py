@@ -52,7 +52,8 @@ def main():
     overlay['networks']['account_control']={'external':True,'name':'moed-account-control'}
     for svc in ['web','downloads','backup','geocoder','mail-dispatch']:
         overlay['services'][svc]={'environment':runtime_values.copy(),'mem_limit':'512m','cpus':1}
-    overlay['services']['db']={'mem_limit':'512m','cpus':1}
+    # Fresh encrypted schema migrations exceed 512 MiB as MySQL builds its caches.
+    overlay['services']['db']={'mem_limit':'1g','cpus':1}
     overlay['services']['ingress']={'networks':{'account_control':{'aliases':['moed-primary']}},'mem_limit':'128m'}
     path=output/'accounts-local.compose.json';private_file(path,json.dumps(overlay))
     run(['docker','network','create','--internal','moed-account-control'],capture_output=True)
