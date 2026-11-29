@@ -172,7 +172,9 @@ if ($view === 'contacts') {
     $sources=$store->all('SELECT DISTINCT c.source,'.audienceSignupSourceExpression().' source_type FROM marketing_contacts c WHERE c.audience_id=? AND c.deleted_at IS NULL ORDER BY c.source',[$audienceId]);
     $counts=$store->one("SELECT COALESCE(SUM(is_archived=0),0) records,COALESCE(SUM(is_archived=0 AND email_status IN ('subscribed','unsubscribed','non-subscribed')),0) total,COALESCE(SUM(is_archived=0 AND email_status='subscribed'),0) subscribed,COALESCE(SUM(is_archived=0 AND email_status='unsubscribed'),0) unsubscribed,COALESCE(SUM(is_archived=0 AND email_status='non-subscribed'),0) non_subscribed,COALESCE(SUM(is_archived=0 AND email_status='pending'),0) pending,COALESCE(SUM(is_archived=1),0) archived,COALESCE(SUM(is_archived=0 AND email_status='cleaned'),0) cleaned FROM marketing_contacts WHERE audience_id=? AND deleted_at IS NULL",[$audienceId]);
     [$where,$params] = $store->where($filters, $rules, $catalog);
-    $total = (int)$store->one("SELECT COUNT(*) n FROM marketing_contacts c WHERE $where",$params)['n'];
+    [$statusWhere,$statusParams]=$store->where(array_replace($filters,['archived'=>'all']),$rules,$catalog);
+    $connectionStatusCounts=listStatusCounts($store->db,"FROM marketing_contacts c WHERE $statusWhere",$statusParams,['active'=>'c.is_archived=0','archived'=>'c.is_archived=1']);
+    $total=$filters['archived']==='all'?array_sum($connectionStatusCounts):$connectionStatusCounts[$filters['archived']==='1'?'archived':'active'];
     $page = max(1,min(max(1,(int)ceil($total/$pageSize)),\Dnr\Http\RequestInput::positiveInt($_GET,'page')??1));
     $connectionOrder=audienceConnectionOrder($sort,$direction,$fields);
     $rows=$store->all("SELECT c.* FROM marketing_contacts c WHERE $where ORDER BY $connectionOrder LIMIT ? OFFSET ?",[...$params,$pageSize,($page-1)*$pageSize]);

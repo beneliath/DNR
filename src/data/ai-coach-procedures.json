@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "verified_against": "October 10, 2026: affected reimbursement and profile workflows reviewed against source; general note wording updated; unrelated procedures retain their hashes. October 13, 2026: Account Security sidebar navigation rechecked after the Tasks badge count change; its procedure and manual topic are unchanged. October 16, 2026: Account Security navigation rechecked after adding Audience below Speakers; password instructions are unchanged. November 6, 2026: reimbursement photo reduction, email-size review, progress forms, and request filters reviewed; original uploads remain unchanged. November 7, 2026: pending-change reminders, task record search dialog, and initial layouts reviewed; existing workflow actions remain the same. November 10, 2026: presentation banner duplication and unique QR codes reviewed; existing file removal, attendance, and saved-presentation deletion controls remain accurate. November 11, 2026: reviewed optional presentations, confirmation, and the collapsed presentation editor. November 11, 2026: reviewed Title Case interface labels, status pills, and accessible control labels.",
+  "verified_against": "October 10, 2026: affected reimbursement and profile workflows reviewed against source; general note wording updated; unrelated procedures retain their hashes. October 13, 2026: Account Security sidebar navigation rechecked after the Tasks badge count change; its procedure and manual topic are unchanged. October 16, 2026: Account Security navigation rechecked after adding Audience below Speakers; password instructions are unchanged. November 6, 2026: reimbursement photo reduction, email-size review, progress forms, and request filters reviewed; original uploads remain unchanged. November 7, 2026: pending-change reminders, task record search dialog, and initial layouts reviewed; existing workflow actions remain the same. November 10, 2026: presentation banner duplication and unique QR codes reviewed; existing file removal, attendance, and saved-presentation deletion controls remain accurate. November 11, 2026: reviewed optional presentations, confirmation, and the collapsed presentation editor. November 11, 2026: reviewed Title Case interface labels, status pills, and accessible control labels. November 29, 2026: reviewed Active/Archived count badges and unchanged list actions; expense and mileage saves return to the expense list, where the one-time mileage reminder appears.",
   "procedures": [
     {
       "id": "edit-event-dates",
@@ -201,7 +201,7 @@
         "edit_task.php": "You are already in Edit Task. Find Assigned To in the form."
       },
       "source_files": {
-        "tasks.php": "3a556e01483c38a3b6588e80fcc76dcd2ef108b92091daf3f87319fc0218f99f",
+        "tasks.php": "b23dbc8da76ac407004ae9796b8eee713588b11177fd1c028d5156901f6639f5",
         "edit_task.php": "abc52ba46ee9e8cf349b6035e4635bc5f96ecac8591a204d90af49073a895ed4",
         "templates/follow_up_task_form.php": "12c1896e41a46c9d7042046c87daaf8ed93a47209dbaf538bb5fd7cb0dd4ae2e"
       },
@@ -321,7 +321,7 @@
         "add_task.php": "You are already in the task form. Start with Title and verify Related Record."
       },
       "source_files": {
-        "tasks.php": "3a556e01483c38a3b6588e80fcc76dcd2ef108b92091daf3f87319fc0218f99f",
+        "tasks.php": "b23dbc8da76ac407004ae9796b8eee713588b11177fd1c028d5156901f6639f5",
         "view_engagement.php": "f0c9ba0f9a89e1b976cf915cf6372846d20e2c42ef31922f5042457553667aef",
         "add_task.php": "3fd6b9b12aca4de14a52e24392fb3634f16b9ee4cf0052a903baba386744d7cf",
         "templates/follow_up_task_form.php": "12c1896e41a46c9d7042046c87daaf8ed93a47209dbaf538bb5fd7cb0dd4ae2e"
@@ -495,7 +495,7 @@
       ],
       "on_pages": {},
       "source_files": {
-        "tasks.php": "3a556e01483c38a3b6588e80fcc76dcd2ef108b92091daf3f87319fc0218f99f"
+        "tasks.php": "b23dbc8da76ac407004ae9796b8eee713588b11177fd1c028d5156901f6639f5"
       },
       "subjects": [
         "task"
@@ -521,7 +521,7 @@
       ],
       "on_pages": {},
       "source_files": {
-        "tasks.php": "3a556e01483c38a3b6588e80fcc76dcd2ef108b92091daf3f87319fc0218f99f"
+        "tasks.php": "b23dbc8da76ac407004ae9796b8eee713588b11177fd1c028d5156901f6639f5"
       },
       "subjects": [
         "task"
@@ -547,7 +547,7 @@
       ],
       "on_pages": {},
       "source_files": {
-        "tasks.php": "3a556e01483c38a3b6588e80fcc76dcd2ef108b92091daf3f87319fc0218f99f"
+        "tasks.php": "b23dbc8da76ac407004ae9796b8eee713588b11177fd1c028d5156901f6639f5"
       },
       "subjects": [
         "task"
@@ -723,7 +723,7 @@
       ],
       "on_pages": {},
       "source_files": {
-        "organizations.php": "2fb5c5edb995e05d865a09df87c0f670a3004562763b4f6728f075545b195020"
+        "organizations.php": "b2b86fc7723dec8820aef2132cd1e467edbcc3a385664c6d2d803053b7c95d1e"
       },
       "subjects": [
         "organization"
@@ -748,7 +748,7 @@
       ],
       "on_pages": {},
       "source_files": {
-        "contacts.php": "169bf97c1d930c8f209ffd6e77869af3c5701690cd580ad6b50a8edd077f1f03"
+        "contacts.php": "78df1fff5e4ef510aff85845eab065f77e18cdd26cfa18c9aa940f56431871f8"
       },
       "subjects": [
         "contact"
@@ -773,7 +773,7 @@
       ],
       "on_pages": {},
       "source_files": {
-        "engagements.php": "0819aeadb2e20bd2c34fc996cebe344c67ad9b056cbb01688cea22a02b950a49"
+        "engagements.php": "178dc8aff849cdc1c0044eaba7243e1fb032569eb2f33d98ab485574808810f3"
       },
       "subjects": [
         "event",
@@ -866,7 +866,7 @@
       ],
       "on_pages": {},
       "source_files": {
-        "organizations.php": "2fb5c5edb995e05d865a09df87c0f670a3004562763b4f6728f075545b195020",
+        "organizations.php": "b2b86fc7723dec8820aef2132cd1e467edbcc3a385664c6d2d803053b7c95d1e",
         "add_organization.php": "b6236ac7c70a0580b09191fa52e48c73d2e998d6ec841e72997e3c8b5eb86bfe"
       },
       "subjects": [
@@ -892,7 +892,7 @@
       ],
       "on_pages": {},
       "source_files": {
-        "contacts.php": "169bf97c1d930c8f209ffd6e77869af3c5701690cd580ad6b50a8edd077f1f03",
+        "contacts.php": "78df1fff5e4ef510aff85845eab065f77e18cdd26cfa18c9aa940f56431871f8",
         "add_contact.php": "b13132922edb5b9a8c526d0758464974bad5f0f64837fbd0b948aacc5673b609"
       },
       "subjects": [
@@ -1041,11 +1041,11 @@
       "steps": [
         "Open Reimbursements and select + Add Expense.",
         "Enter Expense Date, Merchant or Payee, Amount (USD), Account, and Description or Purpose. Add receipt files if available.",
-        "Select Save Expense. Only your own editable expenses can be changed."
+        "Select Save Expense. After a successful save, you return to the expense list. Only your own editable expenses can be changed."
       ],
       "on_pages": {},
       "source_files": {
-        "reimbursement_expense.php": "b361b4a128fbcec0fca817ce24d389c10e90c7c327bbd447a740ff73aa01fb40"
+        "reimbursement_expense.php": "a796c75906c1976277a4eab67ed909f0c36b8fcbab84a20e0d20d3ff64147152"
       },
       "subjects": [
         "reimbursement",
@@ -1070,11 +1070,11 @@
       "steps": [
         "Open your editable expense from Reimbursements, or use + Add Expense.",
         "Use Upload Receipt, the drop area, Paste Image, or Take a Receipt Photo. If clipboard access fails, focus the paste area and use your normal paste shortcut.",
-        "Review selected files and select Save Expense; choosing files alone does not upload them. Submitted expenses are locked."
+        "Review selected files and select Save Expense; choosing files alone does not upload them. After a successful save, you return to the expense list. Submitted expenses are locked."
       ],
       "on_pages": {},
       "source_files": {
-        "reimbursement_expense.php": "b361b4a128fbcec0fca817ce24d389c10e90c7c327bbd447a740ff73aa01fb40",
+        "reimbursement_expense.php": "a796c75906c1976277a4eab67ed909f0c36b8fcbab84a20e0d20d3ff64147152",
         "assets/js/reimbursements.js": "2e90f06629eb5f8c2be57f3b4da7452b4123b6e22e2804884ad6596eee1c1da6"
       },
       "subjects": [
@@ -1106,7 +1106,7 @@
       ],
       "on_pages": {},
       "source_files": {
-        "reimbursements.php": "22a67a967ca657b014cef21780fc53aa4d752db10e81f72d0b50e68d0bc4fe20",
+        "reimbursements.php": "ae6ec6934271adc82bb5e02c36beee0cd757b4584f2379d02c83729656617f7d",
         "reimbursement_request.php": "09ca8926c75d021ab9493b6c06a0ae8c4422e37adbfe65105d1f537fc7d2bf2b"
       },
       "subjects": [
@@ -1143,7 +1143,7 @@
         "reimbursement_email_helpers.php": "04515a01f172e3f10d6c302a5d2ee71d50ca75b9d58335922a1b0aae3439520e",
         "email_helpers.php": "5c317c86b63b97607e619500dfc9437984f28d6cd9ed7f30e495840ff879ce3f",
         "reimbursement_request.php": "09ca8926c75d021ab9493b6c06a0ae8c4422e37adbfe65105d1f537fc7d2bf2b",
-        "reimbursement_requests.php": "9b615ce45395244ac3f3f409d82f7d56f03e6734e50554be3b6602767ae34922",
+        "reimbursement_requests.php": "9b27d6075d34ee8068afdb17b41baece142b8f042eb17e1afed5126b18ed3401",
         "restore_security_helpers.php": "3237f9df32d0f624922bbb6332993b240bb3fa68b4f1855c815665070067dcc6",
         "reimbursement_photo_helpers.php": "ac4c993d867110a05f8183b01fb6391209a9d34a652a24899cb4f5f063cec499",
         "reimbursement_workflow_helpers.php": "3bca6cd9e12bc124c11c37f6fb85c31983d05ed77da8ca19c5f9f470e35d432d"
@@ -1176,7 +1176,7 @@
       ],
       "on_pages": {},
       "source_files": {
-        "reimbursement_cost_centers.php": "12b63e7e1659bec0ab34f9a650e234f1c69ad0518880c11cd42a05a8fa213466"
+        "reimbursement_cost_centers.php": "c6212ba2642ea608c8bba5bae8179cd5eed1a4f68607dfa6dcd1429945dd175e"
       },
       "subjects": [
         "chart of accounts",
@@ -1338,7 +1338,7 @@
         "edit_engagement.php": "592de54aabc9d467691316ae4fac1b713f935a04e63b408102561e2e800deddb",
         "templates/presentation_form.php": "00cf4f3a8a4270da20bd5efa0f149b672e3b2d17620a1876fc38f0cc859f63d8",
         "presentation_helpers.php": "1bb33a515379eee4c105f5a7721e9919c5393b3d5706c36749b7853a08c88592",
-        "functions.php": "4dda1268d2fda14ce520dee5ab6615426c099e8ba46cf3f8bb722de421bfef02",
+        "functions.php": "040b01e414baf4145b8045f90a52b17037851ef021e54675b16dbefd5fc8bd63",
         "shared/addresses.php": "2658b9a5e9a25f6a726ba3448d71a9ed383f7d73c3de920c4723e3987b299a74",
         "shared/audit.php": "34d611625881a3ad143480b14f96654485f423f93cda1c4b3aef610bc4fe7ac3",
         "shared/authentication-limits.php": "d2893060688e2f31d6928ac4f2aefa9f0fae427b4770d7732a9f82796c072222",
@@ -1380,7 +1380,7 @@
         "edit_engagement.php": "592de54aabc9d467691316ae4fac1b713f935a04e63b408102561e2e800deddb",
         "templates/presentation_form.php": "00cf4f3a8a4270da20bd5efa0f149b672e3b2d17620a1876fc38f0cc859f63d8",
         "presentation_helpers.php": "1bb33a515379eee4c105f5a7721e9919c5393b3d5706c36749b7853a08c88592",
-        "functions.php": "4dda1268d2fda14ce520dee5ab6615426c099e8ba46cf3f8bb722de421bfef02",
+        "functions.php": "040b01e414baf4145b8045f90a52b17037851ef021e54675b16dbefd5fc8bd63",
         "templates/footer.php": "1d217a244076e5ab635b2c4e87e417dc7a0cf202068c063b7302b7117a8df706",
         "assets/js/footer.js": "54ecc19b9767f221be009cfc8daeb6a88c2f93712942c7b882357f34369dc5ad",
         "admin_elevation.php": "0472c00887e3a2d55a241e3711e1d4b436f7c9be4d0c8fbf192677c8af54251c",

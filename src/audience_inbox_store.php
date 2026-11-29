@@ -125,14 +125,17 @@ trait AudienceInbox
     public function removeInboxNamed(string $kind,int $id,int $version):void
     {
         if($kind==='template'){$this->inboxTemplateOperation($id,$version,'delete');return;}
-        $table=match($kind){'label'=>'Marketing_Inbox_Labels','template'=>'marketing_inbox_templates',default=>throw new InvalidArgumentException('Invalid Inbox item.')};
-        $this->write("UPDATE $table SET deleted_at=UTC_TIMESTAMP(),version=version+1 WHERE audience_id=? AND id=? AND version=? AND deleted_at IS NULL",[$this->audienceId,$id,$version]);if($this->db->affected_rows!==1)throw new InvalidArgumentException('This item changed. Reload before removing it.');
+        if($kind!=='label')throw new InvalidArgumentException('Invalid Inbox item.');
+        $this->write('UPDATE marketing_inbox_labels SET deleted_at=UTC_TIMESTAMP(),version=version+1 WHERE audience_id=? AND id=? AND version=? AND deleted_at IS NULL',[$this->audienceId,$id,$version]);
+        if($this->db->affected_rows!==1)throw new InvalidArgumentException('This item changed. Reload before removing it.');
     }
     public function inboxList(array $input,bool $continuous=false):array
     {
         $status=in_array($input['status']??'todo',['todo','review','done','trash','all'],true)?($input['status']??'todo'):'todo';
         $continuous = $continuous && $status !== 'review';
         $source=in_array($input['source']??'',['email','contact','survey','direct'],true)?$input['source']:'';
+        $sort=($input['sort']??'')==='oldest'?'oldest':'newest';
+        $direction=$sort==='oldest'?'ASC':'DESC';
         $q=audienceText($input,'q',100);$label=max(0,(int)($input['label']??0));$unread=($input['unread']??'')==='1';
         $where='t.audience_id=? AND t.last_message_id>0';$p=[$this->audienceId];
         $folder = self::INBOX_FOLDER_SQL;
@@ -151,7 +154,7 @@ trait AudienceInbox
         $read='COALESCE((SELECT last_read_id FROM marketing_inbox_read_state rs WHERE rs.audience_id=t.audience_id AND rs.thread_id=t.id AND rs.user_id='.(int)$this->actorId.'),0)';
         if($unread)$where.=" AND t.last_message_id>$read";
         $size=audiencePageSize($input);$total=(int)$this->one("SELECT COUNT(*) n FROM marketing_inbox_threads t WHERE $where",$p)['n'];$page=$continuous?1:max(1,min(max(1,(int)ceil($total/$size)),(int)($input['page']??1)));
-        $items=$this->all("SELECT t.*,$folder folder,t.last_message_id>$read unread,LEFT(m.body_text,180) preview,m.direction FROM marketing_inbox_threads t JOIN marketing_inbox_messages m ON m.id=t.last_message_id AND m.audience_id=t.audience_id WHERE $where ORDER BY t.last_activity_at DESC,t.id DESC".($continuous?'':' LIMIT ? OFFSET ?'),$continuous?$p:[...$p,$size,($page-1)*$size]);
+        $items=$this->all("SELECT t.*,$folder folder,t.last_message_id>$read unread,LEFT(m.body_text,180) preview,m.direction FROM marketing_inbox_threads t JOIN marketing_inbox_messages m ON m.id=t.last_message_id AND m.audience_id=t.audience_id WHERE $where ORDER BY t.last_activity_at $direction,t.id $direction".($continuous?'':' LIMIT ? OFFSET ?'),$continuous?$p:[...$p,$size,($page-1)*$size]);
         $itemLabels=[];
         if($items){$ids=array_column($items,'id');foreach($this->all('SELECT tl.thread_id,l.name FROM marketing_inbox_thread_labels tl JOIN marketing_inbox_labels l ON l.id=tl.label_id AND l.audience_id=tl.audience_id AND l.deleted_at IS NULL WHERE tl.audience_id=? AND tl.thread_id IN ('.implode(',',array_fill(0,count($ids),'?')).') ORDER BY l.name',[$this->audienceId,...$ids])as$l)$itemLabels[$l['thread_id']][]=$l['name'];}
         $forwardStates=$this->inboxForwardStates(array_column($items,'id'));
@@ -161,7 +164,7 @@ trait AudienceInbox
         }unset($item);
         $counts=['todo'=>0,'review'=>0,'done'=>0,'trash'=>0,'all'=>0];foreach($this->all("SELECT $folder folder,COUNT(*) n FROM marketing_inbox_threads t WHERE t.audience_id=? AND t.last_message_id>0 GROUP BY folder",[$this->audienceId])as$r){$counts[$r['folder']]=(int)$r['n'];if($r['folder']!=='trash')$counts['all']+=(int)$r['n'];}
         $sources=['email'=>0,'contact'=>0,'survey'=>0,'direct'=>0];foreach($this->all("SELECT source,COUNT(*) n FROM marketing_inbox_threads WHERE audience_id=? AND last_message_id>0 AND status<>'trash' GROUP BY source",[$this->audienceId])as$r)$sources[$r['source']]=(int)$r['n'];
-        return ['per_page'=>$size]+compact('items','total','page','status','source','q','label','unread','counts','sources');
+        return ['per_page'=>$size]+compact('items','total','page','status','source','q','label','unread','sort','counts','sources');
     }
     public function inboxThread(int $id,bool $lock=false):array
     {
@@ -179,7 +182,14 @@ trait AudienceInbox
         $mailIds=array_values(array_unique(array_filter(array_column($messages,'service_mail_id'))));
         if($mailIds)foreach($this->all('SELECT service_mail_id,event_type,event_at FROM marketing_inbox_delivery_events WHERE audience_id=? AND service_mail_id IN ('.implode(',',array_fill(0,count($mailIds),'?')).') ORDER BY id',[$this->audienceId,...$mailIds])as$row){$id=$row['service_mail_id'];unset($row['service_mail_id']);$events[$id][]=$row;}
         if($messages)foreach($this->all('SELECT message_id,id,filename,mime_type,byte_size FROM marketing_inbox_attachments WHERE audience_id=? AND message_id IN ('.implode(',',array_fill(0,count($messages),'?')).') ORDER BY id',[$this->audienceId,...array_column($messages,'id')])as$row){$id=$row['message_id'];unset($row['message_id']);$attachments[$id][]=$row;}
-        foreach($messages as&$m){$m['delivery_events']=$events[(int)$m['service_mail_id']]??[];$m['attachments']=$attachments[$m['id']]??[];}unset($m);
+        $emailIds = array_column(array_filter($messages, static fn($m) => $m['direction']==='inbound' && isset($m['email_subject'])), 'id');
+        $forwards = $this->inboxAcceptedForwards($emailIds);
+        foreach ($messages as &$m) {
+            $m['delivery_events'] = $events[(int)$m['service_mail_id']] ?? [];
+            $m['attachments'] = $attachments[$m['id']] ?? [];
+            $m['forwards'] = $forwards[$m['id']] ?? [];
+        }
+        unset($m);
         return array_reverse($messages);
     }
     public function inboxMarkRead(int $id,bool $read):void

@@ -184,6 +184,10 @@ const visualDifference = (page, a, b) => page.evaluate(async ({a,b}) => {
             current='conversation';await visit(new URL(conversationUrl,'http://mobile-workspace.test/').href);await settle(page);
             assert.equal(await page.locator('.inbox-list').isVisible(),false,'reading a conversation uses the screen');
             assert.equal(await page.locator('.inbox-return').isVisible(),true,'conversation has an obvious way back');
+            const forwardHistory = page.locator('#message-1 .inbox-message-forwards li');
+            assert.equal(await forwardHistory.isVisible(), true);
+            assert.match(await forwardHistory.innerText(), /Forwarded to sam@example\.test.*Oct 28, 2026/);
+            assert.equal(await forwardHistory.locator('time').getAttribute('datetime'), '2026-10-28T14:30:00Z');
             const forwardButton=page.getByRole('button',{name:'Forward Email',exact:true});
             await forwardButton.click();
             const forwardDialog=page.getByRole('dialog',{name:'Forward Email'});

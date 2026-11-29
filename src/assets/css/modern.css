@@ -7177,6 +7177,8 @@ html.dark-mode .filter-chip.is-archived-visibility {
 html.dark-mode .list-context-tabs { --inactive-tab-color: #666666; }
 .list-context-tabs > a {
   display: inline-grid;
+  align-items: center;
+  column-gap: 8px;
   flex: none;
   padding: 20px 0 16px;
   border-bottom: 3px solid transparent;
@@ -7186,7 +7188,7 @@ html.dark-mode .list-context-tabs { --inactive-tab-color: #666666; }
 }
 .list-context-tabs > a[aria-current="page"] { color: var(--text); border-bottom-color: var(--primary); font-weight: 600; }
 /* Reserve the selected label's width without changing the inactive typography. */
-.list-context-tabs > a > span,
+.list-context-tabs > a > span:not(.list-count-badge),
 .list-context-tabs > a::after,
 .filter-chip[data-width-label] > span,
 .filter-chip[data-width-label]::after { grid-area: 1 / 1; }
@@ -7197,6 +7199,8 @@ html.dark-mode .list-context-tabs { --inactive-tab-color: #666666; }
   pointer-events: none;
 }
 .list-context-tabs > a::after { font-weight: 600; }
+.list-count-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 1.5em; padding: 1px 7px; border-radius: 5px; background: color-mix(in srgb, var(--primary) 9%, var(--surface)); color: var(--text); font-size: .875em; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.5; }
+.list-context-tabs > a > .list-count-badge { grid-area: 1 / 2; }
 .filter-chip[data-width-label] { display: inline-grid; }
 /* Keep the filter row in place when Archived hides the creation action. */
 .page-heading [data-visibility-placeholder] { visibility: hidden; }

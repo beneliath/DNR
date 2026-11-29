@@ -5,7 +5,7 @@
     </header>
     <nav class="audience-lifecycle-tabs" aria-label="Custom Report Lists">
         <?php foreach(['0'=>'Active','1'=>'Archive'] as $value=>$label): ?>
-            <a href="<?= $h($reportListUrl(['removed'=>$value,'list_page'=>null])) ?>"<?= $reportsArchived===(bool)$value?' aria-current="page"':'' ?>><?= $label ?></a>
+            <a href="<?= $h($reportListUrl(['removed'=>$value,'list_page'=>null])) ?>"<?= $reportsArchived===(bool)$value?' aria-current="page"':'' ?>><?= $label ?> <?= listCountBadge($reportStatusCounts[(string)$value==='1'?'archived':'active']) ?></a>
         <?php endforeach; ?>
     </nav>
     <form class="analytics-inline-controls analytics-report-search mm-search-row" method="get">

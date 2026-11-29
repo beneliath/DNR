@@ -90,8 +90,8 @@ $fromSql = ' FROM reimbursement_expenses e
     JOIN reimbursement_cost_centers c ON c.id = e.cost_center_id
     LEFT JOIN reimbursement_request_items ri ON ri.expense_id = e.id
     LEFT JOIN reimbursement_requests r ON r.id = ri.request_id';
-$whereSql = ' WHERE (e.user_id = ? OR ? = 1) AND e.expense_date BETWEEN ? AND ? AND e.is_archived = ?';
-$queryParams = [$ownerFilterId, $showAllOwners, $start, $end, (int) $showArchived];
+$whereSql = ' WHERE (e.user_id = ? OR ? = 1) AND e.expense_date BETWEEN ? AND ?';
+$queryParams = [$ownerFilterId, $showAllOwners, $start, $end];
 $expenseStateSql = "CASE WHEN NOT " . REIMBURSEMENT_COMPLETE_EXPENSE_SQL . " THEN 'incomplete' ELSE COALESCE(r.status, 'available') END";
 if ($search !== '') {
     $whereSql .= " AND (LOCATE(LOWER(?), LOWER(e.merchant)) > 0
@@ -110,6 +110,9 @@ if ($state === 'available') {
     $whereSql .= ' AND r.status = ?';
     $queryParams[] = $state;
 }
+$listCounts = listStatusCounts($conn, $fromSql.$whereSql, $queryParams, ['active'=>'e.is_archived=0','archived'=>'e.is_archived=1']);
+$whereSql .= ' AND e.is_archived = ?';
+$queryParams[] = (int)$showArchived;
 if (($_GET['action'] ?? '') === 'available_expenses') {
     if (!$canSelect || $error !== '') { http_response_code(403); exit(); }
     $available = $conn->execute_query('SELECT e.id, e.expense_type, e.amount_cents,
@@ -130,7 +133,7 @@ $orderSql = match ($sortBy) {
     'status' => "FIELD({$expenseStateSql}, 'incomplete', 'available', 'draft', 'submitted') {$sortDirection}",
     default => "e.expense_date {$sortDirection}",
 };
-$expenseTotal = (int) $conn->execute_query('SELECT COUNT(*)' . $fromSql . $whereSql, $queryParams)->fetch_row()[0];
+$expenseTotal = $listCounts[$showArchived?'archived':'active'];
 $pagination = paginationState($expenseTotal, $pageSize, $_GET['page'] ?? null);
 $listParams = array_merge(['start_date' => $start, 'end_date' => $end], $canViewAll ? ['owner_id' => $ownerFilterId] : [],
     ['q' => $search, 'sort_by' => $sortBy, 'sort_dir' => $sortDir, 'per_page' => $pageSize, 'show' => $showArchived ? 'archived' : 'active', 'state' => $state]);
@@ -146,6 +149,8 @@ $expenses = $conn->execute_query('SELECT e.id, e.user_id, e.expense_type, e.odom
     (SELECT COUNT(*) FROM reimbursement_receipts x WHERE x.expense_id = e.id) AS receipt_count
     ' . $fromSql . $whereSql . ' ORDER BY ' . $orderSql . ', e.id DESC LIMIT ? OFFSET ?',
     array_merge($queryParams, [$pageSize, $pagination['offset']]))->fetch_all(MYSQLI_ASSOC);
+$showMileageReminder = $canManage && !empty($_SESSION['reimbursement_mileage_saved']);
+unset($_SESSION['reimbursement_mileage_saved']);
 function reimbursementH(mixed $value): string { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
 ?>
 <!DOCTYPE html><html lang="en">
@@ -163,7 +168,7 @@ function reimbursementH(mixed $value): string { return htmlspecialchars((string)
         <?php renderListContextTabs([
             'active' => ['Active', 'reimbursements.php?' . http_build_query(array_replace($listParams, ['show' => 'active']))],
             'archived' => ['Archived', 'reimbursements.php?' . http_build_query(array_replace($listParams, ['show' => 'archived']))],
-        ], $showArchived ? 'archived' : 'active', 'Expense Status'); ?>
+        ], $showArchived ? 'archived' : 'active', 'Expense Status', $listCounts); ?>
         </div>
         <div class="reimbursement-filter-block">
         <form method="get" class="reimbursement-inline-form" data-reimbursement-filters>
@@ -233,4 +238,13 @@ function reimbursementH(mixed $value): string { return htmlspecialchars((string)
         <?php renderPagination($pagination['total'], $pagination['page'], $pageSize, $listUrl, 'expenses', 'Expense pages'); ?>
         <?php if ($canSelect): ?><div class="reimbursement-actions reimbursement-create-actions"><button type="submit" form="reimbursement-create-form" class="save-button" data-create-reimbursement>Create Draft Request from Selected Expenses</button></div><?php endif; ?>
     </section>
+<?php if ($showMileageReminder): ?>
+<dialog class="confirmation-dialog" data-mileage-saved aria-labelledby="mileage-reminder-title" aria-describedby="mileage-reminder-text">
+<h2 id="mileage-reminder-title">Mileage Saved: Fuel Reimbursement Reminder</h2>
+<p id="mileage-reminder-text"><?= reimbursementH(reimbursementMileageReminder()) ?></p>
+<p><a href="https://www.irs.gov/publications/p463" target="_blank" rel="noopener">IRS Travel, Gift, and Car Expenses Guidance</a></p>
+<form method="dialog"><button type="submit" class="save-button" autofocus>Understood</button></form>
+</dialog>
+<noscript><p class="warning"><?= reimbursementH(reimbursementMileageReminder()) ?></p></noscript>
+<?php endif; ?>
 </main><?php include 'templates/footer.php'; ?></body></html>

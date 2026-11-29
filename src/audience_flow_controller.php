@@ -79,13 +79,16 @@ function renderAudienceFlowWorkspace(AudienceStore $store,array $audience,string
     if($recover&&$flow){try{$flow['document']=audienceFlowDocument(json_decode($recover['document'],true,48,JSON_THROW_ON_ERROR));$flow['version']=(int)$recover['version'];$flow['name']=audienceText($recover,'name',100);}catch(Throwable){}}
     try{$listOptions=audienceFlowListOptions($view==='automations'?$_GET:[]);}catch(InvalidArgumentException $e){http_response_code(400);$error=$e->getMessage();$listOptions=audienceFlowListOptions([]);}
     $q=$view==='flow-templates'?audienceText($_GET,'q',100):$listOptions['q'];$state=$listOptions['state'];$flowSort=$listOptions['sort'];$flowOrder=match($flowSort){'updated'=>'f.updated_at DESC,f.id DESC','oldest'=>'f.created_at ASC,f.id ASC',default=>'f.created_at DESC,f.id DESC'};$classic=($_GET['tab']??'')==='classic';$trash=($_GET['trash']??'')==='1';$flows=[];$flowSize=audiencePageSize($_GET);$flowPage=max(1,(int)($_GET['page']??1));$flowTotal=0;
+    $flowStatusCounts=['active'=>0,'archived'=>0];
     if ($available && $view === 'automations') {
-        $where = 'f.audience_id=? AND f.deleted_at IS '.($trash ? 'NOT NULL' : 'NULL');
+        $where = 'f.audience_id=?';
         $params = [$audienceId];
         if ($q !== '') { $where .= ' AND LOCATE(?,f.name)>0'; $params[] = $q; }
         if (in_array($state, ['draft','running','paused'], true)) { $where .= ' AND f.state=?'; $params[] = $state; }
         $where .= " AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(f.draft_json,'$.classic')),'false')='".($classic ? 'true' : 'false')."'";
-        $flowTotal = (int) $store->one('SELECT COUNT(*) n FROM marketing_flows f WHERE '.$where, $params)['n'];
+        $flowStatusCounts=listStatusCounts($store->db,'FROM marketing_flows f WHERE '.$where,$params,['active'=>'f.deleted_at IS NULL','archived'=>'f.deleted_at IS NOT NULL']);
+        $where.=' AND f.deleted_at IS '.($trash?'NOT NULL':'NULL');
+        $flowTotal=$flowStatusCounts[$trash?'archived':'active'];
         $flowPage = min($flowPage, max(1, (int) ceil($flowTotal / $flowSize)));
         $flows = $store->all('SELECT f.id,f.name,f.state,f.version,f.created_at,f.updated_at,f.deleted_at,f.published_revision
             FROM marketing_flows f WHERE '.$where.' ORDER BY '.$flowOrder.' LIMIT ? OFFSET ?',

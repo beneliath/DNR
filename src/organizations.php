@@ -167,6 +167,7 @@ $query_limit = $page_size;
 $organization_where = "WHERE o.is_deleted = {$archive_value}{$search_filter}";
 $organization_from = "FROM organizations o {$organization_where}";
 $search_values = $fulltext_query !== '' ? [$fulltext_query, $fulltext_query] : [];
+$listCounts = listStatusCounts($conn, "FROM organizations o WHERE 1=1{$search_filter}", $search_values, ['active'=>'o.is_deleted=0','archived'=>'o.is_deleted=1']);
 $pagination = queryPagination($conn, $organization_from, $fulltext_query !== '' ? 'ss' : '', $search_values, $page_size, $_GET['page'] ?? null, $cursor_filter, $cursor_types, $cursor_values);
 $current_page = $pagination['page'];
 $page_offset = $pagination['offset'];
@@ -294,7 +295,7 @@ $list_current_url = paginationUrl($list_url(), $current_page, $page_size);
             <?php renderListContextTabs([
                 'active' => ['Active', $list_url(['status' => 'active'])],
                 'archived' => ['Archived', $list_url(['status' => 'archived'])],
-            ], $list_status, 'Organization Status'); ?>
+            ], $list_status, 'Organization Status', $listCounts); ?>
             <form method="get" action="organizations.php" class="list-search-form unified-list-filter" role="search">
                 <input type="hidden" name="status" value="<?php echo htmlspecialchars($list_status, ENT_QUOTES, 'UTF-8'); ?>">
                 <input type="hidden" name="name_sort" value="<?php echo htmlspecialchars($name_sort, ENT_QUOTES, 'UTF-8'); ?>">

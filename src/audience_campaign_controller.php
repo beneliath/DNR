@@ -152,7 +152,12 @@ if($view==='campaigns'||$view==='campaign'){
 }
 if($view==='campaigns'){
     [$campaignWhere,$campaignParams]=audienceCampaignWhere($audienceId,$campaignFilters);
-    $campaignTotal=(int)$store->one("SELECT COUNT(*) n FROM marketing_campaigns c WHERE $campaignWhere",$campaignParams)['n'];
+    $campaignStatusCounts=[];
+    foreach(['active'=>'0','archived'=>'1']as$state=>$value){
+        [$statusWhere,$statusParams]=audienceCampaignWhere($audienceId,array_replace($campaignFilters,['trash'=>$value]));
+        $campaignStatusCounts[$state]=(int)$store->one("SELECT COUNT(*) n FROM marketing_campaigns c WHERE $statusWhere",$statusParams)['n'];
+    }
+    $campaignTotal=$campaignStatusCounts[$campaignFilters['trash']==='1'?'archived':'active'];
     $campaignSize=(int)$campaignFilters['per_page'];
     $campaignPage=max(1,min(max(1,(int)ceil($campaignTotal/$campaignSize)),\Dnr\Http\RequestInput::positiveInt($_GET,'page')??1));
     $campaignPageNames=$store->all("SELECT c.id,c.name FROM marketing_campaigns c WHERE $campaignWhere ORDER BY c.{$campaignFilters['sort']} {$campaignFilters['direction']},c.id {$campaignFilters['direction']} LIMIT ? OFFSET ?",[...$campaignParams,$campaignSize,($campaignPage-1)*$campaignSize]);
@@ -203,8 +208,10 @@ if(in_array($view,['campaign-manager','campaign-plan'],true)){
     if($view==='campaign-plan'){try{$plan=$store->campaignPlan($id);}catch(InvalidArgumentException $e){http_response_code(404);exit($h($e->getMessage()));}}
     $planSearch=audienceText($_GET,'plan_search',100);$planSort=in_array($_GET['plan_sort']??'',['updated_at','name'],true)?$_GET['plan_sort']:'updated_at';$planDirection=($_GET['plan_direction']??'desc')==='asc'?'asc':'desc';
     $planArchived=($_GET['plan_trash']??'0')==='1';
-    $planListWhere='audience_id=? AND deleted_at IS '.($planArchived?'NOT NULL':'NULL')." AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data_json,'$._permanently_deleted')),'0') NOT IN ('1','true') AND LOCATE(?,name)>0";
-    $planTotal=(int)$store->one('SELECT COUNT(*) n FROM marketing_campaign_plans WHERE '.$planListWhere,[$audienceId,$planSearch])['n'];
+    $planBaseWhere="audience_id=? AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data_json,'$._permanently_deleted')),'0') NOT IN ('1','true') AND LOCATE(?,name)>0";
+    $planStatusCounts=listStatusCounts($store->db,'FROM marketing_campaign_plans WHERE '.$planBaseWhere,[$audienceId,$planSearch],['active'=>'deleted_at IS NULL','archived'=>'deleted_at IS NOT NULL']);
+    $planListWhere=$planBaseWhere.' AND deleted_at IS '.($planArchived?'NOT NULL':'NULL');
+    $planTotal=$planStatusCounts[$planArchived?'archived':'active'];
     $planSize=audiencePageSize($_GET,'plan_size');
     $planPage=max(1,min(max(1,(int)ceil($planTotal/$planSize)),\Dnr\Http\RequestInput::positiveInt($_GET,'plan_page')??1));
     $planRows=$store->all("SELECT * FROM marketing_campaign_plans WHERE $planListWhere ORDER BY $planSort $planDirection,id $planDirection LIMIT ? OFFSET ?",[$audienceId,$planSearch,$planSize,($planPage-1)*$planSize]);
@@ -214,7 +221,10 @@ if(in_array($view,['campaign-manager','campaign-plan'],true)){
     $plannerStart=new DateTimeImmutable($plannerStart->format('Y-m-d'),userDisplayTimezone());
     $plannerEnd=new DateTimeImmutable($plannerEnd->format('Y-m-d'),userDisplayTimezone());
     $touchpointArchived=$plannerLayout==='agenda'&&($_GET['touchpoint_trash']??'0')==='1';
-    $touchpointStateWhere=$touchpointArchived?"t.deleted_at IS NOT NULL AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(t.data_json,'$._permanently_deleted')),'0') NOT IN ('1','true')":'t.deleted_at IS NULL AND (t.plan_id IS NULL OR p.deleted_at IS NULL)';
+    $touchpointStates=['active'=>'t.deleted_at IS NULL AND (t.plan_id IS NULL OR p.deleted_at IS NULL)',
+        'archived'=>"t.deleted_at IS NOT NULL AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(t.data_json,'$._permanently_deleted')),'0') NOT IN ('1','true')"];
+    $touchpointStateWhere=$touchpointStates[$touchpointArchived?'archived':'active'];
+    $touchpointStatusCounts=listStatusCounts($store->db,"FROM marketing_campaign_touchpoints t LEFT JOIN marketing_campaign_plans p ON p.id=t.plan_id AND p.audience_id=t.audience_id WHERE t.audience_id=? $planWhere AND t.start_at<? AND t.end_at>=?",[$audienceId,...$planParams,$plannerEnd->modify('+1 day')->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s'),$plannerStart->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s')],$touchpointStates);
     $touchpoints=$store->all("SELECT t.*,c.status email_status,c.deleted_at email_deleted FROM marketing_campaign_touchpoints t LEFT JOIN marketing_campaigns c ON c.id=t.campaign_id AND c.audience_id=t.audience_id LEFT JOIN marketing_campaign_plans p ON p.id=t.plan_id AND p.audience_id=t.audience_id WHERE t.audience_id=? AND $touchpointStateWhere $planWhere AND t.start_at<? AND t.end_at>=? ORDER BY t.start_at,t.id LIMIT 1001",[$audienceId,...$planParams,$plannerEnd->modify('+1 day')->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s'),$plannerStart->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s')]);
     $plannerEmails=$store->all("SELECT id,name FROM marketing_campaigns WHERE audience_id=? AND deleted_at IS NULL ORDER BY name,id",[$audienceId]);
 }

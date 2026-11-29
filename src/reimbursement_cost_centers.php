@@ -44,14 +44,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } catch (InvalidArgumentException $e) { $error = $e->getMessage(); }
     catch (mysqli_sql_exception $e) { $error = $e->getCode() === 1062 ? 'That COA number already exists.' : 'Unable to save the account.'; }
 }
-$where = 'c.is_archived = ?';
-$params = [(int) $showArchived];
-if ($view === 'used') $where .= ' AND EXISTS (SELECT 1 FROM reimbursement_expenses e WHERE e.cost_center_id = c.id)';
+$where = '1=1';
+$params = [];
 if ($search !== '') {
     $where .= " AND (c.coa_number LIKE ? ESCAPE '!' OR c.description LIKE ? ESCAPE '!')";
     $pattern = '%' . strtr($search, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
     array_push($params, $pattern, $pattern);
 }
+$listCounts = listStatusCounts($conn, 'FROM reimbursement_cost_centers c WHERE '.$where, $params, ['active'=>'c.is_archived=0','archived'=>'c.is_archived=1','used'=>'c.is_archived=0 AND EXISTS (SELECT 1 FROM reimbursement_expenses e WHERE e.cost_center_id=c.id)']);
+$where .= ' AND c.is_archived = ?';
+$params[] = (int)$showArchived;
+if ($view === 'used') $where .= ' AND EXISTS (SELECT 1 FROM reimbursement_expenses e WHERE e.cost_center_id = c.id)';
 $order = $sortColumns[$sortBy] . ' ' . strtoupper($sortDir) . ', c.coa_number ASC, c.description ASC, c.id ASC';
 $centers = $conn->execute_query('SELECT c.*, (SELECT COUNT(*) FROM reimbursement_expenses e WHERE e.cost_center_id = c.id) AS expense_count FROM reimbursement_cost_centers c WHERE ' . $where . ' ORDER BY ' . $order, $params)->fetch_all(MYSQLI_ASSOC);
 $editingCenter = $editId ? $conn->execute_query('SELECT * FROM reimbursement_cost_centers WHERE id = ?', [$editId])->fetch_assoc() : null;
@@ -86,7 +89,7 @@ function reimbursementCenterH(mixed $value): string { return htmlspecialchars((s
             'active' => ['Active', $listLink(['show' => null])],
             'used' => ['In Use', $listLink(['show' => 'used'])],
             'archived' => ['Archived', $listLink(['show' => 'archived'])],
-        ], $view, 'Account Status'); ?>
+        ], $view, 'Account Status', $listCounts); ?>
         <form method="get" action="reimbursement_cost_centers.php" class="list-search-form unified-list-filter" role="search">
             <input type="hidden" name="show" value="<?= reimbursementCenterH($view) ?>">
             <input type="hidden" name="sort_by" value="<?= reimbursementCenterH($sortBy) ?>">

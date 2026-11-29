@@ -144,12 +144,15 @@ function renderAudienceCollectionWorkspace(AudienceStore $store,array $audience,
     $creationKind=\Dnr\Http\RequestInput::enum($_GET,'kind',AUDIENCE_COLLECTION_KINDS,'hosted');
     $kinds=match($view){'surveys'=>['survey'],'landing-pages'=>['landing'],'preferences'=>['preferences'],'form-settings'=>['hosted','preferences'],default=>['hosted','embedded','popup','landing']};
     $resources=[];$blockedSignupIds=[];$collectionPerPage=audiencePageSize($_GET,'per_page',100);$collectionPage=1;$collectionPages=1;$collectionTotal=0;$collectionDirection=($_GET['direction']??'desc')==='asc'?'asc':'desc';
+    $collectionStatusCounts=['active'=>0,'archived'=>0];
     $listQuery=['view'=>$view,'q'=>$q,'type'=>$type,'trash'=>$trash?'1':'0','per_page'=>$collectionPerPage,'direction'=>$collectionDirection];
     if ($available) {
-        $sql='FROM marketing_collection_resources WHERE audience_id=? AND deleted_at IS '.($trash?'NOT NULL':'NULL').' AND kind IN ('.implode(',',array_fill(0,count($kinds),'?')).')'; $params=[$audienceId,...$kinds];
+        $sql='FROM marketing_collection_resources WHERE audience_id=? AND kind IN ('.implode(',',array_fill(0,count($kinds),'?')).')'; $params=[$audienceId,...$kinds];
         if ($q!=='') { $sql.=' AND LOCATE(?,name)>0'; $params[]=$q; }
         if (in_array($type,$kinds,true)) { $sql.=' AND kind=?'; $params[]=$type; }
-        $collectionTotal=(int)$store->one('SELECT COUNT(*) n '.$sql,$params)['n'];$collectionPages=max(1,(int)ceil($collectionTotal/$collectionPerPage));$collectionPage=max(1,min($collectionPages,(int)($_GET['page']??1)));
+        $collectionStatusCounts=listStatusCounts($store->db,$sql,$params,['active'=>'deleted_at IS NULL','archived'=>'deleted_at IS NOT NULL']);
+        $sql.=' AND deleted_at IS '.($trash?'NOT NULL':'NULL');
+        $collectionTotal=$collectionStatusCounts[$trash?'archived':'active'];$collectionPages=max(1,(int)ceil($collectionTotal/$collectionPerPage));$collectionPage=max(1,min($collectionPages,(int)($_GET['page']??1)));
         // The list needs metadata only. Keep embedded images and fonts out of MySQL's sort buffer.
         $resources=$store->all('SELECT id,kind,name,state,version,deleted_at,updated_at '.$sql.' ORDER BY updated_at '.$collectionDirection.',id '.$collectionDirection.' LIMIT ? OFFSET ?',[...$params,$collectionPerPage,($collectionPage-1)*$collectionPerPage]);
     }

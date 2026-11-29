@@ -182,11 +182,8 @@ $contact_from = "FROM contacts c
                  LEFT JOIN organizations o ON c.organization_id = o.id
                  WHERE c.is_deleted = {$archive_value}{$active_organization_filter}{$search_filter}";
 $search_values = $fulltext_query !== '' ? [$fulltext_query, $fulltext_query, $fulltext_query] : [];
-$count_stmt = $conn->prepare("SELECT COUNT(*) {$contact_from}");
-if ($search_values !== []) $count_stmt->bind_param('sss', ...$search_values);
-$count_stmt->execute();
-$total_contacts = (int) $count_stmt->get_result()->fetch_row()[0];
-$count_stmt->close();
+$listCounts = listStatusCounts($conn, "FROM contacts c LEFT JOIN organizations o ON c.organization_id=o.id WHERE 1=1{$active_organization_filter}{$search_filter}", $search_values, ['active'=>'c.is_deleted=0','archived'=>'c.is_deleted=1']);
+$total_contacts = $listCounts[$list_status];
 $total_pages = max(1, (int) ceil($total_contacts / $page_size));
 $requested_page = \Dnr\Http\RequestInput::positiveInt($_GET, 'page');
 
@@ -300,7 +297,7 @@ $list_current_url = contactsPageUrl($current_page, $page_size, $sort_column, $la
             <?php renderListContextTabs([
                 'active' => ['Active', contactsPageUrl(null, $page_size, $sort_column, $last_name_sort, $organization_sort, 'active', $search)],
                 'archived' => ['Archived', contactsPageUrl(null, $page_size, $sort_column, $last_name_sort, $organization_sort, 'archived', $search)],
-            ], $list_status, 'Contact Status'); ?>
+            ], $list_status, 'Contact Status', $listCounts); ?>
             <form method="get" action="contacts.php" class="list-search-form unified-list-filter" role="search">
                 <input type="hidden" name="status" value="<?php echo htmlspecialchars($list_status, ENT_QUOTES, 'UTF-8'); ?>">
                 <input type="hidden" name="per_page" value="<?php echo $page_size; ?>">

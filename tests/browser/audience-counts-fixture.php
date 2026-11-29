@@ -21,12 +21,15 @@ $filters=audienceListFilters($_GET);$query=$_GET;$page=1;$pageSize=audiencePageS
 $sortColumns=['email','first_name','last_name','email_status','source','created_at','updated_at'];
 ['sort'=>$sort,'direction'=>$direction]=audienceConnectionSortPreference($_GET,$sortColumns,11);
 $counts=['records'=>22,'total'=>19,'subscribed'=>16,'unsubscribed'=>1,'non_subscribed'=>2,'pending'=>2,'cleaned'=>1,'archived'=>2];
+$connectionStatusCounts=['active'=>0,'archived'=>0];
 $rows=[];
 foreach([...array_fill(0,16,'subscribed'),'unsubscribed','non-subscribed','non-subscribed','pending','pending','cleaned','archived','archived']as$i=>$status){
-    $archived=$status==='archived';if($archived!==($filters['archived']==='1'))continue;
+    $archived=$status==='archived';
     $status=$archived?'subscribed':$status;
     if($filters['status']&&!in_array($status,$filters['status'],true))continue;
     $email='person-'.($i+1).'@example.test';if($filters['q']!==''&&!str_contains($email,$filters['q']))continue;
+    ++$connectionStatusCounts[$archived?'archived':'active'];
+    if($archived!==($filters['archived']==='1'))continue;
     $rows[]=['id'=>$i+1,'email'=>$email,'first_name'=>'Example','last_name'=>(string)($i+1),'email_status'=>$status,'source'=>'Fixture','custom_json'=>'{}','created_at'=>'2026-10-26 12:00:00','updated_at'=>'2026-10-26 12:00:00'];
     $rowTags[$i+1]=$rowGroups[$i+1]=[];
 }

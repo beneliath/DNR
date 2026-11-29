@@ -44,4 +44,5 @@ if($view==='campaign-manager'){
     ]as$i=>[$type,$name,$state,$start,$end,$notes,$email,$emailStatus])$touchpoints[]=['id'=>21+$i,'version'=>2,'plan_id'=>null,'touchpoint_type'=>$type,'name'=>$name,'state'=>$state,'start_at'=>$start,'end_at'=>$end,'data_json'=>json_encode(['notes'=>$notes]),'campaign_id'=>$email?:null,'email_status'=>$emailStatus,'email_deleted'=>false];
     if(($argv[3]??'')==='empty')$touchpoints=$planRows=[];
 }
+$campaignStatusCounts=['active'=>3,'archived'=>2];$planStatusCounts=['active'=>3,'archived'=>1];$touchpointStatusCounts=['active'=>6,'archived'=>2];
 echo '<!doctype html><html>';renderPageHead('Campaign actions fixture',['styles'=>['assets/css/pages/audience.min.css','assets/css/pages/audience-campaign-list.min.css','assets/css/pages/audience-analytics.min.css'],'scripts'=>['assets/js/audience.min.js']]);require __DIR__.'/../../src/templates/audience/workspace.php';echo '</html>';

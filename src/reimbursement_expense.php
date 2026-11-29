@@ -43,8 +43,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $files = reimbursementUploadFiles($_FILES['receipts'] ?? []);
             if (isset($_POST['receipt_file_count']) && $_POST['receipt_file_count'] !== '' && (int)$_POST['receipt_file_count'] !== count($files)) throw new InvalidArgumentException('Some receipts did not arrive. Reselect up to 20 files and try again.');
             $savedId = saveReimbursementExpense($conn, $userId, array_replace($_POST, ['expense_type' => $expenseType]), $files, $id);
+            $_SESSION['reimbursement_expense_message'] = $isMileage ? 'Mileage saved.' : 'Expense saved.';
             if ($isMileage) $_SESSION['reimbursement_mileage_saved'] = $savedId;
-            header('Location: reimbursement_expense.php?id=' . $savedId . '&saved=1&return=' . rawurlencode($returnUrl)); exit();
+            $expenseListUrl = str_starts_with($returnUrl, 'reimbursements.php') ? $returnUrl : 'reimbursements.php';
+            header('Location: ' . $expenseListUrl); exit();
         }
         if (!$expense) throw new InvalidArgumentException('Expense not found.');
         if ($action === 'delete_expense' && $expense['request_id'] !== null) {
@@ -78,8 +80,6 @@ $receipts = $id ? $conn->execute_query('SELECT id, filename, content_type, scan_
 $locked = ($expense['request_status'] ?? null) === 'submitted' || !empty($expense['request_archived']) || !empty($expense['is_archived']);
 $expense = array_replace(['expense_date' => applicationBusinessDate(), 'merchant' => '', 'description' => '', 'amount_cents' => 0, 'cost_center_id' => '', 'origin_location' => '', 'destination_location' => '', 'odometer_start' => '', 'odometer_end' => ''], $expense ?? []);
 $mileageRate = $isMileage ? ($expense['mileage_rate'] ?? reimbursementSetup($conn)['mileage_rate']) : '';
-$showMileageReminder = $isMileage && $isOwner && $id && (int) ($_SESSION['reimbursement_mileage_saved'] ?? 0) === $id;
-if ($showMileageReminder) unset($_SESSION['reimbursement_mileage_saved']);
 $pageTitle = $isMileage ? ($id ? 'Mileage' : 'Add Mileage') : ($id ? 'Expense' : 'New Expense');
 $canEdit = !$isViewing && $canManage && $isOwner && !$locked;
 $expenseEvents=$id ? $conn->execute_query("SELECT a.action,a.detail,a.created_at,u.username FROM reimbursement_events a LEFT JOIN users u ON u.id=a.actor_id WHERE a.entity_type='expense' AND a.entity_id=? ORDER BY a.id DESC LIMIT 50",[$id])->fetch_all(MYSQLI_ASSOC) : [];
@@ -158,13 +158,4 @@ $amountValue = isset($expense['amount']) ? (string) $expense['amount'] : ($id ? 
 <?php if (!$isViewing && hasRole(['admin']) && empty($expense['request_id'])): ?><div class="reimbursement-actions"><form method="post" class="reimbursement-expense-delete" data-confirm="Delete this expense and its receipts?" data-confirm-title="Delete Expense?" data-confirm-label="Delete Expense" data-confirm-tone="danger" data-admin-unlock-required><?= csrfInput() ?><input type="hidden" name="action" value="delete_expense"><button class="delete-button" type="submit">Delete Expense</button></form></div><?php endif; ?>
 <?php endif; ?>
 <?php if ($expenseEvents): ?><section class="reimbursement-card"><details><summary>Expense History</summary><ul><?php foreach ($expenseEvents as $event): ?><li><?= reimbursementExpenseH(formatUserTimestamp($event['created_at'],'Y-m-d H:i:s').' · '.($event['username'] ?? 'System').' · '.\Dnr\Domain\ReferenceData::label(str_replace('_',' ',$event['action']))) ?><?php if ($event['detail'] !== ''): ?> · <small><?= reimbursementExpenseH($event['detail']) ?></small><?php endif; ?></li><?php endforeach; ?></ul></details></section><?php endif; ?>
-<?php if ($showMileageReminder): ?>
-<dialog class="confirmation-dialog" data-mileage-saved aria-labelledby="mileage-reminder-title" aria-describedby="mileage-reminder-text">
-<h2 id="mileage-reminder-title">Mileage Saved: Fuel Reimbursement Reminder</h2>
-<p id="mileage-reminder-text"><?= reimbursementExpenseH(reimbursementMileageReminder()) ?></p>
-<p><a href="https://www.irs.gov/publications/p463" target="_blank" rel="noopener">IRS Travel, Gift, and Car Expenses Guidance</a></p>
-<form method="dialog"><button type="submit" class="save-button" autofocus>Understood</button></form>
-</dialog>
-<noscript><p class="warning"><?= reimbursementExpenseH(reimbursementMileageReminder()) ?></p></noscript>
-<?php endif; ?>
 </main><?php include 'templates/footer.php'; renderScript('assets/js/reimbursement-receipt-preview.mjs', true, true); ?></body></html>

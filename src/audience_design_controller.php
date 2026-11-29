@@ -187,6 +187,7 @@ function renderAudienceDesignWorkspace(AudienceStore $store,array $audience,stri
     $tab=in_array($_GET['tab']??'', ['built-in','saved','recent','archived'],true)?$_GET['tab']:'saved';
     $templateFolderContext=['settings'=>$settings,'version'=>(int)$audience['version']];$templateFolders=$store->emailTemplateFolders($settings);
     $templateFolderFilter=$folderFilter==='unfiled'||in_array($folderFilter,$templateFolders,true)?$folderFilter:'';
+    $templateStatusCounts=listStatusCounts($store->db,'FROM marketing_email_templates WHERE audience_id=?',[$audienceId],['active'=>'deleted_at IS NULL','archived'=>'deleted_at IS NOT NULL']);
     $library=[];
     if($tab==='built-in'){
         foreach(audienceDesignStarters(includeBanners:false) as$key=>$starter){
