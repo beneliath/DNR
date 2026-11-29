@@ -7,6 +7,7 @@ $conn = applicationDatabaseConnection();
 require_once __DIR__ . '/inbound_email_helpers.php';
 require_once __DIR__ . '/chron_log_helpers.php';
 require_once __DIR__ . '/inbound_queue_helpers.php';
+require_once __DIR__ . '/bulk_delete_helpers.php';
 require_once __DIR__ . '/two_factor_helpers.php';
 startSecureSession();
 requireLogin();
@@ -107,9 +108,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     exit();
 }
 
-$messageNotice = (string) ($_SESSION['inbound_mail_message'] ?? '');
-$messageError = (string) ($_SESSION['inbound_mail_error'] ?? '');
-unset($_SESSION['inbound_mail_message'], $_SESSION['inbound_mail_error']);
+$messageNotice = (string) ($_SESSION['inbound_mail_message'] ?? $_SESSION['inbound_mail_action_message'] ?? '');
+$messageError = (string) ($_SESSION['inbound_mail_error'] ?? $_SESSION['inbound_mail_action_error'] ?? '');
+unset(
+    $_SESSION['inbound_mail_message'], $_SESSION['inbound_mail_error'],
+    $_SESSION['inbound_mail_action_message'], $_SESSION['inbound_mail_action_error']
+);
 
 $counts = [
     'review' => 0,
@@ -231,6 +235,8 @@ $statusLabels = [
         <a class="button-secondary" href="inbound_mail.php">Clear Filters</a>
     </form>
 
+    <?php renderBulkDeleteToolbar('inbound_mail', 'inbound_mail.php?' . http_build_query($queueContext) . '#inbound-queue-search'); ?>
+
     <div class="inbound-mail-layout<?php echo $requestedId ? ' inbound-message-open' : ''; ?>">
         <section class="inbound-queue" aria-label="Inbound Messages">
             <div class="inbound-queue-heading">
@@ -243,12 +249,19 @@ $statusLabels = [
                     $senderLabel = trim((string) ($message['sender_name'] ?? '')) ?: (string) $message['sender_address'];
                     $detailUrl = 'inbound_mail.php?' . http_build_query(array_merge($queueContext, ['id' => (int) $message['id']]));
                     ?>
-                    <a class="inbound-message-card<?php echo (int) $selectedId === (int) $message['id'] ? ' selected' : ''; ?>"<?php echo (int) $selectedId === (int) $message['id'] ? ' aria-current="true"' : ''; ?> href="<?php echo htmlspecialchars($detailUrl, ENT_QUOTES, 'UTF-8'); ?>#inbound-queue-search">
-                        <span class="inbound-message-card-heading"><span class="inbound-sender"><?php echo htmlspecialchars($senderLabel, ENT_QUOTES, 'UTF-8'); ?></span><span class="inbound-status inbound-status-<?php echo htmlspecialchars((string) $message['status'], ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($statusLabels[(string) $message['status']] ?? \Dnr\Domain\ReferenceData::label((string) $message['status']), ENT_QUOTES, 'UTF-8'); ?></span></span>
-                        <strong class="inbound-subject"><?php echo htmlspecialchars((string) ($message['subject'] ?: '(no subject)'), ENT_QUOTES, 'UTF-8'); ?></strong>
-                        <?php if (!empty($message['review_reason'])): ?><span class="inbound-message-excerpt"><?php echo htmlspecialchars((string) $message['review_reason'], ENT_QUOTES, 'UTF-8'); ?></span><?php endif; ?>
-                        <time datetime="<?php echo htmlspecialchars(formatUserTimestamp($message['received_at'],'Y-m-d H:i:s'), ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars(chronLogTimestampDetails($message['received_at'])['display'], ENT_QUOTES, 'UTF-8'); ?></time>
-                    </a>
+                    <div class="inbound-message-row<?php echo (int) $selectedId === (int) $message['id'] ? ' selected' : ''; ?>">
+                        <?php if (canDeleteEntries($userRole)): ?>
+                            <label class="inbound-message-selection">
+                                <?php renderBulkDeleteCheckbox((int) $message['id'], ($message['subject'] ?: '(no subject)') . ' — ' . $senderLabel); ?>
+                            </label>
+                        <?php endif; ?>
+                        <a class="inbound-message-card"<?php echo (int) $selectedId === (int) $message['id'] ? ' aria-current="true"' : ''; ?> href="<?php echo htmlspecialchars($detailUrl, ENT_QUOTES, 'UTF-8'); ?>#inbound-queue-search">
+                            <span class="inbound-message-card-heading"><span class="inbound-sender"><?php echo htmlspecialchars($senderLabel, ENT_QUOTES, 'UTF-8'); ?></span><span class="inbound-status inbound-status-<?php echo htmlspecialchars((string) $message['status'], ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($statusLabels[(string) $message['status']] ?? \Dnr\Domain\ReferenceData::label((string) $message['status']), ENT_QUOTES, 'UTF-8'); ?></span></span>
+                            <strong class="inbound-subject"><?php echo htmlspecialchars((string) ($message['subject'] ?: '(no subject)'), ENT_QUOTES, 'UTF-8'); ?></strong>
+                            <?php if (!empty($message['review_reason'])): ?><span class="inbound-message-excerpt"><?php echo htmlspecialchars((string) $message['review_reason'], ENT_QUOTES, 'UTF-8'); ?></span><?php endif; ?>
+                            <time datetime="<?php echo htmlspecialchars(formatUserTimestamp($message['received_at'],'Y-m-d H:i:s'), ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars(chronLogTimestampDetails($message['received_at'])['display'], ENT_QUOTES, 'UTF-8'); ?></time>
+                        </a>
+                    </div>
                 <?php endforeach; ?>
                 <?php if (!$messages): ?>
                     <div class="inbound-empty-state"><span class="inbound-empty-icon" aria-hidden="true">&#9993;</span><h3><?php echo $queueSearch !== '' ? 'No Matches Found' : ($statusFilter === 'review' ? 'You’re All Caught Up' : 'No Messages Here'); ?></h3><p><?php echo $queueSearch !== '' ? 'Try another search or clear it to see this inbox.' : 'Choose another status to browse your mail.'; ?></p><a href="<?php echo htmlspecialchars('inbound_mail.php?' . http_build_query(array_merge($queueContext, ['q' => '', 'status' => $queueSearch !== '' ? $statusFilter : 'all', 'page' => 1])), ENT_QUOTES, 'UTF-8'); ?>"><?php echo $queueSearch !== '' ? 'Clear Search' : 'View all mail'; ?></a></div>

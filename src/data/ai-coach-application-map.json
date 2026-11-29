@@ -787,7 +787,7 @@
       ]
     },
     "bulk_delete.php": {
-      "sha256": "5ec5b64938589ea82f737d7cd3886967337d62092db81ae1279b9908d87fddce",
+      "sha256": "b27f9c5de3ca8c5a58ad149316a3228bb6a48c90073ca81c33ffe20fddde7f55",
       "controls": [
         {
           "kind": "h1",
@@ -2055,7 +2055,7 @@
       ]
     },
     "inbound_mail.php": {
-      "sha256": "2e12c45a6ef91d6e0d705b4e3eda4eeeac9f422675fb0bbab05958ceed6907c0",
+      "sha256": "10a73c4b10532b1b7a74807ab9b4d49ef71f0ccd7d3b8e0517a0f5135e33383f",
       "controls": [
         {
           "kind": "h1",
