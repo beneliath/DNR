@@ -4,6 +4,17 @@
     const jobs = new Map();
     let indicator;
     let finishNavigation;
+    let mousePosition;
+
+    const rememberPointer = event => {
+        mousePosition = event.pointerType === 'mouse' ? {x: event.clientX, y: event.clientY} : null;
+    };
+    const forgetPointer = () => { mousePosition = null; };
+    window.addEventListener('pointermove', rememberPointer, {capture: true, passive: true});
+    window.addEventListener('pointerdown', rememberPointer, {capture: true, passive: true});
+    window.addEventListener('keydown', forgetPointer, {capture: true});
+    document.documentElement.addEventListener('pointerleave', forgetPointer);
+    window.addEventListener('blur', forgetPointer);
 
     function show() {
         if (indicator) return;
@@ -14,6 +25,18 @@
         (document.body || document.documentElement).append(indicator);
         indicator.showPopover?.();
         indicator.textContent = 'Loading';
+        if (mousePosition) {
+            const gap = 16;
+            const margin = 12;
+            const {width, height} = indicator.getBoundingClientRect();
+            const left = mousePosition.x + gap + width <= innerWidth - margin
+                ? mousePosition.x + gap : mousePosition.x - gap - width;
+            const top = mousePosition.y + gap + height <= innerHeight - margin
+                ? mousePosition.y + gap : mousePosition.y - gap - height;
+            indicator.style.left = `${Math.max(margin, Math.min(left, innerWidth - width - margin))}px`;
+            indicator.style.top = `${Math.max(margin, Math.min(top, innerHeight - height - margin))}px`;
+            indicator.style.transform = 'none';
+        }
     }
 
     function begin(elapsed = 0) {
@@ -55,6 +78,7 @@
     const reset = () => {
         for (const finish of jobs.keys()) finish();
         finishNavigation = null;
+        forgetPointer();
     };
     window.addEventListener('pagehide', reset);
     window.addEventListener('pageshow', event => { if (event.persisted) reset(); });
