@@ -51,8 +51,8 @@
             <?php if($list['status']==='review'): ?><input type="hidden" name="per_page" value="<?= (int)$list['per_page'] ?>"><?php endif; ?>
             <label class="sr-only" for="inbox-sort">Sort Conversations</label>
             <select id="inbox-sort" name="sort" data-auto-submit>
-                <option value="newest"<?= $sort==='newest'?' selected':'' ?>>Newest first</option>
-                <option value="oldest"<?= $sort==='oldest'?' selected':'' ?>>Oldest first</option>
+                <option value="newest"<?= $sort==='newest'?' selected':'' ?>>Newest First</option>
+                <option value="oldest"<?= $sort==='oldest'?' selected':'' ?>>Oldest First</option>
             </select>
             <noscript><button type="submit">Sort</button></noscript>
         </form>
