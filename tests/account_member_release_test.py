@@ -21,9 +21,14 @@ class MemberReleaseTest(unittest.TestCase):
         # contract test exercises the canonical service definition separately.
         template = {'image': 'canonical-app', 'entrypoint': ['php', '/opt/dnr/bin/process_audience_jobs.php', '--loop'],
                     'environment': {'DNR_ACCOUNT_KEY': 'primary', 'DNR_PUBLIC_BASE_URL': '', 'MYSQL_USER': 'dnruser',
-                                    'MYSQL_PASSWORD_FILE': '/run/secrets/primary_password'},
+                                    'MYSQL_PASSWORD_FILE': '/run/secrets/primary_password',
+                                    'DNR_AUDIENCE_EXPORT_MIN_FREE_BYTES': '1073741824'},
+                    'volumes': [{'type': 'volume', 'source': 'audience_exports', 'target': '/var/lib/dnr/audience-exports'}],
                     'networks': {'backend': {}}, 'read_only': True}
-        loader = patch.object(release, 'audience_worker_template', return_value=template)
+        self.canonical = {'services': {'audience-jobs': template, 'web': {
+            'volumes': [{**template['volumes'][0], 'read_only': True}]}},
+            'volumes': {'audience_exports': {'name': 'primary_audience_exports'}}}
+        loader = patch.object(release, 'shared_runtime_template', return_value=self.canonical)
         loader.start()
         self.addCleanup(loader.stop)
 
@@ -79,7 +84,7 @@ class MemberReleaseTest(unittest.TestCase):
         (frozen / 'ingress-security.conf').chmod(0o444)
         (frozen / 'application.yaml').write_text('brand:\n  display_name: Member Account\n')
         (frozen / 'application.yaml').chmod(0o444)
-        document = {'services': {'web': {'image': 'old-app', 'environment': {'DNR_ACCOUNT_KEY': 'member-account',
+        document = {'name': 'member-project', 'services': {'web': {'image': 'old-app', 'environment': {'DNR_ACCOUNT_KEY': 'member-account',
             'DNR_PUBLIC_BASE_URL': 'https://example.test/a/member-account', 'SETTING': 'private value',
             'MYSQL_PASSWORD_FILE': '/run/secrets/member_password', 'DNR_PLATFORM_API_KEY_FILE': '/run/secrets/member_api'},
             'volumes': [{'type': 'bind', 'source': str(frozen / 'application.yaml'),
@@ -120,8 +125,12 @@ class MemberReleaseTest(unittest.TestCase):
             self.assertTrue(worker['read_only'])
             self.assertEqual(worker['environment']['MYSQL_PASSWORD_FILE'], '/run/secrets/member_password')
             self.assertEqual(worker['environment']['DNR_PLATFORM_API_KEY_FILE'], '/run/secrets/member_api')
-            self.assertEqual(worker['volumes'], staged['services']['web']['volumes'])
-            self.assertIn('Member Account', Path(worker['volumes'][0]['source']).read_text())
+            configuration = next(v for v in worker['volumes'] if v['target'] == '/run/dnr/config/application.yaml')
+            self.assertIn(configuration, staged['services']['web']['volumes'])
+            self.assertIn('Member Account', Path(configuration['source']).read_text())
+            self.assertEqual(staged['volumes']['audience_exports']['name'], 'member-project_audience_exports')
+            self.assertFalse(next(v for v in worker['volumes'] if v['type'] == 'volume').get('read_only', False))
+            self.assertTrue(next(v for v in staged['services']['web']['volumes'] if v['type'] == 'volume')['read_only'])
             self.assertEqual(staged['services']['web']['environment']['SETTING'], 'private value')
             self.assertEqual(staged['services']['web']['image'], 'qualified-app')
             self.assertEqual(staged['services']['db']['image'], 'qualified-db')
@@ -149,6 +158,70 @@ class MemberReleaseTest(unittest.TestCase):
             policy = Path(staged['services']['ingress']['volumes'][0]['source'])
             policy.chmod(0o644); policy.write_text('unreviewed gateway policy')
             with self.assertRaisesRegex(ValueError, 'differs from the qualified'):
+                release.stage_runtime(root, member['directory'], member['document'], qualified, 'release-time')
+
+    def test_existing_workers_upgrade_disk_storage_startup_and_frozen_policies(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder); member, qualified = self.fixture(root)
+            document = member['document']; frozen = member['directory'] / 'runtime-config'
+            document['services']['audience-jobs'] = copy.deepcopy(self.canonical['services']['audience-jobs'])
+            document['services']['audience-jobs'].update(image='old-app', volumes=[])
+            document['x-moed-active-services'].append('audience-jobs')
+            document['services']['audience-jobs']['environment']['DNR_AUDIENCE_EXPORT_MIN_FREE_BYTES'] = '5368709120'
+            for name, volume, target in [('backup', 'backup_jobs', '/var/lib/dnr/backups'),
+                                         ('maintenance', 'backup_restore_work', '/var/lib/dnr/backup-work'),
+                                         ('downloads', 'audience_exports', '/var/lib/dnr/audience-exports')]:
+                service = {'image': 'old-app', 'environment': {'DNR_DATABASE_BACKUP_MAX_BYTES': '2147483648'},
+                           'tmpfs': ['/tmp:rw,size=4608m', '/run:rw,size=1m'], 'volumes': []}
+                template = {'environment': {'DNR_DATABASE_BACKUP_MAX_BYTES': '0',
+                             'DNR_DATABASE_BACKUP_FREE_RESERVE_BYTES': '1073741824'},
+                            'tmpfs': ['/tmp:rw,noexec,nosuid,size=64m'], 'volumes': [
+                                {'type': 'volume', 'source': volume, 'target': target, 'read_only': name == 'downloads'}]}
+                if name == 'backup':
+                    template.update(entrypoint=['/usr/local/bin/dnr-backup-entrypoint'],
+                                    healthcheck={'test': ['CMD', 'php', '/opt/dnr/bin/check_database_backup_health.php']})
+                    service['healthcheck'] = {'test': ['CMD', 'old-api-only-check']}
+                if name == 'maintenance':
+                    template['environment']['DNR_DATABASE_BACKUP_TEMP_PATH'] = '/var/lib/dnr/backup-work'
+                    service['environment']['DNR_DATABASE_BACKUP_MAX_BYTES'] = '9876543210'
+                else:
+                    old = frozen / (name + '.conf'); old.write_text('old endpoint policy'); old.chmod(0o444)
+                    current = root / (name + '.conf'); current.write_text('qualified background endpoint policy')
+                    bind = {'type': 'bind', 'source': str(old), 'target': '/etc/apache2/sites-enabled/000-default.conf', 'read_only': True}
+                    service['volumes'].append(bind)
+                    template['volumes'].append({**bind, 'source': str(current)})
+                    document['x-moed-frozen-configuration'][str(old.relative_to(member['directory']))] = production.configuration_digest(old)
+                document['services'][name] = service
+                self.canonical['services'][name] = template
+            original = copy.deepcopy(document)
+            staged = release.stage_runtime(root, member['directory'], document, qualified, 'release-time')
+            self.assertEqual(document, original)
+            production.verify_frozen_configuration(member['directory'], staged)
+            backup = staged['services']['backup']
+            self.assertEqual(backup['entrypoint'], self.canonical['services']['backup']['entrypoint'])
+            self.assertEqual(backup['healthcheck'], self.canonical['services']['backup']['healthcheck'])
+            self.assertIn('/run:rw,size=1m', backup['tmpfs'])
+            self.assertIn('/tmp:rw,noexec,nosuid,size=64m', backup['tmpfs'])
+            self.assertEqual(backup['environment']['DNR_DATABASE_BACKUP_MAX_BYTES'], '0')
+            self.assertEqual(staged['services']['maintenance']['environment']['DNR_DATABASE_BACKUP_MAX_BYTES'], '9876543210')
+            self.assertEqual(staged['services']['maintenance']['environment']['DNR_DATABASE_BACKUP_TEMP_PATH'], '/var/lib/dnr/backup-work')
+            self.assertEqual(staged['services']['audience-jobs']['environment']['DNR_AUDIENCE_EXPORT_MIN_FREE_BYTES'], '5368709120')
+            for name in ('audience_exports', 'backup_jobs', 'backup_restore_work'):
+                self.assertEqual(staged['volumes'][name]['name'], 'member-project_' + name)
+            for name in ('backup', 'downloads'):
+                policy = next(v for v in staged['services'][name]['volumes'] if v['type'] == 'bind')
+                self.assertEqual(Path(policy['source']).read_text(), 'qualified background endpoint policy')
+                self.assertEqual((frozen / (name + '.conf')).read_text(), 'old endpoint policy')
+            self.assertEqual(staged['networks'], original['networks'])
+            self.assertEqual(staged['secrets'], original['secrets'])
+            self.assertEqual(release.stage_runtime(root, member['directory'], staged, qualified, 'release-time'), staged)
+
+    def test_worker_storage_refuses_unexpected_bind_instead_of_exposing_exports(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder); member, qualified = self.fixture(root)
+            member['document']['services']['web']['volumes'].append({
+                'type': 'bind', 'source': '/public', 'target': '/var/lib/dnr/audience-exports'})
+            with self.assertRaisesRegex(ValueError, 'Unexpected Account worker storage'):
                 release.stage_runtime(root, member['directory'], member['document'], qualified, 'release-time')
 
     def test_upgrade_requires_verified_backup_before_any_changes(self):
