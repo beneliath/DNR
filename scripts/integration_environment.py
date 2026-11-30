@@ -455,11 +455,11 @@ def main():
             subprocess.run([sys.executable, 'tests/download_pool_capacity_test.py', 'http://' + address, fixture['path']], cwd=ROOT, env=env, check=True)
         except subprocess.CalledProcessError:
             # Preserve startup/test diagnostics before removing the disposable project.
-            subprocess.run(compose + ['logs', '--no-color', '--tail', '60', 'db', 'migrator', 'file-migrator', 'file-monitor', 'web', 'ai-coach-worker', 'document-scanner'], cwd=ROOT, env=env, check=False)
-            web_ids = subprocess.check_output(compose + ['ps', '-aq', 'web'], cwd=ROOT, env=env, text=True).split()
-            for identifier in web_ids:
+            subprocess.run(compose + ['logs', '--no-color', '--tail', '60', 'db', 'migrator', 'file-migrator', 'file-monitor', 'web', 'backup', 'audience-jobs', 'ai-coach-worker', 'document-scanner'], cwd=ROOT, env=env, check=False)
+            service_ids = subprocess.check_output(compose + ['ps', '-aq', 'web', 'backup', 'audience-jobs'], cwd=ROOT, env=env, text=True).split()
+            for identifier in service_ids:
                 info = json.loads(subprocess.check_output(['docker', 'inspect', identifier]))[0]
-                print('Web health diagnostics:', json.dumps(info['State'].get('Health', {})), flush=True)
+                print(info['Name'] + ' health diagnostics:', json.dumps(info['State'].get('Health', {})), flush=True)
             raise
         finally:
             # Project name is generated here, never supplied by a caller.
