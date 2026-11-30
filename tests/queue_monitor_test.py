@@ -12,13 +12,29 @@ import queue_monitor as monitor
 
 
 def report(*issues):
-    queues = [dict(key='q' + str(i), label='Queue ' + str(i), issues=list(issues) if i == 0 else [],
+    keys = ['account_mail', 'task_mail', 'correspondence', 'reimbursements', 'audience_mail',
+            'campaigns', 'audience_jobs', 'audience_exports', 'flows']
+    queues = [dict(key=key, label='Queue ' + str(i), issues=list(issues) if i == 0 else [],
                    queued=1, retry=0, processing=0, failed=0, partial=0, uncertain=1 if issues else 0,
-                   stalled=0, oldest_due_seconds=0, action='Check provider receipts before resending.') for i in range(8)]
+                   stalled=0, oldest_due_seconds=0, action='Check provider receipts before resending.') for i,key in enumerate(keys)]
     return dict(account_key='primary', healthy=not issues, checked_at=datetime.datetime.now(datetime.timezone.utc).isoformat(), queues=queues)
 
 
 class QueueMonitorTests(unittest.TestCase):
+    def test_export_queue_coverage_is_required_and_new_reported_queues_are_supported(self):
+        complete = report()
+        extended = report(); extended['queues'].append({**extended['queues'][0], 'key': 'future_queue'})
+        missing = report(); missing['queues'] = [q for q in missing['queues'] if q['key'] != 'audience_exports']
+        substituted = report(); substituted['queues'][7]['key'] = 'unknown_queue'
+        duplicate = report(); duplicate['queues'].append(duplicate['queues'][0])
+        for health, accepted in [(complete, True), (extended, True), (missing, False), (substituted, False), (duplicate, False)]:
+            result = subprocess.CompletedProcess([], 0, json.dumps(health), '')
+            with self.subTest(keys=[q['key'] for q in health['queues']]), \
+                 patch.object(monitor, 'account_directory', return_value=[dict(key='primary', project='moed')]), \
+                 patch.object(monitor, 'resolve_service', return_value='web'), \
+                 patch.object(monitor.subprocess, 'run', return_value=result):
+                self.assertEqual(monitor.collect_health(Path('/project'), 'moed')['primary']['healthy'], accepted)
+
     def test_expected_maintenance_has_no_failure_or_recovery_email_but_records_real_state(self):
         with tempfile.TemporaryDirectory() as directory:
             state = Path(directory)

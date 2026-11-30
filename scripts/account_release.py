@@ -77,22 +77,56 @@ def backup_members(members, app_image, password_file, records, *, verify_migrati
     return receipts
 
 
-def audience_worker_template(root):
-    """Read the shared service definition without starting or inspecting containers."""
+def shared_runtime_template(root):
+    """Read release-owned contracts without host overrides or container changes."""
     from provision_local_account import clean_environment
-    command = ['docker', 'compose', '--project-directory', str(root),
-               '-f', str(root / 'docker-compose.yaml'), 'config', '--format', 'json']
-    return json.loads(subprocess.check_output(command, env=clean_environment(), text=True, timeout=45))['services']['audience-jobs']
+    command = ['docker', 'compose', '--env-file', '/dev/null', '--project-directory', str(root),
+               '-f', str(root / 'docker-compose.yaml'), '--profile', 'maintenance', 'config', '--format', 'json']
+    return json.loads(subprocess.check_output(command, env=clean_environment(), text=True, timeout=45))
+
+
+def refresh_worker_contracts(document, canonical):
+    """Upgrade storage/startup contracts while retaining Account settings and topology."""
+    private_volumes = {'audience_exports', 'backup_jobs', 'backup_restore_work'}
+    for name, service in document['services'].items():
+        template = canonical['services'].get(name, {})
+        environment = service.setdefault('environment', {})
+        for key, value in template.get('environment', {}).items():
+            if not key.startswith(('DNR_DATABASE_BACKUP_', 'DNR_AUDIENCE_EXPORT_')):
+                continue
+            if key not in environment or key == 'DNR_DATABASE_BACKUP_TEMP_PATH' or (
+                    key == 'DNR_DATABASE_BACKUP_MAX_BYTES' and str(environment[key]) == '2147483648'):
+                environment[key] = value
+        if name in ('backup', 'maintenance'):
+            # Archive workspace is now on private disk; retain other tmpfs settings.
+            temporary = next(item for item in template['tmpfs'] if item.split(':', 1)[0] == '/tmp')
+            service['tmpfs'] = [item for item in service.get('tmpfs', []) if item.split(':', 1)[0] != '/tmp'] + [temporary]
+        if name == 'backup':
+            for key in ('entrypoint', 'healthcheck'):
+                service[key] = copy.deepcopy(template[key])
+        for volume in template.get('volumes', []):
+            if volume['type'] != 'volume' or volume['source'] not in private_volumes:
+                continue
+            mounts = service.setdefault('volumes', [])
+            existing = [item for item in mounts if item['target'] == volume['target']]
+            if len(existing) > 1 or any(item['type'] != 'volume' or item['source'] != volume['source'] for item in existing):
+                raise ValueError('Unexpected Account worker storage mount: ' + name)
+            mounts[:] = [item for item in mounts if item['target'] != volume['target']]
+            mounts.append(copy.deepcopy(volume))
+            # Never copy a resolved primary volume name from the canonical render.
+            document.setdefault('volumes', {}).setdefault(volume['source'],
+                {'name': document['name'] + '_' + volume['source']})
 
 
 def stage_runtime(root, directory, document, release, timestamp):
     """Preserve topology/settings; refresh qualified code binds into a new frozen tree."""
     from account_production import configuration_digest, ingress_security_configuration
     updated = copy.deepcopy(document)
+    canonical = shared_runtime_template(root)
     if 'audience-jobs' not in updated['services']:
         # Image replacement cannot add a service to an Account's frozen Compose
         # document. Use the canonical definition and the Account's own config.
-        worker = copy.deepcopy(audience_worker_template(root))
+        worker = copy.deepcopy(canonical['services']['audience-jobs'])
         web = updated['services']['web']
         worker['image'] = web['image']
         allowed_environment = set(worker.get('environment', {})) | {'DNR_PLATFORM_API_KEY_FILE'}
@@ -106,6 +140,7 @@ def stage_runtime(root, directory, document, release, timestamp):
         updated['services']['audience-jobs'] = worker
     if 'audience-jobs' not in updated['x-moed-active-services']:
         updated['x-moed-active-services'].append('audience-jobs')
+    refresh_worker_contracts(updated, canonical)
     original_images = {kind:document['services'][service]['image'] for kind, service in
         [('app', 'web'), ('database', 'db'), ('ingress', 'ingress')]}
     replacements = {value:release['images'][kind] for kind, value in original_images.items()}
@@ -117,6 +152,20 @@ def stage_runtime(root, directory, document, release, timestamp):
     qualified_sources = {volume['source']: code_binds[volume['target']]
         for service in document['services'].values() for volume in service.get('volumes', [])
         if volume['type'] == 'bind' and volume['target'] in code_binds}
+    # These HTTP/PHP policies are release code too. Keeping old frozen copies
+    # can silently omit backup-job/download routes despite a new application image.
+    for name in ('backup', 'downloads'):
+        if name not in document['services']:
+            continue
+        for template in canonical['services'][name].get('volumes', []):
+            if template['type'] != 'bind' or template['target'] not in (
+                    '/etc/apache2/sites-enabled/000-default.conf', '/usr/local/etc/php/conf.d/zzz-dnr-downloads.ini'):
+                continue
+            matches = [volume for volume in document['services'][name].get('volumes', [])
+                       if volume['target'] == template['target']]
+            if len(matches) != 1 or matches[0]['type'] != 'bind' or not matches[0].get('read_only'):
+                raise ValueError('Account release requires a frozen service policy bind: ' + name)
+            qualified_sources[matches[0]['source']] = Path(template['source'])
     # The gateway policy is release code, not an account setting. Regenerate it
     # while retaining the old frozen copy for the verified recovery snapshot.
     policy_binds = [volume for volume in document['services']['ingress'].get('volumes', [])
