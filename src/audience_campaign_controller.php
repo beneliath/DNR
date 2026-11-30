@@ -133,7 +133,11 @@ if($isPost){
                     $matching=array_map('intval',array_column($store->all("SELECT c.id FROM marketing_campaigns c WHERE $selectionWhere",$selectionParams),'id'));
                     if(array_diff($selected,$matching))throw new InvalidArgumentException('The selected results changed. Reload before continuing.');
                 }
-                $new=$store->campaignOperation($operation,$selected,$versions,$_POST);$message=match($operation){'rename'=>'Campaign renamed.','move'=>'Campaigns moved.','archive'=>'Campaigns archived.','restore'=>'Campaigns restored. Restoring does not resume delivery.','delete'=>'Campaigns permanently deleted.',default=>'Draft replicated.'};if($new)$redirect=$url(['view'=>'campaign','id'=>$new]);break;
+                $new=$store->campaignOperation($operation,$selected,$versions,$_POST);
+                $message=match($operation){'rename'=>'Campaign renamed.','move'=>'Campaigns moved.','archive'=>'Campaigns archived.','restore'=>'Campaigns restored. Restoring does not resume delivery.','delete'=>'Campaigns permanently deleted.',default=>'Draft replicated.'};
+                if($new)$redirect=$url(['view'=>'campaign','id'=>$new]);
+                elseif($operation==='rename'&&$view==='campaign'&&$selected===[$id])$redirect=$url(['view'=>'campaign','id'=>$id]);
+                break;
             default:throw new InvalidArgumentException('Unknown campaign action.');
         }
         $_SESSION['audience_message']=$message;header('Location: '.$redirect);exit;

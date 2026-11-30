@@ -104,9 +104,14 @@ if(in_array($view,['home','analytics'],true)){
 </aside>
 <main id="audience-content" class="audience-content">
     <div class="audience-page-heading<?= $view==='home'?' analytics-home-heading':($view==='campaigns'?' campaign-list-heading':($view==='campaign'?' campaign-editor-heading':'')) ?>">
-        <?php if($view==='flow-templates'&&!empty($flowPreview)): ?><div class="flow-preview-heading"><a href="<?= $h($url(['view'=>'flow-templates'])) ?>" data-flow-catalog-back aria-label="Back to Flow Templates">←</a><div><nav class="flow-preview-breadcrumbs" aria-label="Breadcrumbs"><a href="<?= $h($url(['view'=>'automations'])) ?>">Automation Flows</a><span>/</span><a data-flow-catalog-back href="<?= $h($url(['view'=>'flow-templates'])) ?>">Flow Templates</a></nav><h1><?= $h($pageTitle) ?></h1></div></div><?php else: ?><div<?= $view==='form'?' class="collection-editor-heading"':'' ?>>
+        <?php if($view==='flow-templates'&&!empty($flowPreview)): ?><div class="flow-preview-heading"><a href="<?= $h($url(['view'=>'flow-templates'])) ?>" data-flow-catalog-back aria-label="Back to Flow Templates">←</a><div><nav class="flow-preview-breadcrumbs" aria-label="Breadcrumbs"><a href="<?= $h($url(['view'=>'automations'])) ?>">Automation Flows</a><span>/</span><a data-flow-catalog-back href="<?= $h($url(['view'=>'flow-templates'])) ?>">Flow Templates</a></nav><h1><?= $h($pageTitle) ?></h1></div></div><?php else: ?><div<?= $view==='form'?' class="collection-editor-heading"':($view==='campaign'?' class="campaign-editor-title"':'') ?>>
             <?php if($view==='form'): ?><a class="collection-editor-back" href="<?= $h($url(['view'=>'forms'])) ?>" aria-label="Back to Forms" title="Back to Forms">←</a><a class="audience-logo-wrap collection-editor-logo" href="<?= $h($url(['view'=>'home'])) ?>" data-audience-logo data-dashboard-url="dashboard.php" aria-label="MessageMonkey Home" title="MessageMonkey Home (Ctrl-Click for MOED Dashboard)"><?php readfile(__DIR__.'/../../assets/audience-logo-transparent.svg'); ?></a><?php endif; ?>
             <h1><?= $h($pageTitle) ?><?php if($isAiAnalytics): ?><span class="analytics-ai-beta">Beta</span><?php endif; ?></h1>
+            <?php if($view==='campaign'&&$canManage&&$campaign['status']==='draft'&&audienceCampaignCanRename($campaign)): ?>
+                <button type="button" data-campaign-op="rename"
+                    data-campaign-row="<?= $campaignJson(array_intersect_key($campaign,array_flip(['id','name','version']))) ?>"
+                    aria-label="Rename <?= $h($campaign['name']) ?>">Rename</button>
+            <?php endif; ?>
         </div><?php endif; ?>
         <?php if($view==='home'): ?><div class="analytics-home-date-tools"><?php include __DIR__.'/analytics-filters.php'; ?></div><?php include __DIR__.'/analytics-range-summary.php'; ?><?php endif; ?>
         <div class="audience-actions">

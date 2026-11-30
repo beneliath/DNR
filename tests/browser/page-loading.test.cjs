@@ -19,6 +19,7 @@ function documentFor(url, workspace) {
         <script defer src="/assets/js/button-feedback.min.js"></script><script defer src="/assets/js/audience-analytics.min.js"></script>
         </head><body>
         <a href="/slow">Next page</a><a href="#details">Details</a><a href="/export?download=csv" download>Export</a>
+        <a href="/a/demo/database_backup_download.php?job=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa">Download Backup</a>
         <nav>${pageDestinations.map(destination => `<a href="${destination}">${destination}</a>`).join('')}</nav>
         <div id="details"></div><form method="post" action="/slow"><button>Save form</button></form>
         <button id="analytics-message-trigger">All messages</button>
@@ -63,6 +64,10 @@ async function exercise(browser, fallback, workspace) {
     await page.route(origin+'/**', async route => {
         const url = new URL(route.request().url());
         if (url.pathname.startsWith('/assets/')) return route.fulfill({path:path.join(assets, url.pathname.slice(8))});
+        if (url.pathname.endsWith('/database_backup_download.php')) {
+            await new Promise(resolve => setTimeout(resolve, 800));
+            return route.fulfill({headers:{'Content-Disposition':'attachment; filename=backup.dnrbackup'}, body:'backup fixture'});
+        }
         if (url.pathname === '/slow-image') {
             await hold();
             return route.fulfill({contentType:'image/svg+xml', body:'<svg xmlns="http://www.w3.org/2000/svg"/>'});
@@ -137,6 +142,15 @@ async function exercise(browser, fallback, workspace) {
         await Promise.all([page.waitForEvent('download'), page.getByText('Export', {exact:true}).click()]);
         await page.waitForTimeout(1100);
         assert.deepEqual(await page.evaluate(() => window.spinnerTimes), []);
+
+        const backupLink = page.getByText('Download Backup', {exact:true});
+        const previousUrl = page.url();
+        const [backupDownload] = await Promise.all([page.waitForEvent('download'), backupLink.click()]);
+        assert.equal(backupDownload.suggestedFilename(), 'backup.dnrbackup');
+        assert.equal(page.url(), previousUrl);
+        assert.equal(await backupLink.textContent(), 'Download Backup');
+        assert.equal(await backupLink.getAttribute('aria-busy'), null);
+        assert.deepEqual(await page.evaluate(() => window.spinnerTimes), [], 'Backup downloads must not show a loading spinner while waiting for headers.');
 
         for (const fail of [false,true]) {
             failReport = fail;
