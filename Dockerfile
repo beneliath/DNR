@@ -22,7 +22,7 @@ RUN edition=dbip-city-lite-2026-11.mmdb.gz \
     && echo 'b69c625515f636ac92112b71df26bb92a5748f648c79bad124ecd9ba1c97bf4a  /tmp/city.mmdb.gz' | sha256sum -c - \
     && gzip -dc /tmp/city.mmdb.gz > /tmp/dbip-city-lite.mmdb
 
-FROM php:8.6.0-apache@sha256:0b06b358a7d59cca80e0528aad0e49b43208c3a74754ffcd8a12d7727058511e
+FROM php:8.6.0-apache@sha256:17e914da4f48db2a395f3a9e69206cd311b2d8dfdebc802477a31a69a246ecff
 
 # PHP 8.5 includes OPcache in the binary; do not build it as a shared extension.
 # Install the extensions used by the database and PDF export dependencies,
