@@ -23,6 +23,10 @@
     function pending(value) {
         active = value;
         button.disabled = value;
+        form.querySelectorAll('input[type="password"], input[name="admin_code"]').forEach(function (field) {
+            field.disabled = value;
+        });
+        if (useFactorDialog) factorCode.disabled = value;
         form.setAttribute('aria-busy', String(value));
         progress.hidden = !value;
     }

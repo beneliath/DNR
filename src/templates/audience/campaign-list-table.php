@@ -41,7 +41,10 @@ foreach($campaignRows as$row):
     <td data-campaign-column="editor"><span class="campaign-editor" title="<?= $h($row['actor_label']) ?>"><?= $h($row['actor_label']?:'—') ?></span></td>
     <td data-campaign-column="actions"><div class="campaign-row-actions<?= $canManage?' campaign-row-actions-manage':'' ?>">
         <a class="action-icon-button" data-campaign-action="<?= $showReport?'report':'edit' ?>" href="<?= $h($url(['view'=>$showReport?'campaign-delivery':'campaign','id'=>$row['id']])) ?>" aria-label="<?= $h($rowAction.' '.$row['name']) ?>" data-tooltip="<?= $h($showReport?'Report':$rowAction) ?>"><?= actionIconSvg($showReport?'results':($rowAction==='Edit'?'edit':'view')) ?></a>
-        <?php if($canManage): ?><?php $rowOperations=$campaignArchived?['restore'=>['Restore','restore']]+($canDelete?['delete'=>['Delete Permanently (Admin Unlock Required)','delete']]:[]):['rename'=>['Rename','rename'],'move'=>['Move to Folder','folder'],'replicate'=>['Replicate','duplicate'],'archive'=>['Archive','archive']]; ?>
+        <?php if($canManage): ?><?php
+        $rowOperations=$campaignArchived?['restore'=>['Restore','restore']]+($canDelete?['delete'=>['Delete Permanently (Admin Unlock Required)','delete']]:[]):['rename'=>['Rename','rename'],'move'=>['Move to Folder','folder'],'replicate'=>['Replicate','duplicate'],'archive'=>['Archive','archive']];
+        if(!audienceCampaignCanRename($row))unset($rowOperations['rename']);
+        ?>
         <?php foreach($rowOperations as$op=>[$label,$icon]): ?>
         <button type="button" class="action-icon-button" data-campaign-action="<?= $op ?>" aria-label="<?= $h($label.' '.$row['name']) ?>" data-tooltip="<?= $op==='replicate'?'Duplicate':$label ?>"<?= $op==='delete'?' data-admin-unlock-required':'' ?> data-campaign-row='<?= $campaignJson(array_intersect_key($row,array_flip(['id','name','version']))) ?>' data-campaign-op="<?= $op ?>"><?= actionIconSvg($icon) ?></button>
         <?php endforeach; ?><?php endif; ?>

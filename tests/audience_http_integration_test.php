@@ -211,7 +211,8 @@ try{
     $op=['csrf_token'=>$token,'action'=>'campaign_operation','operation'=>'move','selected'=>[$cid],'versions'=>[$cid=>5],'folder_id'=>$fid];
     audienceHttpExpect($editor($campaignPath,$op)['status']===302&&(int)$campaignStore->campaign($cid)['folder_id']===$fid,'Move campaign to folder');
     $replicated=$editor($campaignPath,array_replace($op,['operation'=>'replicate','versions'=>[$cid=>6]]));preg_match('/id=(\d+)/',$replicated['headers'],$cm);$copyId=(int)($cm[1]??0);$copy=$campaignStore->campaign($copyId);audienceHttpExpect($copy['status']==='draft'&&$copy['sent_at']===null&&$copy['draft']===$campaignStore->campaign($cid)['draft'],'Replicate copies draft content without delivery state');
-    $rename=$editor($campaignPath,array_replace($op,['operation'=>'rename','versions'=>[$cid=>6],'name'=>'Renamed draft']));audienceHttpExpect($rename['status']===302&&$campaignStore->campaign($cid)['name']==='Renamed draft','Rename draft');
+    $rename=$editor($campaignProfile,array_replace($op,['operation'=>'rename','versions'=>[$cid=>6],'name'=>'Renamed draft']));
+    audienceHttpExpect($rename['status']===302&&str_contains($rename['headers'],'Location: '.$campaignProfile)&&$campaignStore->campaign($cid)['name']==='Renamed draft','Rename draft and return to its campaign page');
     $failedBulk=$editor($campaignPath,array_replace($op,['operation'=>'archive','selected'=>[$cid,$copyId],'versions'=>[$cid=>7,$copyId=>99]]));audienceHttpExpect(str_contains($failedBulk['body'],'selected campaign changed')&&$campaignStore->campaign($cid)['deleted_at']===null,'Stale bulk action is atomic');
     $foreignCampaign=$otherStore->createCampaign(['name'=>'Foreign campaign','campaign_type'=>'regular']);$foreignFolder=$otherStore->saveCampaignFolder(['name'=>'Foreign folder'],0,0);
     audienceHttpExpect($editor('audience.php?view=campaign&id='.$foreignCampaign)['status']===404,'Foreign campaign cannot be read');
@@ -231,6 +232,15 @@ try{
     $sentCopy=$campaignStore->campaignOperation('replicate',[$batchLate],[$batchLate=>1]);$replica=$campaignStore->campaign($sentCopy);
     audienceHttpExpect($replica['status']==='draft'&&$replica['sent_at']===null,'Replicate sent record resets status and send date');
     $sentEdit=$editor('audience.php?view=campaign&id='.$batchLate,array_replace($section,['id'=>$batchLate,'version'=>1,'subject'=>'Cannot edit sent content']));audienceHttpExpect(str_contains($sentEdit['body'],'Only drafts can be edited'),'Sent content is immutable');
+    foreach([['sent','2026-10-22 12:00:00'],['sent',null],['paused','2026-10-22 12:00:00']]as[$sentStatus,$sentAt]){
+        $conn->execute_query('UPDATE marketing_campaigns SET status=?,sent_at=? WHERE id=?',[$sentStatus,$sentAt,$batchLate]);
+        $beforeRename=$campaignStore->campaign($batchLate);
+        foreach([$campaignPath,'audience.php?view=campaign&id='.$batchLate]as$renamePath){
+            $sentRename=$editor($renamePath,['csrf_token'=>$token,'action'=>'campaign_operation','operation'=>'rename','selected'=>[$batchLate],'versions'=>[$batchLate=>$beforeRename['version']],'name'=>'Cannot rename sent campaign']);
+            $afterRename=$campaignStore->campaign($batchLate);
+            audienceHttpExpect($sentRename['status']===200&&str_contains($sentRename['body'],'Sent campaigns cannot be renamed.')&&$afterRename['name']===$beforeRename['name']&&$afterRename['version']===$beforeRename['version'],'Sent campaign rename rejected without changing name or version: '.$sentStatus.' / '.($sentAt??'no send date').' / '.$renamePath);
+        }
+    }
     $conn->execute_query("UPDATE marketing_campaigns SET status='scheduled' WHERE id=?",[$batchLate]);
     $scheduledDelete=$editor($campaignPath,['csrf_token'=>$token,'action'=>'campaign_operation','operation'=>'archive','selected'=>[$batchLate],'versions'=>[$batchLate=>1]]);audienceHttpExpect(str_contains($scheduledDelete['body'],'Pause delivery')&&$campaignStore->campaign($batchLate)['deleted_at']===null,'Scheduled campaigns cannot be archived while active');
     $targeted=$editor($campaignPath,array_replace($create,['name'=>'Targeted draft','target'=>'tag:'.$targetTag]));preg_match('/id=(\d+)/',$targeted['headers'],$cm);$targetedId=(int)($cm[1]??0);audienceHttpExpect($targeted['status']===302&&$campaignStore->campaign($targetedId)['draft']['target']==='tag:'.$targetTag,'Tag menu target persists into new draft');

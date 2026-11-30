@@ -87,6 +87,7 @@ trait AudienceCampaigns
             $rows=[];foreach($ids as$id){
                 $row=$this->campaign($id,true,in_array($operation,['restore','delete'],true));
                 if((int)$row['version']!==(int)($versions[$id]??0))throw new InvalidArgumentException('A selected campaign changed. Reload before continuing.');
+                if($operation==='rename'&&!audienceCampaignCanRename($row))throw new InvalidArgumentException('Sent campaigns cannot be renamed.');
                 if(in_array($operation,['restore','delete'],true)&&!$row['deleted_at'])throw new InvalidArgumentException('Only archived campaigns can be restored or permanently deleted.');
                 if(in_array($operation,['archive','delete'],true)){
                     if(in_array($row['status'],['scheduled','sending'],true))throw new InvalidArgumentException('Pause delivery before archiving this campaign.');
@@ -115,6 +116,11 @@ trait AudienceCampaigns
         });
         }finally{foreach(array_reverse($locks)as$lock)$this->db->execute_query('SELECT RELEASE_LOCK(?)',[$lock]);}
     }
+}
+
+function audienceCampaignCanRename(array $campaign): bool
+{
+    return $campaign['status']!=='sent'&&empty($campaign['sent_at']);
 }
 
 function audienceCampaignFilters(array $input): array

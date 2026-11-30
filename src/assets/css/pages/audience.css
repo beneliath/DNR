@@ -1755,6 +1755,9 @@ html .audience-app .audience-actions:has(>.action-icon-button,>form>.action-icon
 .audience-page-heading.campaign-editor-heading{min-height:88px;padding-block:16px;align-items:center}
 .campaign-editor-heading>div{align-self:center;margin-block:0}
 .campaign-editor-heading h1{margin:0}
+.campaign-editor-title{display:flex;align-items:center;gap:16px;min-width:0;max-width:100%}
+.campaign-editor-title h1{min-width:0;overflow-wrap:anywhere}
+.campaign-editor-title>button{flex:none}
 .campaign-editor-heading>.audience-actions{align-items:center}
 
 @media(max-width:1200px){.campaign-recent-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
