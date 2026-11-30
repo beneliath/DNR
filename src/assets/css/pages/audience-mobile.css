@@ -266,3 +266,10 @@
   body[data-mm-workspace] .template-gallery:is(.template-list,:not(.template-list)){grid-template-columns:repeat(2,minmax(0,1fr))}
   body[data-mm-workspace] .audience-page-body{padding-inline:24px}
 }
+
+/* Unfolded touch displays still use a single Inbox pane. Keep its way back
+   visible above the legacy 720px breakpoint, without altering desktop or
+   the short landscape viewport of a conventional phone. */
+@media screen and (min-width:721px) and (max-width:1024px) and (min-height:500px) and (hover:none) and (pointer:coarse){
+  body[data-mm-workspace] .inbox-return{display:block;min-height:44px;align-content:center}
+}

@@ -14,14 +14,28 @@ const DNR_DATABASE_BACKUP_ENCRYPTED_MAGIC = "DNRBACKUP-ENC-3\n";
 const DNR_DATABASE_BACKUP_ENCRYPTION_CHUNK_BYTES = 65536;
 // Gzip framing and worst-case DEFLATE expansion for one 64 KiB chunk.
 const DNR_DATABASE_BACKUP_COMPRESSION_OVERHEAD_BYTES = 64;
-const DNR_DATABASE_BACKUP_DEFAULT_MAX_BYTES = 2 * 1024 * 1024 * 1024;
+// Leave headroom for base64/encryption framing on 64-bit hosts. Disk capacity,
+// not PHP memory or a browser request timeout, bounds background exports.
+const DNR_DATABASE_BACKUP_DEFAULT_MAX_BYTES = PHP_INT_MAX >> 4;
 const DNR_DATABASE_BACKUP_MINIMUM_PASSWORD_BYTES = 16;
 
 final class DatabaseBackupCapacityException extends RuntimeException {
     public function __construct(int $maximum_bytes) {
-        parent::__construct('The database and uploaded files exceed the browser backup limit of '
+        parent::__construct('The database and uploaded files exceed the configured backup limit of '
             . databaseBackupMaximumSizeLabel($maximum_bytes)
-            . '. Ask your administrator to create a coordinated database and uploaded-file backup on the server.', 413);
+            . '. Ask your administrator to review the backup size limit and available disk space.', 413);
+    }
+}
+
+final class DatabaseBackupStorageException extends RuntimeException {}
+
+function databaseBackupCheckDiskSpace(string $directory, int $next_bytes = 0): void {
+    $reserve = filter_var(getenv('DNR_DATABASE_BACKUP_FREE_RESERVE_BYTES') ?: '1073741824', FILTER_VALIDATE_INT,
+        ['options' => ['min_range' => 1048576, 'max_range' => PHP_INT_MAX >> 4]]);
+    if ($reserve === false) throw new RuntimeException('Invalid backup free-space reserve.');
+    $available = @disk_free_space($directory);
+    if ($available === false || $available < $reserve + $next_bytes) {
+        throw new DatabaseBackupStorageException('There is not enough free disk space for this backup. Free space or expand backup storage, then try again.');
     }
 }
 
@@ -49,13 +63,13 @@ function databaseBackupConnection() {
 
 function databaseBackupMaximumBytes() {
     $configured = filter_var(
-        getenv('DNR_DATABASE_BACKUP_MAX_BYTES') ?: null,
+        getenv('DNR_DATABASE_BACKUP_MAX_BYTES') ?: '0',
         FILTER_VALIDATE_INT,
-        ['options' => ['min_range' => 1048576, 'max_range' => DNR_DATABASE_BACKUP_DEFAULT_MAX_BYTES]]
+        ['options' => ['min_range' => 0, 'max_range' => DNR_DATABASE_BACKUP_DEFAULT_MAX_BYTES]]
     );
 
-    if (getenv('DNR_DATABASE_BACKUP_MAX_BYTES') && $configured === false) {
-        throw new RuntimeException('Backup limit must be between 1 and 2048 MiB; use a coordinated database and file-storage backup beyond this capacity.');
+    if ($configured === false || ($configured > 0 && $configured < 1048576) || PHP_INT_SIZE < 8) {
+        throw new RuntimeException('Backup limit must be 0 (disk-limited) or at least 1 MiB on a 64-bit host.');
     }
     return $configured ?: DNR_DATABASE_BACKUP_DEFAULT_MAX_BYTES;
 }
@@ -112,6 +126,10 @@ function databaseBackupDeriveEncryptionKey($password, $salt, bool $legacy_profil
 }
 
 function databaseBackupWriteBytes($handle, $bytes) {
+    if (is_callable($handle)) {
+        $handle($bytes);
+        return;
+    }
     $length = strlen($bytes);
     $offset = 0;
     while ($offset < $length) {
@@ -252,7 +270,7 @@ function encryptDatabaseBackup($plaintext_path, $password, $maximum_plaintext_by
     }
 }
 
-function decryptDatabaseBackup($encrypted_path, $password, $maximum_plaintext_bytes = null) {
+function decryptDatabaseBackup($encrypted_path, $password, $maximum_plaintext_bytes = null, ?callable $sink = null, ?string $derived_key = null) {
     $maximum_plaintext_bytes = $maximum_plaintext_bytes ?: databaseBackupMaximumBytes();
     $maximum_encrypted_bytes = databaseBackupMaximumEncryptedBytes($maximum_plaintext_bytes);
     $encrypted_size = @filesize($encrypted_path);
@@ -268,12 +286,14 @@ function decryptDatabaseBackup($encrypted_path, $password, $maximum_plaintext_by
         throw new RuntimeException('Select a supported encrypted DNR backup within the configured size limit.');
     }
 
-    $plaintext_path = tempnam(sys_get_temp_dir(), 'dnr-decrypted-backup-');
+    $directory = (string) (getenv('DNR_DATABASE_BACKUP_TEMP_PATH') ?: sys_get_temp_dir());
+    if ($sink === null) databaseBackupCheckDiskSpace($directory);
+    $plaintext_path = $sink === null ? tempnam($directory, 'dnr-decrypted-backup-') : null;
     if ($plaintext_path === false) {
         throw new RuntimeException('Unable to create a temporary restore file.');
     }
     $input = fopen($encrypted_path, 'rb');
-    $output = fopen($plaintext_path, 'wb');
+    $output = $sink ?? fopen($plaintext_path, 'wb');
     if ($input === false || $output === false) {
         if (is_resource($input)) {
             fclose($input);
@@ -281,7 +301,7 @@ function decryptDatabaseBackup($encrypted_path, $password, $maximum_plaintext_by
         if (is_resource($output)) {
             fclose($output);
         }
-        @unlink($plaintext_path);
+        if ($plaintext_path !== null) @unlink($plaintext_path);
         throw new RuntimeException('The encrypted DNR backup could not be opened.');
     }
 
@@ -299,7 +319,7 @@ function decryptDatabaseBackup($encrypted_path, $password, $maximum_plaintext_by
             $input,
             SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_HEADERBYTES
         );
-        $key = databaseBackupDeriveEncryptionKey((string) $password, $salt, $legacy_profile);
+        $key = $derived_key ?? databaseBackupDeriveEncryptionKey((string) $password, $salt, $legacy_profile);
         $stream_state = sodium_crypto_secretstream_xchacha20poly1305_init_pull(
             $stream_header,
             $key
@@ -349,6 +369,9 @@ function decryptDatabaseBackup($encrypted_path, $password, $maximum_plaintext_by
             if ($plaintext_bytes > $maximum_plaintext_bytes) {
                 throw new RuntimeException('The decrypted backup exceeds the configured size limit.');
             }
+            if ($sink === null && ($plaintext_bytes % 1048576) < strlen($plaintext)) {
+                databaseBackupCheckDiskSpace($directory, strlen($plaintext));
+            }
             databaseBackupWriteBytes($output, $plaintext);
             $saw_final = $tag === SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_FINAL;
         }
@@ -362,7 +385,7 @@ function decryptDatabaseBackup($encrypted_path, $password, $maximum_plaintext_by
         }
 
         fclose($input);
-        fclose($output);
+        if (is_resource($output)) fclose($output);
         $input = null;
         $output = null;
         return ['path' => $plaintext_path, 'size' => $plaintext_bytes];
@@ -373,8 +396,8 @@ function decryptDatabaseBackup($encrypted_path, $password, $maximum_plaintext_by
         if (is_resource($output)) {
             fclose($output);
         }
-        @unlink($plaintext_path);
-        if (str_contains($exception->getMessage(), 'not an encrypted DNR backup')) {
+        if ($plaintext_path !== null) @unlink($plaintext_path);
+        if ($exception instanceof DatabaseBackupStorageException || str_contains($exception->getMessage(), 'not an encrypted DNR backup')) {
             throw $exception;
         }
         throw new RuntimeException(
@@ -614,15 +637,15 @@ function databaseBackupWriteRow($handle, string $table, array $row, array $colum
     $write("]}\n");
 }
 
-function createDatabaseBackup(mysqli $conn, $application_version, $maximum_bytes = null) {
+function createDatabaseBackup(mysqli $conn, $application_version, $maximum_bytes = null, ?callable $sink = null) {
     lockPersistentFiles();
     $maximum_bytes = $maximum_bytes ?: databaseBackupMaximumBytes();
-    $temporary_path = tempnam(sys_get_temp_dir(), 'dnr-backup-');
+    $temporary_path = $sink === null ? tempnam(sys_get_temp_dir(), 'dnr-backup-') : null;
     if ($temporary_path === false) {
         throw new RuntimeException('Unable to create a temporary backup file.');
     }
 
-    $handle = fopen($temporary_path, 'wb');
+    $handle = $sink ?? fopen($temporary_path, 'wb');
     if ($handle === false) {
         @unlink($temporary_path);
         throw new RuntimeException('Unable to create a temporary backup file.');
@@ -703,7 +726,7 @@ function createDatabaseBackup(mysqli $conn, $application_version, $maximum_bytes
             'sha256' => hash_final($hash),
         ];
         databaseBackupWriteLine($handle, $footer, $bytes_written, $maximum_bytes);
-        fclose($handle);
+        if (is_resource($handle)) fclose($handle);
         $handle = null;
         $conn->commit();
         $transaction_started = false;
@@ -723,7 +746,7 @@ function createDatabaseBackup(mysqli $conn, $application_version, $maximum_bytes
         if ($transaction_started) {
             $conn->rollback();
         }
-        @unlink($temporary_path);
+        if ($temporary_path !== null) @unlink($temporary_path);
         throw $exception;
     }
 }
@@ -1143,4 +1166,15 @@ function restoreDatabaseBackup(
         }
         throw $exception;
     }
+}
+
+/** One validated byte range supports retry/resume without buffering the archive. */
+function databaseBackupDownloadRange(int $size, string $range): array {
+    if ($range === '') return [0, $size - 1, 200];
+    if (!preg_match('/\Abytes=([0-9]*)-([0-9]*)\z/D', $range, $match) || ($match[1] === '' && $match[2] === '')) throw new RuntimeException('Invalid byte range.', 416);
+    if (strlen($match[1]) > 18 || strlen($match[2]) > 18) throw new RuntimeException('Invalid byte range.', 416);
+    $start = $match[1] === '' ? max(0, $size - (int) $match[2]) : (int) $match[1];
+    $end = $match[1] === '' || $match[2] === '' ? $size - 1 : min($size - 1, (int) $match[2]);
+    if ($start >= $size || $start > $end) throw new RuntimeException('Invalid byte range.', 416);
+    return [$start, $end, 206];
 }

@@ -262,7 +262,7 @@ if (!empty($_SESSION['user_id'])) {
                         </a></li>
                         <?php endif; ?>
                         <li><a href="reimbursement_setup.php" class="nav-link admin-nav-link<?php echo $active_nav === 'reimbursement_setup' ? ' active' : ''; ?>"<?php echo $active_nav === 'reimbursement_setup' ? ' aria-current="page"' : ''; ?>>
-                            <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Reimbursement Setup</span>
+                            <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Expense Settings</span>
                         </a></li>
                         <?php if (isSuperAdmin()): ?>
                         <?php if (function_exists('aiCoachEnabled') && aiCoachEnabled()): ?>

@@ -52,6 +52,9 @@ parameters:
         - src/database_backup_helpers.php
         - src/database_backup_client.php
         - src/database_backup_service.php
+        - src/database_backup_health.php
+        - src/database_backup_jobs.php
+        - src/database_backup_stream.php
         - src/deployment_notice_helpers.php
         - src/dashboard_helpers.php
         - src/engagement_location_helpers.php
@@ -67,6 +70,7 @@ parameters:
         - src/engagement_search_helpers.php
         - src/email_helpers.php
         - src/audience_mail_budget.php
+        - src/audience_export_jobs.php
         - src/email_ascii_footer.php
         - src/email_inline_image_helpers.php
         - src/account_email_change_helpers.php
@@ -98,6 +102,10 @@ parameters:
     bootstrapFiles:
         - src/functions.php
     scanFiles:
+        - src/audience_store.php
+        - src/audience_jobs.php
+        - src/audience_export.php
+        - src/worker_health_helpers.php
         - src/account_mail_helpers.php
         - src/audience_inbox.php
         - src/audience_inbox_runtime.php

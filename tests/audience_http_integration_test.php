@@ -57,16 +57,32 @@ try{
     audienceHttpExpect($status['state']==='complete'&&(int)$status['added']===1&&(int)$status['errors']===1,'Durable import completes');
     $errors=$editor($path.'&id='.$job.'&download=errors');audienceHttpExpect($errors['status']===200&&str_contains($errors['body'],'invalid-email'),'Row errors downloadable');
     $export=$editor($path,['csrf_token'=>$token,'audience'=>$aid,'action'=>'queue_export','selection_scope'=>'all']);audienceHttpExpect($export['status']===302,'Export queued');preg_match('/id=(\d+)/',$export['headers'],$m);$exportId=(int)$m[1];
-    for($i=0;$i<60;$i++){$status=json_decode($editor($path.'&api=job&id='.$exportId)['body'],true);if($status['state']==='complete')break;usleep(100000);}
-    $archive=$editor($path.'&id='.$exportId.'&download=zip');audienceHttpExpect($archive['status']===200&&str_contains($archive['headers'],'application/zip')&&str_contains($archive['headers'],'.zip'),'Audience export downloads a ZIP');
-    audienceHttpExpect($admin($path.'&id='.$exportId.'&download=zip')['status']===200,'Administrator can download the audience ZIP');
+    for($i=0;$i<60;$i++){$status=json_decode($editor($path.'&api=job&id='.$exportId)['body'],true);if($status['state']==='complete'&&($status['archive_state']??'')==='ready')break;usleep(100000);}
+    $archiveUrl='audience_export_download.php?id='.$exportId;
+    audienceHttpExpect($editor($path.'&id='.$exportId.'&download=zip')['status']===303,'Old ZIP links redirect to the dedicated download route');
+    $archive=$editor($archiveUrl);audienceHttpExpect($archive['status']===200&&str_contains($archive['headers'],'application/zip')&&str_contains($archive['headers'],'.zip'),'Audience export downloads a ZIP');
+    audienceHttpExpect($admin($archiveUrl)['status']===200,'Administrator can download the audience ZIP');
+    audienceHttpExpect($reviewer($archiveUrl)['status']===403,'Reviewer cannot access the dedicated archive route');
+    $partial=$editor($archiveUrl,null,false,['Range: bytes=0-127']);
+    audienceHttpExpect($partial['status']===206&&$partial['body']===substr($archive['body'],0,128),'Audience ZIP supports byte-exact resumption');
+    audienceHttpExpect($editor($archiveUrl,null,false,['Range: bytes=999999999999-'])['status']===416,'Unsatisfiable archive ranges are rejected');
+    audienceHttpExpect($editor($archiveUrl,null,false,['Range: bytes=0-127','If-Range: "stale"'])['body']===$archive['body'],'A stale If-Range validator returns the complete archive');
+    // Exercise the real ingress and isolated download pool, retaining the fixture host/cookie.
+    $poolDownload=static function(bool $head=false)use($archiveUrl,$cookies):array{
+        $curl=curl_init('http://127.0.0.1/'.$archiveUrl);
+        curl_setopt_array($curl,[CURLOPT_CONNECT_TO=>['127.0.0.1:80:ingress:80'],CURLOPT_COOKIEFILE=>$cookies[1],CURLOPT_RETURNTRANSFER=>true,CURLOPT_HEADER=>true,CURLOPT_TIMEOUT=>30,CURLOPT_NOBODY=>$head,CURLOPT_HTTPHEADER=>$head?[]:['Range: bytes=0-127']]);
+        $raw=curl_exec($curl);if($raw===false)throw new RuntimeException(curl_error($curl));$size=curl_getinfo($curl,CURLINFO_HEADER_SIZE);
+        return ['status'=>curl_getinfo($curl,CURLINFO_RESPONSE_CODE),'headers'=>substr($raw,0,$size),'body'=>substr($raw,$size)];
+    };
+    $poolHead=$poolDownload(true);audienceHttpExpect($poolHead['status']===200&&$poolHead['body']===''&&str_contains($poolHead['headers'],'Content-Length: '.strlen($archive['body'])),'Isolated download pool serves authenticated HEAD without rebuilding');
+    $poolRange=$poolDownload();audienceHttpExpect($poolRange['status']===206&&$poolRange['body']===substr($archive['body'],0,128),'Ingress routes resumable audience ZIP downloads to the download pool');
     $exportPath=tempnam(sys_get_temp_dir(),'audience-archive-test-');file_put_contents($exportPath,$archive['body']);$exportZip=new ZipArchive();
     try{
         audienceHttpExpect($exportZip->open($exportPath)===true&&$exportZip->numFiles===4,'Audience ZIP contains four subscription-status CSVs');
         $nonSubscribers='';for($entry=0;$entry<$exportZip->numFiles;$entry++)if(str_starts_with($exportZip->getNameIndex($entry),'nonsubscribed_email_audience_export_'))$nonSubscribers=$exportZip->getFromIndex($entry);
         audienceHttpExpect(str_contains($nonSubscribers,'fixture@example.test')&&str_contains($nonSubscribers,'second@example.test')&&str_starts_with($nonSubscribers,'"Email Address","First Name","Last Name"'),'ZIP contains the selected records and ordered Mailchimp headers');
     }finally{$exportZip->close();unlink($exportPath);}
-    audienceHttpExpect($editor($path.'&id='.$exportId.'&download=csv')['status']===200,'Older export links remain valid');
+    audienceHttpExpect($editor($path.'&id='.$exportId.'&download=csv')['status']===303,'Older export links remain valid');
     audienceHttpExpect(str_contains($editor($path.'&view=job&id='.$exportId)['body'],'Download ZIP'),'Export completion offers the ZIP download');
     audienceHttpExpect($reviewer($path.'&id='.$exportId.'&download=csv')['status']===403,'Reviewer export denied');
     $conn->execute_query("INSERT INTO marketing_jobs(audience_id,job_type,name,state,actor_user_id,actor_label,params_json,total,processed,updated) SELECT audience_id,'export','Legacy CSV fixture','complete',actor_user_id,actor_label,JSON_OBJECT(),1,1,1 FROM marketing_jobs WHERE id=?",[$exportId]);$legacyExport=(int)$conn->insert_id;

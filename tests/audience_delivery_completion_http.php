@@ -120,6 +120,20 @@ audienceHttpExpect(count($resends)===5,'Only original accepted non-clickers are 
 $resendSent=[];processAudienceCampaignDelivery($conn,20,static function($m)use(&$resendSent){$resendSent[]=$m;return 'accepted';});audienceHttpExpect(count($resendSent)===5&&$resendSent[0]['subject']==='Follow-up','Resends use separate messages and replacement subject');
 $cancelId=$makeRuntime(['resend'=>['enabled'=>true,'segment'=>'non-clickers','ignore_bots'=>true,'days'=>1,'time'=>'09:00']]);$cancelJob=$confirmRuntime($cancelId);$j=$campaignStore->campaignDelivery($cancelId);$campaignStore->campaignRuntimeOperation($cancelId,(int)$j['version'],'cancel-resend');processAudienceCampaignDelivery($conn,20,static fn()=> 'accepted');$j=$campaignStore->campaignDelivery($cancelId);audienceHttpExpect($j['resend_created_at']!==null,'Pending resend can be cancelled independently');
 $optId=$makeRuntime(['send_time'=>['mode'=>'schedule','delivery'=>'optimized','timezone'=>'UTC','local'=>gmdate('Y-m-d',time()+86400).' 09:00','utc'=>gmdate('Y-m-d',time()+86400).' 09:00:00']]);$optReview=$campaignStore->reviewCampaignDispatch($optId,$dispatchAudience,$dispatchBase);audienceHttpExpect(str_contains($optReview['snapshot']['draft']['send_time']['optimization_basis'],'Not enough'),'Optimization honestly falls back without audience history');
+// Named resend membership stays frozen even if the live tag changes after confirmation.
+$conn->query("INSERT INTO marketing_tags(audience_id,name) VALUES (1,'Frozen resend fixture')");$frozenTag=(int)$conn->insert_id;
+$frozenPeople=array_map('intval',array_column($campaignStore->all("SELECT contact_id FROM marketing_campaign_recipients WHERE delivery_id=? AND phase<>'resend' ORDER BY contact_id LIMIT 2",[$expJob]),'contact_id'));
+foreach($frozenPeople as$personId)$conn->execute_query('INSERT INTO marketing_contact_tags(contact_id,tag_id) VALUES (?,?)',[$personId,$frozenTag]);
+$frozenId=$makeRuntime(['resend'=>['enabled'=>true,'segment'=>'tag:'.$frozenTag,'days'=>1,'time'=>'09:00','subject'=>'Frozen follow-up']]);$frozenJob=$confirmRuntime($frozenId);
+$frozenSnapshot=json_decode(\Dnr\Security\ApplicationKey::open($campaignStore->campaignDelivery($frozenId)['snapshot_ciphertext']),true);
+audienceHttpExpect(!empty($frozenSnapshot['resend_membership_frozen'])&&!isset($frozenSnapshot['resend_allowed_ids']),'Named resends avoid an audience-sized snapshot ID array');
+$conn->execute_query('DELETE FROM marketing_contact_tags WHERE tag_id=?',[$frozenTag]);
+$conn->execute_query("UPDATE marketing_campaign_recipients SET state='accepted' WHERE delivery_id=?",[$frozenJob]);
+$conn->execute_query("UPDATE marketing_campaign_deliveries SET state='completed',resend_due_at=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 MINUTE) WHERE id=?",[$frozenJob]);
+processAudienceLifecycle($conn);
+$frozenResends=array_map('intval',array_column($campaignStore->all("SELECT contact_id FROM marketing_campaign_recipients WHERE delivery_id=? AND phase='resend' ORDER BY contact_id",[$frozenJob]),'contact_id'));
+audienceHttpExpect($frozenResends===$frozenPeople,'Named resend uses original sealed membership after the live tag is emptied');
+$frozenDelivery=$campaignStore->campaignDelivery($frozenId);$campaignStore->campaignDeliveryOperation($frozenId,(int)$frozenDelivery['version'],'cancel');
 $warpId=$makeRuntime(['send_time'=>['mode'=>'schedule','delivery'=>'timewarp','timezone'=>'UTC','local'=>gmdate('Y-m-d',time()+3*86400).' 09:00','utc'=>gmdate('Y-m-d',time()+3*86400).' 09:00:00']]);
 $warpJob=$confirmRuntime($warpId);
 $conn->execute_query('UPDATE marketing_campaign_deliveries SET due_at=UTC_TIMESTAMP() WHERE id=?',[$warpJob]);

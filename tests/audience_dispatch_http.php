@@ -133,7 +133,7 @@ require __DIR__.'/audience_delivery_completion_http.php';
 require __DIR__.'/audience_scheduled_recipients_http.php';
 require __DIR__.'/audience_dispatch_scale_http.php';
 // Dedicated worker fixture: exactly one eligible recipient, injected log adapter only.
-$conn->execute_query("UPDATE marketing_contacts SET email_status='unsubscribed' WHERE audience_id=1 AND id<>?",[$dispatchPeople[5]]);
+$conn->execute_query("UPDATE marketing_contacts SET email_status='unsubscribed' WHERE audience_id=1 AND id<>? AND deleted_at IS NULL AND is_archived=0",[$dispatchPeople[5]]);
 $workerId=$makeDispatch('Dedicated worker dispatch fixture');
 $conn->execute_query("INSERT INTO marketing_segments(audience_id,name,filters_json) VALUES (1,'Worker dispatch segment',?)",[json_encode(['match'=>'all','rules'=>[['field'=>'tags','operator'=>'any','value'=>[$dispatchTag]]]])]);
 $workerSegment=(int)$conn->insert_id;

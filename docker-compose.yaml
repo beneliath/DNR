@@ -26,6 +26,7 @@ x-app-environment: &app-environment
   MYSQL_USER: dnruser
   MYSQL_PASSWORD_FILE: /run/secrets/dnr_mysql_app_password
   DNR_STORAGE_MIN_FREE_BYTES: ${DNR_STORAGE_MIN_FREE_BYTES:-134217728}
+  DNR_AUDIENCE_EXPORT_MIN_FREE_BYTES: ${DNR_AUDIENCE_EXPORT_MIN_FREE_BYTES:-1073741824}
   DNR_REQUIRE_STORAGE_MONITOR: "1"
   DNR_FILE_STORAGE_PATH: /var/lib/dnr/files
   DNR_DOCUMENT_SCANNING: ${DNR_DOCUMENT_SCANNING:-0}
@@ -38,7 +39,7 @@ x-app-environment: &app-environment
   DNR_TRUSTED_PROXY_IPS: ${DNR_TRUSTED_PROXY_IPS:-192.168.65.1},${DNR_INGRESS_PROXY_IP:-172.30.255.254}
   DNR_TRUSTED_CLOUDFLARE_PROXY_IPS: ${DNR_TRUSTED_CLOUDFLARE_PROXY_IPS:-172.18.0.0/24}
   DNR_TIMEZONE: ${DNR_TIMEZONE:-}
-  DNR_DATABASE_BACKUP_MAX_BYTES: ${DNR_DATABASE_BACKUP_MAX_BYTES:-2147483648}
+  DNR_DATABASE_BACKUP_MAX_BYTES: ${DNR_DATABASE_BACKUP_MAX_BYTES:-0}
   DNR_GITHUB_REPOSITORY: ${DNR_GITHUB_REPOSITORY:-beneliath/DNR}
   DNR_REQUIRE_HTTPS: ${DNR_REQUIRE_HTTPS:-1}
   DNR_SESSION_IDLE_SECONDS: ${DNR_SESSION_IDLE_SECONDS:-43200}
@@ -205,6 +206,7 @@ services:
       <<: *app-environment
     secrets: [dnr_mysql_app_password, dnr_2fa_encryption_key, dnr_inbound_routing_key]
     volumes:
+      - audience_exports:/var/lib/dnr/audience-exports
       - ${DNR_CONFIG_FILE_HOST:-./deployments/moed/application.yaml}:/run/dnr/config/application.yaml:ro
     networks: [backend]
     labels: *watchtower-disabled-labels
@@ -279,6 +281,7 @@ services:
     environment: *app-environment
     volumes:
       - app_sessions:/var/lib/php/sessions
+      - audience_exports:/var/lib/dnr/audience-exports:ro
       - uploaded_files:/var/lib/dnr/files
       - ${DNR_CONFIG_FILE_HOST:-./deployments/moed/application.yaml}:/run/dnr/config/application.yaml:ro
       - ./var/deployment:/run/dnr/deployment:ro
@@ -314,6 +317,7 @@ services:
     secrets: [dnr_mysql_app_password, dnr_2fa_encryption_key, dnr_inbound_routing_key]
     volumes:
       - uploaded_files:/var/lib/dnr/files:ro
+      - audience_exports:/var/lib/dnr/audience-exports:ro
       - app_sessions:/var/lib/php/sessions
       - ${DNR_CONFIG_FILE_HOST:-./deployments/moed/application.yaml}:/run/dnr/config/application.yaml:ro
       - ./docker/apache-downloads.conf:/etc/apache2/sites-enabled/000-default.conf:ro
@@ -382,13 +386,14 @@ services:
 
   backup:
     image: ${DNR_APP_IMAGE:-dnr-app:local}
+    entrypoint: ["/usr/local/bin/dnr-backup-entrypoint"]
     restart: unless-stopped
     read_only: true
-    mem_limit: 6g
+    mem_limit: 1536m
     cpus: 1.0
     pids_limit: 64
     tmpfs:
-      - /tmp:rw,noexec,nosuid,size=4608m
+      - /tmp:rw,noexec,nosuid,size=64m
       - /var/lock/apache2:rw,noexec,nosuid,size=1m
       - /var/run/apache2:rw,noexec,nosuid,size=1m
     cap_drop: [ALL]
@@ -411,15 +416,17 @@ services:
       MYSQL_BACKUP_USER: dnrbackup
       MYSQL_BACKUP_PASSWORD_FILE: /run/secrets/dnr_mysql_backup_password
       DNR_2FA_ENCRYPTION_KEY_FILE: /run/secrets/dnr_2fa_encryption_key
-      DNR_DATABASE_BACKUP_MAX_BYTES: ${DNR_DATABASE_BACKUP_MAX_BYTES:-2147483648}
+      DNR_DATABASE_BACKUP_MAX_BYTES: ${DNR_DATABASE_BACKUP_MAX_BYTES:-0}
+      DNR_DATABASE_BACKUP_FREE_RESERVE_BYTES: ${DNR_DATABASE_BACKUP_FREE_RESERVE_BYTES:-1073741824}
       DNR_CONFIG_FILE: /run/dnr/config/application.yaml
     volumes:
       - uploaded_files:/var/lib/dnr/files:ro
+      - backup_jobs:/var/lib/dnr/backups
       - ${DNR_CONFIG_FILE_HOST:-./deployments/moed/application.yaml}:/run/dnr/config/application.yaml:ro
       - ./docker/apache-backup.conf:/etc/apache2/sites-enabled/000-default.conf:ro
     networks: [backend]
     healthcheck:
-      test: ["CMD", "php", "-r", "@file_get_contents('http://127.0.0.1/export.php'); exit(str_contains($$http_response_header[0] ?? '', '404') ? 0 : 1);"]
+      test: ["CMD", "php", "/opt/dnr/bin/check_database_backup_health.php"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -520,7 +527,7 @@ services:
 
   maintenance:
     image: ${DNR_APP_IMAGE:-dnr-app:local}
-    mem_limit: 4g
+    mem_limit: 1g
     cpus: 1.0
     pids_limit: 128
     build:
@@ -533,7 +540,7 @@ services:
     user: www-data
     entrypoint: ["php", "/opt/dnr/bin/restore_database.php"]
     tmpfs:
-      - /tmp:rw,noexec,nosuid,size=2560m
+      - /tmp:rw,noexec,nosuid,size=64m
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
@@ -542,6 +549,7 @@ services:
       migrator:
         condition: service_completed_successfully
     volumes:
+      - backup_restore_work:/var/lib/dnr/backup-work
       - uploaded_files:/var/lib/dnr/files
       - ./backups:/backups:ro
       - ${DNR_CONFIG_FILE_HOST:-./deployments/moed/application.yaml}:/run/dnr/config/application.yaml:ro
@@ -558,7 +566,9 @@ services:
       MYSQL_BACKUP_USER: dnrbackup
       MYSQL_BACKUP_PASSWORD_FILE: /run/secrets/dnr_mysql_backup_password
       DNR_BACKUP_PASSWORD_FILE: /run/secrets/dnr_backup_password
-      DNR_DATABASE_BACKUP_MAX_BYTES: ${DNR_DATABASE_BACKUP_MAX_BYTES:-2147483648}
+      DNR_DATABASE_BACKUP_MAX_BYTES: ${DNR_DATABASE_BACKUP_MAX_BYTES:-0}
+      DNR_DATABASE_BACKUP_TEMP_PATH: /var/lib/dnr/backup-work
+      DNR_DATABASE_BACKUP_FREE_RESERVE_BYTES: ${DNR_DATABASE_BACKUP_FREE_RESERVE_BYTES:-1073741824}
       DNR_CONFIG_FILE: /run/dnr/config/application.yaml
     networks: [backend]
 
@@ -661,6 +671,9 @@ services:
     networks: [backend]
 
 volumes:
+  audience_exports:
+  backup_jobs:
+  backup_restore_work:
   scanner_signatures:
   app_sessions:
     driver_opts:

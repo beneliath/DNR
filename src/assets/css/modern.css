@@ -861,6 +861,7 @@ html body .role-preview-control .role-preview-fields button {
   display: inline-flex !important;
   align-items: center;
   justify-content: center;
+  font-weight: 400 !important;
   line-height: 1 !important;
 }
 

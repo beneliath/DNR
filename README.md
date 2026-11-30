@@ -1033,7 +1033,11 @@ can also show a labeled current estimate from the saved IP alongside an incomple
 - `DNR_MYSQL_ROOT_PASSWORD_FILE`, `DNR_MYSQL_APP_PASSWORD_FILE`, `DNR_MYSQL_BACKUP_PASSWORD_FILE`, `DNR_MYSQL_MAINTENANCE_PASSWORD_FILE`, `DNR_MYSQL_GEOCODER_PASSWORD_FILE`, `DNR_MYSQL_MAIL_INGEST_PASSWORD_FILE`, and `DNR_MYSQL_MAIL_DISPATCH_PASSWORD_FILE`: host paths to independent secret files. The isolated `backup` service uses the read-only full-schema backup identity after independently checking the administrator’s current role, password, and fresh 2FA or recovery code; the everyday `web` service has no backup credential; ordinary web requests, geocoding, inbound parsing, outbound delivery, migration, and destructive maintenance retain separate identities with only their required privileges.
 - `DNR_BACKUP_PASSWORD_FILE`: host path to the temporary file containing the exact password of the backup being restored. It is mounted only in the maintenance profile and should be emptied or removed immediately after the restore is verified.
 - `DNR_2FA_KEY_FILE`: host path to the Docker secret containing the base64-encoded 2FA encryption key; defaults to `./secrets/dnr_2fa_encryption_key`.
-- `DNR_DATABASE_BACKUP_MAX_BYTES`: maximum unencrypted backup size; defaults to `2147483648` bytes (2 GiB / 2048 MiB), and may be lowered to a minimum of 1 MiB. The exporter has a 6 GiB memory limit and 4.5 GiB temporary-storage allowance to hold plaintext and encrypted copies together; web downloads and maintenance restores each have 2.5 GiB of temporary storage, and maintenance has a 4 GiB memory limit. Temporary storage counts against container and host RAM, so provision capacity for all active accounts and ordinary application traffic. Backup creation is bounded to 15 minutes, with slightly longer internal client and ingress timeouts. The maintenance page estimates capacity; larger databases use the native encrypted deployment backup. Backup and restore plaintext exists only in the relevant container's memory-backed `/tmp`.
+- `DNR_DATABASE_BACKUP_MAX_BYTES`: optional maximum uncompressed serialized backup size. The default `0` uses available disk capacity; an explicit limit must be at least 1 MiB. Export and restore share this setting. Remove an old explicit `2147483648` value or set it to `0` when adopting background exports, unless a 2 GiB policy limit is intentional.
+- `DNR_DATABASE_BACKUP_FREE_RESERVE_BYTES`: free disk space that export/restore must preserve; defaults to 1 GiB. The exporter checks before starting and during writes. Keep enough host storage for retained archives and concurrent account activity. Do not rely on compression estimates to guarantee capacity.
+- The isolated `backup` service runs a worker and internal API. It streams compressed encrypted archives to its private `backup_jobs` volume with a 1.5 GiB container memory limit and 64 MiB `/tmp`; it never stages a plaintext export. A job is limited to six hours, independent of browser timeouts. Completed downloads expire after 24 hours. Retention cleanup runs in the worker and defers deletion while a download is active. Back up valuable archives elsewhere before expiry; this staging volume is not disaster-recovery storage.
+- The CLI-only `maintenance` service stages decrypted input in `backup_restore_work`, outside the web/exporter mounts, with a 1 GiB memory limit and 64 MiB `/tmp`. Provision disk for the uncompressed archive plus restored uploaded files. Use host disk encryption. Normal completion/failure removes plaintext; an interrupted restore is cleaned on the next CLI restore after acquiring the database lock. Operators should remove leftover `dnr-decrypted-backup-*` files from this private volume after an abandoned restore, with all maintenance processes stopped.
+
 - `DB_HOST`, `MYSQL_DATABASE`, `MYSQL_USER`, and `MYSQL_PASSWORD_FILE`: runtime database connection settings for non-Compose deployments. `MYSQL_BACKUP_USER` and `MYSQL_BACKUP_PASSWORD_FILE` configure the isolated exporter’s read-only connection. Keep them out of the everyday web process. Non-Compose web deployments must set `DNR_BACKUP_SERVICE_URL` to their private exporter endpoint; do not publish that service on the Internet. Compose uses the fixed `dnr` database with restricted `dnruser` and `dnrbackup` accounts.
 
 #### Outbound mail
@@ -1230,6 +1234,31 @@ uncompressed serialized database and files; the compressed download size depends
 Treat encrypted files as
 secrets, use a strong unique backup password, and keep the password separately in a password
 manager. A forgotten backup password cannot be recovered.
+
+Backup creation runs independently of the browser. The page polls short status requests and
+recovers its job when reopened in the same signed-in browser. Once ready, **Download Backup**
+streams from a separate download pool with byte-range resume and retry support. The archive's
+SHA-256 is shown for comparison with the saved file. A ready state confirms archive creation and
+verification, not that a browser finished saving it. Signing out, losing that session, or revoking
+administrator access removes access to its downloads; create a fresh backup after signing in again.
+
+The exporter checks current role, account, password and a fresh second factor before enqueueing.
+Its private queue contains only a short-lived derived key sealed with a purpose-specific key from
+the application encryption key; it never stores either password or the authentication code. The
+sealed key is removed when work starts and on failure. Encryption streams directly to disk, then
+the worker authenticates/decompresses the result and compares its complete plaintext digest before
+publishing it. A restart or six-hour timeout fails an interrupted snapshot and removes partial files;
+it never continues a snapshot across database transactions. Start a new job with fresh credentials.
+The normal web/download pools hold no full-schema database credential and cannot mount job storage.
+There is one active backup job per account. No database schema migration is required.
+
+When releasing this change, rebuild the application image and recreate `backup` for every active
+account so the worker and private volumes exist; update the ingress/download configuration as part
+of the same qualified release. A source bind mount alone does not start the worker. Monitor backup
+service health, free disk space and failed job messages. Keep the existing native, restore-verified
+deployment backup procedure for scheduled/off-host recovery copies. Qualify changes with
+`python3 scripts/integration_environment.py backups`: it uses disposable accounts, checks authentication
+and resumable HTTP delivery, and restores a synthetic archive larger than 2 GiB.
 
 A restore is accepted only when the backup schema exactly matches the deployed database schema.
 Install the matching DNR version and run its migrations before restoring. The data replacement is

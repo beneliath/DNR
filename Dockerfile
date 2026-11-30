@@ -67,7 +67,7 @@ RUN a2enconf zz-dnr-security zz-dnr-capacity zz-dnr-short-links \
 COPY --from=dependencies /app/vendor/ /opt/dnr/vendor/
 COPY VERSION /opt/dnr/VERSION
 RUN install -d -m 0755 /opt/dnr/bin /opt/dnr/backup-public /opt/dnr/geoip \
-    && install -d -o www-data -g www-data -m 0700 /var/lib/dnr/files
+    && install -d -o www-data -g www-data -m 0700 /var/lib/dnr/files /var/lib/dnr/backups /var/lib/dnr/backup-work /var/lib/dnr/audience-exports
 COPY --from=audience-geoip --chmod=0444 /tmp/dbip-city-lite.mmdb /opt/dnr/geoip/dbip-city-lite.mmdb
 COPY docker/dbip-city-NOTICE /opt/dnr/geoip/NOTICE
 COPY --chmod=0644 scripts/compile_device_detector_yaml.php /opt/dnr/bin/compile_device_detector_yaml.php
@@ -95,6 +95,9 @@ COPY --chmod=0644 scripts/process_inbound_mail.php /opt/dnr/bin/process_inbound_
 COPY --chmod=0644 scripts/reconcile_inbound_mail.php /opt/dnr/bin/reconcile_inbound_mail.php
 COPY --chmod=0644 scripts/process_email_outbox.php /opt/dnr/bin/process_email_outbox.php
 COPY --chmod=0644 scripts/native_backup_crypto.php /opt/dnr/bin/native_backup_crypto.php
+COPY --chmod=0755 docker/backup-entrypoint.sh /usr/local/bin/dnr-backup-entrypoint
+COPY --chmod=0644 scripts/check_database_backup_health.php /opt/dnr/bin/check_database_backup_health.php
+COPY --chmod=0644 scripts/process_database_backups.php /opt/dnr/bin/process_database_backups.php
 COPY --chmod=0644 scripts/backup_endpoint.php /opt/dnr/backup-public/export.php
 COPY --chmod=0644 scripts/migrate_persistent_files.php /opt/dnr/bin/migrate_persistent_files.php
 COPY --chmod=0644 scripts/restore_database.php /opt/dnr/bin/restore_database.php

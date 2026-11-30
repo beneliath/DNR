@@ -9,91 +9,69 @@ requireTwoFactorSchema($conn);
 requireAuditLogSchema($conn);
 header('Cache-Control: no-store, max-age=0');
 header('Pragma: no-cache');
-
+$actor = fetchAuthenticationUserById($conn, (int) $_SESSION['user_id']);
+if (!$actor) { http_response_code(403); exit('Forbidden.'); }
+$actor_request = ['user_id' => (int) $actor['id'], 'auth_version' => (int) $actor['auth_version'],
+    'platform_identity' => platformIdentityPayload()];
+$job_status = null;
+$id = $_SESSION['database_backup_last_job'] ?? '';
+$capability = $_SESSION['database_backup_jobs'][$id] ?? null;
+$wants_json = ($_GET['backup_status'] ?? '') === '1' || ($_POST['response_format'] ?? '') === 'json';
+try {
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        requireValidCsrfToken();
+        if (($_POST['action'] ?? '') !== 'backup') throw new InvalidArgumentException('Select a valid database maintenance action.');
+        $password = $_POST['backup_password'] ?? '';
+        $confirmation = $_POST['backup_password_confirmation'] ?? '';
+        if (!is_string($password) || strlen($password) < DNR_DATABASE_BACKUP_MINIMUM_PASSWORD_BYTES
+            || strlen($password) > 1024 || preg_match('/[\x00-\x1F\x7F]/', $password)) {
+            throw new InvalidArgumentException('The backup encryption password must contain 16–1024 characters without control characters.');
+        }
+        if (!is_string($confirmation) || !hash_equals($password, $confirmation)) throw new InvalidArgumentException('The backup encryption passwords do not match.');
+        // Recover a lost acknowledgment without starting another job or consuming another code.
+        if (is_array($capability)) {
+            try { $job_status = requestDatabaseBackupJob($actor_request + ['operation' => 'status', 'id' => $id, 'token' => $capability['token']]); }
+            catch (RuntimeException $exception) { if (!in_array($exception->getCode(), [404, 410], true)) throw $exception; }
+        }
+        if (!in_array($job_status['status'] ?? '', ['queued', 'running', 'verifying'], true)) {
+            $id = bin2hex(random_bytes(16));
+            $capability = ['token' => bin2hex(random_bytes(32)), 'created_at' => time()];
+            foreach ($_SESSION['database_backup_jobs'] ?? [] as $previous_id => $previous) {
+                if ($previous['created_at'] < time() - 172800) unset($_SESSION['database_backup_jobs'][$previous_id]);
+            }
+            $_SESSION['database_backup_jobs'][$id] = $capability;
+            $_SESSION['database_backup_last_job'] = $id;
+            // Save the capability before enqueueing so reload can recover a lost response.
+            releaseApplicationSessionLock();
+            ignore_user_abort(true);
+            $job_status = requestDatabaseBackupJob($actor_request + ['operation' => 'start', 'id' => $id,
+                'token' => $capability['token'], 'admin_password' => $_POST['admin_password'] ?? '',
+                'admin_code' => $_POST['admin_code'] ?? '', 'backup_password' => $password]);
+        }
+        if (!$wants_json) { header('Location: database_maintenance.php', true, 303); exit; }
+    } elseif (is_array($capability)) {
+        releaseApplicationSessionLock();
+        $job_status = requestDatabaseBackupJob($actor_request + ['operation' => 'status', 'id' => $id, 'token' => $capability['token']]);
+    }
+} catch (Throwable $exception) {
+    $error = $exception->getMessage();
+    if ($wants_json) {
+        http_response_code($exception instanceof InvalidArgumentException ? 400
+            : (in_array($exception->getCode(), [403, 404, 409, 410, 413], true) ? $exception->getCode() : 503));
+    }
+}
+if (($job_status['status'] ?? '') === 'ready') {
+    $job_status['ready_label'] = formatUserTimestamp(gmdate('Y-m-d H:i:s', $job_status['updated_at']), 'M j, Y g:i:s A T');
+}
+if ($wants_json) {
+    header('Content-Type: application/json');
+    echo json_encode(isset($error) ? ['error' => $error] : ($job_status ?? ['status' => 'idle']), JSON_THROW_ON_ERROR);
+    exit;
+}
 require_once __DIR__ . '/file_storage_maintenance_helpers.php';
 $storage_capacity = persistentFileCapacity($conn);
 $storage_health = persistentStorageHealth();
 $maximum_backup_bytes = databaseBackupMaximumBytes();
-$actor_id = (int) $_SESSION['user_id'];
-$actor = fetchAuthenticationUserById($conn, $actor_id);
-if (!$actor) {
-    http_response_code(403);
-    exit('Forbidden.');
-}
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    requireValidCsrfToken();
-    $action = is_string($_POST['action'] ?? null) ? $_POST['action'] : '';
-    $admin_password = is_string($_POST['admin_password'] ?? null)
-        ? $_POST['admin_password']
-        : '';
-    $admin_code = is_string($_POST['admin_code'] ?? null)
-        ? $_POST['admin_code']
-        : '';
-    $backup_password = is_string($_POST['backup_password'] ?? null)
-        ? $_POST['backup_password']
-        : '';
-
-    if ($action !== 'backup') {
-        http_response_code(400);
-        $error = 'Select a valid database maintenance action.';
-    } else {
-        $backup_password_confirmation = is_string($_POST['backup_password_confirmation'] ?? null)
-            ? $_POST['backup_password_confirmation']
-            : '';
-        $encrypted_backup = null;
-        $download_completed = false;
-        $previous_ignore_user_abort = ignore_user_abort(true);
-        try {
-            if (strlen($backup_password) < DNR_DATABASE_BACKUP_MINIMUM_PASSWORD_BYTES
-                || strlen($backup_password) > 1024 || preg_match('/[\x00-\x1F\x7F]/', $backup_password)) {
-                $error = 'The backup encryption password must contain 16–1024 characters without control characters.';
-            } elseif (!hash_equals($backup_password, $backup_password_confirmation)) {
-                $error = 'The backup encryption passwords do not match.';
-            } else {
-                releaseApplicationSessionLock();
-                set_time_limit(920);
-                $encrypted_backup = requestEncryptedDatabaseBackup([
-                    'user_id' => $actor_id, 'auth_version' => (int) $actor['auth_version'],
-                    'admin_password' => $admin_password, 'admin_code' => $admin_code,
-                    'backup_password' => $backup_password,
-                    'platform_identity' => platformIdentityPayload(),
-                ], $maximum_backup_bytes);
-                $filename = 'dnr-database-' . gmdate('Ymd-His') . 'Z.dnrbackup';
-                $download_token = $_POST['download_token'] ?? null;
-                if (is_string($download_token) && preg_match('/\A[a-f0-9]{32}\z/', $download_token)) {
-                    // Acknowledge archive creation without buffering large downloads in JavaScript.
-                    // This signals the download response, not a completed save on the user's disk.
-                    setcookie('dnr_backup_' . $download_token, json_encode([
-                        'filename' => $filename,
-                        'createdAt' => formatUserTimestamp(gmdate('Y-m-d H:i:s'), 'M j, Y g:i:s A T'),
-                    ], JSON_THROW_ON_ERROR), [
-                        'expires' => time() + 600,
-                        'path' => accountCookiePath(),
-                        'secure' => requestUsesHttps() || applicationRequiresHttps(),
-                        'httponly' => false,
-                        'samesite' => 'Strict',
-                    ]);
-                }
-                header('Content-Type: application/octet-stream');
-                header('Content-Disposition: attachment; filename="' . $filename . '"');
-                header('Content-Length: ' . $encrypted_backup['size']);
-                header('X-Content-Type-Options: nosniff');
-                if (readfile($encrypted_backup['path']) === false) throw new RuntimeException('Unable to stream the encrypted backup.');
-                $download_completed = true;
-            }
-        } catch (Throwable $exception) {
-            applicationLog('error', 'Database backup request failed');
-            $error = $exception->getMessage();
-        } finally {
-            if ($encrypted_backup !== null) @unlink($encrypted_backup['path']);
-            ignore_user_abort((bool) $previous_ignore_user_abort);
-        }
-        if ($download_completed) {
-            exit();
-        }
-    }
-}
 $estimated_backup_bytes = null;
 try {
     $estimated_backup_bytes = databaseBackupEstimatedBytes($conn);
@@ -165,14 +143,11 @@ try {
                 <strong id="database-backup-last-created"><?php echo htmlspecialchars($last_backup_label, ENT_QUOTES, 'UTF-8'); ?></strong>
             </p>
             <?php if ($estimated_backup_bytes !== null): ?>
-                <p class="<?php echo $estimated_backup_bytes >= $maximum_backup_bytes * 0.8 ? 'database-warning' : 'maintenance-note'; ?>">
-                    Estimated uncompressed backup data: <?php echo htmlspecialchars(databaseBackupMaximumSizeLabel($estimated_backup_bytes)); ?>
-                    of <?php echo htmlspecialchars(databaseBackupMaximumSizeLabel($maximum_backup_bytes)); ?>.
-                    This estimate includes uploaded files and database statistics. Downloads are compressed before encryption; the final file size depends on the contents. The limit applies to uncompressed data, which may differ from this estimate.
-                    <?php if ($estimated_backup_bytes >= $maximum_backup_bytes): ?>
-                        The estimated uncompressed data exceeds the browser export limit. Ask your administrator to back up the database and uploaded files together on the server.
-                    <?php elseif ($estimated_backup_bytes >= $maximum_backup_bytes * 0.8): ?>
-                        Capacity is approaching the export limit. Arrange a coordinated database and file-storage backup before adding more attachments.
+                <p class="maintenance-note">
+                    Estimated uncompressed backup data: <?php echo htmlspecialchars(databaseBackupMaximumSizeLabel($estimated_backup_bytes)); ?>.
+                    Backups are compressed and encrypted as they are created. Available backup disk space determines capacity.
+                    <?php if ($maximum_backup_bytes !== DNR_DATABASE_BACKUP_DEFAULT_MAX_BYTES): ?>
+                        Configured uncompressed limit: <?php echo htmlspecialchars(databaseBackupMaximumSizeLabel($maximum_backup_bytes)); ?>.
                     <?php endif; ?>
                 </p>
             <?php endif; ?>
@@ -184,7 +159,6 @@ try {
             <form method="post" action="database_maintenance.php" autocomplete="off" id="database-backup-form">
                 <?php echo csrfInput(); ?>
                 <input type="hidden" name="action" value="backup">
-                <input type="hidden" name="download_token" id="database-backup-token" value="">
 
                 <label for="backup_admin_password">Your Administrator Password</label>
                 <input type="password" name="admin_password" id="backup_admin_password" autocomplete="current-password" maxlength="72" required>
@@ -200,21 +174,28 @@ try {
                 <label for="backup_password_confirmation">Confirm Backup Encryption Password</label>
                 <input type="password" name="backup_password_confirmation" id="backup_password_confirmation" autocomplete="new-password" minlength="<?php echo DNR_DATABASE_BACKUP_MINIMUM_PASSWORD_BYTES; ?>" required>
 
-                <button type="submit" class="button-add">Encrypt and Download Backup</button>
+                <button type="submit" class="button-add">Create Encrypted Backup</button>
             </form>
-            <div id="database-backup-status" class="database-backup-status" hidden>
+            <div id="database-backup-status" class="database-backup-status"
+                data-job="<?php echo htmlspecialchars(json_encode($job_status, JSON_THROW_ON_ERROR), ENT_QUOTES, 'UTF-8'); ?>"<?php echo $job_status ? '' : ' hidden'; ?>>
                 <div class="database-backup-progress-heading">
-                    <strong id="database-backup-stage">Creating Your Backup</strong>
+                    <strong id="database-backup-stage"><?php echo match ($job_status['status'] ?? '') {
+                        'ready' => 'Backup Ready', 'failed' => 'Backup Failed', default => 'Creating Your Backup',
+                    }; ?></strong>
                     <span id="database-backup-elapsed" class="database-backup-elapsed"></span>
                 </div>
                 <div id="database-backup-progress" class="database-backup-progress" role="progressbar"
                     aria-labelledby="database-backup-stage" aria-describedby="database-backup-message"
-                    aria-valuemin="0" aria-valuemax="100"><span></span></div>
-                <p id="database-backup-message" role="status" aria-live="polite" aria-atomic="true"></p>
+                    aria-valuemin="0" aria-valuemax="100"<?php echo in_array($job_status['status'] ?? '', ['queued', 'running', 'verifying'], true) ? '' : ' hidden'; ?>><span></span></div>
+                <p id="database-backup-message" role="status" aria-live="polite" aria-atomic="true"><?php echo htmlspecialchars($job_status['message'] ?? ''); ?></p>
+                <a id="database-backup-download" class="button-add"<?php echo ($job_status['status'] ?? '') === 'ready' ? '' : ' hidden'; ?>
+                    href="database_backup_download.php?job=<?php echo htmlspecialchars($job_status['id'] ?? ''); ?>">Download Backup</a>
+                <p id="database-backup-checksum" class="maintenance-note"></p>
+                <noscript><p><a href="database_maintenance.php">Refresh Backup Progress</a></p></noscript>
             </div>
             <p class="maintenance-note">
-                Backups are compressed and then encrypted. Maximum uncompressed backup data:
-                <?php echo htmlspecialchars(databaseBackupMaximumSizeLabel($maximum_backup_bytes)); ?>.
+                Backup creation continues if you close this page. Return in the same signed-in browser to download the verified archive.
+                Downloads are available for 24 hours and can be retried or resumed. Check your browser’s Downloads to confirm the file finished saving.
             </p>
         </section>
 

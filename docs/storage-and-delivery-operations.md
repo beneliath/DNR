@@ -31,10 +31,49 @@ and exits with an error if Docker still needs more space.
 PDFs, PowerPoints, and portraits remain immutable files in `uploaded_files`.
 The database holds references, metadata, and checksums. Replacing or removing a
 file detaches its reference; it does not immediately delete the old bytes.
-Database Backup shows current and retained byte totals. Its archive-size warning
-still includes the base64 expansion of retained files. Use the native encrypted
-backup when data exceeds the browser archive limit; do not silently raise the
-limit without budgeting exporter memory and temporary space.
+Database Backup shows current and retained byte totals. Its estimate includes the
+base64 expansion of retained files. Background exports stream compressed encrypted
+archives to the isolated `backup_jobs` volume, verify them, and retain completed
+archives for 24 hours. Capacity is disk-limited by default; the old 2 GiB in-memory
+cap no longer applies. Preserve the configured free-space reserve, monitor all
+account volumes, and download/offload valuable archives before expiry. Use the
+native restore-verified deployment backup for scheduled and off-host recovery.
+The private `backup_restore_work` volume stages plaintext only for CLI restores;
+use host disk encryption and clean up abandoned restore staging with maintenance
+processes stopped. See README's encrypted backup configuration and restore runbook.
+
+MessageMonkey audience exports use the existing `audience-jobs` worker to write
+CSV files and a ZIP on the private `audience_exports` volume. JSON reads are
+bounded by bytes and rows; individual saved export records are limited to 16 MiB.
+Completed ZIPs remain available for 24 hours and support authenticated byte-range
+downloads through the isolated download pool. Expired or failed downloads can be
+prepared again from their saved export rows without reselecting live connections.
+Deleting a connection invalidates affected cached ZIPs before redacting its rows;
+deleting export history removes access immediately. Cleanup preserves downloads
+already holding a file lock. This disposable cache is excluded from recovery
+backups and can be rebuilt from the database.
+
+Keep enough free disk for both CSV staging and ZIP output. The worker reserves
+1 GiB (`DNR_AUDIENCE_EXPORT_MIN_FREE_BYTES`, minimum 64 MiB) and checks additional
+space before compression; exhausted storage produces a retryable export failure.
+Monitor the audience worker and `Audience ZIP downloads` queue in Gatus. The
+archive builder restarts interrupted work from its saved rows and checks current
+editor permission before publishing it.
+
+Campaign review, recipient preparation, and resend selection now read bounded
+batches rather than buffering the entire audience. Candidate reads also use a
+2 MiB batch budget and reject individual custom-field payloads above 16 MiB.
+The 100,000-recipient limit still applies. Recipient preparation remains one transaction: a bad final
+recipient rolls back the whole snapshot, and retries cannot publish a partial
+send. Named resend membership is sealed with each original recipient so later
+tag changes cannot alter the approved resend audience.
+
+Run `python3 scripts/integration_environment.py audience-capacity` for isolated
+archive recovery, download-pool, queue-health, and campaign integration checks.
+Set `DNR_AUDIENCE_LARGE_EXPORT=1 DNR_CAMPAIGN_SCALE_COUNT=100000
+DNR_CAMPAIGN_SCALE_FIELD_BYTES=4096` to include the larger-than-2.5-GiB ZIP and
+100,000-recipient memory qualification. These fixtures use disposable databases
+and fake delivery adapters; they never send external mail.
 
 The `file-monitor` service runs a bounded checksum pass every minute, carries its
 cursor and outstanding failures across restarts, and probes actual write/fsync

@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+require_once __DIR__.'/../../audience_export_jobs.php';
 
 /** Contacts, definitions, and transfer screens after the shared authentication/access gates. */
 function renderAudienceContactsWorkspace(
@@ -93,6 +94,7 @@ if($isPost){
             case 'duplicate_segment':$original=$store->one('SELECT * FROM marketing_segments WHERE id=? AND audience_id=?',[$id,$audienceId]);if(!$original)throw new InvalidArgumentException('Segment unavailable.');$store->saveSegment(audienceText($_POST,'name'),audienceLegacyRules(audienceJson($original['filters_json']),$tags),0,0);$redirect=$url(['view'=>'segments']);$message='Segment copied.';break;
             case 'preview_segment':
                 [$where,$params]=$store->where($filters,$rules);$count=(int)$store->one("SELECT COUNT(*) n FROM marketing_contacts c WHERE $where",$params)['n'];$sample=$store->all("SELECT c.id,c.email,c.first_name,c.last_name FROM marketing_contacts c WHERE $where ORDER BY c.id DESC LIMIT 10",$params);releaseApplicationSessionLock();header('Content-Type: application/json');header('Cache-Control: no-store');echo json_encode(['count'=>$count,'people'=>$sample],JSON_THROW_ON_ERROR);exit;
+            case 'prepare_export':requestAudienceExportArchive($store,$id);$redirect=$url(['view'=>'job','id'=>$id]);$message='Your download is being prepared.';break;
             case 'queue_export':$id=$store->queueSelection('export','Connections export',$store->selectedWhere($_POST,$filters,$rules));$redirect=$url(['view'=>'job','id'=>$id]);break;
             case 'unsubscribe_emails':$id=$store->queueEmailUnsubscribe(audienceText($_POST,'emails',1300000));$redirect=$url(['view'=>'job','id'=>$id]);break;
             case 'bulk':
@@ -128,27 +130,14 @@ if($isPost){
 }
 
 if(($_GET['api']??'')==='job'){
-    if(!$canManage){http_response_code(403);exit;}try{$job=$store->job($id);}catch(InvalidArgumentException){http_response_code(404);exit('Operation not found.');}releaseApplicationSessionLock();header('Content-Type: application/json');header('Cache-Control: no-store');echo json_encode(array_intersect_key($job,array_flip(['id','state','total','processed','added','updated','skipped','errors','error_message','updated_at'])),JSON_THROW_ON_ERROR);exit;
+    if(!$canManage){http_response_code(403);exit;}try{$job=$store->job($id);}catch(InvalidArgumentException){http_response_code(404);exit('Operation not found.');}releaseApplicationSessionLock();header('Content-Type: application/json');header('Cache-Control: no-store');echo json_encode(array_intersect_key($job,array_flip(['id','state','total','processed','added','updated','skipped','errors','error_message','updated_at']))+['archive_state'=>$job['params']['archive_state']??''],JSON_THROW_ON_ERROR);exit;
 }
 if(isset($_GET['download'])){
     if(!$canExport){http_response_code(403);exit('Export requires an editor or administrator.');}
     try{$job=$store->job($id);}catch(InvalidArgumentException){http_response_code(404);exit('Operation not found.');}$errors=($_GET['download']==='errors');if(!$errors&&($job['job_type']!=='export'||$job['state']!=='complete')){http_response_code(409);exit('Wait for the export to finish.');}
     if(!$errors&&($job['params']['export_format']??'')==='mailchimp'){
         releaseApplicationSessionLock();
-        $records=(static function()use($store,$id):Generator{
-            $last=0;
-            do{
-                $items=$store->all("SELECT id,result_json FROM marketing_job_items WHERE job_id=? AND id>? AND state='exported' ORDER BY id LIMIT 500",[$id,$last]);
-                foreach($items as$item){$last=(int)$item['id'];yield audienceJson($item['result_json']);}
-            }while(count($items)===500);
-        })();
-        $previousAbort=ignore_user_abort(true);
-        try{
-            audienceWithExportArchive($job['params'],$records,static function(string $path,string $name):void{
-                header('Content-Type: application/zip');header('Content-Disposition: attachment; filename="'.$name.'"');
-                header('Cache-Control: no-store');header('X-Content-Type-Options: nosniff');header('Content-Length: '.filesize($path));readfile($path);
-            });
-        }catch(Throwable $e){applicationLog('error','Audience ZIP export failed',['job_id'=>$id,'error'=>$e->getMessage()]);if(!headers_sent()){http_response_code(503);echo 'Unable to prepare this export. Please try again.';}}finally{ignore_user_abort((bool)$previousAbort);}
+        header('Location: '.(audienceExportAvailable($job)?'audience_export_download.php?id='.$id:$url(['view'=>'job','id'=>$id])),true,303);
         exit;
     }
     releaseApplicationSessionLock();header('Content-Type: text/csv; charset=UTF-8');header('Content-Disposition: attachment; filename="audience-'.($errors?'import-errors':'people').'-'.$id.'.csv"');header('Cache-Control: no-store');$output=fopen('php://output','w');$last=0;$written=false;
