@@ -2122,7 +2122,7 @@
       "Select Mattermost next to Account Security to manage linked Mattermost accounts.",
       "Select Calendar Subscriptions to manage private calendar links. Calendar is highlighted in the sidebar.",
       "Use JPEG, PNG, or WebP for a photo, then review the crop before saving. The maximum upload is 5 MB.",
-      "The recovery email is displayed here. Use the separate Change Recovery Email form to verify a new address.",
+      "The recovery email is displayed here. Expand Change Recovery Email to reveal the separate verification form.",
       "Scroll to Notifications to choose Daily Digest delivery time and days, then select Save Changes."
     ],
     "file": "screenshots/profile.png",
@@ -2576,17 +2576,17 @@
   {
     "chapter": 12,
     "id": "backup",
-    "title": "Export an encrypted backup with uploaded files",
+    "title": "Create and download an encrypted backup",
     "route": "database_maintenance.php",
     "steps": [
-      "Open Database. The encrypted snapshot includes application records, PDF notes, PowerPoint files, and uploaded portraits.",
-      "Enter your administrator password and a fresh factor. Choose and confirm a unique backup password of at least 16 characters, then Encrypt and Download Backup.",
-      "Keep the page open while the export runs. Check the success message, Last backup created, and browser Downloads for completion.",
-      "Keep the complete .dnrbackup file, its password, and the separate 2FA key securely backed up. Ask the deployment operator to restore records and files together."
+      "Open Database. The encrypted snapshot includes application records, PDF notes, PowerPoint files, and uploaded portraits. Resolve any storage warning first.",
+      "Enter your administrator password. Choose and confirm a unique backup password of at least 16 characters, then select Create Encrypted Backup. Enter a fresh authenticator or unused recovery code in the dialog and select Verify and Create Backup.",
+      "Creation continues in the background if you leave the page. Return in the same signed-in browser to check progress. After verification, select Download Backup within 24 hours; downloads can be retried or resumed.",
+      "Check browser Downloads to confirm the complete file was saved. Keep the .dnrbackup file, its exact password, and the separate original 2FA key securely backed up. The deployment operator follows the full restore runbook for the target Account."
     ],
     "file": "screenshots/backup.png",
     "note": "The credential and download section is shown with empty fields. No backup was exported during capture.",
-    "captured_at": "2026-11-18",
+    "captured_at": "2026-11-30",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
       "device_scale_factor": 4.53125,
@@ -2595,18 +2595,54 @@
         "height": 1000
       },
       "clip": {
-        "x": 270,
+        "x": 290,
         "y": 0,
-        "width": 1010,
-        "height": 850
+        "width": 444,
+        "height": 555
       },
       "source": "native browser PNG; no resizing or sharpening",
       "dpi": 435,
       "native_pixels": [
-        4577,
-        3852
+        2012,
+        2515
       ],
-      "sha256": "3b4916db9da30567b8106f2d6f902332434a8533d6b0446e3086afc997334ab2"
+      "sha256": "f3244a66c314343ac2af87cc332574be161c45af3d3fb6b7f22aa773926be452"
+    },
+    "focus": "#database-backup-form"
+  },
+  {
+    "chapter": 12,
+    "id": "backup-confirmation",
+    "title": "Confirm encrypted backup creation",
+    "route": "database_maintenance.php",
+    "steps": [
+      "After filling in the administrator and backup password fields, select Create Encrypted Backup.",
+      "Enter a fresh authenticator code or an unused recovery code, then select Verify and Create Backup. The backup begins only after successful confirmation.",
+      "Cancel or Escape closes the dialog without starting a backup and preserves the password fields. A rejected code must be replaced with a fresh code."
+    ],
+    "file": "screenshots/backup-confirmation.png",
+    "note": "The confirmation dialog is shown with no code entered. No backup was exported during capture.",
+    "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
+    "captured_at": "2026-11-30",
+    "capture": {
+      "device_scale_factor": 4.53125,
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "clip": {
+        "x": 384,
+        "y": 317,
+        "width": 496,
+        "height": 365
+      },
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 435,
+      "native_pixels": [
+        2248,
+        1654
+      ],
+      "sha256": "05293df6118200668e18f405068cfa177aeaa3fcaa740aa428899b2d6bea553d"
     }
   },
   {
@@ -2933,7 +2969,7 @@
     "title": "Verify a new recovery email",
     "route": "profile.php",
     "steps": [
-      "In Change Recovery Email, enter the new address, then the current password and a fresh authenticator code when required.",
+      "Select the Change Recovery Email heading to expand its initially collapsed form. Enter the new address, current password, and a fresh authenticator code when required.",
       "Select Verify New Email Address, then follow the verification message at the new address.",
       "Your old address stays active until verification. The change signs out all sessions and pauses the digest.",
       "Cancel a pending change or resend verification from My Profile if needed."
@@ -2941,7 +2977,7 @@
     "focus": "#recovery-email-heading",
     "file": "screenshots/recovery-email.png",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-11-18",
+    "captured_at": "2026-11-30",
     "capture": {
       "device_scale_factor": 4.53125,
       "viewport": {
@@ -2952,15 +2988,15 @@
         "x": 270,
         "y": 0,
         "width": 1010,
-        "height": 812
+        "height": 831
       },
       "source": "native browser PNG; no resizing or sharpening",
       "dpi": 435,
       "native_pixels": [
         4577,
-        3679
+        3765
       ],
-      "sha256": "5e5bbdcb0190e4c7bea6ef0d82297a04e93dade86d6424b97b63a40394e2a1a7"
+      "sha256": "207588049fcc1754bed48774b73625a49e4abb829b771dd737cf953deca0c85f"
     }
   },
   {
@@ -3603,7 +3639,7 @@
     "title": "Set Account and Shared Recipients",
     "route": "reimbursement_setup.php",
     "steps": [
-      "Administrators set the Account Name in Account Settings. Reimbursement Setup displays it and lets you edit the bookkeeper name, email, and phone.",
+      "Administrators open Expense Settings in the sidebar to reach Reimbursement Setup. The Account Name comes from Account Settings; edit the bookkeeper name, email, and phone here.",
       "Set Bcc Email Address for a hidden copy and Cc Email Address for a visible shared copy. Check the resulting recipients on each submission review.",
       "Select Save Reimbursement Setup and complete administrator confirmation when requested. Changes affect drafts and future submissions, not saved original packages."
     ],

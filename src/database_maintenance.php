@@ -164,8 +164,10 @@ try {
                 <input type="password" name="admin_password" id="backup_admin_password" autocomplete="current-password" maxlength="72" required>
 
                 <?php if (empty($_SESSION['_demo_password_only_auth'])): ?>
-                    <label for="backup_admin_code">Fresh Authenticator Code or Recovery Code</label>
-                    <input type="text" name="admin_code" id="backup_admin_code" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" required>
+                    <div id="database-backup-factor-fields">
+                        <label for="backup_admin_code">Fresh Authenticator Code or Recovery Code</label>
+                        <input type="text" name="admin_code" id="backup_admin_code" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" required>
+                    </div>
                 <?php endif; ?>
 
                 <label for="backup_password">New Backup Encryption Password</label>
@@ -176,6 +178,18 @@ try {
 
                 <button type="submit" class="button-add">Create Encrypted Backup</button>
             </form>
+            <?php if (empty($_SESSION['_demo_password_only_auth'])): ?>
+                <dialog id="database-backup-factor-dialog" class="confirmation-dialog" aria-labelledby="database-backup-factor-title" aria-describedby="database-backup-factor-description">
+                    <h2 id="database-backup-factor-title">Confirm Backup Creation</h2>
+                    <p id="database-backup-factor-description" class="dialog-supporting-text">Enter a fresh code from your authenticator app or an unused recovery code to create your encrypted backup.</p>
+                    <form method="dialog" id="database-backup-factor-form" autocomplete="off">
+                        <div class="confirmation-dialog-actions">
+                            <button type="button" class="button-secondary" id="database-backup-factor-cancel">Cancel</button>
+                            <button type="submit" class="button-primary">Verify and Create Backup</button>
+                        </div>
+                    </form>
+                </dialog>
+            <?php endif; ?>
             <div id="database-backup-status" class="database-backup-status"
                 data-job="<?php echo htmlspecialchars(json_encode($job_status, JSON_THROW_ON_ERROR), ENT_QUOTES, 'UTF-8'); ?>"<?php echo $job_status ? '' : ' hidden'; ?>>
                 <div class="database-backup-progress-heading">
@@ -203,13 +217,14 @@ try {
             <h2>Restore Procedure</h2>
             <p>Restore is intentionally unavailable to the web process. From the deployment host:</p>
             <ol>
-                <li>Confirm that the matching DNR release, Docker Compose, the original 2FA encryption key, all database secret files, the encrypted backup, and its exact password are available.</li>
-                <li>Place the backup in <code>backups/</code>, create <code>secrets/backup_password</code> with the exact password and no trailing newline, then set both files to mode <code>600</code>.</li>
+                <li>Use the target Account's Compose project, environment, and enabled override files for every command. Confirm that the matching DNR release, original 2FA encryption key, database secret files, encrypted backup, and its exact password are available.</li>
+                <li>Place the backup in <code>backups/</code> and put its exact password, without a trailing newline, in the configured backup password file. Keep both private and confirm that the maintenance container can read them and its database secrets; mode <code>600</code> alone does not grant the container access.</li>
+                <li>Check available disk space for the complete decrypted archive in the private restore-work volume, the restored uploaded files, and the configured free-space reserve. Restore staging uses disk, not browser memory.</li>
                 <li>Create a separate root-level SQL safety dump of the current database.</li>
-                <li>Stop <code>ingress</code>, <code>web</code>, <code>backup</code>, <code>geocoder</code>, and any enabled mail/cache workers before restoring.</li>
+                <li>Stop every application pool and worker, including <code>ingress</code>, <code>web</code>, <code>downloads</code>, <code>backup</code>, <code>audience-jobs</code>, geocoding, file/data maintenance, and any enabled mail, cache, AI, or document workers. Leave only the database running for the restore.</li>
                 <li>The restore command validates checksums and restores uploaded files to the persistent volume before replacing the database. Keep the existing volume and its recovery control file for rollback.</li>
                 <li>Run <code>docker compose --profile maintenance run --rm --no-deps maintenance /backups/FILE.dnrbackup RESTORE</code>.</li>
-                <li>Run <code>migrator</code> and <code>file-migrator</code>, restart the stopped services, and wait for their health checks to pass.</li>
+                <li>Only after the restore succeeds, run <code>migrator</code> and <code>file-migrator</code>, restart all previously enabled services and workers, and wait for their health checks to pass. If it fails, follow the runbook's failure procedure before continuing.</li>
                 <li>Sign in with an account contained in the restored backup and verify records, uploaded files and the <code>database_restored</code> audit event. Existing sessions and calendar links are revoked. Pending mail is quarantined and email stays held until an operator reconciles provider receipts and later opt-outs using the documented recovery procedure.</li>
             </ol>
             <p class="maintenance-note">The authoritative copy-and-paste procedure—including prerequisites, a clean disaster-recovery database, verification, failure cleanup, and SQL safety-dump rollback—is in README.md under “Exact database restore runbook.” Follow every numbered step; do not skip the safety dump, service stop, or session invalidation.</p>

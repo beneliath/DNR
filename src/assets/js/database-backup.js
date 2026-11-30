@@ -10,6 +10,12 @@
     const elapsed = document.getElementById('database-backup-elapsed');
     const download = document.getElementById('database-backup-download');
     const checksum = document.getElementById('database-backup-checksum');
+    const factorDialog = document.getElementById('database-backup-factor-dialog');
+    const factorForm = document.getElementById('database-backup-factor-form');
+    const factorFields = document.getElementById('database-backup-factor-fields');
+    const factorCode = document.getElementById('backup_admin_code');
+    const useFactorDialog = factorDialog && factorForm && factorFields && factorCode
+        && typeof factorDialog.showModal === 'function';
     let timer = null;
     let submitting = false;
     let failures = 0;
@@ -71,18 +77,21 @@
             schedule(Math.min(30000, 2000 * Math.pow(2, Math.min(failures, 4))));
         }
     }
-    form.addEventListener('submit', async function (event) {
-        if (event.defaultPrevented) return;
-        event.preventDefault();
+    async function startBackup() {
         if (submitting || active) return;
         submitting = true;
         window.clearTimeout(timer);
         const data = new FormData(form);
+        if (useFactorDialog) {
+            data.set('admin_code', factorCode.value);
+            factorCode.value = '';
+            factorDialog.close();
+        }
         data.set('response_format', 'json');
         pending(true); status.hidden = false; download.hidden = true;
         stage.textContent = 'Starting Your Backup'; message.textContent = 'Checking authentication and queuing your encrypted backup…';
         try {
-            const job = await request(form.action, { method: 'POST', body: data });
+            const job = await request(form.getAttribute('action'), { method: 'POST', body: data });
             form.querySelectorAll('input[type="password"], input[name="admin_code"]').forEach(function (field) { field.value = ''; });
             render(job);
         } catch (error) {
@@ -90,6 +99,34 @@
             if (error.status && error.status < 500) { pending(false); stage.textContent = 'Backup Not Started'; }
             else { message.textContent = 'The request was interrupted. Checking whether your backup started…'; schedule(2000); }
         } finally { submitting = false; }
+    }
+    if (useFactorDialog) {
+        // Keep the ordinary required field usable without JavaScript. Moving it
+        // into its own form makes validation run only when the dialog is shown.
+        factorForm.prepend(factorFields);
+        factorCode.classList.add('confirmation-dialog-input');
+        factorFields.querySelector('label').classList.add('confirmation-dialog-label');
+        document.getElementById('database-backup-factor-cancel').addEventListener('click', function () { factorCode.value = ''; factorDialog.close(); });
+        factorDialog.addEventListener('cancel', function () { factorCode.value = ''; });
+        factorForm.addEventListener('submit', async function (event) {
+            event.preventDefault();
+            if (!factorDialog.open || !factorForm.reportValidity() || !form.reportValidity()) return;
+            await startBackup();
+        });
+    }
+    form.addEventListener('submit', async function (event) {
+        if (event.defaultPrevented) return;
+        event.preventDefault();
+        if (submitting || active) return;
+        if (useFactorDialog) {
+            if (!factorDialog.open) {
+                factorCode.value = '';
+                factorDialog.showModal();
+                factorCode.focus();
+            }
+            return;
+        }
+        await startBackup();
     });
     try { render(JSON.parse(status.dataset.job || 'null')); } catch (error) { /* Poll authoritative server state. */ }
     if (!active) schedule(0);

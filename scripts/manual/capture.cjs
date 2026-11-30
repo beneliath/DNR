@@ -145,6 +145,14 @@ const targets={
    if(s.id==='elevation'){await page.locator('a[data-admin-unlock-link]:visible').first().click();await page.locator('#admin-unlock-dialog[open]').waitFor({state:'visible'});}
    if(s.id==='dark')await page.locator('[data-theme-toggle]').last().click();
    if(s.id==='mobile')await page.locator('[data-nav-toggle]').click();
+   if(s.id==='recovery-email')await page.locator('.profile-recovery-email > summary').click();
+   if(s.id==='backup-confirmation'){
+    await page.locator('#backup_admin_password').fill('FictionalPreviewPassword!');
+    await page.locator('#backup_password').fill('FictionalBackupPassword!');
+    await page.locator('#backup_password_confirmation').fill('FictionalBackupPassword!');
+    await page.getByRole('button',{name:'Create Encrypted Backup',exact:true}).click();
+    await page.locator('#database-backup-factor-dialog[open]').waitFor({state:'visible'});
+   }
    if(s.id==='new-engagement-toolbar'){
     await page.locator('#organization_id').selectOption(String(f.org));
     await page.locator('#event_title').fill('Community Learning Weekend');
@@ -284,6 +292,10 @@ const targets={
     const v=page.viewportSize();clip={x:270,y:0,width:v.width-270,height:mapFigure||['engagement-form','task-form'].includes(s.id)?v.height:Math.min(850,v.height)};
    }
    const footer=page.locator('.app-footer');const fb=await footer.count()?await footer.boundingBox():null;
+   if(s.id==='backup'){
+    const box=await page.locator('#database-backup-form').evaluate(e=>{const r=e.closest('section').getBoundingClientRect();return {x:r.x,width:r.width,bottom:r.bottom};});
+    clip={x:Math.max(0,Math.floor(box.x-8)),y:0,width:Math.min(page.viewportSize().width-Math.max(0,Math.floor(box.x-8)),Math.ceil(box.width+16)),height:Math.min(850,Math.ceil(box.bottom+8))};
+   }
    if(fb&&fb.y>clip.y+160&&fb.y<clip.y+clip.height)clip.height=Math.floor(fb.y-clip.y-8);
    if(['bulk-speaker-review','bulk-user-review','bulk-user-confirmation'].includes(s.id)){const box=await page.locator('main').boundingBox();clip={x:Math.max(0,Math.floor(box.x-8)),y:0,width:Math.min(page.viewportSize().width-Math.max(0,Math.floor(box.x-8)),Math.ceil(box.width+16)),height:Math.min(850,Math.ceil(box.y+box.height))};}
    if(['engagement-list','organizations','contacts','speakers','tasks','task-confirmation','task-archived','reimbursement-expenses','reimbursement-requests'].includes(s.id)){

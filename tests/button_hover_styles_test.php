@@ -71,10 +71,10 @@ $source_iterator = new RecursiveIteratorIterator(
     new RecursiveDirectoryIterator(__DIR__ . '/../src', FilesystemIterator::SKIP_DOTS)
 );
 foreach ($source_iterator as $source_file) {
-    // Generated map bundles contain the MapLibre runtime. Its upstream color
-    // constants are not application hover styles and are covered by the
-    // generated-asset tests instead.
-    if (in_array($source_file->getFilename(), ['map.min.js', 'map-pin.min.js', 'maplibre-worker.min.js'], true)
+    // Generated map/chart bundles contain upstream named CSS color palettes.
+    // These are not application hover styles. Scan their application sources
+    // here; generated-asset checks verify that the bundles match those sources.
+    if (in_array($source_file->getFilename(), ['map.min.js', 'map-pin.min.js', 'maplibre-worker.min.js', 'short-link-stats.min.js'], true)
         || preg_match('/^map-shared-[A-Z0-9]+\.min\.js$/', $source_file->getFilename()) === 1) {
         continue;
     }

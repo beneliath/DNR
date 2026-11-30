@@ -1,4 +1,4 @@
-FROM php:8.6.0-apache@sha256:0b06b358a7d59cca80e0528aad0e49b43208c3a74754ffcd8a12d7727058511e
+FROM php:8.6.0-apache@sha256:17e914da4f48db2a395f3a9e69206cd311b2d8dfdebc802477a31a69a246ecff
 
 # The public edge contains the reverse proxy and a read-only deployment notice.
 # It has no business routes, Composer dependencies, migrations, database clients,

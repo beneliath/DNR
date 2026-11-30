@@ -9,7 +9,7 @@ $backup_path = $argv[1] ?? '';
 $confirmation = $argv[2] ?? '';
 if (in_array($backup_path, ['-h', '--help'], true)) {
     fwrite(STDOUT, "Usage: restore_database.php /backups/file.dnrbackup RESTORE\n");
-    fwrite(STDOUT, "Stop the web and geocoder services, create a safety dump, then run this command through the maintenance Compose profile.\n");
+    fwrite(STDOUT, "Create a safety dump and stop every application pool and worker, including downloads, backup and audience-jobs. Leave the database running and use the target Account's maintenance Compose profile.\n");
     exit(0);
 }
 if ($backup_path === '' || !is_file($backup_path) || !is_readable($backup_path)) {

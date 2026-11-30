@@ -1330,6 +1330,24 @@ repository root. The example deliberately renames the selected archive to
 `backups/restore.dnrbackup`, so the commands can be copied without shell globs or unresolved path
 variables.
 
+Select the target Account's Compose project, environment file, and complete enabled override
+set before starting. Use that same selection for every command below; the bare `docker compose`
+examples assume the selected deployment's normal Compose configuration. Do not run a member
+Account restore against the primary Account's database or volumes.
+
+The maintenance container runs as `www-data`. Its configured database secrets, backup password,
+and archive must be readable by that identity. A host-owned mode-`600` file may not be readable
+through a Linux bind mount; retain private ownership or ACLs that allow only the operator and
+the maintenance identity. Check the identity with
+`docker compose --profile maintenance run --rm --no-deps --entrypoint id maintenance`.
+Resolve any permission failure before running the restore; do not make secrets world-readable.
+
+Restore uses the private `backup_restore_work` disk volume for the complete decrypted archive.
+Allow space for that uncompressed data, uploaded-file installation, and the configured free-space
+reserve (1 GiB by default). A small compressed download can require substantially more disk space.
+Normal success and failure remove decrypted staging; a later restore removes staging left by
+an interrupted process after acquiring the account's restore lock.
+
 1. Check out the exact DNR release that created the backup. Restore the matching
    `secrets/dnr_2fa_encryption_key`; create or restore the independent root, application,
    backup-reader, maintenance, geocoder, inbound-mail, and outbound-mail database secret files;
@@ -1373,6 +1391,21 @@ variables.
    chmod 600 secrets/backup_password
    ```
 
+   Before proceeding, verify access using the same maintenance identity as the restore:
+
+   ```sh
+   docker compose --profile maintenance run --rm -T --no-deps --entrypoint sh maintenance -ec '
+     test -r /backups/restore.dnrbackup
+     test -r "$DNR_BACKUP_PASSWORD_FILE"
+     test -r "$MYSQL_PASSWORD_FILE"
+     test -r "$MYSQL_BACKUP_PASSWORD_FILE"
+     test -w "$DNR_DATABASE_BACKUP_TEMP_PATH"
+   '
+   ```
+
+   A failed check means file ownership, private ACLs, configured paths, or restore-volume access
+   must be corrected before continuing. This check does not print secret contents.
+
 4. Before stopping the application, make an independent plaintext SQL safety dump of the current
    database. This file is the rollback point and contains secrets, so retain mode `600` and store it
    only on the deployment host. Keep the existing `uploaded_files` volume intact: the SQL dump
@@ -1389,7 +1422,7 @@ variables.
    that same overlay set as well:
 
    ```sh
-   docker compose stop ingress web downloads backup geocoder file-monitor data-maintenance ai-coach-worker receipt-previews document-scans
+   docker compose stop ingress web downloads backup audience-jobs geocoder file-monitor data-maintenance ai-coach-worker receipt-previews document-scans
    docker compose ps
    ```
 
@@ -1425,7 +1458,7 @@ variables.
    error:
 
    ```sh
-   docker compose up -d web downloads backup geocoder file-monitor data-maintenance ingress
+   docker compose up -d --wait web downloads backup audience-jobs geocoder file-monitor data-maintenance ingress
    install -m 600 /dev/null secrets/backup_password
    rm -f backups/restore.dnrbackup
    ```
@@ -1436,8 +1469,12 @@ variables.
    ```sh
    docker compose run --rm migrator
    docker compose run --rm --no-deps file-migrator
-   docker compose up -d web downloads backup geocoder file-monitor data-maintenance ingress
+   docker compose up -d --wait web downloads backup audience-jobs geocoder file-monitor data-maintenance ingress
    ```
+
+   In both the failure and success paths, also restart every previously enabled mail, cache, AI,
+   receipt-preview, or document worker stopped in step 5, through the same override set. Do not
+   enable services that were disabled before recovery. Check their health before reopening access.
 
 9. Wait for the health check, inspect service status, and run the schema health check directly:
 
@@ -1494,12 +1531,12 @@ as in step 5, prepare a fresh recovery generation, import the safety dump, rerun
 configuration, and restart the services:
 
 ```sh
-docker compose stop ingress web downloads backup geocoder file-monitor data-maintenance ai-coach-worker receipt-previews document-scans
+docker compose stop ingress web downloads backup audience-jobs geocoder file-monitor data-maintenance ai-coach-worker receipt-previews document-scans
 docker compose --profile maintenance run --rm --no-deps --entrypoint php maintenance /opt/dnr/bin/restore_security.php prepare
 docker compose exec -T db sh -c 'MYSQL_PWD="$(cat "$MYSQL_ROOT_PASSWORD_FILE")" mysql -uroot dnr' < backups/pre-restore-safety.sql
 docker compose exec -T db sh -c 'MYSQL_PWD="$(cat "$MYSQL_ROOT_PASSWORD_FILE")" mysql -uroot dnr -e "UPDATE users SET auth_version = auth_version + 1"'
 docker compose run --rm migrator
-docker compose up -d web downloads backup geocoder file-monitor data-maintenance ingress
+docker compose up -d --wait web downloads backup audience-jobs geocoder file-monitor data-maintenance ingress
 docker compose exec web php /opt/dnr/bin/check_schema.php
 ```
 

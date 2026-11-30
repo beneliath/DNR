@@ -55,5 +55,24 @@ class BackupCapacityConfigurationTest(unittest.TestCase):
         self.assertNotIn('timeout=930', ingress)
         self.assertIn('timeout --signal=TERM --kill-after=10s 6h', (ROOT / 'docker/backup-entrypoint.sh').read_text())
 
+    def test_image_qualification_preserves_private_storage(self):
+        result = subprocess.run([
+            'docker', 'compose', '--env-file', '/dev/null', '-p', 'backup-capacity-contract',
+            '-f', str(ROOT / 'docker-compose.yaml'),
+            '-f', str(ROOT / 'docker-compose.dev.yaml'),
+            '-f', str(ROOT / 'docker-compose.ci-image.yaml'),
+            '--profile', 'maintenance', 'config', '--format', 'json',
+        ], env={key: value for key, value in os.environ.items()
+                if not key.startswith(('DNR_', 'COMPOSE_', 'MYSQL_'))},
+            check=True, capture_output=True, text=True)
+        qualified = json.loads(result.stdout)['services']
+        private_storage = {'backup_jobs', 'backup_restore_work', 'audience_exports'}
+        for name in ('backup', 'maintenance', 'web', 'downloads', 'audience-jobs'):
+            def mounts(services):
+                return {(v['source'], v['target'], v.get('read_only', False))
+                        for v in services[name]['volumes'] if v.get('source') in private_storage}
+            with self.subTest(service=name):
+                self.assertEqual(mounts(qualified), mounts(self.services))
+
 if __name__ == '__main__':
     unittest.main()

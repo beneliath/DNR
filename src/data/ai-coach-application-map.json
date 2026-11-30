@@ -1258,7 +1258,7 @@
       ]
     },
     "database_maintenance.php": {
-      "sha256": "be8bc2a3f4c73cac0cc8a5b822a101204d86d038319f6752fc058de169f18acf",
+      "sha256": "9e63c16d7071c46c806f7c546485f177457b9cb5125e17a57438d100c48a39ed",
       "controls": [
         {
           "kind": "h1",
@@ -1295,6 +1295,20 @@
         {
           "kind": "button",
           "label": "Create Encrypted Backup"
+        },
+        {
+          "kind": "h2",
+          "label": "Confirm Backup Creation",
+          "id": "database-backup-factor-title"
+        },
+        {
+          "kind": "button",
+          "label": "Cancel",
+          "id": "database-backup-factor-cancel"
+        },
+        {
+          "kind": "button",
+          "label": "Verify and Create Backup"
         },
         {
           "kind": "a",

@@ -5,17 +5,31 @@ const fs = require('node:fs');
 const vm = require('./helpers/account-context.js');
 const source = fs.readFileSync(require.resolve('../../src/assets/js/database-backup.js'), 'utf8');
 const job = { id: 'a'.repeat(32), status: 'running', created_at: Math.floor(Date.now()/1000)-30, message: 'Creating backup' };
-function fixture(initial = null) {
+function fixture(initial = null, factor = false) {
     const elements = {};
     for (const name of ['status','stage','message','progress','elapsed','download','checksum']) elements['database-backup-'+name] = { hidden: true, textContent: '', dataset: {} };
     elements['database-backup-status'].dataset.job = JSON.stringify(initial);
     const button = { disabled: false };
     const fields = [{value:'password'}, {value:'123456'}];
-    const events = {}, timers = new Map(), requests = [], replies = [];
+    const events = {}, factorEvents = {}, timers = new Map(), requests = [], replies = [];
     let next = 0;
-    const form = elements['database-backup-form'] = { action: 'database_maintenance.php',
-        querySelector: () => button, querySelectorAll: () => fields, setAttribute() {},
+    const form = elements['database-backup-form'] = { action: {name:'action', value:'backup'},
+        getAttribute: name => name === 'action' ? 'database_maintenance.php' : null,
+        querySelector: () => button, querySelectorAll: () => fields, setAttribute() {}, reportValidity: () => true,
         addEventListener(name, handler) { events[name] = handler; } };
+    if (factor) {
+        const code = elements.backup_admin_code = {value: '', valid: true, classList:{add(){}}, focus(){ this.focused = true; }};
+        elements['database-backup-factor-fields'] = {querySelector: () => ({classList:{add(){}}})};
+        elements['database-backup-factor-form'] = {
+            prepend(){}, reportValidity: () => code.valid && code.value !== '',
+            addEventListener(name, handler){ factorEvents[name] = handler; }
+        };
+        elements['database-backup-factor-dialog'] = {
+            open: false, showModal(){ this.open = true; }, close(){ this.open = false; },
+            addEventListener(name, handler){ factorEvents[name] = handler; }
+        };
+        elements['database-backup-factor-cancel'] = {addEventListener(name, handler){ factorEvents.cancelClick = handler; }};
+    }
     const window = {
         async fetch(url, options) {
             requests.push({url, options});
@@ -29,7 +43,7 @@ function fixture(initial = null) {
     };
     vm.runInNewContext(source, {document:{ getElementById:id=>elements[id] }, window, Date, AbortController,
         FormData: class { constructor() { this.values = {}; } set(key,value) { this.values[key]=value; } }});
-    return { elements, button, fields, timers, requests, replies, events, form,
+    return { elements, button, fields, timers, requests, replies, events, factorEvents, form,
         async submit() { await events.submit({defaultPrevented:false, preventDefault(){}}); },
         async tick() { const [id, timer] = timers.entries().next().value; timers.delete(id); await timer.callback(); }
     };
@@ -46,11 +60,50 @@ test('reload resumes polling an existing job without submitting credentials', as
     assert.equal(f.button.disabled,false);
     assert.equal(f.timers.size,0);
 });
+test('backup authentication opens after Create, cancels without posting, and requires a fresh code', async () => {
+    const f = fixture(null, true);
+    const dialog = f.elements['database-backup-factor-dialog'];
+    const code = f.elements.backup_admin_code;
+    await f.submit();
+    assert.equal(dialog.open, true);
+    assert.equal(code.focused, true);
+    assert.equal(f.requests.length, 0);
+    await f.factorEvents.submit({preventDefault(){}});
+    assert.equal(f.requests.length, 0, 'An empty code must not start a backup.');
+    code.value = '123456';
+    f.factorEvents.cancelClick();
+    assert.equal(dialog.open, false);
+    assert.equal(code.value, '');
+    assert.equal(f.fields[0].value, 'password', 'Cancel preserves the password fields.');
+    assert.equal(f.requests.length, 0);
+    await f.submit();
+    code.value = 'ABCD-EFGH-JKLM';
+    f.replies.push({data:job});
+    await f.factorEvents.submit({preventDefault(){}});
+    await f.factorEvents.submit({preventDefault(){}});
+    assert.equal(f.requests.length, 1);
+    assert.equal(f.requests[0].options.body.values.admin_code, 'ABCD-EFGH-JKLM');
+    assert.equal(dialog.open, false);
+    assert.equal(code.value, '');
+});
+test('rejected authentication requires another confirmation with a cleared code', async () => {
+    const f = fixture(null, true);
+    await f.submit();
+    f.elements.backup_admin_code.value = '123456';
+    f.replies.push({code:403, data:{error:'Fresh confirmation required'}});
+    await f.factorEvents.submit({preventDefault(){}});
+    assert.equal(f.button.disabled, false);
+    assert.equal(f.elements.backup_admin_code.value, '');
+    await f.submit();
+    assert.equal(f.elements['database-backup-factor-dialog'].open, true);
+    assert.equal(f.requests.length, 1);
+});
 test('submission queues once, clears credentials after acknowledgment, and blocks duplicates', async () => {
     const f=fixture(); f.replies.push({data:job});
     await f.submit(); await f.submit();
     assert.equal(f.requests.length,1);
     assert.equal(f.requests[0].options.method,'POST');
+    assert.equal(f.requests[0].url,'database_maintenance.php', 'A named action input must not mask the form destination.');
     assert.ok(f.fields.every(field=>field.value===''));
     assert.equal(f.button.disabled,true);
 });
