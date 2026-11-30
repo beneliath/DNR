@@ -17,6 +17,10 @@ LABEL = 'org.dnr.disposable-test'
 
 def run_audience_suite(compose, env, suite, extra_env=()):
     background = suite == 'audience_http_integration_test.php'
+    extra_env = list(extra_env)
+    for key in ('DNR_CAMPAIGN_SCALE_COUNT', 'DNR_CAMPAIGN_SCALE_FIELD_BYTES', 'DNR_AUDIENCE_LARGE_EXPORT'):
+        if os.environ.get(key):
+            extra_env += ['-e', key + '=' + os.environ[key]]
     try:
         if background:
             subprocess.run(compose + ['up', '-d', '--no-build', '--wait', 'audience-jobs'], cwd=ROOT, env=env, check=True)
@@ -88,8 +92,8 @@ def main():
     if sys.argv[1:] == ['verify']:
         verify(os.environ.get('DNR_INTEGRATION_PROJECT', ''), os.environ.get('DNR_ISOLATION_TOKEN', ''))
         return
-    if sys.argv[1:] not in ([], ['downloads'], ['coach'], ['uploads'], ['calendar'], ['maintenance'], ['recovery'], ['scanning'], ['reimbursements'], ['authenticated'], ['uiux'], ['functional'], ['actions'], ['data-management'], ['test-account-closeout'], ['event-tasks'], ['audience'], ['audience-ses'], ['audience-minor-fixes'], ['audience-signup'], ['audience-presend'], ['user-timezone'], ['audience-planner'], ['audience-template-transfer'], ['audience-performance'], ['audience-security'], ['audience-data'], ['defensive-data'], ['queue-workers'], ['release-browser']):
-        raise ValueError('Usage: integration_environment.py [downloads|coach|uploads|calendar|maintenance|recovery|scanning|reimbursements|authenticated|uiux|functional|actions|test-account-closeout|event-tasks|audience|audience-ses|audience-minor-fixes|audience-signup|audience-presend|user-timezone|audience-planner|audience-template-transfer|audience-performance|audience-security|audience-data|defensive-data|queue-workers|release-browser|verify]')
+    if sys.argv[1:] not in ([], ['backups'], ['backups-http'], ['downloads'], ['coach'], ['uploads'], ['calendar'], ['maintenance'], ['recovery'], ['scanning'], ['reimbursements'], ['authenticated'], ['uiux'], ['functional'], ['actions'], ['data-management'], ['test-account-closeout'], ['event-tasks'], ['audience'], ['audience-ses'], ['audience-minor-fixes'], ['audience-signup'], ['audience-presend'], ['audience-capacity'], ['user-timezone'], ['audience-planner'], ['audience-template-transfer'], ['audience-performance'], ['audience-security'], ['audience-data'], ['defensive-data'], ['queue-workers'], ['release-browser']):
+        raise ValueError('Usage: integration_environment.py [backups|backups-http|downloads|coach|uploads|calendar|maintenance|recovery|scanning|reimbursements|authenticated|uiux|functional|actions|test-account-closeout|event-tasks|audience|audience-ses|audience-minor-fixes|audience-signup|audience-presend|audience-capacity|user-timezone|audience-planner|audience-template-transfer|audience-performance|audience-security|audience-data|defensive-data|queue-workers|release-browser|verify]')
     browser_only = sys.argv[1:] == ['release-browser']
     uiux_only = sys.argv[1:] in (['uiux'], ['functional'], ['actions'])
     authenticated_only = sys.argv[1:] == ['authenticated']
@@ -140,7 +144,7 @@ def main():
         envfile.write_text(''.join(k + '=' + v + '\n' for k, v in values.items()))
         services = ('web', 'downloads', 'document-scans', 'document-scanner', 'audience-jobs', 'data-maintenance', 'file-monitor', 'file-migrator', 'backup', 'ingress', 'geocoder', 'maintenance', 'key-rotation', 'db', 'migrator', 'mail-ingest', 'ai-coach-worker')
         override = {'services': {s: {'labels': {LABEL: token}} for s in services},
-                    'volumes': {v: {'labels': {LABEL: token}} for v in ('app_sessions', 'uploaded_files', 'db_data', 'db_keyring', 'db_socket', 'scanner_signatures')},
+                    'volumes': {v: {'labels': {LABEL: token}} for v in ('app_sessions', 'uploaded_files', 'audience_exports', 'backup_jobs', 'backup_restore_work', 'db_data', 'db_keyring', 'db_socket', 'scanner_signatures')},
                     'networks': {name: {'labels': {LABEL: token}, 'ipam': {'config': [{'subnet': str(subnet)}]}}
                                  for name, subnet in test_networks.items()}}
         if os.environ.get('DNR_TEST_DATABASE_TMPFS') == '1':
@@ -162,7 +166,7 @@ def main():
         notice = folder / 'notice'; notice.mkdir()
         for service in ('web', 'ingress'):
             override['services'][service]['volumes'] = [str(notice) + ':/run/dnr/deployment:ro']
-        if sys.argv[1:] in (['audience'], ['audience-ses'], ['audience-minor-fixes'], ['audience-signup'], ['audience-presend'], ['user-timezone'], ['audience-planner'], ['audience-template-transfer'], ['audience-performance'], ['audience-security'], ['audience-data'], ['defensive-data']):
+        if sys.argv[1:] in (['audience'], ['audience-ses'], ['audience-minor-fixes'], ['audience-signup'], ['audience-presend'], ['audience-capacity'], ['user-timezone'], ['audience-planner'], ['audience-template-transfer'], ['audience-performance'], ['audience-security'], ['audience-data'], ['defensive-data']):
             override['services']['web']['volumes'].append(str(ROOT/'tests')+':/opt/dnr/tests:ro')
         if browser_only:
             override['services']['web']['environment'].update(DNR_MAIL_TRANSPORT='log', DNR_AI_COACH_ENABLED='0')
@@ -181,6 +185,49 @@ def main():
             subprocess.run(compose + ['up', '-d', '--no-build', '--wait', 'web', 'backup', 'ingress'], cwd=ROOT, env=env, check=True)
             verify(project, token)
             print('Verified isolated integration project: ' + project, flush=True)
+            if sys.argv[1:] in (['backups'], ['backups-http']):
+                subprocess.run(compose + ['exec', '-T', '-u', 'www-data',
+                    '-e', 'DNR_INTEGRATION_TEST=1', '-e', 'DNR_INTEGRATION_TARGET=disposable',
+                    '-e', 'DNR_TEST_SOURCE_DIR=/var/www/html', '-e', 'DNR_TEST_BASE_URL=http://ingress',
+                    'web', 'php', '/opt/dnr/tests/mandatory_two_factor_http_integration_test.php'], cwd=ROOT, env=env, check=True)
+                # A stopped worker must fail health even while Apache still responds.
+                subprocess.run(compose + ['exec', '-T', 'backup', 'sh', '-c',
+                    'kill -STOP "$(cat /var/run/apache2/backup-worker.pid)"'], cwd=ROOT, env=env, check=True)
+                try:
+                    subprocess.run(compose + ['exec', '-T', '-u', 'www-data', 'backup', 'php', '-r',
+                        'file_put_contents("/var/lib/dnr/backups/worker-health", json_encode(["checked_at"=>time()-181,"phase"=>"idle"]));'],
+                        cwd=ROOT, env=env, check=True)
+                    probe = subprocess.run(compose + ['exec', '-T', 'backup', 'php', '/opt/dnr/bin/check_database_backup_health.php'],
+                        cwd=ROOT, env=env, capture_output=True, text=True)
+                    if probe.returncode != 1 or 'heartbeat' not in probe.stderr:
+                        raise RuntimeError('Stopped backup worker incorrectly passed health')
+                finally:
+                    subprocess.run(compose + ['exec', '-T', 'backup', 'sh', '-c',
+                        'kill -CONT "$(cat /var/run/apache2/backup-worker.pid)"'], cwd=ROOT, env=env, check=True)
+                subprocess.run(compose + ['restart', 'backup'], cwd=ROOT, env=env, check=True)
+                subprocess.run(compose + ['up', '-d', '--no-deps', '--no-build', '--wait', 'backup'], cwd=ROOT, env=env, check=True)
+                subprocess.run(compose + ['exec', '-T', 'backup', 'php', '/opt/dnr/bin/check_database_backup_health.php'], cwd=ROOT, env=env, check=True)
+                cleanup = compose + ['run', '--rm', '--no-deps', '--entrypoint', 'php',
+                    '-e', 'DNR_INTEGRATION_TARGET=disposable', 'maintenance',
+                    '/opt/dnr/tests/database_backup_restore_cleanup_test.php']
+                subprocess.run(cleanup + ['prepare'], cwd=ROOT, env=env, check=True)
+                failed_restore = subprocess.run(compose + ['run', '--rm', '--no-deps', 'maintenance',
+                    '/var/lib/dnr/backup-work/cleanup-fixture.dnrbackup', 'RESTORE'], cwd=ROOT, env=env, text=True, capture_output=True)
+                if failed_restore.returncode != 1 or 'Database restore failed:' not in failed_restore.stderr:
+                    raise RuntimeError('Invalid archive did not reach the CLI restore failure path')
+                subprocess.run(cleanup + ['verify'], cwd=ROOT, env=env, check=True)
+                if sys.argv[1:] == ['backups-http']:
+                    return
+                for suite in ('database_backup_integration_test.php', 'large_backup_capacity_test.php'):
+                    subprocess.run(compose + ['run', '--rm', '--no-deps', '--entrypoint', 'php',
+                        '-e', 'DNR_INTEGRATION_TEST=1', '-e', 'DNR_INTEGRATION_TARGET=disposable',
+                        '-e', 'DNR_DESTRUCTIVE_BACKUP_TEST=isolated-restore', '-e', 'DNR_LARGE_BACKUP_TEST=1',
+                        '-e', 'DNR_ACCOUNTS_ENABLED=0', '-e', 'DNR_ACCOUNT_GATEWAY_ENABLED=0', '-e', 'DNR_ACCOUNT_MAIL_ENABLED=0',
+                        '-e', 'DNR_DATABASE_BACKUP_TEMP_PATH=/var/lib/dnr/files',
+                        '-e', 'DNR_TEST_SOURCE_DIR=/var/www/html',
+                        '-v', str(ROOT/'src')+':/var/www/html:ro',
+                        'key-rotation', '/opt/dnr/tests/' + suite], cwd=ROOT, env=env, check=True)
+                return
             if sys.argv[1:] == ['queue-workers']:
                 for suite in ('audience_job_worker_integration_test.php', 'queue_health_integration_test.php', 'audience_http_integration_test.php'):
                     run_audience_suite(compose, env, suite)
@@ -230,7 +277,7 @@ def main():
                     raise ValueError('Recovery operator did not release exactly the reviewed generation')
                 print('Recovery operator prepare, stale-generation rejection and audited release passed.', flush=True)
                 return
-            if sys.argv[1:] in (['audience-minor-fixes'], ['audience-signup'], ['audience-presend'], ['user-timezone'], ['audience-planner'], ['audience-template-transfer'], ['audience-performance'], ['audience-security'], ['audience-data'], ['defensive-data'], ['event-tasks']):
+            if sys.argv[1:] in (['audience-minor-fixes'], ['audience-signup'], ['audience-presend'], ['audience-capacity'], ['user-timezone'], ['audience-planner'], ['audience-template-transfer'], ['audience-performance'], ['audience-security'], ['audience-data'], ['defensive-data'], ['event-tasks']):
                 suites = {'event-tasks': ('optional_presentations_integration_test.php', 'standard_task_generation_integration_test.php',
                                           'standard_task_generation_http_integration_test.php', 'uiux_workflow_http_integration_test.php'),
                           'audience-minor-fixes': ('audience_daily_summary_integration_test.php', 'audience_existing_signup_integration_test.php',
@@ -239,6 +286,7 @@ def main():
                                               'audience_collection_lifecycle_http_integration_test.php',
                                               'audience_public_security_http_integration_test.php'),
                           'audience-presend': ('audience_http_integration_test.php',),
+                          'audience-capacity': ('audience_export_archive_integration_test.php','queue_health_integration_test.php','audience_http_integration_test.php'),
                           'user-timezone': ('user_timezone_http_integration_test.php', 'admin_user_profile_http_integration_test.php'),
                           'audience-planner': ('audience_planner_lifecycle_http_integration_test.php',),
                           'audience-template-transfer': ('audience_template_transfer_http_integration_test.php',),
@@ -407,11 +455,11 @@ def main():
             subprocess.run([sys.executable, 'tests/download_pool_capacity_test.py', 'http://' + address, fixture['path']], cwd=ROOT, env=env, check=True)
         except subprocess.CalledProcessError:
             # Preserve startup/test diagnostics before removing the disposable project.
-            subprocess.run(compose + ['logs', '--no-color', '--tail', '60', 'db', 'migrator', 'file-migrator', 'file-monitor', 'web', 'ai-coach-worker', 'document-scanner'], cwd=ROOT, env=env, check=False)
-            web_ids = subprocess.check_output(compose + ['ps', '-aq', 'web'], cwd=ROOT, env=env, text=True).split()
-            for identifier in web_ids:
+            subprocess.run(compose + ['logs', '--no-color', '--tail', '60', 'db', 'migrator', 'file-migrator', 'file-monitor', 'web', 'backup', 'audience-jobs', 'ai-coach-worker', 'document-scanner'], cwd=ROOT, env=env, check=False)
+            service_ids = subprocess.check_output(compose + ['ps', '-aq', 'web', 'backup', 'audience-jobs'], cwd=ROOT, env=env, text=True).split()
+            for identifier in service_ids:
                 info = json.loads(subprocess.check_output(['docker', 'inspect', identifier]))[0]
-                print('Web health diagnostics:', json.dumps(info['State'].get('Health', {})), flush=True)
+                print(info['Name'] + ' health diagnostics:', json.dumps(info['State'].get('Health', {})), flush=True)
             raise
         finally:
             # Project name is generated here, never supplied by a caller.

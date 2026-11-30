@@ -214,9 +214,7 @@ run_integration_suite() {
             -v "${PWD}/src:/var/www/html:ro" \
             maintenance "/opt/dnr/${test_file}" </dev/null
         if [ "$test_name" = 'database_backup_integration_test.php' ]; then
-            # The synthetic fixture holds both archive copies before testing restore.
-            # Use the disposable file volume rather than the production restore
-            # tmpfs budget, which holds only the decrypted input archive.
+            # Exercise streamed export and disk-backed restore above the former 2 GiB cap.
             compose_isolated run --rm --no-deps --entrypoint php \
                 -e DNR_INTEGRATION_TARGET=disposable \
                 -e DNR_DESTRUCTIVE_BACKUP_TEST=isolated-restore -e DNR_LARGE_BACKUP_TEST=1 \

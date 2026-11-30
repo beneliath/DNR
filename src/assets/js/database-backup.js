@@ -1,110 +1,134 @@
 (function () {
     'use strict';
-
     const form = document.getElementById('database-backup-form');
     const status = document.getElementById('database-backup-status');
-    const tokenInput = document.getElementById('database-backup-token');
-    const lastCreated = document.getElementById('database-backup-last-created');
-    const message = document.getElementById('database-backup-message');
+    if (!form || !status || !window.fetch) return;
+    const button = form.querySelector('button[type="submit"]');
     const stage = document.getElementById('database-backup-stage');
+    const message = document.getElementById('database-backup-message');
     const progress = document.getElementById('database-backup-progress');
     const elapsed = document.getElementById('database-backup-elapsed');
-    const button = form?.querySelector('button[type="submit"]');
-    if (!form || !status || !tokenInput || !button || !window.crypto?.getRandomValues) return;
-
-    const buttonLabel = button.textContent;
-    const fields = Array.from(form.querySelectorAll('input:not([type="hidden"])'));
-    let pending = false;
-    let timer;
-
-    function showStatus(state, text) {
-        status.dataset.state = state;
+    const download = document.getElementById('database-backup-download');
+    const checksum = document.getElementById('database-backup-checksum');
+    const factorDialog = document.getElementById('database-backup-factor-dialog');
+    const factorForm = document.getElementById('database-backup-factor-form');
+    const factorFields = document.getElementById('database-backup-factor-fields');
+    const factorCode = document.getElementById('backup_admin_code');
+    const useFactorDialog = factorDialog && factorForm && factorFields && factorCode
+        && typeof factorDialog.showModal === 'function';
+    let timer = null;
+    let submitting = false;
+    let failures = 0;
+    let active = false;
+    function pending(value) {
+        active = value;
+        button.disabled = value;
+        form.setAttribute('aria-busy', String(value));
+        progress.hidden = !value;
+    }
+    function render(job) {
+        if (!job || job.status === 'idle') { pending(false); return; }
+        const working = ['queued', 'running', 'verifying'].includes(job.status);
+        pending(working);
         status.hidden = false;
-        (message || status).textContent = text;
-        if (stage) stage.textContent = state === 'success' ? 'Backup ready'
-            : state === 'warning' ? 'Check your downloads' : 'Creating Your Backup';
-        if (progress) {
-            progress.hidden = state === 'warning';
-            if (state === 'success') progress.setAttribute('aria-valuenow', '100');
-            else progress.removeAttribute('aria-valuenow');
+        status.dataset.state = working ? 'pending' : job.status === 'ready' ? 'success' : 'warning';
+        stage.textContent = { queued: 'Backup Queued', running: 'Creating Your Backup', verifying: 'Verifying Your Backup', ready: 'Backup Ready', failed: 'Backup Failed' }[job.status] || 'Backup Status';
+        message.textContent = job.message || '';
+        const seconds = Math.max(0, Math.floor(Date.now() / 1000) - job.created_at);
+        elapsed.textContent = working ? Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') + ' elapsed'
+            + (job.plaintext_size > 0 ? ' · ' + Math.floor(job.plaintext_size / 1048576) + ' MB processed' : '') : '';
+        download.hidden = job.status !== 'ready';
+        checksum.textContent = '';
+        if (job.status === 'ready' && /^[a-f0-9]{32}$/.test(job.id)) {
+            const history = document.getElementById('database-backup-last-created');
+            if (history && job.ready_label) history.textContent = job.ready_label;
+            download.href = 'database_backup_download.php?job=' + job.id;
+            checksum.textContent = 'Available until ' + new Date(job.expires_at * 1000).toLocaleString()
+                + '. SHA-256: ' + job.sha256;
         }
-        if (elapsed) elapsed.hidden = state !== 'pending';
+        if (working) schedule(2000);
     }
-
-    function updateElapsed(started) {
-        if (!elapsed) return;
-        const seconds = Math.max(0, Math.floor((Date.now() - started) / 1000));
-        const label = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') + ' elapsed';
-        if (elapsed.textContent !== label) elapsed.textContent = label;
+    function schedule(delay) { window.clearTimeout(timer); timer = window.setTimeout(poll, delay); }
+    async function request(url, options) {
+        const controller = new AbortController();
+        const timeout = window.setTimeout(function () { controller.abort(); }, 35000);
+        try {
+            const response = await window.fetch(url, Object.assign({ credentials: 'same-origin', cache: 'no-store', signal: controller.signal }, options));
+            const result = await response.json();
+            if (!response.ok) { const error = new Error(result.error || 'Unable to check backup progress.'); error.status = response.status; throw error; }
+            return result;
+        } finally { window.clearTimeout(timeout); }
     }
-
-    function finish() {
-        window.clearInterval(timer);
-        pending = false;
-        button.disabled = false;
-        button.textContent = buttonLabel;
-        form.removeAttribute('aria-busy');
-        fields.forEach(function (field) { field.readOnly = false; });
+    async function poll() {
+        try {
+            const job = await request('database_maintenance.php?backup_status=1');
+            failures = 0;
+            render(job);
+        } catch (error) {
+            status.hidden = false;
+            if ([403, 404, 410].includes(error.status)) {
+                pending(false); download.hidden = true;
+                stage.textContent = 'Backup Unavailable'; message.textContent = error.message;
+                return;
+            }
+            // A failed progress request does not cancel or duplicate the server-side job.
+            message.textContent = 'Progress is temporarily unavailable. Backup creation may still be running. Retrying…';
+            failures += 1;
+            schedule(Math.min(30000, 2000 * Math.pow(2, Math.min(failures, 4))));
+        }
     }
-
-    form.addEventListener('submit', function (event) {
-        if (pending) {
+    async function startBackup() {
+        if (submitting || active) return;
+        submitting = true;
+        window.clearTimeout(timer);
+        const data = new FormData(form);
+        if (useFactorDialog) {
+            data.set('admin_code', factorCode.value);
+            factorCode.value = '';
+            factorDialog.close();
+        }
+        data.set('response_format', 'json');
+        pending(true); status.hidden = false; download.hidden = true;
+        stage.textContent = 'Starting Your Backup'; message.textContent = 'Checking authentication and queuing your encrypted backup…';
+        try {
+            const job = await request(form.getAttribute('action'), { method: 'POST', body: data });
+            form.querySelectorAll('input[type="password"], input[name="admin_code"]').forEach(function (field) { field.value = ''; });
+            render(job);
+        } catch (error) {
+            message.textContent = error.message;
+            if (error.status && error.status < 500) { pending(false); stage.textContent = 'Backup Not Started'; }
+            else { message.textContent = 'The request was interrupted. Checking whether your backup started…'; schedule(2000); }
+        } finally { submitting = false; }
+    }
+    if (useFactorDialog) {
+        // Keep the ordinary required field usable without JavaScript. Moving it
+        // into its own form makes validation run only when the dialog is shown.
+        factorForm.prepend(factorFields);
+        factorCode.classList.add('confirmation-dialog-input');
+        factorFields.querySelector('label').classList.add('confirmation-dialog-label');
+        document.getElementById('database-backup-factor-cancel').addEventListener('click', function () { factorCode.value = ''; factorDialog.close(); });
+        factorDialog.addEventListener('cancel', function () { factorCode.value = ''; });
+        factorForm.addEventListener('submit', async function (event) {
             event.preventDefault();
+            if (!factorDialog.open || !factorForm.reportValidity() || !form.reportValidity()) return;
+            await startBackup();
+        });
+    }
+    form.addEventListener('submit', async function (event) {
+        if (event.defaultPrevented) return;
+        event.preventDefault();
+        if (submitting || active) return;
+        if (useFactorDialog) {
+            if (!factorDialog.open) {
+                factorCode.value = '';
+                factorDialog.showModal();
+                factorCode.focus();
+            }
             return;
         }
-        if (event.defaultPrevented) return;
-
-        const token = Array.from(window.crypto.getRandomValues(new Uint8Array(16)), function (byte) {
-            return byte.toString(16).padStart(2, '0');
-        }).join('');
-        tokenInput.value = token;
-        const cookieName = 'dnr_backup_' + token;
-        const started = Date.now();
-        pending = true;
-        button.disabled = true;
-        button.textContent = 'Creating Encrypted Backup…';
-        form.setAttribute('aria-busy', 'true');
-        fields.forEach(function (field) { field.readOnly = true; });
-        document.getElementById('database-backup-error')?.remove();
-        showStatus('pending', 'Creating and encrypting your backup. Your download will start when it is ready. Keep this page open.');
-        updateElapsed(started);
-        status.scrollIntoView?.({ block: 'nearest' });
-
-        // Keep the native form download: large archives stream directly to the browser.
-        // Failed requests navigate to the existing server-rendered error page.
-        timer = window.setInterval(function () {
-            updateElapsed(started);
-            const cookie = document.cookie.split('; ').find(function (entry) {
-                return entry.startsWith(cookieName + '=');
-            });
-            if (cookie) {
-                let result;
-                try {
-                    result = JSON.parse(decodeURIComponent(cookie.slice(cookieName.length + 1)));
-                } catch (error) { /* Ignore invalid or unrelated completion data. */ }
-                if (result && /^dnr-database-\d{8}-\d{6}Z\.dnrbackup$/.test(result.filename)
-                    && typeof result.createdAt === 'string') {
-                    document.cookie = cookieName + '=; Max-Age=0; Path=' + new URL('.', window.location.href).pathname + '; SameSite=Strict';
-                    finish();
-                    fields.forEach(function (field) { field.value = ''; });
-                    if (lastCreated) lastCreated.textContent = result.createdAt;
-                    showStatus('success', 'Backup created successfully. Download started: ' + result.filename
-                        + '. Check your browser’s Downloads to confirm the file finished saving. Store the file and its password securely.');
-                    return;
-                }
-            }
-            // Allow more than the backup route's 930-second timeout before offering a retry.
-            if (Date.now() - started >= 960000) {
-                finish();
-                showStatus('warning', 'Download confirmation was not received. Check your browser’s Downloads before trying again with a fresh authenticator or recovery code.');
-            }
-        }, 500);
+        await startBackup();
     });
-
-    window.addEventListener('pageshow', function (event) {
-        if (event.persisted && pending) {
-            finish();
-            showStatus('warning', 'Check your browser’s Downloads for the backup before starting another export.');
-        }
-    });
+    try { render(JSON.parse(status.dataset.job || 'null')); } catch (error) { /* Poll authoritative server state. */ }
+    if (!active) schedule(0);
+    window.addEventListener('pageshow', function (event) { if (event.persisted) schedule(0); });
 })();

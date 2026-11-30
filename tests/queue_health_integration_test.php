@@ -57,7 +57,7 @@ try {
     queueIntegrationExpect($queues['audience_jobs']['stalled'] === $baseline['audience_jobs']['stalled'] + 1, 'Stopped bulk jobs are detected');
     queueIntegrationExpect($queues['audience_jobs']['partial'] === $baseline['audience_jobs']['partial'] + 1, 'Completed jobs with rejected rows remain actionable');
     queueIntegrationExpect($queues['audience_jobs']['failed'] === $baseline['audience_jobs']['failed'], 'Removed export history does not generate unresolvable alerts');
-    queueIntegrationExpect(count($queues) === 8 && !str_contains(json_encode($report), 'fixture@example.test'), 'Every queue is covered without recipient data');
+    queueIntegrationExpect(count($queues) === 9 && !str_contains(json_encode($report), 'fixture@example.test'), 'Every queue is covered without recipient data');
     echo "Queue health real-schema and restricted-role tests passed.\n";
 } finally {
     $db->rollback();

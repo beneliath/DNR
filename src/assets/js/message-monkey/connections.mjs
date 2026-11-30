@@ -507,7 +507,8 @@ export function initializeConnectionsWorkspace(config, show) {
     $$('[data-import-mapping]').forEach(select => select.addEventListener('change', () => { $('[data-new-field-name]', select.parentElement).hidden = select.value !== 'new_text'; }));
 
     const openSegment = initializeSegmentBuilder(config, show, currentFiltersReady, filterSummary);
-    if (config.job && ['queued', 'processing'].includes(config.job.state) && $('[data-job-panel]')) {
+    const archivePending = (jobState, state) => jobState === 'complete' && ['queued', 'building'].includes(state);
+    if (config.job && $('[data-job-panel]') && (['queued', 'processing'].includes(config.job.state) || archivePending(config.job.state, $('[data-job-panel]').dataset.archiveState))) {
         let stopped = false;
         const showError = message => { $('[data-job-error]').textContent = message; $('[data-job-error]').hidden = false; };
         const poll = async () => {
@@ -517,7 +518,8 @@ export function initializeConnectionsWorkspace(config, show) {
                 $('[data-job-progress]').value = Number(status.processed);
                 $('[data-job-progress-label]').textContent = `${Number(status.processed).toLocaleString()} of ${Number(status.total).toLocaleString()} processed`;
                 $$('[data-job-stat]').forEach(node => { node.textContent = Number(status[node.dataset.jobStat]).toLocaleString(); });
-                if (!['queued', 'processing'].includes(status.state)) { stopped = true; location.reload(); return; }
+                if (!['queued', 'processing'].includes(status.state) && !archivePending(status.state, status.archive_state)) { stopped = true; location.reload(); return; }
+                if (archivePending(status.state, status.archive_state)) $('[data-job-heading]').textContent = 'Preparing Your Download';
                 window.setTimeout(poll, 1500);
             } catch (error) { showError(`${error.message} You can reload or resume this operation from history.`); }
         };

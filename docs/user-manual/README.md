@@ -54,6 +54,15 @@ transport, and no mail dispatch worker. No production data was changed.
 
 ## Current edition
 
+The November 30, 2026 edition documents application version **2.11.51**. It
+updates background backup creation with the fresh-code confirmation dialog, verified
+downloads with 24-hour retention,
+disk-backed restore capacity, complete worker shutdown and restart, and target-Account
+selection. The Expense Settings sidebar label and initially collapsed Change Recovery
+Email form match the current UI. The backup and recovery-email figures are recaptured
+from fictional records, with a new confirmation-dialog figure; unchanged figures retain
+their recorded capture dates.
+
 The November 28, 2026 edition uses application version **2.11.45**. It refreshes
 the mobile navigation, email-template list, speaker links, expense filters, and
 request filters from the UI consistency patch. Mobile navigation now provides

@@ -165,12 +165,57 @@ trait AudienceDispatch
         [$where,$params]=$this->dispatchCandidateFilter($draft);
         return (int)$this->one("SELECT COUNT(*) n FROM marketing_contacts c WHERE $where",$params)['n'];
     }
-    private function dispatchCandidates(array $draft,bool $previewOnly=false):array
+    private function dispatchPreviewCandidates(array $draft):array
     {
         [$where,$params]=$this->dispatchCandidateFilter($draft);
-        $columns=$previewOnly?'c.id,c.email,c.first_name,c.last_name,COUNT(*) OVER() eligible_count':'c.id,c.email,c.version,c.first_name,c.last_name,c.source,c.email_status,c.custom_json,c.timezone';
-        $limit=$previewOnly?100:100001;
-        return $this->all("SELECT $columns FROM marketing_contacts c WHERE $where ORDER BY c.id LIMIT $limit",$params);
+        return $this->all("SELECT c.id,c.email,c.first_name,c.last_name,COUNT(*) OVER() eligible_count FROM marketing_contacts c WHERE $where ORDER BY c.id LIMIT 100",$params);
+    }
+    /** Keyset batches retain the caller's transaction snapshot without buffering the audience. */
+    private function dispatchCandidateBatches(array $draft):Generator
+    {
+        [$where,$params]=$this->dispatchCandidateFilter($draft);
+        $last=0;$count=0;
+        do{
+            // Keep JSON out of the ordered membership query: MySQL can otherwise
+            // materialize the entire audience's JSON in a temporary sort table.
+            $matching=$this->all("SELECT STRAIGHT_JOIN c.id
+                FROM marketing_contacts c FORCE INDEX (PRIMARY) WHERE $where AND c.id>? ORDER BY c.id LIMIT 200",[...$params,$last]);
+            $count+=count($matching);
+            if($count>100000)throw new InvalidArgumentException('Choose no more than 100,000 eligible subscribers.');
+            if(!$matching)break;
+            $marks=implode(',',array_fill(0,count($matching),'?'));
+            $sizes=$this->all("SELECT c.id,OCTET_LENGTH(c.custom_json)+1024 bytes FROM marketing_contacts c
+                WHERE c.audience_id=? AND c.id IN ($marks)",[$this->audienceId,...array_column($matching,'id')]);
+            usort($sizes,static fn($a,$b)=>(int)$a['id']<=>(int)$b['id']);
+            $groups=[];$ids=[];$bytes=0;
+            foreach($sizes as$row){
+                if((int)$row['bytes']>16*1024*1024)throw new InvalidArgumentException('One connection exceeds the 16 MB recipient data budget. Reduce its custom field data before sending.');
+                if($ids&&$bytes+(int)$row['bytes']>2*1024*1024){$groups[]=$ids;$ids=[];$bytes=0;}
+                $ids[]=(int)$row['id'];$bytes+=(int)$row['bytes'];$last=(int)$row['id'];
+            }
+            if($ids)$groups[]=$ids;
+            foreach($groups as$ids){
+                $marks=implode(',',array_fill(0,count($ids),'?'));
+                $rows=$this->all("SELECT c.id,c.email,c.version,c.first_name,c.last_name,c.source,c.email_status,c.custom_json,c.timezone
+                    FROM marketing_contacts c WHERE c.audience_id=? AND c.id IN ($marks)",[$this->audienceId,...$ids]);
+                usort($rows,static fn($a,$b)=>(int)$a['id']<=>(int)$b['id']);yield $rows;
+            }
+        }while(count($matching)===200);
+    }
+
+    /** Preserve the existing review fingerprint's exact JSON, hashing one contact at a time. */
+    private function dispatchReviewFingerprint(array $snapshot,bool $scheduled,array $fields):string
+    {
+        $hash=hash_init('sha256');
+        hash_update($hash,'['.json_encode($snapshot,JSON_THROW_ON_ERROR).',[');
+        $separator='';
+        if(!$scheduled)foreach($this->dispatchCandidateBatches($snapshot['draft'])as$batch)foreach($batch as$person){
+            hash_update($hash,$separator.json_encode($person,JSON_THROW_ON_ERROR));$separator=',';
+        }
+        hash_update($hash,'],'.json_encode($fields,JSON_THROW_ON_ERROR).','
+            .json_encode($this->tags(true,!$scheduled),JSON_THROW_ON_ERROR).','
+            .json_encode($this->groups(true,!$scheduled),JSON_THROW_ON_ERROR).']');
+        return hash_final($hash);
     }
     private function dispatchSnapshot(array $row,array $audience,string $base):array
     {
@@ -199,10 +244,11 @@ trait AudienceDispatch
     /** Scheduled reviews authorize the audience filters. Send Now also authorizes the exact recipients. */
     public function reviewCampaignDispatch(int $id,array $audience,string $base):array
     {
+        return $this->transaction(function()use($id,$audience,$base):array{
         $row=$this->campaign($id);$snapshot=$this->dispatchSnapshot($row,$audience,$base);
         $scheduled=$snapshot['draft']['send_time']['mode']==='schedule';
-        $candidates=$this->dispatchCandidates($row['draft'],$scheduled);
-        $count=$scheduled?(int)($candidates[0]['eligible_count']??0):count($candidates);
+        $candidates=$this->dispatchPreviewCandidates($row['draft']);
+        $count=(int)($candidates[0]['eligible_count']??0);
         if($count>100000)throw new InvalidArgumentException('Choose no more than 100,000 eligible subscribers.');
         if(!$scheduled&&!$candidates)throw new InvalidArgumentException('Choose at least one eligible subscriber.');
         // Render before confirmation to surface unresolved tags and malformed headers.
@@ -215,10 +261,11 @@ trait AudienceDispatch
         // Measure the delivered HTML even when this sample connection prefers text.
         // Fixed-length keys include the same hosting and tracking overhead as dispatch.
         $message=audienceDispatchMessage($snapshot+['asset_key'=>str_repeat('0',64),'tracking_key'=>str_repeat('0',64)],array_replace($first,['__email_format'=>'html']),str_repeat('0',64),'<review@message-monkey.invalid>');
-        $fingerprint=hash('sha256',json_encode([$snapshot,$scheduled?[]:$candidates,$fields,$this->tags(true,!$scheduled),$this->groups(true,!$scheduled)],JSON_THROW_ON_ERROR));
+        $fingerprint=$this->dispatchReviewFingerprint($snapshot,$scheduled,$fields);
         $proof=\Dnr\Security\ApplicationKey::seal(json_encode(['audience'=>$this->audienceId,'campaign'=>$id,'version'=>(int)$row['version'],'actor'=>$this->actorId,'expires'=>time()+900,'fingerprint'=>$fingerprint],JSON_THROW_ON_ERROR));
         $preview=array_map(static fn(array $person):array=>['id'=>(int)$person['id'],'email'=>$person['email'],'first_name'=>$person['first_name'],'last_name'=>$person['last_name']],array_slice($candidates,0,100));
         return ['proof'=>$proof,'count'=>$count,'recipients'=>$preview,'due'=>audienceDispatchDue($snapshot['draft']['send_time']),'snapshot'=>$snapshot,'fingerprint'=>$fingerprint,'message_size'=>audienceDispatchMessageSize($message)];
+        });
     }
     public function confirmCampaignDispatch(int $id,int $version,string $proof,array $audience,string $base):int
     {
@@ -253,7 +300,7 @@ trait AudienceDispatch
                 $resend=new DateTimeImmutable($resend->format('Y-m-d').' '.$draft['resend']['time'],$zone);
                 $this->write('UPDATE marketing_campaign_deliveries SET resend_due_at=? WHERE id=?',[$resend->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s'),$delivery]);
             }
-            if(!$scheduled)$this->queueDispatchRecipients($delivery,$snapshot,$this->dispatchCandidates($draft),$due);
+            if(!$scheduled)$this->queueDispatchRecipients($delivery,$snapshot,$this->dispatchCandidateBatches($draft),$due);
             $this->write('UPDATE marketing_campaigns SET status=?,version=version+1,actor_label=? WHERE audience_id=? AND id=?',[$state,$this->actorLabel,$this->audienceId,$id]);
             return $delivery;
         });}finally{$this->db->execute_query('SELECT RELEASE_LOCK(?)',[$lock]);}
@@ -262,14 +309,14 @@ trait AudienceDispatch
     {
         $resend=$snapshot['draft']['resend']??[];
         if(empty($resend['enabled'])||in_array($resend['segment'],['non-openers','non-clickers'],true))return;
-        [$where,$params]=$this->campaignTarget(['recipients_saved'=>true,'include'=>[$resend['segment']],'exclude'=>[]]);
-        $snapshot['resend_allowed_ids']=array_map('intval',array_column($this->all("SELECT c.id FROM marketing_contacts c WHERE $where",$params),'id'));
+        // Save membership with each encrypted recipient, never an audience-sized ID array.
+        $snapshot['resend_membership_frozen']=true;
     }
 
     /** Called with the campaign dispatch lock held, before claiming any recipient. */
-    public function resolveScheduledRecipients(array $job,array $snapshot):bool
+    public function resolveScheduledRecipients(array $job,array $snapshot,?callable $progress=null):bool
     {
-        return $this->transaction(function()use($job,$snapshot){
+        return $this->transaction(function()use($job,$snapshot,$progress){
             $delivery=(int)$job['id'];
             $send=$snapshot['draft']['send_time'];
             $legacy=!array_key_exists('recipients_resolved',$snapshot);
@@ -278,8 +325,8 @@ trait AudienceDispatch
                 $this->write('UPDATE marketing_campaign_deliveries SET snapshot_ciphertext=? WHERE id=?',[\Dnr\Security\ApplicationKey::seal(json_encode($snapshot,JSON_THROW_ON_ERROR)),$delivery]);
                 return true;
             }
-            $candidates=$this->dispatchCandidates($snapshot['draft']);
-            if(count($candidates)>100000)throw new InvalidArgumentException('More than 100,000 subscribers match the scheduled audience.');
+            $candidateCount=$this->dispatchCandidateCount($snapshot['draft']);
+            if($candidateCount>100000)throw new InvalidArgumentException('More than 100,000 subscribers match the scheduled audience.');
             $due=$job['due_at'];
             $localTimes=[];
             if(($send['delivery']??'')==='timewarp'){
@@ -287,7 +334,7 @@ trait AudienceDispatch
                 $due=$localTimes[$send['timezone']];
                 $now=$this->one('SELECT UTC_TIMESTAMP() AS dispatch_time')['dispatch_time'];
                 $first=null;
-                foreach($candidates as$person){
+                foreach($this->dispatchCandidateBatches($snapshot['draft'])as$batch)foreach($batch as$person){
                     $at=$localTimes[$person['timezone']]??$due;
                     if($first===null||$at<$first)$first=$at;
                 }
@@ -304,26 +351,16 @@ trait AudienceDispatch
                 $this->write("UPDATE marketing_campaign_recipients SET state='suppressed',error_message='Outside the audience at send time.' WHERE delivery_id=? AND state='queued'",[$delivery]);
             }
             $this->setDispatchResendAudience($snapshot);
-            if($candidates)$this->queueDispatchRecipients($delivery,$snapshot,$candidates,$due,$localTimes,$legacy);
+            if($candidateCount)$this->queueDispatchRecipients($delivery,$snapshot,$this->dispatchCandidateBatches($snapshot['draft']),$due,$localTimes,$legacy,$progress);
             $snapshot['recipients_resolved']=true;
-            $this->write('UPDATE marketing_campaign_deliveries SET recipient_count=?,snapshot_ciphertext=? WHERE id=?',[count($candidates),\Dnr\Security\ApplicationKey::seal(json_encode($snapshot,JSON_THROW_ON_ERROR)),$delivery]);
+            $this->write('UPDATE marketing_campaign_deliveries SET recipient_count=?,snapshot_ciphertext=? WHERE id=?',[$candidateCount,\Dnr\Security\ApplicationKey::seal(json_encode($snapshot,JSON_THROW_ON_ERROR)),$delivery]);
             return true;
         });
     }
 
-    private function queueDispatchRecipients(int $delivery,array $snapshot,array $candidates,string $due,array $localTimes=[],bool $replaceUnsent=false):void
+    private function queueDispatchRecipients(int $delivery,array $snapshot,iterable $batches,string $due,array $localTimes=[],bool $replaceUnsent=false,?callable $progress=null):void
     {
         $fields=$this->fields();$tagIds=array_column($this->tags(true,false),'id');$groupIds=[];foreach($this->groups(true,false)as$g)foreach($g['options']as$o)$groupIds[]=$o['id'];
-        $memberships=[];foreach($this->all('SELECT ct.contact_id,ct.tag_id FROM marketing_contact_tags ct JOIN marketing_tags t ON t.id=ct.tag_id WHERE t.audience_id=?',[$this->audienceId])as$m)$memberships[$m['contact_id']]['tag:'.$m['tag_id']]='1';
-        foreach($this->all('SELECT cg.contact_id,cg.option_id FROM marketing_contact_groups cg JOIN marketing_group_options o ON o.id=cg.option_id JOIN marketing_group_categories g ON g.id=o.category_id WHERE g.audience_id=?',[$this->audienceId])as$m)$memberships[$m['contact_id']]['group:'.$m['option_id']]='1';
-        // Match collectionEmailFormat's latest valid recipient preference in
-        // one query, instead of fetching the contact and preference per row.
-        $formats=[];
-        foreach($this->all("SELECT e.contact_id,JSON_UNQUOTE(JSON_EXTRACT(e.details_json,'$.email_format')) format FROM marketing_contact_events e JOIN (
-            SELECT events.contact_id,MAX(events.id) id FROM marketing_contact_events events JOIN marketing_contacts c ON c.id=events.contact_id
-            WHERE c.audience_id=? AND events.actor_type='recipient' AND events.event_type='signup-permission'
-            AND JSON_UNQUOTE(JSON_EXTRACT(events.details_json,'$.email_format')) IN ('html','text') GROUP BY events.contact_id
-        ) latest ON latest.id=e.id",[$this->audienceId])as$preference)$formats[$preference['contact_id']]=$preference['format'];
         $render=audienceDispatchRenderer($snapshot);$pending=[];$pendingBytes=0;
         $flush=function()use(&$pending,&$pendingBytes,$replaceUnsent):void{
             if(!$pending)return;
@@ -333,6 +370,23 @@ trait AudienceDispatch
             $this->write('INSERT INTO marketing_campaign_recipients(audience_id,delivery_id,contact_id,email_hash,context_ciphertext,token_hash,message_id,next_attempt_at,variant_key,phase) VALUES '.$values.$update,$pending);
             $pending=[];$pendingBytes=0;
         };
+        foreach($batches as$candidates){
+        if($progress)$progress();
+        $ids=array_column($candidates,'id');$placeholders=implode(',',array_fill(0,count($ids),'?'));
+        $memberships=[];
+        foreach($this->all("SELECT ct.contact_id,ct.tag_id FROM marketing_contact_tags ct JOIN marketing_tags t ON t.id=ct.tag_id WHERE t.audience_id=? AND ct.contact_id IN ($placeholders)",[$this->audienceId,...$ids])as$m)$memberships[$m['contact_id']]['tag:'.$m['tag_id']]='1';
+        foreach($this->all("SELECT cg.contact_id,cg.option_id FROM marketing_contact_groups cg JOIN marketing_group_options o ON o.id=cg.option_id JOIN marketing_group_categories g ON g.id=o.category_id WHERE g.audience_id=? AND cg.contact_id IN ($placeholders)",[$this->audienceId,...$ids])as$m)$memberships[$m['contact_id']]['group:'.$m['option_id']]='1';
+        $formats=[];
+        foreach($this->all("SELECT e.contact_id,JSON_UNQUOTE(JSON_EXTRACT(e.details_json,'$.email_format')) format FROM marketing_contact_events e JOIN (
+            SELECT events.contact_id,MAX(events.id) id FROM marketing_contact_events events JOIN marketing_contacts c ON c.id=events.contact_id
+            WHERE c.audience_id=? AND c.id IN ($placeholders) AND events.actor_type='recipient' AND events.event_type='signup-permission'
+            AND JSON_UNQUOTE(JSON_EXTRACT(events.details_json,'$.email_format')) IN ('html','text') GROUP BY events.contact_id
+        ) latest ON latest.id=e.id",[$this->audienceId,...$ids])as$preference)$formats[$preference['contact_id']]=$preference['format'];
+        $resendAllowed=[];
+        if(!empty($snapshot['resend_membership_frozen'])){
+            [$resendWhere,$resendParams]=$this->campaignTarget(['recipients_saved'=>true,'include'=>[$snapshot['draft']['resend']['segment']],'exclude'=>[]]);
+            $resendAllowed=array_fill_keys(array_column($this->all("SELECT c.id FROM marketing_contacts c WHERE $resendWhere AND c.id IN ($placeholders)",[...$resendParams,...$ids]),'id'),true);
+        }
         foreach($candidates as$person){
             $custom=audienceJson($person['custom_json']);
             $context=['EMAIL'=>$person['email'],'FNAME'=>$person['first_name'],'LNAME'=>$person['last_name'],'SOURCE'=>$person['source'],'EMAIL_STATUS'=>$person['email_status']];
@@ -342,10 +396,13 @@ trait AudienceDispatch
             $token=bin2hex(random_bytes(32));$mid='<mm-'.bin2hex(random_bytes(24)).'@'.parse_url($snapshot['base'],PHP_URL_HOST).'>';
             $recipientDue=$localTimes[$person['timezone']]??$due;
             $render($context,$token,$mid);
-            $ciphertext=\Dnr\Security\ApplicationKey::seal(json_encode(['context'=>$context,'token'=>$token],JSON_THROW_ON_ERROR));
+            $sealed=['context'=>$context,'token'=>$token];
+            if(!empty($snapshot['resend_membership_frozen']))$sealed['resend_allowed']=isset($resendAllowed[$person['id']]);
+            $ciphertext=\Dnr\Security\ApplicationKey::seal(json_encode($sealed,JSON_THROW_ON_ERROR));
             array_push($pending,$this->audienceId,$delivery,$person['id'],audienceDispatchEmailHash($person['email']),$ciphertext,hash('sha256',$token),$mid,$recipientDue,'0','main');
             $pendingBytes+=strlen($ciphertext)+512;
             if(count($pending)>=1000||$pendingBytes>=524288)$flush();
+        }
         }
         $flush();
     }

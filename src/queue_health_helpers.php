@@ -46,6 +46,17 @@ function applicationQueueHealth(mysqli $db): array
         FROM marketing_jobs j WHERE j.state IN ('queued','processing','failed','complete')
         AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(j.params_json,'$.history_deleted')),'0') NOT IN ('1','true')")->fetch_assoc();
     $queues[] = queueHealthSummary('audience_jobs', 'Imports, exports and bulk changes', 'audience.php?view=jobs', $row, 300);
+    $row=$db->query("SELECT
+        SUM(JSON_UNQUOTE(JSON_EXTRACT(params_json,'$.archive_state'))='queued') queued,
+        SUM(JSON_UNQUOTE(JSON_EXTRACT(params_json,'$.archive_state'))='building') processing,
+        SUM(JSON_UNQUOTE(JSON_EXTRACT(params_json,'$.archive_state'))='failed' AND updated_at>=UTC_TIMESTAMP()-INTERVAL 24 HOUR) failed,
+        MAX(CASE WHEN JSON_UNQUOTE(JSON_EXTRACT(params_json,'$.archive_state')) IN ('queued','building')
+            THEN UNIX_TIMESTAMP()-COALESCE(JSON_EXTRACT(params_json,'$.archive_progress_at'),UNIX_TIMESTAMP(updated_at)) END) oldest_due_seconds,
+        SUM(JSON_UNQUOTE(JSON_EXTRACT(params_json,'$.archive_state'))='building'
+            AND COALESCE(JSON_EXTRACT(params_json,'$.archive_progress_at'),UNIX_TIMESTAMP(updated_at))<UNIX_TIMESTAMP()-1800) stalled
+        FROM marketing_jobs WHERE job_type='export' AND state='complete'
+        AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(params_json,'$.history_deleted')),'0') NOT IN ('1','true')")->fetch_assoc();
+    $queues[]=queueHealthSummary('audience_exports','Audience ZIP downloads','audience.php?view=jobs&kind=export',$row,1800);
     $row = $db->query("SELECT SUM(r.state='active' AND f.state='running' AND r.due_at<=UTC_TIMESTAMP()) queued,
         SUM(r.state='failed' AND r.updated_at>=UTC_TIMESTAMP()-INTERVAL 24 HOUR) failed,
         MAX(CASE WHEN r.state='active' AND f.state='running' AND r.due_at<=UTC_TIMESTAMP()

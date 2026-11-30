@@ -397,7 +397,10 @@ do {
             queueAudienceInboxAlerts($conn, 10);
             queueAudienceChangeAlerts($conn, 100);
             $processed += processAudienceServiceMail($conn, 5);
-            $processed += processAudienceCampaignDelivery($conn, 5);
+            $lastCampaignProgress=0;
+            $processed += processAudienceCampaignDelivery($conn, 5, null, null, static function()use(&$lastCampaignProgress,$pass_succeeded):void{
+                if(time()-$lastCampaignProgress>=5){recordWorkerHeartbeat('mail-dispatch',$pass_succeeded);$lastCampaignProgress=time();}
+            });
         } catch (Throwable $exception) {
             $pass_succeeded = false;
             applicationLog('error', 'Unable to process MessageMonkey campaign delivery', [

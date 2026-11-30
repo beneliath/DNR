@@ -9,6 +9,12 @@ trait AudienceJobs
     private function redactPersonJobs(int $personId,string $email):void
     {
         $clear="payload_json=JSON_OBJECT(),result_json=NULL,error_message='Connection data removed',state='skipped'";
+        // A previously downloaded snapshot cannot remain available after erasure.
+        // Rotate the generation in this transaction so in-flight builders cannot publish it.
+        $this->write("UPDATE marketing_jobs j SET params_json=JSON_SET(params_json,'$.archive_generation',REPLACE(UUID(),'-',''),
+            '$.archive_state','queued','$.archive',NULL,'$.archive_progress_at',UNIX_TIMESTAMP())
+            WHERE j.audience_id=? AND j.job_type='export' AND JSON_UNQUOTE(JSON_EXTRACT(j.params_json,'$.export_format'))='mailchimp'
+            AND EXISTS(SELECT 1 FROM marketing_job_items i WHERE i.job_id=j.id AND i.contact_id=?)",[$this->audienceId,$personId]);
         $this->write("UPDATE marketing_job_items i JOIN marketing_jobs j ON j.id=i.job_id SET i.payload_json=JSON_OBJECT(),i.result_json=NULL,i.error_message='Connection data removed',i.state='skipped' WHERE j.audience_id=? AND i.contact_id=?",[$this->audienceId,$personId]);
         // Unprocessed imports have no contact ID yet. JSON_SEARCH only narrows the
         // candidates; the decoded, mapped email must match exactly before erasure.
@@ -103,6 +109,7 @@ trait AudienceJobs
             $params['fields']=$this->fields();$params['tag_names']=array_column($this->tags(true),'name','id');$params['group_names']=$this->catalog()['groups']['options'];
             if($type==='export'){
                 $params['export_format']='mailchimp';$params['export_token']=bin2hex(random_bytes(5));
+                $params['archive_generation']=bin2hex(random_bytes(16));$params['archive_state']='queued';$params['archive_progress_at']=time();
                 $groups=$this->groups(true);usort($groups,static fn($a,$b)=>(int)$a['id']<=>(int)$b['id']);
                 $params['export_groups']=array_map(static fn($g)=>['name'=>$g['name'],'options'=>array_map(static fn($o)=>['id'=>(int)$o['id'],'name'=>$o['name']],$g['options'])],$groups);
             }

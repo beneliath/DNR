@@ -6,6 +6,7 @@ $db=applicationDatabaseConnection();$checks=0;
 $expect=static function(bool $condition,string $label)use(&$checks):void{if(!$condition)throw new RuntimeException($label);++$checks;};
 $db->execute_query('INSERT INTO marketing_audiences(name,settings_json) VALUES (?,JSON_OBJECT())',['Export snapshot '.bin2hex(random_bytes(5))]);
 $audienceId=(int)$db->insert_id;$store=new AudienceStore($db,$audienceId,1,'Export fixture');
+try{
 $field=$store->saveField(['label'=>'Fund','merge_tag'=>'FUND','field_type'=>'text','is_public'=>'1'],0,0);
 $tag=$store->saveTag('Quoted "tag", example',0,0);
 $group=$store->saveGroup(['name'=>'Interests','display_type'=>'checkboxes','options'=>[['name'=>'News'],['name'=>'Events']]],0,0);
@@ -33,3 +34,10 @@ audienceWithExportArchive($job['params'],[$result],static function($path)use($ex
     $expect(str_contains($csv,'snapshot@example.test')&&!str_contains($csv,'Changed later')&&!str_contains($csv,'Later note'),'Download uses the completed snapshot');$zip->close();
 });
 echo "Audience export snapshots: $checks checks passed.\n";
+}finally{
+    // This test verifies saved rows; archive generation belongs to its own suite.
+    $db->execute_query("UPDATE marketing_jobs
+        SET state=IF(state IN ('draft','queued','processing'),'cancelled',state),
+            params_json=JSON_SET(params_json,'$.history_deleted',true)
+        WHERE audience_id=? AND job_type='export'",[$audienceId]);
+}

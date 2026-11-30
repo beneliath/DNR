@@ -1258,7 +1258,7 @@
       ]
     },
     "database_maintenance.php": {
-      "sha256": "701ef57704854a76379535f1683842b5e2fa5a7e1cd958ae32dc34ce5a9f4306",
+      "sha256": "9e63c16d7071c46c806f7c546485f177457b9cb5125e17a57438d100c48a39ed",
       "controls": [
         {
           "kind": "h1",
@@ -1294,7 +1294,31 @@
         },
         {
           "kind": "button",
-          "label": "Encrypt and Download Backup"
+          "label": "Create Encrypted Backup"
+        },
+        {
+          "kind": "h2",
+          "label": "Confirm Backup Creation",
+          "id": "database-backup-factor-title"
+        },
+        {
+          "kind": "button",
+          "label": "Cancel",
+          "id": "database-backup-factor-cancel"
+        },
+        {
+          "kind": "button",
+          "label": "Verify and Create Backup"
+        },
+        {
+          "kind": "a",
+          "label": "Download Backup",
+          "id": "database-backup-download"
+        },
+        {
+          "kind": "a",
+          "label": "Refresh Backup Progress",
+          "href": "database_maintenance.php"
         },
         {
           "kind": "h2",
@@ -2811,7 +2835,7 @@
       ]
     },
     "profile.php": {
-      "sha256": "8ffa6d7bbf8f67a446984f09d838a5af67baefe0309621353df97055552a1e87",
+      "sha256": "29d5047f563e07dec0b3542a99d0dcee08dd7ce899aa7d6e1bb930357e30da01",
       "controls": [
         {
           "kind": "h1",

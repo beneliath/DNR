@@ -9,7 +9,7 @@ function expectDatabaseBackupFeature($condition, $message) {
 
 $root = dirname(__DIR__);
 $page = file_get_contents($root . '/src/database_maintenance.php');
-$exporter = file_get_contents($root . '/src/database_backup_service.php');
+$exporter = file_get_contents($root . '/src/database_backup_service.php') . file_get_contents($root . '/src/database_backup_jobs.php');
 $endpoint = file_get_contents($root . '/scripts/backup_endpoint.php');
 $client = file_get_contents($root . '/src/database_backup_client.php');
 $helpers = file_get_contents($root . '/src/database_backup_helpers.php');
@@ -32,7 +32,7 @@ expectDatabaseBackupFeature(
         && str_contains($exporter, "RELEASE_LOCK('dnr_database_backup_export')")
         && str_contains($page, 'ignore_user_abort(true)')
         && strpos($exporter, 'databaseBackupConnection()') > strpos($exporter, 'verifyAndConsumeTotp')
-        && str_contains($page, 'requestEncryptedDatabaseBackup')
+        && str_contains($page, 'requestDatabaseBackupJob')
         && !str_contains($page, 'databaseBackupConnection')
         && !str_contains(explode('  backup:', $compose)[0], 'MYSQL_BACKUP'),
     'backup and restore must require admin authorization, CSRF validation, password re-entry, and a fresh second factor.'
@@ -40,7 +40,7 @@ expectDatabaseBackupFeature(
 expectDatabaseBackupFeature(
     !str_contains($page, 'is_uploaded_file')
         && str_contains($page, 'name="backup_password"')
-        && str_contains($exporter, 'encryptDatabaseBackup')
+        && str_contains($exporter, 'DatabaseBackupEncryptedStream')
         && str_contains($restore_command, "PHP_SAPI !== 'cli'")
         && str_contains($restore_command, "\$confirmation !== 'RESTORE'")
         && str_contains($restore_command, 'DNR_BACKUP_PASSWORD_FILE')
@@ -49,10 +49,12 @@ expectDatabaseBackupFeature(
     'the web process should export only, while restore requires an explicit one-shot CLI confirmation and password secret.'
 );
 expectDatabaseBackupFeature(
-    strpos($exporter, 'encryptDatabaseBackup(') < strpos($exporter, "unlink(\$backup['path'])")
-        && str_contains($endpoint, "readfile(\$backup['path'])")
-        && str_contains($client, 'DNR_DATABASE_BACKUP_ENCRYPTED_MAGIC'),
-    'the isolated exporter must remove plaintext and the web client must accept only encrypted downloads.'
+    str_contains($exporter, '$stream->write(...)')
+        && str_contains($exporter, 'decryptDatabaseBackup($partial')
+        && str_contains($endpoint, 'downloadDatabaseBackupJob')
+        && str_contains($client, 'databaseBackupForwardDownloadHeaders')
+        && !str_contains($client, 'tempnam'),
+    'the exporter must stream and verify encryption; downloads must not buffer whole archives.'
 );
 expectDatabaseBackupFeature(
     str_contains($helpers, 'SODIUM_CRYPTO_PWHASH_ALG_ARGON2ID13')

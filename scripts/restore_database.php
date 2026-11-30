@@ -9,7 +9,7 @@ $backup_path = $argv[1] ?? '';
 $confirmation = $argv[2] ?? '';
 if (in_array($backup_path, ['-h', '--help'], true)) {
     fwrite(STDOUT, "Usage: restore_database.php /backups/file.dnrbackup RESTORE\n");
-    fwrite(STDOUT, "Stop the web and geocoder services, create a safety dump, then run this command through the maintenance Compose profile.\n");
+    fwrite(STDOUT, "Create a safety dump and stop every application pool and worker, including downloads, backup and audience-jobs. Leave the database running and use the target Account's maintenance Compose profile.\n");
     exit(0);
 }
 if ($backup_path === '' || !is_file($backup_path) || !is_readable($backup_path)) {
@@ -39,12 +39,21 @@ require_once '/var/www/html/database_backup_helpers.php';
 $maximum_bytes = databaseBackupMaximumBytes();
 $decrypted = null;
 $restore_lock_acquired = false;
+$exit_status = 0;
 try {
     $lock_result = $conn->query("SELECT GET_LOCK('dnr_database_restore', 0) AS acquired");
     $restore_lock_acquired = $lock_result
         && (int) ($lock_result->fetch_assoc()['acquired'] ?? 0) === 1;
     if (!$restore_lock_acquired) {
         throw new RuntimeException('Another database maintenance operation is already running.');
+    }
+    // Only this account's CLI restore volume is mounted here. The database lock
+    // prevents cleanup from racing another restore after an interrupted process.
+    $work_directory = getenv('DNR_DATABASE_BACKUP_TEMP_PATH');
+    if ($work_directory) {
+        foreach (glob($work_directory . '/dnr-decrypted-backup-*') as $stale) {
+            if (is_file($stale) && !is_link($stale) && !unlink($stale)) throw new RuntimeException('Unable to remove interrupted restore staging.');
+        }
     }
     $decrypted = decryptDatabaseBackup($backup_path, $backup_password, $maximum_bytes);
     $schema = databaseBackupSchemaDescriptor($conn);
@@ -64,7 +73,7 @@ try {
     ));
 } catch (Throwable $exception) {
     fwrite(STDERR, "Database restore failed: " . $exception->getMessage() . "\n");
-    exit(1);
+    $exit_status = 1;
 } finally {
     if (is_array($decrypted) && isset($decrypted['path'])) {
         @unlink($decrypted['path']);
@@ -73,3 +82,4 @@ try {
         $conn->query("SELECT RELEASE_LOCK('dnr_database_restore')");
     }
 }
+exit($exit_status);
