@@ -1753,6 +1753,7 @@ html .audience-app .audience-actions:has(>.action-icon-button,>form>.action-icon
 .campaign-send-preview pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.6}
 
 .audience-page-heading.campaign-editor-heading{min-height:88px;padding-block:16px;align-items:center}
+.audience-app .audience-page-heading.campaign-sticky-heading{position:sticky;top:calc(var(--audience-shell-offset) + var(--campaign-topbar-height,68px));z-index:3;background:var(--audience-surface)}
 .campaign-editor-heading>div{align-self:center;margin-block:0}
 .campaign-editor-heading h1{margin:0}
 .campaign-editor-title{display:flex;align-items:center;gap:16px;min-width:0;max-width:100%}
