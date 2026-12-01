@@ -236,7 +236,7 @@ trait AudienceDefinitions
         });
     }
 
-    /** Count a batch of saved segments using the same active-connection scope as Connections. */
+    /** Count active and archived connections matching each saved segment, excluding deleted records. */
     public function segmentConnectionCounts(array $segments, ?array $catalog=null, ?array $tags=null): array
     {
         if(count($segments)>100)throw new InvalidArgumentException('Count up to 100 segments at a time.');
@@ -251,8 +251,12 @@ trait AudienceDefinitions
             $expressions[]='COALESCE(SUM(CASE WHEN ('.$condition.') THEN 1 ELSE 0 END),0) AS count_'.$id;
             array_push($params,...$values);$ids[]=$id;
         }
-        $row=$this->one('SELECT '.implode(',',$expressions).' FROM marketing_contacts c WHERE c.audience_id=? AND c.deleted_at IS NULL AND c.is_archived=0',[...$params,$this->audienceId]);
-        $counts=[];foreach($ids as$id)$counts[$id]=(int)($row['count_'.$id]??0);
+        $rows=$this->all('SELECT c.is_archived,'.implode(',',$expressions).' FROM marketing_contacts c WHERE c.audience_id=? AND c.deleted_at IS NULL GROUP BY c.is_archived',[...$params,$this->audienceId]);
+        $counts=array_fill_keys($ids,['active'=>0,'archived'=>0]);
+        foreach($rows as$row){
+            $status=(int)$row['is_archived']===1?'archived':'active';
+            foreach($ids as$id)$counts[$id][$status]=(int)($row['count_'.$id]??0);
+        }
         return $counts;
     }
 

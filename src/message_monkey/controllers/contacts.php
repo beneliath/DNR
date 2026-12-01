@@ -62,7 +62,7 @@ if($isPost){
                 if(in_array($status,['pending','cleaned'],true)&&(!$old||$old['email_status']!==$status))throw new InvalidArgumentException('Pending and cleaned states are set by confirmation and delivery events.');
                 $id=$store->savePerson($_POST,$id,$version);$redirect=$url(['view'=>'contact','id'=>$id]);$message='Connection saved.';break;
             case 'save_profile_section':
-                $section=audienceText($_POST,'section');$store->saveProfileSection($id,$version,$section,$_POST);
+                $section=audienceText($_POST,'section');$store->saveProfileSection($id,$version,$section,$_POST,$canManage);
                 $redirect=$url(['view'=>'contact','id'=>$id,'tab'=>$section==='settings'?'settings':'overview']);$message='Changes saved.';break;
             case 'person_action':
                 $operation=audienceText($_POST,'operation');if($operation==='delete'&&(!$canDelete||audienceText($_POST,'confirm_text')!=='DELETE'))throw new InvalidArgumentException('An administrator must type DELETE to permanently remove a connection.');

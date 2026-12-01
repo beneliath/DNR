@@ -7,8 +7,10 @@ $segmentRows = array_values(array_filter($segments,fn($s)=>($definitionStatus===
 $segmentOrders = [
     'name'=>['name','asc','Name (A–Z)'],
     'name_desc'=>['name','desc','Name (Z–A)'],
-    'connections_asc'=>['connections','asc','Connections (Low to High)'],
-    'connections_desc'=>['connections','desc','Connections (High to Low)'],
+    'connections_asc'=>['active','asc','Active Connections (Low to High)'],
+    'connections_desc'=>['active','desc','Active Connections (High to Low)'],
+    'archived_asc'=>['archived','asc','Archived Connections (Low to High)'],
+    'archived_desc'=>['archived','desc','Archived Connections (High to Low)'],
     'newest'=>['created_at','desc','Date Created (Newest)'],
     'oldest'=>['created_at','asc','Date Created (Oldest)'],
     'modified_newest'=>['updated_at','desc','Date Modified (Newest)'],
@@ -23,14 +25,14 @@ if (!is_string($segmentOrder)||!isset($segmentOrders[$segmentOrder])) {
 }
 [$segmentSort,$segmentDirection] = $segmentOrders[$segmentOrder];
 $sortMultiplier = $segmentDirection==='desc'?-1:1;
-if ($segmentSort==='connections') {
+if (in_array($segmentSort,['active','archived'],true)) {
     if (!isset($segmentCounts)) {
         $segmentCounts = [];
         foreach (array_chunk($segmentRows,100) as $batch) {
             $segmentCounts += $store->segmentConnectionCounts($batch,$catalog,$tags);
         }
     }
-    usort($segmentRows,static fn($a,$b)=>$sortMultiplier*(($segmentCounts[$a['id']]??0)<=>($segmentCounts[$b['id']]??0))?:strnatcasecmp($a['name'],$b['name']));
+    usort($segmentRows,static fn($a,$b)=>$sortMultiplier*(($segmentCounts[$a['id']][$segmentSort]??0)<=>($segmentCounts[$b['id']][$segmentSort]??0))?:strnatcasecmp($a['name'],$b['name']));
 } else {
     usort($segmentRows,static fn($a,$b)=>$sortMultiplier*strnatcasecmp($a[$segmentSort]??'',$b[$segmentSort]??''));
 }
@@ -52,7 +54,7 @@ $segmentHeaderParams = ['view'=>'segments','definition_status'=>$definitionStatu
 <table class="data-table audience-table audience-segment-table<?= !$canManage?' is-readonly':'' ?>" data-mm-paginated-table data-mm-sort-control="segment-sort" aria-label="Saved Segments on This Page">
 <thead><tr>
     <?php if($canDelete): ?><th scope="col" class="definition-check"><span class="sr-only">Select Segment</span></th><?php endif; ?>
-    <?php foreach (['name'=>['segment-name','Segment Name','name_desc'],'connections_asc'=>['segment-count','Connections','connections_desc'],'newest'=>['segment-created','Created','oldest'],'modified_newest'=>['segment-modified','Modified','modified_oldest']] as $firstOrder=>[$columnClass,$label,$otherOrder]):
+    <?php foreach (['name'=>['segment-name','Segment Name','name_desc'],'connections_asc'=>['segment-count','Active','connections_desc'],'archived_asc'=>['segment-archived','Archived','archived_desc'],'modified_newest'=>['segment-modified','Last Modified','modified_oldest']] as $firstOrder=>[$columnClass,$label,$otherOrder]):
         $columnDirection = in_array($segmentOrder,[$firstOrder,$otherOrder],true)?$segmentDirection:'';
         $nextOrder = $segmentOrder===$firstOrder?$otherOrder:$firstOrder;
     ?>
@@ -65,8 +67,8 @@ $segmentHeaderParams = ['view'=>'segments','definition_status'=>$definitionStatu
     <tr data-definition-row>
         <?php if($canDelete): ?><td class="definition-check"><input form="definition-selection" type="checkbox" name="selected_ids[]" value="<?= (int)$s['id'] ?>" data-definition-item aria-label="Select <?= $h($s['name']) ?>"><input form="definition-selection" type="hidden" name="versions[<?= (int)$s['id'] ?>]" value="<?= (int)$s['version'] ?>"></td><?php endif; ?>
         <td class="segment-name"><a href="<?= $h($url(['segment'=>$s['id']])) ?>"><?= $h($s['name']) ?></a><?= !empty($s['archived_at'])?' <span class="audience-help">Archived</span>':'' ?></td>
-        <td class="segment-count" data-label="Connections"><?= number_format((int)($segmentCounts[(int)$s['id']]??0)) ?></td>
-        <?php foreach(['created_at'=>['Created','segment-created'],'updated_at'=>['Modified','segment-modified']]as$dateKey=>[$dateLabel,$dateClass]): ?><td class="<?= $dateClass ?>" data-label="<?= $dateLabel ?>"><?php if(!empty($s[$dateKey])): ?><time datetime="<?= $h(str_replace(' ','T',substr($s[$dateKey],0,19)).'Z') ?>"><?= $h(formatUserTimestamp($s[$dateKey],'M j, Y, g:i A')) ?></time><?php else: ?>—<?php endif; ?></td><?php endforeach; ?>
+        <?php foreach(['active'=>['0','segment-count','Active'],'archived'=>['1','segment-archived','Archived']]as$countStatus=>[$archiveFilter,$countClass,$countLabel]): ?><td class="<?= $countClass ?>" data-label="<?= $countLabel ?>"><a class="audience-matching-count" href="<?= $h($url(['segment'=>$s['id'],'archived'=>$archiveFilter])) ?>" aria-label="<?= $h('View '.$countLabel.' Connections in '.$s['name']) ?>"><?= number_format((int)($segmentCounts[(int)$s['id']][$countStatus]??0)) ?></a></td><?php endforeach; ?>
+        <td class="segment-modified" data-label="Last Modified"><?php if(!empty($s['updated_at'])): ?><time datetime="<?= $h(str_replace(' ','T',substr($s['updated_at'],0,19)).'Z') ?>"><?= $h(formatUserTimestamp($s['updated_at'],'M j, Y, g:i A')) ?></time><?php else: ?>—<?php endif; ?></td>
         <td class="segment-actions"><?php if($canManage): $menuKind='segment';$menuModel=$model;include __DIR__.'/row-menu.php';else: ?><div class="audience-segment-actions"><a class="action-icon-button" href="<?= $h($url(['segment'=>$s['id']])) ?>" aria-label="View Segment <?= $h($s['name']) ?>" data-tooltip="View Connections"><?= actionIconSvg('view') ?></a></div><?php endif; ?></td>
     </tr>
 <?php endforeach; ?>

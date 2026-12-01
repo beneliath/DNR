@@ -144,9 +144,9 @@ trait AudienceContacts
     }
 
     /** Profile editors update only their own section, under the same optimistic lock. */
-    public function saveProfileSection(int $id, int $version, string $section, array $input): void
+    public function saveProfileSection(int $id, int $version, string $section, array $input, bool $allowCleanedResubscribe = false): void
     {
-        $this->transaction(function () use ($id,$version,$section,$input) {
+        $this->transaction(function () use ($id,$version,$section,$input,$allowCleanedResubscribe) {
             $person=$this->person($id,true);
             if ((int)$person['version']!==$version) throw new InvalidArgumentException('This connection changed. Reload before saving.');
             $event='contact_updated'; $detail=['section'=>$section];
@@ -158,14 +158,18 @@ trait AudienceContacts
             } elseif ($section==='marketing') {
                 $status=!empty($input['email_consent'])?'subscribed':($person['email_status']==='subscribed'?'unsubscribed':$person['email_status']);
                 $data=audienceContactInput(['email'=>audienceText($input,'email',254),'email_status'=>$status,'consent_note'=>audienceText($input,'consent_note',1000)]);
-                audienceRequireConsent($data,$person);
+                audienceRequireConsent($data,$person,$allowCleanedResubscribe);
                 if ($this->one('SELECT email_hash FROM marketing_deleted_emails WHERE audience_id=? AND email_hash=?',[$this->audienceId,hash('sha256',$data['email'])])
                     && audienceDeletedEmailSuppressed($this->db,$this->audienceId,$id,hash('sha256',$data['email']))) throw new InvalidArgumentException('This address was permanently deleted. It can only resubscribe through a signup form and email confirmation.');
                 $this->write('UPDATE marketing_contacts SET email=?,email_status=?,version=version+1 WHERE id=? AND audience_id=?',[$data['email'],$status,$id,$this->audienceId]);
                 $detail+=['email'=>$data['email'],'status'=>$status,'consent_note'=>$data['consent_note']];
                 if ($person['email_status']!==$status) {
                     if ($status==='subscribed') $this->activatePendingSignupTags($id);
-                    $this->event($id,'subscription_changed',['from'=>$person['email_status'],'to'=>$status,'consent_note'=>$data['consent_note']]);
+                    $subscriptionDetail=['from'=>$person['email_status'],'to'=>$status,'consent_note'=>$data['consent_note']];
+                    if ($person['email_status']==='cleaned' && $status==='subscribed' && strcasecmp($person['email'],$data['email'])===0) {
+                        $subscriptionDetail+=['restored_cleaned'=>true,'email'=>$data['email']];
+                    }
+                    $this->event($id,'subscription_changed',$subscriptionDetail);
                 }
             } elseif ($section==='groups') {
                 $ids=audienceIds([...(array)($input['group_ids']??[]),...array_filter((array)($input['group_pick']??[]),fn($v)=>$v!=='')]);

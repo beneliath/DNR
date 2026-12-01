@@ -23,6 +23,12 @@ audienceReject(fn() => audienceRequireConsent($subscribed, array_replace($person
 foreach (['subscribed', 'non-subscribed', 'pending', 'unsubscribed'] as $status) {
     audienceReject(fn() => audienceRequireConsent(array_replace($person, ['email_status' => $status, 'consent_note' => 'New permission']), array_replace($person, ['email_status' => 'cleaned'])));
 }
+$cleaned = array_replace($person, ['email_status' => 'cleaned']);
+audienceRequireConsent(array_replace($subscribed, ['consent_note' => 'Confirmed permission and reviewed bounce']), $cleaned, true);
+audienceReject(fn() => audienceRequireConsent($subscribed, $cleaned, true));
+foreach (['non-subscribed', 'pending', 'unsubscribed'] as $status) {
+    audienceReject(fn() => audienceRequireConsent(array_replace($person, ['email_status' => $status, 'consent_note' => 'New permission']), $cleaned, true));
+}
 $attack = "' OR 1=1 --";
 [$where, $params] = audienceWhere(audienceFilters(['q' => $attack, 'tag' => $attack, 'status' => 'subscribed']));
 audienceExpect(!str_contains($where, $attack) && in_array($attack, $params, true), 'Filter values must be bound, not interpolated.');

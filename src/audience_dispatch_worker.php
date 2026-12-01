@@ -50,10 +50,15 @@ function processAudienceCampaignDelivery(mysqli $db,int $limit=10,?callable $del
                 if(empty($job['flow_run_id'])&&(!$campaign||$campaign['deleted_at']||!in_array($campaign['status'],['scheduled','sending'],true)))throw new DomainException('Campaign delivery is no longer active.');
                 $snapshot=json_decode(\Dnr\Security\ApplicationKey::open($job['snapshot_ciphertext']),true,64,JSON_THROW_ON_ERROR);
                 audienceDispatchWorkerReady($db,1,$snapshot,$resolver);
+            }catch(MailBudgetDeferredException $error){
+                // Keep the approved delivery active while verification retries; no recipient has been claimed.
+                $db->execute_query("UPDATE marketing_campaign_deliveries SET error_message=? WHERE id=?",[$error->getMessage(),$job['id']]);
+                break;
             }catch(Throwable){
                 $db->execute_query("UPDATE marketing_campaign_deliveries SET state='paused',error_message='Sender, domain or campaign readiness needs attention. Review Email delivery setup before resuming.',version=version+1 WHERE id=?",[$job['id']]);
                 if(empty($job['flow_run_id']))$db->execute_query("UPDATE marketing_campaigns SET status='paused',version=version+1 WHERE audience_id=1 AND id=?",[$job['campaign_id']]);else $db->execute_query("UPDATE marketing_flow_runs SET state='failed',error_message='Email delivery setup needs attention. Review the existing delivery receipt before restarting.' WHERE audience_id=1 AND id=?",[$job['flow_run_id']]);continue;
             }
+            if($job['error_message']!=='')$db->execute_query("UPDATE marketing_campaign_deliveries SET error_message='' WHERE id=?",[$job['id']]);
             if(empty($job['flow_run_id'])&&!$job['completed_at']&&($snapshot['draft']['send_time']['mode']??'')==='schedule'&&empty($snapshot['recipients_resolved'])){
                 $store=new AudienceStore($db,1,0,'Campaign delivery');
                 try{

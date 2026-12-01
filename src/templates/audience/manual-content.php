@@ -68,9 +68,9 @@ HTML],
 <tr><th scope="row"><strong>Subscribed</strong></th><td>Permission to receive campaign email has been recorded.</td><td>May receive campaigns and automation emails when active, selected, and otherwise eligible. This status does not guarantee delivery.</td></tr>
 <tr><th scope="row"><strong>Unsubscribed</strong></th><td>The person has opted out of campaign email, or the record was explicitly marked unsubscribed.</td><td>Excluded from campaign email. A public signup must complete a fresh email confirmation before this address can rejoin, even on a single opt-in form.</td></tr>
 <tr><th scope="row"><strong>Non-Subscribed</strong></th><td>The audience record exists, but permission to receive campaign email has not been obtained or recorded. This is different from an opt-out.</td><td>Excluded from campaign email. Obtain and record permission, or have the person subscribe through a signup form, before treating them as subscribed.</td></tr>
-<tr><th scope="row"><strong>Cleaned</strong></th><td>The address has been identified as invalid or undeliverable, such as after a permanent bounce.</td><td>Excluded from campaign email. Supply a corrected address and fresh permission before subscribing it. Changing the status or repeating a signup cannot clear the block on the same address.</td></tr>
+<tr><th scope="row"><strong>Cleaned</strong></th><td>The address has been identified as invalid or undeliverable, such as after a permanent bounce.</td><td>Excluded from campaign email. An Editor or Admin can restore the same address in the profile’s Subscription Status dialog: confirm Email Subscription Consent and enter a Permission Record explaining the permission and reason for retrying. The change is recorded in activity. A new hard bounce will clean the address again.</td></tr>
 </tbody></table></div>
-<p><strong>Pending</strong> is an additional confirmation state: a double opt-in signup is awaiting email confirmation and is not yet subscribed. Confirmation and delivery events control Pending and Cleaned; do not use a status change to bypass either safeguard.</p>
+<p><strong>Pending</strong> is an additional confirmation state: a double opt-in signup is awaiting email confirmation and is not yet subscribed. Imports, bulk subscription changes, and repeated signups do not restore a cleaned address. Review and restore an individual connection through Subscription Status.</p>
 <p><strong>Non-subscribed versus Unsubscribed:</strong> both are excluded from campaign email, but Non-subscribed means permission is missing, while Unsubscribed records an opt-out. Importing a record or adding a tag does not supply missing permission.</p>
 <p>Archiving removes a connection from the active audience view while retaining its record and email status. Find it under <strong>Archived connections</strong> to review or restore it. Restoring a record does not create new consent or clear an email suppression.</p>
 <p>Permanent deletion is different from unsubscribing and requires an administrator, a recent <strong>Admin Unlock</strong>, and the requested typed confirmation. Use <strong>Unsubscribe</strong> to honor an opt-out.</p>
@@ -101,7 +101,7 @@ HTML],
 HTML],
             ['segments', 'Segments: Reusable Audience Rules', <<<'HTML'
 <ol><li>Open <strong>Audience → Segments</strong> and create a segment.</li><li>Add profile, membership, activity, or engagement rules; choose <strong>all</strong> or <strong>any</strong> matching and review the count.</li><li>Save with a useful name, then use it when selecting a campaign audience.</li></ol>
-<p>Sort saved segments by <strong>Segment Name</strong>, <strong>Connections</strong>, <strong>Created</strong>, or <strong>Modified</strong>. Use the <strong>Email Complaint</strong> rule under <strong>Email Engagement</strong> to identify connections with a recorded complaint. A matching connection still must meet consent and delivery requirements to receive email.</p>
+<p>The <strong>Active</strong> and <strong>Archived</strong> columns count matching connections in each state. Select a count to open those connections. Sort by either count, <strong>Segment Name</strong>, or <strong>Last Modified</strong>. The Active and Archived tabs refer to the segments themselves. Use the <strong>Email Complaint</strong> rule under <strong>Email Engagement</strong> to identify connections with a recorded complaint. A matching connection still must meet consent and delivery requirements to receive email.</p>
 <p>Membership can change, and recipient eligibility still applies at send time. Archived segments retain their rules and existing references but cannot be used for new targeting until restored from <strong>Archived</strong>.</p>
 HTML],
         ],
@@ -117,6 +117,7 @@ HTML],
 HTML],
             ['campaign-list', 'Find, Duplicate, and Archive Campaigns', <<<'HTML'
 <p>Use the Campaigns search, filters, folders, and status views to find the right email. Open its name to review it. A duplicate is a starting point for a new message; recheck recipients, dates, sender information, links, and subject before sending.</p>
+<p>The <strong>Sent</strong> status identifies campaigns whose content is locked from editing. Check the status pill to distinguish sent, scheduled, and paused campaigns. The Campaigns heading stays visible as you scroll.</p>
 <p>Archive campaigns you want out of the active list while retaining their history. Review archived items before restoring or permanently deleting anything. If an email has already been sent, changing a new draft cannot change the copy in recipients’ inboxes.</p>
 HTML],
             ['campaign-manager', 'Campaign Manager and Touchpoints', <<<'HTML'

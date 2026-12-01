@@ -14,6 +14,7 @@ if($editorError){
         <?php if($editorError): ?><p class="audience-notice error" role="alert"><?= $h($error) ?></p><?php endif; ?>
         <div class="person-editor-body">
         <?php if($section==='marketing'): ?>
+            <?php if($contact['email_status']==='cleaned'): ?><p class="audience-help">Editors and Admins can resubscribe this cleaned address. Confirm consent and record the permission and reason for retrying below. A new hard bounce will mark it as cleaned again.</p><?php endif; ?>
             <h3>Email</h3><label for="marketing-email">Email Address</label><input id="marketing-email" name="email" type="email" maxlength="254" required value="<?= $h($editorContact['email']) ?>">
             <label class="audience-check person-consent"><input type="checkbox" name="email_consent" value="1"<?= ($editorError?!empty($_POST['email_consent']):$contact['email_status']==='subscribed')?' checked':'' ?>><span><strong>Email Subscription Consent</strong><span class="audience-help">This connection granted explicit consent to receive emails from this audience</span></span></label>
             <label for="marketing-consent">Permission Record</label><textarea id="marketing-consent" name="consent_note" maxlength="1000" rows="3"><?= $h($editorError&&is_string($_POST['consent_note']??null)?$_POST['consent_note']:'') ?></textarea><p class="audience-help">For a new subscription or changed subscribed address, record when and how this connection gave permission.</p>

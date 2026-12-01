@@ -130,7 +130,7 @@ export function wireAudienceMobile() {
                     if ($('input:not([type=hidden]):not([type=checkbox]),select,textarea,[contenteditable=true]',cell)) remember(cell,'data-mm-control','');
                     const selection = cell.matches('.selection-cell,.definition-check,.campaign-select-column') || (!cell.textContent.trim() && $('input[type=checkbox]', cell));
                     const action = /actions/i.test(heading) || !!$('[data-mm-actions],.row-actions', cell);
-                    const status = /status/i.test(heading) || cell.matches('.segment-count');
+                    const status = /status/i.test(heading) || cell.matches('.segment-count,.segment-archived');
                     if (selection) {
                         remember(cell, 'data-mm-cell', 'selection');
                         const input = $('input[type=checkbox]', cell);

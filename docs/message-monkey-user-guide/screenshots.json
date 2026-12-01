@@ -549,44 +549,38 @@
     "route": "audience.php?view=segments",
     "steps": [
       "Open a segment to inspect its rules.",
-      "Review whether all rules or any rule must match. Sort the saved list by Segment Name, Connections, Created, or Modified.",
+      "Review whether all rules or any rule must match. Sort by Segment Name, Active, Archived, or Last Modified. Select either connection count to review matches in that state.",
       "To identify connections with a recorded complaint, use Email Complaint under Email Engagement in the rule builder.",
       "Use the Archived view to find a retired segment; restore it before new targeting. Recheck recipient eligibility at send time."
     ],
     "file": "screenshots/segments.png",
     "capture": {
-      "source": "Native browser PNG; no resizing or sharpening",
+      "source": "Native browser PNG from shared templates with fictional records; no resizing or sharpening",
       "device_scale_factor": 3,
       "viewport_css": {
         "width": 1600,
-        "height": 1000
+        "height": 1100
       },
       "clip_css": {
-        "x": 232,
-        "y": 72,
-        "width": 1368,
-        "height": 565
+        "x": 240,
+        "y": 68,
+        "width": 1360,
+        "height": 507
       },
       "theme": "light",
-      "captured_at": "2026-11-28",
-      "sha256": "4546f31b602e9cfc9dd6e32b30a3f3b5dfab0dfae67ccc1d4bec5ea3fdfd3426"
+      "captured_at": "2026-12-01",
+      "sha256": "708043caebf8b91b1a26ac7a737b4d9779ebf35a97e41bf8f3bfeeffaaf50db4"
     },
     "viewport": {
       "width": 1600,
-      "height": 1000
+      "height": 1100
     },
     "clip": {
-      "x": 232,
-      "y": 72,
-      "width": 1368,
-      "height": 565
-    },
-    "crop": [
-      0,
-      0,
-      4104,
-      1644
-    ]
+      "x": 240,
+      "y": 68,
+      "width": 1360,
+      "height": 507
+    }
   },
   {
     "id": "campaigns",
@@ -595,32 +589,37 @@
     "route": "audience.php?view=campaigns",
     "steps": [
       "Search or filter the list by the scope you need.",
-      "Open a draft to continue its checklist, or create a new campaign.",
+      "Open a draft to continue its checklist, or create a new campaign. The Campaigns heading stays visible while you scroll. Sent campaigns remain locked from editing.",
       "After duplicating a campaign, recheck recipients, sender, dates, and links."
     ],
     "file": "screenshots/campaigns.png",
     "capture": {
-      "source": "Native browser PNG; no resizing or sharpening",
+      "source": "Native browser PNG from shared templates with fictional records; no resizing or sharpening",
       "device_scale_factor": 3,
       "viewport_css": {
-        "width": 1280,
-        "height": 1000
+        "width": 2000,
+        "height": 1100
       },
-      "clip_css": null,
+      "clip_css": {
+        "x": 240,
+        "y": 68,
+        "width": 1760,
+        "height": 752
+      },
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "4f834207e82077f0f99509c4ad161e73fa65b3434f2512c0df633443338b5e11",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-01",
+      "sha256": "507bb30bc791bf0bb5fc255bc6982dd3adee8542f98a889eccafa6be6f4a661e"
     },
-    "crop": [
-      720,
-      336,
-      3120,
-      2400
-    ]
+    "viewport": {
+      "width": 2000,
+      "height": 1100
+    },
+    "clip": {
+      "x": 240,
+      "y": 68,
+      "width": 1760,
+      "height": 752
+    }
   },
   {
     "id": "checklist",

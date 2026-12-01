@@ -86,17 +86,18 @@ function audienceContactInput(array $input): array
     ];
 }
 
-function audienceRequireConsent(array $data, ?array $previous): void
+function audienceRequireConsent(array $data, ?array $previous, bool $allowCleanedResubscribe = false): void
 {
     $newSubscription = $previous === null || $previous['email_status'] !== 'subscribed'
         || strcasecmp($previous['email'], $data['email']) !== 0;
     if ($data['email_status'] === 'subscribed' && $newSubscription && $data['consent_note'] === '') {
         throw new InvalidArgumentException('Record when and how this connection gave permission before marking them subscribed.');
     }
-    // Cleaned addresses remain suppressed until a new address is supplied.
+    // Only an authorized profile edit may restore the same cleaned address with recorded consent.
     if ($previous !== null && $previous['email_status'] === 'cleaned'
-        && $data['email_status'] !== 'cleaned' && strcasecmp($previous['email'], $data['email']) === 0) {
-        throw new InvalidArgumentException('A cleaned email address remains suppressed. Supply a corrected address and fresh permission to subscribe.');
+        && $data['email_status'] !== 'cleaned' && strcasecmp($previous['email'], $data['email']) === 0
+        && !($allowCleanedResubscribe && $data['email_status'] === 'subscribed')) {
+        throw new InvalidArgumentException('A cleaned email address remains suppressed. An Editor or Admin can restore it in Subscription Status with consent and a permission record.');
     }
 }
 
