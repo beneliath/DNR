@@ -350,7 +350,7 @@
       "condition": "Use + Add Expense for expense receipts and account selection. + Add Mileage opens Date, Origin Location, Destination Location, Starting Odometer Reading, optional Ending Odometer Reading, and Description or Purpose. Mileage uses 6110 Mileage Reimbursement automatically and retains its saved rate. Without an ending reading it stays Incomplete and cannot enter a request. Create and edit only your own active editable entries; submitted content is locked. Save Expense and Save Mileage return to the expense list after a successful save. The mileage reminder appears there once; validation errors keep you on the form.",
       "source_files": {
         "reimbursement_expense.php": "a796c75906c1976277a4eab67ed909f0c36b8fcbab84a20e0d20d3ff64147152",
-        "reimbursement_helpers.php": "da0c658792ebd4e1dfcd36b566e4c65876763625b91c704920dc515c0e7455dd",
+        "reimbursement_helpers.php": "5e6da939c0744ca6ab2e0c516c3a41748be7ea61710a23a431e302ffc6140072",
         "reimbursement_mileage_helpers.php": "29c40b2379741cc4622715b0647b0125fc1fc28412dc4c357d5eab6c0bae9cc3",
         "templates/reimbursement_mileage_fields.php": "e62c022bb2817b8334020f291a607a4c49e4b79d024c6af3f393aada8f89035b",
         "assets/js/date-picker.mjs": "f2eb49279a81ba810499b12deea80c3ddfe15d342dc8bd651c76275636a0f4c2",
