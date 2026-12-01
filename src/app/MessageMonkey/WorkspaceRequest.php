@@ -69,7 +69,8 @@ final class WorkspaceRequest
 
     public function requiresDeliveryAdmin(): bool
     {
-        return $this->view === 'delivery' || str_starts_with($this->action, 'delivery_');
+        return $this->view === 'delivery' || str_starts_with($this->action, 'delivery_')
+            || $this->action === 'campaign_review_uncertain';
     }
 
     public function requiresTransferAccess(): bool

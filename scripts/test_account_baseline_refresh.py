@@ -23,6 +23,9 @@ reimbursement_receipts reimbursement_events reimbursement_submissions standard_e
 # Reset only reviewed MessageMonkey business data; preserve delivery/identity secrets.
 # subscription-notice uses the already-cleared marketing_service_mail table;
 # no notices, consent challenges or outbound work may replay after a restore.
+# Campaign uncertainty review fields travel with their recipient rows; there is
+# no separate review table/FK to clear. Regenerated baseline samples must not
+# inherit any review attribution from the replaced tester records.
 MESSAGE_MONKEY_TABLES="""marketing_contacts marketing_tags marketing_contact_tags marketing_segments
 marketing_contact_events marketing_fields marketing_group_categories marketing_group_options marketing_contact_groups
 marketing_notes marketing_campaign_folders marketing_campaigns marketing_campaign_deliveries marketing_campaign_recipients
@@ -42,6 +45,9 @@ CLEAR_TABLES='''document_scan_jobs reimbursement_email_deliveries
 mattermost_post_reaction_notifications mattermost_reply_notifications
 record_creation_operations record_merge_journal notes_cache_purge_queue
 inbound_email_quarantine inbound_mail_reconciliation notification_outbox'''.split()
+# Both submission and void notices use reimbursement_email_deliveries and are
+# cleared before business replacement. New compact/void snapshots are columns of
+# reimbursement_submissions; no new external dependencies or actor FKs exist.
 CLEAR_TABLES += ['marketing_ses_alert_outbox']
 # Bulk replacement disables foreign key checks, so clear these explicitly even
 # though individual source deletions cascade to their attachment parts and receipts.
@@ -341,9 +347,16 @@ def retire_simulated_correspondence_failures(db):
  require(not simulated_correspondence_failures(db)['message_ids'],'Simulated failure retirement incomplete')
  return retired
 
+def check_campaign_uncertainty_reviews(db):
+ columns=int(query(db,"SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='dnr' AND table_name='marketing_campaign_recipients' AND column_name IN ('uncertainty_reviewed_at','uncertainty_reviewed_by','uncertainty_reviewed_by_label')"))
+ require(columns in (0,3),'Campaign uncertainty review schema is incomplete')
+ if columns:
+  require(query(db,"SELECT COUNT(*) FROM dnr.marketing_campaign_recipients WHERE uncertainty_reviewed_at IS NOT NULL OR uncertainty_reviewed_by IS NOT NULL OR uncertainty_reviewed_by_label<>''")=='0','Restored campaign examples retain stale uncertainty reviews')
+
 def validate(db,anchor):
  check_baseline_presentation_requirement(db)
  check_baseline_speaker_sort_names(db)
+ check_campaign_uncertainty_reviews(db)
  for table in INBOUND_SOURCE_METADATA:
   require(query(db,'SELECT COUNT(*) FROM dnr.`'+table+'`')=='0','Stale inbox receive/routing metadata remains: '+table)
  window=[month_shift(anchor,-3).isoformat(),month_shift(anchor,9).isoformat()]
@@ -374,6 +387,9 @@ def validate(db,anchor):
  assert query(db,"SELECT COUNT(*) FROM dnr.engagement_email_deliveries WHERE status IN ('pending','queued','retry','processing') OR payload_ciphertext IS NOT NULL")=='0','Outbound replay risk'
  require(not simulated_correspondence_failures(db)['message_ids'],'Simulated correspondence failure remains active')
  assert query(db,'SELECT COUNT(*) FROM dnr.reimbursement_email_deliveries')=='0','Unexpected reimbursement delivery'
+ if query(db,"SELECT COUNT(*) FROM dnr.schema_migrations WHERE migration_name='20261201_void_reimbursement_requests.sql' AND state='applied'")=='1':
+  require(query(db,"SELECT COUNT(*) FROM dnr.reimbursement_requests WHERE status='voided' OR voided_at IS NOT NULL OR voided_by IS NOT NULL OR void_reason IS NOT NULL")=='0','Tester void history survived the approved baseline restore')
+  require(query(db,'SELECT COUNT(*) FROM dnr.reimbursement_submissions WHERE void_notice_ciphertext IS NOT NULL')=='0','Void notification recovery payload survived baseline restore')
  assert query(db,"SELECT COUNT(*) FROM dnr.inbound_email_messages WHERE status IN ('queued','processing')")=='0','Unexpected inbound queue'
  assert int(query(db,"SELECT COUNT(*) FROM dnr.engagements e LEFT JOIN dnr.engagement_financial_reports r ON r.engagement_id=e.id WHERE e.is_deleted=0 AND e.lifecycle_status IN ('active','completed') AND e.event_end_date<'"+anchor.isoformat()+"' AND r.engagement_id IS NULL"))>0,'No dashboard closeout example'
  return query(db,"SELECT u.username,COUNT(*) FROM dnr.follow_up_tasks t JOIN dnr.users u ON u.id=t.assigned_to WHERE t.status IN ('open','in_progress','waiting') AND t.is_archived=0 GROUP BY u.username ORDER BY u.username")

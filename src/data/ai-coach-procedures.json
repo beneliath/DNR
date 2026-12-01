@@ -1075,7 +1075,7 @@
       "on_pages": {},
       "source_files": {
         "reimbursement_expense.php": "a796c75906c1976277a4eab67ed909f0c36b8fcbab84a20e0d20d3ff64147152",
-        "assets/js/reimbursements.js": "2e90f06629eb5f8c2be57f3b4da7452b4123b6e22e2804884ad6596eee1c1da6"
+        "assets/js/reimbursements.js": "56a02798dab05cbd35c9dc1f8825b5f5aaafd446fce9b90c16ab23e438473e1a"
       },
       "subjects": [
         "reimbursement",
@@ -1107,7 +1107,7 @@
       "on_pages": {},
       "source_files": {
         "reimbursements.php": "ae6ec6934271adc82bb5e02c36beee0cd757b4584f2379d02c83729656617f7d",
-        "reimbursement_request.php": "09ca8926c75d021ab9493b6c06a0ae8c4422e37adbfe65105d1f537fc7d2bf2b"
+        "reimbursement_request.php": "fbeb0a3d30d6f02eee2c5cea8ba0d4bcf3da37c199b74af98c5cc7a3e7044833"
       },
       "subjects": [
         "reimbursement",
@@ -1139,14 +1139,14 @@
       "on_pages": {},
       "source_files": {
         "reimbursement_submit.php": "9695d252ad6adde5cfde35ecc3119e1a1fdf897af79a1154241ae5bb420deae3",
-        "reimbursement_submission_helpers.php": "0d2b3a8cf086acf5780877e3b9a260935054f9939761f703deefb8fa01d4f4b9",
-        "reimbursement_email_helpers.php": "04515a01f172e3f10d6c302a5d2ee71d50ca75b9d58335922a1b0aae3439520e",
+        "reimbursement_submission_helpers.php": "f064cc7dabb925c4fc6f07e3e70e72d59fd12d187895ecbb2b469e9a6a726046",
+        "reimbursement_email_helpers.php": "29763619ffbc76ed1230b949c367e9e940317b046524244fa9af28ca73bc9622",
         "email_helpers.php": "5c317c86b63b97607e619500dfc9437984f28d6cd9ed7f30e495840ff879ce3f",
-        "reimbursement_request.php": "09ca8926c75d021ab9493b6c06a0ae8c4422e37adbfe65105d1f537fc7d2bf2b",
-        "reimbursement_requests.php": "9b27d6075d34ee8068afdb17b41baece142b8f042eb17e1afed5126b18ed3401",
+        "reimbursement_request.php": "fbeb0a3d30d6f02eee2c5cea8ba0d4bcf3da37c199b74af98c5cc7a3e7044833",
+        "reimbursement_requests.php": "3682e9320ab6307df02a0678e384eac21b6d9f808576c73e4c55dbbc6a7917b8",
         "restore_security_helpers.php": "3237f9df32d0f624922bbb6332993b240bb3fa68b4f1855c815665070067dcc6",
         "reimbursement_photo_helpers.php": "ac4c993d867110a05f8183b01fb6391209a9d34a652a24899cb4f5f063cec499",
-        "reimbursement_workflow_helpers.php": "3bca6cd9e12bc124c11c37f6fb85c31983d05ed77da8ca19c5f9f470e35d432d"
+        "reimbursement_workflow_helpers.php": "cef748fb18d74d1dbeeb3191eda5ab4da45ac06f764faddb0be640656623cb38"
       },
       "subjects": [
         "reimbursement",
@@ -1259,12 +1259,12 @@
       "steps": [
         "Open the submitted request and review Email Delivery. Confirm with the recipient or provider whether an uncertain or accepted copy arrived.",
         "Use Retry Failed Delivery for a known failure, or Send Another Copy where offered. Enter a reason and confirm the prior delivery review before sending.",
-        "Recovery uses the original approved recipient and package for up to 365 days. Do not submit these expenses again just because email failed."
+        "Recovery uses the original approved recipient and package for up to 365 days. Do not submit these expenses again just because email failed. A voided request cannot be resent; only its void notification can be retried."
       ],
       "on_pages": {},
       "source_files": {
-        "templates/reimbursement_delivery_history.php": "5c29f128a5eff8db9d927ca9d72de35b4dd182c4546838c8a7c82e250524350e",
-        "reimbursement_workflow_helpers.php": "3bca6cd9e12bc124c11c37f6fb85c31983d05ed77da8ca19c5f9f470e35d432d"
+        "templates/reimbursement_delivery_history.php": "d217badcd6b6bc98e554cee18abbb22100c4fcd8f7249a91ff797129720b0785",
+        "reimbursement_workflow_helpers.php": "cef748fb18d74d1dbeeb3191eda5ab4da45ac06f764faddb0be640656623cb38"
       },
       "subjects": [
         "reimbursement",
@@ -1278,7 +1278,7 @@
       "id": "reimbursement-correction",
       "patterns": [
         "\\b(reimbursement|expense|request)\\b",
-        "\\b(correction|correct|resolve)\\b"
+        "\\b(correction|correct|resolve|void|cancel)\\b"
       ],
       "topic": "manual-topic-reimbursements-track-delivery-and-handle-corrections",
       "roles": [
@@ -1286,14 +1286,17 @@
         "editor"
       ],
       "steps": [
-        "Open the submitted request and expand Record a Correction.",
-        "Enter the reason and confirm. Only unsent copies are cancelled; accepted/sending copies cannot be recalled and expenses stay locked.",
-        "Coordinate with the bookkeeper. Use Resolve Correction with a Resolution Note to record the agreement; this does not send mail or unlock the expenses."
+        "The request owner or an Admin can void an incorrect submitted request. If it is archived, restore it to Active from Requests first, then open the request and select VOID REQUEST beside Submitted.",
+        "Enter Reason for Voiding, select the confirmation checkbox, and select VOID REQUEST. Everyone on the original distribution, including the request owner, receives the reason. The original request and package remain in history; already-sent email cannot be recalled.",
+        "You return to the Available expenses view. Correct your released expenses and include them in a future request. Record a Correction is no longer available; Resolve Correction is only for historical correction holds."
       ],
       "on_pages": {},
       "source_files": {
-        "templates/reimbursement_delivery_history.php": "5c29f128a5eff8db9d927ca9d72de35b4dd182c4546838c8a7c82e250524350e",
-        "reimbursement_workflow_helpers.php": "3bca6cd9e12bc124c11c37f6fb85c31983d05ed77da8ca19c5f9f470e35d432d"
+        "templates/reimbursement_delivery_history.php": "d217badcd6b6bc98e554cee18abbb22100c4fcd8f7249a91ff797129720b0785",
+        "reimbursement_workflow_helpers.php": "cef748fb18d74d1dbeeb3191eda5ab4da45ac06f764faddb0be640656623cb38",
+        "reimbursement_request.php": "fbeb0a3d30d6f02eee2c5cea8ba0d4bcf3da37c199b74af98c5cc7a3e7044833",
+        "reimbursement_void_helpers.php": "73849f2dd277e4c512c742ccdaea0a8ffd5e70e6d007b9076f53cb34018ce8dc",
+        "templates/reimbursement_void_dialog.php": "faa05a41e1431f4090a750f59d5ca5106ab76d4808bfa0eb4e2c202949b60b7e"
       },
       "subjects": [
         "reimbursement",

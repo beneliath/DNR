@@ -40,6 +40,7 @@ try {
     $conn->execute_query('UPDATE reimbursement_expenses SET user_id=?,version=version+1,updated_at=updated_at WHERE user_id<>?',[$uid,$uid]);
     $packages = 0;
     foreach ($conn->query('SELECT * FROM reimbursement_requests ORDER BY id FOR UPDATE')->fetch_all(MYSQLI_ASSOC) as $request) {
+        if ($request['status'] === 'voided') throw new RuntimeException('Voided request history is not part of the approved baseline; review before ownership transfer.');
         $changed = (int) $request['user_id'] !== $uid || ($request['status']==='submitted' && $request['owner_name_snapshot'] !== $owner['display_name']);
         $conn->execute_query('UPDATE reimbursement_requests SET user_id=?,owner_name_snapshot=? WHERE id=?',
             [$uid,$request['status']==='submitted'?$owner['display_name']:$request['owner_name_snapshot'],(int)$request['id']]);
@@ -67,6 +68,12 @@ try {
         if ($snapshot !== null) { $snapshot['context']=$context; $snapshot['recipients']=reimbursementSubmissionRecipients($context); }
         $ciphertext = $snapshot === null ? null : \Dnr\Security\ApplicationKey::seal(json_encode($snapshot,JSON_THROW_ON_ERROR));
         $conn->execute_query('UPDATE reimbursement_submissions SET attachment_key=?,snapshot_ciphertext=? WHERE id=?',[$key,$ciphertext,(int)$request['id']]);
+        if (array_key_exists('record_ciphertext', $submission)) {
+            // Rebuild fictional compact history with the same normalized owner and dates.
+            $record = reimbursementHistoricalRecord($snapshot ?? ['context'=>$context,'recipients'=>reimbursementSubmissionRecipients($context),'deliveries'=>[]]);
+            $conn->execute_query('UPDATE reimbursement_submissions SET record_ciphertext=? WHERE id=?',
+                [\Dnr\Security\ApplicationKey::seal(json_encode($record,JSON_THROW_ON_ERROR)),(int)$request['id']]);
+        }
         $packages++;
     }
     foreach (['follow_up_tasks'=>'assigned_to','engagements'=>'caller_user_id','booking_inquiries'=>'owner_user_id','reimbursement_expenses'=>'user_id','reimbursement_requests'=>'user_id'] as $table=>$column) {

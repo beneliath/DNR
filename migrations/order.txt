@@ -150,3 +150,5 @@
 20261110_cascade_inbound_attachment_parts.sql
 20261111_add_engagement_presentation_not_required.sql
 20261116_add_speaker_sort_name.sql
+20261201_review_campaign_uncertainty.sql
+20261201_void_reimbursement_requests.sql

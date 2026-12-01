@@ -396,7 +396,7 @@ GRANT SELECT, UPDATE ON \`${MYSQL_DATABASE}\`.user_email_tokens TO '${mail_dispa
 GRANT SELECT, INSERT, UPDATE ON \`${MYSQL_DATABASE}\`.notification_outbox TO '${mail_dispatch_user}'@'%';
 GRANT SELECT, UPDATE ON \`${MYSQL_DATABASE}\`.engagement_email_deliveries TO '${mail_dispatch_user}'@'%';
 GRANT SELECT, UPDATE ON \`${MYSQL_DATABASE}\`.reimbursement_email_deliveries TO '${mail_dispatch_user}'@'%';
-GRANT SELECT (created_at, snapshot_ciphertext), UPDATE (snapshot_ciphertext) ON \`${MYSQL_DATABASE}\`.reimbursement_submissions TO '${mail_dispatch_user}'@'%';
+GRANT SELECT (id, created_at, snapshot_ciphertext, record_ciphertext), UPDATE (snapshot_ciphertext, record_ciphertext) ON \`${MYSQL_DATABASE}\`.reimbursement_submissions TO '${mail_dispatch_user}'@'%';
 GRANT SELECT ON \`${MYSQL_DATABASE}\`.stored_files TO '${mail_dispatch_user}'@'%';
 GRANT SELECT (
     id, username, first_name, email, email_verified_at, role,

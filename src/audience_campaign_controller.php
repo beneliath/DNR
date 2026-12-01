@@ -48,6 +48,7 @@ if($isPost){
             if(!$store->deliverySetupAvailable())throw new InvalidArgumentException('Email delivery setup is not installed yet.');
         }
         if(in_array($action,['campaign_dispatch_confirm','campaign_delivery_operation','campaign_runtime_operation','campaign_test'],true)&&!$canSend){http_response_code(403);exit('Sending requires an unrestricted editor or administrator.');}
+        if($action==='campaign_review_uncertain'&&!$canDelete){http_response_code(403);exit('Reviewing uncertain sends requires an administrator.');}
         if($store->sesAvailable()&&str_starts_with($action,'delivery_')&&!in_array($action,['delivery_ses_save','delivery_ses_operation'],true))throw new InvalidArgumentException('MessageMonkey delivery now uses this account’s SES API connection.');
         switch($action){
             case 'delivery_ses_save':$store->saveSesSettings($version,$_POST);$redirect=$url(['view'=>'delivery','tab'=>'relay']);$message='SES settings saved. A connection check is queued; no email is sent by this check.';break;
@@ -62,6 +63,12 @@ if($isPost){
                 if(($_POST['confirmed']??'')!=='1')throw new InvalidArgumentException('Confirm the reviewed recipients and content before sending.');
                 $store->confirmCampaignDispatch($id,$version,audienceText($_POST,'review_proof',10000),$audience,currentAccountPublicUrl());$redirect=$url(['view'=>'campaign-delivery','id'=>$id]);$message='Delivery confirmed. You can follow its progress here.';break;
             case 'campaign_delivery_operation':$store->campaignDeliveryOperation($id,$version,audienceText($_POST,'operation'));$redirect=$url(['view'=>'campaign-delivery','id'=>$id]);$message='Delivery updated.';break;
+            case 'campaign_review_uncertain':
+                if(($_POST['confirmed']??'')!=='1')throw new InvalidArgumentException('Confirm that these delivery outcomes remain unknown before marking them reviewed.');
+                $reviewed=$store->reviewCampaignUncertain($id,\Dnr\Http\RequestInput::positiveInt($_POST,'delivery_id')??0,audienceJson(audienceText($_POST,'recipient_ids',200000)));
+                $redirect=$url(['view'=>'campaign-delivery','id'=>$id]);
+                $message=$reviewed?number_format($reviewed).' uncertain send(s) marked reviewed with outcome unknown. No messages were resent.':'These sends have already been reviewed or resolved. No messages were resent.';
+                break;
             case 'delivery_request':$senderId=$store->requestSenderVerification(audienceText($_POST,'email',254));$redirect=$url(['view'=>'delivery','sender'=>$senderId]);$message='Verification email queued. Check your inbox after the mail worker processes this request.';break;
             case 'delivery_verify':if(!$store->verifySendingAddress($id,audienceText($_POST,'code',40)))throw new InvalidArgumentException('That code is invalid, expired, or not ready. Check the email or request a new verification.');$redirect=$url(['view'=>'delivery','sender'=>$id]);$message='Email address verified. Domain authentication and relay readiness are checked separately.';break;
             case 'delivery_probe':$store->queueRelayCheck();$redirect=$url(['view'=>'delivery','tab'=>'relay']);$message='Connection check queued. No email will be sent by this check.';break;
@@ -259,6 +266,7 @@ if($view==='delivery'){
 if($view==='campaign'&&$campaign&&$deliveryAvailable)$senderReadiness=$store->sendingReadiness((string)($campaign['draft']['from_email']??''),audienceJson($audience['settings_json']));
 // Review is read-only. A confirmed schedule resolves its recipients in the delivery worker.
 $dispatchReview=null;$dispatchError='';$delivery=null;$deliveryCounts=[];$deliveryRows=[];$deliveryReport=[];$deliverySnapshot=[];
+$deliveryReviewedCount=0;$deliveryUncertainReviewIds=[];
 $awaitingAudience=false;$showEligibleNow=false;$eligibleNow=null;$eligibilityError='';
 if($campaign&&$dispatchInstalled){
     $delivery=$store->campaignDelivery((int)$campaign['id']);
@@ -279,7 +287,9 @@ if($campaign&&$dispatchInstalled){
             }
             if($runtimeInstalled)$deliveryReport=$store->deliveryReport((int)$delivery['id']);
             $deliveryCounts=$store->campaignDeliveryCounts((int)$delivery['id']);
-            $deliveryRows=$store->all('SELECT r.id,r.contact_id,r.state,r.attempts,r.accepted_at,r.next_attempt_at,r.error_message FROM marketing_campaign_recipients r WHERE r.audience_id=? AND r.delivery_id=? ORDER BY r.id DESC LIMIT 25',[$audienceId,$delivery['id']]);
+            $deliveryReviewedCount=(int)$store->one("SELECT COUNT(*) n FROM marketing_campaign_recipients WHERE audience_id=? AND delivery_id=? AND state='uncertain' AND uncertainty_reviewed_at IS NOT NULL",[$audienceId,$delivery['id']])['n'];
+            if($canDelete)$deliveryUncertainReviewIds=array_map('intval',array_column($store->all("SELECT id FROM marketing_campaign_recipients WHERE audience_id=? AND delivery_id=? AND state='uncertain' AND uncertainty_reviewed_at IS NULL ORDER BY id LIMIT 10000",[$audienceId,$delivery['id']]),'id'));
+            $deliveryRows=$store->all('SELECT r.id,r.contact_id,r.state,r.attempts,r.accepted_at,r.next_attempt_at,r.error_message,r.uncertainty_reviewed_at,r.uncertainty_reviewed_by_label FROM marketing_campaign_recipients r WHERE r.audience_id=? AND r.delivery_id=? ORDER BY r.id DESC LIMIT 25',[$audienceId,$delivery['id']]);
         }
     }
     if($view==='campaign-send'&&$canSend)try{$dispatchReview=$store->reviewCampaignDispatch($id,$audience,currentAccountPublicUrl());}catch(InvalidArgumentException|RuntimeException $e){$dispatchError=$e instanceof InvalidArgumentException?$e->getMessage():'Public email links are not configured. Review Email delivery setup.';}

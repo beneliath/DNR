@@ -421,6 +421,34 @@ trait AudienceDispatch
     {
         return array_column($this->all('SELECT state,COUNT(*) n FROM marketing_campaign_recipients WHERE audience_id=? AND delivery_id=? GROUP BY state',[$this->audienceId,$delivery]),'n','state');
     }
+    /** Acknowledge only the displayed attempts; later uncertainties still alert. */
+    public function reviewCampaignUncertain(int $campaign,int $delivery,array $ids):int
+    {
+        $ids=audienceIds($ids);
+        if(!$ids||count($ids)>10000)throw new InvalidArgumentException('Reload the delivery page and select the uncertain sends to review.');
+        sort($ids,SORT_NUMERIC);
+        return $this->transaction(function()use($campaign,$delivery,$ids){
+            $actor=$this->one('SELECT role,account_status FROM users WHERE id=? FOR SHARE',[$this->actorId]);
+            if(!$actor||$actor['role']!=='admin'||$actor['account_status']!=='active')throw new InvalidArgumentException('Reviewing uncertain sends requires an active administrator.');
+            if(!$this->one('SELECT id FROM marketing_campaign_deliveries WHERE audience_id=? AND campaign_id=? AND id=?',[$this->audienceId,$campaign,$delivery]))throw new InvalidArgumentException('This campaign delivery is unavailable.');
+            $placeholders=implode(',',array_fill(0,count($ids),'?'));
+            $rows=$this->all("SELECT id,state,uncertainty_reviewed_at FROM marketing_campaign_recipients WHERE audience_id=? AND delivery_id=? AND id IN ($placeholders) ORDER BY id FOR UPDATE",[$this->audienceId,$delivery,...$ids]);
+            if(count($rows)!==count($ids))throw new InvalidArgumentException('The selected sends do not belong to this campaign delivery. Reload before continuing.');
+            $reviewed=0;
+            foreach($rows as$row){
+                // Receipts may arrive while the confirmation is open. Never
+                // overwrite their outcome, or duplicate an existing review.
+                if($row['state']!=='uncertain'||$row['uncertainty_reviewed_at']!==null)continue;
+                $this->write('UPDATE marketing_campaign_recipients SET uncertainty_reviewed_at=UTC_TIMESTAMP(),uncertainty_reviewed_by=?,uncertainty_reviewed_by_label=? WHERE audience_id=? AND delivery_id=? AND id=?',[$this->actorId,$this->actorLabel,$this->audienceId,$delivery,$row['id']]);
+                if(!recordAuditEvent($this->db,['event_category'=>'maintenance','event_type'=>'campaign_uncertainty_reviewed',
+                    'actor_user_id'=>$this->actorId,'entity_type'=>'marketing_campaign_recipient','entity_id'=>(int)$row['id'],
+                    'entity_label'=>'Campaign #'.$campaign.' / delivery #'.$delivery,
+                    'details'=>'Reviewed with outcome unknown. No resend or cancellation; original attempt and receipt metadata preserved.']))throw new RuntimeException('The uncertainty review could not be recorded.');
+                ++$reviewed;
+            }
+            return $reviewed;
+        });
+    }
     public function campaignDeliveryOperation(int $id,int $version,string $operation):void
     {
         $lock=audienceDispatchLock($this->db,$this->audienceId,$id);

@@ -15,7 +15,7 @@ $request = $conn->execute_query('SELECT * FROM reimbursement_requests WHERE id =
     [$id, (int) $_SESSION['user_id'], (int) hasRole(['admin'])])->fetch_assoc();
 if (!$request) { http_response_code(404); exit('Request not found.'); }
 try {
-    if ($request['status'] === 'submitted') {
+    if (in_array($request['status'], ['submitted','voided'], true)) {
         $original = $conn->execute_query('SELECT f.* FROM reimbursement_submissions s JOIN stored_files f ON f.storage_key=s.attachment_key WHERE s.id=?',[$id])->fetch_assoc();
         if (!$original) { http_response_code(409); exit('The original package is unavailable for this legacy request. Contact the owner; it will not be regenerated as an original.'); }
         $file = openPersistentFile($original,true);

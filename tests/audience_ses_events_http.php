@@ -48,6 +48,7 @@ audienceHttpExpect($public('audience_delivery_event.php')['status']===405,'Legac
 require __DIR__.'/audience_test_delivery_events_http.php';
 require __DIR__.'/audience_bounce_diagnostics_http.php';
 require __DIR__.'/audience_cleaned_restore_http.php';
+require __DIR__.'/audience_uncertainty_review_http.php';
 // Queue real signed envelopes through the network-isolated public route. The
 // dedicated mail-role suite verifies them without any external AWS calls.
 $queuedConfirm=$signEnvelope($confirmation+['FixtureCertificate'=>$cert]);

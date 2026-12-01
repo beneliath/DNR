@@ -44,8 +44,11 @@ message bodies, credentials, or encrypted payloads.
   after fifteen minutes. Check the worker, database, provider limits, and budget.
 - Failures and completed jobs with row errors cover the previous 24 hours.
   Review their error details before retrying or importing corrected rows.
-- Uncertain deliveries remain visible until resolved. Check provider receipts
-  before any resend. The monitor never retries a delivery.
+- Unreviewed uncertain deliveries remain actionable. An Admin can review the
+  displayed campaign attempts on the delivery page with **Review Uncertain
+  Sends**, confirming **Mark Reviewed — Outcome Unknown**. Those attempts remain
+  uncertain in storage and in campaign reporting, but no longer fail queue health.
+  New uncertain attempts still alert. The monitor never retries a delivery.
 
 Worker container health continues to measure liveness. Successful heartbeats
 cannot hide these separate delivery failures or stalled-job warnings.
@@ -60,10 +63,14 @@ not as evidence that the domain's records are missing. Persistent interruptions
 remain visible through the queue's overdue check. Ambiguous send outcomes retain
 their existing uncertain status and are never retried by this recovery path.
 
-Reviewed uncertain campaign attempts can be closed as `cancelled` without
-resending or asserting delivery. Retain the original attempt/receipt metadata,
-record the unresolved delivery outcome and no-resend decision in the error and
-audit history, and take a verified recovery copy before operator reconciliation.
+Campaign uncertainty reviews record the Admin and timestamp on each attempt and
+in the audit log. The action changes only review metadata; it preserves attempt
+counts, original diagnostics, receipts and dispatch state. The confirmation is
+limited to the attempts displayed when the dialog was opened. A concurrent or
+later verified provider receipt can still resolve an acknowledged outcome.
+The delivery page separates **Uncertain** (needs review) from **Reviewed — Outcome
+Unknown**; reviewed attempts are never labelled Cancelled by this action.
+Historical operator closures made before this action existed remain unchanged.
 
 The Test Account baseline operator retires explicitly simulated failed
 correspondence during isolated staging so the same fictional failure does not

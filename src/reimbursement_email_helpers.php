@@ -3,10 +3,12 @@ declare(strict_types=1);
 require_once __DIR__ . '/email_helpers.php';
 require_once __DIR__ . '/persistent_file_helpers.php';
 require_once __DIR__ . '/reimbursement_limits.php';
+require_once __DIR__ . '/reimbursement_record_helpers.php';
 
 function maintainQueuedReimbursementEmail(mysqli $conn, int $leaseSeconds = 600): void
 {
-    $conn->query('UPDATE reimbursement_submissions SET snapshot_ciphertext=NULL WHERE snapshot_ciphertext IS NOT NULL AND created_at <= UTC_TIMESTAMP() - INTERVAL 365 DAY');
+    retainReimbursementRecords($conn);
+    $conn->query('UPDATE reimbursement_submissions SET snapshot_ciphertext=NULL WHERE snapshot_ciphertext IS NOT NULL AND record_ciphertext IS NOT NULL AND created_at <= UTC_TIMESTAMP() - INTERVAL 365 DAY');
     $leaseSeconds = max(60, min(3600, $leaseSeconds));
     expireUncertainEmailDeliveries($conn, 'reimbursement_email_deliveries', $leaseSeconds);
     if ($conn->query(
@@ -46,7 +48,7 @@ function claimQueuedReimbursementEmail(
     $conn->begin_transaction();
     try {
         $stmt = $conn->prepare(
-            "SELECT id, attachment_key, payload_ciphertext, attempts
+            "SELECT id, message_kind, attachment_key, payload_ciphertext, attempts
              FROM reimbursement_email_deliveries
              WHERE status IN ('pending', 'retry')
                AND next_attempt_at <= UTC_TIMESTAMP()
@@ -88,6 +90,7 @@ function claimQueuedReimbursementEmail(
         return [
             ...$deliveryClaim,
             'id' => $deliveryId,
+            'message_kind' => $row['message_kind'],
             'attachment_key' => (string) $row['attachment_key'],
             'payload_ciphertext' => (string) $row['payload_ciphertext'],
             'attempts' => (int) $row['attempts'] + 1,
@@ -233,8 +236,13 @@ function reimbursementEmailAttachment(mysqli $conn, array $queued, array $messag
 
 function reimbursementEmailAttachments(mysqli $conn, array $queued, array $message): array
 {
-    $zipAttachment = reimbursementEmailAttachment($conn, $queued, $message);
-    $attachments = reimbursementAttachmentsFromVerifiedZip($zipAttachment, $message['individual_attachments'] ?? []);
+    if (($queued['message_kind'] ?? 'submission') === 'void') {
+        if (!empty($queued['attachment_key']) || !empty($message['individual_attachments'])) throw new DomainException('A void notice cannot include the original payment package.');
+        $attachments = [];
+    } else {
+        $zipAttachment = reimbursementEmailAttachment($conn, $queued, $message);
+        $attachments = reimbursementAttachmentsFromVerifiedZip($zipAttachment, $message['individual_attachments'] ?? []);
+    }
     try {
         smtpMessageData(
             (string) (getenv('DNR_MAIL_FROM') ?: $message['reply_to']), deploymentConfig()->string('brand.mail_name'),

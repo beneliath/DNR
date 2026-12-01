@@ -45,8 +45,11 @@ foreach ($files as $file) {
                     ENT_QUOTES | ENT_HTML5,
                     'UTF-8'
                 );
-                // The financial closeout confirmation is intentionally a complete sentence.
-                $sentence_confirmation = $text === 'I confirm these are the final received amounts and this event is ready to be financially closed.';
+                // These confirmation sentences intentionally retain user-requested punctuation.
+                $sentence_confirmation = in_array($text, [
+                    'I confirm these are the final received amounts and this event is ready to be financially closed.',
+                    'Delivery history checked; I approve sending this copy.',
+                ], true);
                 if ($text !== '' && !$sentence_confirmation && preg_match('~[.!;…]\z~u', $text) === 1) {
                     $line = substr_count(substr($source, 0, $offset), "\n") + 1;
                     $violations[] = str_replace($root . '/', '', $file->getPathname())
