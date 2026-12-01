@@ -97,12 +97,15 @@ try {
         }
     }
     $snapshots = 0;
-    foreach ($conn->query('SELECT id,snapshot_ciphertext FROM reimbursement_submissions WHERE snapshot_ciphertext IS NOT NULL')->fetch_all(MYSQLI_ASSOC) as $row) {
-        $snapshot = json_decode(\Dnr\Security\ApplicationKey::open($row['snapshot_ciphertext']), true, 64, JSON_THROW_ON_ERROR);
+    foreach (['snapshot_ciphertext','record_ciphertext','void_notice_ciphertext'] as $column) {
+    if (!$conn->query("SHOW COLUMNS FROM reimbursement_submissions LIKE '" . $column . "'")->num_rows) continue;
+    foreach ($conn->query('SELECT id,`' . $column . '` AS ciphertext FROM reimbursement_submissions WHERE `' . $column . '` IS NOT NULL')->fetch_all(MYSQLI_ASSOC) as $row) {
+        $snapshot = json_decode(\Dnr\Security\ApplicationKey::open($row['ciphertext']), true, 64, JSON_THROW_ON_ERROR);
         if (!empty($snapshot['deliveries'])) throw new RuntimeException('Non-fixture delivery history needs review.');
         $cipher = \Dnr\Security\ApplicationKey::seal(json_encode(demoShift($snapshot, $days), JSON_THROW_ON_ERROR));
-        $conn->execute_query('UPDATE reimbursement_submissions SET snapshot_ciphertext=? WHERE id=?', [$cipher, (int)$row['id']]);
+        $conn->execute_query('UPDATE reimbursement_submissions SET `' . $column . '`=? WHERE id=?', [$cipher, (int)$row['id']]);
         $snapshots++;
+    }
     }
     $receipts = 0;
     foreach ($conn->query('SELECT rr.*,e.expense_date,e.amount_cents,c.description AS category FROM reimbursement_receipts rr JOIN reimbursement_expenses e ON e.id=rr.expense_id JOIN reimbursement_cost_centers c ON c.id=e.cost_center_id ORDER BY rr.id')->fetch_all(MYSQLI_ASSOC) as $row) {

@@ -31,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     header('Location: '.reimbursementReturnUrl('reimbursement_requests.php?'.http_build_query($_GET),'reimbursement_requests.php')); exit();
 }
 $search=mb_substr(trim(is_string($_GET['q'] ?? null) ? $_GET['q'] : ''),0,160);
-$status=in_array($_GET['status'] ?? '',['draft','submitted'],true) ? $_GET['status'] : '';
+$status=in_array($_GET['status'] ?? '',['draft','submitted','voided'],true) ? $_GET['status'] : '';
 $filterOwner=$canViewAll ? max(0,(int)($_GET['owner_id'] ?? 0)) : $userId;
 $start=is_string($_GET['start_date'] ?? null) ? $_GET['start_date'] : '';
 $end=is_string($_GET['end_date'] ?? null) ? $_GET['end_date'] : '';
@@ -57,9 +57,9 @@ $where='r.is_archived=? AND '.$where;$params=[(int)$showArchived,...$params];
 $total=$listCounts[$showArchived?'archived':'active'];
 $pagination=paginationState($total,$pageSize,$_GET['page'] ?? null);
 $requests=$conn->execute_query("SELECT r.*, COALESCE(r.owner_name_snapshot,NULLIF(TRIM(CONCAT_WS(' ',u.first_name,u.last_name)),''),u.username) AS owner_name,
-    COUNT(ri.expense_id) AS expense_count,
-    (SELECT COUNT(*) FROM reimbursement_request_items x JOIN reimbursement_receipts rr ON rr.expense_id=x.expense_id WHERE x.request_id=r.id) AS receipt_count,
-    COALESCE(SUM(COALESCE(ri.amount_cents,e.amount_cents)),0) AS total_cents
+    COALESCE(r.void_expense_count,COUNT(ri.expense_id)) AS expense_count,
+    COALESCE(r.void_receipt_count,(SELECT COUNT(*) FROM reimbursement_request_items x JOIN reimbursement_receipts rr ON rr.expense_id=x.expense_id WHERE x.request_id=r.id)) AS receipt_count,
+    COALESCE(r.void_total_cents,SUM(COALESCE(ri.amount_cents,e.amount_cents)),0) AS total_cents
     FROM reimbursement_requests r JOIN users u ON u.id=r.user_id LEFT JOIN reimbursement_request_items ri ON ri.request_id=r.id
     LEFT JOIN reimbursement_expenses e ON e.id=ri.expense_id WHERE ".$where.' GROUP BY r.id ORDER BY '.$sorts[$sort].' '.strtoupper($direction).',r.id DESC LIMIT ? OFFSET ?',array_merge($params,[$pageSize,$pagination['offset']]))->fetch_all(MYSQLI_ASSOC);
 $listParams=['show'=>$showArchived?'archived':'active','q'=>$search,'owner_id'=>$filterOwner,'status'=>$status,'start_date'=>$start,'end_date'=>$end,'sort_by'=>$sort,'sort_dir'=>$direction,'per_page'=>$pageSize];
@@ -88,7 +88,7 @@ function reimbursementRequestsH(mixed $value): string { return htmlspecialchars(
 <input type="hidden" name="show" value="<?= $showArchived?'archived':'active' ?>">
 <label>Search Requests<input type="search" name="q" placeholder="Reference or Owner" value="<?= reimbursementRequestsH($search) ?>"></label>
 <?php if ($canViewAll): ?><label>Owner<select name="owner_id"><option value="0">All Users</option><?php foreach ($owners as $owner): ?><option value="<?= (int)$owner['id'] ?>"<?= $filterOwner===(int)$owner['id']?' selected':'' ?>><?= reimbursementRequestsH($owner['name']) ?></option><?php endforeach; ?></select></label><?php endif; ?>
-<label>Status<select name="status"><option value="">All Statuses</option><option value="draft"<?= $status==='draft'?' selected':'' ?>>Draft</option><option value="submitted"<?= $status==='submitted'?' selected':'' ?>>Submitted</option></select></label>
+<label>Status<select name="status"><option value="">All Statuses</option><option value="draft"<?= $status==='draft'?' selected':'' ?>>Draft</option><option value="submitted"<?= $status==='submitted'?' selected':'' ?>>Submitted</option><option value="voided"<?= $status==='voided'?' selected':'' ?>>Voided</option></select></label>
 <label>Expense Dates From<input type="text" data-date-picker="date" placeholder="YYYY-MM-DD" name="start_date" value="<?= reimbursementRequestsH($start) ?>"></label><label>Through<input type="text" data-date-picker="date" placeholder="YYYY-MM-DD" name="end_date" value="<?= reimbursementRequestsH($end) ?>"></label>
 <input type="hidden" name="sort_by" value="<?= reimbursementRequestsH($sort) ?>"><input type="hidden" name="sort_dir" value="<?= reimbursementRequestsH($direction) ?>"><input type="hidden" name="per_page" value="<?= $pageSize ?>">
 <div class="reimbursement-filter-actions"><button class="button-secondary" type="submit" data-reimbursement-apply>Apply</button>

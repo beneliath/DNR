@@ -289,6 +289,15 @@ html body .reimbursement-receipt-upload .presentation-pdf-picker-row :is(.presen
 .progress-number { display: grid; place-items: center; width: 28px; height: 28px; flex: 0 0 28px; border: 1px solid var(--border-strong); border-radius: 50%; }
 .reimbursement-progress [aria-current="step"] .progress-number { background: var(--primary); color: var(--primary-button-fg); border-color: var(--primary); }
 .reimbursement-progress-total { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--border); font-weight: 650; }
+.reimbursement-progress .reimbursement-void-button { margin: 0 0 0 auto; padding: .55rem .75rem; flex-shrink: 0; font-size: .75rem; }
+.reimbursement-progress li:last-child { flex-wrap: wrap; }
+.reimbursement-void-dialog { width: min(560px, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto; padding: 1.5rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); color: var(--text); }
+.reimbursement-void-dialog::backdrop { background: #0008; }
+.reimbursement-void-dialog textarea { width: 100%; box-sizing: border-box; }
+.reimbursement-void-confirm { display: flex; align-items: start; gap: .65rem; margin-top: 1rem; }
+.reimbursement-void-confirm input { flex-shrink: 0; }
+.reimbursement-void-dialog .reimbursement-actions { justify-content: flex-end; }
+#request-expenses .data-table tfoot tr:last-child > th { border-bottom: 0; }
 @media (max-width: 720px) {
     .reimbursement-page .reimbursement-progress { padding: 12px; }
     .reimbursement-progress ol { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -345,6 +354,31 @@ html body .reimbursement-receipt-upload .presentation-pdf-picker-row :is(.presen
     .reimbursement-page .reimbursement-filter-form {
         grid-template-columns: minmax(0, 1fr);
     }
+}
+
+.reimbursement-delivery-table td:nth-child(2) { overflow-wrap:anywhere; }
+.reimbursement-delivery-table tbody tr:last-child td { border-bottom:0; }
+.reimbursement-delivery-action-cell { width:28%; min-width:16rem; }
+.reimbursement-delivery-history .reimbursement-delivery-action { margin-block:.25rem; }
+.reimbursement-delivery-action summary { line-height:1.4; }
+.reimbursement-page .reimbursement-delivery-form { display:grid; gap:1rem; width:100%; max-width:28rem; margin:0; padding:1.5rem 0 .25rem; }
+.reimbursement-delivery-form > label { display:grid; gap:.4rem; margin:0; font-weight:600; }
+.reimbursement-delivery-form textarea { box-sizing:border-box; width:100%; min-height:6rem; margin:0; padding:.65rem .75rem; border:1px solid var(--border); border-radius:6px; background:var(--surface); color:var(--text); font:inherit; line-height:1.5; resize:vertical; }
+.reimbursement-page .reimbursement-delivery-form > .reimbursement-delivery-confirm { display:flex; align-items:center; gap:.65rem; font-weight:400; line-height:1.5; }
+.reimbursement-page .reimbursement-delivery-confirm input[type="checkbox"] { flex:0 0 auto; width:1.1rem; height:1.1rem; margin:0; accent-color:var(--primary); }
+.reimbursement-delivery-form > button { justify-self:start; margin:0; }
+.reimbursement-delivery-form > .field-help { margin:0; }
+@media(max-width:760px) {
+    .reimbursement-delivery-history .reimbursement-delivery-table { display:block; min-width:0; }
+    .reimbursement-delivery-table thead { display:none; }
+    .reimbursement-delivery-table tbody,
+    .reimbursement-delivery-table tr,
+    .reimbursement-delivery-table td { display:block; width:auto; min-width:0; }
+    .reimbursement-delivery-table tr { padding:.75rem 0; border-bottom:1px solid var(--border); }
+    .reimbursement-delivery-table tr:last-child { border-bottom:0; }
+    .reimbursement-delivery-table td { padding:.45rem 0; border:0; white-space:normal; }
+    .reimbursement-delivery-table td::before { content:attr(data-label); display:block; margin-bottom:.2rem; color:var(--text-muted); font-size:.8rem; font-weight:600; }
+    .reimbursement-delivery-form textarea { font-size:1rem; }
 }
 
 @container reimbursements (max-width: 40rem) {

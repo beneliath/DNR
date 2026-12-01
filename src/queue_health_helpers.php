@@ -31,7 +31,7 @@ function applicationQueueHealth(mysqli $db): array
         SUM(r.state='queued' AND d.state IN ('scheduled','sending') AND GREATEST(d.due_at,r.next_attempt_at)<=UTC_TIMESTAMP()) queued,
         SUM(r.state='processing') processing,
         SUM(r.state='failed' AND COALESCE(r.started_at,d.created_at)>=UTC_TIMESTAMP()-INTERVAL 24 HOUR) failed,
-        SUM(r.state='uncertain') uncertain,
+        SUM(r.state='uncertain' AND r.uncertainty_reviewed_at IS NULL) uncertain,
         MAX(CASE WHEN r.state='queued' AND d.state IN ('scheduled','sending') AND GREATEST(d.due_at,r.next_attempt_at)<=UTC_TIMESTAMP()
             THEN TIMESTAMPDIFF(SECOND,GREATEST(d.due_at,r.next_attempt_at),UTC_TIMESTAMP()) END) oldest_due_seconds,
         SUM(r.state='processing' AND (r.started_at IS NULL OR r.started_at<UTC_TIMESTAMP()-INTERVAL 15 MINUTE)) stalled

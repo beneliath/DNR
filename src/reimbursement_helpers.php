@@ -358,13 +358,13 @@ function deleteReimbursementRequest(mysqli $conn, int $id, int $userId, bool $is
     try {
         $request = $conn->execute_query('SELECT user_id, status, is_archived FROM reimbursement_requests WHERE id = ? FOR UPDATE', [$id])->fetch_assoc();
         if (!$request) throw new InvalidArgumentException('Request not found.');
-        if ($request['status'] === 'submitted') {
-            throw new InvalidArgumentException('Submitted requests are permanent records. Archive the request or record a correction note instead.');
+        if ($request['status'] !== 'draft') {
+            throw new InvalidArgumentException('Submitted and voided requests are permanent records. Archive the request instead.');
         }
-        if ($request['status'] === 'draft' && (int) $request['user_id'] !== $userId) {
+        if ((int) $request['user_id'] !== $userId) {
             throw new InvalidArgumentException('Only the request owner can delete a draft.');
         }
-        if ($request['status'] === 'draft' && (int) $request['is_archived']) {
+        if ((int) $request['is_archived']) {
             throw new InvalidArgumentException('Restore the draft before deleting it.');
         }
         // Request items cascade away; their expenses and receipts remain available.

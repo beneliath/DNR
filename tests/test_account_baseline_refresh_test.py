@@ -197,6 +197,14 @@ class BaselineRefreshTest(unittest.TestCase):
         with patch('test_account_baseline_refresh.query',return_value='future_mail_records\tmarketing_service_mail'):
             with self.assertRaisesRegex(RuntimeError,'future_mail_records'):check_external_references()
 
+    def test_campaign_reviews_do_not_survive_baseline_replacement(self):
+        for answers in [['0'], ['3', '0']]:
+            with patch('test_account_baseline_refresh.query',side_effect=answers):
+                refresh_operator.check_campaign_uncertainty_reviews('isolated-stage')
+        for answers in [['2'], ['3', '1']]:
+            with patch('test_account_baseline_refresh.query',side_effect=answers), self.assertRaises(RuntimeError):
+                refresh_operator.check_campaign_uncertainty_reviews('isolated-stage')
+
     def test_report_and_logo_transfer_decodes_json_without_replacing_other_settings(self):
         with patch('test_account_baseline_refresh.query',return_value='5B5D\t226C6F676F22\t22616C7422'):
             sql=message_monkey_settings_import_sql('stage')

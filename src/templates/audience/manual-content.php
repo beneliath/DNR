@@ -185,6 +185,7 @@ HTML],
 <p><strong>Queued</strong> means work is waiting to be processed. Provider acceptance is different from confirmed delivery. Delivery events can include delivered messages, bounces, complaints, and other failures. Read the campaign’s delivery details to understand which stage has been reached.</p>
 <p>Unsubscribed, cleaned, archived, or suppressed connections may be excluded from a send. Do not change status simply to force delivery. Investigate the reason, correct bad data when appropriate, and obtain valid permission where needed.</p>
 <p>If sending appears stalled, check the current delivery state and error details before retrying. A repeat confirmation or a duplicate campaign can create a second send; first establish what the original operation actually did.</p>
+<p><strong>Uncertain</strong> means the provider may have accepted a message but no confirmation was recorded. After investigating, an administrator can choose <strong>Review Uncertain Sends</strong> on the campaign delivery page and confirm <strong>Mark Reviewed — Outcome Unknown</strong>. This records who reviewed the attempts and when, and clears their queue alerts. It does not resend messages or mark them cancelled or delivered. New uncertain attempts still require review, and a later verified receipt can resolve a reviewed outcome.</p>
 <p>The campaign delivery page refreshes automatically every 20 seconds while it remains open. Use <strong>Refresh status</strong> when you need an immediate update.</p>
 HTML],
         ],

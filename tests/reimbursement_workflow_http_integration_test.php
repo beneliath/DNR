@@ -387,10 +387,23 @@ try {
     $restored=$conn->execute_query('SELECT payload_ciphertext FROM reimbursement_email_deliveries WHERE id=?',[$failedId])->fetch_row()[0];
     expectReimbursement(decryptQueuedReimbursementEmail($restored)['body']===$queuedMessage['body'],'Retry restores the exact original approved message');
     expectReimbursementRejected(fn()=>recoverReimbursementDelivery($conn,$requestId,(int)$deliveries[0]['id'],$users['editor'],false,'retry_delivery','Fixture',true),'Uncertain delivery cannot use failed retry action');
-    correctReimbursementRequest($conn,$requestId,$users['editor'],false,'Synthetic correction — original remains locked');
-    expectReimbursement($conn->execute_query('SELECT status FROM reimbursement_email_deliveries WHERE id=?',[$failedId])->fetch_row()[0]==='cancelled','Correction cancels only unsent delivery');
-    expectReimbursement($conn->execute_query('SELECT status FROM reimbursement_email_deliveries WHERE id=?',[$deliveries[0]['id']])->fetch_row()[0]==='delivery_uncertain','Correction preserves uncertain delivery for review');
-    expectReimbursementRejected(fn()=>createReimbursementRequest($conn,$users['editor'],'2026-01-01','2026-12-31',[$expenseId]),'Correction does not permit duplicate reimbursement');
+    foreach ([$editor, $admin] as $client) {
+        $requestPage = $client($path);
+        expectReimbursement(!str_contains($requestPage['body'], 'Record a Correction'), 'Removed correction action is absent for owner and Admin');
+        $oldCorrection = $client($path, ['csrf_token'=>reimbursementCsrf($requestPage),'action'=>'correction','reason'=>'Stale correction form']);
+        expectReimbursement($oldCorrection['status'] === 410 && str_contains($oldCorrection['body'], 'Void Request'), 'Old correction forms are rejected with guidance to void');
+    }
+    expectReimbursement($conn->execute_query('SELECT correction_at FROM reimbursement_requests WHERE id=?',[$requestId])->fetch_row()[0] === null
+        && $conn->execute_query('SELECT status FROM reimbursement_email_deliveries WHERE id=?',[$failedId])->fetch_row()[0] === 'pending',
+        'Retired correction action does not change the request or cancel deliveries');
+    // Existing correction records remain readable and resolvable after retiring new corrections.
+    $conn->execute_query('UPDATE reimbursement_requests SET correction_note=?,correction_at=UTC_TIMESTAMP() WHERE id=?', ['Legacy correction fixture', $requestId]);
+    $conn->execute_query("UPDATE reimbursement_email_deliveries SET status='cancelled',payload_ciphertext=NULL WHERE request_id=? AND status IN ('pending','retry')", [$requestId]);
+    expectReimbursementRejected(fn()=>recoverReimbursementDelivery($conn,$requestId,$failedId,$users['editor'],false,'resend_delivery','Legacy hold',true), 'Existing correction holds still prevent resending');
+    resolveReimbursementCorrection($conn,$requestId,$users['editor'],false,'Legacy correction resolved with bookkeeper');
+    expectReimbursement($conn->execute_query('SELECT correction_at FROM reimbursement_requests WHERE id=?',[$requestId])->fetch_row()[0] === null,
+        'Existing correction holds can still be resolved');
+    require __DIR__ . '/reimbursement_void_http.php';
     // Separate disposable available expense exercises draft deletion and receipt removal.
     $expenseId=saveReimbursementExpense($conn,$users['editor'],$input,[],null); $expenses[]=$expenseId;
     $emptyId = createReimbursementRequest($conn, $users['editor'], '2026-01-01', '2026-12-31', [$expenseId]); $requests[] = $emptyId;
@@ -512,7 +525,7 @@ try {
     foreach ($deliveryIds as $deliveryId) $conn->execute_query('DELETE FROM reimbursement_email_deliveries WHERE id = ?', [$deliveryId]);
     if ($originalSetup) $conn->execute_query('UPDATE reimbursement_setup SET bookkeeper_email = ?, cc_email = ?, reviewer_email = ?, bookkeeper_first_name = ?, mileage_rate = ? WHERE id = 1', [$originalSetup['bookkeeper_email'], $originalSetup['cc_email'], $originalSetup['reviewer_email'], $originalSetup['bookkeeper_first_name'], $originalSetup['mileage_rate']]);
     foreach ($users as $user) {
-        if ($conn->execute_query("SELECT id FROM reimbursement_requests WHERE user_id=? AND status='submitted' LIMIT 1",[$user])->fetch_row()) continue;
+        if ($conn->execute_query("SELECT id FROM reimbursement_requests WHERE user_id=? AND status IN ('submitted','voided') LIMIT 1",[$user])->fetch_row()) continue;
         $conn->execute_query('DELETE FROM reimbursement_requests WHERE user_id = ?', [$user]);
         $conn->execute_query('DELETE FROM reimbursement_expenses WHERE user_id = ?', [$user]);
     }

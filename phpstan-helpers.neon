@@ -21,6 +21,9 @@ parameters:
         - src/reimbursement_admin_helpers.php
         - src/reimbursement_workflow_helpers.php
         - src/reimbursement_helpers.php
+        - src/reimbursement_record_helpers.php
+        - src/reimbursement_void_helpers.php
+        - src/reimbursement_void_message.php
         - src/reimbursement_mileage_helpers.php
         - src/record_merge_journal_helpers.php
         - src/record_merge_helpers.php

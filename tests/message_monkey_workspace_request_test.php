@@ -30,6 +30,7 @@ $expect($request(['view'=>'manual'], ['action'=>'inbox_reply'])->controller() ==
     'Action dispatch must preserve the established workspace precedence.');
 $expect($request(['view'=>'delivery'])->requiresDeliveryAdmin()
     && $request(['view'=>'manual'], ['action'=>'delivery_save'])->requiresDeliveryAdmin()
+    && $request(['view'=>'campaign-delivery'], ['action'=>'campaign_review_uncertain'])->requiresDeliveryAdmin()
     && !$request(['view'=>'campaign-delivery'])->requiresDeliveryAdmin(),
     'Delivery configuration requires administrator access even when posted through another workspace.');
 foreach ([['download'=>'1'], ['export'=>'1'], ['template_export'=>'1'], ['api'=>'job'],
