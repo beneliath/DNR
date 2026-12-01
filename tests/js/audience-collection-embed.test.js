@@ -3,7 +3,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const source = fs.readFileSync(require.resolve('../../src/assets/js/audience-collection-embed.js'), 'utf8');
+// Exercise the bundled entry point served by the public collection endpoint.
+const source = fs.readFileSync(require.resolve('../../src/assets/js/audience-collection-embed.min.js'), 'utf8');
 test('editor installation code retains both embed modes and escapes attributes', async () => {
     const {collectionEmbedCode} = await import('../../src/assets/js/audience-collection-install.mjs');
     const url = 'https://forms.example/form?key=abc&lang=en';
@@ -15,7 +16,7 @@ function fixture(overrides = {}, origin = 'https://website.example') {
     let inserted = false;
     const listeners = {}, frame = {style: {}, attrs: {}, contentWindow: {}, setAttribute(k,v) { this.attrs[k] = v; }};
     const config = {kind:'embedded', key:'form-key', url:'https://forms.example/form?key=form-key', origins:['https://website.example'], popup:{}, javascript:true, ...overrides};
-    vm.runInNewContext(`(function(){${source}})()`, {
+    vm.runInNewContext(`(function(){${source};DnrCollectionEmbed.mountCollectionEmbed(config);})()`, {
         config, location:{origin}, document:{currentScript:{insertAdjacentElement() { inserted = true; }},createElement:() => frame},
         localStorage:{getItem:()=>'a'.repeat(64)}, window:{addEventListener(type,fn) { listeners[type] = fn; }}, URL
     });

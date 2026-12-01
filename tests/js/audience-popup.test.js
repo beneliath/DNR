@@ -3,7 +3,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const source = fs.readFileSync(require.resolve('../../src/assets/js/audience-collection-embed.js'), 'utf8');
+// Exercise the bundled entry point served by the public collection endpoint.
+const source = fs.readFileSync(require.resolve('../../src/assets/js/audience-collection-embed.min.js'), 'utf8');
 
 function popup(options = {}) {
     const now = 1_800_000_000_000, listeners = {}, docListeners = {}, timers = [], dialogs = [];
@@ -29,7 +30,7 @@ function popup(options = {}) {
         matchMedia:() => ({matches:!!options.mobile}), Date:{now:() => now},
         setTimeout(fn, ms) { timers.push({fn,ms}); }, URL, scrollY:1600, innerHeight:500
     };
-    vm.runInNewContext(`(function(){${source}})()`, environment);
+    vm.runInNewContext(`(function(){${source};DnrCollectionEmbed.mountCollectionEmbed(config);})()`, environment);
     return {timers, dialogs, listeners, docListeners, stored, now,
         scrollTo(y) { environment.scrollY = y; listeners.scroll?.(); }};
 }
