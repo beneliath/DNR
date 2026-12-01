@@ -719,6 +719,8 @@ button.marketing-info>span{display:inline-flex;align-items:center;justify-conten
 .person-status-address{display:grid;grid-template-columns:90px minmax(0,1fr);gap:8px 14px}
 .person-status-address dd{overflow-wrap:anywhere;margin:0}
 .person-marketing-details{margin:18px -20px -20px;border-top:1px solid var(--audience-border)}
+.person-marketing-details:not(:last-child){margin-bottom:0}
+.person-marketing-details+.audience-notice{margin-top:16px}
 .person-marketing-details summary{display:flex;align-items:center;gap:14px;padding:15px 20px;cursor:pointer;list-style:none;min-height:54px;background:var(--audience-heading-bg)}
 .person-marketing-details summary::-webkit-details-marker{display:none}
 .person-marketing-details summary>svg{width:12px;height:12px;fill:none;stroke:var(--audience-muted);stroke-width:2}
@@ -1494,7 +1496,6 @@ html.dark-mode .audience-theme-trigger .audience-theme-sun{display:block}
 
 .analytics-ai-beta{font-size:11px;font-weight:400;padding:3px 5px;border-radius:4px;background:#f8e4f2;color:#794566}
 .profile-inbox-message{margin-top:16px}
-.person-marketing-details:has(+ .profile-inbox-message){margin-bottom:0}
 
 .collection-save-actions{margin-top:28px;padding-top:24px}
 .collection-save-actions .primary{margin:0}

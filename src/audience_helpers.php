@@ -93,11 +93,11 @@ function audienceRequireConsent(array $data, ?array $previous, bool $allowCleane
     if ($data['email_status'] === 'subscribed' && $newSubscription && $data['consent_note'] === '') {
         throw new InvalidArgumentException('Record when and how this connection gave permission before marking them subscribed.');
     }
-    // Only an authorized profile edit may restore the same cleaned address with recorded consent.
+    // Only an authorized profile edit or bulk subscription may restore a cleaned address with recorded consent.
     if ($previous !== null && $previous['email_status'] === 'cleaned'
         && $data['email_status'] !== 'cleaned' && strcasecmp($previous['email'], $data['email']) === 0
         && !($allowCleanedResubscribe && $data['email_status'] === 'subscribed')) {
-        throw new InvalidArgumentException('A cleaned email address remains suppressed. An Editor or Admin can restore it in Subscription Status with consent and a permission record.');
+        throw new InvalidArgumentException('A cleaned email address remains suppressed. An Editor or Admin can restore it through Subscription Status or bulk Subscribe with consent and a permission record.');
     }
 }
 

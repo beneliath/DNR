@@ -139,14 +139,20 @@ trait AudienceJobs
     {
         return $this->transaction(function()use($id,$limit){
             $job=$this->job($id,true);if(!in_array($job['state'],['queued','processing'],true))return $job;
+            // Restoration permission comes from the current job actor, never submitted parameters.
+            $allowCleanedResubscribe=false;
+            if($job['job_type']==='bulk'&&($job['params']['action']??'')==='subscribe'){
+                $actor=$this->one('SELECT role,account_status FROM users WHERE id=? FOR SHARE',[(int)$job['actor_user_id']]);
+                $allowCleanedResubscribe=$actor&&$actor['account_status']==='active'&&in_array($actor['role'],['admin','editor'],true);
+            }
             $this->write("UPDATE marketing_jobs SET state='processing' WHERE id=?",[$id]);
             $items=$this->all('SELECT * FROM marketing_job_items WHERE job_id=? AND state=\'pending\' ORDER BY id LIMIT ?',[$id,max(1,min(100,$limit))]);
             foreach($items as$item){$state='updated';$error='';$result=null;$personId=$item['contact_id'];$version=null;
-                try{$out=$this->transaction(function()use($job,$item){$raw=audienceJson($item['payload_json']);
+                try{$out=$this->transaction(function()use($job,$item,$allowCleanedResubscribe){$raw=audienceJson($item['payload_json']);
                     if($job['job_type']==='import')return $this->importItem($job,$item,$raw);
                     if($job['job_type']==='export')return ['state'=>'exported','person_id'=>$item['contact_id'],'version'=>$raw['version'],'result'=>($job['params']['export_format']??'')==='mailchimp'?audienceExportRecord($raw['person'],$job['params']):$this->exportPerson($raw['person'],$job['params'])];
                     $person=$this->person((int)$item['contact_id'],true);if((int)$person['version']!==(int)$raw['version'])throw new InvalidArgumentException('Connection changed since selection. Select again to use the latest record.');
-                    $this->mutatePerson((int)$person['id'],(int)$person['version'],$job['params']['action'],$job['params']);return ['state'=>'updated','person_id'=>$person['id'],'version'=>(int)$person['version']+1];
+                    $this->mutatePerson((int)$person['id'],(int)$person['version'],$job['params']['action'],$job['params'],$allowCleanedResubscribe);return ['state'=>'updated','person_id'=>$person['id'],'version'=>(int)$person['version']+1];
                 });$state=$out['state'];$personId=$out['person_id']??$personId;$version=$out['version']??null;$result=$out['result']??null;
                 }catch(InvalidArgumentException $exception){$state='error';$error=mb_substr($exception->getMessage(),0,500);}
                 $this->write('UPDATE marketing_job_items SET state=?,contact_id=?,applied_version=?,result_json=?,error_message=? WHERE id=?',[$state,$personId,$version,$result===null?null:json_encode($result,JSON_THROW_ON_ERROR),$error,$item['id']]);

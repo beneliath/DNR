@@ -348,7 +348,7 @@ export function initializeConnectionsWorkspace(config, show) {
     const descriptions = {
         archive: 'Archive connections to exclude them from campaigns while retaining their profiles and permission history.',
         restore: 'Unarchive connections. Their existing email subscription status is preserved.',
-        subscribe: 'Cleaned addresses require a corrected email address before subscription.',
+        subscribe: 'Subscribe these connections, including previously cleaned addresses. For cleaned addresses, include the reason for retrying in the permission record.',
         unsubscribe: 'Stop audience email for these connections. Cleaned addresses remain suppressed.',
         delete: 'Permanently remove personal data and prevent these addresses from being imported again. This cannot be undone.',
         tag: 'Add this tag without changing other tags.', untag: 'Remove this tag. Connections and their other tags will be kept.',

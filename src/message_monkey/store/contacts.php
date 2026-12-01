@@ -204,15 +204,15 @@ trait AudienceContacts
             $this->write('UPDATE marketing_contacts SET version=version+1 WHERE id=?',[$personId]);$this->event($personId,$id?'note_updated':'note_added');});
     }
 
-    public function mutatePerson(int $id,int $version,string $action,array $params=[]): void
+    public function mutatePerson(int $id,int $version,string $action,array $params=[],bool $allowCleanedResubscribe=false): void
     {
-        $this->transaction(function()use($id,$version,$action,$params){$person=$this->person($id,true);if((int)$person['version']!==$version)throw new InvalidArgumentException('This connection changed since selection. Reload before retrying.');
+        $this->transaction(function()use($id,$version,$action,$params,$allowCleanedResubscribe){$person=$this->person($id,true);if((int)$person['version']!==$version)throw new InvalidArgumentException('This connection changed since selection. Reload before retrying.');
             if ($action === 'subscribe') {
                 $consent = audienceText($params, 'consent_note', 1000);
                 if ($consent === '') throw new InvalidArgumentException('Record when and how these connections gave permission before subscribing.');
                 $this->saveProfileSection($id, $version, 'marketing', [
                     'email' => $person['email'], 'email_consent' => '1', 'consent_note' => $consent,
-                ]);
+                ], $allowCleanedResubscribe);
                 return;
             }
             if($action==='delete'){
