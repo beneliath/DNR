@@ -12,11 +12,6 @@ export function wireAudienceMobile() {
     opener?.addEventListener('click', () => menu.showModal());
     $('[data-mm-menu-close]')?.addEventListener('click', () => menu.close());
     menu?.addEventListener('close', () => { if (media.matches) opener?.focus(); });
-    menu?.addEventListener('click', event => {
-        if (event.target !== menu) return;
-        const r = menu.getBoundingClientRect();
-        if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) menu.close();
-    });
     let serial = 0, frame = 0;
     const cleanups = [];
     const remember = (node, attribute, value) => {

@@ -2,6 +2,14 @@ import {$, $$} from './dom.mjs';
 import {audienceMobileQuery} from '../audience-mobile.mjs';
 
 export function initializeMessageMonkeyShell() {
+    const stickyHeading = $('.audience-sticky-heading');
+    const topbar = $('body > .audience-topbar');
+    if (stickyHeading && topbar) {
+        const syncHeadingOffset = () => stickyHeading.style.setProperty('--audience-topbar-height', `${topbar.offsetHeight}px`);
+        syncHeadingOffset();
+        new ResizeObserver(syncHeadingOffset).observe(topbar);
+    }
+
     // Match the shared shell's fixed account/preview stack, including wrapped mobile labels.
     const accountBanner = $('.account-identity-banner');
     const previewBanner = $('[data-role-preview-banner]');

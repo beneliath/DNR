@@ -35,7 +35,7 @@ const root = path.resolve(__dirname, '../..');
             const go = () => page.goto('https://subscribe.test/audience.php?fixture_role=admin&status%5B0%5D=pending');
             const dialog = page.getByRole('dialog', {name: 'Update selected connections'});
             const action = dialog.getByLabel('Action', {exact: true});
-            const permission = dialog.getByLabel('Permission record', {exact: true});
+            const permission = dialog.getByLabel('Permission Record', {exact: true});
             const apply = dialog.getByRole('button', {name: 'Apply to selected connections'});
             for (const scope of ['selected', 'all']) {
                 await go();

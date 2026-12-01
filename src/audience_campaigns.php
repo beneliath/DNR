@@ -97,7 +97,23 @@ trait AudienceCampaigns
             }
             foreach($rows as$row){$id=(int)$row['id'];
                 if($operation==='rename'){$name=audienceText($input,'name',100);if($name==='')throw new InvalidArgumentException('Enter a campaign name.');$this->write('UPDATE marketing_campaigns SET name=?,actor_label=?,version=version+1 WHERE id=? AND audience_id=?',[$name,$this->actorLabel,$id,$this->audienceId]);}
-                elseif($operation==='replicate'){$copy=$row['draft'];$copy['tracking']??=audienceCampaignDefaultTracking();unset($copy['delivery'],$copy['winner'],$copy['public_key'],$copy['experiment'],$copy['design_variants']);$this->write("INSERT INTO marketing_campaigns(audience_id,name,campaign_type,folder_id,draft_json,actor_label) VALUES (?,?,?,?,?,?)",[$this->audienceId,mb_substr($row['name'],0,89).' (copy 01)',$row['campaign_type'],$row['folder_id'],json_encode((object)$copy,JSON_THROW_ON_ERROR),$this->actorLabel]);return (int)$this->db->insert_id;}
+                elseif ($operation === 'replicate') {
+                    $copy = $row['draft'];
+                    $copy['tracking'] ??= audienceCampaignDefaultTracking();
+                    unset(
+                        $copy['subject'], $copy['send_time'], $copy['delivery'],
+                        $copy['winner'], $copy['public_key'], $copy['experiment'], $copy['design_variants']
+                    );
+                    $this->write('INSERT INTO marketing_campaigns(audience_id,name,campaign_type,folder_id,draft_json,actor_label) VALUES (?,?,?,?,?,?)', [
+                        $this->audienceId,
+                        mb_substr($row['name'], 0, 89).' (copy 01)',
+                        $row['campaign_type'],
+                        $row['folder_id'],
+                        json_encode((object)$copy, JSON_THROW_ON_ERROR),
+                        $this->actorLabel,
+                    ]);
+                    return (int)$this->db->insert_id;
+                }
                 elseif($operation==='move')$this->write('UPDATE marketing_campaigns SET folder_id=?,actor_label=?,version=version+1 WHERE id=? AND audience_id=?',[$folder?:null,$this->actorLabel,$id,$this->audienceId]);
                 elseif($operation==='archive')$this->write('UPDATE marketing_campaigns SET deleted_at=UTC_TIMESTAMP(6),actor_label=?,version=version+1 WHERE id=? AND audience_id=?',[$this->actorLabel,$id,$this->audienceId]);
                 elseif($operation==='restore')$this->write('UPDATE marketing_campaigns SET deleted_at=NULL,actor_label=?,version=version+1 WHERE id=? AND audience_id=?',[$this->actorLabel,$id,$this->audienceId]);

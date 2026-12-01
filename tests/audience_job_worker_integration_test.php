@@ -101,6 +101,31 @@ try {
     processAudienceJobs($db, 2, 1, $audience);
     jobWorkerExpect($store->job($id)['state'] === 'complete' && (int) $store->job($id)['processed'] === 3, 'Resume processes only remaining rows');
 
+    $cleaned = [];
+    foreach ([1,2] as $number) $cleaned[] = $store->savePerson(['email'=>"cleaned-worker-$number-$suffix@example.test", 'email_status'=>'cleaned']);
+    $cleanedJob = $store->queueSelection('bulk', 'Restore cleaned fixture', ['c.audience_id=? AND c.id IN (?,?)', [$audience, ...$cleaned]], ['action'=>'subscribe', 'consent_note'=>'Permission reconfirmed; delivery issue corrected.']);
+    processAudienceJobs($db, 1, 1, $audience);
+    jobWorkerExpect($store->person($cleaned[0])['email_status'] === 'subscribed' && $store->person($cleaned[1])['email_status'] === 'cleaned', 'Editor restores cleaned addresses in bounded worker batches');
+    $db->execute_query("UPDATE users SET role='reviewer' WHERE id=?", [$actor]);
+    processAudienceJobs($db, 1, 1, $audience);
+    jobWorkerExpect($store->job($cleanedJob)['state'] === 'failed' && $store->person($cleaned[1])['email_status'] === 'cleaned', 'Loss of editor permission stops remaining cleaned restorations');
+    $db->execute_query("UPDATE users SET role='admin' WHERE id=?", [$actor]);
+    $store->resumeJob($cleanedJob);
+    processAudienceJobs($db, 1, 1, $audience);
+    jobWorkerExpect($store->job($cleanedJob)['state'] === 'complete' && (int)$store->job($cleanedJob)['updated'] === 2 && $store->person($cleaned[1])['email_status'] === 'subscribed', 'Admin resumes the remaining cleaned restorations');
+    $db->execute_query("UPDATE users SET role='editor' WHERE id=?", [$actor]);
+
+    foreach (['reviewer','inactive','missing'] as $restriction) {
+        $restrictedPerson = $store->savePerson(['email'=>"cleaned-$restriction-$suffix@example.test", 'email_status'=>'cleaned']);
+        $restrictedJob = $store->queueSelection('bulk', 'Forged restoration fixture', ['c.audience_id=? AND c.id=?', [$audience, $restrictedPerson]], ['action'=>'subscribe', 'consent_note'=>'Recorded permission', 'allow_cleaned_resubscribe'=>true]);
+        if ($restriction === 'reviewer') $db->execute_query("UPDATE users SET role='reviewer' WHERE id=?", [$actor]);
+        if ($restriction === 'inactive') $db->execute_query("UPDATE users SET account_status='inactive' WHERE id=?", [$actor]);
+        if ($restriction === 'missing') $store->write('UPDATE marketing_jobs SET actor_user_id=0 WHERE id=?', [$restrictedJob]);
+        $restrictedResult = $store->processJob($restrictedJob);
+        jobWorkerExpect((int)$restrictedResult['errors'] === 1 && $store->person($restrictedPerson)['email_status'] === 'cleaned', 'Forged parameters cannot restore cleaned addresses for '.$restriction.' actors');
+        $db->execute_query("UPDATE users SET role='editor',account_status='active' WHERE id=?", [$actor]);
+    }
+
     $person = $store->one('SELECT id,version FROM marketing_contacts WHERE audience_id=? ORDER BY id LIMIT 1', [$audience]);
     $id = $store->queueSelection('bulk', 'Delete fixture', ['c.audience_id=? AND c.id=?', [$audience, $person['id']]], ['action' => 'delete']);
     processAudienceJobs($db, 2, 1, $audience);

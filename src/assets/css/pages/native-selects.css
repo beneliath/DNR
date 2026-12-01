@@ -29,3 +29,13 @@ html body select:dir(rtl):not([multiple]):not([aria-hidden="true"]):where(:not([
     background-image: none !important;
   }
 }
+
+/* Keep scrolling inside popup option lists, including lists opened in dialogs. */
+:where(dialog:modal, [popover], [role="listbox"]) {
+  overscroll-behavior: contain;
+}
+
+/* A modal takes precedence over the viewport's page-specific scrolling rules. */
+html:has(dialog:modal) {
+  overflow: hidden !important;
+}

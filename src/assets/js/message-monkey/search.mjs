@@ -72,7 +72,6 @@ export function initializeWorkspaceSearch(config) {
         input.addEventListener('input', () => { request?.abort(); ++sequence; clearTimeout(timer); timer = setTimeout(search, 250); });
         $$('[data-search-category]', searchDialog).forEach(control => control.addEventListener('click', () => { category = category === control.dataset.searchCategory ? '' : control.dataset.searchCategory; $$('[data-search-category]', searchDialog).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.searchCategory === category))); search(); }));
         searchDialog.addEventListener('close', () => { clearTimeout(timer); request?.abort(); ++sequence; results.removeAttribute('aria-busy'); searchTrigger.focus(); });
-        searchDialog.addEventListener('click', event => { const r = searchDialog.getBoundingClientRect(); if (event.target === searchDialog && (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom)) searchDialog.close(); });
     }
     $$('[data-auto-submit]').filter(input => !input.closest('[data-audience-results]')).forEach(input => input.addEventListener('change', () => input.form.requestSubmit()));
 }

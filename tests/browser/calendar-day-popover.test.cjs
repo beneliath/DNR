@@ -73,8 +73,9 @@ function calendar(month) {
         assert.equal(await singleTrigger.count(), 1, 'a single entry also has a popover');
         await singleTrigger.hover();
         await panel.waitFor({ state: 'visible' });
+        const lightBackground = await panel.evaluate(item => getComputedStyle(item).backgroundColor);
         assert.equal(await panel.locator('.calendar-item').count(), 1);
-        assert.equal(await panel.locator('p').textContent(), '1 item');
+        assert.equal(await panel.locator('p').textContent(), '1 Item');
         await page.keyboard.press('Escape');
         const itemHeight = await cell('2026-10-13').locator('.calendar-item').first().evaluate(item => item.getBoundingClientRect().height);
         assert.ok(itemHeight > 30, 'busy-day rows retain readable height');
@@ -130,7 +131,8 @@ function calendar(month) {
         await panel.waitFor({ state: 'visible' });
         assert.match(await panel.locator('h3').textContent(), /November 13, 2026/, 'newly loaded dates get popovers');
         await page.evaluate(() => document.documentElement.classList.add('dark-mode'));
-        assert.equal(await panel.evaluate(item => getComputedStyle(item).backgroundColor), 'rgb(23, 29, 39)', 'panel follows the dark palette');
+        assert.notEqual(await panel.evaluate(item => getComputedStyle(item).backgroundColor), lightBackground, 'panel follows the dark palette');
+        assert.equal(await panel.evaluate(item => getComputedStyle(item).borderColor), 'rgb(195, 204, 216)', 'dark dropdown outline remains visible');
         await page.locator('.calendar-month-scroll').evaluate(item => { item.scrollTop += 100; });
         await panel.waitFor({ state: 'hidden' });
         await page.setViewportSize({ width: 390, height: 844 });

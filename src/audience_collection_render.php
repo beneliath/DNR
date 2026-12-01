@@ -106,7 +106,7 @@ function audienceCollectionHtml(array $r,array $fields,array $groups,string $act
     :root{--collection-accent:<?= $d['color'] ?>;--collection-background:<?= $d['background'] ?>;--collection-text:<?= $d['text_color'] ?>;--collection-font:<?= $d['web_font']!==''?'MOEDCollectionBrandFont,':'' ?><?= $d['font'] ?>;--collection-width:<?= $d['width']?(int)$d['width'].'px':'100%' ?><?php if($r['kind']==='landing'||!empty($d['logo_resized'])): ?>;--collection-logo-width:<?= (int)$d['logo_width'] ?>px;--collection-logo-height:none<?php endif; ?>}
     <?php if(!$embedded||!$embedOptions['remove_css']): ?>
     <?= file_get_contents(__DIR__.'/assets/css/pages/audience-collection-public.min.css') ?>
-    <?php // Keep branded public pages self-contained; share only native-control normalization. ?>
+    <?php // Share dropdown styles while keeping branded public pages self-contained. ?>
     <?= file_get_contents(__DIR__.'/assets/css/pages/native-selects.min.css') ?>
     <?php endif; ?>
     <?php if($hasDates)readfile(__DIR__.'/assets/css/date-picker.min.css'); ?>
