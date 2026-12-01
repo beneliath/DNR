@@ -91,12 +91,6 @@
             searchDialog.close();
         }
     });
-    searchDialog.addEventListener('click', function (event) {
-        if (event.target !== searchDialog) return;
-        const bounds = searchDialog.getBoundingClientRect();
-        if (event.clientX < bounds.left || event.clientX > bounds.right
-            || event.clientY < bounds.top || event.clientY > bounds.bottom) searchDialog.close();
-    });
     searchDialog.addEventListener('close', function () {
         window.clearTimeout(timer);
         request?.abort();

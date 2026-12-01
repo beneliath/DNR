@@ -16,7 +16,7 @@ if (isset($_GET['embed'])) {
     if($r['kind']==='popup'&&!empty($d['popup']['countries'])&&!in_array(audienceCollectionCountry($_SERVER),$d['popup']['countries'],true)){echo '/* This popup is not eligible for this location. */';exit;}
     $config=['url'=>$publicUrl,'key'=>$key,'kind'=>$r['kind'],'origins'=>$d['origins'],'popup'=>$d['popup'],'javascript'=>empty($d['embedded']['disable_javascript'])];
     echo '(function(){"use strict";const config='.json_encode($config,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_THROW_ON_ERROR).';';
-    readfile(__DIR__.'/assets/js/audience-collection-embed.js'); echo '})();'; exit;
+    readfile(__DIR__.'/assets/js/audience-collection-embed.min.js'); echo 'DnrCollectionEmbed.mountCollectionEmbed(config);})();'; exit;
 }
 $nonce=contentSecurityPolicyNonce(); $ancestors="'none'";
 $collectionFields=$store->fields();

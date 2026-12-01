@@ -2,6 +2,7 @@
 // bundled through their entry point; map workers and PDF.js retain their own builds.
 export const javascriptAssets = [
     {name: 'date-picker', bundle: true},
+    {name: 'dialog-backdrop', bundle: true},
     {name: 'user-time'},
     {name: 'page-loading'},
     {name: 'audience-ai', bundle: true},
@@ -15,6 +16,7 @@ export const javascriptAssets = [
     {name: 'audience-import'},
     {name: 'audience-flows', bundle: true},
     {name: 'audience-collection', bundle: true},
+    {name: 'audience-collection-embed', bundle: true, globalName: 'DnrCollectionEmbed'},
     {name: 'audience-collection-public', bundle: true},
     {name: 'account-context'},
     {name: 'main'},

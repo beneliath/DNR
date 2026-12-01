@@ -26,6 +26,8 @@ html { scrollbar-gutter: stable; }
   --surface-hover: #f1f5f9;
   --border: #dfe4ec;
   --border-strong: #c8d0dc;
+  --dropdown-background: var(--surface);
+  --dropdown-border: var(--border-strong);
   --text: #172033;
   --text-muted: #667085;
   --text-subtle: #596579;
@@ -118,6 +120,8 @@ html.dark-mode {
   --surface-hover: #222c39;
   --border: #303b49;
   --border-strong: #465364;
+  --dropdown-background: color-mix(in srgb, var(--surface) 96%, var(--text));
+  --dropdown-border: #c3ccd8;
   --text: #f3f6fb;
   --text-muted: #b5becc;
   --text-subtle: #8f9bad;
@@ -373,6 +377,9 @@ body.has-app-shell.account-context-active {
   padding-top: 0 !important;
 }
 html:has(body.account-context-active) { overflow: hidden; }
+@media (width > 860px) and (not (pointer: coarse)) {
+  body.has-app-shell.account-context-active:has(dialog:modal) { overflow-y: hidden; }
+}
 .account-identity-banner {
   position: fixed;
   z-index: 84;
@@ -3834,6 +3841,12 @@ html body .admin-unlock-banner .admin-unlock-lock-button:is(:hover, :focus-visib
   opacity: 1;
 }
 
+.action-icon-button[data-tooltip-dismissed]::after,
+.admin-unlock-banner .action-icon-button[data-tooltip-dismissed]:not([aria-busy="true"])::before {
+  opacity: 0;
+  transition: none;
+}
+
 html body :is(button, input, select, textarea, a):focus-visible:not(.coach-control-highlight) {
   outline: 2px solid var(--primary) !important;
   outline-offset: 2px !important;
@@ -5055,15 +5068,32 @@ html body .register-button[disabled] {
 }
 
 /* Popovers and dialogs */
+/* Match MessageMonkey's rounded dropdown surface, including dynamic pickers.
+   Native select menus retain the browser's selection popup. */
+html body:not(.audience-app) :is(
+  [role="listbox"]:not(select), [role="menu"],
+  .app-popover, .date-picker-calendar, .calendar-day-popover
+) {
+  border: 1px solid var(--dropdown-border);
+  border-radius: 12px;
+  background: var(--dropdown-background);
+  color: var(--text);
+  box-shadow: 0 8px 24px #0002;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+html body:not(.audience-app) .calendar-day-popover-items {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
 .app-popover {
   display: grid;
   gap: 12px;
   padding: 14px;
-  border: 1px solid var(--border) !important;
-  border-radius: var(--radius-md) !important;
-  background: var(--surface) !important;
-  color: var(--text) !important;
-  box-shadow: 0 18px 42px color-mix(in srgb, var(--text) 16%, transparent);
 }
 
 .app-popover-title {
@@ -6164,10 +6194,6 @@ html body .address-country-menu {
   max-height: 20rem;
   padding: 6px;
   overflow-y: auto;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--surface) !important;
-  box-shadow: var(--shadow-md);
 }
 
 html body .address-country-option {
@@ -6278,10 +6304,6 @@ html body .address-region-menu {
   max-height: 20rem;
   padding: 6px;
   overflow-y: auto;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--surface) !important;
-  box-shadow: var(--shadow-md);
 }
 
 html body .address-region-option {
@@ -6418,10 +6440,6 @@ html body .phone-country-menu {
   max-height: 20rem;
   padding: 6px;
   overflow-y: auto;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--surface) !important;
-  box-shadow: var(--shadow-md);
 }
 
 html body .phone-country-option {

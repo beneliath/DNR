@@ -342,7 +342,7 @@ html.dark-mode .designer-style-toggle-group img{filter:invert(1)}
   .email-designer .designer-top-actions>details>summary{min-height:44px;padding:8px;font-size:14px}
   .email-designer .designer-top-actions>#design-save{min-height:44px}
   body.audience-app.email-designer .designer-workspace{height:calc(100dvh - 112px - var(--audience-shell-offset));grid-template-rows:minmax(180px,1fr) minmax(180px,1fr)}
-  .email-designer .designer-save-menu>div{max-width:calc(100vw - 24px);max-height:calc(100dvh - 128px - var(--audience-shell-offset));overflow:auto}
+  .email-designer .designer-save-menu>div{max-width:calc(100vw - 24px);max-height:calc(100dvh - 128px - var(--audience-shell-offset));overflow:auto;overscroll-behavior:contain}
   .email-designer .designer-save-menu:first-child>div{left:0;right:auto}
   .email-designer .designer-save-menu:nth-child(2)>div{left:50%;right:auto;transform:translateX(-50%)}
 }

@@ -72,14 +72,6 @@ function initializeCampaignCountdowns() {
 
 export function initializeCampaignWorkspace(show, confirmations) {
     initializeCampaignCountdowns();
-    const campaignHeading = $('.campaign-sticky-heading');
-    const topbar = $('body > .audience-topbar');
-    if (campaignHeading && topbar) {
-        // Keep campaign actions below the shell even when the toolbar wraps or resizes.
-        const syncHeadingOffset = () => campaignHeading.style.setProperty('--campaign-topbar-height', `${topbar.offsetHeight}px`);
-        syncHeadingOffset();
-        new ResizeObserver(syncHeadingOffset).observe(topbar);
-    }
     // Campaign actions reuse native dialogs, confirmations and top-layer menus.
     const campaignColumns = $('[data-campaign-columns]');
     if (campaignColumns) {

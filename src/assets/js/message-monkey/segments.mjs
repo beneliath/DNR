@@ -33,7 +33,17 @@ export function initializeSegmentBuilder(config, show, currentFiltersReady, filt
         const input = el('input', {type: 'text', role: 'combobox', 'aria-label': 'Filter Field', 'aria-autocomplete': 'list', 'aria-controls': listId, 'aria-expanded': 'false', autocomplete: 'off', 'data-rule-focus': focusKey, placeholder: 'Select or Search a Filter', value: config.catalog[value]?.label || ''});
         const list = el('div', {id: listId, role: 'listbox', class: 'rule-field-options', 'aria-label': 'Filter Fields', hidden: true});
         let active = -1, options = [];
-        const close = () => { list.hidden = true; if (activeFieldPicker?.list === list) activeFieldPicker = null; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); input.value = config.catalog[value]?.label || ''; };
+        const close = () => {
+            list.hidden = true;
+            if (activeFieldPicker?.list === list) activeFieldPicker = null;
+            input.setAttribute('aria-expanded', 'false');
+            input.removeAttribute('aria-activedescendant');
+            input.value = config.catalog[value]?.label || '';
+        };
+        const choose = key => {
+            close();
+            if (key !== value) select(key);
+        };
         const position = () => {
             const rect = input.getBoundingClientRect(), dialog = input.closest('dialog')?.getBoundingClientRect();
             const bottom = Math.min(window.innerHeight, dialog?.bottom ?? window.innerHeight) - 12;
@@ -46,8 +56,17 @@ export function initializeSegmentBuilder(config, show, currentFiltersReady, filt
             list.style.top = (up ? rect.top - list.offsetHeight - 8 : rect.bottom + 8) + 'px';
         };
         const highlight = index => {
-            active = index; options.forEach((option, i) => option.setAttribute('aria-selected', String(i === active)));
-            if (options[active]) { input.setAttribute('aria-activedescendant', options[active].id); options[active].scrollIntoView({block: 'nearest'}); }
+            options[active]?.removeAttribute('data-active-option');
+            active = index;
+            const option = options[active];
+            option.dataset.activeOption = '';
+            input.setAttribute('aria-activedescendant', option.id);
+
+            const {top, bottom} = option.getBoundingClientRect();
+            const listTop = list.getBoundingClientRect().top + list.clientTop;
+            const listBottom = listTop + list.clientHeight;
+            if (top < listTop) list.scrollTop += top - listTop;
+            else if (bottom > listBottom) list.scrollTop += bottom - listBottom;
         };
         const search = term => {
             list.replaceChildren(); options = []; active = -1; input.removeAttribute('aria-activedescendant');
@@ -58,15 +77,20 @@ export function initializeSegmentBuilder(config, show, currentFiltersReady, filt
                     const group = el('div', {role: 'group', 'aria-label': entry.section});
                     group.append(el('div', {class: 'rule-field-section', 'aria-hidden': 'true'}, entry.section)); list.append(group); sections[entry.section] = group;
                 }
-                const option = el('div', {id: `${listId}-${options.length}`, role: 'option', 'aria-selected': 'false'}, entry.label);
+                const option = el('div', {id: `${listId}-${options.length}`, role: 'option', 'aria-selected': String(key === value)}, entry.label);
                 option.addEventListener('mousedown', event => event.preventDefault());
-                option.addEventListener('click', () => select(key)); option.dataset.field = key;
+                option.addEventListener('click', () => choose(key)); option.dataset.field = key;
                 options.push(option); sections[entry.section].append(option);
             }
             if (!options.length) list.append(el('p', {role: 'status'}, 'No Matching Filters'));
             if (activeFieldPicker?.list !== list) activeFieldPicker?.close();
             list.hidden = false; input.setAttribute('aria-expanded', 'true');
             activeFieldPicker = {list, close}; position();
+            list.scrollTop = 0;
+            if (!term) {
+                const selected = options.findIndex(option => option.dataset.field === value);
+                if (selected >= 0) highlight(selected);
+            }
         };
         input.addEventListener('focus', () => { input.select(); search(''); });
         input.addEventListener('click', () => { if (list.hidden) search(''); });
@@ -76,8 +100,12 @@ export function initializeSegmentBuilder(config, show, currentFiltersReady, filt
             if (event.key === 'Escape' && !list.hidden) { event.preventDefault(); event.stopPropagation(); close(); }
             else if (['ArrowDown', 'ArrowUp'].includes(event.key)) {
                 event.preventDefault(); if (list.hidden) search('');
-                if (options.length) highlight((active + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length);
-            } else if (event.key === 'Enter' && !list.hidden) { event.preventDefault(); if (options[active]) select(options[active].dataset.field); }
+                if (options.length) {
+                    const step = event.key === 'ArrowDown' ? 1 : -1;
+                    const start = active === -1 && step < 0 ? 0 : active;
+                    highlight((start + step + options.length) % options.length);
+                }
+            } else if (event.key === 'Enter' && !list.hidden) { event.preventDefault(); if (options[active]) choose(options[active].dataset.field); }
         });
         wrap.append(input, list); return wrap;
     };
