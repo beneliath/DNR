@@ -1,7 +1,7 @@
 {
   "title": "MessageMonkey Comprehensive User Guide",
-  "version": "2.11.45",
-  "edition": "November 28, 2026",
+  "version": "2.11.55",
+  "edition": "December 1, 2026",
   "pages": 93,
   "chapters": 14,
   "figures": 64,
@@ -409,18 +409,18 @@
       "effective_dpi": 435.26
     },
     "segments": {
-      "width_pixels": 4104,
-      "height_pixels": 1644,
+      "width_pixels": 4080,
+      "height_pixels": 1521,
       "width_points": 528,
-      "height_points": 211.509,
-      "effective_dpi": 559.64
+      "height_points": 196.835,
+      "effective_dpi": 556.36
     },
     "campaigns": {
-      "width_pixels": 3120,
-      "height_pixels": 2400,
-      "width_points": 516.1,
-      "height_points": 397,
-      "effective_dpi": 435.26
+      "width_pixels": 5280,
+      "height_pixels": 2256,
+      "width_points": 528,
+      "height_points": 225.6,
+      "effective_dpi": 720.0
     },
     "checklist": {
       "width_pixels": 3120,
@@ -745,6 +745,6 @@
       "effective_dpi": 435.26
     }
   },
-  "pdf_sha256": "4969778d6ad8f6de4763ed044b02716261ad3115f69541f4da3c01cebe8d9151",
-  "shared_content_sha256": "aef108e01e32aa378cec1f644cce4ddade95b4aa7c9fce718cae9ef4021f0110"
+  "pdf_sha256": "b364880292fa7593a961b9674754eb3d65be2e62ec862258c9b000d76b7a00d8",
+  "shared_content_sha256": "9ce5eca2af0ffa03edd940403f31ab8033824f689c83b83fbe102832be4ca758"
 }

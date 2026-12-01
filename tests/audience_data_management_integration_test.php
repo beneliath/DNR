@@ -131,7 +131,7 @@ foreach([
     $actual=array_map('intval',array_column($filterStore->all("SELECT c.id FROM marketing_contacts c WHERE $where ORDER BY c.id",$params),'id'));
     $expected=array_map(static fn($name)=>$filterPeople[$name],$names);sort($expected);
     $expect($actual===$expected,'Subscription-change '.$operator.' includes both event types and retains date, status and audience scope');
-    $expect($filterStore->segmentConnectionCounts([$saved],$filterCatalog,[])[$segmentId]===count($expected),'Saved segment '.$operator.' count agrees with its connections without duplicate history');
+    $expect($filterStore->segmentConnectionCounts([$saved],$filterCatalog,[])[$segmentId]['active']===count($expected),'Saved segment '.$operator.' count agrees with its connections without duplicate history');
 }
 [$where,$params]=$filterStore->where(audienceListFilters([]),['field'=>'event:contact_updated','operator'=>'last_days','value'=>'30'],$filterCatalog);
 $expect(array_map('intval',array_column($filterStore->all("SELECT c.id FROM marketing_contacts c WHERE $where",$params),'id'))===[$filterPeople['unrelated']],'Other activity filters do not match subscription status events');

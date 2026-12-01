@@ -22,7 +22,7 @@ unset($tag);
 $rules=['match'=>'all','rules'=>[]];$filters=['q'=>'','status'=>[],'source'=>[],'tags'=>[],'archived'=>'0'];$segment=$job=null;
 
 $segments=[['id'=>7,'audience_id'=>1,'version'=>3,'name'=>'Newsletter subscribers','created_at'=>'2026-10-22 12:00:00','updated_at'=>'2026-10-23 12:00:00','filters_json'=>'{"match":"all","rules":[{"field":"email_status","operator":"is","value":"subscribed"}]}'],['id'=>8,'audience_id'=>1,'version'=>5,'name'=>'Volunteers & community friends with a longer segment name','created_at'=>'2026-10-21 12:00:00','updated_at'=>'2026-10-24 12:00:00','filters_json'=>'{"match":"all","rules":[]}']];
-$segmentCounts=[7=>128,8=>24];
-foreach(array_slice($tags,2)as$tag){$segments[]=['id'=>$tag['id'],'audience_id'=>1,'version'=>1,'name'=>$tag['name'],'created_at'=>'2026-10-20 12:00:00','updated_at'=>'2026-10-21 12:00:00','filters_json'=>'{"match":"all","rules":[]}'];$segmentCounts[(int)$tag['id']]=0;}
+$segmentCounts=[7=>['active'=>128,'archived'=>3],8=>['active'=>24,'archived'=>17]];
+foreach(array_slice($tags,2)as$tag){$segments[]=['id'=>$tag['id'],'audience_id'=>1,'version'=>1,'name'=>$tag['name'],'created_at'=>'2026-10-20 12:00:00','updated_at'=>'2026-10-21 12:00:00','filters_json'=>'{"match":"all","rules":[]}'];$segmentCounts[(int)$tag['id']]=['active'=>0,'archived'=>0];}
 $catalog=audienceRuleCatalog([],$tags,[]);
 echo '<!doctype html><html>';renderPageHead('Segment actions fixture',['styles'=>['assets/css/pages/audience.min.css'],'scripts'=>['assets/js/audience.min.js']]);require __DIR__.'/../../src/templates/audience/workspace.php';echo '</html>';

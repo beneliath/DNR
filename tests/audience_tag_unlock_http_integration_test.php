@@ -129,19 +129,46 @@ try{
     $segment=$store->saveSegment('Visibility segment '.$suffix,['match'=>'all','rules'=>[]],0,0);
     foreach(['admin'=>$admin,'editor'=>$editor,'reviewer'=>$reviewer]as$role=>$client){$page=$client($path);audienceHttpExpect($page['status']===200&&!preg_match('/(?:Warning|Fatal error):/',$page['body']),$role.' Segments page renders');audienceHttpExpect(str_contains($page['body'],'data-segment-delete-form')===($role==='admin'),$role.' sees only permitted segment delete controls');}
     $countSearch='Counted segment '.$suffix;
-    $counted=$store->saveSegment($countSearch.' matching',['match'=>'all','rules'=>[['field'=>'email','operator'=>'is','value'=>'tag-unlock-'.$suffix.'@example.test']]],0,0);
+    $countRules=['match'=>'any','rules'=>[['field'=>'email','operator'=>'is','value'=>'tag-unlock-'.$suffix.'@example.test'],['field'=>'first_name','operator'=>'is','value'=>$countSearch]]];
+    foreach(['cleaned','unsubscribed']as$countStatus){
+        $archivedPerson=$store->savePerson(['email'=>'count-'.$countStatus.'-'.$suffix.'@example.test','first_name'=>$countSearch,'email_status'=>$countStatus]);
+        $store->mutatePerson($archivedPerson,1,'archive');
+    }
+    foreach([0,1]as$archivedFlag){
+        $deletedPerson=$store->savePerson(['email'=>'count-deleted-'.$archivedFlag.'-'.$suffix.'@example.test','first_name'=>$countSearch,'email_status'=>'non-subscribed']);
+        $store->write('UPDATE marketing_contacts SET deleted_at=UTC_TIMESTAMP(6),is_archived=? WHERE id=?',[$archivedFlag,$deletedPerson]);
+    }
+    $conn->execute_query("INSERT INTO marketing_audiences(name,settings_json) VALUES (?,JSON_OBJECT())",['Segment count isolation '.$suffix]);
+    $countForeignStore=new AudienceStore($conn,(int)$conn->insert_id,1,'Foreign count fixture');
+    $countForeignStore->savePerson(['email'=>'count-foreign-'.$suffix.'@example.test','first_name'=>$countSearch,'email_status'=>'non-subscribed']);
+    $counted=$store->saveSegment($countSearch.' matching',$countRules,0,0);
     $empty=$store->saveSegment($countSearch.' empty',['match'=>'all','rules'=>[['field'=>'email','operator'=>'is','value'=>'empty-count-'.$suffix.'@example.test']]],0,0);
     $countRows=$store->all('SELECT * FROM marketing_segments WHERE audience_id=1 AND id IN (?,?)',[$counted,$empty]);
-    $counts=$store->segmentConnectionCounts($countRows);audienceHttpExpect($counts[$counted]===1&&$counts[$empty]===0,'Segment connection counts match their rules including empty results');
-    foreach (['connections_asc'=>['0','1'],'connections_desc'=>['1','0']] as $order=>$expected) {
+    $counts=$store->segmentConnectionCounts($countRows);audienceHttpExpect($counts[$counted]===['active'=>1,'archived'=>2]&&$counts[$empty]===['active'=>0,'archived'=>0],'Both segment counts follow their rules, include all subscription statuses and exclude deleted or foreign records');
+    foreach (['connections_asc'=>['segment-count',['0','1']],'connections_desc'=>['segment-count',['1','0']],'archived_asc'=>['segment-archived',['0','2']],'archived_desc'=>['segment-archived',['2','0']]] as $order=>[$column,$expected]) {
         $response=$admin($path.'&segment_order='.$order.'&list_search='.rawurlencode($countSearch));
         $document=new DOMDocument();@$document->loadHTML($response['body']);
-        $cells=(new DOMXPath($document))->query('//table[@aria-label="Saved Segments on This Page"]/tbody/tr/td[@class="segment-count"]');
+        $xpath=new DOMXPath($document);
+        $cells=$xpath->query('//table[@aria-label="Saved Segments on This Page"]/tbody/tr/td[@class="'.$column.'"]');
         $orderedCounts=array_map(static fn(DOMNode $cell):string=>trim($cell->textContent),iterator_to_array($cells));
         audienceHttpExpect($response['status']===200&&$orderedCounts===$expected,'Segments sort by their computed connection counts');
+        audienceHttpExpect($xpath->query('//th[@class="segment-created"]')->length===0&&str_contains($response['body'],'Last Modified'),'Segment columns replace Created with Archived and label Last Modified');
+        foreach($xpath->query('//td[@class="'.$column.'"]/a')as$countLink){
+            $linked=$admin($countLink->getAttribute('href'));
+            $linkedDocument=new DOMDocument();@$linkedDocument->loadHTML($linked['body']);
+            $linkedCount=(new DOMXPath($linkedDocument))->query('//table[@data-people-table]/tbody/tr[td/input[@data-person-select]]')->length;
+            audienceHttpExpect($linked['status']===200&&$linkedCount===(int)$countLink->textContent,'Segment count link opens exactly its active or archived matches');
+        }
     }
-    $store->mutatePerson($person,(int)$store->person($person)['version'],'archive');$counts=$store->segmentConnectionCounts($countRows);audienceHttpExpect($counts[$counted]===0,'Segment counts exclude archived connections');
-    $store->mutatePerson($person,(int)$store->person($person)['version'],'restore');$counts=$store->segmentConnectionCounts($countRows);audienceHttpExpect($counts[$counted]===1,'Segment counts update after restoring a connection');
+    $store->mutatePerson($person,(int)$store->person($person)['version'],'archive');$counts=$store->segmentConnectionCounts($countRows);audienceHttpExpect($counts[$counted]===['active'=>0,'archived'=>3],'Archiving a connection moves it between segment totals');
+    $store->mutatePerson($person,(int)$store->person($person)['version'],'restore');$counts=$store->segmentConnectionCounts($countRows);audienceHttpExpect($counts[$counted]===['active'=>1,'archived'=>2],'Segment counts update after restoring a connection');
+    $archiveOnly=['id'=>$counted,'filters_json'=>json_encode(['match'=>'all','rules'=>[$countRules,['field'=>'is_archived','operator'=>'is','value'=>'1']]],JSON_THROW_ON_ERROR)];
+    audienceHttpExpect($store->segmentConnectionCounts([$archiveOnly])[$counted]===['active'=>0,'archived'=>2],'Explicit archive rules remain part of both counts');
+    $store->setDefinitionArchived('segment',$counted,1,true);
+    $archivedPage=$admin($path.'&definition_status=archived&list_search='.rawurlencode($countSearch));
+    $archivedDocument=new DOMDocument();@$archivedDocument->loadHTML($archivedPage['body']);$archivedXpath=new DOMXPath($archivedDocument);
+    audienceHttpExpect(trim($archivedXpath->query('//td[@class="segment-count"]')->item(0)->textContent)==='1'&&trim($archivedXpath->query('//td[@class="segment-archived"]')->item(0)->textContent)==='2','Archived segment tab retains both connection totals');
+    $store->setDefinitionArchived('segment',$counted,2,false);
     audienceHttpExpect($store->segmentConnectionCounts([])===[],'Empty segment pages need no count query');
     $selectedSize=static function(array $page,string $key):int{$doc=new DOMDocument();@$doc->loadHTML($page['body']);$selected=(new DOMXPath($doc))->query('//select[@name="'.$key.'"]/option[@selected]')->item(0);return $selected?(int)$selected->getAttribute('value'):0;};
     $admin('audience.php?per_page=25');$admin('audience.php?view=segments&segment_size=10');

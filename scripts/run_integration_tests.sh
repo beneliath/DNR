@@ -86,6 +86,15 @@ run_integration_suite() {
         compose exec -T -u www-data -e DNR_INTEGRATION_TEST=1 -e DNR_INTEGRATION_TARGET=disposable \
             -e DNR_TEST_SOURCE_DIR=/var/www/html web php "/opt/dnr/${test_file}" </dev/null || status=$?
         compose stop audience-jobs </dev/null
+        if [ "$status" -eq 0 ]; then
+            compose exec -T -u www-data -e DNR_INTEGRATION_TEST=1 -e DNR_INTEGRATION_TARGET=disposable \
+                web php /opt/dnr/tests/audience_ses_alert_admin_fixture.php </dev/null
+            compose run --rm --no-deps --entrypoint php \
+                -e DNR_INTEGRATION_TEST=1 -e DNR_INTEGRATION_TARGET=disposable \
+                -e MYSQL_USER=dnrmaildispatch -e MYSQL_PASSWORD_FILE=/run/secrets/test_dispatch_password \
+                -v "${DNR_MYSQL_MAIL_DISPATCH_PASSWORD_FILE:?Disposable dispatch password required}:/run/secrets/test_dispatch_password:ro" \
+                web /opt/dnr/tests/audience_delivery_worker_privileges_test.php </dev/null
+        fi
         return "$status"
     fi
     if [ "$test_name" = 'record_merge_privileges_integration_test.php' ]; then

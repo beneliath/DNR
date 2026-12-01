@@ -2,7 +2,7 @@
 const {expandRowActions, assertActionGeometry}=require('./helpers/responsive-workspace.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{execFileSync}=require('node:child_process');
 const {chromium}=require(process.env.DNR_PLAYWRIGHT_MODULE||'playwright');const root=path.resolve(__dirname,'../..');
-(async()=>{const browser=await chromium.launch({headless:true});let checks=0;try{
+(async()=>{const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE});let checks=0;try{
  for(const dark of [false,true])for(const width of [320,390,768,1600])for(const role of ['admin','editor','reviewer']){
   const page=await browser.newPage({viewport:{width,height:1000}});page.setDefaultTimeout(5000);const posts=[],errors=[];let unlocked=false;page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(dark=>localStorage.setItem('theme',dark?'dark':'light'),dark);
@@ -27,14 +27,37 @@ const {chromium}=require(process.env.DNR_PLAYWRIGHT_MODULE||'playwright');const 
    await connections.getByRole('link').click();
    assert.equal(await connections.getAttribute('aria-sort'),'descending');
    assert.deepEqual(await counts.allTextContents(),['128','24']);
+   const archived=page.locator('th.segment-archived'),archivedCounts=page.locator('td.segment-archived');
+   for(const [direction,expected] of [['ascending',['3','17']],['descending',['17','3']]]){
+    await archived.getByRole('link').click();
+    assert.equal(await archived.getAttribute('aria-sort'),direction);
+    assert.deepEqual(await archivedCounts.allTextContents(),expected);
+   }
    await page.goto(segmentsUrl+'&segment_size=10');
    await page.locator('#segment-sort').selectOption('connections_asc');
    await page.waitForURL('**/*segment_order=connections_asc*');
    assert.deepEqual(await counts.allTextContents(),Array(10).fill('0'));
    await page.getByRole('link',{name:'Next Page',exact:true}).click();
    assert.deepEqual(await counts.allTextContents(),['24','128']);
+   await page.goto(segmentsUrl+'&segment_size=10&segment_order=archived_asc');
+   assert.deepEqual(await archivedCounts.allTextContents(),Array(10).fill('0'));
+   await page.getByRole('link',{name:'Next Page',exact:true}).click();
+   assert.deepEqual(await archivedCounts.allTextContents(),['3','17']);
   }
   const go=async(expand=true)=>{await page.goto(segmentsUrl);if(expand)await expandRowActions(page.locator('.audience-segment-actions').first());};await go(false);
+  assert.match(await page.locator('th.segment-count').textContent(),/^Active\s/);
+  assert.match(await page.locator('th.segment-archived').textContent(),/^Archived\s/);
+  assert.match(await page.locator('th.segment-modified').textContent(),/^Last Modified\s/);
+  assert.equal(await page.locator('.segment-created').count(),0);
+  assert.equal(await page.locator('td.segment-archived').first().evaluate(n=>getComputedStyle(n).textAlign),'right');
+  assert.equal(await page.locator('td.segment-archived a').first().evaluate(n=>getComputedStyle(n).color),dark?'rgb(115, 123, 133)':'rgb(168, 173, 178)');
+  for(const column of ['segment-count','segment-archived'])assert.equal(await page.locator(`th.${column} a`).evaluate(n=>getComputedStyle(n).flexDirection),'row-reverse');
+  for(const [column,archivedFlag] of [['segment-count','0'],['segment-archived','1']]){
+   const countLink=page.locator(`td.${column} a`).first();
+   assert.equal(await countLink.isVisible(),true);
+   const destination=new URL(await countLink.getAttribute('href'),segmentsUrl);
+   assert.equal(destination.searchParams.get('segment'),'7');assert.equal(destination.searchParams.get('archived'),archivedFlag);
+  }
   const deletion=page.locator('.audience-segment-actions [data-segment-delete-form]');assert.equal(await deletion.count(),role==='admin'?2:0);assert.equal(await page.locator('[data-definition-item]').count(),role==='admin'?2:0);
   const rowActions=page.locator('.audience-segment-actions').first(),icons=rowActions.locator('.action-icon-button');
   assert.equal(await page.locator('.audience-segment-table tbody tr').count(),2);assert.equal(await icons.count(),role==='admin'?7:role==='editor'?6:1);const mobile=width<861;await expandRowActions(rowActions,true);assert.equal(await icons.filter({visible:true}).count(),await icons.count());await assertActionGeometry(page,icons,mobile);assert.match(await page.locator('.audience-segment-table tbody .segment-count').first().textContent(),/128/);
@@ -43,6 +66,12 @@ const {chromium}=require(process.env.DNR_PLAYWRIGHT_MODULE||'playwright');const 
   if(role==='admin'){assert.equal(await icons.last().getAttribute('data-admin-unlock-required'),'','Delete is the final action');assert.equal(await icons.last().getAttribute('data-tooltip'),'Delete');}
   if(role==='admin'){const selection=page.locator('#definition-selection');assert.equal(await selection.getByText('Select All on This Page',{exact:true}).isVisible(),true);await selection.locator('[data-definition-all]').check();assert.equal(await page.locator('[data-definition-item]:checked').count(),2);assert.equal(await selection.locator('[data-definition-count]').textContent(),'2 Selected');await selection.getByRole('button',{name:'Clear Selection',exact:true}).click();assert.equal(await page.locator('[data-definition-item]:checked').count(),0);assert.equal(await selection.locator('[data-definition-all]').isVisible(),true);}
   assert.equal(await page.evaluate(()=>document.scrollingElement.scrollWidth>innerWidth),false);
+  if(width===1600){
+   const lastIcon=await icons.last().boundingBox();
+   const cellEdge=await rowActions.evaluate(n=>{const cell=n.closest('td');return cell.getBoundingClientRect().right-parseFloat(getComputedStyle(cell).paddingRight);});
+   assert.ok(Math.abs(lastIcon.x+lastIcon.width-cellEdge)<2,`${role} action icons align with the right edge of their column`);
+   if(role==='admin'&&process.env.DNR_SEGMENT_SCREENSHOTS){fs.mkdirSync(process.env.DNR_SEGMENT_SCREENSHOTS,{recursive:true});await page.screenshot({path:path.join(process.env.DNR_SEGMENT_SCREENSHOTS,`segments-${dark?'dark':'light'}.png`),fullPage:true});}
+  }
   if(role!=='reviewer'){
    await icons.first().focus();await page.keyboard.press('Tab');const renameButton=rowActions.locator('[data-segment-rename]');assert.equal(await renameButton.evaluate(n=>n===document.activeElement),true);await page.locator('#'+await renameButton.getAttribute('aria-describedby')).waitFor({state:'visible'});
    await renameButton.click();const rename=page.locator('#rename-segment');await rename.waitFor({state:'visible'});assert.equal(await rename.locator('[name=id]').inputValue(),'7');assert.equal(await rename.locator('[name=version]').inputValue(),'3');await rename.getByRole('button',{name:'Cancel',exact:true}).click();

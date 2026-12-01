@@ -26,12 +26,13 @@ foreach($campaignRows as$row):
     $recipientLabel=!empty($rowDraft['recipients_saved'])?($selectedRecipients?'Selected Subscribers':'All Subscribers'):(isset($row['delivery_count'])?'Campaign Recipients':'Not Selected');
 
 ?>
-<tr>
+<tr<?= !audienceCampaignCanRename($row)?' class="campaign-sent-locked"':'' ?>>
     <td class="campaign-select-column"><?php if($canManage): ?><input type="checkbox" name="selected[]" value="<?= $row['id'] ?>" aria-label="Select <?= $h($row['name']) ?>" data-campaign-select-item><input type="hidden" name="versions[<?= $row['id'] ?>]" value="<?= $row['version'] ?>"><?php endif; ?></td>
     <td data-campaign-column="name"><div class="campaign-name-cell"><span class="campaign-thumbnail" aria-hidden="true"><?php audienceNavIcon(audienceCampaignType($row)==='plain-text'?'text':'mail'); ?><i></i><i></i><i></i></span><div><a class="campaign-name" href="<?= $h($url(['view'=>$campaignArchived?'campaign-delivery':'campaign','id'=>$row['id']])) ?>"><?php audienceNavIcon('mail'); ?><span><?= $h($row['name']) ?></span></a><p class="campaign-subject" title="<?= $h($rowDraft['subject']??'') ?>"><?= isset($rowDraft['subject'])?'Subject: '.$h($rowDraft['subject']):$h($campaignTypes[audienceCampaignType($row)]??'Email') ?></p></div></div></td>
     <td data-campaign-column="date"><time datetime="<?= $h($edited?->format('c')) ?>"><?= $h($edited?->format('D, M j, Y')??'—') ?><small><?= $h($edited?->format('g:i A T')??'') ?></small></time></td>
     <td data-campaign-column="status">
         <span class="campaign-status" data-status="<?= $h($row['status']) ?>"><?= $h(\Dnr\Domain\ReferenceData::label($row['status'])) ?></span>
+        <?php if(!audienceCampaignCanRename($row)): ?><span class="sr-only">Sent campaign; locked from editing.</span><?php endif; ?>
         <?php if($statusDate): ?><time class="campaign-status-date" datetime="<?= $h($statusDate->format('c')) ?>"><?= $h($statusDate->format('D, M j, Y')) ?><small><?= $h($statusDate->format('g:i A T')) ?></small></time><?php endif; ?>
         <?php if($row['status']==='scheduled'&&$statusDate): $campaignCountdownAt=$statusDate; include __DIR__.'/campaign-countdown.php'; endif; ?>
     </td>

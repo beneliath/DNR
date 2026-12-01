@@ -66,6 +66,16 @@ $credentialError=new \Aws\Exception\AwsException('SECRET must not be emailed',$c
 $temporaryError=new \Aws\Exception\AwsException('SECRET must not be emailed',$command,['code'=>'InternalFailure','response'=>new \GuzzleHttp\Psr7\Response(503)]);
 $expect(str_contains(audienceSesVerificationError($credentialError),'credentials')&&!str_contains(audienceSesVerificationError($credentialError),'SECRET'),'Credential failure is actionable without leaking AWS diagnostics');
 $expect(str_contains(audienceSesVerificationError($temporaryError),'retry')&&!str_contains(audienceSesVerificationError($temporaryError),'SECRET'),'Temporary SES outage is identified for automatic retry');
+$dnsError=new AudienceDnsUnavailableException('SECRET resolver diagnostic');
+$expect(audienceSesVerificationTemporary($dnsError)&&!str_contains(audienceSesVerificationError($dnsError),'SECRET'),
+    'DNS verification failures can retry without exposing resolver details');
+$expect(audienceSesVerificationTemporary($temporaryError)&&audienceSesFailure($temporaryError)==='uncertain',
+    'A verification retry must never permit replaying an ambiguous SendEmail request');
+foreach([$credentialError,new RuntimeException('Unknown verification failure'),
+    new \Aws\Exception\AwsException('SECRET',$command,['code'=>'AccessDeniedException']),
+    new \Aws\Exception\AwsException('SECRET',$command,['response'=>new \GuzzleHttp\Psr7\Response(400)])]as$permanentError){
+    $expect(!audienceSesVerificationTemporary($permanentError),'Configuration and unknown failures require review');
+}
 $diagnosticRequest=new \GuzzleHttp\Psr7\Request('GET','https://email.us-east-2.amazonaws.com/v2/email/account?X-Amz-Credential=SECRET',['Authorization'=>'SECRET'],'SECRET');
 $diagnosticError=new \Aws\Exception\AwsException('SECRET signed request',new \Aws\Command('GetAccount'),[
     'code'=>'InternalFailure','request_id'=>'aws-request-fixture','request'=>$diagnosticRequest,
@@ -84,6 +94,7 @@ foreach ([6,7,28,35,60] as $errno) {
     $networkError=new \Aws\Exception\AwsException('SECRET',new \Aws\Command('GetEmailIdentity'),
         ['connection_error'=>true,'request'=>$diagnosticRequest],$transportError);
     $diagnostics=audienceSesErrorDiagnostics($networkError);
+    $expect(audienceSesVerificationTemporary($networkError),'Read-only connection verification can retry after transport failure');
     $expect($diagnostics['curl_errno']===$errno&&$diagnostics['transport_error']===curl_strerror($errno)
         &&$diagnostics['connection_error']===true&&$diagnostics['http_status']===null&&!str_contains(json_encode($diagnostics,JSON_THROW_ON_ERROR),'SECRET'),
         'DNS, connection, timeout and TLS errors remain identifiable without a response or secret material: '.$errno);

@@ -50,6 +50,7 @@ function audienceSesCredentials(mysqli $db,int $audience):array
 /** Keep AWS diagnostics and credential material out of administrator email. */
 function audienceSesVerificationError(Throwable $error):string
 {
+    if($error instanceof AudienceDnsUnavailableException)return 'DNS verification is temporarily unavailable. MOED will retry automatically.';
     if($error instanceof \Aws\Exception\AwsException){
         $code=$error->getAwsErrorCode();
         if(in_array($code,['AccessDenied','AccessDeniedException'],true))return 'AWS denied the SES connection check. Review the saved key and its SES, SNS and STS IAM permissions.';
@@ -58,6 +59,24 @@ function audienceSesVerificationError(Throwable $error):string
         if($error->getStatusCode()===null||$error->getStatusCode()===429||$error->getStatusCode()>=500)return 'AWS SES verification is temporarily unavailable. MOED will retry the connection check automatically.';
     }
     return 'Unable to verify SES. Check the credentials, IAM permissions, Region, sender domain and event destination.';
+}
+
+/** This classification applies only to read-only verification, never to SendEmail. */
+function audienceSesVerificationTemporary(Throwable $error):bool
+{
+    if($error instanceof AudienceDnsUnavailableException)return true;
+    if(!$error instanceof \Aws\Exception\AwsException)return false;
+    if(in_array($error->getAwsErrorCode(),['AccessDenied','AccessDeniedException','ExpiredToken','ExpiredTokenException',
+        'UnrecognizedClientException','InvalidClientTokenId','SignatureDoesNotMatch','InvalidSignatureException',
+        'NotFoundException','ResourceNotFoundException'],true))return false;
+    $status=$error->getStatusCode();
+    return $status===null||$status===429||$status>=500;
+}
+
+function audienceSesRecordVerificationFailure(mysqli $db,array $settings,Throwable $error):void
+{
+    $db->execute_query("UPDATE marketing_ses_settings SET check_state=?,checked_at=NULL,check_started_at=UTC_TIMESTAMP(),error_message=? WHERE audience_id=? AND generation=? AND enabled=1",
+        [audienceSesVerificationTemporary($error)?'queued':'attention',audienceSesVerificationError($error),$settings['audience_id'],$settings['generation']]);
 }
 
 /** Allowlisted diagnostics exclude signed URLs, headers, bodies and exception messages. */
@@ -120,14 +139,14 @@ function audienceSesCheck(mysqli $db,int $audience,?callable $factory=null,?call
 function processAudienceSesSetup(mysqli $db,int $limit=1,?callable $factory=null,?callable $resolve=null):int
 {
     if((function_exists('accountSecurityAccessAllowed')&&!accountSecurityAccessAllowed())||!audienceSesInstalled($db))return 0;
-    $db->query("UPDATE marketing_ses_settings SET check_state='attention',error_message='The connection check stopped. MOED will retry automatically.' WHERE check_state='checking' AND (check_started_at IS NULL OR check_started_at<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 5 MINUTE))");
+    $db->query("UPDATE marketing_ses_settings SET check_state='queued',checked_at=NULL,check_started_at=NULL,error_message='The connection check stopped. MOED will retry automatically.' WHERE enabled=1 AND check_state='checking' AND (check_started_at IS NULL OR check_started_at<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 5 MINUTE))");
     // Refresh idle connections before their 15-minute readiness window expires.
     // Public double-opt-in forms cannot enqueue mail to trigger a send-time refresh.
-    $due="enabled=1 AND (check_state='queued' OR (check_state='ready' AND (checked_at IS NULL OR checked_at<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 10 MINUTE))) OR (check_state='attention' AND (check_started_at IS NULL OR check_started_at<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 5 MINUTE))))";
+    $due="enabled=1 AND ((check_state='queued' AND (check_started_at IS NULL OR check_started_at<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 MINUTE))) OR (check_state='ready' AND (checked_at IS NULL OR checked_at<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 10 MINUTE))) OR (check_state='attention' AND (check_started_at IS NULL OR check_started_at<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 5 MINUTE))))";
     $row=$db->query("SELECT audience_id,generation FROM marketing_ses_settings WHERE $due ORDER BY (check_state='queued') DESC,checked_at,audience_id LIMIT 1")->fetch_assoc();if(!$row)return 0;
     $db->execute_query("UPDATE marketing_ses_settings SET check_state='checking',check_started_at=UTC_TIMESTAMP() WHERE audience_id=? AND generation=? AND $due",[$row['audience_id'],$row['generation']]);if($db->affected_rows!==1)return 0;
     try{audienceSesCheck($db,(int)$row['audience_id'],$factory,$resolve);}catch(Throwable $error){
-        $db->execute_query("UPDATE marketing_ses_settings SET check_state='attention',checked_at=NULL,error_message=? WHERE audience_id=? AND generation=?",[audienceSesVerificationError($error),$row['audience_id'],$row['generation']]);
+        audienceSesRecordVerificationFailure($db,$row,$error);
     }return 1;
 }
 trait AudienceSesSetup
@@ -142,14 +161,14 @@ trait AudienceSesSetup
             $credentials=['key'=>$key,'secret'=>$secret];if($token!=='')$credentials['token']=$token;$sealed=\Dnr\Security\ApplicationKey::seal(json_encode(['account'=>currentAccountKey(),'credentials'=>$credentials],JSON_THROW_ON_ERROR));
         }elseif($token!=='')throw new InvalidArgumentException('Enter all temporary credential fields together.');
         $this->transaction(function()use($version,$s,$key,$sealed){$old=$this->one('SELECT * FROM marketing_ses_settings WHERE audience_id=? FOR UPDATE',[$this->audienceId]);if(!$old||(int)$old['version']!==$version)throw new InvalidArgumentException('SES settings changed. Reload before saving.');if($sealed===null&&!$old['access_key_tail'])throw new InvalidArgumentException('Enter this MOED account’s SES API credentials.');
-            $sameTopic=$old['topic_arn']===$s['topic_arn'];$this->write("UPDATE marketing_ses_settings SET enabled=1,region=?,from_email=?,configuration_set=?,topic_arn=?,aws_account_id=?,access_key_tail=?,generation=?,check_state='queued',checked_at=NULL,production_access=0,sending_enabled=0,max_daily=0,max_rate=0,sent_last_day=0,quota_checked_at=NULL,result_json=JSON_OBJECT(),subscription_arn=?,last_event_at=NULL,blocked_until=NULL,version=version+1 WHERE audience_id=?",[$s['region'],$s['from_email'],$s['configuration_set'],$s['topic_arn'],$s['aws_account_id'],$sealed!==null?substr($key,-4):$old['access_key_tail'],bin2hex(random_bytes(16)),$sameTopic?$old['subscription_arn']:'',$this->audienceId]);if($sealed!==null)$this->write('UPDATE marketing_ses_credentials SET credential_ciphertext=? WHERE audience_id=?',[$sealed,$this->audienceId]);
+            $sameTopic=$old['topic_arn']===$s['topic_arn'];$this->write("UPDATE marketing_ses_settings SET enabled=1,region=?,from_email=?,configuration_set=?,topic_arn=?,aws_account_id=?,access_key_tail=?,generation=?,check_state='queued',checked_at=NULL,check_started_at=NULL,production_access=0,sending_enabled=0,max_daily=0,max_rate=0,sent_last_day=0,quota_checked_at=NULL,result_json=JSON_OBJECT(),subscription_arn=?,last_event_at=NULL,blocked_until=NULL,version=version+1 WHERE audience_id=?",[$s['region'],$s['from_email'],$s['configuration_set'],$s['topic_arn'],$s['aws_account_id'],$sealed!==null?substr($key,-4):$old['access_key_tail'],bin2hex(random_bytes(16)),$sameTopic?$old['subscription_arn']:'',$this->audienceId]);if($sealed!==null)$this->write('UPDATE marketing_ses_credentials SET credential_ciphertext=? WHERE audience_id=?',[$sealed,$this->audienceId]);
             if(function_exists('recordAuditEvent'))recordAuditEvent($this->db,['event_type'=>'marketing_ses_configured','actor_user_id'=>$this->actorId,'actor_username'=>$this->actorLabel,'entity_type'=>'marketing_audience','entity_id'=>$this->audienceId,'details'=>'SES connection saved; credentials are encrypted and excluded from audit details.']);
         });
     }
     public function sesOperation(int $version,string $operation):void
     {
         $this->transaction(function()use($version,$operation){$s=$this->one('SELECT * FROM marketing_ses_settings WHERE audience_id=? FOR UPDATE',[$this->audienceId]);if(!$s||(int)$s['version']!==$version)throw new InvalidArgumentException('SES settings changed. Reload before continuing.');
-            if($operation==='check'){$this->write("UPDATE marketing_ses_settings SET check_state='queued',version=version+1 WHERE audience_id=? AND enabled=1 AND check_state<>'checking'",[$this->audienceId]);}
+            if($operation==='check'){$this->write("UPDATE marketing_ses_settings SET check_state='queued',check_started_at=NULL,version=version+1 WHERE audience_id=? AND enabled=1 AND check_state<>'checking'",[$this->audienceId]);}
             elseif($operation==='disconnect'){$this->write("UPDATE marketing_ses_settings SET enabled=0,access_key_tail='',generation=?,check_state='unconfigured',checked_at=NULL,alert_incident='',production_access=0,sending_enabled=0,max_daily=0,max_rate=0,sent_last_day=0,quota_checked_at=NULL,subscription_arn='',last_event_at=NULL,error_message='',result_json=JSON_OBJECT(),version=version+1 WHERE audience_id=?",[bin2hex(random_bytes(16)),$this->audienceId]);$this->write("UPDATE marketing_ses_credentials SET credential_ciphertext='' WHERE audience_id=?",[$this->audienceId]);}
             else throw new InvalidArgumentException('Unknown SES operation.');
             if(function_exists('recordAuditEvent'))recordAuditEvent($this->db,['event_type'=>'marketing_ses_'.$operation,'actor_user_id'=>$this->actorId,'actor_username'=>$this->actorLabel,'entity_type'=>'marketing_audience','entity_id'=>$this->audienceId,'details'=>'MessageMonkey delivery connection operation.']);

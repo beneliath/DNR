@@ -50,6 +50,16 @@ message bodies, credentials, or encrypted payloads.
 Worker container health continues to measure liveness. Successful heartbeats
 cannot hide these separate delivery failures or stalled-job warnings.
 
+Temporary DNS or AWS connection-check failures hold campaign sending while the
+worker retries verification once per minute. They do not claim recipients or
+permanently pause the approved campaign. Sending continues automatically after
+a successful check. A genuinely missing/invalid domain policy or other setup
+failure still pauses delivery for review, and automatic recovery never resumes
+a manually paused campaign. A DNS lookup failure is reported as unavailable,
+not as evidence that the domain's records are missing. Persistent interruptions
+remain visible through the queue's overdue check. Ambiguous send outcomes retain
+their existing uncertain status and are never retried by this recovery path.
+
 Reviewed uncertain campaign attempts can be closed as `cancelled` without
 resending or asserting delivery. Retain the original attempt/receipt metadata,
 record the unresolved delivery outcome and no-resend decision in the error and
