@@ -84,7 +84,30 @@ $reportTotals=$store->analyticsTotals($deliveryReport);$reportTotals['delayed']=
 <?php if(!empty($delivery['resend_due_at'])): ?><h3>Automatic Resend</h3><p><?= !empty($delivery['resend_created_at'])?'Resend processing started or was cancelled.':'Scheduled for '.$h(formatUserTimestamp($delivery['resend_due_at'])).' after the original delivery completes.' ?></p><?php if($canSend&&empty($delivery['resend_created_at'])&&$state!=='cancelled'): ?><form method="post" data-confirm="Cancel the pending automatic resend?"><?php $dispatchForm('campaign_runtime_operation',['version'=>$delivery['version'],'operation'=>'cancel-resend']); ?><button>Cancel Automatic Resend</button></form><?php endif; ?><?php endif; ?>
 </section>
 <?php endif; ?>
-<?php if($deliveryRows): ?><section class="campaign-delivery-card"><h2>Recent Recipient Activity</h2><p class="audience-help">The most recent 25 recipient records. Resends have a separate receipt. Waiting rows show the next attempt time.</p><div class="campaign-table-scroll"><table class="data-table campaign-table"><thead><tr><th>Connection</th><th>Status</th><th>Attempts</th><th>Details</th></tr></thead><tbody><?php foreach($deliveryRows as$r): ?><tr><td><a href="<?= $h($url(['view'=>'contact','id'=>$r['contact_id']])) ?>">Connection #<?= (int)$r['contact_id'] ?></a></td><td><?= $h($r['state']==='uncertain'&&$r['uncertainty_reviewed_at']?'Reviewed — Outcome Unknown':\Dnr\Domain\ReferenceData::label($r['state'])) ?></td><td><?= (int)$r['attempts'] ?></td><td><?= $h($r['error_message']?:($r['accepted_at']?formatUserTimestamp($r['accepted_at'],'Y-m-d H:i:s'):($r['state']==='queued'?formatUserTimestamp($r['next_attempt_at'],'Y-m-d H:i:s'):'—'))) ?><?php if($r['uncertainty_reviewed_at']): ?><p class="audience-help">Reviewed with outcome unknown by <?= $h($r['uncertainty_reviewed_by_label']) ?> · <?= $h(formatUserTimestamp($r['uncertainty_reviewed_at'],'Y-m-d H:i:s')) ?></p><?php endif; ?></td></tr><?php endforeach; ?></tbody></table></div></section><?php endif; ?>
+<?php if($deliveryRows): ?>
+<details class="campaign-delivery-card campaign-recipient-activity">
+    <summary><h2>Recent Recipient Activity</h2></summary>
+    <p class="audience-help">The most recent 25 recipient records. Resends have a separate receipt. Waiting rows show the next attempt time.</p>
+    <div class="campaign-table-scroll">
+        <table class="data-table campaign-table">
+            <thead><tr><th>Connection</th><th>Status</th><th>Attempts</th><th>Details</th></tr></thead>
+            <tbody>
+                <?php foreach($deliveryRows as$r): ?>
+                <tr>
+                    <td><a href="<?= $h($url(['view'=>'contact','id'=>$r['contact_id']])) ?>">Connection #<?= (int)$r['contact_id'] ?></a></td>
+                    <td><?= $h($r['state']==='uncertain'&&$r['uncertainty_reviewed_at']?'Reviewed — Outcome Unknown':\Dnr\Domain\ReferenceData::label($r['state'])) ?></td>
+                    <td><?= (int)$r['attempts'] ?></td>
+                    <td>
+                        <?= $h($r['error_message']?:($r['accepted_at']?formatUserTimestamp($r['accepted_at'],'Y-m-d H:i:s'):($r['state']==='queued'?formatUserTimestamp($r['next_attempt_at'],'Y-m-d H:i:s'):'—'))) ?>
+                        <?php if($r['uncertainty_reviewed_at']): ?><p class="audience-help">Reviewed with outcome unknown by <?= $h($r['uncertainty_reviewed_by_label']) ?> · <?= $h(formatUserTimestamp($r['uncertainty_reviewed_at'],'Y-m-d H:i:s')) ?></p><?php endif; ?>
+                    </td>
+                </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+</details>
+<?php endif; ?>
 <?php if($canDelete&&$deliveryUncertainReviewIds): ?>
 <dialog id="campaign-uncertainty-review" class="audience-dialog"><form method="post">
 <?php $dispatchForm('campaign_review_uncertain',['delivery_id'=>$delivery['id'],'recipient_ids'=>json_encode($deliveryUncertainReviewIds,JSON_THROW_ON_ERROR)]); ?>
