@@ -92,7 +92,37 @@ require_once $source . '/reimbursement_void_helpers.php';
     expectReimbursement($editor('download_reimbursement.php?id='.$requestId.'&format=zip')['body'] === $package,'Voiding preserves original package bytes');
     expectReimbursementRejected(fn()=>recoverReimbursementDelivery($conn,$requestId,$did,$users['editor'],false,'resend_delivery','Stale original action',true),'Original submission cannot be resent after void');
     expectReimbursement($editor($path,array_replace($post,['action'=>'correction']))['status'] === 410,'A stale correction cannot change a voided request');
-    expectReimbursementRejected(fn()=>deleteReimbursementRequest($conn,$requestId,$users['admin'],true),'Voided history cannot be deleted');
+    expectReimbursementRejected(fn()=>deleteReimbursementRequest($conn,$requestId,$users['reviewer'],false),'Unrelated user cannot delete a VOID request');
+    expectReimbursementRejected(fn()=>archiveReimbursementRequest($conn,$requestId,$users['reviewer'],false,true),'Unrelated user cannot archive a VOID request');
+    $voidDeliveries = $conn->execute_query('SELECT * FROM reimbursement_email_deliveries WHERE request_id=? ORDER BY id', [$requestId])->fetch_all(MYSQLI_ASSOC);
+    foreach ([$editor, $admin] as $client) {
+        $historicalPage = $client($path . '&mode=edit');
+        $document = new DOMDocument(); @$document->loadHTML($historicalPage['body']);
+        $xpath = new DOMXPath($document);
+        expectReimbursement($historicalPage['status'] === 200
+            && $xpath->query('//main//h2[normalize-space(.)="Historical Record"]')->length === 1
+            && $xpath->query('//main//p[contains(@class,"page-intro") and contains(.," · VOID")]')->length === 1,
+            'An old edit URL shows the VOID historical record');
+        expectReimbursement($xpath->query('//main//nav[@aria-label="Reimbursement Progress"] | //main//a[contains(@href,"reimbursement_submit.php") or contains(@href,"mode=edit")] | //main//form[@id="reimbursement-note-form"]')->length === 0,
+            'VOID historical view has no workflow, edit or submit controls');
+        $actions = [];
+        foreach ($xpath->query('//main//input[@name="action"]') as $field) $actions[] = $field->getAttribute('value');
+        sort($actions);
+        expectReimbursement($actions === ['archive', 'delete'], 'Archive and Delete are the only VOID request actions for owner and Admin');
+        $stalePost = ['csrf_token'=>reimbursementCsrf($historicalPage), 'reason'=>'Stale request form', 'provider_checked'=>'1', 'delivery_id'=>$did];
+        foreach (['note','dates','add','remove','retry_delivery','resend_delivery','resolve_correction','void'] as $action) {
+            expectReimbursement($client($path . '&mode=edit', $stalePost + ['action'=>$action])['status'] === 409,
+                'VOID request rejects stale ' . $action . ' action for owner and Admin');
+        }
+    }
+    foreach ([null, ['csrf_token'=>$csrf, 'confirm_submission'=>'1', 'review_fingerprint'=>'stale']] as $submitPost) {
+        expectReimbursement($editor('reimbursement_submit.php?id='.$requestId, $submitPost)['status'] === 409, 'VOID request cannot enter review or resubmit over HTTP');
+    }
+    expectReimbursementRejected(fn()=>reimbursementSubmissionContext($conn,$requestId,$users['editor']), 'Submission service rejects VOID request');
+    expectReimbursementRejected(fn()=>submitReimbursementRequest($conn,$requestId,$users['editor']), 'Final submission transition rejects VOID request');
+    expectReimbursement($conn->execute_query('SELECT * FROM reimbursement_requests WHERE id=?', [$requestId])->fetch_assoc() === $voided
+        && $conn->execute_query('SELECT * FROM reimbursement_email_deliveries WHERE request_id=? ORDER BY id', [$requestId])->fetch_all(MYSQLI_ASSOC) === $voidDeliveries,
+        'Rejected stale actions leave frozen request and deliveries unchanged');
     $expense = $conn->execute_query('SELECT * FROM reimbursement_expenses WHERE id=?',[$expenseId])->fetch_assoc();
     saveReimbursementExpense($conn,$users['editor'],array_replace($input,['version'=>$expense['version'],'merchant'=>'Corrected replacement merchant','amount'=>'70.00']),[],$expenseId);
     $replacement = createReimbursementRequest($conn,$users['editor'],'2026-01-01','2026-12-31',[$expenseId]); $requests[]=$replacement;
@@ -103,12 +133,19 @@ require_once $source . '/reimbursement_void_helpers.php';
     expectReimbursement(!str_contains($history['body'],'data-reimbursement-void-open') && str_contains($history['body'],'Void Notification'),'Voided page shows notices without repeat void button');
     $list=$editor('reimbursement_requests.php?status=voided');
     expectReimbursement($list['status']===200 && str_contains($list['body'],$voided['request_hash']) && str_contains($list['body'],reimbursementMoney((int)$voided['void_total_cents'])),'Voided list preserves original count and amount');
+    $document = new DOMDocument(); @$document->loadHTML($list['body']); $xpath = new DOMXPath($document);
+    expectReimbursement($xpath->query('//main//td[normalize-space(.)="VOID"]')->length > 0
+        && $xpath->query('//main//a[contains(@href,"reimbursement_submit.php") or contains(@href,"mode=edit")]')->length === 0
+        && $xpath->query('//main//input[@name="action" and @value="archive"]')->length > 0
+        && $xpath->query('//main//input[@name="action" and @value="delete"]')->length > 0,
+        'VOID list offers view, archive and delete without edit or submit');
     $noticeId=(int)$notices[0]['id'];
     $originalNotice=decryptQueuedReimbursementEmail($notices[0]['payload_ciphertext']);
     $conn->execute_query("UPDATE reimbursement_email_deliveries SET status='failed',payload_ciphertext=NULL WHERE id=?",[$noticeId]);
-    recoverReimbursementDelivery($conn,$requestId,$noticeId,$users['admin'],true,'retry_delivery','Retry void notice',true);
-    $restored=decryptQueuedReimbursementEmail($conn->execute_query('SELECT payload_ciphertext FROM reimbursement_email_deliveries WHERE id=?',[$noticeId])->fetch_row()[0]);
-    expectReimbursement($restored === $originalNotice,'Admin can recover exact void notice with reason after payload retirement');
+    expectReimbursementRejected(fn()=>recoverReimbursementDelivery($conn,$requestId,$noticeId,$users['admin'],true,'retry_delivery','Retry void notice',true),
+        'Even an Admin cannot manually requeue delivery from a VOID historical record');
+    $document = new DOMDocument(); @$document->loadHTML($editor($path)['body']);
+    expectReimbursement((new DOMXPath($document))->query('//main//button[text()="Queue Copy"]')->length === 0, 'VOID delivery history does not expose recovery controls');
     $conn->execute_query('UPDATE reimbursement_submissions SET record_ciphertext=NULL,created_at=UTC_TIMESTAMP()-INTERVAL 366 DAY WHERE id=?',[$requestId]);
     maintainQueuedReimbursementEmail($conn);
     expectReimbursement(reimbursementSnapshot($conn,$requestId) === null && reimbursementRecord($conn,$requestId)['context']['items'][0] === $item,'Old recovery snapshot retires only after durable history is saved');
@@ -116,6 +153,39 @@ require_once $source . '/reimbursement_void_helpers.php';
     // Another request proves non-owner Admin permission and claimed notice processing.
     $nextContext=reimbursementSubmissionContext($conn,$replacement,$users['editor']);
     queueReimbursementSubmission($conn,$replacement,$users['editor'],reimbursementReviewFingerprint($nextContext));
+    $replacementBefore = $conn->execute_query('SELECT * FROM reimbursement_requests WHERE id=?', [$replacement])->fetch_assoc();
+    $replacementItems = $conn->execute_query('SELECT * FROM reimbursement_request_items WHERE request_id=?', [$replacement])->fetch_all(MYSQLI_ASSOC);
+    $expenseBefore = $conn->execute_query('SELECT * FROM reimbursement_expenses WHERE id=?', [$expenseId])->fetch_assoc();
+    $receiptsBefore = $conn->execute_query('SELECT * FROM reimbursement_receipts WHERE expense_id=?', [$expenseId])->fetch_all(MYSQLI_ASSOC);
+    expectReimbursement($editor($path, ['csrf_token'=>$csrf,'action'=>'archive'])['status'] === 303, 'Owner can archive the historical record from its view');
+    $archivedHistory = $editor($path);
+    expectReimbursement(str_contains($archivedHistory['body'], 'VOID · Archived') && str_contains($archivedHistory['body'], 'value="delete"')
+        && !str_contains($archivedHistory['body'], 'value="archive"'), 'Archived VOID record retains Delete as its only action');
+    $archivedList = $editor('reimbursement_requests.php?show=archived&status=voided');
+    expectReimbursement(str_contains($archivedList['body'], $voided['request_hash']) && str_contains($archivedList['body'], 'value="delete"')
+        && !str_contains($archivedList['body'], 'value="restore"'), 'Archived VOID list has no Restore action');
+    foreach ([$editor, $admin] as $client) {
+        expectReimbursement($client('reimbursement_requests.php', ['csrf_token'=>reimbursementCsrf($client($path)), 'id'=>$requestId, 'action'=>'restore'])['status'] === 409,
+            'Archived VOID cannot be restored by owner or Admin through a stale form');
+    }
+    expectReimbursementRejected(fn()=>archiveReimbursementRequest($conn,$requestId,$users['admin'],true,false), 'Archive service prevents reactivation of VOID history');
+    expectReimbursement($editor($path, ['csrf_token'=>'invalid','action'=>'delete'])['status'] === 400, 'VOID deletion requires CSRF');
+    expectReimbursement($reviewer($path, ['csrf_token'=>$csrf,'action'=>'delete'])['status'] === 404, 'Other user cannot delete VOID record over HTTP');
+    $adminDelete = $admin($path, ['csrf_token'=>reimbursementCsrf($admin($path)), 'action'=>'delete']);
+    expectReimbursement($adminDelete['status'] === 302 && str_contains($adminDelete['headers'], 'admin_elevation.php'), 'Admin VOID deletion retains the fresh-unlock requirement');
+    $deliveriesBeforeDeletion = $conn->execute_query('SELECT * FROM reimbursement_email_deliveries WHERE request_id=? ORDER BY id', [$requestId])->fetch_all(MYSQLI_ASSOC);
+    expectReimbursement($editor($path, ['csrf_token'=>$csrf,'action'=>'delete'])['status'] === 302, 'Owner can delete an archived VOID record without restoring it');
+    expectReimbursement($editor($path)['status'] === 404 && reimbursementRecord($conn,$requestId) === null, 'Deleting VOID removes its request and saved submission record');
+    expectReimbursement($conn->execute_query('SELECT * FROM reimbursement_requests WHERE id=?', [$replacement])->fetch_assoc() === $replacementBefore
+        && $conn->execute_query('SELECT * FROM reimbursement_request_items WHERE request_id=?', [$replacement])->fetch_all(MYSQLI_ASSOC) === $replacementItems
+        && $conn->execute_query('SELECT * FROM reimbursement_expenses WHERE id=?', [$expenseId])->fetch_assoc() === $expenseBefore
+        && $conn->execute_query('SELECT * FROM reimbursement_receipts WHERE expense_id=?', [$expenseId])->fetch_all(MYSQLI_ASSOC) === $receiptsBefore,
+        'Deleting old VOID history preserves the replacement request, expense locks, expenses and receipts');
+    foreach ($deliveriesBeforeDeletion as $before) {
+        $after = $conn->execute_query('SELECT * FROM reimbursement_email_deliveries WHERE id=?', [$before['id']])->fetch_assoc();
+        $before['request_id'] = null;
+        expectReimbursement($after === $before, 'Deletion detaches delivery audit without changing queued notices or prior outcomes');
+    }
     $adminPage=$admin('reimbursement_request.php?id='.$replacement);
     $adminVoid=$admin('reimbursement_request.php?id='.$replacement,['csrf_token'=>reimbursementCsrf($adminPage),'action'=>'void','reason'=>'Admin corrected an error.','confirm_void'=>'1']);
     expectReimbursement($adminVoid['status']===303 && $conn->execute_query('SELECT status FROM reimbursement_requests WHERE id=?',[$replacement])->fetch_row()[0]==='voided','Non-owner Admin can void over HTTP');
@@ -123,7 +193,12 @@ require_once $source . '/reimbursement_void_helpers.php';
     array_push($deliveryIds,...array_column($conn->execute_query('SELECT id FROM reimbursement_email_deliveries WHERE request_id=?',[$replacement])->fetch_all(MYSQLI_ASSOC),'id'));
     $claim=claimQueuedReimbursementEmail($conn);
     expectReimbursement($claim !== null && $claim['message_kind']==='void' && $claim['attachment_key']==='','Worker claims an attachment-free void notice');
+    expectReimbursement(in_array($claim['id'], array_map('intval', array_column($notices,'id')), true)
+        && $conn->execute_query('SELECT request_id FROM reimbursement_email_deliveries WHERE id=?', [$claim['id']])->fetch_row()[0] === null,
+        'A queued void notice remains deliverable after its historical request is deleted');
     startEmailDelivery($conn,'reimbursement_email_deliveries',$claim['id'],$claim['claim_token']);
     completeQueuedReimbursementEmail($conn,$claim['id'],$claim['claim_token']);
     expectReimbursement($conn->execute_query('SELECT status FROM reimbursement_email_deliveries WHERE id=?',[$claim['id']])->fetch_row()[0]==='sent','Worker completes notice without releasing original resend protections');
+    deleteReimbursementRequest($conn,$replacement,$users['admin'],true);
+    expectReimbursement($admin('reimbursement_request.php?id='.$replacement)['status'] === 404, 'Non-owner Admin can delete an active VOID historical record');
 })();

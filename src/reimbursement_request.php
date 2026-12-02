@@ -22,10 +22,14 @@ if (!$request) { http_response_code(404); exit('Request not found.'); }
 $isOwner = (int) $request['user_id'] === $userId;
 $canVoidRequest = ($isOwner || hasRole(['admin'])) && $request['status'] === 'submitted' && !(int) $request['is_archived'];
 $isVoided = $request['status'] === 'voided';
+$isEditing = $isEditing && !$isVoided;
 $canEditExpenses = $canManage && $isOwner && $request['status'] === 'draft' && !(int) $request['is_archived'];
 $canEditBookkeeperNote = $canEditExpenses && array_key_exists('bookkeeper_note', $request);
 $canEditDraft = $isEditing && $canEditExpenses;
-$canDeleteRequest = $canEditDraft;
+$canDeleteRequest = $canEditDraft || ($isVoided && ($isOwner || hasRole(['admin'])));
+$deleteConfirmation = $isVoided
+    ? 'Permanently delete this VOID historical record? Its expenses, receipts, and any replacement requests will be kept. Queued void notifications will still be delivered.'
+    : 'Delete this request? Its expenses and receipts will be kept and become available for another request.';
 $selectionCleared = (string) ($_SESSION['reimbursement_selection_cleared'] ?? '');
 unset($_SESSION['reimbursement_selection_cleared']);
 $deliverySummary = $request['status'] !== 'draft' ? $conn->execute_query("SELECT status, COUNT(*) AS count FROM reimbursement_email_deliveries WHERE request_id = ? AND message_kind=? GROUP BY status", [$id, $isVoided ? 'void' : 'submission'])->fetch_all(MYSQLI_ASSOC) : [];
@@ -33,16 +37,22 @@ $error = '';
 $message = (string) ($_SESSION['reimbursement_request_message'] ?? '');
 unset($_SESSION['reimbursement_request_message']);
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!$isEditing && !in_array($_POST['action'] ?? '', ['note','retry_delivery','resend_delivery','correction','resolve_correction','void'],true)) { http_response_code(405); exit('This request view is read-only.'); }
     requireValidCsrfToken();
     $action = (string) ($_POST['action'] ?? '');
     if ($action === 'correction') { http_response_code(410); exit('Record a Correction is no longer available. Restore an archived request to Active, then use Void Request to release its expenses for correction and a new request.'); }
-    $ownerVoidAction = $isOwner && ($action === 'void' || ($isVoided && in_array($action, ['retry_delivery','resend_delivery'], true)));
+    if ($isVoided && !in_array($action, ['archive', 'delete'], true)) { http_response_code(409); exit('This request is VOID and read-only. It can only be archived or deleted.'); }
+    if (!$isEditing && !($isVoided && in_array($action, ['archive', 'delete'], true)) && !in_array($action, ['note','retry_delivery','resend_delivery','resolve_correction','void'],true)) { http_response_code(405); exit('This request view is read-only.'); }
+    $ownerVoidAction = $isOwner && ($action === 'void' || ($isVoided && in_array($action, ['archive','delete'], true)));
     if (!$canManage && !$ownerVoidAction) { http_response_code(403); exit('This account has read-only access.'); }
     if ($action === 'delete' && !$canDeleteRequest) { http_response_code(403); exit('You cannot delete this request.'); }
     if ($action === 'delete' && hasRole(['admin'])) {
         require_once __DIR__ . '/two_factor_helpers.php';
-        requireRecentAdminElevation('reimbursement_request.php?id=' . $id . '&mode=edit');
+        requireRecentAdminElevation('reimbursement_request.php?id=' . $id . ($isVoided ? '' : '&mode=edit'));
+    }
+    if ($action === 'archive' && $isVoided) {
+        archiveReimbursementRequest($conn, $id, $userId, hasRole(['admin']), true);
+        $_SESSION['reimbursement_request_message'] = 'VOID request archived. It remains a read-only historical record.';
+        header('Location: reimbursement_requests.php', true, 303); exit();
     }
     if (in_array($action,['retry_delivery','resend_delivery','resolve_correction','void'],true)) {
         if (!$isOwner && !hasRole(['admin'])) { http_response_code(403); exit('Only the owner or an administrator can manage delivery.'); }
@@ -57,7 +67,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             elseif ($action==='resolve_correction') resolveReimbursementCorrection($conn,$id,$userId,hasRole(['admin']),(string)($_POST['reason'] ?? ''));
             else recoverReimbursementDelivery($conn,$id,(int)($_POST['delivery_id'] ?? 0),$userId,hasRole(['admin']),$action,(string)($_POST['reason'] ?? ''),($_POST['provider_checked'] ?? '')==='1');
-            $_SESSION['reimbursement_request_message'] = $isVoided ? 'Void notification queued again. The original request remains voided.' : 'Delivery action recorded. Expenses remain locked. No payment state was changed.';
+            $_SESSION['reimbursement_request_message'] = 'Delivery action recorded. Expenses remain locked. No payment state was changed.';
             header('Location: reimbursement_request.php?id='.$id,true,303); exit();
         } catch (InvalidArgumentException $e) { $error=$e->getMessage(); }
         catch (Throwable $e) { error_log('Reimbursement delivery action failed: ' . $e->getMessage()); $error='Unable to complete this action. Nothing was changed. Please try again.'; }
@@ -118,7 +128,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['reimbursement_request_message'] = 'Expense added to draft.';
         } elseif ($action === 'delete') {
             deleteReimbursementRequest($conn, $id, $userId, hasRole(['admin']));
-            $_SESSION['reimbursement_request_message'] = 'Request deleted. Its expenses and receipts were kept and are available for another request.';
+            $_SESSION['reimbursement_request_message'] = $isVoided
+                ? 'VOID request deleted. Its expenses, receipts, and any replacement requests were kept. Queued void notifications will still be delivered.'
+                : 'Request deleted. Its expenses and receipts were kept and are available for another request.';
             header('Location: reimbursement_requests.php'); exit();
         } else throw new InvalidArgumentException('Unknown action.');
         if ($action === 'note' && ($_POST['continue_to_review'] ?? '') === '1') {
@@ -170,12 +182,12 @@ function reimbursementRequestH(mixed $value): string { return htmlspecialchars((
 <body><?php include 'templates/header.php'; ?><main class="container reimbursement-page">
 <?php if ($selectionCleared !== ''): ?><span hidden data-clear-reimbursement-selection="<?= reimbursementRequestH($selectionCleared) ?>"></span><?php endif; ?>
 <nav class="breadcrumb" aria-label="Breadcrumb"><a href="reimbursements.php">Reimbursements</a><span aria-hidden="true">/</span><a href="reimbursement_requests.php">Requests</a><span aria-hidden="true">/</span><span>Request <?= reimbursementRequestH($request['request_hash']) ?></span></nav>
-<div class="page-heading"><div><h1>Reimbursement Request</h1><p class="page-intro"><?= reimbursementRequestH($owner['display_name']) ?> · <?= reimbursementRequestH($request['start_date'] . ' to ' . $request['end_date']) ?> · <?= reimbursementRequestH(\Dnr\Domain\ReferenceData::label($request['status'])) ?><?= (int) $request['is_archived'] ? ' · Archived' : '' ?></p></div><?php if ($items): ?><div class="page-heading-actions"><a class="button-secondary" href="download_reimbursement.php?id=<?= $id ?>&format=pdf">Download Report PDF</a><a class="button-secondary" href="download_reimbursement.php?id=<?= $id ?>&format=zip"><?= $request['status']!=='draft' ? 'Download Submitted Package' : 'Download Package ZIP' ?></a></div><?php endif; ?></div>
-<?php $flowStep = $request['status'] !== 'draft' ? 4 : 2; $flowSubmitted = $request['status'] !== 'draft'; $flowVoided = $isVoided; $flowCanVoid = $canVoidRequest; $flowRequestId = $id; $flowCount = count($items); $flowTotal = $total; include __DIR__ . '/templates/reimbursement_progress.php'; ?>
+<div class="page-heading"><div><h1>Reimbursement Request</h1><p class="page-intro"><?= reimbursementRequestH($owner['display_name']) ?> · <?= reimbursementRequestH($request['start_date'] . ' to ' . $request['end_date']) ?> · <?= reimbursementRequestH($isVoided ? 'VOID' : \Dnr\Domain\ReferenceData::label($request['status'])) ?><?= (int) $request['is_archived'] ? ' · Archived' : '' ?></p></div><?php if ($items): ?><div class="page-heading-actions"><a class="button-secondary" href="download_reimbursement.php?id=<?= $id ?>&format=pdf">Download Report PDF</a><a class="button-secondary" href="download_reimbursement.php?id=<?= $id ?>&format=zip"><?= $request['status']!=='draft' ? 'Download Submitted Package' : 'Download Package ZIP' ?></a></div><?php endif; ?></div>
+<?php if (!$isVoided): $flowStep = $request['status'] !== 'draft' ? 4 : 2; $flowSubmitted = $request['status'] !== 'draft'; $flowVoided = $isVoided; $flowCanVoid = $canVoidRequest; $flowRequestId = $id; $flowCount = count($items); $flowTotal = $total; include __DIR__ . '/templates/reimbursement_progress.php'; endif; ?>
 <?php if ($deliverySummary): ?>
 <p class="field-help" role="status"><?= $isVoided ? 'Void notification delivery' : 'Email delivery' ?>: <?php
 $counts = array_column($deliverySummary, 'count', 'status');
-if (!empty($counts['delivery_uncertain'])) echo 'Needs attention — delivery could not be confirmed. Check provider records before resending.';
+if (!empty($counts['delivery_uncertain'])) echo $isVoided ? 'Delivery could not be confirmed.' : 'Needs attention — delivery could not be confirmed. Check provider records before resending.';
 elseif (!empty($counts['failed'])) echo 'Needs attention — one or more recipients could not be reached.';
 elseif (!empty($counts['pending']) || !empty($counts['processing']) || !empty($counts['retry'])) echo 'Queued for delivery.';
 elseif (!empty($counts['cancelled'])) echo 'Unsent delivery cancelled; review delivery history.';
@@ -183,7 +195,7 @@ else echo 'Accepted by SMTP for all recipients. This does not confirm reading or
 ?></p>
 <?php endif; ?>
 <?php if ($error): ?><p class="error" role="alert"><?= reimbursementRequestH($error) ?></p><?php endif; ?><?php if ($message): ?><p class="success" role="status"><?= reimbursementRequestH($message) ?></p><?php endif; ?>
-<?php if ($isVoided): ?><div class="warning"><strong>Voided <?= reimbursementRequestH(formatUserTimestamp($request['voided_at'],'Y-m-d H:i:s')) ?> by <?= reimbursementRequestH($request['voided_by_label']) ?>.</strong><p>These expenses have been released for correction and future batching. This page and the submitted package preserve the original request.</p><p><strong>Reason:</strong> <?= nl2br(reimbursementRequestH($request['void_reason'])) ?></p></div><?php elseif ((int) $request['is_archived']): ?><p class="field-help">Archived request. Restore it from the Requests page before making changes.</p><?php elseif (!$canEditDraft && $request['status'] === 'draft'): ?><p class="field-help">Read-only request view.<?= $canEditExpenses ? ' Select an expense below to edit it while this request is a draft.' : '' ?></p><?php elseif ($request['status'] === 'draft'): ?><p class="field-help">Review the expenses, report, and receipt package. Downloading does not change this draft.</p><?php else: ?><p class="success">Submitted <?= reimbursementRequestH(formatUserTimestamp($request['submitted_at'],'Y-m-d H:i:s')) ?>. These expenses cannot appear in another request.</p><?php endif; ?>
+<?php if ($isVoided): ?><section class="reimbursement-card"><h2>Historical Record</h2><p><strong>Voided <?= reimbursementRequestH(formatUserTimestamp($request['voided_at'],'Y-m-d H:i:s')) ?> by <?= reimbursementRequestH($request['voided_by_label']) ?>.</strong></p><p>This request cannot be edited or resubmitted. It can only be archived or deleted. Its expenses were released for future requests; the details below preserve the original submission.</p><p><strong>Reason:</strong> <?= nl2br(reimbursementRequestH($request['void_reason'])) ?></p></section><?php elseif ((int) $request['is_archived']): ?><p class="field-help">Archived request. Restore it from the Requests page before making changes.</p><?php elseif (!$canEditDraft && $request['status'] === 'draft'): ?><p class="field-help">Read-only request view.<?= $canEditExpenses ? ' Select an expense below to edit it while this request is a draft.' : '' ?></p><?php elseif ($request['status'] === 'draft'): ?><p class="field-help">Review the expenses, report, and receipt package. Downloading does not change this draft.</p><?php else: ?><p class="success">Submitted <?= reimbursementRequestH(formatUserTimestamp($request['submitted_at'],'Y-m-d H:i:s')) ?>. These expenses cannot appear in another request.</p><?php endif; ?>
 <nav class="reimbursement-actions" aria-label="Reimbursement Navigation"><a class="button-secondary" href="reimbursements.php">Expenses</a><a class="button-secondary" href="<?= reimbursementRequestH($returnUrl) ?>">Back to Requests</a><?php if ($canManage): ?><a class="button-secondary" href="reimbursement_cost_centers.php">Chart of Accounts</a><?php endif; ?><?php if ($canEditExpenses && !$isEditing): ?><a class="button-secondary" href="reimbursement_request.php?id=<?= $id ?>&amp;mode=edit&amp;return=<?= rawurlencode($returnUrl) ?>">Edit Draft</a><?php endif; ?><?php if ($canEditBookkeeperNote): ?><button type="submit" form="reimbursement-note-form" name="continue_to_review" value="1" class="save-button reimbursement-review-submit" data-reimbursement-progress>Review and Submit</button><?php elseif ($canEditExpenses): ?><a class="save-button reimbursement-review-submit" data-reimbursement-progress href="reimbursement_submit.php?id=<?= $id ?>">Review and Submit</a><?php endif; ?></nav>
 <?php if ($canEditBookkeeperNote || $canEditExpenses): ?><p class="invitation-submit-status" data-reimbursement-progress-status role="status" hidden><span class="invitation-submit-spinner" aria-hidden="true"></span><span>Preparing your email review, report, and ZIP package… Please wait.</span></p><?php endif; ?>
 <?php if ($canEditBookkeeperNote): ?><section class="reimbursement-card"><form id="reimbursement-note-form" method="post" data-reimbursement-note><?= csrfInput() ?><input type="hidden" name="action" value="note"><label for="bookkeeper-note">Brief Note or Comment (Optional)</label><textarea id="bookkeeper-note" name="bookkeeper_note" rows="4" maxlength="1000"><?= reimbursementRequestH($error !== '' && isset($_POST['bookkeeper_note']) && is_string($_POST['bookkeeper_note']) ? $_POST['bookkeeper_note'] : $request['bookkeeper_note']) ?></textarea><p class="field-help">The saved note appears in the reimbursement email.</p><div class="reimbursement-actions"><button type="submit" class="button-secondary" data-reimbursement-save-note>Save Note</button><?php if ($request['bookkeeper_note'] !== ''): ?><button type="submit" name="delete_note" value="1" class="button-secondary">Delete Note</button><?php endif; ?></div></form></section><?php endif; ?>
@@ -201,7 +213,9 @@ else echo 'Accepted by SMTP for all recipients. This does not confirm reading or
 <?php if (!$items): ?><tr><td colspan="<?= $canEditDraft ? 6 : 5 ?>">No expenses in this request.</td></tr><?php endif; ?>
 </tbody><tfoot><tr><th colspan="4" scope="row"><?= $isVoided ? 'Original Request Total' : 'Total Amount Due' ?></th><th><?= reimbursementMoney($total) ?></th><?php if ($canEditDraft): ?><th></th><?php endif; ?></tr></tfoot></table></div></section>
 
-<?php if ($canDeleteRequest): ?><div class="reimbursement-actions reimbursement-request-actions"><form method="post" data-confirm-title="Delete Request?" data-confirm-label="Delete Request" data-confirm-tone="danger" data-confirm="Delete this request? Its expenses and receipts will be kept and become available for another request."<?= hasRole(['admin']) ? ' data-admin-unlock-required' : '' ?>><?= csrfInput() ?><input type="hidden" name="action" value="delete"><button class="delete-button" type="submit">Delete Request</button></form></div><?php endif; ?>
+<?php if ($canDeleteRequest): ?><div class="reimbursement-actions reimbursement-request-actions">
+<?php if ($isVoided && !(int) $request['is_archived']): ?><form method="post"><?= csrfInput() ?><input type="hidden" name="action" value="archive"><button class="button-secondary" type="submit">Archive Request</button></form><?php endif; ?>
+<form method="post" data-confirm-title="Delete Request?" data-confirm-label="Delete Request" data-confirm-tone="danger" data-confirm="<?= reimbursementRequestH($deleteConfirmation) ?>"<?= hasRole(['admin']) ? ' data-admin-unlock-required' : '' ?>><?= csrfInput() ?><input type="hidden" name="action" value="delete"><button class="delete-button" type="submit">Delete Request</button></form></div><?php endif; ?>
 <?php if ($canVoidRequest): include __DIR__ . '/templates/reimbursement_void_dialog.php'; endif; ?>
 <?php include __DIR__ . '/templates/reimbursement_delivery_history.php'; ?>
 </main><?php include 'templates/footer.php'; ?></body></html>

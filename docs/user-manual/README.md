@@ -54,6 +54,11 @@ transport, and no mail dispatch worker. No production data was changed.
 
 ## Current edition
 
+The **2.11.58** edition documents the red VOID badge and the read-only request
+history. The request owner or an administrator can archive or delete a VOID
+record. Its released expenses, receipts, and any replacement requests are kept.
+Screenshots retain their original capture dates.
+
 The November 30, 2026 edition documents application version **2.11.51**. It
 updates background backup creation with the fresh-code confirmation dialog, verified
 downloads with 24-hour retention,
