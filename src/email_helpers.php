@@ -20,6 +20,14 @@ function normalizeAccountEmail($email)
     return $email;
 }
 
+function normalizeOptionalAccountEmail(mixed $address): string
+{
+    if (!is_scalar($address) || trim((string) $address) === '') {
+        return '';
+    }
+    return normalizeAccountEmail($address);
+}
+
 function userEmailTokenHash($token)
 {
     if (!is_string($token) || preg_match('/\A[A-Za-z0-9_-]{43}\z/', $token) !== 1) {

@@ -1,4 +1,4 @@
-import {$, $$, request} from './dom.mjs';
+import {$, $$} from './dom.mjs';
 import {prepareAudienceImage, imageFileSize, matchAudienceBrandLogos} from '../audience-image-upload.mjs';
 import {fitBrandLogoPreview} from '../audience-logo-preview.mjs';
 import {setFileDropStatus, selectedUploadFile} from '../audience-file-drop.mjs';

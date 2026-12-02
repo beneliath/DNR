@@ -32,6 +32,20 @@ function audiencePageSize(array $input, string $key='per_page', int $default=25)
     return in_array($size,[10,25,50,100],true)?$size:$default;
 }
 
+/** Render nested form values using PHP's bracket notation. */
+function audienceInputs(array $values, string $prefix = ''): void
+{
+    foreach ($values as $key => $value) {
+        $name = $prefix === '' ? (string) $key : $prefix . '[' . $key . ']';
+        if (is_array($value)) {
+            audienceInputs($value, $name);
+        } else {
+            echo '<input type="hidden" name="' . htmlspecialchars($name, ENT_QUOTES, 'UTF-8')
+                . '" value="' . htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8') . '">';
+        }
+    }
+}
+
 /** Render the Connections pagination, preserving the caller's complete filter URL. */
 function audiencePagination(array $options): void
 {
@@ -45,11 +59,5 @@ function audiencePagination(array $options): void
     parse_str((string)(parse_url($base,PHP_URL_QUERY)??''),$params);
     unset($params[$pageKey],$params[$sizeKey],$params['page_size_change']);$params[$pageKey]=1;
     $escape=static fn($value)=>htmlspecialchars((string)$value,ENT_QUOTES,'UTF-8');
-    $inputs=static function(array $values,string $prefix='')use(&$inputs,$escape):void{
-        foreach($values as$key=>$value){$name=$prefix===''?(string)$key:$prefix.'['.$key.']';
-            if(is_array($value))$inputs($value,$name);
-            elseif($value!==null)echo '<input type="hidden" name="'.$escape($name).'" value="'.$escape($value).'">';
-        }
-    };
     require __DIR__.'/templates/audience/list-pagination.php';
 }

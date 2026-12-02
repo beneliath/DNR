@@ -5,6 +5,7 @@ parameters:
         - src/restore_security_helpers.php
         - src/audience_xlsx.php
         - src/audience_import.php
+        - src/audience_rendering_helpers.php
         - src/moed
         - src/workflow_task_helpers.php
         - src/test_account_demo_helpers.php
@@ -105,6 +106,8 @@ parameters:
     bootstrapFiles:
         - src/functions.php
     scanFiles:
+        - src/audience_helpers.php
+        - src/audience_rules.php
         - src/audience_store.php
         - src/audience_jobs.php
         - src/audience_export.php

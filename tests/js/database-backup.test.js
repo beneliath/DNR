@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('./helpers/account-context.js');
+const {create: createUserTime} = require('../../src/assets/js/user-time.js');
 const source = fs.readFileSync(require.resolve('../../src/assets/js/database-backup.js'), 'utf8');
 const job = { id: 'a'.repeat(32), status: 'running', created_at: Math.floor(Date.now()/1000)-30, message: 'Creating backup' };
 function fixture(initial = null, factor = false) {
@@ -31,6 +32,7 @@ function fixture(initial = null, factor = false) {
         elements['database-backup-factor-cancel'] = {addEventListener(name, handler){ factorEvents.cancelClick = handler; }};
     }
     const window = {
+        DnrUserTime: createUserTime('America/Chicago'),
         async fetch(url, options) {
             requests.push({url, options});
             const reply = await replies.shift();
@@ -55,12 +57,13 @@ test('reload resumes polling an existing job without submitting credentials', as
     const f=fixture(job);
     assert.equal(f.button.disabled,true);
     assert.ok(f.fields.every(field => field.disabled));
-    f.replies.push({data:{...job,status:'ready',message:'Ready for download',expires_at:Math.floor(Date.now()/1000)+86400,sha256:'b'.repeat(64)}});
+    f.replies.push({data:{...job,status:'ready',message:'Ready for download',expires_at:Date.parse('2026-12-02T00:22:40Z')/1000,sha256:'b'.repeat(64)}});
     await f.tick();
     assert.equal(f.requests.length,1);
     assert.match(f.requests[0].url,/backup_status=1/);
     assert.equal(f.elements['database-backup-download'].href,'database_backup_download.php?job='+job.id);
     assert.equal(f.elements['database-backup-download'].hidden,false);
+    assert.match(f.elements['database-backup-checksum'].textContent, /Available until Dec 1, 2026, 6:22:40 PM CST/);
     assert.equal(f.button.disabled,false);
     assert.ok(f.fields.every(field => !field.disabled));
     assert.equal(f.timers.size,0);

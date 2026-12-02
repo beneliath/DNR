@@ -10,16 +10,16 @@ declare(strict_types=1);
 function listSortSelection(array $input, array $columns, string $defaultColumn): array
 {
     $default = ['column' => $defaultColumn, 'direction' => $columns[$defaultColumn][1]];
-    $valid = static fn(array $value): bool => is_string($value['column'] ?? null)
-        && isset($columns[$value['column']]) && in_array($value['direction'] ?? null, ['asc', 'desc'], true);
     // Legacy links can specify the default column's direction without sort_by.
     $column = array_key_exists('sort_by', $input) ? $input['sort_by']
         : (array_key_exists($columns[$defaultColumn][0], $input) ? $defaultColumn : null);
     if (!is_string($column) || !isset($columns[$column])) return $default;
     [$directionKey, $defaultDirection] = $columns[$column];
     $direction = array_key_exists($directionKey, $input) ? $input[$directionKey] : $defaultDirection;
-    $requested = ['column' => $column, 'direction' => is_string($direction) ? strtolower($direction) : $direction];
-    return $valid($requested) ? $requested : $default;
+    $direction = is_string($direction) ? strtolower($direction) : $direction;
+    return in_array($direction, ['asc', 'desc'], true)
+        ? ['column' => $column, 'direction' => $direction]
+        : $default;
 }
 
 function listSortState(bool $active, string $direction): string

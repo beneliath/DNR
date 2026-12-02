@@ -47,7 +47,7 @@
             const history = document.getElementById('database-backup-last-created');
             if (history && job.ready_label) history.textContent = job.ready_label;
             download.href = 'database_backup_download.php?job=' + job.id;
-            checksum.textContent = 'Available until ' + new Date(job.expires_at * 1000).toLocaleString()
+            checksum.textContent = 'Available until ' + window.DnrUserTime.format(job.expires_at * 1000, {dateStyle:'medium',timeStyle:'medium'})
                 + '. SHA-256: ' + job.sha256;
         }
         if (working) schedule(2000);

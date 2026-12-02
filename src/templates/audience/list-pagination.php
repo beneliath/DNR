@@ -1,7 +1,7 @@
 <?php // Use audiencePagination() so every MessageMonkey list shares this component. ?>
 <nav class="mm-pagination" data-mm-pagination aria-label="<?= $escape($options['label']??'Results Pages') ?>">
     <form class="mm-pagination-size" method="get" action="<?= $escape(parse_url($base,PHP_URL_PATH)??'') ?>">
-        <?php $inputs($params); ?>
+        <?php audienceInputs($params); ?>
         <input type="hidden" name="page_size_change" value="<?= $escape($sizeKey) ?>">
         <label>Items Per Page <select name="<?= $escape($sizeKey) ?>" data-mm-page-size><?php foreach([10,25,50,100]as$value): ?><option value="<?= $value ?>"<?= $size===$value?' selected':'' ?>><?= $value ?></option><?php endforeach; ?></select></label>
         <noscript><button type="submit">Apply</button></noscript>
