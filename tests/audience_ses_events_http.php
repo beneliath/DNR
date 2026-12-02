@@ -3,6 +3,20 @@ require_once $source.'/audience_ses_notifications.php';require_once $source.'/au
 $startSesEvents=$checks;$ses=$campaignStore->sesSettings();$key=openssl_pkey_new(['private_key_bits'=>2048,'private_key_type'=>OPENSSL_KEYTYPE_RSA]);$csr=openssl_csr_new(['commonName'=>'SNS integration fixture'],$key);$x509=openssl_csr_sign($csr,null,$key,1);openssl_x509_export($x509,$cert);
 $signSes=static function(array $event,string $notification)use($key,$ses):array{$d=['Type'=>'Notification','MessageId'=>$notification,'TopicArn'=>$ses['topic_arn'],'Timestamp'=>gmdate('c'),'Message'=>json_encode($event),'SignatureVersion'=>'2','SigningCertURL'=>'https://sns.us-east-1.amazonaws.com/SimpleNotificationService-fixture.pem','Signature'=>'pending'];openssl_sign((new \Aws\Sns\MessageValidator())->getStringToSign(new \Aws\Sns\Message($d)),$sig,$key,OPENSSL_ALGO_SHA256);$d['Signature']=base64_encode($sig);return $d;};
 $sesEvent=static function(array $recipient,string $kind)use($campaignStore,$ses):array{$token=bin2hex(random_bytes(32));$person=$campaignStore->person((int)$recipient['contact_id']);$mid='ses-fixture-'.$recipient['id'];$campaignStore->write("UPDATE marketing_campaign_recipients SET provider='ses',ses_correlation=?,provider_message_id=?,provider_account_id=?,provider_region=? WHERE id=?",[$token,$mid,$ses['aws_account_id'],$ses['region'],$recipient['id']]);return ['eventType'=>$kind,'mail'=>['sendingAccountId'=>$ses['aws_account_id'],'messageId'=>$mid,'destination'=>[$person['email']],'timestamp'=>gmdate('c'),'tags'=>['moed-receipt'=>[$token],'moed-account'=>[hash('sha256',currentAccountKey())]]]];};
+$receiptCampaign=$campaignStore->createCampaign(['name'=>'Delivery receipt fixtures','campaign_type'=>'plain-text']);
+$receiptVersion=0;
+$makeReceiptRecipient=static function(int $contactId,int $sentAt)use($campaignStore,$receiptCampaign,&$receiptVersion):array{
+    $sent=gmdate('Y-m-d H:i:s',$sentAt);
+    $key=bin2hex(random_bytes(32));
+    $campaignStore->write("INSERT INTO marketing_campaign_deliveries
+        (audience_id,campaign_id,confirmed_version,state,due_at,timezone,snapshot_ciphertext,asset_key,recipient_count,actor_id,actor_label)
+        VALUES (1,?,?,'completed',?,'UTC','',?,1,?,'Receipt fixture')",[$receiptCampaign,++$receiptVersion,$sent,$key,$campaignStore->actorId]);
+    $deliveryId=(int)$campaignStore->db->insert_id;
+    $campaignStore->write("INSERT INTO marketing_campaign_recipients
+        (audience_id,delivery_id,contact_id,email_hash,context_ciphertext,token_hash,message_id,state,next_attempt_at,delivery_started_at,accepted_at)
+        VALUES (1,?,?,?,'',?,?,'accepted',?,?,?)",[$deliveryId,$contactId,audienceDispatchEmailHash($campaignStore->person($contactId)['email']),$key,'<'.$key.'@example.test>',$sent,$sent,$sent]);
+    return ['id'=>(int)$campaignStore->db->insert_id,'contact_id'=>$contactId];
+};
 $confirmation=['Type'=>'SubscriptionConfirmation','MessageId'=>'ses-subscription-fixture','TopicArn'=>$ses['topic_arn'],'Timestamp'=>gmdate('c',time()-5),'Message'=>'Confirm subscription','Token'=>'fixture-token','SubscribeURL'=>'https://untrusted.example/','SignatureVersion'=>'2','SigningCertURL'=>'https://sns.us-east-1.amazonaws.com/SimpleNotificationService-fixture.pem','Signature'=>'pending'];
 $signEnvelope=static function(array $data)use($key):array{openssl_sign((new \Aws\Sns\MessageValidator())->getStringToSign(new \Aws\Sns\Message($data)),$signature,$key,OPENSSL_ALGO_SHA256);$data['Signature']=base64_encode($signature);return $data;};
 $subscriptionArn=$ses['topic_arn'].':aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';$requested=[];$subscriptionFetch=static function(string $url)use($cert,&$requested):string{$requested[]=$url;return $cert;};$subscriptionConfirm=static function($store,$message,$settings)use($subscriptionArn):string{$request=audienceSnsConfirmationRequest($message,$settings);if($request['AuthenticateOnUnsubscribe']!=='true'||$request['TopicArn']!==$settings['topic_arn'])throw new RuntimeException('Unscoped confirmation.');return $subscriptionArn;};
@@ -15,6 +29,9 @@ $foreign=$event;$foreign['mail']['sendingAccountId']='999999999999';audienceHttp
 $foreign=$event;$foreign['mail']['tags']['moed-account']=[hash('sha256','another-moed-account')];audienceHttpExpect(audienceSnsReceive($campaignStore,$signSes($foreign,'ses-moed-foreign'),$fetch)==='ignored','Different MOED account ignored');
 $foreign=$event;$foreign['mail']['destination']=['other@example.test'];audienceHttpExpect(audienceSnsReceive($campaignStore,$signSes($foreign,'ses-email-mismatch'),$fetch)==='ignored','Receipt cannot target a different email');
 $open=$event;$open['eventType']='Open';audienceHttpExpect(audienceSnsReceive($campaignStore,$signSes($open,'ses-open-ignore'),$fetch)==='ignored','SES opens do not duplicate native analytics');
+require __DIR__.'/audience_hard_bounce_threshold_http.php';
+// Keep one-bounce fixtures for diagnostics, restoration, and the restricted worker.
+$campaignStore->write("UPDATE marketing_audiences SET settings_json=JSON_SET(settings_json,'$.hard_bounce_threshold',1) WHERE id=1");
 $bounce=$sesEvent($runtimeRows[1],'Bounce');$bounce['bounce']=['bounceType'=>'Permanent','timestamp'=>gmdate('c')];audienceSnsReceive($campaignStore,$signSes($bounce,'ses-hard-bounce'),$fetch);audienceHttpExpect($campaignStore->person((int)$runtimeRows[1]['contact_id'])['email_status']==='cleaned','Verified hard bounce suppresses the matching connection');
 $campaignComplaintPerson=(int)$runtimeRows[2]['contact_id'];
 $signedComplaint=$signSes($sesEvent($runtimeRows[2],'Complaint'),'ses-complaint');
@@ -54,7 +71,8 @@ require __DIR__.'/audience_uncertainty_review_http.php';
 $queuedConfirm=$signEnvelope($confirmation+['FixtureCertificate'=>$cert]);
 audienceSnsEnqueue($campaignStore,$queuedConfirm);audienceSnsEnqueue($campaignStore,$queuedConfirm);
 audienceHttpExpect((int)$campaignStore->one('SELECT COUNT(*) n FROM marketing_ses_inbox')['n']===1,'Webhook retries deduplicate within a connection generation');
-$queuedBounce=$sesEvent($rr,'Bounce');$queuedBounce['bounce']=['bounceType'=>'Permanent','bounceSubType'=>'NoEmail','timestamp'=>(new DateTimeImmutable('now',new DateTimeZone('UTC')))->format('Y-m-d\TH:i:s.u\Z'),
+$queuedSendTime=time()+1;
+$queuedBounce=$sesEvent($makeReceiptRecipient((int)$rr['contact_id'],$queuedSendTime),'Bounce');$queuedBounce['bounce']=['bounceType'=>'Permanent','bounceSubType'=>'NoEmail','timestamp'=>gmdate('c',$queuedSendTime),
     'bouncedRecipients'=>[['emailAddress'=>$queuedBounce['mail']['destination'][0],'status'=>'5.1.1','action'=>'failed','diagnosticCode'=>'smtp; 550 queued diagnostic retained']]];
 $queuedComplaint=$sesEvent($runtimeRows[3],'Complaint');
 foreach([[$queuedBounce,'queued-hard-bounce'],[$queuedComplaint,'queued-complaint']]as[$payload,$mid])audienceSnsEnqueue($campaignStore,$signSes($payload,$mid)+['FixtureCertificate'=>$cert]);

@@ -18,6 +18,7 @@
   body[data-mm-workspace] :is(.audience-content,.audience-page-body,.inbox-main,.designer-workspace){min-width:0;max-width:100%}
 
   /* One compact header; search remains a clearly named tap target. */
+  body.audience-app[data-mm-workspace]{--audience-topbar-height:60px}
   body[data-mm-workspace] .audience-topbar{display:flex;flex-wrap:nowrap;gap:4px;padding:6px 10px;min-height:60px;height:60px;background:var(--audience-surface)}
   body[data-mm-workspace] .audience-topbar .audience-brand{flex:1;min-width:0;gap:0}
   body[data-mm-workspace] .audience-topbar .audience-brand>span{display:none}

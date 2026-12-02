@@ -29,6 +29,7 @@
         [$contactId,json_encode(['from'=>'subscribed','to'=>'cleaned','source'=>'hard-bounce'],JSON_THROW_ON_ERROR)]);
     $profile=$editor('audience.php?view=contact&id='.$contactId);
     audienceHttpExpect($profile['status']===200&&str_contains($profile['body'],'Cleaning reason:')
+        &&str_contains($profile['body'],'Hard bounce 1 in this streak')
         &&str_contains($profile['body'],htmlspecialchars($diagnostic,ENT_QUOTES,'UTF-8'))
         &&str_contains($profile['body'],'5.1.1')&&str_contains($profile['body'],'NoEmail')
         &&str_contains($profile['body'],'Detailed bounce diagnostics were not recorded for this event.')
