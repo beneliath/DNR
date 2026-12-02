@@ -3290,7 +3290,7 @@
       ]
     },
     "reimbursement_request.php": {
-      "sha256": "f29900664d2835a951e02e9398f163f3c22ac9f1dbeff421f786d93d76188c89",
+      "sha256": "7507103fb7834425f346bd967751b7e752651415416bbd6ecdee12f2ca551d8b",
       "controls": [
         {
           "kind": "a",
@@ -3312,7 +3312,7 @@
         },
         {
           "kind": "h2",
-          "label": "VOID \u00b7 Historical Record"
+          "label": "Historical Record"
         },
         {
           "kind": "a",

@@ -99,7 +99,9 @@ require_once $source . '/reimbursement_void_helpers.php';
         $historicalPage = $client($path . '&mode=edit');
         $document = new DOMDocument(); @$document->loadHTML($historicalPage['body']);
         $xpath = new DOMXPath($document);
-        expectReimbursement($historicalPage['status'] === 200 && str_contains($xpath->query('//main')->item(0)->textContent, 'VOID · Historical Record'),
+        expectReimbursement($historicalPage['status'] === 200
+            && $xpath->query('//main//h2[normalize-space(.)="Historical Record"]')->length === 1
+            && $xpath->query('//main//p[contains(@class,"page-intro") and contains(.," · VOID")]')->length === 1,
             'An old edit URL shows the VOID historical record');
         expectReimbursement($xpath->query('//main//nav[@aria-label="Reimbursement Progress"] | //main//a[contains(@href,"reimbursement_submit.php") or contains(@href,"mode=edit")] | //main//form[@id="reimbursement-note-form"]')->length === 0,
             'VOID historical view has no workflow, edit or submit controls');
