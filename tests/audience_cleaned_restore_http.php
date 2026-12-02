@@ -1,6 +1,6 @@
 <?php
 // Authenticated profile edits against a contact cleaned by a signed SES bounce.
-(static function()use($campaignStore,$runtimeRows,$sesEvent,$signSes,$fetch,$editor,$admin,$reviewer,$clientUserIds):void{
+(static function()use($campaignStore,$runtimeRows,$sesEvent,$signSes,$fetch,$editor,$admin,$reviewer,$clientUserIds,$makeReceiptRecipient):void{
     $recipient=$runtimeRows[1];$id=(int)$recipient['contact_id'];
     $path='audience.php?view=contact&id='.$id;
     $person=$campaignStore->person($id);
@@ -28,12 +28,12 @@
     audienceHttpExpect($bulkBypass['status']===200&&$campaignStore->person($id)['version']===$person['version'],'Generic and bulk subscription path cannot use the profile-only override');
 
     $beforeRecipient=$campaignStore->one('SELECT state,attempts,provider_message_id FROM marketing_campaign_recipients WHERE id=?',[$recipient['id']]);
+    $bounce=$sesEvent($recipient,'Bounce');
+    $bounce['bounce']=['bounceType'=>'Permanent','bounceSubType'=>'NoEmail','timestamp'=>gmdate('c'),
+        'bouncedRecipients'=>[['emailAddress'=>$person['email'],'status'=>'5.1.1','diagnosticCode'=>'smtp; 550 mailbox unavailable']]];
+    $signed=$signSes($bounce,'restore-before-first');
+    audienceHttpExpect(audienceSnsReceive($campaignStore,$signed,$fetch)==='accepted','Signed fixture bounce establishes cleaning');
     foreach(['editor'=>$editor,'admin'=>$admin]as$role=>$client){
-        $bounce=$sesEvent($recipient,'Bounce');
-        $bounce['bounce']=['bounceType'=>'Permanent','bounceSubType'=>'NoEmail','timestamp'=>gmdate('c'),
-            'bouncedRecipients'=>[['emailAddress'=>$person['email'],'status'=>'5.1.1','diagnosticCode'=>'smtp; 550 mailbox unavailable']]];
-        $signed=$signSes($bounce,'restore-before-'.$role);
-        audienceHttpExpect(audienceSnsReceive($campaignStore,$signed,$fetch)==='accepted','Signed fixture bounce establishes cleaning for '.$role);
         $person=$campaignStore->person($id);
         $note='Permission reconfirmed with the connection; '.$role.' reviewed the bounce <before retrying>.';
         $restore=array_replace($post,['csrf_token'=>audienceHttpCsrf($client($path)),'version'=>$person['version'],'consent_note'=>$note]);
@@ -57,8 +57,14 @@
         $stale=$client($path,$restore);
         audienceHttpExpect(str_contains($stale['body'],'Reload before saving')&&$campaignStore->person($id)['version']===$restored['version'],'Stale restoration cannot overwrite later subscription changes');
         audienceHttpExpect(audienceSnsReceive($campaignStore,$signed,$fetch)==='duplicate'&&$campaignStore->person($id)['email_status']==='subscribed','Duplicate delivery of the recorded bounce does not undo restoration');
-        $bounce['bounce']['timestamp']=gmdate('c');
-        audienceHttpExpect(audienceSnsReceive($campaignStore,$signSes($bounce,'restore-after-'.$role),$fetch)==='accepted'
+        audienceHttpExpect(audienceSnsReceive($campaignStore,$signSes($bounce,'restore-late-'.$role),$fetch)==='accepted'
+            &&$campaignStore->person($id)['email_status']==='subscribed','A second receipt for the original send cannot undo restoration');
+        sleep(1); // The recorded send time has second precision.
+        $newBounce=$sesEvent($makeReceiptRecipient($id,time()),'Bounce');
+        $newBounce['bounce']=array_replace($bounce['bounce'],['timestamp'=>gmdate('c')]);
+        $bounce=$newBounce;
+        $signed=$signSes($bounce,'restore-after-'.$role);
+        audienceHttpExpect(audienceSnsReceive($campaignStore,$signed,$fetch)==='accepted'
             &&$campaignStore->person($id)['email_status']==='cleaned'&&$campaignStore->dispatchCandidateCount($draft)===0,
             'A new authenticated hard bounce cleans the restored address again');
     }

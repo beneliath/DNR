@@ -293,8 +293,9 @@ $map_payload = [
         <noscript><p class="map-unavailable">JavaScript is required to display and navigate the engagement map.</p></noscript>
     </section>
 
-    <section class="map-location-list" aria-labelledby="location-list-heading">
-        <div class="map-list-heading"><div><h2 id="location-list-heading">Locations to Review</h2><p><?php echo $map_total; ?> matching engagements · Page <?php echo $map_page; ?> of <?php echo $map_pages; ?></p></div>
+    <details class="map-location-list" aria-labelledby="location-list-heading">
+        <summary><h2 id="location-list-heading">Locations to Review</h2></summary>
+        <div class="map-list-heading"><p><?php echo $map_total; ?> matching engagements · Page <?php echo $map_page; ?> of <?php echo $map_pages; ?></p>
         <?php if ($location_filter === 'needs_address'): ?>
         <a class="button-secondary" href="<?php echo htmlspecialchars($all_locations_url, ENT_QUOTES, 'UTF-8'); ?>#location-list-heading">Show All Locations</a>
         <?php else: ?>
@@ -324,7 +325,7 @@ $map_payload = [
         <p id="map-list-empty"<?php echo $map_events !== [] ? ' hidden' : ''; ?> role="status"><?php echo $map_events === [] ? htmlspecialchars($empty_description, ENT_QUOTES, 'UTF-8') : 'No engagements match this location view'; ?></p>
         <p id="map-retry-feedback" class="map-feedback" role="status" aria-live="polite"></p>
         <?php renderPagination($map_total, $map_page, $map_event_limit, 'map.php?' . http_build_query($map_context), 'engagements', 'Map pages', 'page', 'per_page', $map_page_sizes); ?>
-    </section>
+    </details>
 </main>
 
 <script nonce="<?php echo htmlspecialchars(contentSecurityPolicyNonce(), ENT_QUOTES, 'UTF-8'); ?>" type="application/json" id="engagement-map-data"><?php echo json_encode(

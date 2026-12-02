@@ -7,16 +7,23 @@ $noticeStaff=$campaignStore->one('SELECT id,email,email_verified_at FROM users W
 $noticeUser=(int)$noticeStaff['id'];$noticeEmail='notice-staff@example.test';
 $conn->execute_query('UPDATE users SET email=?,email_verified_at=UTC_TIMESTAMP() WHERE id=?',[$noticeEmail,$noticeUser]);
 $noticeDefaults=['csrf_token'=>audienceHttpCsrf($admin('audience.php?view=settings')),'action'=>'save_audience','name'=>$noticeAudience['name'],'from_name'=>'Community team','from_email'=>'sender@example.test','default_subject'=>'Community news *|FNAME|*','mailing_address'=>'Fixture address','permission_reminder'=>'You opted in.','notifications_present'=>'1','signup_emails'=>$noticeEmail,'unsubscribe_emails'=>$noticeEmail,'digest_emails'=>$noticeEmail,'in_app_signup'=>'1','in_app_unsubscribe'=>'1','in_app_digest'=>'1'];
+$noticeDefaults['hard_bounce_threshold']='3';
 $noticeVersion=static fn()=>(int)$campaignStore->one('SELECT version FROM marketing_audiences WHERE id=1')['version'];
 audienceHttpExpect($reviewer('audience.php?view=settings',array_replace($noticeDefaults,['csrf_token'=>$reviewToken,'version'=>$noticeVersion()]))['status']===403,'Reviewers cannot change defaults or notification recipients');
 $editorDenied=$editor('audience.php?view=settings',array_replace($noticeDefaults,['csrf_token'=>audienceHttpCsrf($editor('audience.php?view=settings')),'version'=>$noticeVersion()]));
 audienceHttpExpect(in_array($editorDenied['status'],[200,403],true)&&$noticeVersion()===(int)$noticeAudience['version'],'Editor cannot change audience notification preferences');
+audienceHttpExpect(!str_contains($editor('audience.php?view=settings')['body'],'name="hard_bounce_threshold"'),'Hard bounce threshold controls are administrator only');
+$badThreshold=$admin('audience.php?view=settings',array_replace($noticeDefaults,['version'=>$noticeVersion(),'hard_bounce_threshold'=>'0']));
+audienceHttpExpect($badThreshold['status']===200&&str_contains($badThreshold['body'],'Choose a hard bounce threshold')
+    &&$noticeVersion()===(int)$noticeAudience['version'],'Out of range thresholds do not change Audience Settings');
 $badNotice=$admin('audience.php?view=settings',array_replace($noticeDefaults,['version'=>$noticeVersion(),'signup_emails'=>'outside@example.test']));
 audienceHttpExpect($badNotice['status']===200&&str_contains($badNotice['body'],'verified email addresses'),'Unverified or foreign staff addresses are rejected');
 $noticeBefore=$noticeVersion();
 audienceHttpExpect($admin('audience.php?view=settings',$noticeDefaults+['version'=>$noticeBefore])['status']===302,'Administrator can save defaults and staff notification preferences');
 audienceHttpExpect($admin('audience.php?view=settings',$noticeDefaults+['version'=>$noticeBefore])['status']===200,'Stale settings do not replace newer preferences');
 $noticeSaved=audienceJson($campaignStore->one('SELECT settings_json FROM marketing_audiences WHERE id=1')['settings_json']);$noticePrefs=$noticeSaved['subscriber_notifications'];
+audienceHttpExpect($noticeSaved['hard_bounce_threshold']===3&&str_contains($admin('audience.php?view=settings')['body'],'<option value="3" selected>3</option>'),
+    'An administrator can save and reload a custom hard bounce threshold');
 $campaignStore->saveAudienceDefaults($noticeDefaults,$noticeVersion());
 $noticeUnchanged=audienceJson($campaignStore->one('SELECT settings_json FROM marketing_audiences WHERE id=1')['settings_json'])['subscriber_notifications'];
 audienceHttpExpect($noticeUnchanged['generation']===$noticePrefs['generation'],'Saving unchanged preferences preserves cursor generation despite JSON key ordering');

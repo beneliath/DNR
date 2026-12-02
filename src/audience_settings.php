@@ -2,6 +2,15 @@
 declare(strict_types=1);
 
 const AUDIENCE_DAILY_SUMMARY_TIME_ZONE = 'America/Chicago';
+const AUDIENCE_DEFAULT_HARD_BOUNCE_THRESHOLD = 5;
+const AUDIENCE_MAX_HARD_BOUNCE_THRESHOLD = 10;
+
+function audienceHardBounceThreshold(mixed $value):?int
+{
+    if (!is_int($value) && !is_string($value)) return null;
+    $threshold=filter_var($value,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>AUDIENCE_MAX_HARD_BOUNCE_THRESHOLD]]);
+    return $threshold===false?null:$threshold;
+}
 
 function audienceSubscriptionChange(string $type,array $details,bool $includePending=false):?string
 {
@@ -47,6 +56,13 @@ trait AudienceSettings
             $row=$this->one('SELECT settings_json,version FROM marketing_audiences WHERE id=? FOR UPDATE',[$this->audienceId]);
             if((int)$row['version']!==$version)throw new InvalidArgumentException('Audience settings changed. Reload before saving.');
             $s=audienceJson($row['settings_json']);
+            if (array_key_exists('hard_bounce_threshold',$input)) {
+                $threshold=audienceHardBounceThreshold($input['hard_bounce_threshold']);
+                if ($threshold===null) {
+                    throw new InvalidArgumentException('Choose a hard bounce threshold from 1 to '.AUDIENCE_MAX_HARD_BOUNCE_THRESHOLD.'.');
+                }
+                $s['hard_bounce_threshold']=$threshold;
+            }
             foreach(['from_name'=>100,'from_email'=>254,'default_subject'=>200,'permission_reminder'=>1000,'mailing_address'=>1000]as$key=>$length)$s[$key]=audienceText($input,$key,$length);
             foreach(['from_name','from_email','default_subject']as$key)if(preg_match('/[\r\n]/',$s[$key]))throw new InvalidArgumentException('Sender and subject defaults must use a single line.');
             if($s['from_email']!==''&&!filter_var($s['from_email'],FILTER_VALIDATE_EMAIL))throw new InvalidArgumentException('Enter a valid sender email.');

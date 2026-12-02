@@ -4,6 +4,8 @@ require_once __DIR__.'/audience_mail_budget.php';
 require_once __DIR__.'/audience_engagement.php';
 require_once __DIR__.'/audience_campaign_advanced.php';
 
+const AUDIENCE_DELIVERY_OUTCOMES = ['delivered','soft-bounce','hard-bounce','rejected','complaint'];
+
 function audienceTestRecipients(string $input):array
 {
     $emails=[];foreach(preg_split('/[,;\s]+/',trim($input))?:[]as$email){$email=strtolower(trim($email));if(!filter_var($email,FILTER_VALIDATE_EMAIL)||strlen($email)>254)throw new InvalidArgumentException('Enter valid test email addresses, separated by commas.');$emails[]=$email;}
@@ -318,16 +320,116 @@ trait AudienceDeliveryRuntime
             $recipient=$this->one('SELECT * FROM marketing_campaign_recipients WHERE audience_id=? AND id=? FOR UPDATE',[$this->audienceId,$recipientId]);if(!$recipient)throw new InvalidArgumentException('This recipient is unavailable.');
             if($source==='browser'&&!in_array($type,['open','click'],true))throw new InvalidArgumentException('Only a verified provider can record delivery or suppression events.');
             $person=null;
-            if(isset($details['bounce'])||in_array($type,['hard-bounce','complaint'],true)){
+            if(isset($details['bounce'])||in_array($type,AUDIENCE_DELIVERY_OUTCOMES,true)){
                 $person=$this->one('SELECT id,email,email_status FROM marketing_contacts WHERE audience_id=? AND id=? AND deleted_at IS NULL FOR UPDATE',[$this->audienceId,$recipient['contact_id']]);
                 // Diagnostics can contain an address. Late receipts must not undo deletion redaction.
                 if(!$person)unset($details['bounce']);
             }
             $this->write('INSERT IGNORE INTO marketing_message_events(audience_id,recipient_id,event_type,event_key,source,event_at,details_json) VALUES (?,?,?,?,?,?,?)',[$this->audienceId,$recipientId,$type,$key,$source,$at,json_encode($details,JSON_THROW_ON_ERROR)]);$inserted=(int)$this->one('SELECT ROW_COUNT() n')['n']===1;if(!$inserted)return false;
-            if(in_array($type,['hard-bounce','complaint'],true)){
-                $confirmed=$person?$this->one("SELECT created_at FROM marketing_contact_events WHERE contact_id=? AND event_type='subscription-confirmed' ORDER BY id DESC LIMIT 1",[$person['id']]):null;
-                if($person&&hash_equals($recipient['email_hash'],audienceDispatchEmailHash($person['email']))&&(!$confirmed||new DateTimeImmutable($confirmed['created_at'],new DateTimeZone('UTC'))<=new DateTimeImmutable($at,new DateTimeZone('UTC')))){$status=$type==='hard-bounce'?'cleaned':'unsubscribed';if($person['email_status']==='cleaned')$status='cleaned';$this->write('UPDATE marketing_contacts SET email_status=?,version=version+1 WHERE audience_id=? AND id=?',[$status,$this->audienceId,$person['id']]);if($type==='complaint')$this->write('INSERT IGNORE INTO marketing_email_optouts(audience_id,email_hash) VALUES (?,?)',[$this->audienceId,$recipient['email_hash']]);$this->write("INSERT INTO marketing_contact_events(contact_id,actor_user_id,actor_label,actor_type,event_type,details_json) VALUES (?,NULL,'Authenticated event source','provider','status',?)",[$person['id'],json_encode(['from'=>$person['email_status'],'to'=>$status,'source'=>$type]+array_intersect_key($details,array_flip(['provider','message_id','bounce'])),JSON_THROW_ON_ERROR)]);}
-            }return true;
+            $this->applyDeliverySuppression($person,$recipient['email_hash'],$recipient['delivery_started_at'],$type,$at,$details);
+            return true;
         });
+    }
+
+    /** Apply a recorded outcome while holding the matching connection's row lock. */
+    public function applyDeliverySuppression(?array $person,string $addressHash,?string $sentAt,string $type,string $at,array $details):void
+    {
+        if (!$person || !in_array($type,['hard-bounce','complaint'],true)
+            || !hash_equals($addressHash,audienceDispatchEmailHash($person['email']))) return;
+
+        $audit=array_intersect_key($details,array_flip(['provider','message_id','bounce','inbox_service_mail_id']));
+        $status='cleaned';
+        if ($type==='hard-bounce') {
+            if ($sentAt===null) return;
+            $history=$this->hardBounceHistory((int)$person['id']);
+            if ($sentAt<=$history['reset_at'] || $at<$history['reset_at']) return;
+
+            $settings=audienceJson($this->one('SELECT settings_json FROM marketing_audiences WHERE id=?',[$this->audienceId])['settings_json']);
+            $threshold=audienceHardBounceThreshold($settings['hard_bounce_threshold']??null)??AUDIENCE_DEFAULT_HARD_BOUNCE_THRESHOLD;
+            $streak=$history['streaks'][$addressHash]??0;
+            if ($streak<$threshold) return;
+            $audit+=['hard_bounce_threshold'=>$threshold,'hard_bounce_streak'=>$streak];
+        } else {
+            $confirmed=$this->one("SELECT created_at FROM marketing_contact_events WHERE contact_id=? AND event_type='subscription-confirmed' ORDER BY id DESC LIMIT 1",[$person['id']]);
+            if ($confirmed && new DateTimeImmutable($confirmed['created_at'],new DateTimeZone('UTC'))>new DateTimeImmutable($at,new DateTimeZone('UTC'))) return;
+            $status=$person['email_status']==='cleaned'?'cleaned':'unsubscribed';
+            $this->write('INSERT IGNORE INTO marketing_email_optouts(audience_id,email_hash) VALUES (?,?)',[$this->audienceId,$addressHash]);
+        }
+        $this->write('UPDATE marketing_contacts SET email_status=?,version=version+1 WHERE audience_id=? AND id=?',[$status,$this->audienceId,$person['id']]);
+        $this->write("INSERT INTO marketing_contact_events(contact_id,actor_user_id,actor_label,actor_type,event_type,details_json)
+            VALUES (?,NULL,'Authenticated event source','provider','status',?)",[$person['id'],json_encode([
+                'from'=>$person['email_status'],'to'=>$status,'source'=>$type,
+            ]+$audit,JSON_THROW_ON_ERROR)]);
+    }
+
+    private function hardBounceHistory(int $contactId):array
+    {
+        $resets=$this->hardBounceResetTimes($contactId);
+        $streaks=[];
+        $numbers=[];
+        $nextReset=0;
+        foreach ($this->deliveryOutcomes($contactId) as $message) {
+            while (isset($resets[$nextReset]) && $message['sent_at']>$resets[$nextReset]) {
+                $streaks=[];
+                ++$nextReset;
+            }
+            $address=$message['address_hash'];
+            $number=($streaks[$address]??0)+1;
+            if ($message['had_hard_bounce']) $numbers[$message['lane'].'-'.$message['id']]=$number;
+            $streaks[$address]=$message['event_type']==='hard-bounce'?$number:0;
+        }
+        return [
+            'numbers'=>$numbers,
+            'streaks'=>isset($resets[$nextReset])?[]:$streaks,
+            'reset_at'=>$resets?end($resets):'1000-01-01 00:00:00',
+        ];
+    }
+
+    private function hardBounceResetTimes(int $contactId):array
+    {
+        $events=$this->all("SELECT created_at,details_json->>'$.email' AS email,
+                (event_type='subscription-confirmed'
+                OR (event_type='subscription_changed' AND details_json->>'$.from'='cleaned' AND details_json->>'$.to'='subscribed')
+                OR (event_type='contact_updated' AND JSON_CONTAINS(details_json,'\"email\"','$.changed_fields'))) AS resets_streak
+            FROM marketing_contact_events WHERE contact_id=?
+                AND event_type IN ('contact_added','contact_updated','subscription_changed','subscription-confirmed')
+            ORDER BY created_at,id",[$contactId]);
+        $resets=[];
+        $previousEmail=null;
+        foreach ($events as $event) {
+            $email=$event['email'];
+            if ($event['resets_streak'] || ($email!==null && $previousEmail!==null && strcasecmp($email,$previousEmail)!==0)) {
+                $resets[]=$event['created_at'];
+            }
+            $previousEmail=$email??$previousEmail;
+        }
+        return $resets;
+    }
+
+    private function deliveryOutcomes(int $contactId):array
+    {
+        $types="'".implode("','",AUDIENCE_DELIVERY_OUTCOMES)."'";
+        // The delivery and contact key avoids scanning every recipient of each campaign.
+        $sql="SELECT 'campaign' AS lane,r.id,r.email_hash AS address_hash,
+                COALESCE(r.delivery_started_at,r.accepted_at,e.event_at) AS sent_at,e.event_at,e.event_type
+            FROM marketing_campaign_deliveries d
+            STRAIGHT_JOIN marketing_campaign_recipients r ON r.delivery_id=d.id AND r.audience_id=d.audience_id AND r.contact_id=?
+            JOIN marketing_message_events e ON e.audience_id=r.audience_id AND e.recipient_id=r.id
+            WHERE d.audience_id=? AND e.source='provider' AND e.event_type IN ($types)";
+        $params=[$contactId,$this->audienceId];
+        if ($this->inboxAvailable()) {
+            $sql.=" UNION ALL SELECT 'service',m.id,m.recipient_hash,COALESCE(m.delivery_started_at,e.event_at),e.event_at,e.event_type
+                FROM marketing_service_mail m
+                JOIN marketing_inbox_delivery_events e ON e.audience_id=m.audience_id AND e.service_mail_id=m.id
+                WHERE m.contact_id=? AND m.audience_id=? AND m.kind IN ('inbox','subscription-notice') AND e.event_type IN ($types)";
+            $params=[...$params,...$params];
+        }
+        // Use a single outcome per send and order by when messages were sent, even if receipts arrive out of order.
+        return $this->all("WITH receipts AS ($sql), outcomes AS (
+                SELECT *,MAX(event_type='hard-bounce') OVER (PARTITION BY lane,id) AS had_hard_bounce,ROW_NUMBER() OVER (
+                    PARTITION BY lane,id ORDER BY event_at DESC,FIELD(event_type,$types) DESC
+                ) AS outcome_rank FROM receipts
+            ) SELECT lane,id,address_hash,sent_at,event_type,had_hard_bounce FROM outcomes WHERE outcome_rank=1
+                ORDER BY sent_at,event_at,(event_type='hard-bounce') DESC,lane,id",$params);
     }
 }

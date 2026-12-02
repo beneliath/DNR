@@ -118,5 +118,5 @@ function audienceSnsReceive(AudienceStore $store,array $data,?callable $fetch=nu
         // A verified provider receipt can resolve an ambiguous API response, never replay it.
         $store->write("UPDATE marketing_campaign_recipients SET state='accepted',accepted_at=COALESCE(accepted_at,UTC_TIMESTAMP()),error_message='' WHERE audience_id=? AND id=? AND state='uncertain'",[$store->audienceId,$r['id']]);
         $store->write('UPDATE marketing_ses_settings SET last_event_at=UTC_TIMESTAMP() WHERE audience_id=? AND generation=?',[$store->audienceId,$s['generation']]);return 'accepted';
-    });
+    },true);
 }
