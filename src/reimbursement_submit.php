@@ -12,6 +12,7 @@ if (!$id) { http_response_code(400); exit('Request ID required.'); }
 // Check ownership before showing any request or recipient information.
 $owned = $conn->execute_query('SELECT status, is_archived FROM reimbursement_requests WHERE id = ? AND user_id = ?', [$id, $userId])->fetch_assoc();
 if (!$owned) { http_response_code(404); exit('Request not found.'); }
+if ($owned['status'] === 'voided') { http_response_code(409); exit('This request is VOID and cannot be edited or resubmitted.'); }
 if ($owned['status'] !== 'draft' || (int) $owned['is_archived']) { http_response_code(409); exit('Only an active draft can be submitted.'); }
 $error = ''; $context = null; $recipients = null; $message = null;
 $reducePhotos = ($_GET['photos'] ?? '') === 'reduced';

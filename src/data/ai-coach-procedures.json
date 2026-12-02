@@ -1107,7 +1107,7 @@
       "on_pages": {},
       "source_files": {
         "reimbursements.php": "ae6ec6934271adc82bb5e02c36beee0cd757b4584f2379d02c83729656617f7d",
-        "reimbursement_request.php": "fbeb0a3d30d6f02eee2c5cea8ba0d4bcf3da37c199b74af98c5cc7a3e7044833"
+        "reimbursement_request.php": "f29900664d2835a951e02e9398f163f3c22ac9f1dbeff421f786d93d76188c89"
       },
       "subjects": [
         "reimbursement",
@@ -1138,15 +1138,15 @@
       ],
       "on_pages": {},
       "source_files": {
-        "reimbursement_submit.php": "9695d252ad6adde5cfde35ecc3119e1a1fdf897af79a1154241ae5bb420deae3",
+        "reimbursement_submit.php": "04df7787cf94db98daec9d2345cc50d38fcf722cb1f6cd75969b63a9a1b092f1",
         "reimbursement_submission_helpers.php": "f064cc7dabb925c4fc6f07e3e70e72d59fd12d187895ecbb2b469e9a6a726046",
         "reimbursement_email_helpers.php": "29763619ffbc76ed1230b949c367e9e940317b046524244fa9af28ca73bc9622",
         "email_helpers.php": "5c317c86b63b97607e619500dfc9437984f28d6cd9ed7f30e495840ff879ce3f",
-        "reimbursement_request.php": "fbeb0a3d30d6f02eee2c5cea8ba0d4bcf3da37c199b74af98c5cc7a3e7044833",
-        "reimbursement_requests.php": "3682e9320ab6307df02a0678e384eac21b6d9f808576c73e4c55dbbc6a7917b8",
+        "reimbursement_request.php": "f29900664d2835a951e02e9398f163f3c22ac9f1dbeff421f786d93d76188c89",
+        "reimbursement_requests.php": "209ec4f42c9ed145d93057bad1a72653fd905cf98174cdd584153439fc382496",
         "restore_security_helpers.php": "3237f9df32d0f624922bbb6332993b240bb3fa68b4f1855c815665070067dcc6",
         "reimbursement_photo_helpers.php": "ac4c993d867110a05f8183b01fb6391209a9d34a652a24899cb4f5f063cec499",
-        "reimbursement_workflow_helpers.php": "cef748fb18d74d1dbeeb3191eda5ab4da45ac06f764faddb0be640656623cb38"
+        "reimbursement_workflow_helpers.php": "2cbe107d07727b9767ec39969d45786e765d91eb8488252ef2970a698e32883c"
       },
       "subjects": [
         "reimbursement",
@@ -1259,12 +1259,12 @@
       "steps": [
         "Open the submitted request and review Email Delivery. Confirm with the recipient or provider whether an uncertain or accepted copy arrived.",
         "Use Retry Failed Delivery for a known failure, or Send Another Copy where offered. Enter a reason and confirm the prior delivery review before sending.",
-        "Recovery uses the original approved recipient and package for up to 365 days. Do not submit these expenses again just because email failed. A voided request cannot be resent; only its void notification can be retried."
+        "Recovery uses the original approved recipient and package for up to 365 days. Do not submit these expenses again just because email failed. A VOID request is a read-only historical record with only Archive and Delete actions. It cannot be edited, resubmitted, restored to Active, or manually resent; queued void notifications continue automatically."
       ],
       "on_pages": {},
       "source_files": {
-        "templates/reimbursement_delivery_history.php": "d217badcd6b6bc98e554cee18abbb22100c4fcd8f7249a91ff797129720b0785",
-        "reimbursement_workflow_helpers.php": "cef748fb18d74d1dbeeb3191eda5ab4da45ac06f764faddb0be640656623cb38"
+        "templates/reimbursement_delivery_history.php": "bed4b63dd608270259f8a62153107a1b5f2168a9fbf41355db71cc9b8130f878",
+        "reimbursement_workflow_helpers.php": "2cbe107d07727b9767ec39969d45786e765d91eb8488252ef2970a698e32883c"
       },
       "subjects": [
         "reimbursement",
@@ -1288,13 +1288,13 @@
       "steps": [
         "The request owner or an Admin can void an incorrect submitted request. If it is archived, restore it to Active from Requests first, then open the request and select VOID REQUEST beside Submitted.",
         "Enter Reason for Voiding, select the confirmation checkbox, and select VOID REQUEST. Everyone on the original distribution, including the request owner, receives the reason. The original request and package remain in history; already-sent email cannot be recalled.",
-        "You return to the Available expenses view. Correct your released expenses and include them in a future request. Record a Correction is no longer available; Resolve Correction is only for historical correction holds."
+        "You return to the Available expenses view. Correct your released expenses and include them in a future request. The old request is marked VOID and cannot be edited or resubmitted. The owner or an Admin can Archive or Delete it; an archived VOID request cannot be restored. Deletion keeps its expenses, receipts, replacement requests, and queued void notifications. Record a Correction is no longer available; Resolve Correction is only for historical correction holds."
       ],
       "on_pages": {},
       "source_files": {
-        "templates/reimbursement_delivery_history.php": "d217badcd6b6bc98e554cee18abbb22100c4fcd8f7249a91ff797129720b0785",
-        "reimbursement_workflow_helpers.php": "cef748fb18d74d1dbeeb3191eda5ab4da45ac06f764faddb0be640656623cb38",
-        "reimbursement_request.php": "fbeb0a3d30d6f02eee2c5cea8ba0d4bcf3da37c199b74af98c5cc7a3e7044833",
+        "templates/reimbursement_delivery_history.php": "bed4b63dd608270259f8a62153107a1b5f2168a9fbf41355db71cc9b8130f878",
+        "reimbursement_workflow_helpers.php": "2cbe107d07727b9767ec39969d45786e765d91eb8488252ef2970a698e32883c",
+        "reimbursement_request.php": "f29900664d2835a951e02e9398f163f3c22ac9f1dbeff421f786d93d76188c89",
         "reimbursement_void_helpers.php": "73849f2dd277e4c512c742ccdaea0a8ffd5e70e6d007b9076f53cb34018ce8dc",
         "templates/reimbursement_void_dialog.php": "3c25863f5e778883e9a3fb51f6bd1e8bd0cd28ee47fc7a72154400a648dfbbd1"
       },

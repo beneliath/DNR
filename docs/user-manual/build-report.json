@@ -1,5 +1,5 @@
 {
-  "version": "2.11.51",
+  "version": "2.11.58",
   "edition_date": "November 30, 2026",
   "pages": 204,
   "screenshots": 125,
@@ -325,7 +325,7 @@
     "topic-10-screen-reference-delivery-recovery-and-correction": 118,
     "topic-10-screen-reference-chart-of-accounts": 118,
     "topic-10-screen-reference-reimbursement-setup-and-profile": 118,
-    "topic-10-reimbursement-troubleshooting-and-access": 118,
+    "topic-10-reimbursement-troubleshooting-and-access": 119,
     "shot-reimbursement-expenses": 120,
     "end-shot-reimbursement-expenses": 120,
     "shot-reimbursement-selection": 121,
@@ -543,7 +543,7 @@
     "__total__": 204
   },
   "outline_entries": 409,
-  "edition_scope": "Application release 2.11.51",
+  "edition_scope": "Application release 2.11.58",
   "sources": [
     "src/bulk_delete.php",
     "src/bulk_delete_helpers.php",

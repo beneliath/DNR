@@ -54,15 +54,15 @@ function recoverReimbursementDelivery(mysqli $conn, int $id, int $deliveryId, in
     try {
         $request=$conn->execute_query('SELECT * FROM reimbursement_requests WHERE id=? FOR UPDATE',[$id])->fetch_assoc();
         if (!$request || ((int)$request['user_id']!==$userId && !$isAdmin)) throw new InvalidArgumentException('Only the request owner or an Admin can manage delivery.');
+        if ($request['status'] === 'voided') throw new InvalidArgumentException('This request is VOID and read-only. It can only be archived or deleted.');
         $delivery=$conn->execute_query('SELECT * FROM reimbursement_email_deliveries WHERE id=? AND request_id=? FOR UPDATE',[$deliveryId,$id])->fetch_assoc();
-        $isVoidNotice = ($delivery['message_kind'] ?? '') === 'void';
-        if ($isVoidNotice ? $request['status'] !== 'voided' : ($request['status'] !== 'submitted' || $request['correction_at'] !== null || (int)$request['is_archived'])) {
-            throw new InvalidArgumentException('The original request cannot be resent after voiding. For other requests, restore the request and resolve any correction before resending.');
+        if ($request['status'] !== 'submitted' || $request['correction_at'] !== null || (int)$request['is_archived']) {
+            throw new InvalidArgumentException('Restore the request and resolve any correction before resending.');
         }
         $allowed=$action==='retry_delivery'?['failed']:['sent','delivery_uncertain','cancelled'];
-        if (!$delivery || !in_array($delivery['status'],$allowed,true)) throw new InvalidArgumentException('Delivery state changed. Refresh and review its current status.');
+        if (!$delivery || $delivery['message_kind'] !== 'submission' || !in_array($delivery['status'],$allowed,true)) throw new InvalidArgumentException('Delivery state changed. Refresh and review its current status.');
         if (!$providerChecked) throw new InvalidArgumentException('Confirm you reviewed delivery history and approve sending this copy.');
-        $snapshot=$isVoidNotice ? reimbursementVoidNoticeSnapshot($conn,$id) : reimbursementSnapshot($conn,$id);
+        $snapshot=reimbursementSnapshot($conn,$id);
         $message=$snapshot['deliveries'][(string)$deliveryId] ?? null;
         if (!$message) throw new InvalidArgumentException('The original approved message is unavailable or past its 365-day recovery period. Contact the bookkeeper using the original package; do not submit these expenses again.');
         $conn->execute_query("UPDATE reimbursement_email_deliveries SET status='pending',attempts=0,next_attempt_at=UTC_TIMESTAMP(),processing_started_at=NULL,delivery_started_at=NULL,claim_token=NULL,smtp_message_id=NULL,sent_at=NULL,last_error=NULL,payload_ciphertext=? WHERE id=?",[\Dnr\Security\ApplicationKey::seal(json_encode($message,JSON_THROW_ON_ERROR)),$deliveryId]);

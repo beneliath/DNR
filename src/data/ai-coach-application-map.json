@@ -3290,7 +3290,7 @@
       ]
     },
     "reimbursement_request.php": {
-      "sha256": "fbeb0a3d30d6f02eee2c5cea8ba0d4bcf3da37c199b74af98c5cc7a3e7044833",
+      "sha256": "f29900664d2835a951e02e9398f163f3c22ac9f1dbeff421f786d93d76188c89",
       "controls": [
         {
           "kind": "a",
@@ -3309,6 +3309,10 @@
         {
           "kind": "a",
           "label": "Download Report PDF"
+        },
+        {
+          "kind": "h2",
+          "label": "VOID \u00b7 Historical Record"
         },
         {
           "kind": "a",
@@ -3390,12 +3394,16 @@
         },
         {
           "kind": "button",
+          "label": "Archive Request"
+        },
+        {
+          "kind": "button",
           "label": "Delete Request"
         }
       ]
     },
     "reimbursement_requests.php": {
-      "sha256": "3682e9320ab6307df02a0678e384eac21b6d9f808576c73e4c55dbbc6a7917b8",
+      "sha256": "209ec4f42c9ed145d93057bad1a72653fd905cf98174cdd584153439fc382496",
       "controls": [
         {
           "kind": "a",
@@ -3426,7 +3434,7 @@
         },
         {
           "kind": "label",
-          "label": "StatusAll StatusesDraftSubmittedVoided"
+          "label": "StatusAll StatusesDraftSubmittedVOID"
         },
         {
           "kind": "label",
@@ -3523,7 +3531,7 @@
       ]
     },
     "reimbursement_submit.php": {
-      "sha256": "9695d252ad6adde5cfde35ecc3119e1a1fdf897af79a1154241ae5bb420deae3",
+      "sha256": "04df7787cf94db98daec9d2345cc50d38fcf722cb1f6cd75969b63a9a1b092f1",
       "controls": [
         {
           "kind": "a",

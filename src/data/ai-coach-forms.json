@@ -350,7 +350,7 @@
       "condition": "Use + Add Expense for expense receipts and account selection. + Add Mileage opens Date, Origin Location, Destination Location, Starting Odometer Reading, optional Ending Odometer Reading, and Description or Purpose. Mileage uses 6110 Mileage Reimbursement automatically and retains its saved rate. Without an ending reading it stays Incomplete and cannot enter a request. Create and edit only your own active editable entries; submitted content is locked. Save Expense and Save Mileage return to the expense list after a successful save. The mileage reminder appears there once; validation errors keep you on the form.",
       "source_files": {
         "reimbursement_expense.php": "a796c75906c1976277a4eab67ed909f0c36b8fcbab84a20e0d20d3ff64147152",
-        "reimbursement_helpers.php": "5e6da939c0744ca6ab2e0c516c3a41748be7ea61710a23a431e302ffc6140072",
+        "reimbursement_helpers.php": "72770b37a9e6824a28eaa57777258fc37068b029c88936e6a2e6c56429330b48",
         "reimbursement_mileage_helpers.php": "29c40b2379741cc4622715b0647b0125fc1fc28412dc4c357d5eab6c0bae9cc3",
         "templates/reimbursement_mileage_fields.php": "e62c022bb2817b8334020f291a607a4c49e4b79d024c6af3f393aada8f89035b",
         "assets/js/date-picker.mjs": "f2eb49279a81ba810499b12deea80c3ddfe15d342dc8bd651c76275636a0f4c2",
@@ -405,7 +405,7 @@
             "\\b(edit|delete|remove|change|unlock)\\b"
           ],
           "source": "manual-topic-reimbursements-track-delivery-and-handle-corrections",
-          "message": "Submitted expenses and receipts stay locked until the request owner or an Admin voids the request. Restore an archived request to Active first, then open it and select VOID REQUEST beside Submitted. Enter the reason and confirm: everyone on the original distribution, including the owner, is notified with that reason. The expenses become available for correction and a future request; the original request and package remain in history.",
+          "message": "Submitted expenses and receipts stay locked until the request owner or an Admin voids the request. Restore an archived request to Active first, then open it and select VOID REQUEST beside Submitted. Enter the reason and confirm: everyone on the original distribution, including the owner, is notified with that reason. The expenses become available for correction and a future request; the original request is marked VOID and serves only as a historical record. It cannot be edited, resubmitted, or restored to Active; the owner or an Admin can Archive or Delete it. Deleting that record keeps its expenses, receipts, replacement requests, and queued void notices.",
           "question": ""
         }
       ]
@@ -424,8 +424,8 @@
       "condition": "Only the signed-in owner can select unclaimed Available expenses or edit an active draft. Mileage must have an Ending Odometer Reading before selection or addition to a request; incomplete mileage is excluded.",
       "source_files": {
         "reimbursements.php": "ae6ec6934271adc82bb5e02c36beee0cd757b4584f2379d02c83729656617f7d",
-        "reimbursement_request.php": "fbeb0a3d30d6f02eee2c5cea8ba0d4bcf3da37c199b74af98c5cc7a3e7044833",
-        "reimbursement_requests.php": "3682e9320ab6307df02a0678e384eac21b6d9f808576c73e4c55dbbc6a7917b8",
+        "reimbursement_request.php": "f29900664d2835a951e02e9398f163f3c22ac9f1dbeff421f786d93d76188c89",
+        "reimbursement_requests.php": "209ec4f42c9ed145d93057bad1a72653fd905cf98174cdd584153439fc382496",
         "assets/js/date-picker.mjs": "f2eb49279a81ba810499b12deea80c3ddfe15d342dc8bd651c76275636a0f4c2"
       },
       "controls": {
@@ -474,11 +474,11 @@
       "entry": "Requests → Submit icon on your active draft, or request → Review and Submit",
       "condition": "Review recipients, expense descriptions below each Merchant / Payee in the email preview, report PDF, expense CSV, and receipts before confirming. Reduce Photo Sizes creates smaller email copies without changing original uploads; download the package and check receipt readability. Submission queues email and locks content.",
       "source_files": {
-        "reimbursement_submit.php": "9695d252ad6adde5cfde35ecc3119e1a1fdf897af79a1154241ae5bb420deae3",
+        "reimbursement_submit.php": "04df7787cf94db98daec9d2345cc50d38fcf722cb1f6cd75969b63a9a1b092f1",
         "reimbursement_submission_helpers.php": "f064cc7dabb925c4fc6f07e3e70e72d59fd12d187895ecbb2b469e9a6a726046",
-        "reimbursement_request.php": "fbeb0a3d30d6f02eee2c5cea8ba0d4bcf3da37c199b74af98c5cc7a3e7044833",
+        "reimbursement_request.php": "f29900664d2835a951e02e9398f163f3c22ac9f1dbeff421f786d93d76188c89",
         "reimbursement_photo_helpers.php": "ac4c993d867110a05f8183b01fb6391209a9d34a652a24899cb4f5f063cec499",
-        "reimbursement_workflow_helpers.php": "cef748fb18d74d1dbeeb3191eda5ab4da45ac06f764faddb0be640656623cb38"
+        "reimbursement_workflow_helpers.php": "2cbe107d07727b9767ec39969d45786e765d91eb8488252ef2970a698e32883c"
       },
       "controls": {
         "reimbursement-confirm": {

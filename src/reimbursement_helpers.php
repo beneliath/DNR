@@ -352,23 +352,48 @@ function submitReimbursementRequest(mysqli $conn, int $id, int $userId, bool $ma
     }
 }
 
+function archiveReimbursementRequest(mysqli $conn, int $id, int $userId, bool $isAdmin, bool $archived): void
+{
+    $conn->begin_transaction();
+    try {
+        $request = $conn->execute_query('SELECT user_id, status, is_archived FROM reimbursement_requests WHERE id = ? FOR UPDATE', [$id])->fetch_assoc();
+        if (!$request || ((int) $request['user_id'] !== $userId && !$isAdmin)) {
+            throw new InvalidArgumentException('Request not found.');
+        }
+        if ($request['status'] === 'voided' && !$archived) {
+            throw new InvalidArgumentException('A VOID request is a historical record and cannot be restored to Active.');
+        }
+        if ((bool) $request['is_archived'] !== $archived) {
+            $conn->execute_query('UPDATE reimbursement_requests SET is_archived = ? WHERE id = ?', [(int) $archived, $id]);
+            reimbursementEvent($conn, 'request', $id, $archived ? 'archive' : 'restore', '', $userId);
+        }
+        $conn->commit();
+    } catch (Throwable $e) {
+        $conn->rollback();
+        throw $e;
+    }
+}
+
 function deleteReimbursementRequest(mysqli $conn, int $id, int $userId, bool $isAdmin): void
 {
     $conn->begin_transaction();
     try {
         $request = $conn->execute_query('SELECT user_id, status, is_archived FROM reimbursement_requests WHERE id = ? FOR UPDATE', [$id])->fetch_assoc();
         if (!$request) throw new InvalidArgumentException('Request not found.');
-        if ($request['status'] !== 'draft') {
-            throw new InvalidArgumentException('Submitted and voided requests are permanent records. Archive the request instead.');
+        $isVoided = $request['status'] === 'voided';
+        if ($request['status'] !== 'draft' && !$isVoided) {
+            throw new InvalidArgumentException('Submitted requests cannot be deleted. Archive or void the request first.');
         }
-        if ((int) $request['user_id'] !== $userId) {
-            throw new InvalidArgumentException('Only the request owner can delete a draft.');
+        if ((int) $request['user_id'] !== $userId && !($isVoided && $isAdmin)) {
+            throw new InvalidArgumentException('Only the owner can delete a draft. The owner or an Admin can delete a VOID request.');
         }
-        if ((int) $request['is_archived']) {
+        if (!$isVoided && (int) $request['is_archived']) {
             throw new InvalidArgumentException('Restore the draft before deleting it.');
         }
-        // Request items cascade away; their expenses and receipts remain available.
-        reimbursementEvent($conn,'request',$id,'draft_deleted','',$userId);
+        // Voiding already released the expenses. Never touch links belonging to a replacement request.
+        // Delivery rows retain their payloads and detach via ON DELETE SET NULL, so queued void notices still send.
+        if ($isVoided) $conn->execute_query('DELETE FROM reimbursement_submissions WHERE id = ?', [$id]);
+        reimbursementEvent($conn,'request',$id,$isVoided ? 'voided_deleted' : 'draft_deleted','',$userId);
         $conn->execute_query('DELETE FROM reimbursement_requests WHERE id = ?', [$id]);
         $conn->commit();
     } catch (Throwable $e) {
