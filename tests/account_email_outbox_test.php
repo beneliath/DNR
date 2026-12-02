@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../vendor/autoload.php';
 require_once __DIR__ . '/../src/email_helpers.php';
+require_once __DIR__ . '/../src/engagement_email_helpers.php';
+require_once __DIR__ . '/../src/reimbursement_email_helpers.php';
 
 function expectAccountOutbox(bool $condition, string $message): void
 {
@@ -34,6 +36,39 @@ expectAccountOutbox(
         && !str_contains($sealed, 'recover_password.php'),
     'account links should use the canonical origin and remain encrypted at rest.'
 );
+
+$normalizers = [
+    'normalizeOptionalAccountEmail',
+    'engagementEmailNormalizeOptionalAddress',
+    'reimbursementEmailNormalizeOptionalAddress',
+];
+foreach (['decryptQueuedEngagementEmail', 'decryptQueuedReimbursementEmail'] as $decrypt) {
+    $payload = ['recipient' => 'target@example.test', 'subject' => 'Subject', 'body' => 'Body'];
+    $ciphertext = \Dnr\Security\ApplicationKey::seal(json_encode($payload, JSON_THROW_ON_ERROR));
+    expectAccountOutbox($decrypt($ciphertext)['reply_to'] === '', 'older queued messages may omit reply-to.');
+    $normalizers[] = static function (mixed $address) use ($decrypt, $payload): string {
+        $payload['reply_to'] = $address;
+        $ciphertext = \Dnr\Security\ApplicationKey::seal(json_encode($payload, JSON_THROW_ON_ERROR));
+        return $decrypt($ciphertext)['reply_to'];
+    };
+}
+foreach ($normalizers as $normalize) {
+    foreach ([null, false, '', " \t\r\n", [], ['ignored@example.test'], new stdClass()] as $address) {
+        expectAccountOutbox($normalize($address) === '', 'empty and non-scalar optional addresses remain empty.');
+    }
+    expectAccountOutbox(
+        $normalize(" \tUser+Tag@Example.test\r\n") === 'user+tag@example.test',
+        'optional reply-to addresses are trimmed and lowercased.'
+    );
+    foreach ([true, 0, 1.5, 'invalid', "user@example.test\r\nBcc: other@example.test", str_repeat('a', 255) . '@example.test'] as $address) {
+        try {
+            $normalize($address);
+            expectAccountOutbox(false, 'invalid nonempty optional addresses must be rejected.');
+        } catch (InvalidArgumentException $error) {
+            expectAccountOutbox($error->getMessage() === 'Enter a valid email address.', 'the validation error remains unchanged.');
+        }
+    }
+}
 
 $outbox_source = file_get_contents(__DIR__ . '/../src/email_helpers.php');
 expectAccountOutbox(

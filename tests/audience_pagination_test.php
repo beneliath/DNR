@@ -6,6 +6,17 @@ $checks=0;
 function paginationExpect(bool $ok,string $message):void{global $checks;if(!$ok)throw new RuntimeException($message);$checks++;}
 foreach([10,25,50,100]as$size)paginationExpect(audiencePageSize(['per_page'=>(string)$size])===$size,'Standard sizes are accepted');
 foreach([0,-1,20,101,'25x',[],null]as$invalid)paginationExpect(audiencePageSize(['per_page'=>$invalid])===25,'Invalid size falls back safely');
+ob_start();
+audienceInputs(['zero'=>0,'blank'=>'','null'=>null,'false'=>false,'nested'=>['tags'=>[7,9],'q'=>'"><script>&'],'empty'=>[]], 'filters');
+$inputHtml=ob_get_clean();
+$inputDocument=new DOMDocument();@$inputDocument->loadHTML($inputHtml);
+$inputValues=[];
+foreach($inputDocument->getElementsByTagName('input')as$input)$inputValues[$input->getAttribute('name')]=$input->getAttribute('value');
+paginationExpect($inputValues===[
+    'filters[zero]'=>'0','filters[blank]'=>'','filters[null]'=>'','filters[false]'=>'',
+    'filters[nested][tags][0]'=>'7','filters[nested][tags][1]'=>'9','filters[nested][q]'=>'"><script>&',
+], 'Shared hidden fields preserve nested names, zeroes, empty values and optional prefixes');
+paginationExpect(!str_contains($inputHtml,'<script>'),'Shared hidden field values are HTML escaped');
 $base=['view'=>'contact','id'=>7,'activity_type'=>'email_click','activity_days'=>90,'tags'=>['1','2'],'trash'=>'1','activity_page'=>2,'activity_size'=>25];
 foreach([0,1,70]as$total)foreach([1,2,999]as$page){
  ob_start();audiencePagination(['total'=>$total,'page'=>$page,'size'=>25,'page_key'=>'activity_page','size_key'=>'activity_size','label'=>'Connection activity pages','url'=>static fn(array $p=[])=>'audience.php?'.http_build_query(array_replace($base,$p))]);$html=ob_get_clean();

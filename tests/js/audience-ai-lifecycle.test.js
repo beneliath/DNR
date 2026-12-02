@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
 const {runInNewContext} = require('node:vm');
+const {create: createUserTime} = require('../../src/assets/js/user-time.js');
 const source = readFileSync(require('node:path').join(__dirname,'../../src/assets/js/audience-pagination.mjs'),'utf8').replace(/^export /gm,'')+'\n'+readFileSync(require('node:path').join(__dirname,'../../src/assets/js/audience-ai.js'),'utf8').replace(/^import .*$/gm,'');
 class Element {
   constructor(){this.listeners={};this.children=[];this.hidden=true;this.value='';this.textContent='';this.dataset={};this.style={setProperty(){}};this.scrollHeight=44;this.scrollTop=0;this.classList={toggle(){},add(){}};}
@@ -25,7 +26,7 @@ function page(fetcher, mode='content', options={}){
   const context={document:{getElementById:()=>({textContent:JSON.stringify({mode,key:'account-role-session',endpoint:'audience_ai_api.php',enabled:true,window:options.window||{start:'2026-01-01'}})}),querySelector:selector=>selector==='[data-ai-root]'?root:selector==='[data-ai-history-confirm]'&&options.omitConfirmation?null:options.chat||options.historyItems?find(selector):null,createElement:tag=>Object.assign(new Element(),{tagName:tag}),createTextNode:text=>Object.assign(new Element(),{textContent:text}),createElementNS:(_,tag)=>Object.assign(new Element(),{tagName:tag}),addEventListener(){}},
     FormData:class{constructor(){return [['text',form.elements.text.value],['prompt',form.elements.prompt.value],['operation',mode==='analytics'?'analyze':'rewrite']][Symbol.iterator]();}},
     crypto:{randomUUID:()=> `01234567-1234-1234-1234-${String(++sequence).padStart(12,'0')}`},sessionStorage:{getItem:()=>saved,setItem:(_,value)=>{saved=value;},removeItem:()=>{saved=null;}},
-    localStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)},window:{addEventListener(){},DnrAdminUnlock:options.omitUnlock?undefined:{request:async()=>{unlockRequests++;return options.unlock?options.unlock():true;}}},Event:class{constructor(type){this.type=type;}},
+    localStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)},window:{addEventListener(){},DnrUserTime:createUserTime(options.timezone),DnrAdminUnlock:options.omitUnlock?undefined:{request:async()=>{unlockRequests++;return options.unlock?options.unlock():true;}}},Event:class{constructor(type){this.type=type;}},
     AbortController,setTimeout:()=>1,clearTimeout(){},navigator:{clipboard:options.clipboard},console,
     fetch:async(url,requestOptions)=>{requests.push({url,options:requestOptions});return {ok:true,json:()=>url.endsWith('?action=history')?{items:options.historyItems||[],can_remove_history:options.canRemoveHistory!==false}:fetcher(url,requestOptions)};}};
   runInNewContext(source,context);
@@ -173,14 +174,21 @@ test('a prior prompt can be copied without changing the current draft',async()=>
   assert.equal(p.find('[data-ai-form]').elements.prompt.value,'Unsaved draft');
 });
 
-test('recent history keeps its prompt and timestamp without a copy action',async()=>{
-  const saved={client_request_id:'saved-prompt',question:'How many connections are in Germany?',manual_topic:'audience-ai:analytics',outcome:'complete',created_at:'2026-10-30 20:03:29.000000'};
-  const p=page(()=>({state:'complete',response:analyticsReply}),'analytics',{chat:true,window:reportWindow,historyItems:[saved]});
-  await tick();
-  const entry=p.find('[data-ai-history]').children[0];
-  assert.equal(entry.children[0].className,'ai-history-open');
-  assert.equal(entry.children.some(child=>child.className?.includes('ai-history-copy')),false);
-  assert.match(textOf(entry.children[0]),/How many connections are in Germany\?.*2026-10-30 20:03:29 UTC/);
+test('recent history keeps its prompt and uses the profile timezone',async()=>{
+  const saved={client_request_id:'saved-prompt',question:'How many connections are in Germany?',manual_topic:'audience-ai:analytics',outcome:'complete',created_at:'2026-12-02 00:22:40.000000'};
+  for (const [timezone, expected] of [
+    [undefined, 'Dec 2, 2026, 12:22:40 AM UTC'],
+    ['America/Chicago', 'Dec 1, 2026, 6:22:40 PM CST'],
+    ['Asia/Kolkata', 'Dec 2, 2026, 5:52:40 AM GMT+5:30']
+  ]) {
+    const p=page(()=>({state:'complete',response:analyticsReply}),'analytics',{chat:true,window:reportWindow,historyItems:[saved],timezone});
+    await tick();
+    const entry=p.find('[data-ai-history]').children[0];
+    assert.equal(entry.children[0].className,'ai-history-open');
+    assert.equal(entry.children.some(child=>child.className?.includes('ai-history-copy')),false);
+    assert.ok(textOf(entry.children[0]).includes(saved.question));
+    assert.ok(textOf(entry.children[0]).includes(expected));
+  }
 });
 
 test('a saved count source opens its matching connections instead of linking back to the count card',async()=>{

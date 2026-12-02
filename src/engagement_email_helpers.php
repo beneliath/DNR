@@ -968,10 +968,7 @@ function decryptQueuedEngagementEmail(string $ciphertext): array
 
 function engagementEmailNormalizeOptionalAddress(mixed $address): string
 {
-    if (!is_scalar($address) || trim((string) $address) === '') {
-        return '';
-    }
-    return normalizeAccountEmail($address);
+    return normalizeOptionalAccountEmail($address);
 }
 
 function completeQueuedEngagementEmail(mysqli $conn, int $deliveryId, ?string $claimToken = null): void

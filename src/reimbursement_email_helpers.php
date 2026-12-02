@@ -151,10 +151,7 @@ function reimbursementEmailIndividualManifest(mixed $value): array
 
 function reimbursementEmailNormalizeOptionalAddress(mixed $address): string
 {
-    if (!is_scalar($address) || trim((string) $address) === '') {
-        return '';
-    }
-    return normalizeAccountEmail($address);
+    return normalizeOptionalAccountEmail($address);
 }
 
 function completeQueuedReimbursementEmail(mysqli $conn, int $deliveryId, ?string $claimToken = null): void
@@ -306,7 +303,7 @@ function reimbursementAttachmentsFromVerifiedZip(array $zipAttachment, array $ma
         if ($archive->numFiles !== count($manifest)) throw new DomainException('The reimbursement package contents changed.');
         foreach ($manifest as $entry) {
             $stat = $archive->statName($entry['archive_path']);
-            if (!$stat || !isset($stat['size'])) throw new DomainException('A reimbursement attachment is missing.');
+            if (!$stat) throw new DomainException('A reimbursement attachment is missing.');
         }
         return [$zipAttachment];
     } finally {
