@@ -290,7 +290,8 @@ def main():
                           'user-timezone': ('user_timezone_http_integration_test.php', 'admin_user_profile_http_integration_test.php'),
                           'audience-planner': ('audience_planner_lifecycle_http_integration_test.php',),
                           'audience-template-transfer': ('audience_template_transfer_http_integration_test.php',),
-                          'audience-security': ('audience_public_security_http_integration_test.php',),
+                          'audience-security': ('audience_public_security_http_integration_test.php',
+                                                'audience_notification_history_integration_test.php', 'audience_notification_history_http_integration_test.php'),
                           'audience-data': ('audience_data_management_integration_test.php',),
                           'audience-performance': ('audience_performance_integration_test.php',
                                                    'audience_workspace_performance_http_integration_test.php')}[sys.argv[1]]
