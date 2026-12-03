@@ -47,6 +47,9 @@ html.dark-mode .audience-manual{
 .audience-manual [hidden]{display:none!important}
 .audience-manual :is(h1,h2,h3){color:var(--audience-text)}
 .audience-manual p{margin:0 0 1em}
+.audience-manual .manual-caution{padding:16px 20px;border:2px solid #b77708;border-radius:8px;background:#fff4d6;color:#493200}
+.audience-manual .manual-caution-icon{margin-right:6px;font-size:1.35em}
+html.dark-mode .audience-manual .manual-caution{background:#392c12;color:#ffe6ac;border-color:#d6a13b}
 .audience-manual a{color:var(--audience-link);text-underline-offset:3px}
 .audience-manual a:hover{text-decoration:underline}
 .audience-manual :is(a,input,button):focus-visible{outline:2px solid var(--audience-link);outline-offset:4px}

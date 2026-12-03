@@ -20,7 +20,7 @@ version=(ROOT/'VERSION').read_text().strip()
 assert report['version']==version and f'Version {version} | {report["edition"]}' in ' '.join(texts[0].split())
 
 ids={p.indirect_reference.idnum:n for n,p in enumerate(pages)}
-links=0
+links=0;external_links=0
 for number,page in enumerate(pages,1):
     if number>1:assert f'{number} / {len(pages)}' in texts[number-1],('Missing page total',number)
     if 1<number<len(pages):assert 'Next >' in texts[number-1],('Missing next-page link',number)
@@ -28,9 +28,15 @@ for number,page in enumerate(pages,1):
     for ref in page.get('/Annots',[]):
         ann=ref.get_object()
         if ann.get('/Subtype')!='/Link':continue
-        links+=1;dest=ann.get('/Dest')
+        x0,y0,x1,y1=map(float,ann['/Rect']);assert 0<=x0<x1<=612 and 0<=y0<y1<=792
+        dest=ann.get('/Dest')
         if dest is None:
-            action=ann.get('/A',{});assert action.get('/S')=='/GoTo';dest=action['/D']
+            action=ann.get('/A',{})
+            if action.get('/S')=='/URI':
+                assert str(action['/URI']).startswith('https://'),('Unsafe source link',number)
+                external_links+=1;continue
+            assert action.get('/S')=='/GoTo';dest=action['/D']
+        links+=1
         assert isinstance(dest,list) and dest[0].idnum in ids,('Broken destination',number,dest)
         x0,y0,x1,y1=map(float,ann['/Rect']);assert 0<=x0<x1<=612 and 0<=y0<y1<=792
 outline=[]
@@ -91,6 +97,6 @@ with pdfplumber.open(PDF) as pdf:
             body_chars=[c for c in page.chars if 40<c['top']<748 and c['text'].strip()]
             assert body_chars,('No body text',number)
 assert links>350 and len(outline)>100
-result={'pages':len(pages),'chapters':len(chapters),'native_3x_figures':figure_count,'minimum_effective_dpi':report['minimum_effective_dpi'],'verified_internal_links':links,'verified_bookmarks':len(outline),'lossless_pixel_matches':figure_count,'page_bounds':'passed','pdf_sha256':report['pdf_sha256']}
+result={'pages':len(pages),'chapters':len(chapters),'native_3x_figures':figure_count,'minimum_effective_dpi':report['minimum_effective_dpi'],'verified_internal_links':links,'verified_external_links':external_links,'verified_bookmarks':len(outline),'lossless_pixel_matches':figure_count,'page_bounds':'passed','pdf_sha256':report['pdf_sha256']}
 (DATA/'verification.json').write_text(json.dumps(result,indent=2)+'\n')
 print(json.dumps(result,indent=2))

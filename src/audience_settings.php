@@ -2,8 +2,8 @@
 declare(strict_types=1);
 
 const AUDIENCE_DAILY_SUMMARY_TIME_ZONE = 'America/Chicago';
-const AUDIENCE_DEFAULT_HARD_BOUNCE_THRESHOLD = 5;
-const AUDIENCE_MAX_HARD_BOUNCE_THRESHOLD = 10;
+const AUDIENCE_DEFAULT_HARD_BOUNCE_THRESHOLD = 1;
+const AUDIENCE_MAX_HARD_BOUNCE_THRESHOLD = 5;
 
 function audienceHardBounceThreshold(mixed $value):?int
 {
@@ -91,8 +91,8 @@ trait AudienceSettings
     {
         $s=audienceJson($this->one('SELECT settings_json FROM marketing_audiences WHERE id=?',[$this->audienceId])['settings_json']);$p=$s['subscriber_notifications']??[];
         if(empty($p['generation']))return [];
-        $events=$this->all("SELECT e.id,e.contact_id,e.event_type,e.details_json,e.created_at FROM marketing_contact_events e JOIN marketing_contacts c ON c.id=e.contact_id WHERE c.audience_id=? AND c.deleted_at IS NULL AND e.id>? AND e.created_at>=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 30 DAY) AND e.event_type IN ('contact_added','subscription_changed','subscription-confirmed','status') ORDER BY e.id DESC LIMIT 100",[$this->audienceId,$p['start_event']]);
-        $result=[];foreach($events as$e){$kind=audienceSubscriptionChange($e['event_type'],audienceJson($e['details_json']));if($kind&&!empty($p['in_app_'.$kind]))$result[]=$e+['kind'=>$kind];if(count($result)>=10)break;}
+        $events=$this->all("SELECT e.id,e.contact_id,e.event_type,e.details_json,e.created_at FROM marketing_contact_events e JOIN marketing_contacts c ON c.id=e.contact_id WHERE c.audience_id=? AND c.deleted_at IS NULL AND e.id>? AND e.created_at>=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 30 DAY) AND e.event_type IN ('contact_added','subscription_changed','subscription-confirmed','status') ORDER BY e.id DESC",[$this->audienceId,$p['start_event']]);
+        $result=[];foreach($events as$e){$kind=audienceSubscriptionChange($e['event_type'],audienceJson($e['details_json']));if($kind&&!empty($p['in_app_'.$kind]))$result[]=$e+['kind'=>$kind];}
         if(!empty($p['in_app_digest'])){
             $counts=audienceNotificationDigest($this->db,$this->audienceId,$p,time());
             if(array_sum($counts))array_unshift($result,['kind'=>'digest','signup'=>$counts['signup'],'unsubscribe'=>$counts['unsubscribe'],'created_at'=>gmdate('Y-m-d').' 00:00:00']);

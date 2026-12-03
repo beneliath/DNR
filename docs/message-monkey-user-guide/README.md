@@ -1,5 +1,16 @@
 # MessageMonkey Comprehensive User Guide
 
+The December 3, 2026 edition documents MessageMonkey in MOED 2.11.63. It adds
+Audience Settings instructions and two new screenshots, and refreshes the
+Subscriber Notifications figure from an isolated preview with fictional data.
+Sender defaults and Cleaning and Notifications use two panes on desktop and
+stack on smaller screens; one save applies both. The hard-bounce threshold is
+1 through 5, with 1 as the default. A highlighted
+caution with a vector warning symbol explains sender-reputation and delivery
+risks, links to Amazon SES guidance reviewed on December 3, and distinguishes
+bounce cleaning from unsubscribe archiving. The same caution appears beside the
+setting in the application. All figures retain native 3x pixels.
+
 The November 28, 2026 edition documents MessageMonkey in MOED 2.11.45. It
 refreshes the mobile workspace, Tags, Segments, templates, email designer,
 Automations, and Subscriber Preferences figures after the UI consistency fixes.

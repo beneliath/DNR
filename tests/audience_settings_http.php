@@ -20,9 +20,11 @@ audienceHttpExpect(in_array($editorDenied['status'],[200,403],true)&&$noticeVers
 audienceHttpExpect(!str_contains($editor('audience.php?view=settings')['body'],'name="hard_bounce_threshold"'),'Hard bounce threshold controls are administrator only');
 audienceHttpExpect(!str_contains($editor('audience.php?view=settings')['body'],'name="auto_archive_unsubscribed"'),
     'The auto-archive setting is administrator only');
-$badThreshold=$admin('audience.php?view=settings',array_replace($noticeDefaults,['version'=>$noticeVersion(),'hard_bounce_threshold'=>'0']));
-audienceHttpExpect($badThreshold['status']===200&&str_contains($badThreshold['body'],'Choose a hard bounce threshold')
-    &&$noticeVersion()===(int)$noticeAudience['version'],'Out of range thresholds do not change Audience Settings');
+foreach(['0','6']as$invalidThreshold){
+    $badThreshold=$admin('audience.php?view=settings',array_replace($noticeDefaults,['version'=>$noticeVersion(),'hard_bounce_threshold'=>$invalidThreshold]));
+    audienceHttpExpect($badThreshold['status']===200&&str_contains($badThreshold['body'],'Choose a hard bounce threshold from 1 to 5.')
+        &&$noticeVersion()===(int)$noticeAudience['version'],'Out of range thresholds do not change Audience Settings');
+}
 $badNotice=$admin('audience.php?view=settings',array_replace($noticeDefaults,['version'=>$noticeVersion(),'signup_emails'=>'outside@example.test']));
 audienceHttpExpect($badNotice['status']===200&&str_contains($badNotice['body'],'verified email addresses'),'Unverified or foreign staff addresses are rejected');
 $noticeBefore=$noticeVersion();

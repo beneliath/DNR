@@ -90,7 +90,7 @@ function totp() {
         else if (action.op === 'hover') await locator.hover();
         else await locator.click();
       }
-      if (shot.focus) await page.locator(shot.focus).first().evaluate(element => { element.scrollIntoView({block:'start'}); window.scrollBy(0,-90); });
+      if (shot.focus) await page.locator(shot.focus).first().evaluate((element, offset) => { element.scrollIntoView({block:'start'}); window.scrollBy(0,-offset); }, shot.focus_offset_css ?? 90);
       if (shot.id === 'interaction-locations') await page.waitForTimeout(2500);
       await page.evaluate(() => document.fonts.ready);
       await page.waitForTimeout(200);

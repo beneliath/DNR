@@ -1814,14 +1814,25 @@
       "source": "Native browser PNG; no resizing or sharpening",
       "device_scale_factor": 3,
       "viewport_css": {
-        "width": 1280,
-        "height": 1000
+        "width": 1600,
+        "height": 1100
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-24",
-      "sha256": "ad40faf031f0b7225469d9a2ec541583c2cb3b5eb42e13fa8112ff68e23e37c1"
-    }
+      "captured_at": "2026-12-03",
+      "sha256": "f243309c110d68c4d0296d176736afe180d5c3e692665b2473f450af90ddc590"
+    },
+    "focus_offset_css": 175,
+    "viewport": {
+      "width": 1600,
+      "height": 1100
+    },
+    "crop": [
+      2832,
+      495,
+      1836,
+      2036
+    ]
   },
   {
     "id": "writing-ai",
@@ -2155,5 +2166,69 @@
         3000
       ]
     }
+  },
+  {
+    "id": "audience-defaults",
+    "chapter": 2,
+    "title": "Review Audience Settings and save defaults",
+    "route": "audience.php?view=settings",
+    "steps": [
+      "Open Audience > Settings as an Admin or SuperAdmin. Sender defaults appear on the left and Cleaning and Notifications on the right.",
+      "Review the sender defaults, bounce threshold, and notification preferences. On smaller screens, the panes stack vertically.",
+      "Choose Save Audience Defaults to save both panes together."
+    ],
+    "file": "screenshots/audience-defaults.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 3,
+      "viewport_css": {
+        "width": 1600,
+        "height": 1100
+      },
+      "clip_css": null,
+      "theme": "light",
+      "captured_at": "2026-12-03",
+      "sha256": "b506f0802a5ab44def8745cf82407af18bb2dac4849e9b49c38e22af7fa2c603"
+    },
+    "viewport": {
+      "width": 1600,
+      "height": 1100
+    }
+  },
+  {
+    "id": "audience-bounce-cleaning",
+    "chapter": 2,
+    "title": "Clean addresses after the first hard bounce",
+    "route": "audience.php?view=settings",
+    "focus": "label[for=\"setting-hard-bounce-threshold\"]",
+    "steps": [
+      "Choose Consecutive Hard Bounces Before Cleaning. The allowed range is 1 through 5; 1 (Default) cleans after the first permanent bounce.",
+      "Keep 1 to avoid repeated attempts to an undeliverable address. Read the sender-reputation caution before restoring a Cleaned connection.",
+      "Automatically Archive Connections on Unsubscribe is a separate setting. Save Audience Defaults to apply your choices."
+    ],
+    "file": "screenshots/audience-bounce-cleaning.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 3,
+      "viewport_css": {
+        "width": 1600,
+        "height": 1100
+      },
+      "clip_css": null,
+      "theme": "light",
+      "captured_at": "2026-12-03",
+      "sha256": "0a67eab84580c6d50882c8719474178824f0f8e172f98e62864f4e0073fe8e89"
+    },
+    "focus_offset_css": 175,
+    "viewport": {
+      "width": 1600,
+      "height": 1100
+    },
+    "crop": [
+      2832,
+      494,
+      1836,
+      1232
+    ]
   }
 ]
