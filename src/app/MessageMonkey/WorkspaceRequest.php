@@ -14,6 +14,7 @@ final class WorkspaceRequest
         'assistant' => ['assistant'],
         'analytics' => ['home', 'analytics'],
         'inbox' => ['inbox'],
+        'notifications' => ['notifications'],
         'flows' => ['automations', 'flow', 'flow-templates', 'flow-report'],
         'collection' => ['forms', 'form', 'form-settings', 'landing-pages', 'surveys', 'collection-report', 'preferences', 'collection-create'],
         'design' => ['templates', 'designer'],

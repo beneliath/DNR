@@ -57,7 +57,7 @@ CLEAR_TABLES += INBOUND_SOURCE_METADATA
 CLEAR_TABLES += ['marketing_inbox_forwards']
 # Dismissals refer to discarded notification identities; never carry them into
 # the refreshed examples, where numeric record IDs may be reused.
-CLEAR_TABLES += ['marketing_notification_dismissals']
+CLEAR_TABLES += ['marketing_notification_dismissals','marketing_notification_history','marketing_notification_history_state']
 CLEAR_TABLES += """marketing_jobs marketing_job_items marketing_deleted_emails marketing_email_optouts
 marketing_service_mail marketing_consent_challenges marketing_collection_limits marketing_delivery_setup_jobs
 marketing_inbox_notifications marketing_inbox_delivery_events marketing_inbox_preferences marketing_inbox_optout_tokens

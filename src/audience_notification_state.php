@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/audience_notification_history.php';
 
 function audienceBellSyncAvailable(AudienceStore $store): bool
 {
@@ -12,31 +13,39 @@ function audienceBellItems(AudienceStore $store): array
 {
     $items=[];
     foreach($store->inboxAvailable()?$store->inboxNotifications():[] as $row)
-        $items[]=['key'=>hash('sha256','inbox:'.$row['id']),'type'=>'inbox','record'=>$row];
+        $items[]=audienceNotificationItem('inbox',$row);
     foreach($store->subscriberNotifications() as $row)
-        $items[]=['key'=>hash('sha256','subscriber:'.$row['kind'].':'.($row['id']??$row['created_at'])),'type'=>'subscriber','record'=>$row];
+        $items[]=audienceNotificationItem('subscriber',$row);
     foreach($store->userNotifications() as $row)
-        $items[]=['key'=>hash('sha256','job:'.$row['id'].':'.$row['state'].':'.$row['updated_at']),'type'=>'job','record'=>$row];
-    foreach($items as &$item){
-        $row=$item['record'];
-        if($item['type']==='inbox'){
-            $item['label']=$row['kind']==='comment'?'New internal Inbox comment':'New Inbox message';
-            $item['description']='Open conversation';$item['href']='audience.php?view=inbox&thread='.(int)$row['thread_id'];
-            $item['time']=formatUserTimestamp($row['created_at'],'Y-m-d H:i:s');
-        }elseif($item['type']==='subscriber'){
-            $item['label']=$row['kind']==='digest'?'Daily audience summary':($row['kind']==='signup'?'New audience subscription':'Audience unsubscribe');
-            $item['description']=$row['kind']==='digest'?(int)$row['signup'].' subscriptions · '.(int)$row['unsubscribe'].' unsubscribes':'Review connection activity';
-            $item['href']=$row['kind']==='digest'?'audience.php?view=analytics&section=audience':'audience.php?view=contact&id='.(int)$row['contact_id'];
-            $item['time']=formatUserTimestamp($row['created_at'],'Y-m-d H:i:s');
-        }else{
-            $item['label']=\Dnr\Domain\ReferenceData::label($row['job_type']).' '.match($row['state']){'complete'=>'complete','failed'=>'needs attention','processing'=>'in progress','queued'=>'queued',default=>'updated'};
-            $item['description']=$row['name'];$item['href']='audience.php?view=job&id='.(int)$row['id'];
-            $item['time']=formatUserTimestamp($row['updated_at'],'M j, Y, g:i A').((int)$row['errors']>0?' · '.(int)$row['errors'].' row errors':'');
-        }
-        unset($item['record'],$item['type']);
+        $items[]=audienceNotificationItem('job',$row);
+    return audienceCaptureNotificationHistory($store,$items);
+}
+
+/** Use the same identities and descriptions for the bell and retained history. */
+function audienceNotificationItem(string $type,array $row):array
+{
+    $identity=match($type){
+        'inbox'=>'inbox:'.$row['id'],
+        'subscriber'=>'subscriber:'.$row['kind'].':'.($row['id']??$row['created_at']),
+        'job'=>'job:'.$row['id'].':'.$row['state'].':'.$row['updated_at'],
+    };
+    $instant=new DateTimeImmutable($row[$type==='job'?'updated_at':'created_at'],new DateTimeZone('UTC'));
+    $item=['key'=>hash('sha256',$identity),'occurred_at'=>$instant->format('Y-m-d H:i:s.u')];
+    if($type==='inbox'){
+        $item['label']=$row['kind']==='comment'?'New internal Inbox comment':'New Inbox message';
+        $item['description']='Open conversation';$item['href']='audience.php?view=inbox&thread='.(int)$row['thread_id'];
+        $item['time']=formatUserTimestamp($row['created_at'],'Y-m-d H:i:s');
+    }elseif($type==='subscriber'){
+        $item['label']=$row['kind']==='digest'?'Daily audience summary':($row['kind']==='signup'?'New audience subscription':'Audience unsubscribe');
+        $item['description']=$row['kind']==='digest'?(int)$row['signup'].' subscriptions · '.(int)$row['unsubscribe'].' unsubscribes':'Review connection activity';
+        $item['href']=$row['kind']==='digest'?'audience.php?view=analytics&section=audience':'audience.php?view=contact&id='.(int)$row['contact_id'];
+        $item['time']=formatUserTimestamp($row['created_at'],'Y-m-d H:i:s');
+    }else{
+        $item['label']=\Dnr\Domain\ReferenceData::label($row['job_type']).' '.match($row['state']){'complete'=>'complete','failed'=>'needs attention','processing'=>'in progress','queued'=>'queued',default=>'updated'};
+        $item['description']=$row['name'];$item['href']='audience.php?view=job&id='.(int)$row['id'];
+        $item['time']=formatUserTimestamp($row['updated_at'],'M j, Y, g:i A').((int)$row['errors']>0?' · '.(int)$row['errors'].' row errors':'');
     }
-    unset($item);
-    return $items;
+    return $item;
 }
 
 /** Additive writes cannot undo a dismissal made concurrently on another device. */

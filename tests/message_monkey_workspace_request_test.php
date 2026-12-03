@@ -13,7 +13,7 @@ $request = static fn(array $query = [], array $post = []): WorkspaceRequest => W
 
 foreach (['manual'=>'manual', 'assistant'=>'assistant', 'home'=>'analytics', 'inbox'=>'inbox',
     'flow-report'=>'flows', 'form-settings'=>'collection', 'designer'=>'design', 'campaign-send'=>'campaigns',
-    'contact'=>'contacts', 'jobs'=>'contacts'] as $view=>$controller) {
+    'contact'=>'contacts', 'jobs'=>'contacts', 'notifications'=>'notifications'] as $view=>$controller) {
     $expect($request(['view'=>$view])->controller() === $controller, 'Wrong workspace for ' . $view);
 }
 $expect($request(['view'=>['delivery'], 'id'=>['3']])->view === 'contacts'

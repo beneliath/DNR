@@ -80,6 +80,10 @@ if(!$canExport&&$workspaceRequest->requiresTransferAccess()){http_response_code(
 $id=$workspaceRequest->id;
 $message=(string)($_SESSION['audience_message']??'');unset($_SESSION['audience_message']);$error='';
 switch ($workspaceRequest->controller()) {
+    case 'notifications':
+        require __DIR__.'/audience_notifications_controller.php';
+        renderAudienceNotifications($store,$audience,$message,$canManage,$canDelete,$displayName,$actor);
+        exit;
     case 'manual':
         if (!in_array($_SERVER['REQUEST_METHOD'], ['GET', 'HEAD'], true)) {
             http_response_code(405); header('Allow: GET, HEAD'); exit('The user manual is read-only.');

@@ -152,3 +152,4 @@
 20261116_add_speaker_sort_name.sql
 20261201_review_campaign_uncertainty.sql
 20261201_void_reimbursement_requests.sql
+20261203_add_notification_history.sql
