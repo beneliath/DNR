@@ -21,6 +21,8 @@ $listTotal=count($items);$listPage=min($listPage,max(1,(int)ceil($listTotal/$lis
     if($defaultsRecovery){
         foreach(['from_name','from_email','default_subject','permission_reminder','mailing_address']as$key)if(is_string($_POST[$key]??null))$settings[$key]=$_POST[$key];
         if (($submittedThreshold=audienceHardBounceThreshold($_POST['hard_bounce_threshold']??null))!==null) $settings['hard_bounce_threshold']=$submittedThreshold;
+        $submittedArchive = $_POST['auto_archive_unsubscribed'] ?? null;
+        if (in_array($submittedArchive, ['0', '1'], true)) $settings['auto_archive_unsubscribed'] = $submittedArchive === '1';
         if(is_string($_POST['name']??null))$audience['name']=$_POST['name'];
         $audience['version']=(int)($_POST['version']??0);
     }
@@ -36,6 +38,12 @@ $listTotal=count($items);$listPage=min($listPage,max(1,(int)ceil($listTotal/$lis
             <?php endfor; ?>
         </select>
         <p id="hard-bounce-threshold-help" class="audience-help">MessageMonkey marks an address as Cleaned after this many emails in a row permanently bounce. A successful delivery, temporary bounce, or rejection breaks the streak.</p>
+        <input type="hidden" name="auto_archive_unsubscribed" value="0">
+        <label class="audience-check">
+            <input type="checkbox" name="auto_archive_unsubscribed" value="1" aria-describedby="auto-archive-unsubscribed-help"<?= ($settings['auto_archive_unsubscribed']??false)===true?' checked':'' ?>>
+            Automatically Archive Connections on Unsubscribe
+        </label>
+        <p id="auto-archive-unsubscribed-help" class="audience-help">Newly unsubscribed connections move to Archived Connections. Their opt-out and Activity history are kept.</p>
         <?php include __DIR__.'/audience-notification-settings.php'; ?>
     <?php endif; ?>
     <p class="audience-help"><?php if($canDelete): ?>Verify your From address and domain in <a href="<?= $h($url(['view'=>'delivery'])) ?>">Email Delivery Setup</a>.<?php else: ?>An administrator verifies sending addresses and domains.<?php endif; ?></p><?php if($canDelete): ?><button type="submit" class="primary" data-audience-defaults-save aria-describedby="audience-defaults-unsaved-status">Save Audience Defaults</button><?php endif; ?></fieldset></form>

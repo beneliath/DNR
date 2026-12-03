@@ -63,7 +63,9 @@ $conn->query('UPDATE marketing_ses_settings SET sending_enabled=1 WHERE audience
 audienceHttpExpect($op('resume')['status']===302,'A ready SES campaign still requires an explicit resume after a gate pause');
 $recipients=$campaignStore->all('SELECT * FROM marketing_campaign_recipients WHERE delivery_id=? ORDER BY contact_id',[$jobId]);$sealed=json_decode(\Dnr\Security\ApplicationKey::open($recipients[0]['context_ciphertext']),true);$subscription='audience_subscription.php?token='.$sealed['token'];
 $get=$reviewer($subscription);audienceHttpExpect($get['status']===200&&$campaignStore->person($dispatchPeople[0])['email_status']==='subscribed','Link scanner GET cannot unsubscribe');
-$oneClick=$reviewer($subscription,['List-Unsubscribe'=>'One-Click']);audienceHttpExpect($oneClick['status']===200&&$campaignStore->person($dispatchPeople[0])['email_status']==='unsubscribed','One-click POST persists opt-out');
+$oneClick=$reviewer($subscription,['List-Unsubscribe'=>'One-Click']);$dispatchOptOut=$campaignStore->person($dispatchPeople[0]);
+audienceHttpExpect($oneClick['status']===200&&$dispatchOptOut['email_status']==='unsubscribed'&&!(bool)$dispatchOptOut['is_archived'],
+    'One-click POST persists the opt-out and leaves the connection active by default');
 $reviewer($subscription,['List-Unsubscribe'=>'One-Click']);audienceHttpExpect((int)$campaignStore->one('SELECT COUNT(*) n FROM marketing_email_optouts WHERE audience_id=1 AND email_hash=?',[$recipients[0]['email_hash']])['n']===1,'Unsubscribe is idempotent');
 audienceHttpExpect($reviewer('audience_subscription.php?token='.str_repeat('f',64))['status']===404,'Forged unsubscribe token rejected');
 // A later import/operator status edit must not bypass the recipient’s public opt-out.

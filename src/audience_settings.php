@@ -63,6 +63,13 @@ trait AudienceSettings
                 }
                 $s['hard_bounce_threshold']=$threshold;
             }
+            if (array_key_exists('auto_archive_unsubscribed', $input)) {
+                $archive = $input['auto_archive_unsubscribed'];
+                if (!in_array($archive, ['0', '1'], true)) {
+                    throw new InvalidArgumentException('Choose whether to automatically archive unsubscribed connections.');
+                }
+                $s['auto_archive_unsubscribed'] = $archive === '1';
+            }
             foreach(['from_name'=>100,'from_email'=>254,'default_subject'=>200,'permission_reminder'=>1000,'mailing_address'=>1000]as$key=>$length)$s[$key]=audienceText($input,$key,$length);
             foreach(['from_name','from_email','default_subject']as$key)if(preg_match('/[\r\n]/',$s[$key]))throw new InvalidArgumentException('Sender and subject defaults must use a single line.');
             if($s['from_email']!==''&&!filter_var($s['from_email'],FILTER_VALIDATE_EMAIL))throw new InvalidArgumentException('Enter a valid sender email.');
