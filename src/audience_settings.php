@@ -2,8 +2,8 @@
 declare(strict_types=1);
 
 const AUDIENCE_DAILY_SUMMARY_TIME_ZONE = 'America/Chicago';
-const AUDIENCE_DEFAULT_HARD_BOUNCE_THRESHOLD = 5;
-const AUDIENCE_MAX_HARD_BOUNCE_THRESHOLD = 10;
+const AUDIENCE_DEFAULT_HARD_BOUNCE_THRESHOLD = 1;
+const AUDIENCE_MAX_HARD_BOUNCE_THRESHOLD = 5;
 
 function audienceHardBounceThreshold(mixed $value):?int
 {

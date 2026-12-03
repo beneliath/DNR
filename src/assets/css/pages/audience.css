@@ -293,6 +293,10 @@ html.dark-mode .audience-counts .audience-count-pill:hover{background:#205253}
 .audience-notice{border:1px solid var(--audience-notice-border);border-radius:5px;padding:12px 16px;background:var(--audience-notice)}
 .audience-notice.success{background:var(--audience-success);border-color:var(--audience-success-border)}
 .audience-notice.error{background:var(--audience-error);border-color:var(--audience-error-border)}
+.audience-bounce-caution{display:flex;align-items:flex-start;gap:12px;margin:16px 0;padding:16px 20px;border:2px solid #b77708;border-radius:8px;background:#fff4d6;color:#493200;line-height:1.6}
+.audience-bounce-caution>svg{width:22px;height:22px;flex:none;margin-top:2px}
+.audience-bounce-caution>p{min-width:0;margin:0}
+html.dark-mode .audience-bounce-caution{background:#392c12;color:#ffe6ac;border-color:#d6a13b}
 .audience-profile{display:grid;grid-template-columns:minmax(300px,600px) minmax(240px,1fr);gap:48px}
 .audience-contact-form label,dialog label{display:block;font-weight:500;margin:18px 0 7px}
 .audience-contact-form input,.audience-contact-form textarea,.audience-contact-form select{width:100%}
@@ -416,6 +420,13 @@ dialog .primary{margin-top:16px}
 .audience-back{display:inline-block;margin-bottom:26px}
 .audience-wide-dialog{width:720px;max-width:min(720px,calc(100vw - 32px));max-height:90vh}
 .audience-edit-form{max-width:720px}
+.audience-edit-form.audience-defaults-form{max-width:none;width:100%}
+.audience-defaults-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start}
+.audience-defaults-panel{min-width:0}
+.audience-defaults-panel>h2{margin-top:0;font-size:calc(20px * var(--audience-font-scale, 1))}
+.audience-defaults-columns>.audience-defaults-panel:only-child{grid-column:1/-1;max-width:720px;width:100%}
+.audience-defaults-actions{display:flex;justify-content:flex-end;margin-top:20px}
+@media(max-width:1100px){.audience-defaults-columns{grid-template-columns:minmax(0,1fr)}}
 .audience-edit-form label{display:block;margin:18px 0 6px;font-weight:500}
 .audience-edit-form input:not([type=checkbox]):not([type=radio]),.audience-edit-form select,.audience-edit-form textarea{width:100%}
 .audience-edit-form textarea,.audience-note textarea,dialog textarea{width:100%}

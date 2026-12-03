@@ -27,17 +27,33 @@ $listTotal=count($items);$listPage=min($listPage,max(1,(int)ceil($listTotal/$lis
         $audience['version']=(int)($_POST['version']??0);
     }
 ?>
-    <form method="post" class="audience-edit-form audience-panel" data-audience-defaults-form data-audience-defaults-recovery="<?= $defaultsRecovery?'1':'0' ?>"><?= $csrf ?><?php audienceInputs($baseForm+['action'=>'save_audience','version'=>$audience['version']]); ?><fieldset<?= !$canDelete?' disabled':'' ?>><legend class="sr-only">Audience Defaults</legend><div class="section-title"><h2>Audience Name and Defaults</h2><?php if($canDelete): ?><button type="submit" class="primary" data-audience-defaults-save aria-describedby="audience-defaults-unsaved-status">Save Audience Defaults</button><?php endif; ?></div><span id="audience-defaults-unsaved-status" class="sr-only" role="status" data-audience-defaults-status></span><label for="audience-name">Audience Name</label><input id="audience-name" name="name" value="<?= $h($audience['name']) ?>" maxlength="100" required><p class="audience-help">One audience for this account. Organize your connections with tags, groups, and segments.</p>
+    <form method="post" class="audience-edit-form audience-defaults-form" data-audience-defaults-form data-audience-defaults-recovery="<?= $defaultsRecovery?'1':'0' ?>">
+    <?= $csrf ?><?php audienceInputs($baseForm+['action'=>'save_audience','version'=>$audience['version']]); ?>
+    <fieldset<?= !$canDelete?' disabled':'' ?>><legend class="sr-only">Audience Defaults</legend>
+    <div class="section-title"><h2>Audience Defaults</h2><?php if($canDelete): ?><button type="submit" class="primary" data-audience-defaults-save aria-describedby="audience-defaults-unsaved-status">Save Audience Defaults</button><?php endif; ?></div>
+    <span id="audience-defaults-unsaved-status" class="sr-only" role="status" data-audience-defaults-status></span>
+    <div class="audience-defaults-columns">
+    <section class="audience-panel audience-defaults-panel" aria-labelledby="audience-sender-defaults-heading">
+    <h2 id="audience-sender-defaults-heading">Audience Name and Defaults</h2>
+    <label for="audience-name">Audience Name</label><input id="audience-name" name="name" value="<?= $h($audience['name']) ?>" maxlength="100" required><p class="audience-help">One audience for this account. Organize your connections with tags, groups, and segments.</p>
     <?php foreach(['from_name'=>'Default from Name','from_email'=>'Default from Email','default_subject'=>'Default Email Subject (Optional)','permission_reminder'=>'Permission Reminder','mailing_address'=>'Mailing Address']as$key=>$label): ?><label for="setting-<?= $key ?>"><?= $label ?></label><?php if(in_array($key,['permission_reminder','mailing_address'],true)): ?><textarea id="setting-<?= $key ?>" name="<?= $key ?>" maxlength="1000" rows="3"><?= $h($settings[$key]??'') ?></textarea><?php else: ?><input id="setting-<?= $key ?>" name="<?= $key ?>" type="<?= $key==='from_email'?'email':'text' ?>" value="<?= $h($settings[$key]??'') ?>"><?php endif; ?><?php if($key==='permission_reminder'): ?><p class="audience-help">Shown in your email footer to explain why recipients receive your messages. Leave blank to omit it.</p><?php endif; ?><?php endforeach; ?>
+    <p class="audience-help"><?php if($canDelete): ?>Verify your From address and domain in <a href="<?= $h($url(['view'=>'delivery'])) ?>">Email Delivery Setup</a>.<?php else: ?>An administrator verifies sending addresses and domains.<?php endif; ?></p>
+    </section>
     <?php if($canDelete): ?>
+    <section class="audience-panel audience-defaults-panel" aria-labelledby="audience-cleaning-notifications-heading">
+        <h2 id="audience-cleaning-notifications-heading">Cleaning and Notifications</h2>
         <?php $bounceThreshold=audienceHardBounceThreshold($settings['hard_bounce_threshold']??null)??AUDIENCE_DEFAULT_HARD_BOUNCE_THRESHOLD; ?>
         <label for="setting-hard-bounce-threshold">Consecutive Hard Bounces Before Cleaning</label>
-        <select id="setting-hard-bounce-threshold" name="hard_bounce_threshold" aria-describedby="hard-bounce-threshold-help">
+        <select id="setting-hard-bounce-threshold" name="hard_bounce_threshold" aria-describedby="hard-bounce-threshold-help hard-bounce-threshold-caution">
             <?php for($limit=1;$limit<=AUDIENCE_MAX_HARD_BOUNCE_THRESHOLD;++$limit): ?>
                 <option value="<?= $limit ?>"<?= $limit===$bounceThreshold?' selected':'' ?>><?= $limit ?><?= $limit===AUDIENCE_DEFAULT_HARD_BOUNCE_THRESHOLD?' (Default)':'' ?></option>
             <?php endfor; ?>
         </select>
         <p id="hard-bounce-threshold-help" class="audience-help">MessageMonkey marks an address as Cleaned after this many emails in a row permanently bounce. A successful delivery, temporary bounce, or rejection breaks the streak.</p>
+        <div id="hard-bounce-threshold-caution" class="audience-bounce-caution">
+            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2 1 22h22L12 2Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 8v6m0 3v1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <p><strong>Caution: Protect sender reputation.</strong> Repeated hard bounces can damage your reputation with receiving email providers and reduce delivery of future messages, including messages to valid addresses. Amazon SES may review or pause sending when bounce rates are too high. Keep the threshold at <strong>1</strong> and do not resubscribe Cleaned addresses simply to test whether they now work. Changing a status or resetting a bounce count does not undo past bounces at the provider.</p>
+        </div>
         <input type="hidden" name="auto_archive_unsubscribed" value="0">
         <label class="audience-check">
             <input type="checkbox" name="auto_archive_unsubscribed" value="1" aria-describedby="auto-archive-unsubscribed-help"<?= ($settings['auto_archive_unsubscribed']??false)===true?' checked':'' ?>>
@@ -45,8 +61,11 @@ $listTotal=count($items);$listPage=min($listPage,max(1,(int)ceil($listTotal/$lis
         </label>
         <p id="auto-archive-unsubscribed-help" class="audience-help">Newly unsubscribed connections move to Archived Connections. Their opt-out and Activity history are kept.</p>
         <?php include __DIR__.'/audience-notification-settings.php'; ?>
+    </section>
     <?php endif; ?>
-    <p class="audience-help"><?php if($canDelete): ?>Verify your From address and domain in <a href="<?= $h($url(['view'=>'delivery'])) ?>">Email Delivery Setup</a>.<?php else: ?>An administrator verifies sending addresses and domains.<?php endif; ?></p><?php if($canDelete): ?><button type="submit" class="primary" data-audience-defaults-save aria-describedby="audience-defaults-unsaved-status">Save Audience Defaults</button><?php endif; ?></fieldset></form>
+    </div>
+    <?php if($canDelete): ?><div class="audience-defaults-actions"><button type="submit" class="primary" data-audience-defaults-save aria-describedby="audience-defaults-unsaved-status">Save Audience Defaults</button></div><?php endif; ?>
+    </fieldset></form>
     <div class="audience-settings-links"><a href="<?= $h($url(['view'=>'fields'])) ?>">Fields and Merge Tags →</a><a href="<?= $h($url(['view'=>'groups'])) ?>">Groups →</a><a href="<?= $h($url(['view'=>'forms'])) ?>">Signup Forms and Opt-in Settings →</a><a href="<?= $h($url(['view'=>'preferences'])) ?>">Subscriber Preferences →</a><?php if($canManage): ?><a href="<?= $h($url(['view'=>'jobs','kind'=>'import'])) ?>">Import History →</a><a href="<?= $h($url(['view'=>'jobs','kind'=>'export'])) ?>">Export History →</a><?php endif; ?></div>
 <?php elseif($view==='tags'): ?>
     <?php

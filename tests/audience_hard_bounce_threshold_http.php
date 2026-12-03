@@ -1,8 +1,13 @@
 <?php
 // Reuse the signed provider fixtures without sending mail or affecting later checks.
 (static function()use($campaignStore,$ses,$signSes,$fetch,$sesEvent,$makeReceiptRecipient,$admin):void{
-    audienceHttpExpect(str_contains($admin('audience.php?view=settings')['body'],'<option value="5" selected>5 (Default)</option>'),
-        'Audience Settings shows five when no threshold has been saved');
+    $settingsPage=$admin('audience.php?view=settings')['body'];
+    audienceHttpExpect(str_contains($settingsPage,'<option value="1" selected>1 (Default)</option>'),
+        'Audience Settings defaults to one hard bounce when no threshold has been saved');
+    preg_match('/<select id="setting-hard-bounce-threshold"[^>]*>(.*?)<\/select>/s',$settingsPage,$thresholdSelect);
+    preg_match_all('/<option value="(\d+)"/',$thresholdSelect[1]??'',$thresholdOptions);
+    audienceHttpExpect($thresholdOptions[1]===['1','2','3','4','5'],
+        'Audience Settings offers exactly one through five hard bounces');
     $rollback=new RuntimeException('Roll back hard bounce threshold fixtures');
     try {
         $campaignStore->transaction(static function()use($campaignStore,$ses,$signSes,$fetch,$sesEvent,$makeReceiptRecipient,$rollback):void{
@@ -42,11 +47,17 @@
             $campaignStore->write("UPDATE marketing_audiences SET settings_json=JSON_REMOVE(settings_json,'$.hard_bounce_threshold') WHERE id=1");
             $id=$newContact('default');
             $base=time()-200;
+            $receive($makeOutcome($id,$base));
+            audienceHttpExpect($status($id)==='cleaned'&&$streakNumbers($id)===[1],
+                'The default cleans a subscribed address on its first permanent bounce');
+
+            $campaignStore->write("UPDATE marketing_audiences SET settings_json=JSON_SET(settings_json,'$.hard_bounce_threshold',5) WHERE id=1");
+            $id=$newContact('maximum');
             foreach (['campaign','inbox','campaign','subscription-notice','inbox'] as $i=>$lane) {
                 $receipt=$makeOutcome($id,$base+$i*5,lane:$lane);
                 $receive($receipt);
                 if ($i===3) $receive($receipt); // A different SNS ID for the same send.
-                audienceHttpExpect($status($id)===($i===4?'cleaned':'subscribed'),'Default requires five distinct hard bounces across outbound mail');
+                audienceHttpExpect($status($id)===($i===4?'cleaned':'subscribed'),'The saved maximum requires five distinct hard bounces across outbound mail');
                 audienceHttpExpect($streakNumbers($id)===range($i+1,1),
                     'Activity numbers each distinct campaign and service mail bounce in the same streak');
             }
