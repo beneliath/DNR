@@ -1026,6 +1026,8 @@ dialog.campaign-create-dialog{width:100vw;max-width:100vw;height:100dvh;max-heig
 .audience-app a.audience-account{display:flex;align-items:center;justify-content:center;width:56px;height:56px;flex:none;padding:8px;border-radius:6px;overflow:hidden;text-decoration:none}
 .audience-account img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}
 .audience-app .audience-notifications{position:fixed;inset:62px 16px auto auto;margin:0;width:min(400px,calc(100vw - 24px));max-height:calc(100dvh - 90px);padding:0;border:1px solid var(--audience-border);border-radius:12px;background:var(--audience-surface);color:var(--audience-text);box-shadow:0 6px 30px #0003;overflow:auto}
+.audience-app .audience-notifications:popover-open{display:flex;flex-direction:column;top:calc(64px + var(--audience-shell-offset,0px));max-height:calc(100dvh - 90px - var(--audience-shell-offset,0px));overflow:hidden}
+.audience-notifications>:is(header,.audience-notification-actions,footer){flex:none}
 .audience-notifications>header{display:flex;align-items:center;justify-content:space-between;padding:20px 24px;border-bottom:1px solid var(--audience-border)}
 .audience-notifications h2{font-size:calc(22px * var(--audience-font-scale, 1));margin:0}
 .audience-app .audience-notifications>header button{font-size:calc(26px * var(--audience-font-scale, 1));line-height:1;min-width:32px;padding:4px;border:0;background:transparent;color:var(--audience-text)}
@@ -1033,7 +1035,7 @@ dialog.campaign-create-dialog{width:100vw;max-width:100vw;height:100dvh;max-heig
 .audience-notification-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 24px}
 .audience-notification-actions .audience-notification-intro{margin:0}
 .audience-app .audience-notification-actions button{flex:none;padding:4px 0;min-height:32px;border:0;background:transparent;color:var(--audience-link);font-size:calc(14px * var(--audience-font-scale, 1));white-space:nowrap}
-.audience-notifications ul{list-style:none;margin:0;padding:0}
+.audience-notifications ul{list-style:none;margin:0;padding:0;min-height:0;overflow-y:auto;overscroll-behavior:contain}
 .audience-notifications li{display:flex;align-items:flex-start}
 .audience-notifications li:not([hidden])~li:not([hidden]){border-top:1px solid var(--audience-border)}
 .audience-app .audience-notifications li a{display:grid;flex:1;min-width:0;gap:7px;padding:18px 8px 18px 24px;color:var(--audience-text);text-decoration:none;overflow-wrap:anywhere}

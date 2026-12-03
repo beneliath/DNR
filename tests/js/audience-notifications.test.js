@@ -210,14 +210,17 @@ test('clearing the final item works even when browser storage is blocked', () =>
 
 const settled = () => new Promise(resolve => setImmediate(resolve));
 function server(keys = ['inbox-1','job-1']) {
-    const cleared = new Set(), requests = [];
+    const cleared = new Set(), requests = [], batches = [];
     let offline = false;
-    return {cleared, requests, setOffline(value) { offline = value; }, async fetch(url, options) {
+    return {cleared, requests, batches, setOffline(value) { offline = value; }, async fetch(url, options) {
         requests.push(options.method || 'GET');
         if (offline) throw new Error('Offline');
         if (options.method === 'POST') {
             assert.equal(options.body.get('csrf_token'), 'test-token');
-            JSON.parse(options.body.get('keys')).forEach(key => cleared.add(key));
+            const batch = JSON.parse(options.body.get('keys'));
+            batches.push(batch);
+            if (batch.length > 500) return {ok:false};
+            batch.forEach(key => cleared.add(key));
         }
         return {ok:true, async json() { return {cleared:[...cleared],items:keys.map(key => ({key}))}; }};
     }};
@@ -242,6 +245,48 @@ test('failed writes retain local dismissals and retry when connectivity returns'
     f.rows[0].button.events.click();await settled();assert.equal(f.badge.textContent,'1');assert.equal(backend.cleared.size,0);
     backend.setOffline(false);f.windowEvents.online();await settled();
     assert(backend.cleared.has('inbox-1'));assert.equal(f.badge.textContent,'1');
+});
+
+test('Dismiss All saves more than 500 notifications in bounded batches and survives a fresh browser', async () => {
+    const keys = Array.from({length:1207}, (_, i) => i.toString(16).padStart(64, '0'));
+    const backend = server(keys), f = fixture(keys, undefined, new Map(), backend.fetch);
+    await settled();
+    assert.equal(f.badge.textContent, '1207');
+    f.clearAll.events.click();
+    assert.equal(f.badge.hidden, true);
+    await settled();
+    assert.deepEqual(backend.batches.map(batch => batch.length), [500, 500, 207]);
+    assert.equal(backend.cleared.size, keys.length);
+    const fresh = fixture(keys, undefined, new Map(), backend.fetch);
+    await settled();
+    assert.equal(fresh.badge.hidden, true);
+});
+
+test('an offline bulk dismissal retains every key across navigation and retries all batches', async () => {
+    const keys = Array.from({length:1207}, (_, i) => i.toString(16).padStart(64, '0'));
+    const backend = server(keys), storage = new Map(), requests = [];
+    backend.setOffline(true);
+    const f = fixture(keys, undefined, storage, async (url, options) => {
+        requests.push(options);
+        return backend.fetch(url, options);
+    });
+    await settled();
+    f.clearAll.events.click();
+    await settled();
+    f.windowEvents.pagehide();
+    await settled();
+    const leaving = requests.at(-1);
+    assert.equal(leaving.keepalive, true);
+    assert.equal(JSON.parse(leaving.body.get('keys')).length, 500);
+    assert(Buffer.byteLength(leaving.body.toString()) < 65536);
+    const next = fixture(keys, undefined, storage, backend.fetch);
+    assert.equal(next.badge.hidden, true, 'All offline dismissals survive a reload');
+    await settled();
+    backend.setOffline(false);
+    next.windowEvents.online();
+    await settled();
+    assert.equal(backend.cleared.size, keys.length);
+    assert.deepEqual(backend.batches.map(batch => batch.length), [500, 500, 207]);
 });
 
 test('a displayed destination saves dismissal with blocked storage and a background poll in flight', async () => {

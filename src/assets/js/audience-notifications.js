@@ -27,6 +27,8 @@
     // Control-click opens the context menu on macOS.
     trigger.addEventListener('contextmenu', openHistory);
     let pending = new Set(), syncing = false;
+    // Bound each save request without limiting how many items can be dismissed.
+    const batchSize = 500;
     try { cleared = new Set(JSON.parse(trigger.dataset.notificationCleared || '[]')); } catch (_) { /* Retry from the server. */ }
     const readSet = (storageKey, fallback) => {
         try {
@@ -51,7 +53,7 @@
         if (list) list.hidden = visible.length === 0;
     };
     const saveSet = (storageKey, values) => {
-        try { localStorage.setItem(storageKey, JSON.stringify(Array.from(values).slice(-500))); } catch (_) { /* Retain this page's state. */ }
+        try { localStorage.setItem(storageKey, JSON.stringify(Array.from(values))); } catch (_) { /* Retain this page's state. */ }
     };
     const dismiss = targets => {
         readState();
@@ -94,7 +96,7 @@
     };
     wireItems();
     clearAll?.addEventListener('click', () => {
-        dismiss(items);
+        dismiss(items.filter(item => !item.hidden));
         panel.hidePopover();
         trigger.focus();
     });
@@ -119,7 +121,7 @@
     async function sync() {
         if (!endpoint || syncing || document.hidden) return;
         syncing = true;
-        const sent = [...pending];
+        const sent = [...pending].slice(0, batchSize);
         let saved = false;
         try {
             const options = {credentials: 'same-origin', cache: 'no-store', headers: {Accept: 'application/json'}, signal: AbortSignal.timeout(10000)};
@@ -151,10 +153,11 @@
         window.addEventListener('pageshow', () => { dismissDisplayed(); void sync(); });
         window.addEventListener('pagehide', () => {
             if (!pending.size) return;
-            // Finish dismissals even when navigation interrupts a poll or save.
+            // Keep this request within the API and keepalive body limits. Any
+            // remaining batches retry from local state on the next page.
             void fetch(endpoint, {
                 method: 'POST', credentials: 'same-origin', keepalive: true,
-                body: new URLSearchParams({csrf_token: trigger.dataset.notificationCsrf, keys: JSON.stringify([...pending])}),
+                body: new URLSearchParams({csrf_token: trigger.dataset.notificationCsrf, keys: JSON.stringify([...pending].slice(0, batchSize))}),
             }).catch(() => { /* Retry from local state on the next page. */ });
         });
         document.addEventListener('visibilitychange', () => { if (!document.hidden) { dismissDisplayed(); void sync(); } });

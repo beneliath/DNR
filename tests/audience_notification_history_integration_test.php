@@ -58,6 +58,45 @@ try{
     $updated=$store->one('SELECT * FROM marketing_jobs WHERE id=?',[$oldRow['id']]);
     $updatedKey=audienceNotificationItem('job',$updated)['key'];
     $expect($store->one('SELECT notification_key FROM marketing_notification_history WHERE audience_id=? AND user_id=? AND notification_key=?',[$store->audienceId,$store->actorId,$updatedKey])!==null,'Historical and live job keys agree');
+
+    // Exercise every bell source beyond its former item cap, including saves
+    // spanning multiple API-sized batches. These fixtures cannot send email.
+    $store->write("INSERT INTO marketing_audiences(name,settings_json) VALUES ('Large notification fixture',JSON_OBJECT('subscriber_notifications',JSON_OBJECT('generation','fixture','start_event',0,'in_app_signup',true)))");
+    $audiences[]=$largeAudience=(int)$db->insert_id;
+    $large=new AudienceStore($db,$largeAudience,$users[0],'Large notification fixture');
+    $large->transaction(function()use($large):void{
+        for($i=1;$i<=501;$i++)$large->write("INSERT INTO marketing_jobs(audience_id,actor_user_id,actor_label,job_type,name,state,params_json) VALUES (?,?,'Fixture','export',?,'complete',JSON_OBJECT())",[$large->audienceId,$large->actorId,'Large notification '.$i]);
+        for($i=1;$i<=114;$i++){
+            $large->write("INSERT INTO marketing_contacts(audience_id,email,email_status,notes) VALUES (?,?,'non-subscribed','Fictional notification fixture')",[$large->audienceId,'notification-'.$i.'@example.invalid']);
+            $contact=(int)$large->db->insert_id;
+            $large->write("INSERT INTO marketing_contact_events(contact_id,actor_user_id,event_type,details_json) VALUES (?,?,'subscription_changed',JSON_OBJECT('from','cleaned','to','subscribed'))",[$contact,$large->actorId]);
+        }
+        // Later, non-notifying events must not hide the older subscriptions.
+        for($i=0;$i<125;$i++)$large->write("INSERT INTO marketing_contact_events(contact_id,actor_user_id,event_type,details_json) VALUES (?,?,'status',JSON_OBJECT('from','pending','to','cleaned'))",[$contact,$large->actorId]);
+        $large->write("INSERT INTO marketing_inbox_threads(audience_id,sender_email,subject,source) VALUES (?,'notification@example.invalid','Notification fixture','direct')",[$large->audienceId]);
+        $thread=(int)$large->db->insert_id;
+        for($i=1;$i<=60;$i++){
+            $large->write("INSERT INTO marketing_inbox_messages(audience_id,thread_id,direction,source_key,references_json,body_text,body_html) VALUES (?,?,'comment',?,JSON_ARRAY(),'Fixture','')",[$large->audienceId,$thread,hash('sha256','large-notification-'.$i)]);
+            $message=(int)$large->db->insert_id;
+            $large->write("INSERT INTO marketing_inbox_notifications(audience_id,user_id,thread_id,message_id,kind,email_checked_at) VALUES (?,?,?,?,'comment',UTC_TIMESTAMP())",[$large->audienceId,$large->actorId,$thread,$message]);
+        }
+    });
+    $expect(count($large->subscriberNotifications())===114,'All 114 subscription notifications survive later non-notifying events');
+    $expect(count($large->userNotifications())===501,'Job notifications are not capped at ten');
+    $inbox=$large->inboxNotifications();
+    $expect(count($inbox)===60&&count($large->inboxNotifications((int)$inbox[29]['id']))===29,'Inbox notifications are uncapped and retain their after cursor');
+    $largeBell=audienceBellItems($large);$largeKeys=array_column($largeBell,'key');
+    $expect(count($largeKeys)===675&&$total($large)===675,'The bell and history contain every eligible source item');
+    $otherLarge=new AudienceStore($db,$largeAudience,$users[1],'Other user');
+    $otherLarge->write("INSERT INTO marketing_jobs(audience_id,actor_user_id,actor_label,job_type,name,state,params_json) VALUES (?,?,'Other user','export','Other user notification','complete',JSON_OBJECT())",[$largeAudience,$users[1]]);
+    $foreignKey=audienceNotificationItem('job',$otherLarge->userNotifications()[0])['key'];
+    audienceDismissBellItems($large,[$foreignKey,str_repeat('f',64)]);
+    $expect(audienceBellDismissals($large)===[],'Unknown and other-user notifications cannot be dismissed');
+    foreach(array_chunk($largeKeys,500)as$batch)audienceDismissBellItems($large,$batch);
+    $largeState=audienceBellState($large);
+    $expect(count($largeState['cleared'])===675&&$total($large)===675,'Bulk dismissal persists every item and preserves history');
+    $expect(audienceBellDismissals($otherLarge)===[],'Bulk dismissal does not affect another user');
+
     $db->execute_query('DELETE FROM users WHERE id=?',[$users[0]]);
     $expect($total($store)===0&&$total($otherAudience)===0,'Deleting a user removes their notification history');
     $expect($store->one('SELECT user_id FROM marketing_notification_history_state WHERE user_id=?',[$users[0]])===null,'Deleting a user removes their retention state');

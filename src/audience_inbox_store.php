@@ -301,7 +301,7 @@ trait AudienceInbox
     }
     public function inboxNotifications(int $after=0):array
     {
-        return $this->all('SELECT n.id,n.thread_id,n.kind,n.created_at FROM marketing_inbox_notifications n JOIN marketing_inbox_threads t ON t.audience_id=n.audience_id AND t.id=n.thread_id AND t.status<>\'trash\' WHERE n.audience_id=? AND n.user_id=? AND n.id>? AND n.read_at IS NULL ORDER BY n.id DESC LIMIT 25',[$this->audienceId,$this->actorId,$after]);
+        return $this->all('SELECT n.id,n.thread_id,n.kind,n.created_at FROM marketing_inbox_notifications n JOIN marketing_inbox_threads t ON t.audience_id=n.audience_id AND t.id=n.thread_id AND t.status<>\'trash\' WHERE n.audience_id=? AND n.user_id=? AND n.id>? AND n.read_at IS NULL ORDER BY n.id DESC',[$this->audienceId,$this->actorId,$after]);
     }
     public function inboxPresence(int $thread,bool $typing):array
     {

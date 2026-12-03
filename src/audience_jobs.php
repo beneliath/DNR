@@ -53,7 +53,7 @@ trait AudienceJobs
         return $this->all("SELECT id,job_type,name,state,errors,updated_at FROM marketing_jobs
             WHERE audience_id=? AND actor_user_id=? AND state IN ('queued','processing','complete','failed')
               AND updated_at >= UTC_TIMESTAMP() - INTERVAL 30 DAY AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(params_json,'$.history_deleted')),'0') NOT IN ('1','true')
-            ORDER BY updated_at DESC,id DESC LIMIT 10", [$this->audienceId,$this->actorId]);
+            ORDER BY updated_at DESC,id DESC", [$this->audienceId,$this->actorId]);
     }
     public function job(int $id,bool $lock=false):array
     {
