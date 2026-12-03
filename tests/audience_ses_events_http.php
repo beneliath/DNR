@@ -35,9 +35,14 @@ $campaignStore->write("UPDATE marketing_audiences SET settings_json=JSON_SET(set
 $bounce=$sesEvent($runtimeRows[1],'Bounce');$bounce['bounce']=['bounceType'=>'Permanent','timestamp'=>gmdate('c')];audienceSnsReceive($campaignStore,$signSes($bounce,'ses-hard-bounce'),$fetch);audienceHttpExpect($campaignStore->person((int)$runtimeRows[1]['contact_id'])['email_status']==='cleaned','Verified hard bounce suppresses the matching connection');
 $campaignComplaintPerson=(int)$runtimeRows[2]['contact_id'];
 $signedComplaint=$signSes($sesEvent($runtimeRows[2],'Complaint'),'ses-complaint');
+$complaintSettings = $campaignStore->one('SELECT settings_json FROM marketing_audiences WHERE id=1')['settings_json'];
+$campaignStore->write("UPDATE marketing_audiences SET settings_json=JSON_SET(settings_json,'$.auto_archive_unsubscribed',CAST('true' AS JSON)) WHERE id=1");
 audienceHttpExpect(audienceSnsReceive($campaignStore,$signedComplaint,$fetch)==='accepted'
     &&audienceSnsReceive($campaignStore,$signedComplaint,$fetch)==='duplicate'
-    &&$campaignStore->person($campaignComplaintPerson)['email_status']==='unsubscribed','Verified campaign complaint suppresses marketing and deduplicates');
+    &&$campaignStore->person($campaignComplaintPerson)['email_status']==='unsubscribed'
+    &&(bool)$campaignStore->person($campaignComplaintPerson)['is_archived'],
+    'Verified campaign complaint suppresses marketing, archives the connection when configured, and deduplicates');
+$campaignStore->write('UPDATE marketing_audiences SET settings_json=? WHERE id=1', [$complaintSettings]);
 $complaintRules=['match'=>'all','rules'=>[['field'=>'email_complaint','operator'=>'ever','value'=>'']]];
 audienceHttpExpect($campaignStore->flowMatches($campaignComplaintPerson,$complaintRules)
     &&!$campaignStore->flowMatches((int)$runtimeRows[1]['contact_id'],$complaintRules),'Historical complaint rule matches a campaign receipt and excludes a hard bounce');

@@ -9,6 +9,25 @@ trait AudienceContacts
         $this->write('INSERT INTO marketing_contact_events (contact_id,actor_user_id,actor_label,event_type,details_json) VALUES (?,?,?,?,?)', [$id,$this->actorId,$this->actorLabel,$type,json_encode($details,JSON_THROW_ON_ERROR)]);
     }
 
+    /** Called in the same transaction as a locked connection's subscription change. */
+    private function archiveOnUnsubscribe(int $id, string $previousStatus, string $status): void
+    {
+        if ($status !== 'unsubscribed' || $previousStatus === 'unsubscribed') return;
+        $setting = $this->one("SELECT settings_json->'$.auto_archive_unsubscribed' AS enabled
+            FROM marketing_audiences WHERE id=?", [$this->audienceId]);
+        if (($setting['enabled'] ?? null) !== 'true') return;
+
+        // The subscription change already advanced the connection's version.
+        $this->write("UPDATE marketing_contacts SET is_archived=1
+            WHERE audience_id=? AND id=? AND email_status='unsubscribed' AND is_archived=0 AND deleted_at IS NULL",
+            [$this->audienceId, $id]);
+        if ($this->db->affected_rows === 1) {
+            $details = ['action'=>'archive', 'source'=>'unsubscribe', 'automatic'=>true];
+            $this->write("INSERT INTO marketing_contact_events (contact_id,actor_label,actor_type,event_type,details_json)
+                VALUES (?,'MessageMonkey','system','contact_archived',?)", [$id, json_encode($details, JSON_THROW_ON_ERROR)]);
+        }
+    }
+
     public function permissionEvent(int $personId):?array
     {
         $types=implode("','",AUDIENCE_PERMISSION_EVENT_TYPES);
@@ -137,6 +156,7 @@ trait AudienceContacts
             if ($previous && $previous['email_status']!==$data['email_status']) {
                 if ($data['email_status']==='subscribed') $this->activatePendingSignupTags($id);
                 $this->event($id,'subscription_changed',['from'=>$previous['email_status'],'to'=>$data['email_status'],'consent_note'=>$data['consent_note'],'origin'=>$origin]);
+                $this->archiveOnUnsubscribe($id, $previous['email_status'], $data['email_status']);
             }
             if ($tagIds !== ($previous['tag_ids']??[])) $this->event($id,'tags_changed',['tag_ids'=>$tagIds,'added'=>array_values(array_diff($tagIds,$previous['tag_ids']??[])),'removed'=>array_values(array_diff($previous['tag_ids']??[],$tagIds))]);
             if ($groupIds !== ($previous['group_ids']??[])) $this->event($id,'groups_changed',['group_ids'=>$groupIds,'added'=>array_values(array_diff($groupIds,$previous['group_ids']??[])),'removed'=>array_values(array_diff($previous['group_ids']??[],$groupIds))]);
@@ -172,6 +192,7 @@ trait AudienceContacts
                         $subscriptionDetail+=['restored_cleaned'=>true,'email'=>$data['email']];
                     }
                     $this->event($id,'subscription_changed',$subscriptionDetail);
+                    $this->archiveOnUnsubscribe($id, $person['email_status'], $status);
                 }
             } elseif ($section==='groups') {
                 $ids=audienceIds([...(array)($input['group_ids']??[]),...array_filter((array)($input['group_pick']??[]),fn($v)=>$v!=='')]);
@@ -226,9 +247,18 @@ trait AudienceContacts
                 $this->redactPersonJobs($id,$person['email']);
                 $this->write("UPDATE marketing_contacts SET email=?,first_name='',last_name='',source='',notes='',custom_json=JSON_OBJECT(),language='',timezone='',email_status='unsubscribed',is_archived=1,deleted_at=UTC_TIMESTAMP(6),version=version+1 WHERE id=?",['deleted-'.$id.'@invalid.example',$id]);$this->event($id,'person_deleted');return;
             }
-            if(in_array($action,['archive','restore','unsubscribe'],true)){
-                [$column,$value]=match($action){'archive'=>['is_archived',1],'restore'=>['is_archived',0],default=>['email_status',$person['email_status']==='cleaned'?'cleaned':'unsubscribed']};
-                $this->write("UPDATE marketing_contacts SET $column=?,version=version+1 WHERE id=?",[$value,$id]);$details=['action'=>$action];if($action==='unsubscribe')$details+=['from'=>$person['email_status'],'to'=>$value];$this->event($id,match($action){'archive'=>'contact_archived','restore'=>'contact_restored',default=>'subscription_changed'},$details);return;
+            if ($action === 'unsubscribe') {
+                $status = $person['email_status']==='cleaned' ? 'cleaned' : 'unsubscribed';
+                $this->write('UPDATE marketing_contacts SET email_status=?,version=version+1 WHERE id=?', [$status, $id]);
+                $this->event($id, 'subscription_changed', ['action'=>$action, 'from'=>$person['email_status'], 'to'=>$status]);
+                $this->archiveOnUnsubscribe($id, $person['email_status'], $status);
+                return;
+            }
+            if ($action === 'archive' || $action === 'restore') {
+                $archive = $action === 'archive';
+                $this->write('UPDATE marketing_contacts SET is_archived=?,version=version+1 WHERE id=?', [(int)$archive, $id]);
+                $this->event($id, $archive ? 'contact_archived' : 'contact_restored', ['action'=>$action]);
+                return;
             }
             if(in_array($action,['tag','untag'],true)){
                 $tag=(int)($params['tag_id']??0);if(!$this->one('SELECT id FROM marketing_tags WHERE id=? AND audience_id=?'.($action==='tag'&&$this->definitionArchiveAvailable()?' AND archived_at IS NULL':''),[$tag,$this->audienceId]))throw new InvalidArgumentException('Choose an available tag.');

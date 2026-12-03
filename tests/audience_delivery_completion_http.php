@@ -90,7 +90,29 @@ audienceHttpExpect($res['status']===200&&$person['first_name']==='Updated by rec
 $legacyPreference=$campaignStore->one("SELECT details_json FROM marketing_contact_events WHERE contact_id=? AND event_type='preferences' ORDER BY id DESC LIMIT 1",[$rr['contact_id']]);
 audienceHttpExpect((audienceJson($legacyPreference['details_json']??'')['interaction_location']['ip_address']??'')==='127.0.0.1','Private preferences record the verified visitor address');
 }finally{foreach($runtimeCenters as$center)$campaignStore->write("UPDATE marketing_collection_resources SET state='published' WHERE id=?",[$center['id']]);}
-$public('audience_subscription.php?token='.$ctx['token'],['List-Unsubscribe'=>'One-Click']);
+$runtimeAudienceSettings = $campaignStore->one('SELECT settings_json FROM marketing_audiences WHERE id=1')['settings_json'];
+$campaignStore->write("UPDATE marketing_audiences SET settings_json=JSON_SET(settings_json,'$.auto_archive_unsubscribed',CAST('true' AS JSON)) WHERE id=1");
+try {
+    $unsubscribePath = 'audience_subscription.php?token='.$ctx['token'];
+    $result = $public($unsubscribePath, ['List-Unsubscribe'=>'One-Click']);
+    $archivedRecipient = $campaignStore->person((int)$rr['contact_id']);
+    $archivedProfile = $editor('audience.php?view=contact&id='.$archivedRecipient['id']);
+    audienceHttpExpect($result['status']===200 && (bool)$archivedRecipient['is_archived'] && $archivedRecipient['email_status']==='unsubscribed'
+        && $archivedRecipient['tag_ids']===$tagsBefore && $archivedProfile['status']===200
+        && str_contains($archivedProfile['body'],'Archived · excluded from campaigns'),
+        'One-click unsubscribe archives the same profile and keeps its history and tags');
+
+    $campaignStore->mutatePerson((int)$archivedRecipient['id'], (int)$archivedRecipient['version'], 'restore');
+    $public($unsubscribePath, ['unsubscribe'=>'1']);
+    $restoredRecipient = $campaignStore->person((int)$archivedRecipient['id']);
+    $archiveEvents = $campaignStore->personActivity((int)$archivedRecipient['id'], 'contact_archived', 0, 0, 1, false);
+    $optOut = $campaignStore->one('SELECT email_hash FROM marketing_email_optouts WHERE audience_id=1 AND email_hash=?', [$rr['email_hash']]);
+    audienceHttpExpect(!(bool)$restoredRecipient['is_archived'] && $restoredRecipient['email_status']==='unsubscribed'
+        && $optOut && $archiveEvents['total']===1 && (audienceJson($archiveEvents['rows'][0]['details_json'])['automatic']??false)===true,
+        'Restore and repeated unsubscribe preserve the opt-out without adding another archive event');
+} finally {
+    $campaignStore->write('UPDATE marketing_audiences SET settings_json=? WHERE id=1', [$runtimeAudienceSettings]);
+}
 $unsubscribeEvent=$campaignStore->one("SELECT details_json FROM marketing_contact_events WHERE contact_id=? AND event_type='status' AND JSON_UNQUOTE(JSON_EXTRACT(details_json,'$.source'))='Campaign unsubscribe' ORDER BY id DESC LIMIT 1",[$rr['contact_id']]);
 audienceHttpExpect((audienceJson($unsubscribeEvent['details_json']??'')['interaction_location']['ip_address']??'')==='127.0.0.1','One-click unsubscribe records the verified visitor address');
 $campaignStore->requestSubscriptionConfirmation((int)$rr['contact_id'],$dispatchBase);$confirmMail=$campaignStore->one("SELECT * FROM marketing_service_mail WHERE kind='confirmation' ORDER BY id DESC LIMIT 1");$payload=audienceJson(\Dnr\Security\ApplicationKey::open($confirmMail['payload_ciphertext']));preg_match('/confirm=([a-f0-9]{64})/',$payload['message']['text'],$match);$confirmationToken=$match[1];

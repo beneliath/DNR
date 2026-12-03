@@ -219,6 +219,30 @@ trait AudienceDeliveryRuntime
             WHERE r.audience_id=? AND r.delivery_id=? $phase GROUP BY r.id
         ) observations GROUP BY variant_key ORDER BY variant_key",[$this->audienceId,$delivery]);
     }
+    /** The recipient is resolved by the public route's validated token. */
+    public function unsubscribeCampaignRecipient(array $recipient, array $interactionLocation = []): void
+    {
+        $this->transaction(function () use ($recipient, $interactionLocation): void {
+            // Lock the contact before touching the opt-out, as consent confirmation does.
+            $person = $this->one('SELECT id,email,email_status FROM marketing_contacts
+                WHERE audience_id=? AND id=? AND deleted_at IS NULL FOR UPDATE', [$this->audienceId, $recipient['contact_id']]);
+            $this->write('INSERT IGNORE INTO marketing_email_optouts (audience_id,email_hash) VALUES (?,?)',
+                [$this->audienceId, $recipient['email_hash']]);
+            if (!$person || !hash_equals($recipient['email_hash'], audienceDispatchEmailHash($person['email']))
+                || !in_array($person['email_status'], ['subscribed','pending','non-subscribed'], true)) return;
+
+            $id = (int)$person['id'];
+            $this->write("UPDATE marketing_contacts SET email_status='unsubscribed',version=version+1 WHERE audience_id=? AND id=?",
+                [$this->audienceId, $id]);
+            $details = ['from'=>$person['email_status'], 'to'=>'unsubscribed', 'source'=>'Campaign unsubscribe',
+                'recipient_id'=>(int)$recipient['id'], 'delivery_id'=>(int)$recipient['delivery_id']];
+            if ($interactionLocation) $details['interaction_location'] = $interactionLocation;
+            $this->write("INSERT INTO marketing_contact_events (contact_id,actor_user_id,actor_label,actor_type,event_type,details_json)
+                VALUES (?,NULL,'Email recipient','recipient','status',?)", [$id, json_encode($details, JSON_THROW_ON_ERROR)]);
+            $this->archiveOnUnsubscribe($id, $person['email_status'], 'unsubscribed');
+        });
+    }
+
     public function requestSubscriptionConfirmation(int $personId,string $base,array $collection=[]):void
     {
         // The contact row serializes its confirmations. READ COMMITTED lets other contacts
@@ -360,6 +384,7 @@ trait AudienceDeliveryRuntime
             VALUES (?,NULL,'Authenticated event source','provider','status',?)",[$person['id'],json_encode([
                 'from'=>$person['email_status'],'to'=>$status,'source'=>$type,
             ]+$audit,JSON_THROW_ON_ERROR)]);
+        $this->archiveOnUnsubscribe((int)$person['id'], $person['email_status'], $status);
     }
 
     private function hardBounceHistory(int $contactId):array

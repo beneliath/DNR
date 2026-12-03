@@ -682,7 +682,7 @@
       ]
     },
     "audience_subscription.php": {
-      "sha256": "96025ddd7108a4b23d5db2eaea7c616d9cbba630fa3fb8e1480cd51fff6d763e",
+      "sha256": "dd25a564a55533b00082d8baf9a61ce0e1eca55bcf99a0af2c3b953f31c96455",
       "controls": [
         {
           "kind": "h1",
