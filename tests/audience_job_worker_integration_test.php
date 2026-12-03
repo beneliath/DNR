@@ -150,6 +150,15 @@ try {
     proc_terminate($child, 9);
     proc_close($child); $child = null;
     $db->rollback();
+    // Process exit can precede MySQL noticing the disconnected client and
+    // rolling back its claim. Wait for that rollback before the two batches.
+    $released = false;
+    for ($attempt = 0; $attempt < 100; ++$attempt) {
+        try { $other->execute_query('SELECT id FROM marketing_jobs WHERE id=? FOR UPDATE NOWAIT', [$id]); $released = true; break; }
+        catch (mysqli_sql_exception $error) { if ($error->getCode() !== 3572) throw $error; }
+        usleep(50000);
+    }
+    jobWorkerExpect($released, 'Killed worker releases its database claim within five seconds');
     jobWorkerExpect((int) $store->job($id)['processed'] === 0, 'Killed batches leave no committed checkpoint');
     jobWorkerExpect((int) $store->one('SELECT COUNT(*) n FROM marketing_contacts WHERE audience_id=? AND email LIKE ?', [$audience, 'crash-%'])['n'] === 0, 'Killed batches leave no partial connection writes');
     processAudienceJobs($db, 2, 1, $audience);
