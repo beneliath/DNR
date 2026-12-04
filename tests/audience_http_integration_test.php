@@ -18,6 +18,9 @@ try{
         $login=$client('login.php');$login=$client('login.php',['csrf_token'=>audienceHttpCsrf($login),'username'=>$username,'password'=>$password]);$login=finishIntegrationTestEnrollment($client,$login);audienceHttpExpect($login['status']===302,'Fixture login '.$clientKey);$clients[$clientKey]=$client;
     }
     $admin=$clients['admin'];$editor=$clients['editor'];$reviewer=$clients['reviewer'];
+    require __DIR__.'/audience_giving_http.php';
+    require __DIR__.'/audience_giving_tables_http.php';
+    require __DIR__.'/audience_import_tags_http.php';
     $operations=$admin('operations.php');audienceHttpExpect($operations['status']===200&&str_contains($operations['body'],'Queue Health'),'Administrator sees live per-account queue outcomes');
     $page=$admin('audience.php');$csrf=audienceHttpCsrf($page);audienceHttpExpect($page['status']===200&&str_contains($page['body'],'Advanced Filters'),'Connections renders');
     audienceHttpExpect(str_contains($page['body'],'<span>MOED MessageMonkey</span></div>'),'Brand Audience is plain text');audienceHttpExpect(!str_contains($page['body'],'aria-label="Return to MOED"'),'Logo is not linked');

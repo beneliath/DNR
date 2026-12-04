@@ -1,0 +1,34 @@
+<?php
+declare(strict_types=1);
+require_once (getenv('DNR_TEST_SOURCE_DIR') ?: __DIR__.'/../src').'/audience_store.php';
+
+function givingExpect(bool $condition, string $message): void
+{
+    if (!$condition) throw new RuntimeException($message);
+}
+function givingReject(callable $operation): void
+{
+    try { $operation(); } catch (InvalidArgumentException) { return; }
+    throw new RuntimeException('Expected donation validation to reject this input.');
+}
+foreach (['$1,234.50'=>'1234.50', '00020'=>'20.00', '0.1'=>'0.10', '  $206.47  '=>'206.47', '9999999999.99'=>'9999999999.99'] as $input=>$expected) {
+    givingExpect(audienceDonationAmount((string)$input) === $expected, 'Money must normalize without losing cents.');
+}
+foreach (['0', '-1', '1.001', '1e3', '$1,00', '10000000000', 'NaN', '€10', ''] as $input) givingReject(fn()=>audienceDonationAmount($input));
+$at = audienceDonationTimestamp('2026-12-03', '16:33:42 -0600 CST', 'UTC');
+givingExpect($at === '2026-12-03 22:33:42.000000', 'Split exported timestamps must use their numeric offset.');
+givingExpect(audienceDonationTimestamp('2026-12-03T22:33:42Z', '', 'America/Chicago') === $at, 'Equivalent instants must deduplicate.');
+givingExpect(audienceDonationTimestamp('12/03/2026 16:33:42', '', 'America/Chicago') === $at, 'Explicit import zone must apply to local timestamps.');
+givingExpect(audienceDonationTimestamp('2026-12-03T16:33-06:00', '', 'UTC') === '2026-12-03 22:33:00.000000', 'Minutes and offsets are supported.');
+givingExpect(audienceDonationTimestamp('2026-12-03', '', 'America/Chicago') === '2026-12-03 06:00:00.000000', 'Date-only gifts use midnight in the selected zone.');
+givingExpect(audienceDonationTimestamp('2026-12-03T22:33:42.123Z', '', 'UTC') === '2026-12-03 22:33:42.123000', 'Fractional seconds retain precision.');
+foreach (['2026-02-30', 'tomorrow', '16:33:42', '2026-12-03 25:01', '2026-12-03T00:00:00+14:30', '2026-12-03T00:00:00-06:99'] as $input) givingReject(fn()=>audienceDonationTimestamp($input, '', 'UTC'));
+givingReject(fn()=>audienceDonationTimestamp('2026-03-08 02:30:00', '', 'America/Chicago'));
+givingReject(fn()=>audienceDonationTimestamp('2026-12-03', '', 'Imaginary/Place'));
+$mapped = ['donation_date'=>'2026-12-03', 'donation_time'=>'16:33:42 -0600 CST', 'donation_amount'=>'$206.47'];
+foreach (['paid', 'batched', ' PAID '] as $status) givingExpect(audienceImportDonation($mapped + ['donation_status'=>$status], ['donation_timezone'=>'UTC'])['amount'] === '206.47', 'Concluded gifts must import.');
+foreach (['pending', 'transfer pending', 'failed', 'refunded', 'disputed', '', 'complete'] as $status) givingExpect(audienceImportDonation($mapped + ['donation_status'=>$status], ['donation_timezone'=>'UTC']) === null, 'Other statuses must never enter giving history.');
+givingExpect(audienceImportDonation([], []) === null, 'Existing contact-only imports remain supported.');
+givingExpect(audienceImportDonation(['donation_amount'=>'','donation_date'=>''], ['donation_timezone'=>'UTC']) === null, 'Rows without giving remain valid contact imports.');
+givingReject(fn()=>audienceImportDonation(['donation_amount'=>'10','donation_date'=>''], ['donation_timezone'=>'UTC']));
+echo "Donation amount, date/time, timezone, and concluded-status validation passed.\n";

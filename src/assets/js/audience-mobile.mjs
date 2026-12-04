@@ -40,7 +40,7 @@ export function wireAudienceMobile() {
     };
 
     function actions() {
-        const selectors = '.template-card-actions,.campaign-row-actions,.audience-tag-actions,.audience-segment-actions,.audience-field-actions,.group-toolbar,.collection-row-actions,.collection-lifecycle-actions,.flow-overview-row-actions,.flow-report-actions,.content-card-actions,.inbox-label-actions,.inbox-template-card>footer';
+        const selectors = '.template-card-actions,.campaign-row-actions,.audience-tag-actions,.audience-segment-actions,.audience-field-actions,.audience-donation-actions,.group-toolbar,.collection-row-actions,.collection-lifecycle-actions,.flow-overview-row-actions,.flow-report-actions,.content-card-actions,.inbox-label-actions,.inbox-template-card>footer';
         for (const group of $$(selectors)) {
             if (group.hasAttribute('data-mm-actions')) continue;
             const controls = $$('.action-icon-button', group);

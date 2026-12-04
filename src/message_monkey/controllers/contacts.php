@@ -35,7 +35,7 @@ if($isPost){
     try{
         if(isset($_POST['audience'])&&(string)$_POST['audience']!=='1')throw new InvalidArgumentException('Audience has been consolidated. Reload this page before saving.');
         $action=audienceText($_POST,'action');$version=\Dnr\Http\RequestInput::positiveInt($_POST,'version')??0;
-        $protectedViews=['delete_tag'=>'tags','delete_segment'=>'segments','delete_group'=>'groups','delete_field'=>'fields','undo_import'=>'job','delete_export_history'=>'jobs'];
+        $protectedViews=['delete_tag'=>'tags','delete_segment'=>'segments','delete_group'=>'groups','delete_field'=>'fields','undo_import'=>'job','delete_export_history'=>'jobs','delete_donation'=>'contact'];
         $protectedView=$protectedViews[$action]??null;
         if($action==='resume_job'){
             $resumeJob=$store->job($id);
@@ -53,6 +53,7 @@ if($isPost){
             if(!$canDelete){http_response_code(403);exit('This operation requires an administrator and Admin Unlock.');}
             $return=['view'=>$protectedView];if(in_array($action,['undo_import','resume_job'],true))$return['id']=$id;if($action==='delete_export_history')$return['kind']='export';
             if($action==='person_action')$return['id']=$id;
+            if($action==='delete_donation'){$return['id']=$id;$return['tab']='giving';}
             requireRecentAdminElevation($url($return));
         }
         if($error!=='')throw new InvalidArgumentException($error);
@@ -71,6 +72,16 @@ if($isPost){
                 $name=audienceText($_POST,'name');
                 $store->transaction(function()use($store,$id,$version,$name){$store->person($id,true);$tagId=$store->ensureTag($name);$store->mutatePerson($id,$version,'tag',['tag_id'=>$tagId]);});
                 $redirect=$url(['view'=>'contact','id'=>$id]);$message='Tag added.';break;
+            case 'save_donation':
+                $donation = [
+                    'donated_at'=>audienceDonationTimestamp(audienceText($_POST, 'donation_date', 100), '', audienceText($_POST, 'donation_timezone', 80)),
+                    'amount'=>audienceText($_POST, 'donation_amount', 50),
+                ];
+                $store->saveDonation($id, $donation, \Dnr\Http\RequestInput::positiveInt($_POST, 'donation_id') ?? 0, $version);
+                $redirect=$url(['view'=>'contact','id'=>$id,'tab'=>'giving']);$message='Donation saved.';break;
+            case 'delete_donation':
+                $store->deleteDonation($id, \Dnr\Http\RequestInput::positiveInt($_POST, 'donation_id') ?? 0, $version);
+                $redirect=$url(['view'=>'contact','id'=>$id,'tab'=>'giving']);$message='Donation deleted.';break;
             case 'save_note':$store->saveNote($id,audienceText($_POST,'body',10000),(int)($_POST['note_id']??0),$version);$redirect=$url(['view'=>'contact','id'=>$id,'tab'=>'notes']);$message='Note saved.';break;
             case 'delete_note':
                 $store->transaction(function()use($store,$id,$version){$store->person($id,true);$store->write('DELETE FROM marketing_notes WHERE id=? AND contact_id=? AND version=?',[(int)($_POST['note_id']??0),$id,$version]);if($store->db->affected_rows!==1)throw new InvalidArgumentException('This note changed. Reload before deleting it.');$store->event($id,'note_deleted');$store->write('UPDATE marketing_contacts SET version=version+1 WHERE id=?',[$id]);});$redirect=$url(['view'=>'contact','id'=>$id,'tab'=>'notes']);$message='Note deleted.';break;
@@ -109,6 +120,8 @@ if($isPost){
                 if(is_array($file)&&($file['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_NO_FILE){if($file['error']!==UPLOAD_ERR_OK||!is_uploaded_file($file['tmp_name']))throw new InvalidArgumentException('The upload failed. Check the file size and try again.');if($file['size']>20*1024*1024)throw new InvalidArgumentException('Use a file of 20 MB or less.');$name=basename((string)$file['name']);$extension=strtolower(pathinfo($name,PATHINFO_EXTENSION));if(!in_array($extension,['csv','txt','tsv','xlsx'],true))throw new InvalidArgumentException('Choose a CSV, TXT, TSV or XLSX file.');$parsed=$extension==='xlsx'?audienceParseXlsx($file['tmp_name']):audienceParseImport((string)file_get_contents($file['tmp_name']));}
                 else{$name='Pasted connections';$parsed=audienceParseImport(audienceText($_POST,'paste',20*1024*1024));}
                 $id=$store->createImport($parsed,$name);if(($_POST['suppress']??'')==='1')$store->configureImport($id,['import_status'=>'unsubscribed'],false);$redirect=$url(['view'=>'import','id'=>$id,'step'=>'organize']);break;
+            case 'create_import_tag':
+                $tag=$store->createImportTag($id,$_POST);releaseApplicationSessionLock();header('Content-Type: application/json');header('Cache-Control: no-store');echo json_encode(['tag'=>$tag],JSON_THROW_ON_ERROR);exit;
             case 'configure_import':$store->configureImport($id,$_POST,false);$step=audienceText($_POST,'next_step');$redirect=$url(['view'=>'import','id'=>$id,'step'=>in_array($step,['organize','tag','match','subscribe','review'],true)?$step:'review']);break;
             case 'start_import':$store->configureImport($id,$_POST,true);$redirect=$url(['view'=>'job','id'=>$id]);break;
             case 'cancel_job':$store->cancelJob($id);$redirect=$url(['view'=>'job','id'=>$id]);$message='Operation cancelled. Completed rows have been kept.';break;
@@ -125,8 +138,8 @@ if($isPost){
             default:throw new InvalidArgumentException('Unknown Audience action.');
         }
         $_SESSION['audience_message']=$message;header('Location: '.$redirect);exit;
-    }catch(InvalidArgumentException $e){$error=$e->getMessage();if(in_array($_POST['action']??'',['preview_segment','process_job'],true)){http_response_code(422);header('Content-Type: application/json');echo json_encode(['error'=>$error],JSON_THROW_ON_ERROR);exit;}}
-    catch(Throwable $e){applicationLog('error','Audience operation failed',['error'=>$e->getMessage()]);$error=$e instanceof mysqli_sql_exception&&$e->getCode()===1062?'That name already exists in this audience.':'Unable to save these changes. Please reload and try again.';if(in_array($_POST['action']??'',['preview_segment','process_job'],true)){http_response_code(500);header('Content-Type: application/json');echo json_encode(['error'=>$error],JSON_THROW_ON_ERROR);exit;}}
+    }catch(InvalidArgumentException $e){$error=$e->getMessage();if(in_array($_POST['action']??'',['preview_segment','process_job','create_import_tag'],true)){http_response_code(422);header('Content-Type: application/json');echo json_encode(['error'=>$error],JSON_THROW_ON_ERROR);exit;}}
+    catch(Throwable $e){applicationLog('error','Audience operation failed',['error'=>$e->getMessage()]);$error=$e instanceof mysqli_sql_exception&&$e->getCode()===1062?'That name already exists in this audience.':'Unable to save these changes. Please reload and try again.';if(in_array($_POST['action']??'',['preview_segment','process_job','create_import_tag'],true)){http_response_code(500);header('Content-Type: application/json');echo json_encode(['error'=>$error],JSON_THROW_ON_ERROR);exit;}}
 }
 
 if(($_GET['api']??'')==='job'){
@@ -144,7 +157,7 @@ if(isset($_GET['download'])){
     do{$items=$store->all('SELECT * FROM marketing_job_items WHERE job_id=? AND id>? AND state=? ORDER BY id LIMIT 500',[$id,$last,$errors?'error':'exported']);foreach($items as$item){$row=$errors?['Row'=>$item['source_row'],'Error'=>$item['error_message'],'Original values'=>json_encode(audienceJson($item['payload_json']),JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)]:audienceJson($item['result_json']);if(!$written){fputcsv($output,array_map('audienceCsvCell',array_keys($row)),',','"','');$written=true;}fputcsv($output,array_map(fn($v)=>audienceCsvCell((string)$v),array_values($row)),',','"','');$last=(int)$item['id'];}}while(count($items)===500);if(!$written)fputcsv($output,[$errors?'No errors':'No exported connections'],',','"','');fclose($output);exit;
 }
 if(($_GET['export']??'')==='person'){
-    if(!$canExport){http_response_code(403);exit;}$person=$store->person($id);$data=['person'=>$store->exportPerson($person,['fields'=>$store->fields(),'tag_names'=>array_column($store->tags(),'name','id'),'group_names'=>$store->catalog()['groups']['options']]),'notes'=>$store->all('SELECT body,actor_label,created_at,updated_at FROM marketing_notes WHERE contact_id=? ORDER BY id',[$id]),'activity'=>$store->all('SELECT event_type,details_json,actor_label,created_at FROM marketing_contact_events WHERE contact_id=? ORDER BY id',[$id])];releaseApplicationSessionLock();header('Content-Type: application/json; charset=UTF-8');header('Content-Disposition: attachment; filename="audience-person-'.$id.'.json"');header('Cache-Control: no-store');echo json_encode($data,JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);exit;
+    if(!$canExport){http_response_code(403);exit;}$person=$store->person($id);$data=['person'=>$store->exportPerson($person,['fields'=>$store->fields(),'tag_names'=>array_column($store->tags(),'name','id'),'group_names'=>$store->catalog()['groups']['options']]),'donations'=>$store->all('SELECT donated_at,amount,source,created_at,updated_at FROM marketing_donations WHERE contact_id=? ORDER BY donated_at,id',[$id]),'donation_currency'=>'USD','donation_timezone'=>'UTC','notes'=>$store->all('SELECT body,actor_label,created_at,updated_at FROM marketing_notes WHERE contact_id=? ORDER BY id',[$id]),'activity'=>$store->all('SELECT event_type,details_json,actor_label,created_at FROM marketing_contact_events WHERE contact_id=? ORDER BY id',[$id])];releaseApplicationSessionLock();header('Content-Type: application/json; charset=UTF-8');header('Content-Disposition: attachment; filename="audience-person-'.$id.'.json"');header('Cache-Control: no-store');echo json_encode($data,JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);exit;
 }
 if ($isPost) {
     // A submitted operation may have changed the choices or membership counts.
@@ -155,7 +168,7 @@ $activeTags=array_values(array_filter($tags,static fn($tag)=>empty($tag['archive
 $activeGroups=array_values(array_filter($groups,static fn($group)=>empty($group['archived_at'])));
 $segments=$store->all('SELECT * FROM marketing_segments WHERE audience_id=? ORDER BY name,id',[$audienceId]);
 $pageSize=audiencePageSize($_GET);
-$sortColumns=['email','first_name','last_name','email_status','source','created_at','updated_at'];foreach($fields as$field)if($field['field_type']==='date')$sortColumns[]='custom:'.(int)$field['id'];
+$sortColumns=['email','first_name','last_name','all_time_giving','email_status','source','created_at','updated_at'];foreach($fields as$field)if($field['field_type']==='date')$sortColumns[]='custom:'.(int)$field['id'];
 ['sort'=>$sort,'direction'=>$direction]=audienceConnectionSortPreference($_GET,$sortColumns,$view==='contacts'?$actor:0);
 if ($view === 'contacts') {
     $sources=$store->all('SELECT DISTINCT c.source,'.audienceSignupSourceExpression().' source_type FROM marketing_contacts c WHERE c.audience_id=? AND c.deleted_at IS NULL ORDER BY c.source',[$audienceId]);
@@ -166,15 +179,24 @@ if ($view === 'contacts') {
     $total=$filters['archived']==='all'?array_sum($connectionStatusCounts):$connectionStatusCounts[$filters['archived']==='1'?'archived':'active'];
     $page = max(1,min(max(1,(int)ceil($total/$pageSize)),\Dnr\Http\RequestInput::positiveInt($_GET,'page')??1));
     $connectionOrder=audienceConnectionOrder($sort,$direction,$fields);
-    $rows=$store->all("SELECT c.* FROM marketing_contacts c WHERE $where ORDER BY $connectionOrder LIMIT ? OFFSET ?",[...$params,$pageSize,($page-1)*$pageSize]);
+    $rows=$store->all("SELECT c.*,(SELECT COALESCE(SUM(d.amount),0.00) FROM marketing_donations d WHERE d.contact_id=c.id) AS all_time_giving FROM marketing_contacts c WHERE $where ORDER BY $connectionOrder LIMIT ? OFFSET ?",[...$params,$pageSize,($page-1)*$pageSize]);
     ['tags'=>$rowTags,'groups'=>$rowGroups]=$store->contactListRelations(array_column($rows,'id'));
 }
 $query=$filters+['rules'=>json_encode($rules,JSON_THROW_ON_ERROR),'sort'=>$sort,'direction'=>$direction,'per_page'=>$pageSize];if($segment)$query['segment']=(int)$segment['id'];
 $contact=['id'=>0,'version'=>0,'email'=>'','first_name'=>'','last_name'=>'','email_status'=>'non-subscribed','source'=>'Manual Entry','custom'=>[],'tag_ids'=>[],'group_ids'=>[],'language'=>'','timezone'=>'','is_archived'=>0,'consent_note'=>''];
-$events=[];$notes=[];$interactionHistory=[];$eventTotal=0;$eventSize=audiencePageSize($_GET,'activity_size');$eventPage=max(1,(int)($_GET['activity_page']??1));$tab=\Dnr\Http\RequestInput::enum($_GET,'tab',['overview','insights','notes','settings'],'overview');
+$events=[];$notes=[];$interactionHistory=[];$eventTotal=0;$eventSize=audiencePageSize($_GET,'activity_size');$eventPage=max(1,(int)($_GET['activity_page']??1));$tab=\Dnr\Http\RequestInput::enum($_GET,'tab',['overview','insights','notes','giving','settings'],'overview');
 if($view==='contact'&&$id){try{$contact=array_replace($contact,$store->person($id));$eventFilter=audienceText($_GET,'activity_type');$days=(int)($_GET['activity_days']??30);if(!in_array($days,[0,7,30,90,365],true))$days=30;$activityYear=(int)($_GET['activity_year']??0);$activityRange=audienceText($_GET,'activity_range');if(preg_match('/^year:(20[0-9]{2})$/D',$activityRange,$rangeMatch))$activityYear=(int)$rangeMatch[1];elseif(in_array($activityRange,['30','90','0'],true)){$days=(int)$activityRange;$activityYear=0;}if($activityYear<2000||$activityYear>(int)gmdate('Y'))$activityYear=0;$notes=$store->all('SELECT * FROM marketing_notes WHERE contact_id=? ORDER BY id DESC',[$id]);}catch(InvalidArgumentException $e){http_response_code(404);exit($h($e->getMessage()));}}
 if($view==='contact'&&$id){
     $profileActivity=$store->personActivity($id,$eventFilter,$days,$activityYear,$eventPage,$canManage,$eventSize);$eventPage=$profileActivity['page'];$events=$profileActivity['rows'];$eventTotal=$profileActivity['total'];$activityYears=$profileActivity['years'];
+    $givingSummary = $store->givingSummary($id);
+    $givingRows = [];
+    if ($tab === 'giving') {
+        $givingSize = audiencePageSize($_GET, 'giving_size');
+        $givingDirection = \Dnr\Http\RequestInput::enum($_GET,'giving_direction',['asc','desc'],'desc');
+        $givingOrder = $givingDirection === 'asc' ? 'ASC' : 'DESC';
+        $givingPage = max(1, min(max(1, (int)ceil($givingSummary['total'] / $givingSize)), (int)($_GET['giving_page'] ?? 1)));
+        $givingRows = $store->all("SELECT *,SUM(amount) OVER (ORDER BY donated_at,id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running_total FROM marketing_donations WHERE contact_id=? ORDER BY donated_at $givingOrder,id $givingOrder LIMIT ? OFFSET ?", [$id, $givingSize, ($givingPage - 1) * $givingSize]);
+    }
     $interactionHistory=$store->personInteractionHistory($id);
     $permissionEvent=$store->permissionEvent($id);
     $importEvent=$store->one("SELECT id,event_type,details_json,created_at FROM marketing_contact_events WHERE contact_id=? AND event_type IN ('imported','contact_imported') AND JSON_EXTRACT(details_json,'$.source_metadata') IS NOT NULL ORDER BY id DESC LIMIT 1",[$id]);

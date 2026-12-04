@@ -153,7 +153,7 @@ export function initializeCampaignWorkspace(show, confirmations) {
         show(dialog.id);
     };
     $$('[data-campaign-lifecycle-selected]').forEach(button => button.addEventListener('click', () => openCampaignLifecycle(button.dataset.campaignLifecycleSelected)));
-    $$('[data-campaign-delete-form],[data-flow-delete-form],#person-action form,#bulk-people-form').forEach(deleteForm => {
+    $$('[data-campaign-delete-form],[data-flow-delete-form],[data-donation-delete-form],#person-action form,#bulk-people-form').forEach(deleteForm => {
         let approved = false, checking = false;
         deleteForm.addEventListener('submit', async event => {
             if (deleteForm.matches('#person-action form,#bulk-people-form') && deleteForm.elements.operation.value !== 'delete') return;
