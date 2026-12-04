@@ -71,7 +71,10 @@ def main():
         assert 'receipt-previews' in complete['services']
         assert complete['services']['audience-jobs']['entrypoint'] == ['php', '/opt/dnr/bin/process_audience_jobs.php', '--loop']
         assert complete['services']['audience-jobs']['read_only']
-        assert list(frozen['services']['audience-jobs']['networks']) == ['backend']
+        assert set(frozen['services']['audience-jobs']['networks']) == {'backend', 'egress'}
+        assert not frozen['services']['audience-jobs'].get('ports')
+        assert not frozen['networks']['egress'].get('external')
+        assert frozen['networks']['egress']['ipam']['config'][0]['subnet'] == metadata['networks']['egress']
         assert list(frozen['services']['web']['networks'])==['backend']
         assert list(frozen['services']['backup']['networks'])==['backend']
         assert frozen['networks']['backend']['internal']
@@ -126,7 +129,9 @@ def main():
         assert worker['environment']['MYSQL_PASSWORD_FILE']==frozen['services']['web']['environment']['MYSQL_PASSWORD_FILE']
         assert worker['environment']['DNR_PLATFORM_API_KEY_FILE']=='/run/secrets/platform_api_key'
         assert worker['image']==config['images']['app']
-        assert list(worker['networks'])==['backend']
+        assert set(worker['networks'])=={'backend', 'egress'}
+        assert not worker.get('ports')
+        assert staged['networks']['egress']==previous['networks']['egress']
         assert 'audience-jobs' in staged['x-moed-active-services']
         assert any(v['target']=='/run/dnr/config/application.yaml'
             and '/release-'+'c'*40+'/' in v['source'] for v in worker['volumes'])
