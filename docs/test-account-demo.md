@@ -68,6 +68,32 @@ by the tester through their normal UI workflows. Immutable financial/submitted
 records retain the application's normal deletion restrictions; the operator's
 explicit demo refresh can replace the fictional baseline.
 
+## Connected ministry workflows
+
+The December 4, 2026 refresh adds `scripts/test_account_workflow_scenarios.php`
+after the immutable-baseline restore and MessageMonkey setup. It models a
+fictional teaching ministry with actual work to do: the Savannah weekend is
+underway, the Mesa gathering needs final preparation, the Franklin forum needs
+follow-up, Olive Branch is considering another visit, and Norfolk has a linked
+postponement/replacement. Event descriptions, inquiry next actions, team tasks,
+campaigns, Inbox conversations and reusable replies describe that work. Seven
+people share their fictional identity/email across MOED and MessageMonkey.
+The financial closeout draft, completed reports, expense receipts and submitted
+reimbursement packages remain available in the original business workflow.
+
+Try these paths as TestEditor (TestReviewer can inspect the readable records):
+
+- Open the Mesa engagement, review its contacts and checklist, then find Casey's
+  access feedback in MessageMonkey Inbox and prepare a reply.
+- Follow Avery's Olive Branch inquiry to its next-action task; compare the
+  completed Plano event, Avery's connection notes and regular gift history.
+- Open Jamie's New Harbor profile and first gift, then review the draft personal
+  thank-you email and its saved giving audience.
+- Compare Taylor's decreased giving with Parker's lapsed history, and use their
+  notes before deciding on a personal follow-up.
+- Open Financial Closeouts, reconcile the draft categories and confirm all
+  amounts before finalizing; compare with a completed report and expense package.
+
 ## MessageMonkey examples
 
 The daily approved-baseline restore also rebuilds the fictional MessageMonkey
@@ -87,6 +113,29 @@ city detail on connection profiles in Israel, Europe, Australia and Japan.
 Analytics groups these interactions by country. Historical sends,
 deliveries, opens, clicks and bounces are explicitly simulated; no mail was
 sent. All sample addresses use `example.invalid`.
+
+Giving History contains **37 completed fictional gifts totaling $7,295.00 across
+21 donors**: six manual entries and 31 processed import entries. Histories show
+consistent, increasing, decreasing, first-time, major and lapsed giving, plus
+donors who are non-subscribed, pending, unsubscribed, cleaned or archived. Giving
+never changes email permission. A volunteer without gifts demonstrates a useful
+relationship outside financial support. Personal donations remain separate from
+MOED host receipts and reimbursements; no invented accounting link is implied.
+
+Eleven additional saved segments cover every giving rule family, including gift
+date, first/last gift, period/all-time totals, count, largest gift, changes and
+no recorded gifts. Their date ranges move daily, and every segment has matching
+active connections. The first-gift thank-you draft targets its saved segment;
+draft automations show giving entry filters and a donor/guest conditional split.
+
+The completed giving import retains 31 accepted gift rows, one duplicate skipped,
+one pending gift skipped and one invalid-amount row for review. The separate
+three-row draft import is ready for mapping/review; its gifts are not counted
+until a tester runs it. Only these completed/draft jobs are restored, with no
+queued or processing jobs. Four shared reports cover email, audience growth,
+forms and automations. Giving is explored through profile histories, totals,
+segments and exports; the application does not have a separate giving report
+dataset. Subsplash setup/sync stays unavailable under Test Account's shared policy.
 
 Each reset restores the original immutable baseline and then regenerates these
 examples using that day's Chicago anchor. Campaign history, form activity, inbox
@@ -177,7 +226,8 @@ clamp month ends and leap days; event durations, presentation offsets, linked ta
 deadlines, inquiry next actions, historical timestamps, receipts and submitted
 reimbursement packages are remapped consistently. It normalizes ownership to
 TestEditor, adds the six team tasks, ensures an available Financial Closeout, and
-rebuilds the date-relative MessageMonkey examples.
+rebuilds the date-relative MessageMonkey examples and connected ministry workflows,
+including the giving ledger, safe import history, segments and reports.
 
 Each run first restores/remaps/validates in a network-isolated disposable database.
 Only after that passes does it pause Test Account's ingress and workers, make a
