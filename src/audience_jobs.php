@@ -66,20 +66,44 @@ trait AudienceJobs
             foreach($parsed['rows']as$i=>$row)$this->write('INSERT INTO marketing_job_items (job_id,source_row,payload_json) VALUES (?,?,?)',[$id,$i+2,json_encode($row,JSON_THROW_ON_ERROR)]);return $id;
         });
     }
+    public function createImportTag(int $id,array $input):array
+    {
+        return $this->transaction(function()use($id,$input){
+            $job=$this->job($id,true);
+            if($job['job_type']!=='import'||$job['state']!=='draft')throw new InvalidArgumentException('This import is already being processed.');
+            $tagId=$this->ensureTag(audienceText($input,'name'));
+            $input['tag_ids']=array_values(array_unique([...audienceIds($input['tag_ids']??[]),$tagId]));
+            $input['import_step']='tag';
+            $this->configureImport($id,$input,false);
+            return $this->one('SELECT id,name FROM marketing_tags WHERE id=? AND audience_id=?',[$tagId,$this->audienceId]);
+        });
+    }
     public function configureImport(int $id,array $input,bool $start):void
     {
         $this->transaction(function()use($id,$input,$start){$job=$this->job($id,true);if($job['job_type']!=='import'||$job['state']!=='draft')throw new InvalidArgumentException('This import is already being processed.');
             $mapping=$input['mapping']??($job['params']['mapping']??[]);if(!is_array($mapping)||count($mapping)>200)throw new InvalidArgumentException('Invalid field mapping.');
-            $fields=$this->fields();$allowed=['skip','email','first_name','last_name','tags','groups','language','timezone'];foreach($fields as$field)$allowed[]='custom:'.$field['id'];
+            $fields=$this->fields();$allowed=['skip','email','first_name','last_name','tags','groups','language','timezone','donation_date','donation_time','donation_amount','donation_status'];foreach($fields as$field)$allowed[]='custom:'.$field['id'];
             $newFields=$input['new_fields']??[];foreach($mapping as$column=>&$target){if(!is_string($target)||!ctype_digit((string)$column)||(int)$column>=count($job['params']['headers']))throw new InvalidArgumentException('Invalid field mapping.');if($target==='new_text'&&$start){$label=audienceText($newFields,(string)$column);if($label==='')$label=$job['params']['headers'][(int)$column];$fieldId=$this->saveField(['label'=>$label,'merge_tag'=>'FIELD_'.strtoupper(bin2hex(random_bytes(4))),'field_type'=>'text','is_public'=>'1'],0,0);$target='custom:'.$fieldId;$allowed[]=$target;}elseif($target==='new_text')continue;if(!in_array($target,$allowed,true))throw new InvalidArgumentException('Choose an available field.');}unset($target);
             $used=array_filter($mapping,fn($v)=>$v!=='skip'&&$v!=='new_text');if(count($used)!==count(array_unique($used)))throw new InvalidArgumentException('Match each audience field only once.');if($start&&!in_array('email',$mapping,true))throw new InvalidArgumentException('Match the Email Address column.');
+            $donationTimezone = audienceText($input, 'donation_timezone', 80) ?: ($job['params']['donation_timezone'] ?? 'UTC');
+            if (!in_array($donationTimezone, DateTimeZone::listIdentifiers(), true)) throw new InvalidArgumentException('Choose a valid donation time zone.');
+            $donationsConcluded = !empty($input['donations_concluded']);
+            $givingFields = array_intersect($mapping, ['donation_date', 'donation_time', 'donation_amount', 'donation_status']);
+            if ($start && $givingFields) {
+                if (!in_array('donation_date', $mapping, true) || !in_array('donation_amount', $mapping, true)) {
+                    throw new InvalidArgumentException('Match both Donation Date / Timestamp and Donation Amount to import giving.');
+                }
+                if (!in_array('donation_status', $mapping, true) && !$donationsConcluded) {
+                    throw new InvalidArgumentException('Map Donation Status or confirm that the donations are paid or batched.');
+                }
+            }
             $status=audienceText($input,'import_status')?:($job['params']['status']??'non-subscribed');if(!in_array($status,['non-subscribed','subscribed','unsubscribed'],true))throw new InvalidArgumentException('Choose a valid import subscription status.');
             $consent=audienceText($input,'consent_note',1000);if($consent==='')$consent=$job['params']['consent_note']??'';
             if($start&&$status==='subscribed'&&($consent===''||empty($input['permission_confirmed'])))throw new InvalidArgumentException('Confirm permission and describe how these connections subscribed.');
             $tags=audienceIds($input['tag_ids']??(($input['import_step']??'')==='tag'?[]:($job['params']['tag_ids']??[])));$groups=audienceIds($input['group_ids']??(($input['import_step']??'')==='tag'?[]:($job['params']['group_ids']??[])));
             $activeTags=array_map('intval',array_column($this->tags(),'id'));$activeGroups=[];foreach($this->groups()as$group)array_push($activeGroups,...array_map('intval',array_column($group['options'],'id')));
             if(array_diff($tags,$activeTags)||array_diff($groups,$activeGroups))throw new InvalidArgumentException('A selected tag or group is unavailable.');
-            $params=array_replace($job['params'],['mapping'=>$mapping,'status'=>$status,'consent_note'=>$consent,'update_existing'=>!empty($input['update_existing']),'tag_ids'=>$tags,'group_ids'=>$groups,'new_fields'=>$newFields]);
+            $params=array_replace($job['params'],['mapping'=>$mapping,'status'=>$status,'consent_note'=>$consent,'update_existing'=>!empty($input['update_existing']),'tag_ids'=>$tags,'group_ids'=>$groups,'new_fields'=>$newFields,'donation_timezone'=>$donationTimezone,'donations_concluded'=>$donationsConcluded]);
             $this->write('UPDATE marketing_jobs SET params_json=?,state=? WHERE id=?',[json_encode($params,JSON_THROW_ON_ERROR),$start?'queued':'draft',$id]);
         });
     }
@@ -170,18 +194,28 @@ trait AudienceJobs
         if($email==='')return ['state'=>'skipped'];
         if(!filter_var($email,FILTER_VALIDATE_EMAIL))throw new InvalidArgumentException('Enter a valid email address.');
         $existing=$this->one('SELECT id FROM marketing_contacts WHERE audience_id=? AND email=? AND deleted_at IS NULL FOR UPDATE',[$this->audienceId,$email]);$old=$existing?$this->person((int)$existing['id'],true):null;
-        if($old&&!$params['update_existing']&&$params['status']!=='unsubscribed')return ['state'=>'skipped','person_id'=>$old['id'],'version'=>$old['version']];
-        if($old&&$this->one("SELECT id FROM marketing_job_items WHERE job_id=? AND contact_id=? AND state IN ('added','updated') LIMIT 1",[$job['id'],$old['id']]))return ['state'=>'skipped','person_id'=>$old['id'],'version'=>$old['version']];
+        $donation = audienceImportDonation($mapped, $params);
+        $hasGiving = array_key_exists('donation_amount', $mapped);
+        $alreadyProcessed = $old && $this->one("SELECT id FROM marketing_job_items WHERE job_id=? AND contact_id=? AND state IN ('added','updated') LIMIT 1", [$job['id'], $old['id']]);
+        $skipProfile = $old && ($alreadyProcessed || (!$params['update_existing'] && ($params['status'] !== 'unsubscribed' || $hasGiving)));
+        if ($skipProfile) {
+            $added = $donation && $this->saveDonation((int)$old['id'], $donation, import: true);
+            $version = (int)$old['version'] + (int)$added;
+            // Rows in this import belong to the same operation for Undo's version check.
+            if ($added) $this->write("UPDATE marketing_job_items SET applied_version=? WHERE job_id=? AND contact_id=? AND state='added' AND applied_version=?", [$version, $job['id'], $old['id'], $old['version']]);
+            return ['state'=>$added ? 'updated' : 'skipped', 'person_id'=>$old['id'], 'version'=>$version, 'result'=>['donation'=>$added ? 'added' : ($donation ? 'duplicate' : 'skipped')]];
+        }
         $input=$old??['email'=>$email,'first_name'=>'','last_name'=>'','email_status'=>$params['status'],'custom'=>[],'tag_ids'=>[],'group_ids'=>[],'language'=>'','timezone'=>''];
         foreach(['email','first_name','last_name','language','timezone']as$key)if(isset($mapped[$key]))$input[$key]=$mapped[$key];
         foreach($mapped as$key=>$value)if(str_starts_with($key,'custom:'))$input['custom'][substr($key,7)]=$value;
         // Import never changes an existing opt-out/cleaned/pending/non-subscribed record into a subscriber.
-        if($old)$input['email_status']=$params['status']==='unsubscribed'&&$old['email_status']!=='cleaned'?'unsubscribed':$old['email_status'];
+        if($old)$input['email_status']=!$hasGiving&&$params['status']==='unsubscribed'&&$old['email_status']!=='cleaned'?'unsubscribed':$old['email_status'];
         $input['consent_note']=$params['consent_note'];$input['tag_ids']=array_values(array_unique([...($input['tag_ids']??[]),...$params['tag_ids']]));$input['group_ids']=array_values(array_unique([...($input['group_ids']??[]),...$params['group_ids']]));
         $input['tag_names']=audienceParseListCell($mapped['tags']??'');
         if(!empty($mapped['groups'])){$activeOptions=[];foreach($this->groups()as$group)foreach($group['options']as$option)$activeOptions[$group['name'].': '.$option['name']]=(int)$option['id'];foreach(audienceParseListCell($mapped['groups'])as$name){if(!isset($activeOptions[$name]))throw new InvalidArgumentException('Unknown group: '.$name);$input['group_ids'][]=$activeOptions[$name];}}
         $id=$this->savePerson($input,(int)($old['id']??0),(int)($old['version']??0),'Import');$this->event($id,'imported',['job_id'=>$job['id'],'row'=>$item['source_row']]);
-        return ['state'=>$old?'updated':'added','person_id'=>$id,'version'=>(int)($old['version']??0)+1];
+        $added = $donation && $this->saveDonation($id, $donation, import: true);
+        return ['state'=>$old?'updated':'added','person_id'=>$id,'version'=>(int)($old['version']??0)+1+(int)$added,'result'=>['donation'=>$added ? 'added' : ($donation ? 'duplicate' : 'skipped')]];
     }
     public function exportPerson(array $person,array $params):array
     {

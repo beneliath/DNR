@@ -7,6 +7,36 @@ export const iconTooltipCaretLeft = (rect, tooltipLeft, tooltipWidth) =>
 
 export function initializeConnectionsWorkspace(config, show) {
     const audienceUrl = params => workspaceUrl(config, params);
+    $('[data-donation-now]')?.addEventListener('click', event => {
+        const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US-u-nu-latn', {
+            timeZone: event.currentTarget.dataset.timezone,
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23', timeZoneName: 'longOffset',
+        }).formatToParts(new Date()).map(part => [part.type, part.value]));
+        const input = $('#donation-date');
+        const offset = parts.timeZoneName.replace('GMT', '') || '+00:00';
+        input.value = `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second}${offset}`;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.focus();
+    });
+    $$('[data-donation-edit]').forEach(control => control.addEventListener('click', () => {
+        const values = JSON.parse(control.dataset.donationEdit);
+        const form = $('#donation-editor form');
+        form.reset();
+        ['donation_id', 'version', 'donation_date', 'donation_amount'].forEach(key => setValue(form, key, values[key] ?? ''));
+        $('#donation-editor-title').textContent = values.donation_id ? 'Edit Donation' : 'Add Donation';
+        $('#donation-editor .audience-notice')?.remove();
+        show('donation-editor');
+    }));
+    $$('[data-donation-delete]').forEach(control => control.addEventListener('click', async () => {
+        if (!(await window.DnrAdminUnlock?.request())) return;
+        const values = JSON.parse(control.dataset.donationDelete);
+        const form = $('#donation-delete form');
+        ['donation_id', 'version'].forEach(key => setValue(form, key, values[key]));
+        $('[data-donation-delete-description]').textContent = `$${values.donation_amount} USD recorded on ${values.donation_date}`;
+        $('#donation-delete .audience-notice')?.remove();
+        show('donation-delete');
+    }));
     const definitionSelection = $('[data-definition-selection]');
     if (definitionSelection) {
         const items = $$('[data-definition-item]'), all = $('[data-definition-all]', definitionSelection);
@@ -224,11 +254,12 @@ export function initializeConnectionsWorkspace(config, show) {
         let stored; try { stored = JSON.parse(localStorage.getItem(key)); } catch (_) { /* Optional preference. */ }
         // Upgrade the former default while preserving explicitly customized layouts.
         const formerDefaults = [
+            ['email', 'first_name', 'last_name', 'tags', 'email_status', 'source', 'created_at', 'updated_at'],
             ['email', 'first_name', 'last_name', 'tags', 'source', 'created_at', 'updated_at'],
             ['email', 'first_name', 'last_name', 'tags', 'email_status', 'source', 'created_at'],
             ['email', 'first_name', 'last_name', 'tags', 'email_status', 'created_at']
         ];
-        if (Array.isArray(stored?.visible) && formerDefaults.some(columns => JSON.stringify([...stored.visible].sort()) === JSON.stringify([...columns].sort()))) stored = {...stored, visible:defaultVisible};
+        if (!(Array.isArray(stored?.order) && stored.order.includes('all_time_giving')) && Array.isArray(stored?.visible) && formerDefaults.some(columns => JSON.stringify([...stored.visible].sort()) === JSON.stringify([...columns].sort()))) stored = {...stored, visible:defaultVisible};
         let committed = {
             order: ['email', ...new Set([...(Array.isArray(stored?.order) ? stored.order : defaults), ...defaults].filter(k => k !== 'email' && defaults.includes(k)))],
             visible: ['email', ...(Array.isArray(stored?.visible) ? stored.visible : defaultVisible).filter(k => k !== 'email' && defaults.includes(k))]

@@ -1,4 +1,5 @@
 import {ruleValueAttributes} from './rule-value.mjs';
+import {initializeGivingRule, givingRuleControls} from './giving-rules.mjs';
 import {$, $$, el, button, setValue, clone, request, workspaceUrl} from './dom.mjs';
 
 export function initializeSegmentBuilder(config, show, currentFiltersReady, filterSummary) {
@@ -129,6 +130,7 @@ export function initializeSegmentBuilder(config, show, currentFiltersReady, filt
                 const field = fieldPicker(rule.field, key => {
                     rule.field = key; delete rule.campaign_id; delete rule.link_hash; delete rule.bots; const definition = config.catalog[key]; rule.operator = Object.keys(config.operators[definition.kind])[0];
                     rule.value = definition.kind === 'membership' ? [] : definition.options ? Object.keys(definition.options)[0] || '' : '';
+                    initializeGivingRule(rule, definition);
                     renderRules(`${rulePath}-operator`);
                 }, `${rulePath}-field`);
                 const definition = config.catalog[rule.field] || {kind: 'text'};
@@ -137,7 +139,14 @@ export function initializeSegmentBuilder(config, show, currentFiltersReady, filt
                 operator.value = rule.operator;
                 operator.addEventListener('change', () => { rule.operator = operator.value; if (definition.kind === 'membership' && !Array.isArray(rule.value)) rule.value = []; else if (definition.kind !== 'membership' && Array.isArray(rule.value)) rule.value = ''; renderRules(`${rulePath}-operator`); });
                 row.append(field, operator);
-                if (!['empty', 'not_empty', 'ever', 'never'].includes(rule.operator)) {
+                if (definition.kind.startsWith('giving_')) {
+                    row.classList.add('segment-condition-giving');
+                    const controls = givingRuleControls(definition, rule, (property, value, redraw) => {
+                        rule[property] = value;
+                        if (redraw) renderRules(`${rulePath}-operator`); else clearPreview();
+                    }, config.givingTimezones);
+                    if (controls.children.length) row.append(controls);
+                } else if (!['empty', 'not_empty', 'ever', 'never'].includes(rule.operator)) {
                     if (definition.kind === 'membership') {
                         const picker = el('details', {class: 'rule-membership'}), checked = Array.isArray(rule.value) ? rule.value.map(String) : [];
                         const summary = el('summary', {}, checked.length ? `${checked.length} Selected` : 'Choose Values'); const list = el('div', {class: 'rule-membership-options'});

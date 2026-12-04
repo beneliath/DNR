@@ -115,11 +115,12 @@
 .flow-rule-group legend select{margin-left:4px;font-size:inherit;padding:4px;max-width:160px}
 .flow-rule-row{display:grid;grid-template-columns:minmax(0,1fr) 24px;gap:6px;border-bottom:1px solid var(--audience-border);padding:10px 0}
 .flow-rule-row>select,.flow-rule-row>input{grid-column:1;font-size:calc(12px * var(--audience-font-scale,1));min-width:0;width:100%}
+.flow-rule-row>.date-picker-field{grid-column:1;min-width:0;width:100%}
 .flow-rule-row>button{grid-column:2;grid-row:1;padding:0;min-height:26px}
 .flow-rule-group>button{font-size:calc(11px * var(--audience-font-scale,1));padding:5px;margin:6px 4px 0 0}
 @container flow-rules (min-width:400px){
     .flow-rule-row:not(:has(>.flow-rule-group)){display:flex;flex-wrap:wrap;align-items:start;position:relative;padding-right:30px}
-    .flow-rule-row:not(:has(>.flow-rule-group))>:is(select,input){flex:1 1 125px;width:0}
+    .flow-rule-row:not(:has(>.flow-rule-group))>:is(select,input,.date-picker-field){flex:1 1 125px;width:0}
     .flow-rule-row.flow-rule-choice>select:nth-child(2){flex:0 0 100px}
     .flow-rule-row.flow-rule-choice>select:nth-child(3){flex:0 1 33%}
     .flow-rule-row:not(:has(>.flow-rule-group))>button{position:absolute;top:10px;right:0;width:24px}

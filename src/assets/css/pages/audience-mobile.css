@@ -83,7 +83,7 @@
   body[data-mm-workspace] [data-mm-counts]:not([data-mm-open])>p{display:none}
   body[data-mm-workspace] .audience-counts>p{padding:12px 0;display:flex;flex-wrap:wrap;gap:8px}
   body[data-mm-workspace] :is(.audience-count-equation,.audience-count-other,.audience-count-term){display:contents}
-  body[data-mm-workspace] .audience-count-operator{display:none}
+  body[data-mm-workspace] :is(.audience-count-operator,.audience-count-brace){display:none}
   body[data-mm-workspace] .audience-count-pill{display:flex;flex-direction:column;align-items:flex-start;gap:2px;flex:1 1 40%;padding:12px;border-radius:12px;white-space:normal;background:var(--audience-surface);font-size:13px}
   body[data-mm-workspace] .audience-count-pill strong{font-size:22px}
   body[data-mm-workspace] .audience-lifecycle-tabs{justify-content:flex-start;gap:6px;margin:0 0 12px}

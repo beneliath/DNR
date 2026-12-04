@@ -20,10 +20,12 @@ echo '<!doctype html><html lang="en">';renderPageHead('Import connections — la
 <header class="mock-import-header"><div><small>MessageMonkey / Audience</small><h1>Import Connections</h1></div></header>
 <main class="mock-import-main">
 <nav class="audience-import-steps" aria-label="Import progress"><?php foreach(['Choose Method','Organize','Tag','Match','Subscribe','Complete']as$step): ?><span<?= $step==='Tag'?' aria-current="step"':'' ?>><?= $step ?></span><?php endforeach; ?></nav>
-<form class="audience-import-wizard">
+<form method="post" class="audience-import-wizard">
+<input type="hidden" name="csrf_token" value="fixture-csrf"><input type="hidden" name="id" value="96"><input type="hidden" name="action" value="configure_import"><input type="hidden" name="import_step" value="tag">
 <?php require __DIR__.'/../../src/templates/audience/import-tagging.php'; ?>
 <div class="form-actions"><button class="primary">Continue</button><a href="#" class="button">Back</a><a href="#" class="text-link">Finish Later</a></div>
 </form>
+<?php require __DIR__.'/../../src/templates/audience/import-tag-dialog.php'; ?>
 </main>
 <script>document.querySelector('form').addEventListener('submit',event=>{event.preventDefault();window.fixtureSubmittedData=Array.from(new FormData(event.target));});</script>
 </body></html>

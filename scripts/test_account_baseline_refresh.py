@@ -28,7 +28,7 @@ reimbursement_receipts reimbursement_events reimbursement_submissions standard_e
 # inherit any review attribution from the replaced tester records.
 MESSAGE_MONKEY_TABLES="""marketing_contacts marketing_tags marketing_contact_tags marketing_segments
 marketing_contact_events marketing_fields marketing_group_categories marketing_group_options marketing_contact_groups
-marketing_notes marketing_campaign_folders marketing_campaigns marketing_campaign_deliveries marketing_campaign_recipients
+marketing_notes marketing_donations marketing_campaign_folders marketing_campaigns marketing_campaign_deliveries marketing_campaign_recipients
 marketing_message_events marketing_email_templates marketing_design_revisions marketing_design_comments marketing_design_library
 marketing_campaign_plans marketing_campaign_touchpoints marketing_campaign_publications
 marketing_collection_resources marketing_collection_revisions marketing_collection_responses marketing_collection_visits
@@ -262,7 +262,7 @@ def message_monkey_settings_import_sql(db):
 def validate_message_monkey(db,anchor):
  expected={'marketing_contacts':24,'marketing_campaigns':9,'marketing_collection_resources':6,
            'marketing_flows':3,'marketing_inbox_threads':6,'marketing_campaign_touchpoints':13,
-           'marketing_design_library':6}
+           'marketing_design_library':6,'marketing_donations':0}
  for table,count in expected.items():
   require(int(query(db,'SELECT COUNT(*) FROM dnr.'+table))==count,'Wrong MessageMonkey sample count: '+table)
  for table,condition in {

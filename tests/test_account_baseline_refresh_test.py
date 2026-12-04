@@ -187,6 +187,7 @@ class BaselineRefreshTest(unittest.TestCase):
     def test_message_monkey_dependencies_are_classified_without_settings_reset(self):
         self.assertIn('marketing_campaign_recipients',MESSAGE_MONKEY_TABLES)
         self.assertIn('marketing_inbox_attachments',MESSAGE_MONKEY_TABLES)
+        self.assertIn('marketing_donations',MESSAGE_MONKEY_TABLES)
         self.assertIn('marketing_service_mail',CLEAR_TABLES)
         self.assertIn('marketing_inbox_forwards',CLEAR_TABLES)
         self.assertIn('marketing_notification_dismissals',CLEAR_TABLES)
@@ -194,7 +195,7 @@ class BaselineRefreshTest(unittest.TestCase):
         self.assertIn('marketing_notification_history_state',CLEAR_TABLES)
         self.assertIn('marketing_ses_credentials',PRESERVE)
         self.assertFalse(set(PRESERVE)&set(MESSAGE_MONKEY_TABLES+CLEAR_TABLES))
-        links='marketing_inbox_attachments\tmarketing_inbox_messages\nmarketing_message_events\tmarketing_campaign_recipients'
+        links='marketing_inbox_attachments\tmarketing_inbox_messages\nmarketing_message_events\tmarketing_campaign_recipients\nmarketing_donations\tmarketing_contacts'
         with patch('test_account_baseline_refresh.query',return_value=links):check_external_references()
         with patch('test_account_baseline_refresh.query',return_value='future_mail_records\tmarketing_service_mail'):
             with self.assertRaisesRegex(RuntimeError,'future_mail_records'):check_external_references()

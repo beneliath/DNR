@@ -296,6 +296,7 @@ function audienceConnectionSortPreference(array $input,array $sortColumns,int $u
 function audienceConnectionOrder(string $sort,string $direction,array $fields):string
 {
     $direction=$direction==='asc'?'ASC':'DESC';
+    if($sort==='all_time_giving')return "all_time_giving $direction,c.id $direction";
     foreach($fields as$field)if($field['field_type']==='date'&&$sort==='custom:'.(int)$field['id']){
         $value="JSON_UNQUOTE(JSON_EXTRACT(c.custom_json,'$.\"".(int)$field['id']."\"'))";
         $date="CASE WHEN $value REGEXP '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN CAST($value AS DATE) ELSE NULL END";
