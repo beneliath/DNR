@@ -16,6 +16,8 @@ function bulkDeleteType(string $entity): array
             'Only the selected tasks are deleted. Their related records and standard task definitions are kept.'],
         'engagement' => ['engagements', "COALESCE(NULLIF(event_title, ''), CONCAT('Engagement #', id))", 'engagements', 'engagements.php',
             'Deleting engagements also deletes their presentations, files, short links, statistics, tasks, financial records, and Chron entries.'],
+        'inbound_mail' => ['inbound_email_messages', "CONCAT(COALESCE(NULLIF(subject, ''), '(no subject)'), ' — ', sender_address)", 'emails', 'inbound_mail.php',
+            'Deleting these emails permanently removes the selected Inbox entries. Associated Chron Log entries are preserved, and their source-email links are removed.'],
         'user' => ['users', 'username', 'inactive users', 'users.php',
             'Only inactive or invited accounts can be deleted. Active accounts and your own account are protected. Account history is permanently removed according to the existing user-deletion rules.'],
     ];
@@ -103,6 +105,8 @@ function permanentlyDeleteSelectedRecords(mysqli $conn, string $entity, array $i
         try {
             if ($entity === 'user') {
                 $success = deleteInactiveUserAccount($conn, $record['id'], $actor_id);
+            } elseif ($entity === 'inbound_mail') {
+                $success = purgeInboundEmailMessage($conn, $record['id']);
             } elseif ($entity === 'speaker' || $entity === 'task') {
                 $table = bulkDeleteType($entity)['table'];
                 // Speaker foreign keys recheck references even if they changed after review.

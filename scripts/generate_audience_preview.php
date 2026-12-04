@@ -123,6 +123,7 @@ if(in_array($argv[1]??'', ['campaign-send','campaign-send-now','campaign-send-bl
  $delivery=['id'=>1,'version'=>2,'state'=>$state,'due_at'=>'2026-10-20 14:00:00','timezone'=>'America/Chicago','recipient_count'=>7203,'error_message'=>''];
  $runtimeInstalled=true;$deliveryReport=[['variant_key'=>'0','accepted'=>7180,'opens'=>3100,'clicks'=>320,'delivered'=>0,'bounced'=>0,'complaints'=>0,'unsubscribed'=>20,'delayed'=>0,'rejected'=>0]];$experimentReport=[];$deliverySnapshot=['draft'=>$draft];
  $deliveryCounts=$state==='completed'?['accepted'=>7180,'suppressed'=>20,'failed'=>2,'uncertain'=>1]:['queued'=>7203];$deliveryRows=[];
+ $deliveryReviewedCount=0;$deliveryUncertainReviewIds=$state==='completed'?[1]:[];
  if($state==='completed')foreach(['accepted','suppressed','failed','uncertain']as$i=>$status)$deliveryRows[]=['id'=>$i+1,'contact_id'=>$i+1,'state'=>$status,'attempts'=>1,'accepted_at'=>$status==='accepted'?'2026-10-20 14:00:06':null,'error_message'=>$status==='uncertain'?'SMTP acceptance could not be confirmed. This recipient will not be retried automatically.':''];
 }
 if(in_array($argv[1]??'',['forms','form','surveys','landing-pages','preferences','form-settings'],true)){

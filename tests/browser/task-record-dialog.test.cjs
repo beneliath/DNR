@@ -97,6 +97,22 @@ function fixture(duplicate) {
             await dialog.waitFor({state: 'hidden'});
             assert.equal(await selected.inputValue(), 'engagement:33');
             await change.click();
+            const bounds = await dialog.boundingBox();
+            await page.mouse.move(bounds.x + 8, bounds.y + 8);
+            await page.mouse.down();
+            await page.mouse.move(2, 2);
+            await page.mouse.up();
+            assert.equal(await dialog.isVisible(), true, 'A drag that starts inside keeps the dialog open');
+            await dialog.evaluate(outer => {
+                const nested = document.createElement('dialog');
+                nested.id = 'nested-task-dialog';
+                nested.textContent = 'Additional task details';
+                outer.append(nested);
+                nested.showModal();
+            });
+            await page.mouse.click(2, 2);
+            await page.locator('#nested-task-dialog').waitFor({state: 'hidden'});
+            assert.equal(await dialog.isVisible(), true, 'The first backdrop click dismisses only the top dialog');
             await page.mouse.click(2, 2);
             await dialog.waitFor({state: 'hidden'});
             assert.equal(await selected.inputValue(), 'engagement:33');

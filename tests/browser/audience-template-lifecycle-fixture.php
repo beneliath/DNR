@@ -34,6 +34,7 @@ $library=[];
 if($tab==='built-in')foreach($starters as$key=>$starter)$library[]=['key'=>$key,'name'=>$starter['name'],'category'=>$starter['category'],'updated_at'=>'','mode'=>'visual'];
 elseif($tab!=='recent')foreach($templates as$template)$library[]=$template+['mode'=>audienceJson($template['design_json'])['mode']];
 $templateFolderContext=['version'=>1];$templateFolders=['Empty folder','Newsletters'];$templateFolderFilter=in_array($_GET['folder']??'',['unfiled',...$templateFolders],true)?$_GET['folder']:'';
+$templateStatusCounts=['active'=>3,'archived'=>2];
 echo '<!doctype html><html>';
 renderPageHead('Template lifecycle fixture',['styles'=>['assets/css/pages/audience.min.css','assets/css/pages/audience-designer.min.css'],'scripts'=>['assets/js/audience.min.js','assets/js/audience-designer.min.js']]);
 require __DIR__.'/../../src/templates/audience/workspace.php';

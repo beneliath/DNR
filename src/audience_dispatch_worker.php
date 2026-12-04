@@ -26,12 +26,12 @@ function audienceDispatchWorkerReady(mysqli $db,int $audience,array $snapshot,?c
 }
 
 /** Bounded, resumable pass. An ambiguous SMTP acceptance is never automatically replayed. */
-function processAudienceCampaignDelivery(mysqli $db,int $limit=10,?callable $deliver=null,?callable $resolver=null):int
+function processAudienceCampaignDelivery(mysqli $db,int $limit=10,?callable $deliver=null,?callable $resolver=null,?callable $progress=null):int
 {
     if(accountOutboundMailHeld())return 0;
     if(function_exists('accountSecurityAccessAllowed')&&!accountSecurityAccessAllowed())return 0;
     $exists=$db->query("SELECT COUNT(*) n FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='marketing_campaign_deliveries'")->fetch_assoc();if((int)$exists['n']!==1)return 0;
-    $deliver??=static fn($m)=>audienceDeliverCampaignMessage($m,$db);$processed=0;$runtime=audienceMailPolicyAvailable($db);if(!$runtime)return 0;processAudienceLifecycle($db);
+    $deliver??=static fn($m)=>audienceDeliverCampaignMessage($m,$db);$processed=0;$runtime=audienceMailPolicyAvailable($db);if(!$runtime)return 0;processAudienceLifecycle($db,$progress);
     $db->query("UPDATE marketing_campaign_recipients SET state=IF(delivery_started_at IS NULL,IF(attempts<3,'queued','failed'),'uncertain'),error_message='The worker stopped before recording a final receipt.',claim_token=NULL WHERE audience_id=1 AND state='processing' AND started_at<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 10 MINUTE)");
     $flowClause=audienceFlowsInstalled($db)?" AND (flow_run_id=0 OR EXISTS(SELECT 1 FROM marketing_flow_runs fr JOIN marketing_flows f ON f.id=fr.flow_id AND f.audience_id=fr.audience_id WHERE fr.id=flow_run_id AND fr.audience_id=1 AND fr.state='active' AND fr.node_key=flow_node AND f.state='running' AND f.deleted_at IS NULL AND NOT JSON_CONTAINS(f.paused_nodes_json,JSON_QUOTE(flow_node))))":'';
     for($i=0;$i<max(1,min(100,$limit));$i++){
@@ -50,14 +50,19 @@ function processAudienceCampaignDelivery(mysqli $db,int $limit=10,?callable $del
                 if(empty($job['flow_run_id'])&&(!$campaign||$campaign['deleted_at']||!in_array($campaign['status'],['scheduled','sending'],true)))throw new DomainException('Campaign delivery is no longer active.');
                 $snapshot=json_decode(\Dnr\Security\ApplicationKey::open($job['snapshot_ciphertext']),true,64,JSON_THROW_ON_ERROR);
                 audienceDispatchWorkerReady($db,1,$snapshot,$resolver);
+            }catch(MailBudgetDeferredException $error){
+                // Keep the approved delivery active while verification retries; no recipient has been claimed.
+                $db->execute_query("UPDATE marketing_campaign_deliveries SET error_message=? WHERE id=?",[$error->getMessage(),$job['id']]);
+                break;
             }catch(Throwable){
                 $db->execute_query("UPDATE marketing_campaign_deliveries SET state='paused',error_message='Sender, domain or campaign readiness needs attention. Review Email delivery setup before resuming.',version=version+1 WHERE id=?",[$job['id']]);
                 if(empty($job['flow_run_id']))$db->execute_query("UPDATE marketing_campaigns SET status='paused',version=version+1 WHERE audience_id=1 AND id=?",[$job['campaign_id']]);else $db->execute_query("UPDATE marketing_flow_runs SET state='failed',error_message='Email delivery setup needs attention. Review the existing delivery receipt before restarting.' WHERE audience_id=1 AND id=?",[$job['flow_run_id']]);continue;
             }
+            if($job['error_message']!=='')$db->execute_query("UPDATE marketing_campaign_deliveries SET error_message='' WHERE id=?",[$job['id']]);
             if(empty($job['flow_run_id'])&&!$job['completed_at']&&($snapshot['draft']['send_time']['mode']??'')==='schedule'&&empty($snapshot['recipients_resolved'])){
                 $store=new AudienceStore($db,1,0,'Campaign delivery');
                 try{
-                    if(!$store->resolveScheduledRecipients($job,$snapshot))continue;
+                    if(!$store->resolveScheduledRecipients($job,$snapshot,$progress))continue;
                 }catch(Throwable $error){
                     // Allow transient database failures to retry with the entire audience transaction rolled back.
                     if($error instanceof mysqli_sql_exception&&in_array($error->getCode(),[1205,1213,2006,2013],true))throw $error;

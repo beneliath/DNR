@@ -43,9 +43,9 @@ directly from the fictional report PDF at 435 DPI. The build preserves at least
 435 effective DPI. Verification checks PNG density, capture checksums, and the
 exact pixels embedded in the PDF.
 
-The list figures for Engagements, Organizations, Contacts, Speakers, and the
-active, completed, and archived Tasks views use a 1600-pixel desktop viewport
-so the controls and table actions fit.
+The list figures for Engagements, Organizations, Contacts, Speakers, Expenses,
+Reimbursement Requests, and the active, completed, and archived Tasks views use a
+1600-pixel desktop viewport so the controls and table actions fit.
 
 The new illustrations cover engagement cancellation, optional and duplicate
 presentations, actual chunk-upload progress, and receipt-photo reduction. The
@@ -53,6 +53,26 @@ preview uses fictional records, a separate Docker network and volumes, log mail
 transport, and no mail dispatch worker. No production data was changed.
 
 ## Current edition
+
+The **2.11.58** edition documents the red VOID badge and the read-only request
+history. The request owner or an administrator can archive or delete a VOID
+record. Its released expenses, receipts, and any replacement requests are kept.
+Screenshots retain their original capture dates.
+
+The November 30, 2026 edition documents application version **2.11.51**. It
+updates background backup creation with the fresh-code confirmation dialog, verified
+downloads with 24-hour retention,
+disk-backed restore capacity, complete worker shutdown and restart, and target-Account
+selection. The Expense Settings sidebar label and initially collapsed Change Recovery
+Email form match the current UI. The backup and recovery-email figures are recaptured
+from fictional records, with a new confirmation-dialog figure; unchanged figures retain
+their recorded capture dates.
+
+The November 28, 2026 edition uses application version **2.11.45**. It refreshes
+the mobile navigation, email-template list, speaker links, expense filters, and
+request filters from the UI consistency patch. Mobile navigation now provides
+AI Coach without covering page controls. The guide retains the existing workflow
+instructions and native 435 DPI screenshot quality.
 
 The November 26, 2026 edition uses application version **2.11.42**. It
 documents the single-pane email template editor, browser drafts for templates,

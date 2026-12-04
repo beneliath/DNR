@@ -1,5 +1,42 @@
 /* Approved MessageMonkey controls. Dialog action alignment remains context-specific. */
 :root{--audience-action-size:44px;--audience-action-gap:16px;--mm-search-control-height:44px;--mm-positive-bg:#d7efd9;--mm-positive-text:#22592c;--mm-pending-bg:#fff0c2;--mm-pending-text:#755000;--mm-negative-bg:#f9dddd;--mm-negative-text:#852424;--mm-active-bg:#007c89;--mm-active-text:#fff}
+
+/* One popup surface for every custom dropdown, including dynamic option lists.
+   Native select menus keep the browser's rounded selection popup. */
+.audience-app {
+  --mm-dropdown-background: var(--audience-surface);
+  --mm-dropdown-border: var(--audience-control-border);
+}
+html.dark-mode .audience-app {
+  --mm-dropdown-background: color-mix(in srgb, var(--audience-surface) 96%, var(--audience-text));
+  --mm-dropdown-border: var(--audience-secondary);
+}
+body.audience-app :is(
+  [role=listbox]:not(select), [role=menu],
+  .audience-action-menu, .audience-columns-panel, .audience-filter-panel,
+  .audience-menu>div, .audience-filter>div,
+  .rule-membership-options, .campaign-recipient-picker>div,
+  .analytics-range-popover, .analytics-message-popover, .analytics-bot-info>div,
+  .inbox-toolbar-popover, .inbox-sender-details>div,
+  .designer-save-menu>div, .designer-section-menu>div, .designer-color-menu,
+  .audience-color-popover, .date-picker-calendar,
+  .audience-sidebar-collapsed .audience-subnav
+) {
+  border: 1px solid var(--mm-dropdown-border);
+  border-radius: 12px;
+  background: var(--mm-dropdown-background);
+  color: var(--audience-text);
+  box-shadow: 0 8px 24px var(--audience-shadow);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--audience-control-border) transparent;
+}
+body.audience-app :is(.campaign-folder-options, .campaign-recipient-options, .analytics-message-options) {
+  scrollbar-width: thin;
+  scrollbar-color: var(--audience-control-border) transparent;
+}
+
 body[data-mm-workspace] :is(.audience-page-heading,.inbox-list-heading,.inbox-subject-row,.inbox-page-body) h1{font-size:var(--mm-page-title-size)}
 body[data-mm-workspace] .dialog-heading h2,
 body[data-mm-workspace] :is(dialog,[popover])>h2,

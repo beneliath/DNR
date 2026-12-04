@@ -12,11 +12,6 @@ export function wireAudienceMobile() {
     opener?.addEventListener('click', () => menu.showModal());
     $('[data-mm-menu-close]')?.addEventListener('click', () => menu.close());
     menu?.addEventListener('close', () => { if (media.matches) opener?.focus(); });
-    menu?.addEventListener('click', event => {
-        if (event.target !== menu) return;
-        const r = menu.getBoundingClientRect();
-        if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) menu.close();
-    });
     let serial = 0, frame = 0;
     const cleanups = [];
     const remember = (node, attribute, value) => {
@@ -45,7 +40,7 @@ export function wireAudienceMobile() {
     };
 
     function actions() {
-        const selectors = '.template-card-actions,.campaign-row-actions,.audience-tag-actions,.audience-segment-actions,.audience-field-actions,.group-toolbar,.collection-row-actions,.collection-lifecycle-actions,.flow-overview-row-actions,.flow-report-actions,.content-card-actions,.inbox-label-actions,.inbox-template-card>footer';
+        const selectors = '.template-card-actions,.campaign-row-actions,.audience-tag-actions,.audience-segment-actions,.audience-field-actions,.audience-donation-actions,.group-toolbar,.collection-row-actions,.collection-lifecycle-actions,.flow-overview-row-actions,.flow-report-actions,.content-card-actions,.inbox-label-actions,.inbox-template-card>footer';
         for (const group of $$(selectors)) {
             if (group.hasAttribute('data-mm-actions')) continue;
             const controls = $$('.action-icon-button', group);
@@ -99,7 +94,8 @@ export function wireAudienceMobile() {
                 }
                 // Keep sorting available when the desktop table headings are folded away.
                 const sorts = $$('thead a[href],thead button[popovertarget],thead button[data-interaction-sort]', table);
-                if (sorts.length) {
+                const existingSort = table.dataset.mmSortControl && document.getElementById(table.dataset.mmSortControl);
+                if (sorts.length && !existingSort) {
                     const label = document.createElement('label'); label.textContent = 'Sort';
                     const select = document.createElement('select');
                     select.add(new Option('Choose Sorting', ''));
@@ -129,7 +125,7 @@ export function wireAudienceMobile() {
                     if ($('input:not([type=hidden]):not([type=checkbox]),select,textarea,[contenteditable=true]',cell)) remember(cell,'data-mm-control','');
                     const selection = cell.matches('.selection-cell,.definition-check,.campaign-select-column') || (!cell.textContent.trim() && $('input[type=checkbox]', cell));
                     const action = /actions/i.test(heading) || !!$('[data-mm-actions],.row-actions', cell);
-                    const status = /status/i.test(heading) || cell.matches('.segment-count');
+                    const status = /status/i.test(heading) || cell.matches('.segment-count,.segment-archived');
                     if (selection) {
                         remember(cell, 'data-mm-cell', 'selection');
                         const input = $('input[type=checkbox]', cell);

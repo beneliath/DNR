@@ -12,7 +12,7 @@ $bulkOption = (int)$bulkStore->one('SELECT id FROM marketing_group_options WHERE
 $bulkField = $bulkStore->saveField(['label'=>'Bulk subscription '.$bulkSuffix, 'merge_tag'=>'BULKPERMISSION', 'field_type'=>'text'], 0, 0);
 $bulkPeople = $bulkBefore = [];
 foreach (['pending','non-subscribed','unsubscribed','subscribed','cleaned','stale','protected','archived','unselected'] as $bulkState) {
-    $bulkStatus = in_array($bulkState, AUDIENCE_STATUSES, true) ? $bulkState : 'non-subscribed';
+    $bulkStatus = $bulkState === 'protected' ? 'cleaned' : (in_array($bulkState, AUDIENCE_STATUSES, true) ? $bulkState : 'non-subscribed');
     $bulkPerson = $bulkStore->savePerson([
         'email'=>'bulk-'.$bulkState.'-'.$bulkSuffix.'@example.test', 'email_status'=>$bulkStatus,
         'first_name'=>'Bulk permission '.$bulkSuffix, 'last_name'=>$bulkState, 'consent_note'=>'Original permission',
@@ -50,9 +50,11 @@ audienceHttpExpect($bulkQueued['status'] === 302 && $bulkJob > 0, 'Editor queues
 audienceHttpExpect((int)$bulkStore->job($bulkJob)['total'] === 8, 'Bulk membership includes selected local connections across archive states');
 $bulkStale = $bulkBefore['stale'];
 $bulkStore->saveProfileSection($bulkPeople['stale'], (int)$bulkStale['version'], 'details', ['first_name'=>'Concurrent edit', 'last_name'=>'stale']);
-do { $bulkResult = $bulkStore->processJob($bulkJob, 2); } while ($bulkResult['state'] !== 'complete');
-audienceHttpExpect((int)$bulkResult['updated'] === 5 && (int)$bulkResult['errors'] === 3, 'Subscription processes every chunk and reports cleaned, protected and stale records');
-foreach (['pending','non-subscribed','unsubscribed','subscribed','archived'] as $bulkState) {
+$bulkJobData = $bulkStore->job($bulkJob);
+$bulkProcessor = new AudienceStore($conn, 1, (int)$bulkJobData['actor_user_id'], $bulkJobData['actor_label']);
+do { $bulkResult = $bulkProcessor->processJob($bulkJob, 2); } while ($bulkResult['state'] !== 'complete');
+audienceHttpExpect((int)$bulkResult['updated'] === 6 && (int)$bulkResult['errors'] === 2, 'Editor bulk subscription restores cleaned addresses while reporting protected and stale records');
+foreach (['pending','non-subscribed','unsubscribed','subscribed','cleaned','archived'] as $bulkState) {
     $bulkPerson = $bulkStore->person($bulkPeople[$bulkState]);
     $bulkEvidence = $bulkStore->one("SELECT details_json FROM marketing_contact_events WHERE contact_id=? AND event_type='contact_updated' ORDER BY id DESC LIMIT 1", [$bulkPerson['id']]);
     audienceHttpExpect($bulkPerson['email_status'] === 'subscribed' && (int)$bulkPerson['version'] === (int)$bulkBefore[$bulkState]['version'] + 1, 'Selected '.$bulkState.' connection is subscribed once');
@@ -61,11 +63,16 @@ foreach (['pending','non-subscribed','unsubscribed','subscribed','archived'] as 
         audienceHttpExpect($bulkPerson[$bulkKey] === $bulkBefore[$bulkState][$bulkKey], 'Bulk subscription preserves '.$bulkState.' '.$bulkKey);
     }
     if ($bulkState !== 'subscribed') {
-        $bulkPermission = audienceJson($bulkStore->permissionEvent((int)$bulkPerson['id'])['details_json']);
+        $bulkPermissionEvent = $bulkStore->one("SELECT actor_user_id,actor_label,details_json FROM marketing_contact_events WHERE contact_id=? AND event_type='subscription_changed' ORDER BY id DESC LIMIT 1", [$bulkPerson['id']]);
+        $bulkPermission = audienceJson($bulkPermissionEvent['details_json']);
         audienceHttpExpect($bulkPermission['from'] === $bulkBefore[$bulkState]['email_status'] && $bulkPermission['to'] === 'subscribed' && $bulkPermission['consent_note'] === trim($bulkPost['consent_note']), 'New subscription retains permission and the previous status');
+        if ($bulkState === 'cleaned') {
+            audienceHttpExpect($bulkPermission['restored_cleaned'] === true && $bulkPermission['email'] === $bulkPerson['email'], 'Bulk restoration records the previously cleaned address');
+            audienceHttpExpect((int)$bulkPermissionEvent['actor_user_id'] === $clientUserIds['editor'] && $bulkPermissionEvent['actor_label'] === $bulkJobData['actor_label'], 'Bulk restoration identifies the authorized editor');
+        }
     }
 }
-foreach (['cleaned','protected','unselected'] as $bulkState) {
+foreach (['protected','unselected'] as $bulkState) {
     audienceHttpExpect($bulkStore->person($bulkPeople[$bulkState]) === $bulkBefore[$bulkState], 'Bulk subscription preserves excluded or suppressed '.$bulkState.' connection');
 }
 audienceHttpExpect($bulkStore->person($bulkPeople['stale'])['first_name'] === 'Concurrent edit' && $bulkStore->person($bulkPeople['stale'])['email_status'] === 'non-subscribed', 'Stale subscription preserves the concurrent edit');
@@ -75,12 +82,18 @@ $bulkRepeated = $bulkStore->processJob($bulkJob);
 audienceHttpExpect($bulkRepeated['processed'] === $bulkResult['processed'] && (int)$bulkStore->one('SELECT COUNT(*) n FROM marketing_contact_events')['n'] === $bulkEvents, 'Retrying a completed subscription never duplicates permission events');
 
 $bulkAllPeople = [];
-foreach ([1,2] as $bulkNumber) $bulkAllPeople[] = $bulkStore->savePerson(['email'=>'bulk-all-'.$bulkNumber.'-'.$bulkSuffix.'@example.test', 'first_name'=>'All permission '.$bulkSuffix, 'email_status'=>'pending']);
-$bulkAllQueued = $editor($bulkPath, ['csrf_token'=>$bulkToken, 'action'=>'bulk', 'operation'=>'subscribe', 'selection_scope'=>'all', 'q'=>'All permission '.$bulkSuffix, 'status'=>['pending'], 'consent_note'=>'Shared filtered permission']);
+foreach ([1,2] as $bulkNumber) $bulkAllPeople[] = $bulkStore->savePerson(['email'=>'bulk-all-'.$bulkNumber.'-'.$bulkSuffix.'@example.test', 'first_name'=>'All permission '.$bulkSuffix, 'email_status'=>'cleaned']);
+$bulkAdminToken = audienceHttpCsrf($admin($bulkPath));
+$bulkAllQueued = $admin($bulkPath, ['csrf_token'=>$bulkAdminToken, 'action'=>'bulk', 'operation'=>'subscribe', 'selection_scope'=>'all', 'q'=>'All permission '.$bulkSuffix, 'status'=>['cleaned'], 'consent_note'=>'Shared filtered permission']);
 preg_match('/id=(\d+)/', $bulkAllQueued['headers'], $bulkJobMatch);
 $bulkAllJob = (int)($bulkJobMatch[1] ?? 0);
-audienceHttpExpect($bulkAllQueued['status'] === 302 && (int)$bulkStore->job($bulkAllJob)['total'] === 2, 'Select all matching subscribes the filtered membership');
-$bulkStore->processJob($bulkAllJob);
+audienceHttpExpect($bulkAllQueued['status'] === 302 && (int)$bulkStore->job($bulkAllJob)['total'] === 2, 'Admin select all matching subscribes the filtered cleaned membership');
+$bulkAllJobData = $bulkStore->job($bulkAllJob);
+$bulkAdminProcessor = new AudienceStore($conn, 1, (int)$bulkAllJobData['actor_user_id'], $bulkAllJobData['actor_label']);
+$bulkAdminProcessor->processJob($bulkAllJob);
 foreach ($bulkAllPeople as $bulkPerson) {
-    audienceHttpExpect($bulkStore->person($bulkPerson)['email_status'] === 'subscribed' && audienceJson($bulkStore->permissionEvent($bulkPerson)['details_json'])['consent_note'] === 'Shared filtered permission', 'Filtered selection stores shared permission on each subscription');
+    $bulkPermissionEvent = $bulkStore->one("SELECT actor_user_id,details_json FROM marketing_contact_events WHERE contact_id=? AND event_type='subscription_changed' ORDER BY id DESC LIMIT 1", [$bulkPerson]);
+    $bulkPermission = audienceJson($bulkPermissionEvent['details_json']);
+    audienceHttpExpect($bulkStore->person($bulkPerson)['email_status'] === 'subscribed' && $bulkPermission['consent_note'] === 'Shared filtered permission' && $bulkPermission['restored_cleaned'] === true, 'Filtered cleaned selection stores shared permission on each restoration');
+    audienceHttpExpect((int)$bulkPermissionEvent['actor_user_id'] === $clientUserIds['admin'], 'Filtered restoration identifies the authorized admin');
 }

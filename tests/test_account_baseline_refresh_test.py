@@ -21,6 +21,12 @@ from install_test_account_refresh_schedule import scheduled_crontab,BEGIN,END
 
 
 class BaselineRefreshTest(unittest.TestCase):
+    def test_subsplash_configuration_is_preserved_and_runtime_state_is_cleared(self):
+        self.assertIn('marketing_subsplash_settings', PRESERVE)
+        for table in ['marketing_subsplash_state','marketing_subsplash_profiles','marketing_subsplash_gifts']:
+            self.assertIn(table, CLEAR_TABLES)
+            self.assertNotIn(table, PRESERVE)
+
     def mapped(self,cases):
         result=subprocess.run(['php',str(ROOT/'scripts/test_account_baseline_remap.php'),'--map-json='+json.dumps(cases)],capture_output=True,text=True,check=True)
         return json.loads(result.stdout)
@@ -187,15 +193,26 @@ class BaselineRefreshTest(unittest.TestCase):
     def test_message_monkey_dependencies_are_classified_without_settings_reset(self):
         self.assertIn('marketing_campaign_recipients',MESSAGE_MONKEY_TABLES)
         self.assertIn('marketing_inbox_attachments',MESSAGE_MONKEY_TABLES)
+        self.assertIn('marketing_donations',MESSAGE_MONKEY_TABLES)
         self.assertIn('marketing_service_mail',CLEAR_TABLES)
         self.assertIn('marketing_inbox_forwards',CLEAR_TABLES)
         self.assertIn('marketing_notification_dismissals',CLEAR_TABLES)
+        self.assertIn('marketing_notification_history',CLEAR_TABLES)
+        self.assertIn('marketing_notification_history_state',CLEAR_TABLES)
         self.assertIn('marketing_ses_credentials',PRESERVE)
         self.assertFalse(set(PRESERVE)&set(MESSAGE_MONKEY_TABLES+CLEAR_TABLES))
-        links='marketing_inbox_attachments\tmarketing_inbox_messages\nmarketing_message_events\tmarketing_campaign_recipients'
+        links='marketing_inbox_attachments\tmarketing_inbox_messages\nmarketing_message_events\tmarketing_campaign_recipients\nmarketing_donations\tmarketing_contacts'
         with patch('test_account_baseline_refresh.query',return_value=links):check_external_references()
         with patch('test_account_baseline_refresh.query',return_value='future_mail_records\tmarketing_service_mail'):
             with self.assertRaisesRegex(RuntimeError,'future_mail_records'):check_external_references()
+
+    def test_campaign_reviews_do_not_survive_baseline_replacement(self):
+        for answers in [['0'], ['3', '0']]:
+            with patch('test_account_baseline_refresh.query',side_effect=answers):
+                refresh_operator.check_campaign_uncertainty_reviews('isolated-stage')
+        for answers in [['2'], ['3', '1']]:
+            with patch('test_account_baseline_refresh.query',side_effect=answers), self.assertRaises(RuntimeError):
+                refresh_operator.check_campaign_uncertainty_reviews('isolated-stage')
 
     def test_report_and_logo_transfer_decodes_json_without_replacing_other_settings(self):
         with patch('test_account_baseline_refresh.query',return_value='5B5D\t226C6F676F22\t22616C7422'):

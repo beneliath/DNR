@@ -24,19 +24,8 @@ if($_SERVER['REQUEST_METHOD']==='POST'&&in_array($preferenceAction,['save','conf
     try{$person=$publicStore->person((int)$recipient['contact_id']);if(!hash_equals($recipient['email_hash'],audienceDispatchEmailHash($person['email'])))throw new InvalidArgumentException('This preferences link no longer matches the current address.');if($preferenceAction==='save'){$publicStore->savePublicPreferences((int)$person['id'],(int)audienceText($_POST,'version',12),$_POST,null,audienceInteractionLocation($_SERVER));$preferenceMessage='Your preferences have been saved.';}else{$publicStore->requestSubscriptionConfirmation((int)$person['id'],currentAccountPublicUrl());$preferenceMessage='Check your email to confirm your subscription. Your status will not change until you confirm.';}}catch(InvalidArgumentException $e){$preferenceError=$e->getMessage();}
 }elseif($_SERVER['REQUEST_METHOD']==='POST'){
     if(($_POST['List-Unsubscribe']??'')!=='One-Click'&&($_POST['unsubscribe']??'')!=='1'){http_response_code(400);exit('Confirm unsubscribe to continue.');}
-    $db->begin_transaction();
-    try{
-        $db->execute_query('INSERT IGNORE INTO marketing_email_optouts(audience_id,email_hash) VALUES (?,?)',[$recipient['audience_id'],$recipient['email_hash']]);
-        $person=$db->execute_query('SELECT id,email,email_status FROM marketing_contacts WHERE id=? AND audience_id=? AND deleted_at IS NULL FOR UPDATE',[$recipient['contact_id'],$recipient['audience_id']])->fetch_assoc();
-        if($person&&hash_equals($recipient['email_hash'],audienceDispatchEmailHash($person['email']))&&in_array($person['email_status'],['subscribed','pending','non-subscribed'],true)){
-            $db->execute_query("UPDATE marketing_contacts SET email_status='unsubscribed',version=version+1 WHERE id=? AND audience_id=?",[$person['id'],$recipient['audience_id']]);
-            $details=['from'=>$person['email_status'],'to'=>'unsubscribed','source'=>'Campaign unsubscribe','recipient_id'=>(int)$recipient['id'],'delivery_id'=>(int)$recipient['delivery_id']];
-            $interactionLocation=audienceInteractionLocation($_SERVER);
-            if($interactionLocation)$details['interaction_location']=$interactionLocation;
-            $db->execute_query("INSERT INTO marketing_contact_events(contact_id,actor_user_id,actor_label,actor_type,event_type,details_json) VALUES (?,NULL,'Email recipient','recipient','status',?)",[$person['id'],json_encode($details,JSON_THROW_ON_ERROR)]);
-        }
-        $db->commit();$done=true;
-    }catch(Throwable $e){$db->rollback();throw $e;}
+    $publicStore->unsubscribeCampaignRecipient($recipient, audienceInteractionLocation($_SERVER));
+    $done=true;
     if(($_POST['List-Unsubscribe']??'')==='One-Click'){header('Content-Type: text/plain; charset=UTF-8');exit('Unsubscribed');}
 }elseif($_SERVER['REQUEST_METHOD']!=='GET'){http_response_code(405);header('Allow: GET, POST');exit;}
 $h=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');$preferences=isset($_GET['preferences']);if($preferences)startSecureSession();

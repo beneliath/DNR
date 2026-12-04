@@ -9,7 +9,7 @@ function audienceRememberPageSizes(array $input,string $view,int $userId): array
     if($userId<1)return $input;
     $changed=$input['page_size_change']??null;unset($input['page_size_change']);
     $context=in_array($view,['jobs','job'],true)&&is_string($input['kind']??null)?$input['kind']:'';
-    foreach(['per_page','list_size','segment_size','activity_size','history_size','plan_size','message_size','country_size','client_size','os_size','device_size']as$key){
+    foreach(['per_page','list_size','segment_size','activity_size','giving_size','history_size','plan_size','message_size','country_size','client_size','os_size','device_size']as$key){
         $preference='mm_'.substr(hash('sha256',currentAccountKey().':'.$userId.':'.$view.':'.$context.':'.$key),0,24);
         if(!array_key_exists($key,$input)&&!isset($_COOKIE['dnr_rows_per_page_'.$preference]))continue;
         $requested=$input[$key]??null;
@@ -32,6 +32,20 @@ function audiencePageSize(array $input, string $key='per_page', int $default=25)
     return in_array($size,[10,25,50,100],true)?$size:$default;
 }
 
+/** Render nested form values using PHP's bracket notation. */
+function audienceInputs(array $values, string $prefix = ''): void
+{
+    foreach ($values as $key => $value) {
+        $name = $prefix === '' ? (string) $key : $prefix . '[' . $key . ']';
+        if (is_array($value)) {
+            audienceInputs($value, $name);
+        } else {
+            echo '<input type="hidden" name="' . htmlspecialchars($name, ENT_QUOTES, 'UTF-8')
+                . '" value="' . htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8') . '">';
+        }
+    }
+}
+
 /** Render the Connections pagination, preserving the caller's complete filter URL. */
 function audiencePagination(array $options): void
 {
@@ -45,11 +59,5 @@ function audiencePagination(array $options): void
     parse_str((string)(parse_url($base,PHP_URL_QUERY)??''),$params);
     unset($params[$pageKey],$params[$sizeKey],$params['page_size_change']);$params[$pageKey]=1;
     $escape=static fn($value)=>htmlspecialchars((string)$value,ENT_QUOTES,'UTF-8');
-    $inputs=static function(array $values,string $prefix='')use(&$inputs,$escape):void{
-        foreach($values as$key=>$value){$name=$prefix===''?(string)$key:$prefix.'['.$key.']';
-            if(is_array($value))$inputs($value,$name);
-            elseif($value!==null)echo '<input type="hidden" name="'.$escape($name).'" value="'.$escape($value).'">';
-        }
-    };
     require __DIR__.'/templates/audience/list-pagination.php';
 }

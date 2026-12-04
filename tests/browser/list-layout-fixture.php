@@ -34,6 +34,7 @@ $stateUrl=static fn($value) => $link(['state'=>$value]);
 $queue_parameters=[]; $scope='mine'; $scope_labels=['mine'=>'My Tasks','everyone'=>'Everyone’s Tasks','unassigned'=>'Unassigned Tasks'];
 $view_labels=followUpTaskQueueViews();$view_labels['completed']='Completed or canceled';
 $summary=array_fill_keys(['all','overdue','today','upcoming','waiting','completed','active','postponed','canceled','archived'],0);
+$listCounts=['active'=>1234,'archived'=>0,'used'=>12];
 $has_subject_filter=false;$selected_task_id=0;$new_task_url='edit_task.php';$engagementId=null;
 $editingCenter=null;$formValues=['coa_number'=>'','description'=>''];
 $pagination=['total'=>0,'page'=>1];

@@ -166,8 +166,11 @@ $result = $s->transaction(function() use ($s,$insert,$j,$at,$month,$anchor,$plan
     foreach (['Subscribed community'=>['email_status','is','subscribed'],'Unsubscribed connections'=>['email_status','is','unsubscribed']] as $name=>[$field,$op,$value]) $s->saveSegment('Demo · '.$name,['match'=>'all','rules'=>[['field'=>$field,'operator'=>$op,'value'=>$value]]],0,0);
     $folder=$insert('marketing_campaign_folders',$aid+['name'=>'Demo community updates','created_at'=>$at(-60)]);
     $campaigns=[];$starters=audienceDesignStarters();
+    $bounceExampleIndex = 15;
+    $sampleHardBounceCount = 5;
+    $latestCampaignDay = -3;
     foreach (['Community newsletter','Gathering invitation','Volunteer spotlight','Resource roundup','A note of thanks','Earlier community update','Next newsletter — edit me','Personal welcome — edit me','Paused invitation — demonstration'] as $i=>$name) {
-        $sent=$i<6;$date=$at($sent?-3-$i*12:1+$i);$type=$i===7?'plain-text':'regular';
+        $sent=$i<6;$date=$at($sent?$latestCampaignDay-$i*12:1+$i);$type=$i===7?'plain-text':'regular';
         $design=$starters[['newsletter','event','thanks'][$i%3]]['design'];
         $design['rows'][0]['columns'][0][0]['text']='Demo · '.$name;
         $draft=['sample_dataset'=>'test-account-message-monkey-v1','subject'=>'Demo · '.$name,'preview_text'=>'Fictional community update for testing MessageMonkey.','from_name'=>'Test Account Community','from_email'=>'community@example.invalid','target'=>'all','recipients_saved'=>true,'text'=>"Hello *|FNAME|*,\n\nThis is fictional sample content. Explore our gathering on ".substr($at(14),0,10)." and the resource library at https://example.org/demo. No email was sent.",'tracking'=>audienceCampaignDefaultTracking()];
@@ -183,9 +186,27 @@ $result = $s->transaction(function() use ($s,$insert,$j,$at,$month,$anchor,$plan
         $did=$insert('marketing_campaign_deliveries',$aid+$actor+['campaign_id'=>$cid,'confirmed_version'=>1,'state'=>'completed','due_at'=>$date,'timezone'=>'America/Chicago','snapshot_ciphertext'=>Dnr\Security\ApplicationKey::seal($j(['draft'=>$draft,'type'=>$type,'base'=>'https://example.invalid','sample'=>true])),'asset_key'=>bin2hex(random_bytes(32)),'recipient_count'=>16,'actor_id'=>$s->actorId,'created_at'=>$date,'updated_at'=>$date,'completed_at'=>$date]);
         foreach (array_slice($people,0,16) as $n=>$person) {
             $rid=$insert('marketing_campaign_recipients',$aid+['delivery_id'=>$did,'contact_id'=>$person['id'],'email_hash'=>audienceDispatchEmailHash($person['email']),'context_ciphertext'=>Dnr\Security\ApplicationKey::seal($j(['email'=>$person['email'],'FNAME'=>$person['name']])),'token_hash'=>bin2hex(random_bytes(32)),'message_id'=>'<demo-'.$cid.'-'.$n.'@example.invalid>','state'=>'accepted','next_attempt_at'=>$date,'accepted_at'=>$date,'phase'=>'main']);
-            $events=['send',$n===15?'hard-bounce':'delivered']; if($n<10-$i)$events[]='open';if($n<5-$i/2)$events[]='click';
+            $events=['send',$n===$bounceExampleIndex && $i<$sampleHardBounceCount?'hard-bounce':'delivered']; if($n<10-$i)$events[]='open';if($n<5-$i/2)$events[]='click';
             foreach($events as $event) $insert('marketing_message_events',$aid+['recipient_id'=>$rid,'event_type'=>$event,'event_key'=>bin2hex(random_bytes(32)),'source'=>in_array($event,['open','click'],true)?'tracking':'provider','event_at'=>$date,'details_json'=>$j(['sample'=>true,'bot'=>$n===0,'country'=>['US','GB','IL'][$n%3],'device'=>$n%2?'Mobile':'Desktop','client'=>'Firefox','link_hash'=>hash('sha256','https://example.org/demo'),'link_label'=>'example.org/demo'])]);
         }
+    }
+    // The oldest send was delivered. The five later simulated bounces end in a Cleaned status event.
+    $bounceConnection = $people[$bounceExampleIndex]['id'];
+    $fifthBounceAt = $at($latestCampaignDay);
+    $cleanedAt = (new DateTimeImmutable($fifthBounceAt, new DateTimeZone('UTC')))->modify('+1 second')->format('Y-m-d H:i:s');
+    $s->write("UPDATE marketing_contacts SET email_status='cleaned',version=version+1,updated_at=GREATEST(updated_at,?)
+        WHERE audience_id=? AND id=?", [$cleanedAt, $s->audienceId, $bounceConnection]);
+    $insert('marketing_contact_events',['contact_id'=>$bounceConnection,'actor_user_id'=>$s->actorId]+$actor+[
+        'actor_type'=>'system','event_type'=>'status','created_at'=>$cleanedAt,'details_json'=>$j([
+            'from'=>'subscribed','to'=>'cleaned','source'=>'hard-bounce','sample'=>true,
+            'hard_bounce_threshold'=>$sampleHardBounceCount,'hard_bounce_streak'=>$sampleHardBounceCount,
+        ]),
+    ]);
+    $activity = $s->personActivity($bounceConnection, 'email_hard-bounce', 0, 0, 1, false);
+    $streak = array_column($activity['rows'], 'hard_bounce_number');
+    if ($activity['total'] !== $sampleHardBounceCount || $streak !== range($sampleHardBounceCount,1)
+        || substr($activity['rows'][0]['created_at'], 0, 19) !== $fifthBounceAt || $s->person($bounceConnection)['email_status'] !== 'cleaned') {
+        throw new RuntimeException('The sample must show five consecutive hard bounces followed by a Cleaned status.');
     }
     foreach (['newsletter','welcome','event'] as $type) $insert('marketing_email_templates',$aid+$actor+['name'=>'Demo · '.ucfirst($type),'folder'=>'Demo templates','design_json'=>$j($starters[$type]['design']),'created_at'=>$at(-20),'updated_at'=>$at(-2)]);
     $planId=$insert('marketing_campaign_plans',$aid+$actor+['name'=>'Demo · Community outreach calendar','data_json'=>$j(['goal'=>audienceCampaignGoals()[0],'start'=>$month(-3),'end'=>$month(9),'notes'=>'Fictional planning examples. Email touchpoints are plans only; nothing is scheduled to send.','tracking'=>audienceCampaignDefaultTracking()]),'created_at'=>$at(-80),'updated_at'=>$at(-1)]);

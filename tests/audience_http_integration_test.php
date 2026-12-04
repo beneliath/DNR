@@ -7,16 +7,20 @@ $source=getenv('DNR_TEST_SOURCE_DIR')?:__DIR__.'/../src';require_once $source.'/
 $conn=applicationDatabaseConnection();$checks=0;
 function audienceHttpExpect(bool $condition,string $message):void{global $checks;if(!$condition)throw new RuntimeException($message);$checks++;}
 function audienceHttpCsrf(array $response):string{preg_match('/name="csrf_token"[^>]*value="([^"]+)"/',$response['body'],$m);if(empty($m[1]))preg_match('/"csrf":"([^"]+)"/',$response['body'],$m);if(empty($m[1]))throw new RuntimeException('Missing Audience CSRF: '.$response['status']);return html_entity_decode($m[1],ENT_QUOTES);}
-$clients=[];$cookies=[];$suffix=bin2hex(random_bytes(5));
+$clients=[];$clientUserIds=[];$cookies=[];$suffix=bin2hex(random_bytes(5));
 try{
     foreach(['admin'=>'admin','editor'=>'editor','reviewer'=>'reviewer','queue-editor'=>'editor']as$clientKey=>$role){
         $username='audience-'.$clientKey.'-'.$suffix;$password=bin2hex(random_bytes(16));
         $conn->execute_query('INSERT INTO users(username,password,role) VALUES (?,?,?)',[$username,password_hash($password,PASSWORD_DEFAULT),$role]);
+        $clientUserIds[$clientKey]=(int)$conn->insert_id;
         $cookie=tempnam(sys_get_temp_dir(),'audience-cookie-');$cookies[]=$cookie;
         $client=static function(string $path,?array $post=null,bool $multipart=false,array $headers=[])use($cookie):array{$curl=curl_init('http://127.0.0.1/'.$path);curl_setopt_array($curl,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_HEADER=>true,CURLOPT_COOKIEFILE=>$cookie,CURLOPT_COOKIEJAR=>$cookie,CURLOPT_TIMEOUT=>30,CURLOPT_HTTPHEADER=>$headers]);if($post!==null)curl_setopt($curl,CURLOPT_POSTFIELDS,$multipart?$post:http_build_query($post));$raw=curl_exec($curl);if($raw===false)throw new RuntimeException(curl_error($curl));$size=curl_getinfo($curl,CURLINFO_HEADER_SIZE);$result=['status'=>curl_getinfo($curl,CURLINFO_RESPONSE_CODE),'headers'=>substr($raw,0,$size),'body'=>substr($raw,$size)];return $result;};
         $login=$client('login.php');$login=$client('login.php',['csrf_token'=>audienceHttpCsrf($login),'username'=>$username,'password'=>$password]);$login=finishIntegrationTestEnrollment($client,$login);audienceHttpExpect($login['status']===302,'Fixture login '.$clientKey);$clients[$clientKey]=$client;
     }
     $admin=$clients['admin'];$editor=$clients['editor'];$reviewer=$clients['reviewer'];
+    require __DIR__.'/audience_giving_http.php';
+    require __DIR__.'/audience_giving_tables_http.php';
+    require __DIR__.'/audience_import_tags_http.php';
     $operations=$admin('operations.php');audienceHttpExpect($operations['status']===200&&str_contains($operations['body'],'Queue Health'),'Administrator sees live per-account queue outcomes');
     $page=$admin('audience.php');$csrf=audienceHttpCsrf($page);audienceHttpExpect($page['status']===200&&str_contains($page['body'],'Advanced Filters'),'Connections renders');
     audienceHttpExpect(str_contains($page['body'],'<span>MOED MessageMonkey</span></div>'),'Brand Audience is plain text');audienceHttpExpect(!str_contains($page['body'],'aria-label="Return to MOED"'),'Logo is not linked');
@@ -56,16 +60,32 @@ try{
     audienceHttpExpect($status['state']==='complete'&&(int)$status['added']===1&&(int)$status['errors']===1,'Durable import completes');
     $errors=$editor($path.'&id='.$job.'&download=errors');audienceHttpExpect($errors['status']===200&&str_contains($errors['body'],'invalid-email'),'Row errors downloadable');
     $export=$editor($path,['csrf_token'=>$token,'audience'=>$aid,'action'=>'queue_export','selection_scope'=>'all']);audienceHttpExpect($export['status']===302,'Export queued');preg_match('/id=(\d+)/',$export['headers'],$m);$exportId=(int)$m[1];
-    for($i=0;$i<60;$i++){$status=json_decode($editor($path.'&api=job&id='.$exportId)['body'],true);if($status['state']==='complete')break;usleep(100000);}
-    $archive=$editor($path.'&id='.$exportId.'&download=zip');audienceHttpExpect($archive['status']===200&&str_contains($archive['headers'],'application/zip')&&str_contains($archive['headers'],'.zip'),'Audience export downloads a ZIP');
-    audienceHttpExpect($admin($path.'&id='.$exportId.'&download=zip')['status']===200,'Administrator can download the audience ZIP');
+    for($i=0;$i<60;$i++){$status=json_decode($editor($path.'&api=job&id='.$exportId)['body'],true);if($status['state']==='complete'&&($status['archive_state']??'')==='ready')break;usleep(100000);}
+    $archiveUrl='audience_export_download.php?id='.$exportId;
+    audienceHttpExpect($editor($path.'&id='.$exportId.'&download=zip')['status']===303,'Old ZIP links redirect to the dedicated download route');
+    $archive=$editor($archiveUrl);audienceHttpExpect($archive['status']===200&&str_contains($archive['headers'],'application/zip')&&str_contains($archive['headers'],'.zip'),'Audience export downloads a ZIP');
+    audienceHttpExpect($admin($archiveUrl)['status']===200,'Administrator can download the audience ZIP');
+    audienceHttpExpect($reviewer($archiveUrl)['status']===403,'Reviewer cannot access the dedicated archive route');
+    $partial=$editor($archiveUrl,null,false,['Range: bytes=0-127']);
+    audienceHttpExpect($partial['status']===206&&$partial['body']===substr($archive['body'],0,128),'Audience ZIP supports byte-exact resumption');
+    audienceHttpExpect($editor($archiveUrl,null,false,['Range: bytes=999999999999-'])['status']===416,'Unsatisfiable archive ranges are rejected');
+    audienceHttpExpect($editor($archiveUrl,null,false,['Range: bytes=0-127','If-Range: "stale"'])['body']===$archive['body'],'A stale If-Range validator returns the complete archive');
+    // Exercise the real ingress and isolated download pool, retaining the fixture host/cookie.
+    $poolDownload=static function(bool $head=false)use($archiveUrl,$cookies):array{
+        $curl=curl_init('http://127.0.0.1/'.$archiveUrl);
+        curl_setopt_array($curl,[CURLOPT_CONNECT_TO=>['127.0.0.1:80:ingress:80'],CURLOPT_COOKIEFILE=>$cookies[1],CURLOPT_RETURNTRANSFER=>true,CURLOPT_HEADER=>true,CURLOPT_TIMEOUT=>30,CURLOPT_NOBODY=>$head,CURLOPT_HTTPHEADER=>$head?[]:['Range: bytes=0-127']]);
+        $raw=curl_exec($curl);if($raw===false)throw new RuntimeException(curl_error($curl));$size=curl_getinfo($curl,CURLINFO_HEADER_SIZE);
+        return ['status'=>curl_getinfo($curl,CURLINFO_RESPONSE_CODE),'headers'=>substr($raw,0,$size),'body'=>substr($raw,$size)];
+    };
+    $poolHead=$poolDownload(true);audienceHttpExpect($poolHead['status']===200&&$poolHead['body']===''&&str_contains($poolHead['headers'],'Content-Length: '.strlen($archive['body'])),'Isolated download pool serves authenticated HEAD without rebuilding');
+    $poolRange=$poolDownload();audienceHttpExpect($poolRange['status']===206&&$poolRange['body']===substr($archive['body'],0,128),'Ingress routes resumable audience ZIP downloads to the download pool');
     $exportPath=tempnam(sys_get_temp_dir(),'audience-archive-test-');file_put_contents($exportPath,$archive['body']);$exportZip=new ZipArchive();
     try{
         audienceHttpExpect($exportZip->open($exportPath)===true&&$exportZip->numFiles===4,'Audience ZIP contains four subscription-status CSVs');
         $nonSubscribers='';for($entry=0;$entry<$exportZip->numFiles;$entry++)if(str_starts_with($exportZip->getNameIndex($entry),'nonsubscribed_email_audience_export_'))$nonSubscribers=$exportZip->getFromIndex($entry);
         audienceHttpExpect(str_contains($nonSubscribers,'fixture@example.test')&&str_contains($nonSubscribers,'second@example.test')&&str_starts_with($nonSubscribers,'"Email Address","First Name","Last Name"'),'ZIP contains the selected records and ordered Mailchimp headers');
     }finally{$exportZip->close();unlink($exportPath);}
-    audienceHttpExpect($editor($path.'&id='.$exportId.'&download=csv')['status']===200,'Older export links remain valid');
+    audienceHttpExpect($editor($path.'&id='.$exportId.'&download=csv')['status']===303,'Older export links remain valid');
     audienceHttpExpect(str_contains($editor($path.'&view=job&id='.$exportId)['body'],'Download ZIP'),'Export completion offers the ZIP download');
     audienceHttpExpect($reviewer($path.'&id='.$exportId.'&download=csv')['status']===403,'Reviewer export denied');
     $conn->execute_query("INSERT INTO marketing_jobs(audience_id,job_type,name,state,actor_user_id,actor_label,params_json,total,processed,updated) SELECT audience_id,'export','Legacy CSV fixture','complete',actor_user_id,actor_label,JSON_OBJECT(),1,1,1 FROM marketing_jobs WHERE id=?",[$exportId]);$legacyExport=(int)$conn->insert_id;
@@ -193,12 +213,26 @@ try{
     $folder=$conn->query("SELECT * FROM marketing_campaign_folders WHERE name='Campaign folder' AND audience_id=1")->fetch_assoc();$fid=(int)$folder['id'];
     $op=['csrf_token'=>$token,'action'=>'campaign_operation','operation'=>'move','selected'=>[$cid],'versions'=>[$cid=>5],'folder_id'=>$fid];
     audienceHttpExpect($editor($campaignPath,$op)['status']===302&&(int)$campaignStore->campaign($cid)['folder_id']===$fid,'Move campaign to folder');
-    $replicated=$editor($campaignPath,array_replace($op,['operation'=>'replicate','versions'=>[$cid=>6]]));preg_match('/id=(\d+)/',$replicated['headers'],$cm);$copyId=(int)($cm[1]??0);$copy=$campaignStore->campaign($copyId);audienceHttpExpect($copy['status']==='draft'&&$copy['sent_at']===null&&$copy['draft']===$campaignStore->campaign($cid)['draft'],'Replicate copies draft content without delivery state');
-    $rename=$editor($campaignPath,array_replace($op,['operation'=>'rename','versions'=>[$cid=>6],'name'=>'Renamed draft']));audienceHttpExpect($rename['status']===302&&$campaignStore->campaign($cid)['name']==='Renamed draft','Rename draft');
-    $failedBulk=$editor($campaignPath,array_replace($op,['operation'=>'archive','selected'=>[$cid,$copyId],'versions'=>[$cid=>7,$copyId=>99]]));audienceHttpExpect(str_contains($failedBulk['body'],'selected campaign changed')&&$campaignStore->campaign($cid)['deleted_at']===null,'Stale bulk action is atomic');
+    $sendTime = $editor($campaignProfile, array_replace($section, ['version'=>6, 'section'=>'send_time', 'send_mode'=>'now']));
+    audienceHttpExpect($sendTime['status'] === 302, 'Campaign send time saves');
+    $originalDraft = $campaignStore->campaign($cid)['draft'];
+    $replicated = $editor($campaignPath, array_replace($op, ['operation'=>'replicate', 'versions'=>[$cid=>7]]));
+    preg_match('/id=(\d+)/', $replicated['headers'], $cm);
+    $copyId = (int)($cm[1]??0);
+    audienceHttpExpect($replicated['status'] === 302 && $copyId > 0, 'Replicating a campaign opens a new draft');
+    $copy = $campaignStore->campaign($copyId);
+    $expectedDraft = $originalDraft;
+    unset($expectedDraft['subject'], $expectedDraft['send_time']);
+    audienceHttpExpect($copy['status'] === 'draft' && $copy['sent_at'] === null && $copy['draft'] === $expectedDraft, 'The copy clears subject and send time and retains the rest of the draft');
+    audienceHttpExpect($campaignStore->campaign($cid)['draft'] === $originalDraft, 'Campaign replication preserves the original draft');
+    $copyPage = $editor('audience.php?view=campaign&id='.$copyId);
+    audienceHttpExpect($copyPage['status'] === 200 && str_contains($copyPage['body'], 'aria-label="Subject: Incomplete"') && str_contains($copyPage['body'], 'aria-label="Send Time: Incomplete"'), 'The copied campaign checklist shows Subject and Send Time as incomplete');
+    $rename=$editor($campaignProfile,array_replace($op,['operation'=>'rename','versions'=>[$cid=>7],'name'=>'Renamed draft']));
+    audienceHttpExpect($rename['status']===302&&str_contains($rename['headers'],'Location: '.$campaignProfile)&&$campaignStore->campaign($cid)['name']==='Renamed draft','Rename draft and return to its campaign page');
+    $failedBulk=$editor($campaignPath,array_replace($op,['operation'=>'archive','selected'=>[$cid,$copyId],'versions'=>[$cid=>8,$copyId=>99]]));audienceHttpExpect(str_contains($failedBulk['body'],'selected campaign changed')&&$campaignStore->campaign($cid)['deleted_at']===null,'Stale bulk action is atomic');
     $foreignCampaign=$otherStore->createCampaign(['name'=>'Foreign campaign','campaign_type'=>'regular']);$foreignFolder=$otherStore->saveCampaignFolder(['name'=>'Foreign folder'],0,0);
     audienceHttpExpect($editor('audience.php?view=campaign&id='.$foreignCampaign)['status']===404,'Foreign campaign cannot be read');
-    $foreignMove=$editor($campaignPath,array_replace($op,['versions'=>[$cid=>7],'folder_id'=>$foreignFolder]));audienceHttpExpect(str_contains($foreignMove['body'],'folder is unavailable')&&(int)$campaignStore->campaign($cid)['folder_id']===$fid,'Foreign folder cannot be assigned');
+    $foreignMove=$editor($campaignPath,array_replace($op,['versions'=>[$cid=>8],'folder_id'=>$foreignFolder]));audienceHttpExpect(str_contains($foreignMove['body'],'folder is unavailable')&&(int)$campaignStore->campaign($cid)['folder_id']===$fid,'Foreign folder cannot be assigned');
     foreach(['search=Renamed','status=draft','type=plain-text','folder='.$fid,'layout=calendar','start=2026-10-01&end=2026-10-31','sort=name&direction=asc']as$filter){$screen=$editor($campaignPath.'&'.$filter);audienceHttpExpect($screen['status']===200&&!preg_match('/(?:Warning|Deprecated|Fatal error):/',$screen['body']),'Campaign filter/calendar render '.$filter);}
     $filtered=$editor($campaignPath.'&search=does-not-match');audienceHttpExpect(!str_contains($filtered['body'],'class="campaign-name"'),'Search removes nonmatching rows');
     $folderDeleted=$editor($campaignPath,['csrf_token'=>$token,'action'=>'campaign_folder_delete','id'=>$fid,'version'=>1]);audienceHttpExpect($folderDeleted['status']===302&&$campaignStore->campaign($cid)['folder_id']===null&&$campaignStore->campaign($copyId)['folder_id']===null,'Delete folder preserves campaigns and unfiles them');
@@ -214,6 +248,15 @@ try{
     $sentCopy=$campaignStore->campaignOperation('replicate',[$batchLate],[$batchLate=>1]);$replica=$campaignStore->campaign($sentCopy);
     audienceHttpExpect($replica['status']==='draft'&&$replica['sent_at']===null,'Replicate sent record resets status and send date');
     $sentEdit=$editor('audience.php?view=campaign&id='.$batchLate,array_replace($section,['id'=>$batchLate,'version'=>1,'subject'=>'Cannot edit sent content']));audienceHttpExpect(str_contains($sentEdit['body'],'Only drafts can be edited'),'Sent content is immutable');
+    foreach([['sent','2026-10-22 12:00:00'],['sent',null],['paused','2026-10-22 12:00:00']]as[$sentStatus,$sentAt]){
+        $conn->execute_query('UPDATE marketing_campaigns SET status=?,sent_at=? WHERE id=?',[$sentStatus,$sentAt,$batchLate]);
+        $beforeRename=$campaignStore->campaign($batchLate);
+        foreach([$campaignPath,'audience.php?view=campaign&id='.$batchLate]as$renamePath){
+            $sentRename=$editor($renamePath,['csrf_token'=>$token,'action'=>'campaign_operation','operation'=>'rename','selected'=>[$batchLate],'versions'=>[$batchLate=>$beforeRename['version']],'name'=>'Cannot rename sent campaign']);
+            $afterRename=$campaignStore->campaign($batchLate);
+            audienceHttpExpect($sentRename['status']===200&&str_contains($sentRename['body'],'Sent campaigns cannot be renamed.')&&$afterRename['name']===$beforeRename['name']&&$afterRename['version']===$beforeRename['version'],'Sent campaign rename rejected without changing name or version: '.$sentStatus.' / '.($sentAt??'no send date').' / '.$renamePath);
+        }
+    }
     $conn->execute_query("UPDATE marketing_campaigns SET status='scheduled' WHERE id=?",[$batchLate]);
     $scheduledDelete=$editor($campaignPath,['csrf_token'=>$token,'action'=>'campaign_operation','operation'=>'archive','selected'=>[$batchLate],'versions'=>[$batchLate=>1]]);audienceHttpExpect(str_contains($scheduledDelete['body'],'Pause delivery')&&$campaignStore->campaign($batchLate)['deleted_at']===null,'Scheduled campaigns cannot be archived while active');
     $targeted=$editor($campaignPath,array_replace($create,['name'=>'Targeted draft','target'=>'tag:'.$targetTag]));preg_match('/id=(\d+)/',$targeted['headers'],$cm);$targetedId=(int)($cm[1]??0);audienceHttpExpect($targeted['status']===302&&$campaignStore->campaign($targetedId)['draft']['target']==='tag:'.$targetTag,'Tag menu target persists into new draft');
@@ -442,5 +485,6 @@ try{
     require __DIR__.'/audience_ai_http.php';
     require __DIR__.'/audience_settings_http.php';
     require __DIR__.'/audience_bulk_subscribe_http.php';
+    require __DIR__.'/list_status_counts_http.php';
     echo "Audience HTTP integration passed ($checks checks): permissions, CSRF, profiles, management screens, segmentation, import wizard, detached worker, exports and isolation.\n";
 }finally{foreach($cookies as$cookie)@unlink($cookie);}

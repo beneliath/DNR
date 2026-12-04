@@ -2,7 +2,9 @@
 declare(strict_types=1);
 if(getenv('DNR_INTEGRATION_TEST')!=='1'||getenv('DNR_INTEGRATION_TARGET')!=='disposable')exit("Disposable suite required.\n");
 // Exercise large scheduled campaigns through the real HTTP endpoint and a fake transport.
-$scaleStart=$checks;$scaleCount=7233;
+$scaleStart=$checks;$scaleCount=max(7233,min(100000,(int)(getenv('DNR_CAMPAIGN_SCALE_COUNT')?:7233)));
+$scaleFieldBytes=max(0,min(8192,(int)getenv('DNR_CAMPAIGN_SCALE_FIELD_BYTES')));
+if($scaleFieldBytes)ini_set('memory_limit','192M');
 $conn->query("INSERT INTO marketing_tags(audience_id,name) VALUES (1,'Confirmation scale fixture')");
 $scaleTag=(int)$conn->insert_id;$scaleId=0;
 $scalePrefix='confirm-scale-'.bin2hex(random_bytes(4)).'-';
@@ -19,7 +21,12 @@ try{
     $conn->execute_query('INSERT INTO marketing_contact_tags(contact_id,tag_id) SELECT id,? FROM marketing_contacts WHERE audience_id=1 AND email LIKE ?',[$scaleTag,$scalePrefix.'%']);
     $conn->commit();
     $scalePeople=array_map('intval',array_column($campaignStore->all('SELECT contact_id FROM marketing_contact_tags WHERE tag_id=? ORDER BY contact_id',[$scaleTag]),'contact_id'));
-    audienceHttpExpect(count($scalePeople)===$scaleCount,'Scale fixture contains exactly 7,233 fictional recipients');
+    if($scaleFieldBytes)foreach(array_chunk($scalePeople,200)as$ids){
+        $marks=implode(',',array_fill(0,count($ids),'?'));
+        $conn->execute_query("UPDATE marketing_contacts SET custom_json=JSON_OBJECT('capacity_fixture',?) WHERE id IN ($marks)",[str_repeat('c',$scaleFieldBytes),...$ids]);
+    }
+    audienceHttpExpect(count($scalePeople)===$scaleCount,'Scale fixture contains the requested fictional recipients');
+    if($scaleFieldBytes)fwrite(STDERR,"Capacity fixture ready: $scaleCount synthetic contacts.\n");
     // Latest valid recipient events win; malformed/operator/unrelated events do not.
     foreach([[0,'recipient','signup-permission','html'],[0,'recipient','signup-permission','text'],[0,'recipient','signup-permission','invalid'],
              [1,'recipient','signup-permission','text'],[1,'recipient','signup-permission','html'],
@@ -50,6 +57,15 @@ try{
     $conn->execute_query("UPDATE marketing_campaigns SET campaign_type='regular',draft_json=? WHERE id=?",[json_encode($scaleDraft),$scaleId]);
     $scaleSaved=$campaignStore->campaign($scaleId)['draft_json'];
     audienceHttpExpect(strlen($scaleSaved)>1600000,'Scale newsletter exercises production-sized embedded fonts and wrapped images');
+    if($scaleFieldBytes){
+        $nowDraft=$scaleDraft;$nowDraft['send_time']=['mode'=>'now','timezone'=>'UTC','delivery'=>'specific'];
+        $conn->execute_query('UPDATE marketing_campaigns SET draft_json=? WHERE id=?',[json_encode($nowDraft),$scaleId]);
+        $reviewStarted=microtime(true);$nowReview=$campaignStore->reviewCampaignDispatch($scaleId,$dispatchAudience,$dispatchBase);
+        fwrite(STDERR,sprintf("Send Now review completed in %.2f seconds.\n",microtime(true)-$reviewStarted));
+        audienceHttpExpect($nowReview['count']===$scaleCount&&count($nowReview['recipients'])===100,'Send Now fingerprints the full large audience with a bounded preview');
+        unset($nowReview,$nowDraft);
+        $conn->execute_query('UPDATE marketing_campaigns SET draft_json=? WHERE id=?',[$scaleSaved,$scaleId]);
+    }
     $scalePath=$sendPath($scaleId);$scalePage=$editor($scalePath);
     $scaleConfirm=['csrf_token'=>$token,'action'=>'campaign_dispatch_confirm','id'=>$scaleId,'version'=>(int)$scaleRow['version'],'review_proof'=>$proofFrom($scalePage),'confirmed'=>'1'];
     $started=hrtime(true);$response=$editor($scalePath,$scaleConfirm);$seconds=(hrtime(true)-$started)/1e9;
@@ -57,7 +73,7 @@ try{
     $scaleDelivery=$campaignStore->campaignDelivery($scaleId);$scaleDeliveryId=(int)$scaleDelivery['id'];
     audienceHttpExpect(!$campaignStore->campaignDeliveryCounts($scaleDeliveryId),'Large schedule creates no recipient receipts before it is due');
 
-    // A failure after 72 successful insert batches must roll back every batch.
+    // A failure after many successful insert batches must roll back every batch.
     $lastScalePerson=$scalePeople[$scaleCount-1];
     $conn->execute_query("UPDATE marketing_contacts SET first_name=?,version=version+1 WHERE id=?",["Invalid\nHeader",$lastScalePerson]);
     $dueNow($scaleDeliveryId);
@@ -70,8 +86,10 @@ try{
     $selects=(int)$afterCounts['Com_select']-(int)$beforeCounts['Com_select'];
     $inserts=(int)$afterCounts['Com_insert']-(int)$beforeCounts['Com_insert'];
     $paused=$campaignStore->campaignDelivery($scaleId);
+    if($scaleFieldBytes)fwrite(STDERR,"Capacity rollback reached: $selects SELECTs / $inserts INSERTs.\n");
     audienceHttpExpect(!$processed&&$paused['state']==='paused'&&str_contains($paused['error_message'],'invalid characters')&&!$campaignStore->campaignDeliveryCounts($scaleDeliveryId),'Invalid last recipient pauses the scheduled delivery and rolls back all receipts');
-    audienceHttpExpect($selects<100&&$inserts>=72&&$inserts<100,'Send-time preparation uses batch queries');
+    audienceHttpExpect($selects<7*(int)ceil($scaleCount/200)+100,'Send-time preparation uses bounded SELECTs: '.$selects);
+    audienceHttpExpect($inserts>=(int)floor(($scaleCount-1)/100),'The invalid final recipient is reached after bounded INSERTs: '.$inserts);
     $conn->execute_query("UPDATE marketing_contacts SET first_name='Final reader',version=version+1 WHERE id=?",[$lastScalePerson]);
     $campaignStore->campaignDeliveryOperation($scaleId,(int)$paused['version'],'resume');
     audienceHttpExpect(processAudienceCampaignDelivery($conn,1,static fn()=>'accepted')===1,'Corrected schedule prepares every recipient before its first simulated send');
@@ -83,11 +101,14 @@ try{
         $payload=json_decode(\Dnr\Security\ApplicationKey::open($recipient['context_ciphertext']),true);
         audienceHttpExpect($payload['context']['__email_format']===$campaignStore->collectionEmailFormat((int)$recipient['contact_id']),'Batched preferences match the established latest-valid-event policy');
     }
+    if($scaleFieldBytes)audienceHttpExpect(memory_get_peak_usage(true)<192*1024*1024,'Large recipient preparation stays within the memory budget');
     $scaleSnapshot=json_decode(\Dnr\Security\ApplicationKey::open($scaleDelivery['snapshot_ciphertext']),true);
     audienceHttpExpect($campaignStore->campaign($scaleId)['draft_json']===$scaleSaved&&$scaleSnapshot['draft']['design']===json_decode($scaleSaved,true)['design'],'Large confirmation preserves the complete saved newsletter and frozen design');
     audienceHttpExpect($editor($scalePath,$scaleConfirm)['status']===302&&(int)$campaignStore->one('SELECT COUNT(*) n FROM marketing_campaign_deliveries WHERE campaign_id=?',[$scaleId])['n']===1&&(int)$campaignStore->one('SELECT COUNT(*) n FROM marketing_campaign_recipients WHERE delivery_id=?',[$scaleDeliveryId])['n']===$scaleCount,'Retrying large confirmation cannot create duplicate deliveries or recipients');
     $campaignStore->campaignDeliveryOperation($scaleId,(int)$campaignStore->campaignDelivery($scaleId)['version'],'cancel');
-    echo sprintf("Large scheduled campaign: %d estimated recipients scheduled over HTTP in %.3f seconds; %d SELECTs / %d INSERTs before late-error rollback; %d checks passed.\n",$scaleCount,$seconds,$selects,$inserts,$checks-$scaleStart);
+    echo sprintf("Large scheduled campaign: %d estimated recipients scheduled over HTTP in %.3f seconds; %d SELECTs / %d INSERTs before late-error rollback; peak PHP %d bytes; %d checks passed.\n",$scaleCount,$seconds,$selects,$inserts,memory_get_peak_usage(true),$checks-$scaleStart);
+}catch(Throwable $error){
+    fwrite(STDERR,'Campaign capacity fixture: '.$error->getMessage().' at '.$error->getFile().':'.$error->getLine()."\n".$error->getTraceAsString()."\n");throw $error;
 }finally{
     $conn->rollback();
     if($scaleId){
@@ -97,5 +118,8 @@ try{
     }
     // Delivery receipts and consent evidence are deliberately append-only for
     // the application user. Retire fixtures; the harness destroys the database.
-    $conn->execute_query('UPDATE marketing_contacts SET is_archived=1,deleted_at=UTC_TIMESTAMP() WHERE audience_id=1 AND email LIKE ?',[$scalePrefix.'%']);
+    foreach(array_chunk($scalePeople??[],200)as$ids){
+        $marks=implode(',',array_fill(0,count($ids),'?'));
+        $conn->execute_query("UPDATE marketing_contacts SET is_archived=1,deleted_at=UTC_TIMESTAMP() WHERE id IN ($marks)",$ids);
+    }
 }

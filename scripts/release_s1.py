@@ -24,6 +24,12 @@ GUIDE_PATHS = (
     'scripts/manual',
     'src/assets/docs/moed-comprehensive-user-manual.pdf',
 )
+MESSAGE_MONKEY_GUIDE_PATHS = (
+    'docs/message-monkey-user-guide',
+    'scripts/message-monkey-manual',
+    'src/templates/audience/manual-content.php',
+    'src/assets/docs/message-monkey-comprehensive-user-guide.pdf',
+)
 
 
 def run(args, *, capture=False, check=True, _read_attempt=0):
@@ -134,14 +140,14 @@ def quick_preflight():
     milestone('Quick deployment preflight passed: ' + result.stdout.strip())
 
 
-def guide_changed_since(commit):
+def guide_changed_since(commit, paths=GUIDE_PATHS):
     run(['git', 'cat-file', '-e', commit + '^{commit}'])
     result = subprocess.run(
-        ['git', 'diff', '--quiet', commit, '--', *GUIDE_PATHS], cwd=ROOT,
+        ['git', 'diff', '--quiet', commit, '--', *paths], cwd=ROOT,
     )
     if result.returncode not in (0, 1):
         raise subprocess.CalledProcessError(result.returncode, result.args)
-    untracked_or_modified = git('status', '--porcelain', '--untracked-files=all', '--', *GUIDE_PATHS)
+    untracked_or_modified = git('status', '--porcelain', '--untracked-files=all', '--', *paths)
     return result.returncode == 1 or bool(untracked_or_modified)
 
 
@@ -181,6 +187,20 @@ def verify_guide_if_changed(commit):
     report = json.loads((ROOT / 'docs/user-manual/verification.json').read_text())
     if report.get('release', {}).get('version') != version:
         raise ValueError('Changed Comprehensive Guide does not identify release ' + version)
+
+
+def prepare_message_monkey_guide_if_changed(commit):
+    if not guide_changed_since(commit, MESSAGE_MONKEY_GUIDE_PATHS):
+        milestone('MessageMonkey guide unchanged since the deployed revision')
+        return
+    # Use the reviewed content and native screenshots; only the generated PDF
+    # is rebuilt after VERSION changes. Never recapture live account screens.
+    milestone('Building and verifying the updated MessageMonkey guide for this release')
+    run([sys.executable, 'scripts/message-monkey-manual/build.py'])
+    run([sys.executable, 'scripts/message-monkey-manual/verify.py'])
+    shutil.copyfile(ROOT / 'output/pdf/message-monkey-comprehensive-user-guide.pdf',
+                    ROOT / 'src/assets/docs/message-monkey-comprehensive-user-guide.pdf')
+    run(['node', 'scripts/build-asset-manifest.mjs'])
 
 
 def release_body(version, summary):
@@ -352,7 +372,9 @@ def main(argv=None):
             raise ValueError('Update the release branch to include current origin/main')
         deployed = deployed_commit()
         prepare_version(args, deployed)
+        stage = 'verifying release guides'
         verify_guide_if_changed(deployed)
+        prepare_message_monkey_guide_if_changed(deployed)
         run(['git', 'diff', '--check'])
         version = (ROOT / 'VERSION').read_text().strip()
         title = f'Release {version}: {args.summary.strip().rstrip(".")}'

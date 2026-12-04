@@ -130,12 +130,12 @@ $maximum_pdf_bytes = 100 * 1024 * 1024;
 $original_backup_limit = getenv('DNR_DATABASE_BACKUP_MAX_BYTES');
 try {
     putenv('DNR_DATABASE_BACKUP_MAX_BYTES');
-    expectDatabaseBackup(databaseBackupMaximumBytes() === 2147483648, 'the default export and restore limit should support 2 GiB.');
-    foreach ([1048576, 1073741824, 2147483648] as $limit) {
+    expectDatabaseBackup(databaseBackupMaximumBytes() === DNR_DATABASE_BACKUP_DEFAULT_MAX_BYTES, 'export and restore should be disk-limited by default.');
+    foreach ([1048576, 1073741824, 2147483648, 4294967296] as $limit) {
         putenv('DNR_DATABASE_BACKUP_MAX_BYTES=' . $limit);
         expectDatabaseBackup(databaseBackupMaximumBytes() === $limit, 'valid lower limits and the 2 GiB boundary should be accepted.');
     }
-    foreach (['1048575', '2147483649', '-1', 'invalid'] as $limit) {
+    foreach (['1048575', '-1', 'invalid'] as $limit) {
         putenv('DNR_DATABASE_BACKUP_MAX_BYTES=' . $limit);
         $rejected = false;
         try { databaseBackupMaximumBytes(); } catch (RuntimeException $e) { $rejected = true; }
@@ -327,8 +327,8 @@ try {
     throw new LogicException('Backup size boundary was ignored');
 } catch (DatabaseBackupCapacityException $exception) {
     expectDatabaseBackup($exception->getCode() === 413
-        && str_contains($exception->getMessage(), 'uploaded-file backup on the server'),
-        'oversized streamed rows must report the browser capacity limit and server backup alternative.');
+        && str_contains($exception->getMessage(), 'available disk space'),
+        'oversized streamed rows must report the configured capacity limit and storage guidance.');
 }
 fclose($handle);
 

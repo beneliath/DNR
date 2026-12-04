@@ -1,0 +1,53 @@
+import {el} from './dom.mjs';
+
+export function initializeGivingRule(rule, definition) {
+    for (const key of ['period', 'start_date', 'end_date', 'days', 'timezone']) delete rule[key];
+    if (!definition.kind.startsWith('giving_')) return;
+    rule.timezone = definition.default_timezone || 'UTC';
+    if (definition.giving_period) {
+        rule.period = definition.giving_period === 'optional' ? 'all' : 'between';
+        rule.days = '30';
+    }
+}
+
+export function givingRuleInputs(definition, rule) {
+    const controls = [];
+    const date = (property, label) => controls.push({property, label, type:'text', 'data-date-picker':'date', placeholder:'YYYY-MM-DD'});
+    const days = property => controls.push({property, label:'Number of Days', type:'number', min:1, max:36500, step:1});
+    let calendar = false;
+    if (['giving_money', 'giving_count'].includes(definition.kind)) {
+        controls.push({property:'value', label:definition.kind === 'giving_money' ? 'Amount (USD)' : 'Number of Gifts', type:'number', min:0, step:definition.kind === 'giving_money' ? '0.01' : 1});
+    }
+    if (['giving_date', 'giving_recency'].includes(definition.kind)) {
+        if (['last_days', 'older_days'].includes(rule.operator)) days('value');
+        else {
+            date('value', rule.operator === 'between' ? 'Start Date' : 'Gift Date');
+            if (rule.operator === 'between') date('end_date', 'End Date');
+            calendar = true;
+        }
+    }
+    if (definition.giving_period) {
+        const options = {...(definition.giving_period === 'optional' ? {all:'All Time'} : {}), between:'Date Range', last_days:'Last Number of Days'};
+        controls.push({property:'period', label:'Giving Period', options, value:definition.giving_period === 'optional' ? 'all' : 'between', redraw:true});
+        const period = rule.period || (definition.giving_period === 'optional' ? 'all' : 'between');
+        if (period === 'between') { date('start_date', 'Start Date'); date('end_date', 'End Date'); calendar = true; }
+        else if (period === 'last_days') days('days');
+    }
+    if (calendar) controls.push({property:'timezone', label:'Time Zone', options:'timezones', value:'UTC'});
+    return controls;
+}
+
+/** Shared by saved Segments and automation conditions so saved rules remain editable. */
+export function givingRuleControls(definition, rule, onChange, timezones) {
+    const wrapper = el('div', {class:'giving-rule-values'});
+    for (const {property, label, options, value, redraw, ...attributes} of givingRuleInputs(definition, rule)) {
+        const control = el(options ? 'select' : 'input', {...attributes, 'aria-label':label, required:true});
+        if (options) for (const [key, text] of Object.entries(options === 'timezones' ? timezones : options)) control.append(el('option', {value:key}, text));
+        control.value = rule[property] ?? value ?? '';
+        control.addEventListener(options ? 'change' : 'input', () => onChange(property, control.value, !!redraw));
+        const field = el('label', {}, label); field.append(control); wrapper.append(field);
+    }
+    if (definition.kind === 'giving_change') wrapper.append(el('p', {class:'giving-rule-help'}, 'Compares the total with the immediately preceding period of the same length'));
+    else if (givingRuleInputs(definition, rule).some(control => control.property === 'timezone')) wrapper.append(el('p', {class:'giving-rule-help'}, 'Date ranges include the full start and end dates'));
+    return wrapper;
+}

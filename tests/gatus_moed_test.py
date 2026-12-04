@@ -55,6 +55,23 @@ class GatusMoedTests(unittest.TestCase):
         self.assertEqual(target['token'], token)
         self.assertTrue(next(e for e in doc['external-endpoints'] if e['name'] == worker)['enabled'])
 
+    def test_capacity_workers_use_docker_health_for_each_account_and_survive_replacement(self):
+        config, doc = self.fixture()
+        projects = ['moed', 'moed-account-test-account', 'moed-account-extra']
+        workers = ['backup', 'audience-jobs', 'mail-dispatch']
+        names = [f'{project}-{worker}-1' for project in projects for worker in workers]
+        inputs = [container(f'{project}-{worker}-1', project=project) for project in projects for worker in workers]
+        updated, planned = monitor.plan(config, doc, inputs)
+        again, after_replacement = monitor.plan(updated, planned, [])
+        for name in names:
+            target = next(t for t in again['targets'] if t['container'] == name)
+            endpoint = next(e for e in after_replacement['external-endpoints'] if e['name'] == name)
+            self.assertEqual(target['probe'], 'docker-health')
+            self.assertNotIn('awaiting_first_deployment', target)
+            self.assertTrue(endpoint['enabled'])
+            self.assertEqual(endpoint['heartbeat']['interval'], '3m')
+            self.assertEqual(endpoint['alerts'][0]['failure-threshold'], 3)
+
     def test_discovers_replicas_and_new_accounts_but_ignores_completed_jobs(self):
         config, doc = self.fixture()
         inputs = [container('moed-account-extra-ai-coach-worker-2', project='moed-account-extra'),

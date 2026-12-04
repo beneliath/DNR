@@ -90,7 +90,29 @@ audienceHttpExpect($res['status']===200&&$person['first_name']==='Updated by rec
 $legacyPreference=$campaignStore->one("SELECT details_json FROM marketing_contact_events WHERE contact_id=? AND event_type='preferences' ORDER BY id DESC LIMIT 1",[$rr['contact_id']]);
 audienceHttpExpect((audienceJson($legacyPreference['details_json']??'')['interaction_location']['ip_address']??'')==='127.0.0.1','Private preferences record the verified visitor address');
 }finally{foreach($runtimeCenters as$center)$campaignStore->write("UPDATE marketing_collection_resources SET state='published' WHERE id=?",[$center['id']]);}
-$public('audience_subscription.php?token='.$ctx['token'],['List-Unsubscribe'=>'One-Click']);
+$runtimeAudienceSettings = $campaignStore->one('SELECT settings_json FROM marketing_audiences WHERE id=1')['settings_json'];
+$campaignStore->write("UPDATE marketing_audiences SET settings_json=JSON_SET(settings_json,'$.auto_archive_unsubscribed',CAST('true' AS JSON)) WHERE id=1");
+try {
+    $unsubscribePath = 'audience_subscription.php?token='.$ctx['token'];
+    $result = $public($unsubscribePath, ['List-Unsubscribe'=>'One-Click']);
+    $archivedRecipient = $campaignStore->person((int)$rr['contact_id']);
+    $archivedProfile = $editor('audience.php?view=contact&id='.$archivedRecipient['id']);
+    audienceHttpExpect($result['status']===200 && (bool)$archivedRecipient['is_archived'] && $archivedRecipient['email_status']==='unsubscribed'
+        && $archivedRecipient['tag_ids']===$tagsBefore && $archivedProfile['status']===200
+        && str_contains($archivedProfile['body'],'Archived · excluded from campaigns'),
+        'One-click unsubscribe archives the same profile and keeps its history and tags');
+
+    $campaignStore->mutatePerson((int)$archivedRecipient['id'], (int)$archivedRecipient['version'], 'restore');
+    $public($unsubscribePath, ['unsubscribe'=>'1']);
+    $restoredRecipient = $campaignStore->person((int)$archivedRecipient['id']);
+    $archiveEvents = $campaignStore->personActivity((int)$archivedRecipient['id'], 'contact_archived', 0, 0, 1, false);
+    $optOut = $campaignStore->one('SELECT email_hash FROM marketing_email_optouts WHERE audience_id=1 AND email_hash=?', [$rr['email_hash']]);
+    audienceHttpExpect(!(bool)$restoredRecipient['is_archived'] && $restoredRecipient['email_status']==='unsubscribed'
+        && $optOut && $archiveEvents['total']===1 && (audienceJson($archiveEvents['rows'][0]['details_json'])['automatic']??false)===true,
+        'Restore and repeated unsubscribe preserve the opt-out without adding another archive event');
+} finally {
+    $campaignStore->write('UPDATE marketing_audiences SET settings_json=? WHERE id=1', [$runtimeAudienceSettings]);
+}
 $unsubscribeEvent=$campaignStore->one("SELECT details_json FROM marketing_contact_events WHERE contact_id=? AND event_type='status' AND JSON_UNQUOTE(JSON_EXTRACT(details_json,'$.source'))='Campaign unsubscribe' ORDER BY id DESC LIMIT 1",[$rr['contact_id']]);
 audienceHttpExpect((audienceJson($unsubscribeEvent['details_json']??'')['interaction_location']['ip_address']??'')==='127.0.0.1','One-click unsubscribe records the verified visitor address');
 $campaignStore->requestSubscriptionConfirmation((int)$rr['contact_id'],$dispatchBase);$confirmMail=$campaignStore->one("SELECT * FROM marketing_service_mail WHERE kind='confirmation' ORDER BY id DESC LIMIT 1");$payload=audienceJson(\Dnr\Security\ApplicationKey::open($confirmMail['payload_ciphertext']));preg_match('/confirm=([a-f0-9]{64})/',$payload['message']['text'],$match);$confirmationToken=$match[1];
@@ -120,6 +142,20 @@ audienceHttpExpect(count($resends)===5,'Only original accepted non-clickers are 
 $resendSent=[];processAudienceCampaignDelivery($conn,20,static function($m)use(&$resendSent){$resendSent[]=$m;return 'accepted';});audienceHttpExpect(count($resendSent)===5&&$resendSent[0]['subject']==='Follow-up','Resends use separate messages and replacement subject');
 $cancelId=$makeRuntime(['resend'=>['enabled'=>true,'segment'=>'non-clickers','ignore_bots'=>true,'days'=>1,'time'=>'09:00']]);$cancelJob=$confirmRuntime($cancelId);$j=$campaignStore->campaignDelivery($cancelId);$campaignStore->campaignRuntimeOperation($cancelId,(int)$j['version'],'cancel-resend');processAudienceCampaignDelivery($conn,20,static fn()=> 'accepted');$j=$campaignStore->campaignDelivery($cancelId);audienceHttpExpect($j['resend_created_at']!==null,'Pending resend can be cancelled independently');
 $optId=$makeRuntime(['send_time'=>['mode'=>'schedule','delivery'=>'optimized','timezone'=>'UTC','local'=>gmdate('Y-m-d',time()+86400).' 09:00','utc'=>gmdate('Y-m-d',time()+86400).' 09:00:00']]);$optReview=$campaignStore->reviewCampaignDispatch($optId,$dispatchAudience,$dispatchBase);audienceHttpExpect(str_contains($optReview['snapshot']['draft']['send_time']['optimization_basis'],'Not enough'),'Optimization honestly falls back without audience history');
+// Named resend membership stays frozen even if the live tag changes after confirmation.
+$conn->query("INSERT INTO marketing_tags(audience_id,name) VALUES (1,'Frozen resend fixture')");$frozenTag=(int)$conn->insert_id;
+$frozenPeople=array_map('intval',array_column($campaignStore->all("SELECT contact_id FROM marketing_campaign_recipients WHERE delivery_id=? AND phase<>'resend' ORDER BY contact_id LIMIT 2",[$expJob]),'contact_id'));
+foreach($frozenPeople as$personId)$conn->execute_query('INSERT INTO marketing_contact_tags(contact_id,tag_id) VALUES (?,?)',[$personId,$frozenTag]);
+$frozenId=$makeRuntime(['resend'=>['enabled'=>true,'segment'=>'tag:'.$frozenTag,'days'=>1,'time'=>'09:00','subject'=>'Frozen follow-up']]);$frozenJob=$confirmRuntime($frozenId);
+$frozenSnapshot=json_decode(\Dnr\Security\ApplicationKey::open($campaignStore->campaignDelivery($frozenId)['snapshot_ciphertext']),true);
+audienceHttpExpect(!empty($frozenSnapshot['resend_membership_frozen'])&&!isset($frozenSnapshot['resend_allowed_ids']),'Named resends avoid an audience-sized snapshot ID array');
+$conn->execute_query('DELETE FROM marketing_contact_tags WHERE tag_id=?',[$frozenTag]);
+$conn->execute_query("UPDATE marketing_campaign_recipients SET state='accepted' WHERE delivery_id=?",[$frozenJob]);
+$conn->execute_query("UPDATE marketing_campaign_deliveries SET state='completed',resend_due_at=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 MINUTE) WHERE id=?",[$frozenJob]);
+processAudienceLifecycle($conn);
+$frozenResends=array_map('intval',array_column($campaignStore->all("SELECT contact_id FROM marketing_campaign_recipients WHERE delivery_id=? AND phase='resend' ORDER BY contact_id",[$frozenJob]),'contact_id'));
+audienceHttpExpect($frozenResends===$frozenPeople,'Named resend uses original sealed membership after the live tag is emptied');
+$frozenDelivery=$campaignStore->campaignDelivery($frozenId);$campaignStore->campaignDeliveryOperation($frozenId,(int)$frozenDelivery['version'],'cancel');
 $warpId=$makeRuntime(['send_time'=>['mode'=>'schedule','delivery'=>'timewarp','timezone'=>'UTC','local'=>gmdate('Y-m-d',time()+3*86400).' 09:00','utc'=>gmdate('Y-m-d',time()+3*86400).' 09:00:00']]);
 $warpJob=$confirmRuntime($warpId);
 $conn->execute_query('UPDATE marketing_campaign_deliveries SET due_at=UTC_TIMESTAMP() WHERE id=?',[$warpJob]);

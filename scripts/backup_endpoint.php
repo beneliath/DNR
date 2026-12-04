@@ -1,39 +1,47 @@
 <?php
-// This file lives outside the everyday web document root. Only the internal
-// exporter vhost exposes it; it independently authenticates every export.
+// Internal exporter only; the normal web pool has no full-schema credentials or job volume.
 declare(strict_types=1);
 require_once (getenv('DNR_TEST_SOURCE_DIR') ?: '/var/www/html') . '/bootstrap.php';
-require_once (getenv('DNR_TEST_SOURCE_DIR') ?: '/var/www/html') . '/database_backup_service.php';
+require_once (getenv('DNR_TEST_SOURCE_DIR') ?: '/var/www/html') . '/database_backup_jobs.php';
 header('Cache-Control: no-store, max-age=0');
 header('X-Content-Type-Options: nosniff');
-$backup = null;
 try {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST' || parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) !== '/export.php') {
-        http_response_code(404);
-        exit;
+        http_response_code(404); exit;
     }
     $body = file_get_contents('php://input', false, null, 0, 16385);
     if (strlen($body) > 16384) throw new InvalidArgumentException('Backup request is too large.');
     $request = json_decode($body, true, 16, JSON_THROW_ON_ERROR);
     if (!is_array($request)) throw new InvalidArgumentException('Invalid backup request.');
-    ignore_user_abort(true);
-    set_time_limit(900);
-    $backup = createAuthenticatedDatabaseExport($conn, $request, APP_VERSION);
-    header('Content-Type: application/octet-stream');
-    header('Content-Length: ' . $backup['size']);
-    readfile($backup['path']);
+    if (($request['operation'] ?? '') === 'download') {
+        downloadDatabaseBackupJob($conn, $request);
+    } else {
+        ignore_user_abort(true); // Complete enqueue even if its short acknowledgment is lost.
+        set_time_limit(30);
+        $result = match ($request['operation'] ?? '') {
+            'start' => enqueueDatabaseBackup($conn, $request, APP_VERSION),
+            'status' => databaseBackupJobPublic(authorizeDatabaseBackupJob($conn, $request)),
+            default => throw new InvalidArgumentException('Invalid backup operation.'),
+        };
+        header('Content-Type: application/json');
+        echo json_encode($result, JSON_THROW_ON_ERROR);
+    }
 } catch (Throwable $exception) {
-    $status = $exception instanceof DatabaseBackupCapacityException ? 413
-        : (in_array($exception->getCode(), [403, 409], true) ? $exception->getCode() : 503);
+    $status = in_array($exception->getCode(), [403, 404, 409, 410, 413, 416], true) ? $exception->getCode() : 503;
     if ($exception instanceof InvalidArgumentException || $exception instanceof JsonException) $status = 400;
+    applicationLog('error', 'Isolated database backup request failed', ['status' => $status]);
+    // A truncated transfer stays truncated; never append a JSON error to an archive.
+    if (headers_sent()) exit;
+    header_remove('Content-Length'); header_remove('Content-Disposition'); header_remove('Content-Range');
     http_response_code($status);
     header('Content-Type: application/json');
-    // Never return database errors, credentials, or internal paths to callers.
-    echo json_encode(['error' => $exception instanceof DatabaseBackupCapacityException ? $exception->getMessage()
-        : ($status === 403 ? 'Your administrator password or authentication code was not accepted.'
-        : ($status === 409 ? 'Another database backup is already in progress. Try again after it finishes.'
-        : 'The database backup could not be created. Check the exporter configuration and try again.'))]);
-    applicationLog('error', 'Isolated database export failed', ['status' => $status]);
-} finally {
-    if ($backup) @unlink($backup['path']);
+    echo json_encode(['error' => match ($status) {
+        403 => 'Administrator access or authentication was not accepted. Sign in again or use a fresh authentication code.',
+        404, 410 => 'This backup has expired or is unavailable. Create a new backup.',
+        409 => 'Another database backup is already in progress, or the requested backup is not ready.',
+        413 => $exception->getMessage(),
+        416 => 'The requested download range is unavailable.',
+        default => $exception instanceof DatabaseBackupStorageException ? $exception->getMessage()
+            : 'The backup service is unavailable. Check its health and try again.',
+    }]);
 }

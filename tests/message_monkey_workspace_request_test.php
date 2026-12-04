@@ -13,7 +13,7 @@ $request = static fn(array $query = [], array $post = []): WorkspaceRequest => W
 
 foreach (['manual'=>'manual', 'assistant'=>'assistant', 'home'=>'analytics', 'inbox'=>'inbox',
     'flow-report'=>'flows', 'form-settings'=>'collection', 'designer'=>'design', 'campaign-send'=>'campaigns',
-    'contact'=>'contacts', 'jobs'=>'contacts'] as $view=>$controller) {
+    'contact'=>'contacts', 'jobs'=>'contacts', 'notifications'=>'notifications'] as $view=>$controller) {
     $expect($request(['view'=>$view])->controller() === $controller, 'Wrong workspace for ' . $view);
 }
 $expect($request(['view'=>['delivery'], 'id'=>['3']])->view === 'contacts'
@@ -30,6 +30,7 @@ $expect($request(['view'=>'manual'], ['action'=>'inbox_reply'])->controller() ==
     'Action dispatch must preserve the established workspace precedence.');
 $expect($request(['view'=>'delivery'])->requiresDeliveryAdmin()
     && $request(['view'=>'manual'], ['action'=>'delivery_save'])->requiresDeliveryAdmin()
+    && $request(['view'=>'campaign-delivery'], ['action'=>'campaign_review_uncertain'])->requiresDeliveryAdmin()
     && !$request(['view'=>'campaign-delivery'])->requiresDeliveryAdmin(),
     'Delivery configuration requires administrator access even when posted through another workspace.');
 foreach ([['download'=>'1'], ['export'=>'1'], ['template_export'=>'1'], ['api'=>'job'],

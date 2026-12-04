@@ -22,6 +22,7 @@ if(!isset($_GET['empty'])){
 }
 $total=isset($_GET['empty'])?0:($filters['archived']==='1'&&$filters['q']===''&&$filters['status']===[]&&$filters['tags']===[]?12:count($rows));
 $id=0;$contact=['id'=>0,'version'=>0,'email'=>'','first_name'=>'','last_name'=>'','email_status'=>'non-subscribed','source'=>'Manual Entry','custom'=>[],'tag_ids'=>[],'group_ids'=>[],'language'=>'en','timezone'=>'America/Chicago','is_archived'=>0,'consent_note'=>''];
+$connectionStatusCounts=['active'=>$counts['records'],'archived'=>$counts['archived']];
 echo '<!doctype html><html lang="en">';
 if($view==='assistant'){
  require_once __DIR__.'/../../src/audience_ai.php';

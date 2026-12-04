@@ -6,6 +6,7 @@ if (getenv('DNR_INTEGRATION_TEST') !== '1' || getenv('DNR_INTEGRATION_TARGET') !
 $source = getenv('DNR_TEST_SOURCE_DIR') ?: __DIR__ . '/../src';
 require_once $source . '/bootstrap.php';
 require_once $source . '/audience_job_worker.php';
+require_once $source . '/queue_health_helpers.php';
 function jobWorkerExpect(bool $condition, string $message): void {
     if (!$condition) throw new RuntimeException($message);
 }
@@ -32,6 +33,48 @@ $queue = static function (string $prefix, int $rows = 3) use ($store, $suffix): 
     return $id;
 };
 try {
+    $queueBefore = array_column(applicationQueueHealth($db)['queues'], null, 'key')['audience_jobs'];
+    $blankEmail = $store->createImport(audienceParseImport("First Name,Email\nMissing,\nWhitespace,\" \t \"\nValid,blank-email-$suffix@example.test\n"), 'Blank email fixture');
+    $store->configureImport($blankEmail, ['mapping' => ['first_name', 'email'], 'import_status' => 'non-subscribed'], true);
+    processAudienceJobs($db, 2, 1, $audience);
+    $blankJob = $store->job($blankEmail);
+    jobWorkerExpect($blankJob['state'] === 'processing' && (int) $blankJob['processed'] === 2
+        && (int) $blankJob['skipped'] === 2 && (int) $blankJob['errors'] === 0,
+        'Empty and whitespace-only mapped emails commit as skipped rows within a bounded batch');
+    processAudienceJobs($db, 2, 1, $audience);
+    $blankJob = $store->job($blankEmail);
+    jobWorkerExpect($blankJob['state'] === 'complete' && (int) $blankJob['processed'] === 3
+        && (int) $blankJob['added'] === 1 && (int) $blankJob['skipped'] === 2 && (int) $blankJob['errors'] === 0,
+        'Valid contacts are imported after skipped blank-email rows and the import completes');
+    $blankItems = $store->all('SELECT state,contact_id,error_message FROM marketing_job_items WHERE job_id=? ORDER BY source_row LIMIT 2', [$blankEmail]);
+    foreach ($blankItems as $item) {
+        jobWorkerExpect($item['state'] === 'skipped' && $item['contact_id'] === null && $item['error_message'] === '',
+            'Blank-email rows have no contact assignment or validation error');
+    }
+    $queueAfter = array_column(applicationQueueHealth($db)['queues'], null, 'key')['audience_jobs'];
+    jobWorkerExpect($queueAfter['partial'] === $queueBefore['partial'] && $queueAfter['issues'] === $queueBefore['issues'],
+        'An import containing blank-email skips adds no queue-health issue for email or Gatus alerts');
+
+    $onlyBlanks = $store->createImport(audienceParseImport("Email,First Name\n,Missing\n\" \t \",Whitespace\n"), 'All blank email fixture');
+    $store->configureImport($onlyBlanks, ['mapping' => ['email', 'first_name'], 'import_status' => 'non-subscribed'], true);
+    processAudienceJobs($db, 2, 1, $audience);
+    $blankJob = $store->job($onlyBlanks);
+    jobWorkerExpect($blankJob['state'] === 'complete' && (int) $blankJob['processed'] === 2
+        && (int) $blankJob['skipped'] === 2 && (int) $blankJob['added'] === 0 && (int) $blankJob['errors'] === 0,
+        'An import with only blank email cells completes with every row skipped');
+    $queueAfter = array_column(applicationQueueHealth($db)['queues'], null, 'key')['audience_jobs'];
+    jobWorkerExpect($queueAfter['partial'] === $queueBefore['partial'] && $queueAfter['issues'] === $queueBefore['issues'],
+        'An entirely skipped blank-email import leaves queue health clear');
+
+    $invalidEmail = $store->createImport(audienceParseImport("Email,First Name\ninvalid-email,Invalid\n"), 'Invalid email fixture');
+    $store->configureImport($invalidEmail, ['mapping' => ['email', 'first_name'], 'import_status' => 'non-subscribed'], true);
+    processAudienceJobs($db, 2, 1, $audience);
+    $invalidJob = $store->job($invalidEmail);
+    $queueAfter = array_column(applicationQueueHealth($db)['queues'], null, 'key')['audience_jobs'];
+    jobWorkerExpect($invalidJob['state'] === 'complete' && (int) $invalidJob['errors'] === 1
+        && (int) $invalidJob['skipped'] === 0 && $queueAfter['partial'] === $queueBefore['partial'] + 1,
+        'A nonempty malformed email remains a row error and raises a partial-import alert');
+
     $id = $queue('bounded', 5);
     jobWorkerExpect(processAudienceJobs($db, 2, 1, $audience) === 1, 'A worker claims a bounded batch');
     jobWorkerExpect((int) $store->job($id)['processed'] === 2, 'Only two rows commit');
@@ -58,6 +101,31 @@ try {
     processAudienceJobs($db, 2, 1, $audience);
     jobWorkerExpect($store->job($id)['state'] === 'complete' && (int) $store->job($id)['processed'] === 3, 'Resume processes only remaining rows');
 
+    $cleaned = [];
+    foreach ([1,2] as $number) $cleaned[] = $store->savePerson(['email'=>"cleaned-worker-$number-$suffix@example.test", 'email_status'=>'cleaned']);
+    $cleanedJob = $store->queueSelection('bulk', 'Restore cleaned fixture', ['c.audience_id=? AND c.id IN (?,?)', [$audience, ...$cleaned]], ['action'=>'subscribe', 'consent_note'=>'Permission reconfirmed; delivery issue corrected.']);
+    processAudienceJobs($db, 1, 1, $audience);
+    jobWorkerExpect($store->person($cleaned[0])['email_status'] === 'subscribed' && $store->person($cleaned[1])['email_status'] === 'cleaned', 'Editor restores cleaned addresses in bounded worker batches');
+    $db->execute_query("UPDATE users SET role='reviewer' WHERE id=?", [$actor]);
+    processAudienceJobs($db, 1, 1, $audience);
+    jobWorkerExpect($store->job($cleanedJob)['state'] === 'failed' && $store->person($cleaned[1])['email_status'] === 'cleaned', 'Loss of editor permission stops remaining cleaned restorations');
+    $db->execute_query("UPDATE users SET role='admin' WHERE id=?", [$actor]);
+    $store->resumeJob($cleanedJob);
+    processAudienceJobs($db, 1, 1, $audience);
+    jobWorkerExpect($store->job($cleanedJob)['state'] === 'complete' && (int)$store->job($cleanedJob)['updated'] === 2 && $store->person($cleaned[1])['email_status'] === 'subscribed', 'Admin resumes the remaining cleaned restorations');
+    $db->execute_query("UPDATE users SET role='editor' WHERE id=?", [$actor]);
+
+    foreach (['reviewer','inactive','missing'] as $restriction) {
+        $restrictedPerson = $store->savePerson(['email'=>"cleaned-$restriction-$suffix@example.test", 'email_status'=>'cleaned']);
+        $restrictedJob = $store->queueSelection('bulk', 'Forged restoration fixture', ['c.audience_id=? AND c.id=?', [$audience, $restrictedPerson]], ['action'=>'subscribe', 'consent_note'=>'Recorded permission', 'allow_cleaned_resubscribe'=>true]);
+        if ($restriction === 'reviewer') $db->execute_query("UPDATE users SET role='reviewer' WHERE id=?", [$actor]);
+        if ($restriction === 'inactive') $db->execute_query("UPDATE users SET account_status='inactive' WHERE id=?", [$actor]);
+        if ($restriction === 'missing') $store->write('UPDATE marketing_jobs SET actor_user_id=0 WHERE id=?', [$restrictedJob]);
+        $restrictedResult = $store->processJob($restrictedJob);
+        jobWorkerExpect((int)$restrictedResult['errors'] === 1 && $store->person($restrictedPerson)['email_status'] === 'cleaned', 'Forged parameters cannot restore cleaned addresses for '.$restriction.' actors');
+        $db->execute_query("UPDATE users SET role='editor',account_status='active' WHERE id=?", [$actor]);
+    }
+
     $person = $store->one('SELECT id,version FROM marketing_contacts WHERE audience_id=? ORDER BY id LIMIT 1', [$audience]);
     $id = $store->queueSelection('bulk', 'Delete fixture', ['c.audience_id=? AND c.id=?', [$audience, $person['id']]], ['action' => 'delete']);
     processAudienceJobs($db, 2, 1, $audience);
@@ -82,13 +150,22 @@ try {
     proc_terminate($child, 9);
     proc_close($child); $child = null;
     $db->rollback();
+    // Process exit can precede MySQL noticing the disconnected client and
+    // rolling back its claim. Wait for that rollback before the two batches.
+    $released = false;
+    for ($attempt = 0; $attempt < 100; ++$attempt) {
+        try { $other->execute_query('SELECT id FROM marketing_jobs WHERE id=? FOR UPDATE NOWAIT', [$id]); $released = true; break; }
+        catch (mysqli_sql_exception $error) { if ($error->getCode() !== 3572) throw $error; }
+        usleep(50000);
+    }
+    jobWorkerExpect($released, 'Killed worker releases its database claim within five seconds');
     jobWorkerExpect((int) $store->job($id)['processed'] === 0, 'Killed batches leave no committed checkpoint');
     jobWorkerExpect((int) $store->one('SELECT COUNT(*) n FROM marketing_contacts WHERE audience_id=? AND email LIKE ?', [$audience, 'crash-%'])['n'] === 0, 'Killed batches leave no partial connection writes');
     processAudienceJobs($db, 2, 1, $audience);
     processAudienceJobs($db, 2, 1, $audience);
     jobWorkerExpect($store->job($id)['state'] === 'complete' && (int) $store->job($id)['added'] === 3, 'Replacement worker completes the interrupted job exactly once');
     jobWorkerExpect(processAudienceJobs($db, 2, 1, $audience) === 0, 'Terminal jobs are not replayed');
-    echo "Audience worker batching, cancellation, concurrent claims, revocation, delete authorization, crash rollback and recovery passed.\n";
+    echo "Audience worker blank-email skips, queue-health outcomes, batching, cancellation, concurrent claims, revocation, delete authorization, crash rollback and recovery passed.\n";
 } finally {
     if (is_resource($child)) { proc_terminate($child, 9); proc_close($child); }
     $db->rollback();

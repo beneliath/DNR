@@ -110,6 +110,7 @@ unset($_SESSION['standard_task_action_message'], $_SESSION['standard_task_action
 
 try {
     $standard_tasks = fetchStandardEventTaskTemplates($conn, $list_status);
+    $listCounts = listStatusCounts($conn, 'FROM standard_event_tasks', [], ['active'=>'is_archived=0','archived'=>'is_archived=1']);
 } catch (Throwable $exception) {
     http_response_code(500);
     exit('Unable to load the standard event tasks.');
@@ -147,7 +148,7 @@ $priority_labels = followUpTaskPriorities();
     <?php renderListContextTabs([
         'active' => ['Active', 'standard_tasks.php?status=active'],
         'archived' => ['Archived', 'standard_tasks.php?status=archived'],
-    ], $list_status, 'Standard Event Task Status'); ?>
+    ], $list_status, 'Standard Event Task Status', $listCounts); ?>
 
     <p class="result-context">Every active definition is added and assigned to the creator automatically with each new event. “Add missing checklist tasks” remains available for older events. Existing event tasks remain unchanged.</p>
 

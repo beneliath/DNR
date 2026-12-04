@@ -103,6 +103,51 @@ test('qualified browser workflows', {timeout: 120_000}, async t => {
         await editor.reload();
         await editor.getByRole('heading', {name: 'Email Processing Complete', exact: true}).waitFor();
         t.diagnostic('Campaign reviewed, queued, and completed by the simulated provider.');
+
+        const admin = await login('admin');
+        const backupPosts = [];
+        await admin.route('**/database_maintenance.php', route => {
+            if (route.request().method() !== 'POST') return route.continue();
+            backupPosts.push(route.request().postData());
+            return route.fulfill({status:403, contentType:'application/json', body:JSON.stringify({error:'Fixture rejected the confirmation code.'})});
+        });
+        for (const width of [1440, 768, 390]) {
+            await admin.setViewportSize({width, height:900});
+            await admin.goto('database_maintenance.php');
+            const create = admin.getByRole('button', {name:'Create Encrypted Backup', exact:true});
+            const dialog = admin.getByRole('dialog', {name:'Confirm Backup Creation'});
+            await create.click();
+            assert.equal(await dialog.isVisible(), false, 'Password validation precedes the dialog.');
+            await admin.locator('#backup_admin_password').fill('FixturePassword!123');
+            await admin.locator('#backup_password').fill('FixtureBackupPassword!123');
+            await admin.locator('#backup_password_confirmation').fill('FixtureBackupPassword!123');
+            await create.click();
+            await dialog.waitFor();
+            assert.equal(await admin.locator('#backup_admin_code').evaluate(e => document.activeElement === e), true);
+            const box = await dialog.boundingBox();
+            assert.ok(box.x >= 0 && box.x + box.width <= width, 'Dialog fits the viewport.');
+            await dialog.getByRole('button', {name:'Verify and Create Backup'}).click();
+            assert.equal(await dialog.isVisible(), true, 'An empty code must keep the dialog open.');
+            await admin.locator('#backup_admin_code').fill('123456');
+            await admin.keyboard.press('Escape');
+            await dialog.waitFor({state:'hidden'});
+            assert.equal(await admin.locator('#backup_admin_code').inputValue(), '');
+            assert.equal(await admin.locator('#backup_password').inputValue(), 'FixtureBackupPassword!123');
+            await create.click();
+            await dialog.getByRole('button', {name:'Cancel', exact:true}).click();
+            await dialog.waitFor({state:'hidden'});
+            assert.equal(backupPosts.length, 0, 'Cancel and Escape do not submit a backup.');
+        }
+        await admin.getByRole('button', {name:'Create Encrypted Backup', exact:true}).click();
+        await admin.locator('#backup_admin_code').fill('ABCD-EFGH-JKLM');
+        const rejected = admin.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/database_maintenance.php'));
+        await admin.getByRole('button', {name:'Verify and Create Backup'}).click();
+        await rejected;
+        await admin.getByText('Fixture rejected the confirmation code.', {exact:true}).waitFor();
+        assert.equal(backupPosts.length, 1);
+        assert.match(backupPosts[0], /ABCD-EFGH-JKLM/);
+        assert.equal(await admin.locator('#backup_admin_code').inputValue(), '');
+        t.diagnostic('Backup code dialog validates, cancels, and submits once across desktop, unfolded, and phone widths.');
     } finally {
         await browser.close();
     }

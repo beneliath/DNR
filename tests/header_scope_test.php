@@ -129,7 +129,7 @@ expectHeaderScope(
         && str_contains($header_markup, '<span>Database</span>')
         && !str_contains($header_markup, '<span>Network</span>')
         && !str_contains($header_markup, '<span>AI Coach Requests</span>')
-        && str_contains($header_markup, '<span>Reimbursement Setup</span>'),
+        && str_contains($header_markup, '<span>Expense Settings</span>'),
     'Administrator-only navigation links should carry the dedicated visual treatment.'
 );
 

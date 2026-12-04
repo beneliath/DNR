@@ -41,6 +41,7 @@
     function initialize(doc, win) {
         let nextId = 0;
         const connected = new WeakMap();
+        const clientErrors = new WeakMap();
         const pending = new Map();
         let scheduled = false;
 
@@ -109,7 +110,7 @@
             const target = errorTarget(field);
             if (target.closest('[data-sticky-toolbar]')) {
                 connect(target, item);
-                return;
+                return item;
             }
             const inline = doc.createElement('span');
             inline.className = 'form-field-error';
@@ -117,12 +118,38 @@
             const placement = target.closest('.date-picker-field, [data-phone-input-group], [data-address-region-control], [data-address-country-picker], label') || target;
             placement.insertAdjacentElement('afterend', inline);
             connect(target, inline);
+            return inline;
+        }
+
+        function refreshValidationErrors(form) {
+            const errors = clientErrors.get(form);
+            if (!errors) return;
+            errors.forEach(function (error, field) {
+                if (field.form === form && field.willValidate && !field.validity.valid) {
+                    const message = fieldValidationMessage(field);
+                    const text = fieldLabel(field) + ': ' + message;
+                    if (error.item.firstElementChild.textContent !== text) {
+                        error.item.firstElementChild.textContent = text;
+                        if (error.inline !== error.item) error.inline.textContent = message;
+                    }
+                    return;
+                }
+                clearFieldError(field);
+                error.item.remove();
+                errors.delete(field);
+            });
+            if (errors.size) return;
+            form.querySelector('[data-client-errors]')?.remove();
+            clientErrors.delete(form);
         }
 
         function showValidationErrors() {
             scheduled = false;
             pending.forEach(function (fields, form) {
+                clientErrors.get(form)?.forEach(function (error, field) { clearFieldError(field); });
                 form.querySelector('[data-client-errors]')?.remove();
+                clientErrors.delete(form);
+                const errors = new Map();
                 const summary = doc.createElement('div');
                 summary.className = 'error form-error-summary';
                 summary.dataset.clientErrors = '';
@@ -132,17 +159,18 @@
                 heading.textContent = 'Check the Details Below';
                 const list = doc.createElement('ul');
                 fields.forEach(function (field) {
-                    if (field.disabled || field.validity.valid) return;
+                    if (!field.willValidate || field.validity.valid) return;
                     if (field.dataset?.datePicker && fields.has(errorTarget(field))) return;
                     clearFieldError(field);
                     const message = fieldValidationMessage(field);
                     const label = fieldLabel(field);
                     const item = doc.createElement('li');
                     linkToField(item, field, label + ': ' + message);
-                    connectErrorMessage(field, item, message);
+                    errors.set(field, { item, inline: connectErrorMessage(field, item, message) });
                     list.appendChild(item);
                 });
                 if (!list.children.length) return;
+                clientErrors.set(form, errors);
                 summary.append(heading, list);
                 form.prepend(summary);
                 focusFirstError(summary);
@@ -161,8 +189,14 @@
                 win.setTimeout(showValidationErrors, 0);
             }
         }, true);
-        doc.addEventListener('input', function (event) { clearFieldError(event.target); });
-        doc.addEventListener('change', function (event) { clearFieldError(event.target); });
+        function fieldChanged(event) {
+            refreshValidationErrors(event.target.form);
+            if (event.target.validity?.valid) clearFieldError(event.target);
+        }
+        doc.addEventListener('input', fieldChanged);
+        doc.addEventListener('change', fieldChanged);
+        // Clear resolved errors before asynchronous submit handlers reset or disable fields.
+        doc.addEventListener('submit', function (event) { refreshValidationErrors(event.target); }, true);
 
         // Existing pages receive focusable summaries without guessing which field failed.
         const summaries = Array.from(doc.querySelectorAll('[data-form-errors], main > .error, [role="main"] > .error, .login-container > .error'));

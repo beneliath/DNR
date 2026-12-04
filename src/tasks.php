@@ -291,6 +291,8 @@ $summary_stmt->close();
 $summary = [];
 foreach (['all', 'overdue', 'today', 'upcoming', 'waiting', 'completed', 'archived'] as $summary_key) $summary[$summary_key] = (int) ($summary_row[$summary_key . '_count'] ?? 0);
 
+$listCounts = ['active'=>$summary[$view === 'archived' ? 'all' : $view], 'archived'=>$summary['archived']];
+
 $where_sql = implode(' AND ', array_map(
     static fn($clause) => '(' . $clause . ')',
     $where
@@ -419,7 +421,7 @@ $active_task_statuses = followUpTaskActiveStatuses();
             <?php renderListContextTabs([
                 'active' => ['Active', $queue_url(['view' => $view === 'archived' ? 'all' : $view])],
                 'archived' => ['Archived', $queue_url(['view' => 'archived'])],
-            ], $view === 'archived' ? 'archived' : 'active', 'Task Context'); ?>
+            ], $view === 'archived' ? 'archived' : 'active', 'Task Context', $listCounts); ?>
             <nav class="task-scope-selector control-group" aria-label="Task Ownership">
                 <?php foreach ($scope_labels as $scope_value => $scope_label): ?><a class="sort-button<?php echo $scope === $scope_value ? ' active' : ''; ?>" href="<?php echo htmlspecialchars($queue_url(['scope' => $scope_value]), ENT_QUOTES, 'UTF-8'); ?>"<?php echo $scope === $scope_value ? ' aria-current="page"' : ''; ?>><?php echo htmlspecialchars($scope_label, ENT_QUOTES, 'UTF-8'); ?></a><?php endforeach; ?>
             </nav>
@@ -435,6 +437,7 @@ $active_task_statuses = followUpTaskActiveStatuses();
                 <input type="search" id="task-search" name="q" value="<?php echo htmlspecialchars($search, ENT_QUOTES, 'UTF-8'); ?>" placeholder="Search Tasks" title="Search Tasks, Records, and Assignees">
                 <?php if ($search !== ''): ?><a href="<?php echo htmlspecialchars($queue_url(['q' => '']), ENT_QUOTES, 'UTF-8'); ?>" class="clear-search">Clear</a><?php endif; ?>
                 <button type="submit" class="button-secondary" data-pending-reminder="list-search">Search</button>
+                <a href="tasks.php?scope=everyone" class="button-secondary task-clear-filters">Clear Filters</a>
             </form>
         </div>
     </div>

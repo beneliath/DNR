@@ -2,6 +2,15 @@
 declare(strict_types=1);
 
 const AUDIENCE_DAILY_SUMMARY_TIME_ZONE = 'America/Chicago';
+const AUDIENCE_DEFAULT_HARD_BOUNCE_THRESHOLD = 1;
+const AUDIENCE_MAX_HARD_BOUNCE_THRESHOLD = 5;
+
+function audienceHardBounceThreshold(mixed $value):?int
+{
+    if (!is_int($value) && !is_string($value)) return null;
+    $threshold=filter_var($value,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>AUDIENCE_MAX_HARD_BOUNCE_THRESHOLD]]);
+    return $threshold===false?null:$threshold;
+}
 
 function audienceSubscriptionChange(string $type,array $details,bool $includePending=false):?string
 {
@@ -47,6 +56,20 @@ trait AudienceSettings
             $row=$this->one('SELECT settings_json,version FROM marketing_audiences WHERE id=? FOR UPDATE',[$this->audienceId]);
             if((int)$row['version']!==$version)throw new InvalidArgumentException('Audience settings changed. Reload before saving.');
             $s=audienceJson($row['settings_json']);
+            if (array_key_exists('hard_bounce_threshold',$input)) {
+                $threshold=audienceHardBounceThreshold($input['hard_bounce_threshold']);
+                if ($threshold===null) {
+                    throw new InvalidArgumentException('Choose a hard bounce threshold from 1 to '.AUDIENCE_MAX_HARD_BOUNCE_THRESHOLD.'.');
+                }
+                $s['hard_bounce_threshold']=$threshold;
+            }
+            if (array_key_exists('auto_archive_unsubscribed', $input)) {
+                $archive = $input['auto_archive_unsubscribed'];
+                if (!in_array($archive, ['0', '1'], true)) {
+                    throw new InvalidArgumentException('Choose whether to automatically archive unsubscribed connections.');
+                }
+                $s['auto_archive_unsubscribed'] = $archive === '1';
+            }
             foreach(['from_name'=>100,'from_email'=>254,'default_subject'=>200,'permission_reminder'=>1000,'mailing_address'=>1000]as$key=>$length)$s[$key]=audienceText($input,$key,$length);
             foreach(['from_name','from_email','default_subject']as$key)if(preg_match('/[\r\n]/',$s[$key]))throw new InvalidArgumentException('Sender and subject defaults must use a single line.');
             if($s['from_email']!==''&&!filter_var($s['from_email'],FILTER_VALIDATE_EMAIL))throw new InvalidArgumentException('Enter a valid sender email.');
@@ -68,8 +91,8 @@ trait AudienceSettings
     {
         $s=audienceJson($this->one('SELECT settings_json FROM marketing_audiences WHERE id=?',[$this->audienceId])['settings_json']);$p=$s['subscriber_notifications']??[];
         if(empty($p['generation']))return [];
-        $events=$this->all("SELECT e.id,e.contact_id,e.event_type,e.details_json,e.created_at FROM marketing_contact_events e JOIN marketing_contacts c ON c.id=e.contact_id WHERE c.audience_id=? AND c.deleted_at IS NULL AND e.id>? AND e.created_at>=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 30 DAY) AND e.event_type IN ('contact_added','subscription_changed','subscription-confirmed','status') ORDER BY e.id DESC LIMIT 100",[$this->audienceId,$p['start_event']]);
-        $result=[];foreach($events as$e){$kind=audienceSubscriptionChange($e['event_type'],audienceJson($e['details_json']));if($kind&&!empty($p['in_app_'.$kind]))$result[]=$e+['kind'=>$kind];if(count($result)>=10)break;}
+        $events=$this->all("SELECT e.id,e.contact_id,e.event_type,e.details_json,e.created_at FROM marketing_contact_events e JOIN marketing_contacts c ON c.id=e.contact_id WHERE c.audience_id=? AND c.deleted_at IS NULL AND e.id>? AND e.created_at>=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 30 DAY) AND e.event_type IN ('contact_added','subscription_changed','subscription-confirmed','status') ORDER BY e.id DESC",[$this->audienceId,$p['start_event']]);
+        $result=[];foreach($events as$e){$kind=audienceSubscriptionChange($e['event_type'],audienceJson($e['details_json']));if($kind&&!empty($p['in_app_'.$kind]))$result[]=$e+['kind'=>$kind];}
         if(!empty($p['in_app_digest'])){
             $counts=audienceNotificationDigest($this->db,$this->audienceId,$p,time());
             if(array_sum($counts))array_unshift($result,['kind'=>'digest','signup'=>$counts['signup'],'unsubscribe'=>$counts['unsubscribe'],'created_at'=>gmdate('Y-m-d').' 00:00:00']);

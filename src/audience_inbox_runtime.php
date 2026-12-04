@@ -138,21 +138,17 @@ function audienceServiceMailProviderEvent(AudienceStore $store,array $settings,a
     $job=$store->one("SELECT * FROM marketing_service_mail WHERE audience_id=? AND kind IN ('test','inbox','inbox-alert','subscription-notice') AND ses_correlation=? AND provider_account_id=? AND provider_region=? AND delivery_started_at IS NOT NULL FOR UPDATE",[$store->audienceId,$correlation,$settings['aws_account_id'],$settings['region']]);
     if(!$job||count($mail['destination']??[])!==1||!hash_equals($job['recipient_hash'],audienceDispatchEmailHash((string)$mail['destination'][0]))||($job['provider_message_id']!==null&&$job['provider_message_id']!==$providerId))return 'ignored';
     $store->write('INSERT IGNORE INTO marketing_ses_notifications(audience_id,notification_id,event_type) VALUES (?,?,?)',[$store->audienceId,$envelope['MessageId'],$type]);if($store->db->affected_rows!==1)return 'duplicate';
+    $person=null;
+    if(in_array($job['kind'],['inbox','subscription-notice'],true)&&in_array($type,AUDIENCE_DELIVERY_OUTCOMES,true)){
+        $person=$store->one('SELECT id,email,email_status FROM marketing_contacts WHERE audience_id=? AND id=? AND deleted_at IS NULL FOR UPDATE',[$store->audienceId,$job['contact_id']]);
+    }
     $store->write('INSERT INTO marketing_inbox_delivery_events(audience_id,service_mail_id,event_type,event_at) VALUES (?,?,?,?)',[$store->audienceId,$job['id'],$type,$at]);
     $store->write("UPDATE marketing_service_mail SET provider_message_id=?,error_message=IF(state='uncertain','',error_message),state=IF(state='uncertain','accepted',state) WHERE audience_id=? AND id=?",[$providerId,$store->audienceId,$job['id']]);
-    if(in_array($job['kind'],['inbox','subscription-notice'],true)&&in_array($type,['hard-bounce','complaint'],true)){
-        $person=$store->one('SELECT id,email,email_status FROM marketing_contacts WHERE audience_id=? AND id=? AND deleted_at IS NULL FOR UPDATE',[$store->audienceId,$job['contact_id']]);
-        if($person&&$type==='complaint'){
-            $store->write("INSERT INTO marketing_contact_events(contact_id,actor_user_id,actor_label,actor_type,event_type,details_json,created_at)
-                VALUES (?,NULL,'Authenticated event source','provider','email_complaint',JSON_OBJECT(),?)",[$person['id'],$at]);
-        }
-        $confirmed=$person?$store->one("SELECT created_at FROM marketing_contact_events WHERE contact_id=? AND event_type='subscription-confirmed' ORDER BY id DESC LIMIT 1",[$person['id']]):null;
-        if($person&&hash_equals($job['recipient_hash'],audienceDispatchEmailHash($person['email']))&&(!$confirmed||new DateTimeImmutable($confirmed['created_at'],new DateTimeZone('UTC'))<=new DateTimeImmutable($at,new DateTimeZone('UTC')))){
-            $status=$type==='hard-bounce'||$person['email_status']==='cleaned'?'cleaned':'unsubscribed';$store->write('UPDATE marketing_contacts SET email_status=?,version=version+1 WHERE audience_id=? AND id=?',[$status,$store->audienceId,$person['id']]);
-            if($type==='complaint')$store->write('INSERT IGNORE INTO marketing_email_optouts(audience_id,email_hash) VALUES (?,?)',[$store->audienceId,$job['recipient_hash']]);
-            $store->write("INSERT INTO marketing_contact_events(contact_id,actor_user_id,actor_label,actor_type,event_type,details_json) VALUES (?,NULL,'Authenticated event source','provider','status',?)",[$person['id'],json_encode(['from'=>$person['email_status'],'to'=>$status,'source'=>$type,'inbox_service_mail_id'=>(int)$job['id']]+array_intersect_key($details,array_flip(['provider','message_id','bounce'])),JSON_THROW_ON_ERROR)]);
-        }
+    if($person&&$type==='complaint'){
+        $store->write("INSERT INTO marketing_contact_events(contact_id,actor_user_id,actor_label,actor_type,event_type,details_json,created_at)
+            VALUES (?,NULL,'Authenticated event source','provider','email_complaint',JSON_OBJECT(),?)",[$person['id'],$at]);
     }
+    $store->applyDeliverySuppression($person,$job['recipient_hash'],$job['delivery_started_at'],$type,$at,$details+['inbox_service_mail_id'=>(int)$job['id']]);
     $store->write('UPDATE marketing_ses_settings SET last_event_at=UTC_TIMESTAMP() WHERE audience_id=? AND generation=?',[$store->audienceId,$settings['generation']]);return 'accepted';
 }
 

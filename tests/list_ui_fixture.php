@@ -45,6 +45,7 @@ function listUiFixture(string $page, array $input = []): array
         $lifecycle_filter = engagementLifecycleFilter($input['lifecycle'] ?? null);
         $date_filter_active = $date_from !== '' || $date_to !== '';
         $date_error = '';
+        $listCounts = ['active'=>1234,'archived'=>0,'used'=>12];
         $summary = ['archived' => 0];
 
         if ($page === 'organizations') {

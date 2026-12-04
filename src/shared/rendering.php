@@ -63,7 +63,7 @@ function renderPageHead($title, array $options = []) {
         $styles[] = 'assets/css/pages/ai-coach.min.css';
         $scripts[] = 'assets/js/ai-coach.min.js';
     }
-    // Normalize native dropdowns after both MOED and MessageMonkey page styles.
+    // Apply shared dropdown and modal scrolling styles in both workspaces.
     $styles[] = 'assets/css/pages/native-selects.min.css';
     // Reserve common record-action columns after each page's own layout rules.
     $styles[] = 'assets/css/record-actions.min.css';
@@ -106,6 +106,7 @@ function renderPageHead($title, array $options = []) {
         $layoutScripts[] = 'assets/js/audience-designer.min.js';
     }
     renderScript('assets/js/date-picker.min.js');
+    renderScript('assets/js/dialog-backdrop.min.js');
     foreach ($scripts as $script) {
         $path = is_array($script) ? ($script['path'] ?? '') : $script;
         if ($path === '' || $path === 'assets/js/theme-init.min.js') {

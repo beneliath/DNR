@@ -1,6 +1,33 @@
 <?php
 declare(strict_types=1);
 
+/** Suggest editable mappings for a new import; saved choices are retained by the wizard. */
+function audienceDefaultImportMapping(array $headers, array $fields): array
+{
+    $mapping = $normalized = [];
+    foreach ($headers as $column => $header) {
+        $normalized[$column] = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $header));
+        $mapping[$column] = match ($normalized[$column]) {
+            'email', 'emailaddress' => 'email', 'firstname', 'fname' => 'first_name',
+            'lastname', 'lname' => 'last_name', 'tags' => 'tags', 'groups' => 'groups',
+            'language' => 'language', 'timezone' => 'timezone', default => 'skip',
+        };
+        foreach ($fields as $field) {
+            if (strcasecmp($header, $field['label']) === 0 || strcasecmp($header, $field['merge_tag']) === 0 || $header === $field['label'].' ('.$field['merge_tag'].')') $mapping[$column] = 'custom:'.$field['id'];
+        }
+    }
+    // This gift-export layout has a separate date/time and both gross and net amounts.
+    // Only infer a generic Status column as donation status when giving columns identify it.
+    if (in_array('transactiondate', $normalized, true) && in_array('netamount', $normalized, true)) {
+        foreach (['transactiondate'=>'donation_date', 'transactiontimestamp'=>'donation_time', 'netamount'=>'donation_amount', 'status'=>'donation_status'] as $header => $target) {
+            $column = array_search($header, $normalized, true);
+            if ($column !== false) $mapping[$column] = $target;
+        }
+        foreach ($normalized as $column => $header) if (in_array($header, ['grossamount','fee','transferid','transferdate'], true)) $mapping[$column] = 'skip';
+    }
+    return $mapping;
+}
+
 /** Parse native CSV/TXT or tab-separated clipboard data without guessing field types. */
 function audienceParseImport(string $content): array
 {

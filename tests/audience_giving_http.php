@@ -1,0 +1,122 @@
+<?php
+declare(strict_types=1);
+
+// Run through the authenticated editor/reviewer clients in the Audience HTTP suite.
+$givingStore = new AudienceStore($conn, 1, $clientUserIds['editor'], 'Giving HTTP fixture');
+$conn->execute_query('UPDATE users SET display_timezone=? WHERE id=?', ['America/Chicago', $clientUserIds['editor']]);
+$givingPerson = $givingStore->savePerson(['email'=>'giving-http-'.$suffix.'@example.invalid', 'email_status'=>'non-subscribed']);
+$givingPath = 'audience.php?view=contact&id='.$givingPerson.'&tab=giving';
+$givingPage = $editor($givingPath);
+$givingToken = audienceHttpCsrf($givingPage);
+audienceHttpExpect($givingPage['status'] === 200 && str_contains($givingPage['body'], 'All-Time Giving') && str_contains($givingPage['body'], 'No donations recorded'), 'Empty giving profile renders');
+audienceHttpExpect((bool)preg_match('/>Notes<.*>Giving<.*>Settings</s', $givingPage['body']), 'Giving tab follows Notes');
+$givingPost = ['csrf_token'=>$givingToken, 'action'=>'save_donation', 'id'=>$givingPerson, 'donation_date'=>'2026-12-03 10:15:30 -0600', 'donation_timezone'=>'America/Chicago', 'donation_amount'=>'$125.10'];
+audienceHttpExpect($editor($givingPath, $givingPost)['status'] === 302, 'Editor can add a completed donation');
+$givingGift = $givingStore->one('SELECT * FROM marketing_donations WHERE contact_id=?', [$givingPerson]);
+audienceHttpExpect($givingGift['donated_at'] === '2026-12-03 16:15:30.000000' && $givingGift['amount'] === '125.10', 'Manual entry preserves the exact instant and amount');
+$givingLocalPage = $editor($givingPath);
+audienceHttpExpect(str_contains($givingLocalPage['body'], 'Dec 3, 2026, 10:15:30 AM CST') && str_contains($givingLocalPage['body'], '2026-12-03 10:15:30.000000-06:00'), 'Giving display and edit values use the profile timezone while storage remains UTC');
+$conn->execute_query('UPDATE users SET display_timezone=? WHERE id=?', ['Asia/Kolkata', $clientUserIds['editor']]);
+audienceHttpExpect(str_contains($editor($givingPath)['body'], 'Dec 3, 2026, 9:45:30 PM IST'), 'Changing the profile timezone converts the same stored donation for display');
+$conn->execute_query('UPDATE users SET display_timezone=? WHERE id=?', ['America/Chicago', $clientUserIds['editor']]);
+$duplicateGift = $editor($givingPath, $givingPost);
+audienceHttpExpect(str_contains($duplicateGift['body'], 'already exists') && str_contains($duplicateGift['body'], 'data-reopen-dialog'), 'Duplicate submission reopens the editor with a validation error');
+$givingPost['donation_id'] = $givingGift['id'];
+$givingPost['version'] = 1;
+$givingPost['donation_amount'] = '200.25';
+audienceHttpExpect($editor($givingPath, $givingPost)['status'] === 302, 'Editor can edit a donation');
+audienceHttpExpect(str_contains($editor($givingPath, $givingPost)['body'], 'Reload before editing'), 'Stale donation changes are rejected');
+$givingRead = $reviewer($givingPath);
+audienceHttpExpect($givingRead['status'] === 200 && str_contains($givingRead['body'], '$200.25') && !str_contains($givingRead['body'], 'data-donation-edit'), 'Reviewer can read giving without editing controls');
+$givingReviewerToken = audienceHttpCsrf($givingRead);
+audienceHttpExpect($reviewer($givingPath, array_replace($givingPost, ['csrf_token'=>$givingReviewerToken]))['status'] === 403, 'Reviewer cannot change giving through direct requests');
+$givingExport = $editor('audience.php?export=person&id='.$givingPerson);
+$givingData = json_decode($givingExport['body'], true, flags: JSON_THROW_ON_ERROR);
+audienceHttpExpect($givingData['donations'][0]['amount'] === '200.25' && $givingData['donation_currency'] === 'USD', 'Connection export includes its giving history');
+for ($givingIndex = 1; $givingIndex <= 11; $givingIndex++) {
+    $givingStore->saveDonation($givingPerson, ['donated_at'=>'2026-11-'.str_pad((string)$givingIndex, 2, '0', STR_PAD_LEFT).' 12:00:00', 'amount'=>'1.00']);
+}
+$givingLast = $editor($givingPath.'&giving_size=10&giving_page=999');
+audienceHttpExpect($givingLast['status'] === 200 && substr_count($givingLast['body'], 'data-donation-edit=') === 3 && str_contains($givingLast['body'], 'name="giving_size"'), 'Giving pagination clamps to the last page and uses shared controls');
+audienceHttpExpect(!str_contains($givingLast['body'], 'data-donation-delete') && !str_contains($givingLast['body'], 'id="donation-delete"'), 'Editors see donation editing without deletion controls');
+$givingRunningValues = static function(array $response): array {
+    $document = new DOMDocument();@$document->loadHTML($response['body']);
+    return array_map(static fn($node)=>trim($node->textContent), iterator_to_array((new DOMXPath($document))->query('//td[@data-giving-running-total]')));
+};
+audienceHttpExpect($givingRunningValues($givingLast) === ['$2.00','$1.00'], 'Running totals include earlier donations across page boundaries');
+$givingOldest = $editor($givingPath.'&giving_size=10&giving_direction=asc');
+audienceHttpExpect($givingRunningValues($givingOldest) === array_map(static fn($n)=>'$'.$n.'.00',range(1,10)) && str_contains($givingOldest['body'],'aria-sort="ascending"'), 'Oldest-first giving shows chronological cumulative totals');
+$givingOldestLast = $editor($givingPath.'&giving_size=10&giving_page=2&giving_direction=asc');
+audienceHttpExpect($givingRunningValues($givingOldestLast) === ['$11.00','$211.25'] && str_contains($givingOldestLast['body'],'name="giving_direction" value="asc"'), 'Giving date direction is preserved through pagination');
+audienceHttpExpect($givingRunningValues($editor($givingPath.'&giving_size=10&giving_direction=invalid'))[0] === '$211.25', 'Invalid giving sort direction safely defaults to newest-first');
+$givingDelete = ['csrf_token'=>$givingToken, 'action'=>'delete_donation', 'id'=>$givingPerson, 'donation_id'=>$givingGift['id'], 'version'=>2];
+audienceHttpExpect($editor($givingPath, $givingDelete)['status'] === 403, 'Editors cannot bypass administrator-only donation deletion');
+audienceHttpExpect($reviewer($givingPath, array_replace($givingDelete, ['csrf_token'=>$givingReviewerToken]))['status'] === 403, 'Reviewers cannot delete donations through direct requests');
+$givingAdminPage = $admin($givingPath);
+$givingAdminDelete = array_replace($givingDelete, ['csrf_token'=>audienceHttpCsrf($givingAdminPage)]);
+$givingDocument = new DOMDocument();@$givingDocument->loadHTML($givingAdminPage['body']);$givingXpath = new DOMXPath($givingDocument);
+audienceHttpExpect($givingXpath->query('//button[@data-donation-edit and contains(@class,"action-icon-button") and @aria-label="Edit Donation" and @data-tooltip="Edit"]/*[name()="svg"]')->length === 12, 'Giving edit actions use the shared accessible icon');
+audienceHttpExpect($givingXpath->query('//button[@data-donation-delete and contains(@class,"action-icon-button") and @data-admin-unlock-required and @aria-label="Delete Donation"]/*[name()="svg"]')->length === 12, 'Giving delete actions use the shared icon and Admin Unlock');
+audienceHttpExpect($givingXpath->query('//form[@data-donation-delete-form and @data-admin-unlock-required]//button[@type="submit" and @data-admin-unlock-required]')->length === 1, 'Deletion confirmation rechecks Admin Unlock on submission');
+audienceHttpExpect($givingXpath->query('//div[contains(@class,"person-giving-history")]/nav[contains(@class,"mm-pagination")]')->length === 1, 'Giving table and pagination share one bordered pane');
+$givingAdminSessionName = $givingAdminSessionId = '';
+foreach (file($cookies[0], FILE_IGNORE_NEW_LINES) as $line) {
+    $parts = explode("\t", $line);
+    if (count($parts) === 7 && ($parts[5] === session_name() || str_starts_with($parts[5], 'MOED_'))) { $givingAdminSessionName = $parts[5]; $givingAdminSessionId = $parts[6]; }
+}
+audienceHttpExpect($givingAdminSessionId !== '', 'Giving administrator fixture has a session cookie');
+$setGivingElevation = static function(?int $at) use ($givingAdminSessionName, $givingAdminSessionId): void {
+    session_name($givingAdminSessionName);session_id($givingAdminSessionId);startSecureSession();
+    unset($_SESSION['_admin_elevated_at'], $_SESSION['_admin_elevation_expires_at']);
+    if ($at !== null) $_SESSION['_admin_elevated_at'] = $at;
+    session_write_close();
+};
+try {
+    foreach ([null, time()-3600] as $givingElevation) {
+        $setGivingElevation($givingElevation);
+        $givingBlocked = $admin($givingPath, $givingAdminDelete);
+        audienceHttpExpect($givingBlocked['status'] === 302 && str_contains($givingBlocked['headers'], 'admin_elevation.php') && $givingStore->givingSummary($givingPerson)['amount'] === '211.25', 'Locked or expired Admin Unlock prevents donation deletion');
+        preg_match('/^Location: (.+)$/mi', $givingBlocked['headers'], $givingLocation);
+        parse_str(parse_url(trim($givingLocation[1]), PHP_URL_QUERY), $givingReturn);
+        audienceHttpExpect(str_contains($givingReturn['return'] ?? '', 'id='.$givingPerson) && str_contains($givingReturn['return'] ?? '', 'tab=giving'), 'Admin Unlock returns to the same giving profile');
+    }
+    $setGivingElevation(time());
+    audienceHttpExpect($admin($givingPath, array_replace($givingAdminDelete, ['csrf_token'=>'invalid']))['status'] === 400, 'Unlocked donation deletion still requires CSRF protection');
+    $givingDeleted = $admin($givingPath, $givingAdminDelete);
+    audienceHttpExpect($givingDeleted['status'] === 302 && !str_contains($givingDeleted['headers'], 'admin_elevation.php'), 'An unlocked administrator can delete through the donation confirmation dialog');
+} finally { $setGivingElevation(null); }
+audienceHttpExpect($givingStore->givingSummary($givingPerson)['amount'] === '11.00', 'Donation deletion updates the total');
+$givingMap = $givingStore->createImport(['headers'=>['Email','Date','Amount','Status'], 'rows'=>[['mapping@example.invalid','2026-12-03','25','paid']]], 'Giving mapping fixture');
+$givingMappingPage = $editor('audience.php?view=import&id='.$givingMap.'&step=match');
+audienceHttpExpect($givingMappingPage['status'] === 200 && str_contains($givingMappingPage['body'], 'Donation Date / Timestamp') && str_contains($givingMappingPage['body'], 'Donation Amount (USD)') && str_contains($givingMappingPage['body'], 'Donation Status'), 'Import wizard exposes optional giving mappings');
+$givingWindow = ['period'=>'between','start_date'=>'2026-11-01','end_date'=>'2026-11-11','timezone'=>'America/Chicago'];
+$givingRules = ['match'=>'all','rules'=>[
+    ['field'=>'email','operator'=>'is','value'=>$givingStore->person($givingPerson)['email']],
+    ['field'=>'giving:date','operator'=>'between','value'=>'2026-11-01','end_date'=>'2026-11-11','timezone'=>'America/Chicago'],
+    ['field'=>'giving:total','operator'=>'gte','value'=>'11'],
+    ['field'=>'giving:period_total','operator'=>'is','value'=>'11'] + $givingWindow,
+    ['field'=>'giving:count','operator'=>'is','value'=>'11'],
+    ['field'=>'giving:first','operator'=>'is','value'=>'2026-11-01','timezone'=>'America/Chicago'],
+    ['field'=>'giving:last','operator'=>'is','value'=>'2026-11-11','timezone'=>'America/Chicago'],
+    ['field'=>'giving:largest','operator'=>'is','value'=>'1'],
+    ['field'=>'giving:change','operator'=>'increased'] + $givingWindow,
+    ['field'=>'giving:history','operator'=>'ever'],
+]];
+$givingSegmentPost = ['csrf_token'=>$givingToken,'action'=>'preview_segment','rules'=>json_encode($givingRules)];
+$givingPreview = $editor('audience.php', $givingSegmentPost);
+audienceHttpExpect($givingPreview['status'] === 200 && json_decode($givingPreview['body'], true)['count'] === 1, 'Preview combines all giving criteria with existing connection filters');
+$givingSegmentName = 'Giving history '.$suffix;
+audienceHttpExpect($editor('audience.php', array_replace($givingSegmentPost, ['action'=>'save_segment','name'=>$givingSegmentName]))['status'] === 302, 'Giving segment can be saved through the editor');
+$givingSegment = $givingStore->one('SELECT id,filters_json FROM marketing_segments WHERE name=?', [$givingSegmentName]);
+audienceHttpExpect(audienceJson($givingSegment['filters_json']) == $givingRules, 'Saved giving conditions preserve dates, amounts and timezone');
+$givingSegmentsPage = $editor('audience.php?view=segments');
+preg_match('/<script type="application\/json" id="audience-config">(.*?)<\/script>/s', $givingSegmentsPage['body'], $givingConfigMatch);
+$givingConfig = json_decode($givingConfigMatch[1], true, flags: JSON_THROW_ON_ERROR);
+audienceHttpExpect($givingConfig['catalog']['giving:date']['default_timezone'] === 'America/Chicago' && isset($givingConfig['operators']['giving_change']['increased']), 'Segment builder uses the profile timezone and exposes giving operators');
+$givingFilteredPage = $editor('audience.php?segment='.$givingSegment['id']);
+audienceHttpExpect($givingFilteredPage['status'] === 200 && str_contains($givingFilteredPage['body'], $givingStore->person($givingPerson)['email']), 'Saved giving segment lists its matching connection');
+$givingInvalidRules = $givingRules;
+$givingInvalidRules['rules'][1]['end_date'] = '2026-10-01';
+audienceHttpExpect($editor('audience.php', array_replace($givingSegmentPost, ['rules'=>json_encode($givingInvalidRules)]))['status'] === 422, 'Reversed giving date windows return a useful validation response');
+$conn->execute_query('UPDATE users SET display_timezone=NULL WHERE id=?', [$clientUserIds['editor']]);
+echo "Authenticated giving dialogs, permissions, export, pagination, and import mappings passed.\n";

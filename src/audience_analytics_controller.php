@@ -75,6 +75,7 @@ function renderAudienceAnalytics(AudienceStore $store,array $audience,string $vi
     $linkHash=audienceText($reportInput,'link',64);
     $source=audienceText($reportInput,'source',100);$analyticsSegmentOptions=[];$sourceOptions=[];$history=null;$evidence=null;$savedReports=[];$clickMap=null;$interactionLocations=null;$interactionMapProvider=null;
     $reportsArchived=($reportInput['removed']??'')==='1';$favoritesOnly=($reportInput['favorites']??'')==='1';
+    $reportStatusCounts=['active'=>0,'archived'=>0];
     $reportSearch='';$reportTotal=0;$reportSize=audiencePageSize($reportInput,'list_size');$reportPage=1;
     try{
         if($section==='custom'){
@@ -100,8 +101,12 @@ function renderAudienceAnalytics(AudienceStore $store,array $audience,string $vi
         if($section==='audience'){$history=$store->analyticsAudienceHistory($window,$source);$sourceOptions=$store->all('SELECT DISTINCT source FROM marketing_contacts WHERE audience_id=? AND deleted_at IS NULL ORDER BY source',[$audienceId]);}
         if($section==='reports'){
             $reportSearch=audienceText($reportInput,'report_search',100);
-            $savedReports=array_values(array_filter($store->analyticsSavedReports($canDelete,$reportsArchived),
-                static fn($r)=>(!$favoritesOnly||in_array((string)$actor,$r['favorites'],true))&&($reportSearch===''||mb_stripos($r['name'],$reportSearch)!==false)));
+            foreach(['active'=>false,'archived'=>true]as$reportStatus=>$removed){
+                $matchingReports=array_values(array_filter($store->analyticsSavedReports($canDelete,$removed),
+                    static fn($r)=>(!$favoritesOnly||in_array((string)$actor,$r['favorites'],true))&&($reportSearch===''||mb_stripos($r['name'],$reportSearch)!==false)));
+                $reportStatusCounts[$reportStatus]=count($matchingReports);
+                if($removed===$reportsArchived)$savedReports=$matchingReports;
+            }
             $reportTotal=count($savedReports);
             $reportPage=min(max(1,(int)ceil($reportTotal/$reportSize)),max(1,(int)($reportInput['list_page']??1)));
             $savedReports=array_slice($savedReports,($reportPage-1)*$reportSize,$reportSize);

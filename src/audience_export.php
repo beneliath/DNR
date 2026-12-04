@@ -85,14 +85,15 @@ function audienceExportRecord(array $person,array $params):array
 }
 
 /** ZIP/CSV temporary files stay private and are removed even after a failed download. */
-function audienceWithExportArchive(array $params,iterable $records,callable $consume):void
+function audienceWithExportArchive(array $params,iterable $records,callable $consume,?string $directory=null,?callable $progress=null):void
 {
     $token=(string)($params['export_token']??'');
     if(!preg_match('/^[a-f0-9]{10}$/D',$token))throw new RuntimeException('Invalid audience export identifier.');
     $paths=[];$streams=[];$zip=null;$opened=false;
-    $temporary=static function()use(&$paths):string{
-        $path=tempnam(sys_get_temp_dir(),'audience-export-');
+    $temporary=static function()use(&$paths,$directory):string{
+        $path=tempnam($directory??sys_get_temp_dir(),'audience-export-');
         if($path===false)throw new RuntimeException('Unable to prepare the audience export.');
+        chmod($path,0600);
         $paths[]=$path;return $path;
     };
     $create=static function(string $status)use(&$streams,$temporary,$params):void{
@@ -105,6 +106,7 @@ function audienceWithExportArchive(array $params,iterable $records,callable $con
     try{
         foreach(['subscribed','non-subscribed','unsubscribed','cleaned']as$status)$create($status);
         foreach($records as$record){
+            if($progress)$progress();
             $status=$record['status']??'';
             if(!in_array($status,AUDIENCE_STATUSES,true))throw new RuntimeException('Invalid audience export status.');
             if(!isset($streams[$status]))$create($status);
@@ -121,6 +123,17 @@ function audienceWithExportArchive(array $params,iterable $records,callable $con
         $archive=$temporary();$zip=new ZipArchive();
         if($zip->open($archive,ZipArchive::OVERWRITE)!==true)throw new RuntimeException('Unable to prepare the audience ZIP.');
         $opened=true;
+        if($progress){
+            $progress(true);
+            $cancelled=null;
+            $zip->registerProgressCallback(0.01,static function(float $fraction)use($progress,&$cancelled):void{
+                try{$progress();}catch(Throwable $error){$cancelled=$error;}
+            });
+            $zip->registerCancelCallback(static function()use($progress,&$cancelled):int{
+                if($cancelled)return 1;
+                try{$progress();return 0;}catch(Throwable $error){$cancelled=$error;return 1;}
+            });
+        }
         foreach($streams as$status=>$entry){
             if(!fflush($entry['stream']))throw new RuntimeException('Unable to finish the audience CSV.');
             fclose($entry['stream']);$streams[$status]['stream']=null;
@@ -128,7 +141,7 @@ function audienceWithExportArchive(array $params,iterable $records,callable $con
             $name=$prefix.'_email_audience_export_'.$token.'.csv';
             if(!$zip->addFile($entry['path'],$name)||!$zip->setCompressionName($name,ZipArchive::CM_DEFLATE))throw new RuntimeException('Unable to add the audience CSV.');
         }
-        if(!$zip->close())throw new RuntimeException('Unable to finish the audience ZIP.');
+        if(!@$zip->close()){$opened=false;throw $cancelled??new RuntimeException('Unable to finish the audience ZIP.');}
         $opened=false;$consume($archive,'messagemonkey_audience_export_'.$token.'.zip');
     }finally{
         if($opened&&$zip)$zip->close();

@@ -47,11 +47,16 @@ function audienceSendingDmarc(array $values):bool
     foreach(explode(';',$records[0])as$part){$part=trim($part);if($part==='')continue;$pair=explode('=',$part,2);if(count($pair)!==2)return false;$name=strtolower(trim($pair[0]));if(isset($tags[$name]))return false;$tags[$name]=trim($pair[1]);}
     return ($tags['v']??'')==='DMARC1'&&in_array($tags['p']??'',['none','quarantine','reject'],true);
 }
-/** Resolver returns strings only; TXT chunks are joined by PHP's DNS adapter. */
-function audienceSendingDns(string $host,string $type):array
+final class AudienceDnsUnavailableException extends RuntimeException {}
+
+/** A failed lookup is different from a successful lookup with no matching records. */
+function audienceSendingDns(string $host,string $type,?callable $lookup=null):array
 {
-    $rows=@dns_get_record($host,$type==='CNAME'?DNS_CNAME:DNS_TXT);$values=[];
-    foreach($rows?:[]as$row)if($type==='CNAME'&&isset($row['target']))$values[]=strtolower(rtrim($row['target'],'.'));elseif($type==='TXT'&&isset($row['txt']))$values[]=$row['txt'];
+    $lookup??='dns_get_record';
+    $rows=@$lookup($host,$type==='CNAME'?DNS_CNAME:DNS_TXT);
+    if($rows===false)throw new AudienceDnsUnavailableException('DNS verification is temporarily unavailable. MOED will retry automatically.');
+    $values=[];
+    foreach($rows as$row)if($type==='CNAME'&&isset($row['target']))$values[]=strtolower(rtrim($row['target'],'.'));elseif($type==='TXT'&&isset($row['txt']))$values[]=$row['txt'];
     return $values;
 }
 function audienceSendingCheckDns(string $domain,array $records,?callable $resolve=null):array

@@ -1,5 +1,6 @@
 import {initializeAddressInputs} from './address-inputs.mjs';
 import {initializeInputModality} from './input-modality.mjs';
+import {initializeTooltipDismissal} from './tooltip-dismissal.mjs';
 import {initializeAdditionalOrganizationContacts, initializeContactRole, initializeExistingOrganizationContacts, initializeMailingAddress, updatePrimaryOrganizationContactRequirements} from './moed/contact-forms.mjs';
 import {initializeEngagementForm} from './moed/engagement-forms.mjs';
 import {initializeSelectAll} from './moed/record-selection.mjs';
@@ -9,6 +10,7 @@ import {initializeDashboardHighlights, initializeDisclosurePopovers, initializeI
 
 function initialize() {
     initializeInputModality();
+    initializeTooltipDismissal();
     initializeIconTooltips();
     initializeStatusMessages();
     initializeContactRole();

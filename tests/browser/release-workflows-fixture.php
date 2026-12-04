@@ -40,6 +40,8 @@ if ($argv[1] !== 'seed') {
     throw new InvalidArgumentException('Unknown browser fixture action.');
 }
 
+$conn->execute_query("UPDATE users SET is_superadmin=1 WHERE username=?", ["http-admin-$suffix"]);
+
 $conn->execute_query('INSERT INTO organizations (organization_name) VALUES (?)', ["Browser Organization $suffix"]);
 $organization = (int) $conn->insert_id;
 $conn->execute_query("UPDATE marketing_audiences SET settings_json=JSON_SET(settings_json,

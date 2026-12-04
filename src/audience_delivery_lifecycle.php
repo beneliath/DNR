@@ -7,9 +7,9 @@ function audienceChooseWinner(mysqli $db,int $delivery,string $winner):void
     throw new InvalidArgumentException('A/B testing is not available in MessageMonkey.');
 }
 
-function processAudienceLifecycle(mysqli $db):void
+function processAudienceLifecycle(mysqli $db,?callable $progress=null):void
 {
-    $jobs=$db->query("SELECT * FROM marketing_campaign_deliveries WHERE audience_id=1 AND state NOT IN ('paused','cancelled') AND ((experiment_due_at<=UTC_TIMESTAMP() AND winner_key IS NULL) OR (state='completed' AND resend_due_at<=UTC_TIMESTAMP() AND resend_created_at IS NULL)) ORDER BY id LIMIT 20")->fetch_all(MYSQLI_ASSOC);
+    $jobs=$db->query("SELECT id,campaign_id FROM marketing_campaign_deliveries WHERE audience_id=1 AND state NOT IN ('paused','cancelled') AND ((experiment_due_at<=UTC_TIMESTAMP() AND winner_key IS NULL) OR (state='completed' AND resend_due_at<=UTC_TIMESTAMP() AND resend_created_at IS NULL)) ORDER BY id LIMIT 20")->fetch_all(MYSQLI_ASSOC);
     foreach($jobs as$job){$lock=audienceDispatchLock($db,1,(int)$job['campaign_id']);try{
         $job=$db->execute_query('SELECT * FROM marketing_campaign_deliveries WHERE id=?',[$job['id']])->fetch_assoc();if(in_array($job['state'],['paused','cancelled'],true))continue;
         $snapshot=json_decode(\Dnr\Security\ApplicationKey::open($job['snapshot_ciphertext']),true,64,JSON_THROW_ON_ERROR);$draft=$snapshot['draft'];if(!empty($draft['experiment'])||!empty($draft['design_variants']))continue;
@@ -23,12 +23,18 @@ function processAudienceLifecycle(mysqli $db):void
         if($job['state']==='completed'&&$job['resend_due_at']&&!$job['resend_created_at']&&strtotime($job['resend_due_at'].' UTC')<=time()){
             $db->begin_transaction();try{
                 $locked=$db->execute_query('SELECT resend_created_at FROM marketing_campaign_deliveries WHERE id=? FOR UPDATE',[$job['id']])->fetch_assoc();if($locked['resend_created_at']){$db->commit();continue;}
-                $kind=($draft['resend']['segment']??'non-openers')==='non-clickers'?'click':'open';$ignore=!empty($draft['resend']['ignore_bots']);$membershipOnly=isset($snapshot['resend_allowed_ids']);$filter=$ignore?" AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(e.details_json,'$.bot')),'false')<>'true'":'';
+                $kind=($draft['resend']['segment']??'non-openers')==='non-clickers'?'click':'open';$ignore=!empty($draft['resend']['ignore_bots']);$membershipOnly=isset($snapshot['resend_allowed_ids'])||!empty($snapshot['resend_membership_frozen']);$filter=$ignore?" AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(e.details_json,'$.bot')),'false')<>'true'":'';
                 $engagementWhere=$membershipOnly?'':" AND NOT EXISTS(SELECT 1 FROM marketing_message_events e WHERE e.recipient_id=r.id AND e.event_type=? $filter)";
-                $rows=$db->execute_query("SELECT r.* FROM marketing_campaign_recipients r WHERE r.delivery_id=? AND r.state='accepted' AND r.phase<>'resend' $engagementWhere",$membershipOnly?[$job['id']]:[$job['id'],$kind])->fetch_all(MYSQLI_ASSOC);
-                $n=0;foreach($rows as$r){if(isset($snapshot['resend_allowed_ids'])&&!in_array((int)$r['contact_id'],$snapshot['resend_allowed_ids'],true))continue;$sealed=json_decode(\Dnr\Security\ApplicationKey::open($r['context_ciphertext']),true,64,JSON_THROW_ON_ERROR);$sealed['token']=bin2hex(random_bytes(32));$mid='<resend-'.bin2hex(random_bytes(20)).'@message-monkey.invalid>';
+                $n=0;$last=0;
+                do{
+                if($progress)$progress();
+                $rows=$db->execute_query("SELECT r.* FROM marketing_campaign_recipients r WHERE r.delivery_id=? AND r.state='accepted' AND r.phase<>'resend' $engagementWhere AND r.id>? ORDER BY r.id LIMIT 200",[...($membershipOnly?[$job['id']]:[$job['id'],$kind]),$last])->fetch_all(MYSQLI_ASSOC);
+                foreach($rows as$r){$last=(int)$r['id'];if(isset($snapshot['resend_allowed_ids'])&&!in_array((int)$r['contact_id'],$snapshot['resend_allowed_ids'],true))continue;$sealed=json_decode(\Dnr\Security\ApplicationKey::open($r['context_ciphertext']),true,64,JSON_THROW_ON_ERROR);
+                    if(!empty($snapshot['resend_membership_frozen'])&&empty($sealed['resend_allowed']))continue;
+                    $sealed['token']=bin2hex(random_bytes(32));$mid='<resend-'.bin2hex(random_bytes(20)).'@message-monkey.invalid>';
                     $db->execute_query("INSERT IGNORE INTO marketing_campaign_recipients(audience_id,delivery_id,contact_id,email_hash,context_ciphertext,token_hash,message_id,next_attempt_at,variant_key,phase,original_recipient_id) VALUES (1,?,?,?,?,?,?,UTC_TIMESTAMP(),?,'resend',?)",[$job['id'],$r['contact_id'],$r['email_hash'],\Dnr\Security\ApplicationKey::seal(json_encode($sealed,JSON_THROW_ON_ERROR)),hash('sha256',$sealed['token']),$mid,$r['variant_key'],$r['id']]);$n+=$db->affected_rows;
                 }
+                }while(count($rows)===200);
                 $db->execute_query("UPDATE marketing_campaign_deliveries SET resend_created_at=UTC_TIMESTAMP(),state=IF(?,'sending',state),version=version+1 WHERE id=?",[$n,$job['id']]);if($n)$db->execute_query("UPDATE marketing_campaigns SET status='sending' WHERE audience_id=1 AND id=?",[$job['campaign_id']]);$db->commit();
             }catch(Throwable $e){$db->rollback();throw $e;}
         }

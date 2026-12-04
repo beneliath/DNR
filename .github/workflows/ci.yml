@@ -138,7 +138,8 @@ jobs:
 
   frontend-quality:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Browser dependency downloads can take over ten minutes on hosted runners.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -169,7 +170,7 @@ jobs:
           coverage: none
       - run: composer install --no-interaction --no-progress --prefer-dist
       - name: Install browsers for layout and interaction checks
-        run: npx playwright install --with-deps chromium webkit
+        run: npx playwright install --with-deps chromium webkit firefox
       - name: Verify desktop and mobile fixtures
         run: npm run test:browser
 
@@ -201,7 +202,7 @@ jobs:
 
   integration:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -282,6 +283,18 @@ jobs:
           DNR_TEST_INGRESS_IMAGE: dnr-ingress:local
           DNR_TEST_DATABASE_IMAGE: dnr-database:local
         run: sh scripts/run_integration_tests.sh disposable
+      - name: Verify background backup health, downloads, and restore cleanup
+        env:
+          DNR_TEST_APP_IMAGE: dnr-app:local
+          DNR_TEST_INGRESS_IMAGE: dnr-ingress:local
+          DNR_TEST_DATABASE_IMAGE: dnr-database:local
+        run: python3 scripts/integration_environment.py backups-http
+      - name: Verify audience archive recovery, isolated downloads, and bounded dispatch
+        env:
+          DNR_TEST_APP_IMAGE: dnr-app:local
+          DNR_TEST_INGRESS_IMAGE: dnr-ingress:local
+          DNR_TEST_DATABASE_IMAGE: dnr-database:local
+        run: python3 scripts/integration_environment.py audience-capacity
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
@@ -422,4 +435,11 @@ jobs:
         if: failure()
         run: |
           docker ps -a --format '{{.Names}} {{.Status}}'
-          docker logs --tail 80 dnr-web-1
+          for container in $(docker ps -aq --filter label=com.docker.compose.service=db); do
+            docker inspect --format '{{.Name}} memory={{.HostConfig.Memory}} oom={{.State.OOMKilled}} exit={{.State.ExitCode}} restarts={{.RestartCount}}' "$container"
+            docker logs --tail 80 "$container"
+          done
+          docker events --since 1h --until "$(date --iso-8601=seconds)" --filter event=oom --format '{{json .}}'
+          if docker container inspect dnr-web-1 >/dev/null 2>&1; then
+            docker logs --tail 80 dnr-web-1
+          fi

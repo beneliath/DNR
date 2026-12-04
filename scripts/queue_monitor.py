@@ -16,6 +16,10 @@ from run_nas_recovery import write_status
 from deployment_monitoring import deployment_status, expected_queue_report, read_json
 
 
+REQUIRED_QUEUES = frozenset({'account_mail', 'task_mail', 'correspondence', 'reimbursements',
+    'audience_mail', 'campaigns', 'audience_jobs', 'audience_exports', 'flows'})
+
+
 def unavailable(reason):
     return {'healthy': False, 'unavailable': reason, 'queues': []}
 
@@ -42,7 +46,9 @@ def collect_health(root, project):
                 raise ValueError('Queue coverage is missing')
             if result.returncode != (0 if health['healthy'] else 1):
                 raise ValueError('Health result disagrees with exit status')
-            if len({q['key'] for q in health['queues']}) != 8 or health['healthy'] != (not any(q['issues'] for q in health['queues'])):
+            keys = {q['key'] for q in health['queues']}
+            if not REQUIRED_QUEUES.issubset(keys) or len(keys) != len(health['queues']) \
+                    or health['healthy'] != (not any(q['issues'] for q in health['queues'])):
                 raise ValueError('Incomplete or inconsistent queue outcomes')
             reports[account['key']] = health
         except Exception:

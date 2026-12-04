@@ -73,6 +73,24 @@ html:not(.has-js) .profile-picture-paste-controls,
     grid-column: 1;
 }
 
+.profile-recovery-email > summary {
+    cursor: pointer;
+}
+
+.profile-recovery-email > summary:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 4px;
+}
+
+.profile-recovery-email > summary h2 {
+    display: inline;
+    margin: 0;
+}
+
+.profile-recovery-email[open] > summary {
+    margin-bottom: 20px;
+}
+
 .profile-page .app-footer {
     width: min(100%, var(--app-content-max));
     max-width: var(--app-content-max);

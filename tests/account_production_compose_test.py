@@ -71,7 +71,10 @@ def main():
         assert 'receipt-previews' in complete['services']
         assert complete['services']['audience-jobs']['entrypoint'] == ['php', '/opt/dnr/bin/process_audience_jobs.php', '--loop']
         assert complete['services']['audience-jobs']['read_only']
-        assert list(frozen['services']['audience-jobs']['networks']) == ['backend']
+        assert set(frozen['services']['audience-jobs']['networks']) == {'backend', 'egress'}
+        assert not frozen['services']['audience-jobs'].get('ports')
+        assert not frozen['networks']['egress'].get('external')
+        assert frozen['networks']['egress']['ipam']['config'][0]['subnet'] == metadata['networks']['egress']
         assert list(frozen['services']['web']['networks'])==['backend']
         assert list(frozen['services']['backup']['networks'])==['backend']
         assert frozen['networks']['backend']['internal']
@@ -105,22 +108,43 @@ def main():
         previous=json.loads(json.dumps(complete))
         del previous['services']['audience-jobs']
         previous['x-moed-active-services'].remove('audience-jobs')
+        private_volumes={'audience_exports','backup_jobs','backup_restore_work'}
+        for service in previous['services'].values():
+            service['volumes']=[v for v in service.get('volumes',[])
+                if v.get('source') not in private_volumes]
+            if 'DNR_DATABASE_BACKUP_MAX_BYTES' in service.get('environment',{}):
+                service['environment']['DNR_DATABASE_BACKUP_MAX_BYTES']='2147483648'
+        for name in private_volumes:previous['volumes'].pop(name,None)
+        previous['services']['backup'].pop('entrypoint',None)
+        previous['services']['backup']['healthcheck']={'test':['CMD','old-api-only-probe']}
         qualified={'commit':'c'*40,'images':config['images']}
         staged=release.stage_runtime(ROOT,directory,previous,qualified,'2026-11-24T00:00:00Z')
         production.verify_frozen_configuration(directory,staged)
         staged_path=directory/'staged.compose.json';staged_path.write_text(json.dumps(staged))
         upgraded=json.loads(render(['docker','compose','-p','review-member-upgrade','-f',str(staged_path),
-            'config','--format','json']).stdout)
+            '--profile','maintenance','config','--format','json']).stdout)
         worker=upgraded['services']['audience-jobs']
         assert worker['environment']['DNR_ACCOUNT_KEY']=='test-account'
         assert worker['environment']['DNR_PUBLIC_BASE_URL']==expected['DNR_PUBLIC_BASE_URL']
         assert worker['environment']['MYSQL_PASSWORD_FILE']==frozen['services']['web']['environment']['MYSQL_PASSWORD_FILE']
         assert worker['environment']['DNR_PLATFORM_API_KEY_FILE']=='/run/secrets/platform_api_key'
         assert worker['image']==config['images']['app']
-        assert list(worker['networks'])==['backend']
+        assert set(worker['networks'])=={'backend', 'egress'}
+        assert not worker.get('ports')
+        assert staged['networks']['egress']==previous['networks']['egress']
         assert 'audience-jobs' in staged['x-moed-active-services']
         assert any(v['target']=='/run/dnr/config/application.yaml'
             and '/release-'+'c'*40+'/' in v['source'] for v in worker['volumes'])
+        assert any(v['source']=='audience_exports' and not v.get('read_only') for v in worker['volumes'])
+        for name in ('web','downloads'):
+            assert any(v['source']=='audience_exports' and v.get('read_only')
+                for v in upgraded['services'][name]['volumes'])
+        for name in private_volumes:
+            assert upgraded['volumes'][name]['name']==metadata['project']+'_'+name
+        assert upgraded['services']['backup']['entrypoint']==['/usr/local/bin/dnr-backup-entrypoint']
+        assert upgraded['services']['backup']['healthcheck']['test']==['CMD','php','/opt/dnr/bin/check_database_backup_health.php']
+        assert upgraded['services']['maintenance']['environment']['DNR_DATABASE_BACKUP_TEMP_PATH']=='/var/lib/dnr/backup-work'
+        assert upgraded['services']['backup']['environment']['DNR_DATABASE_BACKUP_MAX_BYTES']=='0'
         config['primary_control_edge_ip']='172.29.255.4'
         primary=root/'primary';production.prepare_primary(config,primary)
         # Supply no real secrets and no active project name; Compose parsing only.

@@ -43,9 +43,23 @@ def issue_ticket(client):
 
 
 def export(request):
-    return php(BACKUP, "require_once '/var/www/html/database_backup_service.php'; try { $archive=createAuthenticatedDatabaseExport($conn,$input,'synthetic-test'); "
-               "$valid=file_get_contents($archive['path'],false,null,0,strlen(DNR_DATABASE_BACKUP_ENCRYPTED_MAGIC))===DNR_DATABASE_BACKUP_ENCRYPTED_MAGIC; "
-               "unlink($archive['path']); echo json_encode(['ok'=>$valid]); } catch (Throwable $e) { echo '{\"ok\":false}'; }", request)['ok']
+    return php(BACKUP, """
+        require_once '/var/www/html/database_backup_jobs.php';
+        // Keep fixture jobs separate from the running worker and other backups.
+        $root=databaseBackupJobRoot().'/identity-test-'.bin2hex(random_bytes(8));
+        mkdir($root,0700); putenv('DNR_DATABASE_BACKUP_JOB_PATH='.$root);
+        try {
+            $input+=['id'=>bin2hex(random_bytes(16)), 'token'=>bin2hex(random_bytes(32))];
+            enqueueDatabaseBackup($conn,$input,APP_VERSION);
+            processDatabaseBackupJob($conn,APP_VERSION);
+            $job=authorizeDatabaseBackupJob($conn,$input);
+            $valid=$job['status']==='ready'
+                && file_get_contents(databaseBackupJobPath($job['id'],'.dnrbackup'),false,null,0,
+                    strlen(DNR_DATABASE_BACKUP_ENCRYPTED_MAGIC))===DNR_DATABASE_BACKUP_ENCRYPTED_MAGIC;
+            echo json_encode(['ok'=>$valid]);
+        } catch (Throwable $e) { echo '{"ok":false}'; }
+        finally { foreach (glob($root.'/*') as $file) unlink($file); rmdir($root); }
+    """, request)['ok']
 
 
 def main():

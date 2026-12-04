@@ -530,8 +530,8 @@ $task_digest_day_options = [
         </form>
     <?php endif; ?>
     <?php if ($account_security_access): ?>
-    <section class="profile-card" aria-labelledby="recovery-email-heading">
-        <h2 id="recovery-email-heading">Change Recovery Email</h2>
+    <details class="profile-card profile-recovery-email" aria-labelledby="recovery-email-heading">
+        <summary><h2 id="recovery-email-heading">Change Recovery Email</h2></summary>
         <p>Your current address stays in use until the new address is verified. Verification signs out all existing sessions and pauses the daily digest.</p>
         <?php if (!empty($user['pending_email'])): ?>
             <p>Awaiting verification: <strong><?php echo htmlspecialchars($user['pending_email'], ENT_QUOTES, 'UTF-8'); ?></strong></p>
@@ -553,7 +553,7 @@ $task_digest_day_options = [
             </div>
             <button type="submit" class="save-button">Verify New Email Address</button>
         </form>
-    </section>
+    </details>
     <?php endif; ?>
 </main>
 <?php include 'templates/footer.php'; ?>

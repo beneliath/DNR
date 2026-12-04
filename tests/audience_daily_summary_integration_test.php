@@ -116,7 +116,31 @@ try{
     $expect($prefs['digest_start_event']===$baseline&&$prefs['start_event']>$baseline,'Preference edits retain the summary baseline while renewing individual alerts');
     $expect(queueAudienceChangeAlerts($db,100,$second+600)===1,'Next daily email is queued after preference edits even if the worker runs late');$queued=$message($last());
     $expect($queued['audience_notice']['window_end']===$second,'A late worker preserves the scheduled cutoff');
+    $tagNames=['Newsletter '.$suffix,'Prayer & <Care> '.$suffix,'0','private@example.test'];
+    $tagIds=array_map(static fn(string $name):int=>$store->ensureTag($name),$tagNames);
+    foreach ([[$person,$tagIds[0]],[$person,$tagIds[1]],[$person,$tagIds[3]],[$waiting,$tagIds[0]],[$unnamed,$tagIds[2]]] as [$contactId,$tagId]) {
+        $store->write('INSERT INTO marketing_contact_tags(contact_id,tag_id) VALUES (?,?)',[$contactId,$tagId]);
+    }
+    $taggedRows=audienceDailySummaryRows($store,$first,$second,$baseline);
+    foreach (['signup'=>$person,'pending'=>$waiting,'unsubscribe'=>$person] as $kind=>$contactId) {
+        $rowsByContact=array_column($taggedRows[$kind],null,'contact_id');
+        $expectedTags=$kind==='pending'?[$tagNames[0]]:[$tagNames[0],$tagNames[1],$tagNames[3]];
+        $expect($rowsByContact[$contactId]['tags']===$expectedTags,'Current assigned tags are loaded in name order for '.$kind);
+    }
     $changes=audienceChangeAlertReady($db,$queued);
+    $expect(substr_count($changes['text'],'Tags · '.$tagNames[0].', '.$tagNames[1])===2
+        &&str_contains($changes['text'],'Tags · '.$tagNames[0]."\n")
+        &&str_contains($changes['text'],"Tags · 0\n")&&str_contains($changes['text'],"Tags · None\n"),
+        'Both subscription and unsubscribe rows include every visible tag, pending rows have their own tags, and untagged members show None');
+    $expect(substr_count($changes['html'],htmlspecialchars($tagNames[1],ENT_QUOTES,'UTF-8'))===2
+        &&!str_contains($changes['html'],'<Care>'),'Tag labels are HTML escaped in every occurrence');
+    $tagDocument=new DOMDocument();@$tagDocument->loadHTML($changes['html']);$tagPath=new DOMXPath($tagDocument);
+    foreach ([$person=>[$tagNames[0],$tagNames[1]],$waiting=>[$tagNames[0]],$unnamed=>['0'],$confirmed=>['None']] as $contactId=>$expectedTags) {
+        $contactUrl=applicationPublicUrl('audience.php',['view'=>'contact','id'=>$contactId]);
+        foreach ($tagPath->query('//a[@href="'.$contactUrl.'"]') as $link) {
+            foreach ($expectedTags as $tagName) $expect(str_contains($link->textContent,$tagName),'The HTML profile row includes its assigned tag or empty state');
+        }
+    }
     $expect(str_contains($changes['text'],'3 subscriptions · 1 pending sign-up · 1 unsubscribe'),'Only the outstanding request counts as pending alongside confirmations, a single opt-in and an unsubscribe');
     foreach ([$person=>2,$confirmed=>1,$waiting=>1,$unnamed=>1] as $id=>$expected) {
         $contactUrl=applicationPublicUrl('audience.php',['view'=>'contact','id'=>$id]);
@@ -148,6 +172,10 @@ try{
     $makeDeliverable((int)$changeJob['id']);
     processAudienceServiceMail($db,1,$capture);
     $expect(count($delivered)===1&&$delivered[0]['text']===$changes['text']&&$delivered[0]['html']===$changes['html'],'The worker hands both alternatives with location estimates to the delivery transport');
+    $store->write('DELETE FROM marketing_contact_tags WHERE contact_id=? AND tag_id=?',[$person,$tagIds[1]]);
+    $retagged=audienceChangeAlertReady($db,$queued);
+    $expect(!str_contains($retagged['text'],$tagNames[1])&&!str_contains($retagged['html'],htmlspecialchars($tagNames[1],ENT_QUOTES,'UTF-8')),
+        'A removed tag is omitted when a queued summary is prepared again');
     $store->write('UPDATE marketing_contacts SET deleted_at=UTC_TIMESTAMP() WHERE id=?',[$unnamed]);
     $redacted=audienceChangeAlertReady($db,$queued);
     $expect(!str_contains($redacted['text'],'Connection #'.$unnamed)&&!str_contains($redacted['html'],'Connection #'.$unnamed),'Profiles removed after queueing are omitted at delivery');

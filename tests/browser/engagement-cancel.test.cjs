@@ -61,7 +61,7 @@ const html = execFileSync('php', [path.join(__dirname, 'engagement-cancel-fixtur
             await confirm.click();
             assert.equal(posts.length, 0, 'An empty required reason prevents submission');
             await page.locator('#engagement-cancel-reason').fill('Fixture cancellation reason.');
-            await page.getByRole('button', {name: 'Keep Engagement', exact: true}).click();
+            await page.mouse.click(2, 2);
             await dialog.waitFor({state: 'hidden'});
             assert.equal(await opener.evaluate(button => document.activeElement === button), true, 'Dismissal restores focus');
             await opener.click();

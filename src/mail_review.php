@@ -114,7 +114,7 @@ function mailReviewReasonLabel(string $reason): string {
 </nav>
 <div class="mail-review-workspace">
 <section class="mail-review-queue" aria-label="Shared Mail Queue">
-    <header class="mail-review-queue-heading"><h2><?= $mailReviewStatusLabels[$status] ?></h2><span>Newest first · UTC</span></header>
+    <header class="mail-review-queue-heading"><h2><?= $mailReviewStatusLabels[$status] ?></h2><span>Newest first · <?= mailReviewH(userDisplayTimezoneName()) ?></span></header>
     <div class="mail-review-message-list">
     <?php if ($rows === []): ?>
         <div class="mail-review-empty"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 4 16 0v16H4zM4 13h4l2 3h4l2-3h4"/></svg><h3><?= $status==='review'?'All Caught Up':'No Messages Here' ?></h3><p><?= $status==='review'?'New mail that needs your decision will appear here.':'Messages with this status will appear here.' ?></p></div>

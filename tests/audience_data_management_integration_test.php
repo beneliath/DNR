@@ -5,10 +5,13 @@ $source=getenv('DNR_TEST_SOURCE_DIR')?:__DIR__.'/../src';
 require_once $source.'/bootstrap.php';require_once $source.'/audience_store.php';
 $db=applicationDatabaseConnection();$checks=0;$failures=[];
 $expect=static function(bool $ok,string $why)use(&$checks,&$failures):void{++$checks;if(!$ok)$failures[]=$why;};
-$newStore=static function()use($db):AudienceStore{
+$fixtureAudiences=[];
+$newStore=static function()use($db,&$fixtureAudiences):AudienceStore{
     $db->execute_query('INSERT INTO marketing_audiences(name,settings_json) VALUES (?,JSON_OBJECT())',['Data management '.bin2hex(random_bytes(6))]);
+    $fixtureAudiences[]=(int)$db->insert_id;
     return new AudienceStore($db,(int)$db->insert_id,1,'Data management fixture');
 };
+try{
 $store=$newStore();$foreign=$newStore();
 $newPerson=static fn($s,$email)=>$s->savePerson(['email'=>$email,'first_name'=>'Preserve','email_status'=>'non-subscribed']);
 $aid=(int)$store->audienceId;
@@ -128,11 +131,18 @@ foreach([
     $actual=array_map('intval',array_column($filterStore->all("SELECT c.id FROM marketing_contacts c WHERE $where ORDER BY c.id",$params),'id'));
     $expected=array_map(static fn($name)=>$filterPeople[$name],$names);sort($expected);
     $expect($actual===$expected,'Subscription-change '.$operator.' includes both event types and retains date, status and audience scope');
-    $expect($filterStore->segmentConnectionCounts([$saved],$filterCatalog,[])[$segmentId]===count($expected),'Saved segment '.$operator.' count agrees with its connections without duplicate history');
+    $expect($filterStore->segmentConnectionCounts([$saved],$filterCatalog,[])[$segmentId]['active']===count($expected),'Saved segment '.$operator.' count agrees with its connections without duplicate history');
 }
 [$where,$params]=$filterStore->where(audienceListFilters([]),['field'=>'event:contact_updated','operator'=>'last_days','value'=>'30'],$filterCatalog);
 $expect(array_map('intval',array_column($filterStore->all("SELECT c.id FROM marketing_contacts c WHERE $where",$params),'id'))===[$filterPeople['unrelated']],'Other activity filters do not match subscription status events');
 $expect($filterStore->all($historySql,[$filterStore->audienceId])===$filterHistory,'Reading saved subscription segments preserves existing event history');
 echo "Audience data management: $checks checks, ".count($failures)." failures.\n";
 foreach($failures as$failure)echo 'FAIL: '.$failure."\n";
-if($failures)exit(1);
+if($failures)throw new RuntimeException('Audience data management checks failed.');
+}finally{
+    // Snapshot-only fixtures must not leave work for a later background worker.
+    foreach($fixtureAudiences as$fixtureAudience)$db->execute_query("UPDATE marketing_jobs
+        SET state=IF(state IN ('draft','queued','processing'),'cancelled',state),
+            params_json=JSON_SET(params_json,'$.history_deleted',true)
+        WHERE audience_id=? AND job_type='export'",[$fixtureAudience]);
+}

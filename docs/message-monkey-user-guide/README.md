@@ -1,5 +1,42 @@
 # MessageMonkey Comprehensive User Guide
 
+The December 3, 2026 edition documents MessageMonkey in MOED 2.12.1. It adds
+Giving History and All-Time Giving, donation entry and protected deletion,
+completed-donation imports, tag creation within the import wizard, and the nine
+giving rule choices for segments and automation conditions. The online manual
+and PDF share the same instructions, including USD amounts, time zones,
+duplicate handling, paid/batched status filtering, consent preservation, and
+the limited scope of import undo. Six new native 3x walkthroughs illustrate
+giving history, donation editing, import tag creation, donation mappings,
+donation import settings, and giving-based segments. Related connection,
+profile, import-result, segment, and manual figures are refreshed from a new
+isolated preview using fictional data.
+
+This edition also covers scheduled Subsplash Giving sync, with two new native
+3x figures showing the final equal-height settings panes and the status panel.
+The walkthrough explains obtaining read-only API credentials, secure UI setup,
+backup verification before initial replacement, donor matching, and preservation
+of email permissions. All information flows from Subsplash into MessageMonkey;
+the integration never changes business records in Subsplash. The settings and
+manual screenshots are refreshed after the final typography and layout changes.
+
+The earlier December 3, 2026 edition documents MessageMonkey in MOED 2.11.63. It adds
+Audience Settings instructions and two new screenshots, and refreshes the
+Subscriber Notifications figure from an isolated preview with fictional data.
+Sender defaults and Cleaning and Notifications use two panes on desktop and
+stack on smaller screens; one save applies both. The hard-bounce threshold is
+1 through 5, with 1 as the default. A highlighted
+caution with a vector warning symbol explains sender-reputation and delivery
+risks, links to Amazon SES guidance reviewed on December 3, and distinguishes
+bounce cleaning from unsubscribe archiving. The same caution appears beside the
+setting in the application. All figures retain native 3x pixels.
+
+The November 28, 2026 edition documents MessageMonkey in MOED 2.11.45. It
+refreshes the mobile workspace, Tags, Segments, templates, email designer,
+Automations, and Subscriber Preferences figures after the UI consistency fixes.
+The captures use fictional records in a new isolated preview and retain native
+3x PNG pixels and the guide's minimum 300 effective DPI.
+
 The November 26, 2026 edition documents MessageMonkey in MOED 2.11.42. It
 refreshes the Tags and Segments figures and covers sorting, linked active and
 archived tag counts, and complaint rules and triggers.
@@ -40,6 +77,13 @@ For the October screenshot captures, the project is `dnr-mm-guide-20261031`, the
    the same work directory. The preview seeds a pending confirmation with
    fictional readiness metadata, restores that metadata, and publishes a
    separate single opt-in form for the appearance figure.
+   For the giving figures, run the guide seed with `--giving-examples` and save
+   its output as ignored `giving-examples.json`. It creates a $125 manual gift,
+   imports completed $75 and $200 gifts, skips a duplicate and a pending gift,
+   and leaves a separate draft import and saved giving segment for capture.
+   The verified example total is $400. Use the returned contact, job, and
+   segment IDs when setting capture routes. The tag dialog figure shows an
+   unsaved proposed tag; it does not submit a browser write.
 7. Export `src/templates/audience/manual-content.php` as JSON to `chapters.json` using PHP in the preview. Keep its stable chapter and topic identifiers.
 8. Run `capture.cjs` with `PLAYWRIGHT_MODULE` pointing to the installed Playwright package and `CHROMIUM_EXECUTABLE` pointing to its matching Chromium headless shell. `DNR_MANUAL_ONLY` can select comma-separated figure IDs for targeted recapture.
 

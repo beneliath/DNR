@@ -176,8 +176,10 @@ def provision(args, key):
     for name, subnet in state['networks'].items():
         override['networks'][name] = {'ipam': {'config': [{'subnet': subnet}]}}
     if os.environ.get('GITHUB_ACTIONS') == 'true' and os.environ.get('DNR_ACCOUNT_CI_LIMITS') == '1':
-        for service in ['db','web','downloads','backup','geocoder','mail-dispatch']:
+        for service in ['web','downloads','backup','geocoder','mail-dispatch']:
             override['services'].setdefault(service, {}).update(mem_limit='512m', cpus=1)
+        # Match the primary CI database's allowance for fresh encrypted migrations.
+        override['services']['db'] = {'mem_limit': '1g', 'cpus': 1}
     notice = directory/'notice'; notice.mkdir(exist_ok=True)
     for service in ('web', 'ingress'):
         override['services'].setdefault(service, {})['volumes'] = [str(notice) + ':/run/dnr/deployment:ro']

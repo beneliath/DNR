@@ -64,6 +64,14 @@ def p(s,style='body'):return CheckedParagraph(s,S[style])
 def heading(s,key,level=0,style='h1',chapter=None):
     v=p(esc(s),style);v.dest=key;v.outline_title=clean(s);v.outline_level=level;v.chapter=chapter;return v
 
+class CautionSymbol(Flowable):
+    def __init__(self):
+        super().__init__();self.width=24;self.height=24
+    def draw(self):
+        c=self.canv;c.saveState();c.setFillColor(colors.HexColor('#f4bd4f'));c.setStrokeColor(colors.HexColor('#9b6100'));c.setLineWidth(1)
+        path=c.beginPath();path.moveTo(12,23);path.lineTo(1,2);path.lineTo(23,2);path.close();c.drawPath(path,stroke=1,fill=1)
+        c.setFillColor(INK);c.setFont('GuideBold',16);c.drawCentredString(12,5,'!');c.restoreState()
+
 def inline(e):
     s=esc(e.text or '')
     for child in e:
@@ -72,6 +80,7 @@ def inline(e):
         elif child.tag in ['em','i']:s+='<i>'+part+'</i>'
         elif child.tag=='br':s+='<br/>'
         elif child.tag in ['kbd','code']:s+='<font color="#007d8a">'+part+'</font>'
+        elif child.tag=='a' and child.get('href','').startswith('https://'):s+='<a href="'+html.escape(child.get('href'),quote=True)+'" color="#007d8a">'+part+'</a>'
         else:s+=part
         s+=esc(child.tail or '')
     return s
@@ -80,7 +89,12 @@ def blocks(markup):
     out=[]
     root=LH.fragment_fromstring(markup,create_parent='div')
     def visit(e):
-        if e.tag=='p':out.append(p(inline(e)))
+        if e.tag=='p' and 'manual-caution' in e.get('class','').split():
+            for symbol in e.findall('span[@class="manual-caution-icon"]'):e.remove(symbol)
+            warning=Table([[CautionSymbol(),p(inline(e))]],colWidths=[44,CW-44],hAlign='LEFT')
+            warning.setStyle(TableStyle([('VALIGN',(0,0),(-1,-1),'TOP'),('BACKGROUND',(0,0),(-1,-1),colors.HexColor('#fff4d6')),('BOX',(0,0),(-1,-1),1,colors.HexColor('#b77708')),('LEFTPADDING',(0,0),(-1,-1),10),('RIGHTPADDING',(0,0),(-1,-1),10),('TOPPADDING',(0,0),(-1,-1),10),('BOTTOMPADDING',(0,0),(-1,-1),10)]))
+            out.extend([warning,Spacer(1,10)])
+        elif e.tag=='p':out.append(p(inline(e)))
         elif e.tag in ['ol','ul']:
             for i,item in enumerate(e.findall('li'),1):out.append(p(f'<b>{i if e.tag=="ol" else "-"}.</b>  '+inline(item),'step'))
         elif e.tag=='table':

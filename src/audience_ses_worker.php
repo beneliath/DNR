@@ -29,7 +29,18 @@ function audienceSesWorkerReady(mysqli $db,int $audience,string $from,?array $bi
 {
     if(!audienceSesInstalled($db))throw new DomainException('Install and configure SES before sending audience email.');
     $s=$db->execute_query('SELECT * FROM marketing_ses_settings WHERE audience_id=?',[$audience])->fetch_assoc();
-    if($s&&$s['enabled']&&$s['check_state']==='ready'&&strtotime(($s['checked_at']??'1970-01-01').' UTC')<time()-900){audienceSesCheck($db,$audience,$factory,$resolve);$s=$db->execute_query('SELECT * FROM marketing_ses_settings WHERE audience_id=?',[$audience])->fetch_assoc();}
+    if(!$s||!$s['enabled']||!$s['access_key_tail']||($binding!==null&&audienceSesBinding($s)!==audienceSesBinding($binding)))throw new DomainException('Review the SES sender, connection and delivery events before sending.');
+    if(in_array($s['check_state'],['queued','checking'],true))audienceSesDeferred('Waiting for email delivery verification. Sending will continue automatically after a successful connection check.');
+    if($s['check_state']==='ready'&&strtotime(($s['checked_at']??'1970-01-01').' UTC')<time()-900){
+        try{audienceSesCheck($db,$audience,$factory,$resolve);}
+        catch(Throwable $error){
+            // Leave unexpected failures to the caller; only known temporary verification failures can recover automatically.
+            if(!audienceSesVerificationTemporary($error))throw $error;
+            audienceSesRecordVerificationFailure($db,$s,$error);
+            audienceSesDeferred('Waiting for email delivery verification. Sending will continue automatically after a successful connection check.');
+        }
+        $s=$db->execute_query('SELECT * FROM marketing_ses_settings WHERE audience_id=?',[$audience])->fetch_assoc();
+    }
     if(!$s||audienceSesReasons($s,$from)||($binding!==null&&audienceSesBinding($s)!==audienceSesBinding($binding)))throw new DomainException('Review the SES sender, connection and delivery events before sending.');
     return $s;
 }

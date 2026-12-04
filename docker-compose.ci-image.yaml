@@ -3,6 +3,7 @@ services:
   downloads:
     volumes: !override
       - uploaded_files:/var/lib/dnr/files:ro
+      - audience_exports:/var/lib/dnr/audience-exports:ro
       - app_sessions:/var/lib/php/sessions
       - ./deployments/moed/application.yaml:/run/dnr/config/application.yaml:ro
       - ./docker/apache-downloads.conf:/etc/apache2/sites-enabled/000-default.conf:ro
@@ -18,11 +19,13 @@ services:
   backup:
     volumes: !override
       - uploaded_files:/var/lib/dnr/files:ro
+      - backup_jobs:/var/lib/dnr/backups
       - ./deployments/moed/application.yaml:/run/dnr/config/application.yaml:ro
       - ./docker/apache-backup.conf:/etc/apache2/sites-enabled/000-default.conf:ro
   web:
     volumes: !override
       - app_sessions:/var/lib/php/sessions
+      - audience_exports:/var/lib/dnr/audience-exports:ro
       - uploaded_files:/var/lib/dnr/files
       - ./tests:/opt/dnr/tests:ro
       - ./deployments/moed/application.yaml:/run/dnr/config/application.yaml:ro
@@ -33,6 +36,7 @@ services:
       - ./deployments/moed/application.yaml:/run/dnr/config/application.yaml:ro
   maintenance:
     volumes: !override
+      - backup_restore_work:/var/lib/dnr/backup-work
       - uploaded_files:/var/lib/dnr/files
       - ./tests:/opt/dnr/tests:ro
       - ./deployments/moed/application.yaml:/run/dnr/config/application.yaml:ro

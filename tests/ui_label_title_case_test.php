@@ -55,6 +55,11 @@ foreach ($files as $file) {
             && $text === 'I confirm these are the final received amounts and this event is ready to be financially closed.') {
             continue;
         }
+        // Preserve the user's exact sentence for reimbursement delivery approval.
+        if ($file->getPathname() === $sourceDirectory . '/templates/reimbursement_delivery_history.php'
+            && $text === 'Delivery history checked; I approve sending this copy.') {
+            continue;
+        }
         $words = preg_split('/\s+/u', $text) ?: [];
         $last = count($words) - 1;
         $checked++;

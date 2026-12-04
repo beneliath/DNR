@@ -36,7 +36,8 @@
     margin-top: 0;
 }
 
-.database-maintenance-card form {
+.database-maintenance-card form,
+#database-backup-factor-fields {
     display: grid;
     gap: 10px;
 }

@@ -9,4 +9,11 @@ if (!is_array($state) || (int) ($state['successful_at'] ?? 0) < time() - $maximu
     fwrite(STDERR, "Worker has not completed a successful pass recently.\n");
     exit(1);
 }
+if($worker==='audience-jobs'){
+    try{
+        require '/var/www/html/config.php';
+        require_once '/var/www/html/audience_export_jobs.php';
+        requireHealthyAudienceExports($conn);
+    }catch(Throwable){fwrite(STDERR,"Audience export storage or queue needs attention.\n");exit(1);}
+}
 echo "Worker progress is current.\n";

@@ -5,7 +5,7 @@ function renderAudienceInbox(AudienceStore $store,array $audience,string $messag
 {
     if(!$canManage){http_response_code(403);exit('Inbox requires an editor or administrator.');}
     $h=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
-    $filters=array_intersect_key($_GET,array_flip(['status','source','label','q','unread']));
+    $filters=array_intersect_key($_GET,array_flip(['status','source','label','q','unread','sort']));
     $url=static fn(array $p=[])=>'audience.php?'.http_build_query(['view'=>'inbox']+array_replace($filters,$p));
     $json=($_POST['format']??'')==='json'||isset($_GET['inbox_api']);
     $respond=static function(array $data,int $status=200):void{http_response_code($status);header('Content-Type: application/json; charset=UTF-8');header('Cache-Control: no-store');echo json_encode($data,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_THROW_ON_ERROR);};
@@ -25,7 +25,20 @@ function renderAudienceInbox(AudienceStore $store,array $audience,string $messag
                 case 'inbox_prepare_route':if(!$canSources){http_response_code(403);throw new InvalidArgumentException('Only an unrestricted administrator can prepare Inbox routing.');}$store->prepareInboxRoutingTest();$redirect=$url(['panel'=>'sources']);$message='Receiving address prepared. Send a test message from an authenticated external mailbox, then refresh this page. No email was sent.';break;
                 case 'inbox_sources':if(!$canSources){http_response_code(403);throw new InvalidArgumentException('Only an unrestricted administrator can configure Inbox sources.');}$store->saveInboxSettings($version,$_POST);$redirect=$url(['panel'=>'sources']);$message='Inbox sources saved.';break;
                 case 'inbox_named_save':$kind=audienceText($_POST,'kind',10);$saved=$store->saveInboxNamed($kind,$_POST,$id,$version);$redirect=$url(['panel'=>$kind==='label'?'labels':'templates']);$message='Changes saved.';break;
-                case 'inbox_named_remove':$kind=audienceText($_POST,'kind',10);if($kind==='template'){if(!$canDelete){http_response_code(403);throw new InvalidArgumentException('Deleting message templates requires an administrator.');}requireRecentAdminElevation($url($templateView));}$store->removeInboxNamed($kind,$id,$version);$redirect=$url($kind==='label'?['panel'=>'labels']:$templateView);$message=$kind==='template'?'Template permanently deleted. Conversation history was kept.':'Item removed. Conversation history was kept.';break;
+                case 'inbox_named_remove':
+                    $kind=audienceText($_POST,'kind',10);
+                    $redirect=$url(match($kind){
+                        'label'=>['panel'=>'labels'], 'template'=>$templateView,
+                        default=>throw new InvalidArgumentException('Invalid Inbox item.'),
+                    });
+                    if(!$canDelete){
+                        http_response_code(403);
+                        throw new InvalidArgumentException($kind==='label'?'Deleting labels requires an administrator.':'Deleting message templates requires an administrator.');
+                    }
+                    requireRecentAdminElevation($redirect);
+                    $store->removeInboxNamed($kind,$id,$version);
+                    $message=$kind==='template'?'Template permanently deleted. Conversation history was kept.':'Label deleted. Conversation history was kept.';
+                    break;
                 case 'inbox_template_operation':$operation=audienceText($_POST,'operation',20);if($operation==='delete'){if(!$canDelete){http_response_code(403);throw new InvalidArgumentException('Deleting message templates requires an administrator.');}requireRecentAdminElevation($url($templateView));}$store->inboxTemplateOperation($id,$version,$operation);$redirect=$url($templateView);$message=match($operation){'archive'=>'Template archived. It is no longer available when composing a message.','restore'=>'Template restored and ready to use.',default=>'Template permanently deleted. Conversation history was kept.'};break;
                 case 'inbox_thread':$operation=audienceText($_POST,'operation',20);if($operation==='purge'){if(!$canDelete){http_response_code(403);throw new InvalidArgumentException('Permanently deleting a conversation requires an administrator.');}requireRecentAdminElevation($url(['status'=>'trash','thread'=>$threadId]));}$store->inboxThreadOperation($threadId,$version,$operation,$_POST);if($operation!=='labels')$redirect=$url();$message=$operation==='purge'?'Conversation permanently deleted.':'Conversation updated.';break;
                 case 'inbox_thread_bulk_purge':if(!$canDelete){http_response_code(403);throw new InvalidArgumentException('Permanently deleting conversations requires an administrator.');}requireRecentAdminElevation($url(['status'=>'trash']));$count=$store->inboxPurgeThreads($_POST['threads']??[]);$redirect=$url(['status'=>'trash']);$message=$count.' conversations permanently deleted.';break;

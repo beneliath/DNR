@@ -1,4 +1,5 @@
 import {ruleValueAttributes} from './message-monkey/rule-value.mjs';
+import {initializeGivingRule, givingRuleControls} from './message-monkey/giving-rules.mjs';
 
 (() => {
     'use strict';
@@ -235,9 +236,15 @@ import {ruleValueAttributes} from './message-monkey/rule-value.mjs';
             else {
                 const definition = config.catalog[rule.field] || config.catalog.email;
                 if (definition.kind === 'choice') row.classList.add('flow-rule-choice');
-                row.append(options(Object.fromEntries(Object.entries(config.catalog).map(([key,value]) => [key,value.label])),rule.field,value => { checkpoint(); rule.field = value; delete rule.campaign_id; delete rule.link_hash; delete rule.bots; rule.operator = Object.keys(config.operators[config.catalog[value].kind])[0]; rule.value = config.catalog[value].kind === 'membership' ? [] : ''; changed(); renderInspector(); renderSettings(); }));
+                row.append(options(Object.fromEntries(Object.entries(config.catalog).map(([key,value]) => [key,value.label])),rule.field,value => { checkpoint(); rule.field = value; delete rule.campaign_id; delete rule.link_hash; delete rule.bots; rule.operator = Object.keys(config.operators[config.catalog[value].kind])[0]; rule.value = config.catalog[value].kind === 'membership' ? [] : ''; initializeGivingRule(rule, config.catalog[value]); changed(); renderInspector(); renderSettings(); }));
                 row.append(options(config.operators[definition.kind],rule.operator,value => { edit(rule,'operator',value); renderInspector(); renderSettings(); }));
-                if (!['empty','not_empty','ever','never'].includes(rule.operator)) {
+                if (definition.kind.startsWith('giving_')) {
+                    const controls = givingRuleControls(definition, rule, (property, value, redraw) => {
+                        edit(rule, property, value);
+                        if (redraw) { renderInspector(); renderSettings(); }
+                    }, config.givingTimezones);
+                    if (controls.children.length) row.append(controls);
+                } else if (!['empty','not_empty','ever','never'].includes(rule.operator)) {
                     if (definition.options) row.append(options(definition.options,rule.value,value => edit(rule,'value',value),definition.kind === 'membership'));
                     else {
                         const attrs = ruleValueAttributes(definition, rule.operator);

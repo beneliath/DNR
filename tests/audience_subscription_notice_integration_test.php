@@ -10,9 +10,11 @@ $db=applicationDatabaseConnection();$checks=0;$suffix=bin2hex(random_bytes(5));
 $expect=static function(bool $ok,string $why)use(&$checks):void{if(!$ok)throw new RuntimeException($why);++$checks;};
 $store=new AudienceStore($db,1,0,'Subscription notice qualification');
 $workerFixture=getenv('DNR_SUBSCRIPTION_NOTICE_WORKER_FIXTURE')==='1';$priorSes=$store->sesSettings();
+$priorAudienceSettings=$store->one('SELECT settings_json FROM marketing_audiences WHERE id=1')['settings_json'];
 $priorQueue=$store->all("SELECT id,next_attempt_at FROM marketing_service_mail WHERE state='queued'");
 foreach($priorQueue as$queued)$db->execute_query('UPDATE marketing_service_mail SET next_attempt_at=DATE_ADD(UTC_TIMESTAMP(),INTERVAL 2 DAY) WHERE id=?',[$queued['id']]);
 try{
+$store->write("UPDATE marketing_audiences SET settings_json=JSON_SET(settings_json,'$.hard_bounce_threshold',1) WHERE id=1");
 $db->query("UPDATE marketing_ses_settings SET enabled=1,from_email='sender@example.test',access_key_tail='TEST',check_state='ready',checked_at=UTC_TIMESTAMP(),production_access=1,sending_enabled=1,max_daily=1000,max_rate=10,sent_last_day=0,quota_checked_at=UTC_TIMESTAMP(),aws_account_id='111122223333',region='us-east-2',subscription_arn='arn:aws:sns:us-east-2:111122223333:fixture:confirmed' WHERE audience_id=1");
 // Older releases may leave status-notice jobs in the outbox during an upgrade.
 // Public forms now queue confirmations; that behavior is covered by the existing-signup suite.
@@ -62,6 +64,7 @@ if($workerFixture){
 }
 echo "Legacy subscription notices: $checks checks passed; no real email sent.\n";
 }finally{
+    $store->write('UPDATE marketing_audiences SET settings_json=? WHERE id=1',[$priorAudienceSettings]);
     foreach($priorQueue as$queued)$db->execute_query('UPDATE marketing_service_mail SET next_attempt_at=? WHERE id=?',[$queued['next_attempt_at'],$queued['id']]);
     if(!$workerFixture){
         $keys=['enabled','from_email','access_key_tail','check_state','checked_at','production_access','sending_enabled','max_daily','max_rate','sent_last_day','quota_checked_at','aws_account_id','region','subscription_arn','last_event_at'];

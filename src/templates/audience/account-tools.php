@@ -17,7 +17,7 @@ $notificationClearButton=static function(string $label)use($h):void{ ?>
         <svg class="audience-theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"/></svg>
         <svg class="audience-theme-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"/></svg>
     </button>
-    <button type="button" class="audience-notification-trigger" popovertarget="audience-notifications" aria-label="Notifications" data-notification-scope="<?= $h($notificationScope) ?>"<?php if($notificationEnabled): ?> data-notification-endpoint="audience.php?api=notifications" data-notification-csrf="<?= $h(generateCsrfToken()) ?>" data-notification-cleared="<?= $h(json_encode($notificationCleared,JSON_THROW_ON_ERROR)) ?>"<?php endif; ?>>
+    <button type="button" class="audience-notification-trigger" popovertarget="audience-notifications" aria-label="Notifications" data-notification-scope="<?= $h($notificationScope) ?>"<?php if($notificationEnabled): ?> data-notification-history-url="audience.php?view=notifications" title="Notifications (Ctrl-Click for Notification History)" data-notification-endpoint="audience.php?api=notifications" data-notification-csrf="<?= $h(generateCsrfToken()) ?>" data-notification-cleared="<?= $h(json_encode($notificationCleared,JSON_THROW_ON_ERROR)) ?>" data-notification-page-ready="<?= ($error??'')===''&&http_response_code()<400?'1':'0' ?>"<?php endif; ?>>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4M12 2V1"/></svg>
         <span class="audience-notification-badge" data-notification-count aria-hidden="true" hidden><?= $notificationCount ?></span>
     </button>
@@ -30,6 +30,7 @@ $notificationClearButton=static function(string $label)use($h):void{ ?>
             <?php endforeach; ?>
         </ul>
         <div class="audience-notifications-empty" data-notification-empty<?= $notificationCount>0?' hidden':'' ?>><strong>You’re all caught up</strong><p>No recent notifications to show.</p></div>
+        <?php if($notificationEnabled): ?><footer class="audience-notification-history-link"><a href="audience.php?view=notifications">Notification History</a></footer><?php endif; ?>
     </section>
 </div>
 

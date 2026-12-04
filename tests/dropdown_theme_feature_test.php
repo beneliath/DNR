@@ -24,17 +24,21 @@ expectDropdownThemeFeature(
     'native dropdown options and groups should use shared theme surface and text colors.'
 );
 
+expectDropdownThemeFeature(
+    preg_match(
+        '/html body:not\(\.audience-app\) :is\(\s*\[role="listbox"\]:not\(select\).*?\)\s*\{[^}]*background:\s*var\(--dropdown-background\);[^}]*color:\s*var\(--text\);/s',
+        $styles
+    ) === 1,
+    'custom dropdown lists should share the themed dropdown surface and text colors.'
+);
+
 foreach (['address-country', 'address-region', 'phone-country'] as $menu) {
     expectDropdownThemeFeature(
         preg_match(
-            '/html body \.' . preg_quote($menu, '/') . '-menu\s*\{[^}]*background:\s*var\(--surface\)\s*!important;/s',
-            $styles
-        ) === 1
-            && preg_match(
                 '/html body \.' . preg_quote($menu, '/') . '-option\s*\{[^}]*color:\s*var\(--text\)\s*!important;/s',
                 $styles
             ) === 1,
-        "{$menu} custom dropdowns should use the same theme surface and text colors."
+        "{$menu} options should retain the shared theme text color."
     );
 }
 

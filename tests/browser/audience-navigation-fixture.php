@@ -12,6 +12,7 @@ $displayName = 'Example User';
 $pageTitle = 'Tags';
 $canManage = ($argv[1] ?? 'editor') === 'editor';
 $canDelete = false;
+$definitionArchiveAvailable = false;
 $message = $error = $csrf = '';
 $audienceId = 1;
 $tags = $groups = $fields = $catalog = $query = [];

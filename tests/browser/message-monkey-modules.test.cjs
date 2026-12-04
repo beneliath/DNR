@@ -55,7 +55,8 @@ const root = path.resolve(__dirname, '../..');
 
             const renameSelector = kind === 'tag' ? '[data-tag-edit]' : '[data-segment-rename]';
             const renameDialog = page.locator(kind === 'tag' ? '#tag-editor' : '#rename-segment');
-            await page.locator(`.audience-${kind}-actions ${renameSelector}`).first().click();
+            const definition = page.locator('tr').filter({has: page.locator('[data-definition-item][value="7"]')});
+            await definition.locator(renameSelector).click();
             await renameDialog.waitFor({state: 'visible'});
             assert.equal(await renameDialog.locator('[name=id]').inputValue(), '7');
             assert.equal(await renameDialog.locator('[name=version]').inputValue(), '3');
@@ -64,7 +65,7 @@ const root = path.resolve(__dirname, '../..');
 
             if (kind === 'segment') {
                 const builder = page.locator('#segment-builder');
-                await page.locator('.audience-segment-actions [data-segment-edit]').first().click();
+                await definition.locator('[data-segment-edit]').click();
                 await builder.waitFor({state: 'visible'});
                 await builder.locator('[data-segment-preview]').click();
                 await builder.getByRole('heading', {name: '1 matching connections'}).waitFor();
@@ -73,7 +74,7 @@ const root = path.resolve(__dirname, '../..');
                 assert.match(previews[0], /preview_segment/);
                 assert.match(previews[0], /email_status/);
                 await builder.getByRole('button', {name: 'Cancel', exact: true}).click();
-                await page.locator('.audience-segment-actions [data-segment-copy]').first().click();
+                await definition.locator('[data-segment-copy]').click();
                 await builder.waitFor({state: 'visible'});
                 assert.equal(await builder.locator('[name=id]').inputValue(), '0');
                 assert.equal(await builder.locator('[name=name]').inputValue(), 'Newsletter subscribers (copy)');
@@ -81,7 +82,7 @@ const root = path.resolve(__dirname, '../..');
             }
 
             // Selection belongs to connections; permission/confirmation belongs to dialogs.
-            await page.locator('[data-definition-item]').first().check();
+            await definition.locator('[data-definition-item]').check();
             const selection = page.locator('#definition-selection');
             assert.equal(await selection.locator('[data-definition-count]').textContent(), '1 Selected');
             const confirm = page.getByRole('dialog', {name: 'Confirm Action', exact: true});

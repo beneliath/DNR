@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__.'/audience_giving_rules.php';
+
 const AUDIENCE_FIELD_TYPES = ['text' => 'Text', 'number' => 'Number', 'date' => 'Date', 'birthday' => 'Birthday', 'address' => 'Address', 'phone' => 'Phone', 'url' => 'Website', 'dropdown' => 'Dropdown', 'radio' => 'Radio Buttons', 'checkboxes' => 'Checkboxes'];
 
 function audienceJson(string $json): array
@@ -99,12 +101,29 @@ function audienceRuleCatalog(array $fields, array $tags, array $groups,array $ca
     foreach ($events as $key => $label) $catalog['event:' . $key] = ['label' => $label, 'kind' => 'event', 'section' => 'Connection Activity'];
     $catalog['email_complaint'] = ['label' => 'Email Complaint', 'kind' => 'event', 'section' => 'Email Engagement'];
     foreach(['sent'=>'Email Sent (Accepted)','open'=>'Email Opened','click'=>'Email Link Clicked']as$key=>$label)$catalog['engagement:'.$key]=['label'=>$label,'kind'=>'engagement','section'=>'Email Engagement','campaigns'=>$campaigns,'links'=>$key==='click'?$links:[]];
+    foreach ([
+        'date' => ['Gift Date', 'giving_date'],
+        'total' => ['All-Time Giving (USD)', 'giving_money'],
+        'period_total' => ['Total Given in Period (USD)', 'giving_money', 'required'],
+        'count' => ['Gift Count', 'giving_count', 'optional'],
+        'first' => ['First Gift Date', 'giving_recency'],
+        'last' => ['Last Gift Date', 'giving_recency'],
+        'largest' => ['Largest Gift (USD)', 'giving_money'],
+        'change' => ['Giving Changes', 'giving_change', 'required'],
+        'history' => ['Giving History', 'giving_history'],
+    ] as $key => $definition) $catalog['giving:'.$key] = ['label'=>$definition[0], 'kind'=>$definition[1], 'section'=>'Giving', 'giving_period'=>$definition[2] ?? null, 'default_timezone'=>userDisplayTimezoneName()];
     return $catalog;
 }
 
 function audienceRuleOperators(string $kind): array
 {
     return match ($kind) {
+        'giving_date' => ['between'=>'is within dates', 'is'=>'is on', 'before'=>'is before', 'after'=>'is after', 'last_days'=>'is within the last (days)'],
+        'giving_recency' => audienceRuleOperators('giving_date') + ['older_days'=>'is more than (days) ago'],
+        'giving_money' => ['gt'=>'is greater than', 'gte'=>'is at least', 'lt'=>'is less than', 'lte'=>'is at most', 'is'=>'is', 'is_not'=>'is not'],
+        'giving_count' => ['is'=>'is', 'gte'=>'is at least', 'gt'=>'is greater than', 'lt'=>'is less than', 'lte'=>'is at most', 'is_not'=>'is not'],
+        'giving_change' => ['increased'=>'has increased', 'decreased'=>'has decreased', 'unchanged'=>'has stayed the same'],
+        'giving_history' => ['ever'=>'has recorded gifts', 'never'=>'has no recorded gifts'],
         'membership' => ['any' => 'is any of', 'all' => 'is all of', 'none' => 'is none of', 'empty' => 'is blank', 'not_empty' => 'is not blank'],
         'event' => ['ever' => 'has happened', 'never' => 'has not happened', 'last_days' => 'happened in the last (days)', 'before' => 'happened before', 'after' => 'happened after'],
         'engagement' => ['ever'=>'has happened','never'=>'has not happened','last_days'=>'happened in the last (days)','not_last_days'=>'has not happened in the last (days)','before'=>'happened before','after'=>'happened after'],
@@ -114,6 +133,13 @@ function audienceRuleOperators(string $kind): array
         'set' => ['contains' => 'contains choice', 'not_contains' => 'does not contain choice', 'empty' => 'is blank', 'not_empty' => 'is not blank'],
         default => ['is' => 'is', 'is_not' => 'is not', 'contains' => 'contains', 'not_contains' => 'does not contain', 'starts' => 'starts with', 'ends' => 'ends with', 'empty' => 'is blank', 'not_empty' => 'is not blank'],
     };
+}
+
+function audienceRuleOperatorCatalog(array $catalog): array
+{
+    $operators = [];
+    foreach ($catalog as $field) $operators[$field['kind']] = audienceRuleOperators($field['kind']);
+    return $operators;
 }
 
 /** Compile a bounded typed rule tree; only catalog-controlled expressions enter SQL. */
@@ -133,6 +159,7 @@ function audienceCompileRules(array $tree, array $catalog): array
         if (!is_string($key) || !isset($catalog[$key]) || !is_string($op)) throw new InvalidArgumentException('A segment field is unavailable. Edit its conditions.');
         $field = $catalog[$key]; $kind = $field['kind'];
         if (!isset(audienceRuleOperators($kind)[$op])) throw new InvalidArgumentException('Choose a valid condition for ' . $field['label'] . '.');
+        if (str_starts_with($kind, 'giving_')) return audienceCompileGivingRule($node, $params);
         if ($kind === 'membership') {
             $join = $key === 'tags' ? 'marketing_contact_tags m' : 'marketing_contact_groups m';
             $column = $key === 'tags' ? 'tag_id' : 'option_id';

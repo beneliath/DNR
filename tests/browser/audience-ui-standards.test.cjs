@@ -6,7 +6,7 @@ function nav(file,match,archived,occurrence=0){
  const source=fs.readFileSync(path.join(root,'src/templates/audience',file),'utf8');
  const snippets=[...source.matchAll(/<nav\b[\s\S]*?<\/nav>/g)].map(m=>m[0]).filter(s=>s.includes(match));
  assert(snippets[occurrence],file+' contains its actual navigation component');
- const prelude=`<?php $h=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');$url=static fn($p=[])=>'audience.php?'.http_build_query($p);$campaignUrl=$listUrl=$managerUrl=$url;$campaignFilters=['trash'=>'${archived?'1':'0'}'];$trash=$planArchived=$touchpointArchived=$templateArchived=$classic=${archived?'true':'false'};$listQuery=[];$templates=[1];$archivedTemplates=[1,2];$tab='${archived?'archived':'saved'}';?>`;
+ const prelude=`<?php require 'src/functions.php';$campaignStatusCounts=$flowStatusCounts=$collectionStatusCounts=$planStatusCounts=$touchpointStatusCounts=['active'=>3,'archived'=>0];$h=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');$url=static fn($p=[])=>'audience.php?'.http_build_query($p);$campaignUrl=$listUrl=$managerUrl=$url;$campaignFilters=['trash'=>'${archived?'1':'0'}'];$trash=$planArchived=$touchpointArchived=$templateArchived=$classic=${archived?'true':'false'};$isPreferenceView=false;$listQuery=[];$templates=[1];$archivedTemplates=[1,2];$tab='${archived?'archived':'saved'}';?>`;
  return execFileSync('php',{input:prelude+snippets[occurrence],encoding:'utf8'});
 }
 const styles=['audience','audience-flows','audience-inbox','audience-designer','audience-campaign-list','audience-ui-standards','audience-mobile'];
@@ -23,11 +23,13 @@ try{for(const dark of [false,true]){
  const page=await browser.newPage({viewport:{width:1500,height:1000}});let markup='';
  await page.route('http://standards.test/**',route=>{const u=new URL(route.request().url());if(u.pathname.startsWith('/assets/')){const file=path.join(root,'src',u.pathname);return route.fulfill({body:fs.readFileSync(file),contentType:'text/css'});}return route.fulfill({contentType:'text/html',body:html(markup,dark)});});
  for(const archived of [false,true])for(const [file,match,occurrence]of[
-  ['campaign-list-toolbar.php','campaign-archive-tabs',0],['flow-overview.php','flow-archive-tabs',0],['inbox.php','inbox-template-tabs',0],['collection.php','aria-label="Form views"',0],['campaign-manager.php','campaign-plan-lifecycle-tabs',0],['campaign-manager.php','campaign-plan-lifecycle-tabs',1]
+  ['campaign-list-toolbar.php','campaign-archive-tabs',0],['flow-overview.php','flow-archive-tabs',0],['inbox.php','inbox-template-tabs',0],['collection.php','Preference Center Views',0],['campaign-manager.php','campaign-plan-lifecycle-tabs',0],['campaign-manager.php','campaign-plan-lifecycle-tabs',1]
  ]){
   markup=nav(file,match,archived,occurrence);await page.goto('http://standards.test/');
   const current=page.locator('nav [aria-current=page]');assert.equal(await current.count(),1,file);
   assert((await current.textContent()).trim().startsWith(archived?'Archive':'Active'));
+  const badges=page.locator('nav .list-count-badge');
+  assert.deepEqual(await badges.allTextContents(),file==='inbox.php'?['1','2']:['3','0']);checks++;
   const style=await current.evaluate(el=>{const s=getComputedStyle(el);return {background:s.backgroundColor,weight:Number(s.fontWeight),border:s.borderBottomStyle,width:parseFloat(s.borderBottomWidth)};});
   assert.equal(style.background,'rgba(0, 0, 0, 0)',file);assert(style.weight>=600,file);assert.equal(style.border,'solid');assert(style.width>=2,file);checks+=6;
  }

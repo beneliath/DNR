@@ -1,0 +1,37 @@
+<?php
+declare(strict_types=1);
+require_once (getenv('DNR_TEST_SOURCE_DIR') ?: __DIR__.'/../src').'/audience_store.php';
+$givingRuleChecks = 0;
+function givingRuleExpect(bool $condition, string $message): void
+{
+    global $givingRuleChecks;
+    if (!$condition) throw new RuntimeException($message);
+    $givingRuleChecks++;
+}
+function givingRuleReject(array $rule): void
+{
+    try { audienceCompileRules($rule, audienceRuleCatalog([], [], [])); }
+    catch (InvalidArgumentException) { givingRuleExpect(true, 'Invalid giving rule rejected'); return; }
+    throw new RuntimeException('Invalid giving rule accepted: '.json_encode($rule));
+}
+$givingCatalog = audienceRuleCatalog([], [], []);
+$givingDateRule = ['field'=>'giving:date', 'operator'=>'between', 'value'=>'2026-03-08', 'end_date'=>'2026-03-08', 'timezone'=>'America/Chicago'];
+[$givingSql, $givingParams] = audienceCompileRules($givingDateRule, $givingCatalog);
+givingRuleExpect($givingParams === ['2026-03-08 06:00:00','2026-03-09 05:00:00'], 'A DST date window contains the entire local day');
+givingRuleExpect(substr_count($givingSql, 'EXISTS') === 1 && !str_contains($givingSql, '2026'), 'Both date bounds constrain the same gift and remain bound values');
+[, $givingParams] = audienceCompileRules(array_replace($givingDateRule, ['value'=>'2018-11-04','end_date'=>'2018-11-04','timezone'=>'America/Sao_Paulo']), $givingCatalog);
+givingRuleExpect($givingParams === ['2018-11-04 03:00:00','2018-11-05 02:00:00'], 'A midnight DST transition does not shift the following date boundary');
+$givingChangeRule = ['field'=>'giving:change', 'operator'=>'decreased', 'period'=>'between', 'start_date'=>'2026-03-08', 'end_date'=>'2026-03-08', 'timezone'=>'America/Chicago'];
+[, $givingParams] = audienceCompileRules($givingChangeRule, $givingCatalog);
+givingRuleExpect($givingParams === ['2026-03-08 06:00:00','2026-03-09 05:00:00','2026-03-07 06:00:00','2026-03-08 06:00:00'], 'Previous calendar periods preserve local dates across DST');
+[, $givingParams] = audienceCompileRules(array_replace($givingChangeRule, ['period'=>'last_days','days'=>'30']), $givingCatalog);
+givingRuleExpect($givingParams === [30,60,30], 'Rolling comparisons use adjacent nonoverlapping periods');
+[, $givingParams] = audienceCompileRules(['field'=>'giving:total','operator'=>'gt','value'=>'99999999999999999999.99'], $givingCatalog);
+givingRuleExpect($givingParams === ['99999999999999999999.99'], 'Large aggregate thresholds retain exact cents');
+foreach (['-1','1.001','1e3','NaN',"0 OR 1=1",''] as $bad) givingRuleReject(['field'=>'giving:total','operator'=>'gt','value'=>$bad]);
+foreach (['1.5','-1','NaN'] as $bad) givingRuleReject(['field'=>'giving:count','operator'=>'gte','value'=>$bad]);
+foreach ([['value'=>'2026-02-30'],['end_date'=>'2026-03-07'],['timezone'=>'Bogus/Zone'],['operator'=>'contains'],['value'=>['bad']],['end_date'=>'']] as $bad) givingRuleReject(array_replace($givingDateRule, $bad));
+foreach ([['period'=>'all'],['days'=>'0','period'=>'last_days'],['days'=>'36501','period'=>'last_days'],['period'=>'sql'],['end_date'=>'2026-03-07']] as $bad) givingRuleReject(array_replace($givingChangeRule, $bad));
+givingRuleReject(['field'=>'giving:date','operator'=>'older_days','value'=>'90']);
+givingRuleExpect(count(array_filter($givingCatalog, fn($field)=>$field['section'] === 'Giving')) === 9, 'All requested giving filters are available');
+echo "Giving rule validation checks passed: $givingRuleChecks\n";

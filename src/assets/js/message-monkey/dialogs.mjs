@@ -1,4 +1,4 @@
-import {$, $$, el, request} from './dom.mjs';
+import {$, $$, el} from './dom.mjs';
 
 export function createWorkspaceDialogs() {
     const campaignCreate = $('#campaign-create');

@@ -1,0 +1,101 @@
+<?php
+declare(strict_types=1);
+
+/** Giving dates are stored in UTC; saved filters retain their chosen calendar timezone. */
+function audienceGivingRuleDay(string $value, array $node): DateTimeImmutable
+{
+    if (!audienceValidDate($value) || $value < '1000-01-01' || $value > '9998-12-31') throw new InvalidArgumentException('Enter a valid giving date between 1000 and 9998.');
+    $timezone = validateUserTimezone($node['timezone'] ?? 'UTC') ?? 'UTC';
+    $day = DateTimeImmutable::createFromFormat('!Y-m-d', $value, new DateTimeZone($timezone));
+    if (!$day || $day->format('Y-m-d') !== $value) throw new InvalidArgumentException('This giving date does not exist in the selected timezone.');
+    return $day;
+}
+
+function audienceGivingRuleDays(string $value): int
+{
+    if (!ctype_digit($value) || (int)$value < 1 || (int)$value > 36500) throw new InvalidArgumentException('Enter a day count between 1 and 36500.');
+    return (int)$value;
+}
+
+function audienceGivingRuleInstant(DateTimeImmutable $date): string
+{
+    return $date->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+}
+
+/** Half-open windows include every instant on the selected end date, including fractions. */
+function audienceGivingRulePeriod(array $node, array &$params, bool $previous = false, bool $allowAll = false): string
+{
+    $period = audienceText($node, 'period', 20) ?: ($allowAll ? 'all' : 'between');
+    if ($period === 'all' && $allowAll) return '';
+    if ($period === 'last_days') {
+        $days = audienceGivingRuleDays(audienceText($node, 'days', 10));
+        $params[] = $previous ? 2 * $days : $days;
+        $end = 'UTC_TIMESTAMP(6)';
+        if ($previous) { $end = 'DATE_SUB(UTC_TIMESTAMP(6), INTERVAL ? DAY)'; $params[] = $days; }
+        return ' AND gd.donated_at>=DATE_SUB(UTC_TIMESTAMP(6), INTERVAL ? DAY) AND gd.donated_at<'.$end;
+    }
+    if ($period !== 'between') throw new InvalidArgumentException('Choose a supported giving period.');
+    $start = audienceGivingRuleDay(audienceText($node, 'start_date', 10), $node);
+    $last = audienceGivingRuleDay(audienceText($node, 'end_date', 10), $node);
+    if ($start > $last) throw new InvalidArgumentException('The giving end date must be on or after the start date.');
+    $end = $last->modify('+1 day')->setTime(0, 0);
+    if ($previous) {
+        // Count calendar days even where a timezone's DST transition skips midnight.
+        $calendarStart = new DateTimeImmutable($start->format('Y-m-d'), new DateTimeZone('UTC'));
+        $calendarLast = new DateTimeImmutable($last->format('Y-m-d'), new DateTimeZone('UTC'));
+        $days = (int)$calendarStart->diff($calendarLast)->days + 1;
+        $end = $start;
+        $start = $start->modify('-'.$days.' days')->setTime(0, 0);
+    }
+    $params[] = audienceGivingRuleInstant($start);
+    $params[] = audienceGivingRuleInstant($end);
+    return ' AND gd.donated_at>=? AND gd.donated_at<?';
+}
+
+function audienceCompileGivingRule(array $node, array &$params): string
+{
+    $key = $node['field']; $op = $node['operator'];
+    $base = ' FROM marketing_donations gd WHERE gd.contact_id=c.id';
+    if ($key === 'giving:history') return ($op === 'never' ? 'NOT ' : '').'EXISTS (SELECT 1'.$base.')';
+    $value = audienceText($node, 'value', 100);
+    if (in_array($key, ['giving:date','giving:first','giving:last'], true)) {
+        $expression = match ($key) {
+            'giving:first' => '(SELECT MIN(gd.donated_at)'.$base.')',
+            'giving:last' => '(SELECT MAX(gd.donated_at)'.$base.')',
+            default => 'gd.donated_at',
+        };
+        if (in_array($op, ['last_days','older_days'], true)) {
+            $params[] = audienceGivingRuleDays($value);
+            $condition = $op === 'older_days' ? "$expression<DATE_SUB(UTC_TIMESTAMP(6), INTERVAL ? DAY)"
+                : "($expression>=DATE_SUB(UTC_TIMESTAMP(6), INTERVAL ? DAY) AND $expression<=UTC_TIMESTAMP(6))";
+        } else {
+            $start = audienceGivingRuleDay($value, $node);
+            if ($op === 'between') {
+                $last = audienceGivingRuleDay(audienceText($node, 'end_date', 10), $node);
+                if ($last < $start) throw new InvalidArgumentException('The giving end date must be on or after the start date.');
+            } else $last = $start;
+            if ($op === 'before') { $condition = "$expression<?"; $params[] = audienceGivingRuleInstant($start); }
+            elseif ($op === 'after') { $condition = "$expression>=?"; $params[] = audienceGivingRuleInstant($start->modify('+1 day')->setTime(0, 0)); }
+            else {
+                $condition = "($expression>=? AND $expression<?)";
+                $params[] = audienceGivingRuleInstant($start);
+                $params[] = audienceGivingRuleInstant($last->modify('+1 day')->setTime(0, 0));
+            }
+        }
+        return $key === 'giving:date' ? 'EXISTS (SELECT 1'.$base.' AND '.$condition.')' : $condition;
+    }
+    if ($key === 'giving:change') {
+        $current = '(SELECT COALESCE(SUM(gd.amount),0)'.$base.audienceGivingRulePeriod($node, $params).')';
+        $previous = '(SELECT COALESCE(SUM(gd.amount),0)'.$base.audienceGivingRulePeriod($node, $params, true).')';
+        $comparison = match ($op) { 'increased'=>'>', 'decreased'=>'<', 'unchanged'=>'=' };
+        return "$current $comparison $previous";
+    }
+    $aggregate = match ($key) { 'giving:count'=>'COUNT(*)', 'giving:largest'=>'COALESCE(MAX(gd.amount),0)', default=>'COALESCE(SUM(gd.amount),0)' };
+    $window = match ($key) { 'giving:period_total'=>audienceGivingRulePeriod($node, $params), 'giving:count'=>audienceGivingRulePeriod($node, $params, allowAll: true), default=>'' };
+    if ($key === 'giving:count') {
+        if (!preg_match('/^\d{1,15}$/D', $value)) throw new InvalidArgumentException('Enter a whole gift count of zero or more.');
+    } elseif (!preg_match('/^\d{1,20}(?:\.\d{1,2})?$/D', $value)) throw new InvalidArgumentException('Enter a giving amount of zero or more with up to two decimal places.');
+    $params[] = $value;
+    $comparison = match ($op) { 'is'=>'=', 'is_not'=>'<>', 'gt'=>'>', 'gte'=>'>=', 'lt'=>'<', 'lte'=>'<=' };
+    return '(SELECT '.$aggregate.$base.$window.") $comparison CAST(? AS DECIMAL(32,2))";
+}

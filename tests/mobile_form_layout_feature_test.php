@@ -15,11 +15,11 @@ $engagement_styles = file_get_contents($root . '/src/assets/css/pages/index.css'
 expectMobileFormLayoutFeature(
     !str_contains($modern_styles, 'html.dark-mode body div:not(')
         && preg_match(
-            '/html body \.address-region-menu\s*\{[^}]*background:\s*var\(--surface\)\s*!important;/s',
+            '/:root\s*\{[^}]*--dropdown-background:\s*var\(--surface\);/s',
             $modern_styles
         ) === 1
         && preg_match(
-            '/html body \.phone-country-menu\s*\{[^}]*background:\s*var\(--surface\)\s*!important;/s',
+            '/html\.dark-mode\s*\{[^}]*--dropdown-background:\s*color-mix\(in srgb, var\(--surface\).*?var\(--text\)\);/s',
             $modern_styles
         ) === 1,
     'dark mode should preserve solid state and telephone dropdown menu surfaces.'

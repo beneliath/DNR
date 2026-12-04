@@ -271,7 +271,7 @@ import { audiencePageSizes, renderAudiencePagination } from './audience-paginati
     list.dataset.aiHistoryReady = '1';
       const items = historyItems.filter(item => item.created_at > historyCutoff && !hiddenRequests.has(item.client_request_id)); list.replaceChildren(); document.querySelector('[data-ai-history-empty]').hidden = items.length>0;
       if (resetHistoryButton) { resetHistoryButton.hidden = !canRemoveHistory; resetHistoryButton.disabled = items.length === 0 || historyChangePending; }
-      items.forEach(item => { const li=node('li');const button=node('button',undefined,'ai-history-open');button.type='button';button.setAttribute('aria-label',item.question);button.append(node('span',item.question),node('small',`${item.created_at.replace(/\.[0-9]+$/,'')} UTC · ${item.outcome}`));if(item.client_request_id===displayedRequest){button.className+=' is-current';button.setAttribute('aria-current','true');}button.addEventListener('click',async()=>{
+      items.forEach(item => { const li=node('li');const button=node('button',undefined,'ai-history-open');button.type='button';button.setAttribute('aria-label',item.question);button.append(node('span',item.question),node('small',`${window.DnrUserTime.format(item.created_at,{dateStyle:'medium',timeStyle:'medium'})} · ${item.outcome}`));if(item.client_request_id===displayedRequest){button.className+=' is-current';button.setAttribute('aria-current','true');}button.addEventListener('click',async()=>{
           if(busy&&active===item.client_request_id){question(item.question,item.client_request_id,false);return;}
           if(busy){generation++;active='';clearPending();setBusy(false);}
           // Opening saved work must keep the history in view. New requests still

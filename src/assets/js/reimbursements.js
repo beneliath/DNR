@@ -1,4 +1,11 @@
 'use strict';
+document.querySelectorAll('[data-reimbursement-void-open]').forEach(function (button) {
+  const dialog = document.getElementById(button.getAttribute('aria-controls'));
+  if (!dialog) return;
+  button.addEventListener('click', function () { dialog.showModal(); });
+  dialog.querySelector('[data-reimbursement-void-close]').addEventListener('click', function () { dialog.close(); });
+  if (dialog.hasAttribute('data-open-on-load')) dialog.showModal();
+});
 document.querySelectorAll('[data-mileage-calculation]').forEach(function (summary) {
   const form = summary.closest('form');
   const start = form.querySelector('[data-mileage-start]');

@@ -86,6 +86,15 @@ run_integration_suite() {
         compose exec -T -u www-data -e DNR_INTEGRATION_TEST=1 -e DNR_INTEGRATION_TARGET=disposable \
             -e DNR_TEST_SOURCE_DIR=/var/www/html web php "/opt/dnr/${test_file}" </dev/null || status=$?
         compose stop audience-jobs </dev/null
+        if [ "$status" -eq 0 ]; then
+            compose exec -T -u www-data -e DNR_INTEGRATION_TEST=1 -e DNR_INTEGRATION_TARGET=disposable \
+                web php /opt/dnr/tests/audience_ses_alert_admin_fixture.php </dev/null
+            compose run --rm --no-deps --entrypoint php \
+                -e DNR_INTEGRATION_TEST=1 -e DNR_INTEGRATION_TARGET=disposable \
+                -e MYSQL_USER=dnrmaildispatch -e MYSQL_PASSWORD_FILE=/run/secrets/test_dispatch_password \
+                -v "${DNR_MYSQL_MAIL_DISPATCH_PASSWORD_FILE:?Disposable dispatch password required}:/run/secrets/test_dispatch_password:ro" \
+                web /opt/dnr/tests/audience_delivery_worker_privileges_test.php </dev/null
+        fi
         return "$status"
     fi
     if [ "$test_name" = 'record_merge_privileges_integration_test.php' ]; then
@@ -157,6 +166,7 @@ run_integration_suite() {
     if [ "$test_name" = 'ai_coach_http_integration_test.php' ] \
         || [ "$test_name" = 'restore_session_http_integration_test.php' ] \
         || [ "$test_name" = 'audience_ai_terminal_http_integration_test.php' ] \
+        || [ "$test_name" = 'audience_notification_history_http_integration_test.php' ] \
         || [ "$test_name" = 'audience_workspace_performance_http_integration_test.php' ] \
         || [ "$test_name" = 'audience_public_security_http_integration_test.php' ] \
         || [ "$test_name" = 'bulk_delete_http_integration_test.php' ] \
@@ -214,9 +224,7 @@ run_integration_suite() {
             -v "${PWD}/src:/var/www/html:ro" \
             maintenance "/opt/dnr/${test_file}" </dev/null
         if [ "$test_name" = 'database_backup_integration_test.php' ]; then
-            # The synthetic fixture holds both archive copies before testing restore.
-            # Use the disposable file volume rather than the production restore
-            # tmpfs budget, which holds only the decrypted input archive.
+            # Exercise streamed export and disk-backed restore above the former 2 GiB cap.
             compose_isolated run --rm --no-deps --entrypoint php \
                 -e DNR_INTEGRATION_TARGET=disposable \
                 -e DNR_DESTRUCTIVE_BACKUP_TEST=isolated-restore -e DNR_LARGE_BACKUP_TEST=1 \

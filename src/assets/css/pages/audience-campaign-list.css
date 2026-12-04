@@ -71,19 +71,25 @@
 .campaign-list-table time{display:block;font-size:calc(14px * var(--audience-font-scale,1))}
 .campaign-list-table time small{margin-top:4px}
 .campaign-list-table .campaign-status{margin:0;padding:2px 7px;font-size:calc(13px * var(--audience-font-scale,1))}
-.campaign-list-table .campaign-status[data-status=sent]{background:var(--audience-subscribed)}
+body.audience-app .campaign-list-table .campaign-status[data-status=sent]{background:#15803d!important;color:#fff!important}
+html.dark-mode body.audience-app .campaign-list-table .campaign-status[data-status=sent]{background:#4ade80!important;color:#052e16!important}
+body.audience-app .campaign-list-table .campaign-status[data-status=paused]{background:#ffedd5!important;color:#9a3412!important}
+html.dark-mode body.audience-app .campaign-list-table .campaign-status[data-status=paused]{background:#512f16!important;color:#fed7aa!important}
+body.audience-app .campaign-list-table .campaign-status[data-status=scheduled]{background:#dbeafe!important;color:#1e40af!important}
+html.dark-mode body.audience-app .campaign-list-table .campaign-status[data-status=scheduled]{background:#1e3a5f!important;color:#bfdbfe!important}
 .campaign-list-table .campaign-status-date{font-size:calc(12px * var(--audience-font-scale,1));color:var(--audience-muted);margin-top:6px}
 .campaign-list-table .campaign-analytics{gap:16px;text-align:left;font-size:calc(14px * var(--audience-font-scale,1))}
 .campaign-list-table .campaign-analytics small{font-size:calc(14px * var(--audience-font-scale,1));margin:0 0 3px}
 .campaign-recipient-count{display:block;color:var(--audience-muted);font-size:calc(12px * var(--audience-font-scale,1));margin-top:3px}
 .campaign-editor{font-size:calc(14px * var(--audience-font-scale,1));overflow-wrap:anywhere}
 .campaign-list-table .campaign-row-actions{gap:var(--audience-action-gap,16px)}
+.campaign-list-table .campaign-row-actions:not([data-mm-actions]){margin-inline-start:auto;--record-action-item-align:end}
 .campaign-list-table .campaign-row-actions .audience-button{padding:6px 9px;font-size:calc(13px * var(--audience-font-scale,1));min-height:32px}
 .campaign-list-table .campaign-icon-button{display:inline-flex;align-items:center;justify-content:center;background:transparent}
 .campaign-list-table .campaign-icon-button:hover{background:var(--audience-hover)}
 .campaign-list-table .campaign-list-empty{text-align:center;padding:56px 20px}
 @media(min-width:1100px){
-  .campaign-list-table [data-campaign-column=actions]{position:sticky;right:0;background:var(--audience-surface);box-shadow:-6px 0 8px -8px var(--audience-shadow)}
+  .campaign-list-table [data-campaign-column=actions]{position:sticky;right:0;background:var(--audience-surface)}
   .campaign-list-table th[data-campaign-column=actions]{background:var(--audience-heading-bg)}
 }
 @media(max-width:1000px){

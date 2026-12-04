@@ -30,6 +30,35 @@ try{
     $db->execute_query('UPDATE marketing_contacts SET created_at=?,updated_at=? WHERE id=?',['2026-10-26 12:00:00','2026-10-26 12:01:00',$person]);
     $db->execute_query('UPDATE marketing_contact_events SET created_at=? WHERE contact_id=?',['2026-10-26 12:00:00',$person]);
     $path='audience.php?view=contacts&q='.rawurlencode($email);
+    $reimbursementRequests = [];
+    foreach (['active', 'archived', 'draft'] as $state) {
+        $requestHash = bin2hex(random_bytes(8));
+        $db->execute_query('INSERT INTO reimbursement_requests (request_hash,user_id,start_date,end_date,status,is_archived,created_at,submitted_at) VALUES (?,?,?,?,?,?,?,?)', [
+            $requestHash, $users['editor'], '2026-01-01', '2026-12-01',
+            $state === 'draft' ? 'draft' : 'submitted', (int) ($state === 'archived'),
+            '2026-12-02 00:22:40', $state === 'draft' ? null : '2026-12-02 00:23:01',
+        ]);
+        $reimbursementRequests[$state] = $requestHash;
+    }
+    $checkReimbursementTimes = static function (string $created, string $submitted) use ($editor, $reimbursementRequests, $expect): void {
+        foreach ($reimbursementRequests as $state => $hash) {
+            $response = $editor('reimbursement_requests.php?show=' . ($state === 'archived' ? 'archived' : 'active') . '&q=' . $hash);
+            $document = new DOMDocument();
+            @$document->loadHTML($response['body']);
+            $xpath = new DOMXPath($document);
+            $times = $xpath->query('//time[@class="reimbursement-request-timestamp"]');
+            $expected = $state === 'draft' ? [$created] : [$created, $submitted];
+            $actual = [];
+            foreach ($times as $time) $actual[] = trim($time->textContent);
+            $expect($response['status'] === 200 && $actual === $expected, $state . ' reimbursement timestamps follow the profile timezone');
+            $expect($times->item(0)?->getAttribute('datetime') === '2026-12-02T00:22:40Z', 'Reimbursement machine-readable creation time retains its UTC instant');
+            $expect($xpath->query('//time[@datetime="2026-01-01"]')->item(0)?->textContent === '2026-01-01', 'Expense dates retain their business date');
+            if ($state === 'draft') {
+                $expect(trim($xpath->query('//table[contains(@class,"reimbursement-request-table")]//tbody/tr/td[9]')->item(0)?->textContent ?? '') === '—', 'Draft submission time remains empty');
+            }
+        }
+    };
+    $checkReimbursementTimes('2026-12-02 00:22:40 UTC', '2026-12-02 00:23:01 UTC');
     $page=$editor('profile.php');
     $expect($page['status']===200&&str_contains($page['body'],'name="display_timezone"')&&str_contains($page['body'],'value="America/Chicago"')&&str_contains($page['body'],'Not Selected — UTC'),'Profile offers canonical timezone choices and explicit fallback');
     $expect(str_contains($page['body'],'name="user-timezone" content="UTC"'),'Unset preference reaches browser configuration as UTC');
@@ -48,6 +77,7 @@ try{
     $expect(str_contains($profile['body'],'Oct 26, 2026, 7:00 AM CDT')&&str_contains($profile['body'],'name="user-timezone" content="America/Chicago"'),'Connection profile and activity use the same timezone as the Audience list');
     $templates=$editor('email_templates.php?q='.rawurlencode('Timezone template '.$suffix));
     $expect(str_contains($templates['body'],'Oct 26, 2026, 7:00 AM CDT'),'Email Templates includes time of day in the selected timezone');
+    $checkReimbursementTimes('2026-12-01 18:22:40 CST', '2026-12-01 18:23:01 CST');
     $campaignId=$store->createCampaign(['name'=>'Timezone calendar '.$suffix,'campaign_type'=>'plain-text']);
     $db->execute_query('UPDATE marketing_campaigns SET created_at=?,updated_at=? WHERE id=?',['2026-10-26 02:00:00','2026-10-26 02:00:00',$campaignId]);
     $calendar=$editor('audience.php?view=campaigns&layout=calendar&month=2026-10&search='.rawurlencode('Timezone calendar '.$suffix));
@@ -69,8 +99,10 @@ try{
     $other=$reviewer($path);$expect(str_contains($other['body'],'2026-10-26 17:30 IST'),'Audience supports fractional timezone offsets');
     $expect($save($editor,'')['status']===302&&$db->execute_query('SELECT display_timezone FROM users WHERE id=?',[$users['editor']])->fetch_assoc()['display_timezone']===null,'Clearing the preference stores NULL');
     $audience=$editor($path);$expect(str_contains($audience['body'],'2026-10-26 12:00 UTC'),'Clearing preference restores explicit UTC throughout Audience');
+    $checkReimbursementTimes('2026-12-02 00:22:40 UTC', '2026-12-02 00:23:01 UTC');
     $db->execute_query('UPDATE users SET display_timezone=? WHERE id=?',['Asia/Tokyo',$users['editor']]);
     $audience=$editor($path);$expect(str_contains($audience['body'],'2026-10-26 21:00 JST'),'Existing sessions reload changes made on another device');
+    $checkReimbursementTimes('2026-12-02 09:22:40 JST', '2026-12-02 09:23:01 JST');
     $stored=$store->person($person);$expect(str_starts_with($stored['created_at'],'2026-10-26 12:00:00')&&str_starts_with($stored['updated_at'],'2026-10-26 12:01:00'),'Display preferences never rewrite stored UTC instants');
     $admin=$clients['admin'];$expect($save($admin,'America/Chicago')['status']===302,'SuperAdmin display preference saves');
     $request=aiCoachValidateRequest(['question'=>'Timezone request '.$suffix,'page'=>'help.php'],'admin');$requestId=aiCoachRecordRequest($db,$request,$users['admin']);

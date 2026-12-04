@@ -26,6 +26,8 @@ html { scrollbar-gutter: stable; }
   --surface-hover: #f1f5f9;
   --border: #dfe4ec;
   --border-strong: #c8d0dc;
+  --dropdown-background: var(--surface);
+  --dropdown-border: var(--border-strong);
   --text: #172033;
   --text-muted: #667085;
   --text-subtle: #596579;
@@ -118,6 +120,8 @@ html.dark-mode {
   --surface-hover: #222c39;
   --border: #303b49;
   --border-strong: #465364;
+  --dropdown-background: color-mix(in srgb, var(--surface) 96%, var(--text));
+  --dropdown-border: #c3ccd8;
   --text: #f3f6fb;
   --text-muted: #b5becc;
   --text-subtle: #8f9bad;
@@ -373,6 +377,9 @@ body.has-app-shell.account-context-active {
   padding-top: 0 !important;
 }
 html:has(body.account-context-active) { overflow: hidden; }
+@media (width > 860px) and (not (pointer: coarse)) {
+  body.has-app-shell.account-context-active:has(dialog:modal) { overflow-y: hidden; }
+}
 .account-identity-banner {
   position: fixed;
   z-index: 84;
@@ -861,6 +868,7 @@ html body .role-preview-control .role-preview-fields button {
   display: inline-flex !important;
   align-items: center;
   justify-content: center;
+  font-weight: 400 !important;
   line-height: 1 !important;
 }
 
@@ -2264,11 +2272,15 @@ html body #open-calendar-app.is-opening:focus-visible {
   position: relative;
 }
 
-html body .container > .engagement-form {
+html body .container > :is(.engagement-form, .directory-form) {
   padding: 0;
   border: 0 !important;
   background: transparent !important;
   box-shadow: none;
+}
+
+.directory-form > .directory-form-fields {
+  padding: clamp(20px, 4vw, 32px);
 }
 
 .form-section {
@@ -3829,6 +3841,12 @@ html body .admin-unlock-banner .admin-unlock-lock-button:is(:hover, :focus-visib
   opacity: 1;
 }
 
+.action-icon-button[data-tooltip-dismissed]::after,
+.admin-unlock-banner .action-icon-button[data-tooltip-dismissed]:not([aria-busy="true"])::before {
+  opacity: 0;
+  transition: none;
+}
+
 html body :is(button, input, select, textarea, a):focus-visible:not(.coach-control-highlight) {
   outline: 2px solid var(--primary) !important;
   outline-offset: 2px !important;
@@ -3910,7 +3928,7 @@ textarea::placeholder {
   margin-bottom: 0;
 }
 
-.container > form:not(.footer-logout-form):not(.sidebar-logout-form):not(.engagement-form, .profile-form, .inquiry-conversion-form, .follow-up-task-form, .standard-event-task-form, [data-task-bulk], [data-email-template-editor], .bulk-delete-toolbar),
+.container > form:not(.footer-logout-form):not(.sidebar-logout-form):not(.engagement-form, .directory-form, .profile-form, .inquiry-conversion-form, .follow-up-task-form, .standard-event-task-form, [data-task-bulk], [data-email-template-editor], .bulk-delete-toolbar),
 .security-card,
 .organization-details,
 .contact-details,
@@ -3923,7 +3941,7 @@ textarea::placeholder {
   box-shadow: var(--shadow-sm);
 }
 
-.container > form:not(.footer-logout-form):not(.sidebar-logout-form):not(.engagement-form, .profile-form, .inquiry-conversion-form, .follow-up-task-form, .standard-event-task-form, [data-task-bulk], [data-email-template-editor], .bulk-delete-toolbar) {
+.container > form:not(.footer-logout-form):not(.sidebar-logout-form):not(.engagement-form, .directory-form, .profile-form, .inquiry-conversion-form, .follow-up-task-form, .standard-event-task-form, [data-task-bulk], [data-email-template-editor], .bulk-delete-toolbar) {
   padding: clamp(20px, 4vw, 32px);
 }
 
@@ -5050,15 +5068,32 @@ html body .register-button[disabled] {
 }
 
 /* Popovers and dialogs */
+/* Match MessageMonkey's rounded dropdown surface, including dynamic pickers.
+   Native select menus retain the browser's selection popup. */
+html body:not(.audience-app) :is(
+  [role="listbox"]:not(select), [role="menu"],
+  .app-popover, .date-picker-calendar, .calendar-day-popover
+) {
+  border: 1px solid var(--dropdown-border);
+  border-radius: 12px;
+  background: var(--dropdown-background);
+  color: var(--text);
+  box-shadow: 0 8px 24px #0002;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+html body:not(.audience-app) .calendar-day-popover-items {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
 .app-popover {
   display: grid;
   gap: 12px;
   padding: 14px;
-  border: 1px solid var(--border) !important;
-  border-radius: var(--radius-md) !important;
-  background: var(--surface) !important;
-  color: var(--text) !important;
-  box-shadow: 0 18px 42px color-mix(in srgb, var(--text) 16%, transparent);
 }
 
 .app-popover-title {
@@ -5982,7 +6017,8 @@ html.dark-mode .login-secondary-link a {
     padding-inline: 16px;
   }
 
-  .container > form:not(.footer-logout-form):not(.sidebar-logout-form):not(.engagement-form, .profile-form, .inquiry-conversion-form, .follow-up-task-form, .standard-event-task-form, [data-task-bulk], [data-email-template-editor], .bulk-delete-toolbar),
+  .container > form:not(.footer-logout-form):not(.sidebar-logout-form):not(.engagement-form, .directory-form, .profile-form, .inquiry-conversion-form, .follow-up-task-form, .standard-event-task-form, [data-task-bulk], [data-email-template-editor], .bulk-delete-toolbar),
+  .directory-form > .directory-form-fields,
   .security-card,
   .organization-details,
   .contact-details {
@@ -6158,10 +6194,6 @@ html body .address-country-menu {
   max-height: 20rem;
   padding: 6px;
   overflow-y: auto;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--surface) !important;
-  box-shadow: var(--shadow-md);
 }
 
 html body .address-country-option {
@@ -6272,10 +6304,6 @@ html body .address-region-menu {
   max-height: 20rem;
   padding: 6px;
   overflow-y: auto;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--surface) !important;
-  box-shadow: var(--shadow-md);
 }
 
 html body .address-region-option {
@@ -6412,10 +6440,6 @@ html body .phone-country-menu {
   max-height: 20rem;
   padding: 6px;
   overflow-y: auto;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--surface) !important;
-  box-shadow: var(--shadow-md);
 }
 
 html body .phone-country-option {
@@ -7172,6 +7196,8 @@ html.dark-mode .filter-chip.is-archived-visibility {
 html.dark-mode .list-context-tabs { --inactive-tab-color: #666666; }
 .list-context-tabs > a {
   display: inline-grid;
+  align-items: center;
+  column-gap: 8px;
   flex: none;
   padding: 20px 0 16px;
   border-bottom: 3px solid transparent;
@@ -7181,7 +7207,7 @@ html.dark-mode .list-context-tabs { --inactive-tab-color: #666666; }
 }
 .list-context-tabs > a[aria-current="page"] { color: var(--text); border-bottom-color: var(--primary); font-weight: 600; }
 /* Reserve the selected label's width without changing the inactive typography. */
-.list-context-tabs > a > span,
+.list-context-tabs > a > span:not(.list-count-badge),
 .list-context-tabs > a::after,
 .filter-chip[data-width-label] > span,
 .filter-chip[data-width-label]::after { grid-area: 1 / 1; }
@@ -7192,6 +7218,8 @@ html.dark-mode .list-context-tabs { --inactive-tab-color: #666666; }
   pointer-events: none;
 }
 .list-context-tabs > a::after { font-weight: 600; }
+.list-count-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 1.5em; padding: 1px 7px; border-radius: 5px; background: color-mix(in srgb, var(--primary) 9%, var(--surface)); color: var(--text); font-size: .875em; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.5; }
+.list-context-tabs > a > .list-count-badge { grid-area: 1 / 2; }
 .filter-chip[data-width-label] { display: inline-grid; }
 /* Keep the filter row in place when Archived hides the creation action. */
 .page-heading [data-visibility-placeholder] { visibility: hidden; }
@@ -7409,6 +7437,30 @@ html body .unified-list-filter > button { min-height: 42px; }
     margin-left: 0;
   }
 }
+.directory-filter-row > .list-search-form:has(> .directory-clear-filters) {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  column-gap: 12px;
+  width: min(28rem, 100%);
+}
+.directory-filter-row > .list-search-form:has(> .directory-clear-filters) > input[type="search"]:placeholder-shown {
+  padding-inline-end: 12px;
+}
+.directory-filter-row .directory-clear-filters {
+  grid-area: 1 / 3;
+}
+@container record-list (max-width: 26rem) {
+  .directory-filter-row > .list-search-form:has(> .directory-clear-filters) > :is(input[type="search"], .clear-search) {
+    grid-column: 1 / -1;
+  }
+  .directory-filter-row > .list-search-form:has(> .directory-clear-filters) > :is(button, .directory-clear-filters) {
+    grid-row: 2;
+  }
+  .directory-filter-row > .list-search-form:has(> .directory-clear-filters) > .search-icon {
+    grid-area: 1 / 1 / 2 / -1;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+}
 @container (max-width: 40rem) {
   .bulk-delete-toolbar {
     display: grid;
@@ -7439,7 +7491,7 @@ html body .unified-list-filter > button { min-height: 42px; }
 @media (max-width: 760px) {
     .mobile-record-table.sortable-table thead { position: static; display: block; width: auto; height: auto; overflow: visible; clip-path: none; margin-bottom: 14px; }
     .mobile-record-table.sortable-table thead tr { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; border: 0; border-radius: 0; overflow: visible; background: transparent !important; box-shadow: none; }
-    .mobile-record-table.sortable-table thead th { padding: 0; border: 0; background: transparent !important; }
+    .mobile-record-table.sortable-table thead th { padding: 0 !important; border: 0 !important; background: transparent !important; }
     .mobile-record-table.sortable-table thead th:not([aria-sort]) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @media (max-width: 720px) {
@@ -7476,6 +7528,7 @@ html body :is(.task-actions, .context-task-actions, .context-task-heading-action
     column-gap: var(--record-action-gap, 16px) !important;
 }
 .form-draft-panel { border-bottom: 1px solid var(--border); padding-bottom: 1rem; margin-bottom: 1rem; }
+.directory-form > .form-draft-panel { border-bottom: 0; padding-bottom: 0; min-width: 0; margin: 0; }
 .form-draft-panel button { margin-right: .5rem; }
 .form-draft-panel > summary { cursor: pointer; }
 .form-draft-panel > summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; }

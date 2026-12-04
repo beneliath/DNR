@@ -22,7 +22,7 @@ RUN edition=dbip-city-lite-2026-11.mmdb.gz \
     && echo 'b69c625515f636ac92112b71df26bb92a5748f648c79bad124ecd9ba1c97bf4a  /tmp/city.mmdb.gz' | sha256sum -c - \
     && gzip -dc /tmp/city.mmdb.gz > /tmp/dbip-city-lite.mmdb
 
-FROM php:8.6.0-apache@sha256:0b06b358a7d59cca80e0528aad0e49b43208c3a74754ffcd8a12d7727058511e
+FROM php:8.6.0-apache@sha256:17e914da4f48db2a395f3a9e69206cd311b2d8dfdebc802477a31a69a246ecff
 
 # PHP 8.5 includes OPcache in the binary; do not build it as a shared extension.
 # Install the extensions used by the database and PDF export dependencies,
@@ -67,7 +67,7 @@ RUN a2enconf zz-dnr-security zz-dnr-capacity zz-dnr-short-links \
 COPY --from=dependencies /app/vendor/ /opt/dnr/vendor/
 COPY VERSION /opt/dnr/VERSION
 RUN install -d -m 0755 /opt/dnr/bin /opt/dnr/backup-public /opt/dnr/geoip \
-    && install -d -o www-data -g www-data -m 0700 /var/lib/dnr/files
+    && install -d -o www-data -g www-data -m 0700 /var/lib/dnr/files /var/lib/dnr/backups /var/lib/dnr/backup-work /var/lib/dnr/audience-exports
 COPY --from=audience-geoip --chmod=0444 /tmp/dbip-city-lite.mmdb /opt/dnr/geoip/dbip-city-lite.mmdb
 COPY docker/dbip-city-NOTICE /opt/dnr/geoip/NOTICE
 COPY --chmod=0644 scripts/compile_device_detector_yaml.php /opt/dnr/bin/compile_device_detector_yaml.php
@@ -95,6 +95,9 @@ COPY --chmod=0644 scripts/process_inbound_mail.php /opt/dnr/bin/process_inbound_
 COPY --chmod=0644 scripts/reconcile_inbound_mail.php /opt/dnr/bin/reconcile_inbound_mail.php
 COPY --chmod=0644 scripts/process_email_outbox.php /opt/dnr/bin/process_email_outbox.php
 COPY --chmod=0644 scripts/native_backup_crypto.php /opt/dnr/bin/native_backup_crypto.php
+COPY --chmod=0755 docker/backup-entrypoint.sh /usr/local/bin/dnr-backup-entrypoint
+COPY --chmod=0644 scripts/check_database_backup_health.php /opt/dnr/bin/check_database_backup_health.php
+COPY --chmod=0644 scripts/process_database_backups.php /opt/dnr/bin/process_database_backups.php
 COPY --chmod=0644 scripts/backup_endpoint.php /opt/dnr/backup-public/export.php
 COPY --chmod=0644 scripts/migrate_persistent_files.php /opt/dnr/bin/migrate_persistent_files.php
 COPY --chmod=0644 scripts/restore_database.php /opt/dnr/bin/restore_database.php

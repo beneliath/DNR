@@ -64,7 +64,7 @@ try {
             $returned = recordHttp($returnPath, $editorSession, null, [], $cookies);
             $dom = new DOMDocument(); @$dom->loadHTML($returned['body']); $xpath = new DOMXPath($dom);
             $selected = $xpath->query('//div[@aria-label="Engagement Lifecycle Filter"]//a[@aria-current="true"]')->item(0);
-            $visibility = $xpath->query('//nav[@class="list-context-tabs"]/a[@aria-current="page"]')->item(0);
+            $visibility = $xpath->query('//nav[@class="list-context-tabs"]/a[@aria-current="page"]/span[1]')->item(0);
             expectRecordHttp($returned['status'] === 200 && $selected instanceof DOMElement
                 && trim($selected->textContent) === 'Scheduled'
                 && $visibility instanceof DOMElement && trim($visibility->textContent) === 'Active',

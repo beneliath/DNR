@@ -15,6 +15,26 @@ recovery notification. The deployment incident alerts on its first failure.
 Push tokens and notification credentials stay private
 on s1 and are never stored in this repository.
 
+## Background database backups
+
+The worker runs inside each Account's existing `backup` container. Gatus's
+`docker-health` targets (`moed-backup-1` and `moed-account-<key>-backup-1`)
+therefore cover both its API and worker; no separate service or notification
+connection is needed. Automatic discovery also covers newly provisioned Accounts.
+The Docker probe checks the worker process, its persisted heartbeat, the API,
+queued jobs older than three minutes, progress stalled for fifteen minutes,
+and the latest failed job within 24 hours. A later successful backup resolves
+that failure. Encryption, verification and checksum scanning all advance the
+heartbeat; an idle worker must report within three minutes. Missing/stopped
+workers remain failures across container replacement. Normal Gatus thresholds
+and deployment-maintenance suppression continue to apply.
+
+Deploy `check_database_backup_health.php`, the worker, and the Compose health
+command together. A healthy API alone is insufficient. Read health details with
+`docker inspect <account-backup-container>` and inspect the originating
+Database Backup page for job errors. The monitor does not retry jobs, disclose
+their contents or keys, or send a separate notification stream.
+
 ## Host checks
 
 | Check | Required evidence |
@@ -41,6 +61,20 @@ alert. See systemd's [journalctl documentation](https://www.freedesktop.org/soft
 and [job event definitions](https://github.com/systemd/systemd/blob/main/src/systemd/sd-messages.h).
 
 ## New services and releases
+
+Audience ZIP preparation uses the existing `audience-jobs` worker in every Account.
+Its Docker health probe checks the heartbeat, writable private export storage,
+the free-space reserve (1 GiB by default), archive failures from the past 24 hours,
+and queued/building archives without progress for 30 minutes. The worker renews
+its heartbeat while writing CSVs and compressing ZIPs. `Audience ZIP downloads`
+also appears in the Account Operations queue report and Gatus queue-outcome check.
+Expired downloads are normal; an editor can prepare them again. Failures require
+fixing the cause and retrying the affected export. Campaign preparation and resends
+remain in the existing `mail-dispatch` worker, with its existing health/queue checks.
+
+Ship the worker health script, source, image, and `audience_exports` volume mounts
+together. Only `audience-jobs` writes that private volume; web and download pools
+mount it read-only. No new worker service or monitoring token is needed.
 
 `scripts/gatus_moed.py` augments the existing collector. Every minute it discovers
 long-running containers in the `moed` and `moed-account-*` Compose projects and

@@ -24,7 +24,7 @@
 .analytics-click-map{display:block;width:100%;height:650px;border:1px solid var(--audience-border);border-radius:4px;background:white;margin:16px 0}
 .analytics-click-map-text{height:240px}
 .analytics-click-map-toggle:is(:hover,:focus-visible){background:var(--audience-action-hover-bg)!important;border-color:var(--audience-action-hover-color)!important;color:var(--audience-action-hover-color)!important}
-.analytics-message-options{scrollbar-gutter:stable;scroll-snap-type:y mandatory}
+.analytics-message-options{overscroll-behavior:contain;scrollbar-gutter:stable;scroll-snap-type:y mandatory}
 .analytics-message-options>label.audience-check{margin:0;padding:15px 0;scroll-snap-align:start}
 .analytics-recipient-report .analytics-tabs{min-width:0;max-width:100%;overflow-x:auto;white-space:nowrap;flex-wrap:nowrap}.analytics-recipient-report .analytics-tabs a{flex:0 0 auto}
 .analytics-horizontal-bars svg{display:block;width:100%;height:18px}.analytics-horizontal-bars rect{fill:#4479bd}.analytics-horizontal-bars rect.negative{fill:#c34659}

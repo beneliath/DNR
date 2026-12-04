@@ -89,6 +89,15 @@ const fixtures = [
                         checks++;
                     }
                     if (name.startsWith('list:') && name !== 'list:audit_log') {
+                        if (name !== 'list:speakers') {
+                            const badges = page.locator('.list-context-tabs .list-count-badge');
+                            assert.deepEqual(await badges.allTextContents(), name === 'list:reimbursement_cost_centers' ? ['1,234','12','0'] : ['1,234','0']);
+                            assert(await badges.evaluateAll(nodes => nodes.every(node => {
+                                const badge = node.getBoundingClientRect(), tab = node.parentElement.getBoundingClientRect();
+                                const label = node.previousElementSibling.getBoundingClientRect();
+                                return badge.x >= label.right + 7 && badge.right <= tab.right + 1 && badge.bottom <= tab.bottom;
+                            })), name + ' keeps count badges beside their labels without clipping');
+                        }
                         // Content and action availability may change, but the controls used
                         // to switch visibility must stay under the pointer after navigation.
                         const stable = await page.locator('.page-heading, .summary-grid, .list-context-tabs, .list-context-tabs a, .list-search-form input[type=search], .engagement-date-window label, .engagement-filter-group').evaluateAll(nodes => nodes.map(node => {

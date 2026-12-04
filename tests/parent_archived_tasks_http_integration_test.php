@@ -45,8 +45,13 @@ function parentWorkQueue(string $session, array $parent, array $query, array $ex
     }
     $dom = new DOMDocument(); @$dom->loadHTML($page['body']); $xpath = new DOMXPath($dom);
     $visibilityLabels = array_map(static fn($node) => trim($node->textContent),
-        iterator_to_array($xpath->query('//nav[@class="list-context-tabs"]//a')));
-    expectParentWork($visibilityLabels === ['Active', 'Archived'], 'Visibility tabs have no numeric counts');
+        iterator_to_array($xpath->query('//nav[@class="list-context-tabs"]/a/span[1]')));
+    expectParentWork($visibilityLabels === ['Active', 'Archived'], 'Visibility tabs retain their labels beside the counts');
+    $visibilityCounts = $xpath->query('//nav[@class="list-context-tabs"]/a/span[@class="list-count-badge"]');
+    expectParentWork($visibilityCounts->length === 2, 'Both visibility tabs show count badges');
+    $selectedCount = $xpath->query('//nav[@class="list-context-tabs"]/a[@aria-current="page"]/span[@class="list-count-badge"]')->item(0);
+    expectParentWork($selectedCount !== null && (int) str_replace(',', '', $selectedCount->textContent) === count($expected),
+        'Selected visibility count matches the filtered work');
     foreach ($counts as $view => $count) {
         $node = $xpath->query('//a[contains(@class,"summary-card") and contains(@href,"view=' . $view . '")]//strong')->item(0);
         expectParentWork($node !== null && (int) $node->textContent === $count, 'Summary matches visible work: ' . $view);

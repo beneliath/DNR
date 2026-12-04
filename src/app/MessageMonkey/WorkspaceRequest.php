@@ -10,10 +10,12 @@ use Dnr\Http\RequestInput;
 final class WorkspaceRequest
 {
     private const CONTROLLERS = [
+        'subsplash' => ['subsplash'],
         'manual' => ['manual'],
         'assistant' => ['assistant'],
         'analytics' => ['home', 'analytics'],
         'inbox' => ['inbox'],
+        'notifications' => ['notifications'],
         'flows' => ['automations', 'flow', 'flow-templates', 'flow-report'],
         'collection' => ['forms', 'form', 'form-settings', 'landing-pages', 'surveys', 'collection-report', 'preferences', 'collection-create'],
         'design' => ['templates', 'designer'],
@@ -22,6 +24,7 @@ final class WorkspaceRequest
     ];
 
     private const ACTION_PREFIXES = [
+        'subsplash' => ['subsplash_'],
         'inbox' => ['inbox_'],
         'flows' => ['flow_'],
         'campaigns' => ['campaign_', 'delivery_'],
@@ -69,7 +72,8 @@ final class WorkspaceRequest
 
     public function requiresDeliveryAdmin(): bool
     {
-        return $this->view === 'delivery' || str_starts_with($this->action, 'delivery_');
+        return $this->view === 'delivery' || str_starts_with($this->action, 'delivery_')
+            || $this->action === 'campaign_review_uncertain';
     }
 
     public function requiresTransferAccess(): bool

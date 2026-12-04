@@ -228,7 +228,7 @@ if ($summary_result) {
 
 // Prepare and execute the query
 $archive_value = $show_archived ? 1 : 0;
-$where = "e.is_deleted = {$archive_value}";
+$where = '1=1';
 $query_values = [];
 $bind_types = '';
 if ($lifecycle_filter !== 'all') {
@@ -255,6 +255,8 @@ if ($date_error !== '') {
         $bind_types .= 's';
     }
 }
+$listCounts = listStatusCounts($conn, "FROM engagements e LEFT JOIN organizations o ON e.organization_id=o.id WHERE $where", $query_values, ['active'=>'e.is_deleted=0','archived'=>'e.is_deleted=1']);
+$where = "e.is_deleted = {$archive_value} AND " . $where;
 $pagination_where = $where;
 $pagination_types = $bind_types;
 $pagination_values = $query_values;
@@ -376,7 +378,7 @@ $list_current_url = paginationUrl('engagements.php' . $list_url(), $current_page
                 <?php renderListContextTabs([
                     'active' => ['Active', $list_url(['status' => 'active'])],
                     'archived' => ['Archived', $list_url(['status' => 'archived'])],
-                ], $list_status, 'Engagement Status'); ?>
+                ], $list_status, 'Engagement Status', $listCounts); ?>
                 <div class="control-group engagement-filter-group" aria-label="Engagement Lifecycle Filter">
                     <span class="control-label">Lifecycle:</span>
                     <div class="engagement-filter-options">
@@ -406,6 +408,7 @@ $list_current_url = paginationUrl('engagements.php' . $list_url(), $current_page
                 <button type="submit" data-pending-reminder="list-search" class="button-secondary" data-engagement-date-apply>Apply</button>
                 <a href="<?php echo htmlspecialchars($list_url(['date_from' => '', 'date_to' => '', 'cursor' => null]), ENT_QUOTES, 'UTF-8'); ?>" class="button-secondary">Reset Dates</a>
             </fieldset>
+            <a href="engagements.php" class="button-secondary">Clear Filters</a>
             </div>
             <?php if ($date_error !== ''): ?><p class="error" role="alert"><?php echo htmlspecialchars($date_error, ENT_QUOTES, 'UTF-8'); ?></p><?php endif; ?>
         </form>

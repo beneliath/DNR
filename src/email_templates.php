@@ -51,6 +51,7 @@ $message = (string) ($_SESSION['email_template_message'] ?? '');
 $error = (string) ($_SESSION['email_template_error'] ?? '');
 unset($_SESSION['email_template_message'], $_SESSION['email_template_error']);
 $pageSize = paginationPageSizePreference('email_templates', $_GET['per_page'] ?? null, 20, [20, 50, 100]);
+$listCounts = listStatusCounts($conn, 'FROM email_message_templates WHERE LOCATE(?, name)>0 OR LOCATE(?, subject_template)>0', [$search,$search], ['active'=>'is_archived=0','archived'=>'is_archived=1']);
 $from = 'FROM email_message_templates WHERE is_archived = ? AND (LOCATE(?, name) > 0 OR LOCATE(?, subject_template) > 0)';
 $pagination = queryPagination($conn, $from, 'iss', [$archived, $search, $search], $pageSize, $_GET['page'] ?? null);
 $offset = $pagination['offset'];
@@ -81,15 +82,20 @@ $paginationUrl = $listUrl . '&' . http_build_query(['q' => $search, 'per_page' =
     <?php renderListContextTabs([
         'active' => ['Active', 'email_templates.php?' . http_build_query(['status' => 'active', 'engagement_id' => $engagementId, 'q' => $search, 'per_page' => $pageSize])],
         'archived' => ['Archived', 'email_templates.php?' . http_build_query(['status' => 'archived', 'engagement_id' => $engagementId, 'q' => $search, 'per_page' => $pageSize])],
-    ], $status, 'Email Template Status'); ?>
+    ], $status, 'Email Template Status', $listCounts); ?>
     <div class="list-controls">
         <form method="get" action="email_templates.php" class="list-search-form unified-list-filter" role="search">
             <input type="hidden" name="status" value="<?php echo $status; ?>">
             <?php if ($engagementId !== null): ?><input type="hidden" name="engagement_id" value="<?php echo $engagementId; ?>"><?php endif; ?>
-            <label class="visually-hidden" for="template-search">Search Email Templates</label><span class="search-icon" aria-hidden="true">⌕</span>
-            <input type="search" id="template-search" name="q" maxlength="255" value="<?php echo htmlspecialchars($search, ENT_QUOTES, 'UTF-8'); ?>" placeholder="Search Email Templates">
-            <?php if ($search !== ''): ?><a href="<?php echo htmlspecialchars($listUrl, ENT_QUOTES, 'UTF-8'); ?>" class="clear-search">Clear</a><?php endif; ?>
-            <button type="submit" class="button-secondary" data-pending-reminder="list-search">Search</button>
+            <div class="email-template-search-field">
+                <label class="visually-hidden" for="template-search">Search Email Templates</label><span class="search-icon" aria-hidden="true">⌕</span>
+                <input type="search" id="template-search" name="q" maxlength="255" value="<?php echo htmlspecialchars($search, ENT_QUOTES, 'UTF-8'); ?>" placeholder="Search Email Templates">
+                <?php if ($search !== ''): ?><a href="<?php echo htmlspecialchars($listUrl, ENT_QUOTES, 'UTF-8'); ?>" class="clear-search">Clear</a><?php endif; ?>
+            </div>
+            <div class="email-template-search-actions">
+                <button type="submit" class="button-secondary" data-pending-reminder="list-search">Search</button>
+                <a href="email_templates.php<?php echo $engagementId !== null ? '?engagement_id=' . $engagementId : ''; ?>" class="button-secondary">Clear Filters</a>
+            </div>
         </form>
     </div>
     <p class="result-context"><?php echo $archived ? 'Restore a template to make it available again. Administrators can permanently delete archived templates.' : 'Active templates appear in the engagement email composer. Changes apply to future messages.'; ?> Custom message is always available for writing from scratch.</p>
@@ -101,11 +107,11 @@ $paginationUrl = $listUrl . '&' . http_build_query(['q' => $search, 'per_page' =
                 <?php foreach ($templates as $template): ?>
                     <?php $roles = json_decode((string) $template['suggested_roles_json'], true); $roles = is_array($roles) ? $roles : []; ?>
                     <tr>
-                        <td><?php echo (int) $template['sort_order']; ?></td>
-                        <td><a class="record-link" href="edit_email_template.php?id=<?php echo (int) $template['id']; ?><?php echo $contextQuery; ?>"><?php echo htmlspecialchars((string) $template['name'], ENT_QUOTES, 'UTF-8'); ?></a><small class="task-notes-preview"><?php echo htmlspecialchars((string) $template['subject_template'], ENT_QUOTES, 'UTF-8'); ?></small></td>
-                        <td><?php echo htmlspecialchars($roles !== [] ? implode(' · ', array_map('engagementContactRoleLabel', $roles)) : 'Choose when composing', ENT_QUOTES, 'UTF-8'); ?></td>
-                        <td><?php echo htmlspecialchars(formatUserTimestamp($template['updated_at'], 'M j, Y, g:i A'), ENT_QUOTES, 'UTF-8'); ?></td>
-                        <td><div class="task-actions email-template-actions" data-icon-only>
+                        <td data-label="Order"><?php echo (int) $template['sort_order']; ?></td>
+                        <td data-label="Template"><a class="record-link" href="edit_email_template.php?id=<?php echo (int) $template['id']; ?><?php echo $contextQuery; ?>"><?php echo htmlspecialchars((string) $template['name'], ENT_QUOTES, 'UTF-8'); ?></a><small class="task-notes-preview"><?php echo htmlspecialchars((string) $template['subject_template'], ENT_QUOTES, 'UTF-8'); ?></small></td>
+                        <td data-label="Suggested Contacts"><?php echo htmlspecialchars($roles !== [] ? implode(' · ', array_map('engagementContactRoleLabel', $roles)) : 'Choose when composing', ENT_QUOTES, 'UTF-8'); ?></td>
+                        <td data-label="Updated"><?php echo htmlspecialchars(formatUserTimestamp($template['updated_at'], 'M j, Y, g:i A'), ENT_QUOTES, 'UTF-8'); ?></td>
+                        <td data-label="Actions"><div class="task-actions email-template-actions" data-icon-only>
                             <a href="edit_email_template.php?id=<?php echo (int) $template['id']; ?><?php echo $contextQuery; ?>" class="action-button action-icon-button <?php echo $canManage && !$archived ? 'edit-button' : 'view-button'; ?>" aria-label="<?php echo $canManage && !$archived ? 'Edit' : 'View'; ?> Email Template" title="<?php echo $canManage && !$archived ? 'Edit' : 'View'; ?>" data-tooltip="<?php echo $canManage && !$archived ? 'Edit' : 'View'; ?>"><?php echo actionIconSvg($canManage && !$archived ? 'edit' : 'view'); ?></a>
                             <?php if ($canManage): ?>
                                 <form method="post" action="email_templates.php">

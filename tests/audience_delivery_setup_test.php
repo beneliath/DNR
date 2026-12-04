@@ -17,4 +17,14 @@ $expect(audienceSendingDkimKey($key),'RSA public key is parseable');
 $expect(!audienceSendingDkimKey('v=DKIM1; p='.base64_encode(str_repeat('x',64))),'Random bytes are not a DKIM RSA key');
 $expect(!audienceSendingDkimKey($key.'; p=duplicate'),'Duplicate DKIM key tags rejected');
 $expect(!audienceSendingDmarc(['v=DMARC1; p=none; p=reject']),'Duplicate policy tags fail');
+$expect(audienceSendingDns('_dmarc.example.org','TXT',static fn()=>[])===[],
+    'A successful DNS lookup with no policy remains a missing record');
+$expect(audienceSendingDmarc(audienceSendingDns('_dmarc.example.org','TXT',static fn()=>[['txt'=>'v=DMARC1; p=quarantine']])),
+    'A published policy passes through the DNS adapter');
+try{
+    audienceSendingDns('_dmarc.example.org','TXT',static fn()=>false);
+    throw new RuntimeException('A resolver outage was treated as a missing policy.');
+}catch(AudienceDnsUnavailableException $error){
+    $expect(str_contains($error->getMessage(),'temporarily unavailable'),'DNS failure has a retryable explanation');
+}
 echo "Delivery setup validation: $checks checks passed.\n";

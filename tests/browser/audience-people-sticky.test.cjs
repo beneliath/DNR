@@ -15,7 +15,7 @@ const root=path.resolve(__dirname,'../..');
    const file=path.join(root,'src',url.pathname);return fs.existsSync(file)&&fs.statSync(file).isFile()?route.fulfill({body:fs.readFileSync(file),contentType:file.endsWith('.css')?'text/css':file.endsWith('.js')?'text/javascript':'image/svg+xml'}):route.fulfill({status:404,body:''});
   });
   await page.goto('https://sticky.test/audience.php?fixture_role=admin');
-  const scroll=page.getByRole('region',{name:'Connections table',exact:true}),table=page.locator('[data-people-table]');
+  const scroll=page.getByRole('region',{name:'Connections Table',exact:true}),table=page.locator('[data-people-table]');
   if(viewport.width===390){
    // Phone layouts intentionally scroll the document and render connection cards.
    // Desktop keeps the surrounding workspace fixed and scrolls only the table.

@@ -52,6 +52,8 @@ if ($fixtureKind === 'report-outcomes') {
             'started_at'=>'2026-10-25 09:00:00','steps'=>[]];
     }
 }
+$flowStatusCounts=['active'=>3,'archived'=>1];
+$catalog=audienceRuleCatalog($fixtureSegmentFields??$fields,$tags,$fixtureSegmentGroups??$groups,$fixtureSegmentCampaigns??[],$fixtureSegmentLinks??[]);
 echo '<!doctype html><html lang="en">';
 renderPageHead('Mobile automation fixture',['styles'=>['assets/css/pages/audience.min.css','assets/css/pages/audience-flows.min.css'],'scripts'=>['assets/js/audience.min.js','assets/js/audience-flows.min.js']]);
 require __DIR__.'/../../src/templates/audience/workspace.php';echo '</html>';

@@ -227,6 +227,20 @@ test('GET PDF forms preserve selections and reset on success, failure, timeout, 
     }
 });
 
+test('database backup downloads use browser feedback without changing the link or starting timers', () => {
+    const page = fixture();
+    const href = 'database_backup_download.php?job=' + 'a'.repeat(32);
+    const link = node('A', 'Download Backup', {href});
+    assert.equal(downloadKind(link, page.win.location.href), 'native');
+    assert.equal(page.api.isDownload(link.href), true, 'Page loading recognizes the backup as a download.');
+    assert.equal(page.emit('window', 'click', link).defaultPrevented, false);
+    assert.equal(link.getAttribute('href'), href);
+    assert.equal(link.textContent, 'Download Backup');
+    assert.equal(link.getAttribute('aria-busy'), null);
+    assert.equal(page.timers.size, 0);
+    assert.equal(page.body.childNodes.length, 1);
+});
+
 test('download detection covers app exports and ignores remote links', () => {
     for (const href of ['download_reimbursement.php?id=1', 'inquiries.php?export=csv', 'ai_coach_improvements.php?export=1',
         'short_link_qr.php?code=x&download=1', 'short_link.php?code=x&download=slidedeck',

@@ -103,6 +103,23 @@ trait AudienceInboxForward
         return array_column($rows, 'forward_state', 'thread_id');
     }
 
+    private function inboxAcceptedForwards(array $messageIds): array
+    {
+        if (!$messageIds || !$this->inboxForwardingInstalled()) return [];
+        $slots = implode(',', array_fill(0, count($messageIds), '?'));
+        $rows = $this->all("SELECT f.message_id, f.recipient_email, s.delivery_started_at AS forwarded_at
+            FROM marketing_inbox_forwards f
+            JOIN marketing_service_mail s ON s.audience_id=f.audience_id AND s.id=f.service_mail_id
+            WHERE f.audience_id=? AND f.message_id IN ($slots) AND s.state='accepted'
+            ORDER BY s.delivery_started_at, s.id", [$this->audienceId, ...$messageIds]);
+
+        $forwards = [];
+        foreach ($rows as $row) {
+            $forwards[$row['message_id']][] = ['email'=>$row['recipient_email'], 'forwarded_at'=>$row['forwarded_at']];
+        }
+        return $forwards;
+    }
+
     /** Trash/purge already hold the same per-thread lock as dispatch. */
     private function cancelInboxForwards(int $threadId, bool $purge): void
     {

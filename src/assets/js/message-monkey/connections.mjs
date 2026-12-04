@@ -1,11 +1,42 @@
 import {$, $$, el, button, setValue, hidden, request, workspaceUrl} from './dom.mjs';
 import {initializeSegmentBuilder} from './segments.mjs';
+import {initializeTooltipDismissal} from '../tooltip-dismissal.mjs';
 
 export const iconTooltipCaretLeft = (rect, tooltipLeft, tooltipWidth) =>
     Math.max(6, Math.min(tooltipWidth - 20, rect.left + rect.width / 2 - tooltipLeft - 7));
 
 export function initializeConnectionsWorkspace(config, show) {
     const audienceUrl = params => workspaceUrl(config, params);
+    $('[data-donation-now]')?.addEventListener('click', event => {
+        const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US-u-nu-latn', {
+            timeZone: event.currentTarget.dataset.timezone,
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23', timeZoneName: 'longOffset',
+        }).formatToParts(new Date()).map(part => [part.type, part.value]));
+        const input = $('#donation-date');
+        const offset = parts.timeZoneName.replace('GMT', '') || '+00:00';
+        input.value = `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second}${offset}`;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.focus();
+    });
+    $$('[data-donation-edit]').forEach(control => control.addEventListener('click', () => {
+        const values = JSON.parse(control.dataset.donationEdit);
+        const form = $('#donation-editor form');
+        form.reset();
+        ['donation_id', 'version', 'donation_date', 'donation_amount'].forEach(key => setValue(form, key, values[key] ?? ''));
+        $('#donation-editor-title').textContent = values.donation_id ? 'Edit Donation' : 'Add Donation';
+        $('#donation-editor .audience-notice')?.remove();
+        show('donation-editor');
+    }));
+    $$('[data-donation-delete]').forEach(control => control.addEventListener('click', async () => {
+        if (!(await window.DnrAdminUnlock?.request())) return;
+        const values = JSON.parse(control.dataset.donationDelete);
+        const form = $('#donation-delete form');
+        ['donation_id', 'version'].forEach(key => setValue(form, key, values[key]));
+        $('[data-donation-delete-description]').textContent = `$${values.donation_amount} USD recorded on ${values.donation_date}`;
+        $('#donation-delete .audience-notice')?.remove();
+        show('donation-delete');
+    }));
     const definitionSelection = $('[data-definition-selection]');
     if (definitionSelection) {
         const items = $$('[data-definition-item]'), all = $('[data-definition-all]', definitionSelection);
@@ -120,13 +151,19 @@ export function initializeConnectionsWorkspace(config, show) {
     // Reference hover help is also available on keyboard focus and remains hoverable.
     let openTooltip = null;
     const hideTooltip = tooltip => { tooltip.hidePopover(); tooltip.hidden = true; if (openTooltip === tooltip) openTooltip = null; };
+    const tooltipDisplays = new WeakMap();
+    initializeTooltipDismissal({
+        onDismiss: () => { if (openTooltip) hideTooltip(openTooltip); },
+        onPointerReentry: target => tooltipDisplays.get(target)?.(),
+    });
     $$('[data-audience-tooltip], .action-icon-button[data-tooltip], .audience-account-tools>[data-tooltip]').forEach((target, index) => {
         const icon = target.matches('.action-icon-button, .audience-account-tools>[data-tooltip]');
         const tooltip = el('div', {id: `audience-tooltip-${index}`, role: 'tooltip', class: `audience-tooltip${icon ? ' audience-icon-tooltip' : ''}`, popover: 'manual', hidden: true}, target.dataset.audienceTooltip || target.dataset.tooltip);
         document.body.append(tooltip); target.setAttribute('aria-describedby', tooltip.id);
         let timer;
-        const hide = () => hideTooltip(tooltip);
+        const hide = () => { window.clearTimeout(timer); hideTooltip(tooltip); };
         const display = () => {
+            if (target.hasAttribute('data-tooltip-dismissed')) return;
             if (target.matches('.audience-nav-item.selected') && document.body.classList.contains('audience-sidebar-collapsed') && !mobileNavigation.matches) return;
             window.clearTimeout(timer); if (openTooltip && openTooltip !== tooltip) hideTooltip(openTooltip);
             tooltip.textContent = target.dataset.audienceTooltip || target.dataset.tooltip;
@@ -142,10 +179,10 @@ export function initializeConnectionsWorkspace(config, show) {
             tooltip.style.top = `${Math.max(8, Math.min(beside ? rect.top + (rect.height - box.height) / 2 : above ? rect.top - box.height - 8 : rect.bottom + 8, innerHeight - box.height - 8))}px`;
         };
         const hideLater = () => { timer = window.setTimeout(() => { if (!target.matches(':hover,:focus') && !tooltip.matches(':hover')) hide(); }, 140); };
+        tooltipDisplays.set(target, display);
         target.addEventListener('mouseenter', display); target.addEventListener('focus', display);
         target.addEventListener('mouseleave', hideLater); target.addEventListener('blur', hideLater);
         tooltip.addEventListener('mouseenter', () => window.clearTimeout(timer)); tooltip.addEventListener('mouseleave', hideLater);
-        target.addEventListener('click', hide);
     });
     document.addEventListener('keydown', event => { if (event.key === 'Escape' && openTooltip) { hideTooltip(openTooltip); } });
     window.addEventListener('scroll', () => { if (openTooltip) { hideTooltip(openTooltip); } }, true);
@@ -217,11 +254,12 @@ export function initializeConnectionsWorkspace(config, show) {
         let stored; try { stored = JSON.parse(localStorage.getItem(key)); } catch (_) { /* Optional preference. */ }
         // Upgrade the former default while preserving explicitly customized layouts.
         const formerDefaults = [
+            ['email', 'first_name', 'last_name', 'tags', 'email_status', 'source', 'created_at', 'updated_at'],
             ['email', 'first_name', 'last_name', 'tags', 'source', 'created_at', 'updated_at'],
             ['email', 'first_name', 'last_name', 'tags', 'email_status', 'source', 'created_at'],
             ['email', 'first_name', 'last_name', 'tags', 'email_status', 'created_at']
         ];
-        if (Array.isArray(stored?.visible) && formerDefaults.some(columns => JSON.stringify([...stored.visible].sort()) === JSON.stringify([...columns].sort()))) stored = {...stored, visible:defaultVisible};
+        if (!(Array.isArray(stored?.order) && stored.order.includes('all_time_giving')) && Array.isArray(stored?.visible) && formerDefaults.some(columns => JSON.stringify([...stored.visible].sort()) === JSON.stringify([...columns].sort()))) stored = {...stored, visible:defaultVisible};
         let committed = {
             order: ['email', ...new Set([...(Array.isArray(stored?.order) ? stored.order : defaults), ...defaults].filter(k => k !== 'email' && defaults.includes(k)))],
             visible: ['email', ...(Array.isArray(stored?.visible) ? stored.visible : defaultVisible).filter(k => k !== 'email' && defaults.includes(k))]
@@ -341,7 +379,7 @@ export function initializeConnectionsWorkspace(config, show) {
     const descriptions = {
         archive: 'Archive connections to exclude them from campaigns while retaining their profiles and permission history.',
         restore: 'Unarchive connections. Their existing email subscription status is preserved.',
-        subscribe: 'Cleaned addresses require a corrected email address before subscription.',
+        subscribe: 'Subscribe these connections, including previously cleaned addresses. For cleaned addresses, include the reason for retrying in the permission record.',
         unsubscribe: 'Stop audience email for these connections. Cleaned addresses remain suppressed.',
         delete: 'Permanently remove personal data and prevent these addresses from being imported again. This cannot be undone.',
         tag: 'Add this tag without changing other tags.', untag: 'Remove this tag. Connections and their other tags will be kept.',
@@ -507,7 +545,8 @@ export function initializeConnectionsWorkspace(config, show) {
     $$('[data-import-mapping]').forEach(select => select.addEventListener('change', () => { $('[data-new-field-name]', select.parentElement).hidden = select.value !== 'new_text'; }));
 
     const openSegment = initializeSegmentBuilder(config, show, currentFiltersReady, filterSummary);
-    if (config.job && ['queued', 'processing'].includes(config.job.state) && $('[data-job-panel]')) {
+    const archivePending = (jobState, state) => jobState === 'complete' && ['queued', 'building'].includes(state);
+    if (config.job && $('[data-job-panel]') && (['queued', 'processing'].includes(config.job.state) || archivePending(config.job.state, $('[data-job-panel]').dataset.archiveState))) {
         let stopped = false;
         const showError = message => { $('[data-job-error]').textContent = message; $('[data-job-error]').hidden = false; };
         const poll = async () => {
@@ -517,7 +556,8 @@ export function initializeConnectionsWorkspace(config, show) {
                 $('[data-job-progress]').value = Number(status.processed);
                 $('[data-job-progress-label]').textContent = `${Number(status.processed).toLocaleString()} of ${Number(status.total).toLocaleString()} processed`;
                 $$('[data-job-stat]').forEach(node => { node.textContent = Number(status[node.dataset.jobStat]).toLocaleString(); });
-                if (!['queued', 'processing'].includes(status.state)) { stopped = true; location.reload(); return; }
+                if (!['queued', 'processing'].includes(status.state) && !archivePending(status.state, status.archive_state)) { stopped = true; location.reload(); return; }
+                if (archivePending(status.state, status.archive_state)) $('[data-job-heading]').textContent = 'Preparing Your Download';
                 window.setTimeout(poll, 1500);
             } catch (error) { showError(`${error.message} You can reload or resume this operation from history.`); }
         };

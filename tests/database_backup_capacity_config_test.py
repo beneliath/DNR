@@ -31,35 +31,48 @@ class BackupCapacityConfigurationTest(unittest.TestCase):
     def test_export_and_restore_have_consistent_limits(self):
         for name in ['web', 'backup', 'maintenance']:
             with self.subTest(service=name):
-                self.assertEqual(int(self.services[name]['environment']['DNR_DATABASE_BACKUP_MAX_BYTES']), 2 * GIB)
+                self.assertEqual(int(self.services[name]['environment']['DNR_DATABASE_BACKUP_MAX_BYTES']), 0)
 
-    def test_resources_cover_archive_copies_and_process_overhead(self):
-        for name, copies in [('backup', 2), ('web', 1), ('maintenance', 1)]:
+    def test_disk_backed_storage_is_isolated(self):
+        backup = self.services['backup']
+        self.assertLessEqual(self.temporary_bytes('backup'), 64 * MIB)
+        self.assertLessEqual(int(backup['mem_limit']), 2 * GIB)
+        self.assertIn('/usr/local/bin/dnr-backup-entrypoint', backup['entrypoint'])
+        self.assertEqual(backup['healthcheck']['test'], ['CMD', 'php', '/opt/dnr/bin/check_database_backup_health.php'])
+        self.assertTrue(any(v.get('source') == 'backup_jobs' for v in backup['volumes']))
+        self.assertTrue(any(v.get('source') == 'backup_restore_work' for v in self.services['maintenance']['volumes']))
+        for name in ('web', 'downloads'):
+            self.assertFalse(any(v.get('source') in ('backup_jobs', 'backup_restore_work') for v in self.services[name]['volumes']))
+            self.assertNotIn('MYSQL_BACKUP_PASSWORD_FILE', self.services[name]['environment'])
+        self.assertTrue(any(v.get('source') == 'uploaded_files' and v.get('read_only') for v in backup['volumes']))
+
+    def test_jobs_are_independent_of_request_timeout(self):
+        endpoint = (ROOT / 'scripts/backup_endpoint.php').read_text()
+        self.assertNotIn('createDatabaseBackup(', endpoint)
+        self.assertIn('enqueueDatabaseBackup', endpoint)
+        ingress = (ROOT / 'docker/apache-ingress.conf').read_text()
+        self.assertIn('database_backup_download', ingress)
+        self.assertNotIn('timeout=930', ingress)
+        self.assertIn('timeout --signal=TERM --kill-after=10s 6h', (ROOT / 'docker/backup-entrypoint.sh').read_text())
+
+    def test_image_qualification_preserves_private_storage(self):
+        result = subprocess.run([
+            'docker', 'compose', '--env-file', '/dev/null', '-p', 'backup-capacity-contract',
+            '-f', str(ROOT / 'docker-compose.yaml'),
+            '-f', str(ROOT / 'docker-compose.dev.yaml'),
+            '-f', str(ROOT / 'docker-compose.ci-image.yaml'),
+            '--profile', 'maintenance', 'config', '--format', 'json',
+        ], env={key: value for key, value in os.environ.items()
+                if not key.startswith(('DNR_', 'COMPOSE_', 'MYSQL_'))},
+            check=True, capture_output=True, text=True)
+        qualified = json.loads(result.stdout)['services']
+        private_storage = {'backup_jobs', 'backup_restore_work', 'audience_exports'}
+        for name in ('backup', 'maintenance', 'web', 'downloads', 'audience-jobs'):
+            def mounts(services):
+                return {(v['source'], v['target'], v.get('read_only', False))
+                        for v in services[name]['volumes'] if v.get('source') in private_storage}
             with self.subTest(service=name):
-                temporary = self.temporary_bytes(name)
-                self.assertGreaterEqual(temporary, copies * 2 * GIB + 512 * MIB)
-                self.assertGreaterEqual(int(self.services[name]['mem_limit']), temporary + 512 * MIB)
-
-    def test_outer_timeouts_outlast_inner_export(self):
-        def number(path, pattern):
-            return int(re.search(pattern, (ROOT / path).read_text()).group(1))
-        exporter = number('scripts/backup_endpoint.php', r'set_time_limit\((\d+)\)')
-        apache = number('docker/apache-backup.conf', r'max_execution_time (\d+)')
-        client = number('src/database_backup_client.php', r'CURLOPT_TIMEOUT => (\d+)')
-        web = number('src/database_maintenance.php', r'set_time_limit\((\d+)\)')
-        ingress = number('docker/apache-ingress.conf', r'ProxyPass "/database_maintenance.php"[^\n]*? timeout=(\d+)')
-        browser = number('src/assets/js/database-backup.js', r'Date.now\(\) - started >= (\d+)') / 1000
-        self.assertGreaterEqual(exporter, 900)
-        self.assertGreaterEqual(apache, exporter)
-        self.assertTrue(exporter < client < web < ingress < browser)
-        for path in ['scripts/account_lifecycle_local.py', 'scripts/configure_local_account_gateway.py']:
-            with self.subTest(gateway=path):
-                routes = [line for line in (ROOT / path).read_text().splitlines()
-                          if 'ProxyPass ' in line and 'database_maintenance.php' in line]
-                self.assertTrue(routes)
-                for route in routes:
-                    self.assertEqual(int(re.search(r' timeout=(\d+)', route).group(1)), ingress)
-
+                self.assertEqual(mounts(qualified), mounts(self.services))
 
 if __name__ == '__main__':
     unittest.main()

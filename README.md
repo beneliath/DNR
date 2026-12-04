@@ -1033,7 +1033,11 @@ can also show a labeled current estimate from the saved IP alongside an incomple
 - `DNR_MYSQL_ROOT_PASSWORD_FILE`, `DNR_MYSQL_APP_PASSWORD_FILE`, `DNR_MYSQL_BACKUP_PASSWORD_FILE`, `DNR_MYSQL_MAINTENANCE_PASSWORD_FILE`, `DNR_MYSQL_GEOCODER_PASSWORD_FILE`, `DNR_MYSQL_MAIL_INGEST_PASSWORD_FILE`, and `DNR_MYSQL_MAIL_DISPATCH_PASSWORD_FILE`: host paths to independent secret files. The isolated `backup` service uses the read-only full-schema backup identity after independently checking the administrator’s current role, password, and fresh 2FA or recovery code; the everyday `web` service has no backup credential; ordinary web requests, geocoding, inbound parsing, outbound delivery, migration, and destructive maintenance retain separate identities with only their required privileges.
 - `DNR_BACKUP_PASSWORD_FILE`: host path to the temporary file containing the exact password of the backup being restored. It is mounted only in the maintenance profile and should be emptied or removed immediately after the restore is verified.
 - `DNR_2FA_KEY_FILE`: host path to the Docker secret containing the base64-encoded 2FA encryption key; defaults to `./secrets/dnr_2fa_encryption_key`.
-- `DNR_DATABASE_BACKUP_MAX_BYTES`: maximum unencrypted backup size; defaults to `2147483648` bytes (2 GiB / 2048 MiB), and may be lowered to a minimum of 1 MiB. The exporter has a 6 GiB memory limit and 4.5 GiB temporary-storage allowance to hold plaintext and encrypted copies together; web downloads and maintenance restores each have 2.5 GiB of temporary storage, and maintenance has a 4 GiB memory limit. Temporary storage counts against container and host RAM, so provision capacity for all active accounts and ordinary application traffic. Backup creation is bounded to 15 minutes, with slightly longer internal client and ingress timeouts. The maintenance page estimates capacity; larger databases use the native encrypted deployment backup. Backup and restore plaintext exists only in the relevant container's memory-backed `/tmp`.
+- `DNR_DATABASE_BACKUP_MAX_BYTES`: optional maximum uncompressed serialized backup size. The default `0` uses available disk capacity; an explicit limit must be at least 1 MiB. Export and restore share this setting. Remove an old explicit `2147483648` value or set it to `0` when adopting background exports, unless a 2 GiB policy limit is intentional.
+- `DNR_DATABASE_BACKUP_FREE_RESERVE_BYTES`: free disk space that export/restore must preserve; defaults to 1 GiB. The exporter checks before starting and during writes. Keep enough host storage for retained archives and concurrent account activity. Do not rely on compression estimates to guarantee capacity.
+- The isolated `backup` service runs a worker and internal API. It streams compressed encrypted archives to its private `backup_jobs` volume with a 1.5 GiB container memory limit and 64 MiB `/tmp`; it never stages a plaintext export. A job is limited to six hours, independent of browser timeouts. Completed downloads expire after 24 hours. Retention cleanup runs in the worker and defers deletion while a download is active. Back up valuable archives elsewhere before expiry; this staging volume is not disaster-recovery storage.
+- The CLI-only `maintenance` service stages decrypted input in `backup_restore_work`, outside the web/exporter mounts, with a 1 GiB memory limit and 64 MiB `/tmp`. Provision disk for the uncompressed archive plus restored uploaded files. Use host disk encryption. Normal completion/failure removes plaintext; an interrupted restore is cleaned on the next CLI restore after acquiring the database lock. Operators should remove leftover `dnr-decrypted-backup-*` files from this private volume after an abandoned restore, with all maintenance processes stopped.
+
 - `DB_HOST`, `MYSQL_DATABASE`, `MYSQL_USER`, and `MYSQL_PASSWORD_FILE`: runtime database connection settings for non-Compose deployments. `MYSQL_BACKUP_USER` and `MYSQL_BACKUP_PASSWORD_FILE` configure the isolated exporter’s read-only connection. Keep them out of the everyday web process. Non-Compose web deployments must set `DNR_BACKUP_SERVICE_URL` to their private exporter endpoint; do not publish that service on the Internet. Compose uses the fixed `dnr` database with restricted `dnruser` and `dnrbackup` accounts.
 
 #### Outbound mail
@@ -1231,6 +1235,31 @@ Treat encrypted files as
 secrets, use a strong unique backup password, and keep the password separately in a password
 manager. A forgotten backup password cannot be recovered.
 
+Backup creation runs independently of the browser. The page polls short status requests and
+recovers its job when reopened in the same signed-in browser. Once ready, **Download Backup**
+streams from a separate download pool with byte-range resume and retry support. The archive's
+SHA-256 is shown for comparison with the saved file. A ready state confirms archive creation and
+verification, not that a browser finished saving it. Signing out, losing that session, or revoking
+administrator access removes access to its downloads; create a fresh backup after signing in again.
+
+The exporter checks current role, account, password and a fresh second factor before enqueueing.
+Its private queue contains only a short-lived derived key sealed with a purpose-specific key from
+the application encryption key; it never stores either password or the authentication code. The
+sealed key is removed when work starts and on failure. Encryption streams directly to disk, then
+the worker authenticates/decompresses the result and compares its complete plaintext digest before
+publishing it. A restart or six-hour timeout fails an interrupted snapshot and removes partial files;
+it never continues a snapshot across database transactions. Start a new job with fresh credentials.
+The normal web/download pools hold no full-schema database credential and cannot mount job storage.
+There is one active backup job per account. No database schema migration is required.
+
+When releasing this change, rebuild the application image and recreate `backup` for every active
+account so the worker and private volumes exist; update the ingress/download configuration as part
+of the same qualified release. A source bind mount alone does not start the worker. Monitor backup
+service health, free disk space and failed job messages. Keep the existing native, restore-verified
+deployment backup procedure for scheduled/off-host recovery copies. Qualify changes with
+`python3 scripts/integration_environment.py backups`: it uses disposable accounts, checks authentication
+and resumable HTTP delivery, and restores a synthetic archive larger than 2 GiB.
+
 A restore is accepted only when the backup schema exactly matches the deployed database schema.
 Install the matching DNR version and run its migrations before restoring. The data replacement is
 transactional and automatically rolls back on failure. Restore first validates the complete archive,
@@ -1301,6 +1330,24 @@ repository root. The example deliberately renames the selected archive to
 `backups/restore.dnrbackup`, so the commands can be copied without shell globs or unresolved path
 variables.
 
+Select the target Account's Compose project, environment file, and complete enabled override
+set before starting. Use that same selection for every command below; the bare `docker compose`
+examples assume the selected deployment's normal Compose configuration. Do not run a member
+Account restore against the primary Account's database or volumes.
+
+The maintenance container runs as `www-data`. Its configured database secrets, backup password,
+and archive must be readable by that identity. A host-owned mode-`600` file may not be readable
+through a Linux bind mount; retain private ownership or ACLs that allow only the operator and
+the maintenance identity. Check the identity with
+`docker compose --profile maintenance run --rm --no-deps --entrypoint id maintenance`.
+Resolve any permission failure before running the restore; do not make secrets world-readable.
+
+Restore uses the private `backup_restore_work` disk volume for the complete decrypted archive.
+Allow space for that uncompressed data, uploaded-file installation, and the configured free-space
+reserve (1 GiB by default). A small compressed download can require substantially more disk space.
+Normal success and failure remove decrypted staging; a later restore removes staging left by
+an interrupted process after acquiring the account's restore lock.
+
 1. Check out the exact DNR release that created the backup. Restore the matching
    `secrets/dnr_2fa_encryption_key`; create or restore the independent root, application,
    backup-reader, maintenance, geocoder, inbound-mail, and outbound-mail database secret files;
@@ -1344,6 +1391,21 @@ variables.
    chmod 600 secrets/backup_password
    ```
 
+   Before proceeding, verify access using the same maintenance identity as the restore:
+
+   ```sh
+   docker compose --profile maintenance run --rm -T --no-deps --entrypoint sh maintenance -ec '
+     test -r /backups/restore.dnrbackup
+     test -r "$DNR_BACKUP_PASSWORD_FILE"
+     test -r "$MYSQL_PASSWORD_FILE"
+     test -r "$MYSQL_BACKUP_PASSWORD_FILE"
+     test -w "$DNR_DATABASE_BACKUP_TEMP_PATH"
+   '
+   ```
+
+   A failed check means file ownership, private ACLs, configured paths, or restore-volume access
+   must be corrected before continuing. This check does not print secret contents.
+
 4. Before stopping the application, make an independent plaintext SQL safety dump of the current
    database. This file is the rollback point and contains secrets, so retain mode `600` and store it
    only on the deployment host. Keep the existing `uploaded_files` volume intact: the SQL dump
@@ -1360,7 +1422,7 @@ variables.
    that same overlay set as well:
 
    ```sh
-   docker compose stop ingress web downloads backup geocoder file-monitor data-maintenance ai-coach-worker receipt-previews document-scans
+   docker compose stop ingress web downloads backup audience-jobs geocoder file-monitor data-maintenance ai-coach-worker receipt-previews document-scans
    docker compose ps
    ```
 
@@ -1396,7 +1458,7 @@ variables.
    error:
 
    ```sh
-   docker compose up -d web downloads backup geocoder file-monitor data-maintenance ingress
+   docker compose up -d --wait web downloads backup audience-jobs geocoder file-monitor data-maintenance ingress
    install -m 600 /dev/null secrets/backup_password
    rm -f backups/restore.dnrbackup
    ```
@@ -1407,8 +1469,12 @@ variables.
    ```sh
    docker compose run --rm migrator
    docker compose run --rm --no-deps file-migrator
-   docker compose up -d web downloads backup geocoder file-monitor data-maintenance ingress
+   docker compose up -d --wait web downloads backup audience-jobs geocoder file-monitor data-maintenance ingress
    ```
+
+   In both the failure and success paths, also restart every previously enabled mail, cache, AI,
+   receipt-preview, or document worker stopped in step 5, through the same override set. Do not
+   enable services that were disabled before recovery. Check their health before reopening access.
 
 9. Wait for the health check, inspect service status, and run the schema health check directly:
 
@@ -1465,12 +1531,12 @@ as in step 5, prepare a fresh recovery generation, import the safety dump, rerun
 configuration, and restart the services:
 
 ```sh
-docker compose stop ingress web downloads backup geocoder file-monitor data-maintenance ai-coach-worker receipt-previews document-scans
+docker compose stop ingress web downloads backup audience-jobs geocoder file-monitor data-maintenance ai-coach-worker receipt-previews document-scans
 docker compose --profile maintenance run --rm --no-deps --entrypoint php maintenance /opt/dnr/bin/restore_security.php prepare
 docker compose exec -T db sh -c 'MYSQL_PWD="$(cat "$MYSQL_ROOT_PASSWORD_FILE")" mysql -uroot dnr' < backups/pre-restore-safety.sql
 docker compose exec -T db sh -c 'MYSQL_PWD="$(cat "$MYSQL_ROOT_PASSWORD_FILE")" mysql -uroot dnr -e "UPDATE users SET auth_version = auth_version + 1"'
 docker compose run --rm migrator
-docker compose up -d web downloads backup geocoder file-monitor data-maintenance ingress
+docker compose up -d --wait web downloads backup audience-jobs geocoder file-monitor data-maintenance ingress
 docker compose exec web php /opt/dnr/bin/check_schema.php
 ```
 

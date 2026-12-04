@@ -65,6 +65,9 @@ services:
     volumes:
       - ./src:/var/www/html:ro
       - ./scripts/backup_endpoint.php:/opt/dnr/backup-public/export.php:ro
+      - ./scripts/check_database_backup_health.php:/opt/dnr/bin/check_database_backup_health.php:ro
+      - ./scripts/process_database_backups.php:/opt/dnr/bin/process_database_backups.php:ro
+      - ./docker/backup-entrypoint.sh:/usr/local/bin/dnr-backup-entrypoint:ro
       - ./docker/php-development.ini:/usr/local/etc/php/conf.d/zz-dnr-development.ini:ro
 
   # Plaintext development HTTP is deliberately isolated from the production

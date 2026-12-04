@@ -71,6 +71,9 @@ try {
     foreach (['editor', 'reviewer'] as $role) {
         $session = $sessions[$role];
         expectBulkHttp(bulkHttp('bulk_delete.php', $session, ['csrf_token' => $session[1], 'action' => 'review', 'entity' => 'task', 'selected_ids' => [1]])['status'] === 403, 'Non-admin roles cannot bulk delete.');
+        expectBulkHttp(bulkHttp('bulk_delete.php', $session, ['csrf_token' => $session[1], 'action' => 'review', 'entity' => 'inbound_mail', 'selected_ids' => [1]])['status'] === 403, 'Non-admin roles cannot bulk delete emails.');
+        expectBulkHttp(!str_contains(bulkHttp('inbound_mail.php', $session)['body'], 'data-bulk-delete'), 'Non-admin Inbox pages hide bulk deletion controls.');
+        expectBulkHttp(bulkHttp('inbound_mail.php', $session, ['csrf_token' => $session[1], 'action' => 'purge', 'message_id' => 1])['status'] === 403, 'Individual Inbox deletion requires admin.');
         foreach (['organizations.php' => 'organization_id', 'contacts.php' => 'contact_id', 'engagements.php' => 'engagement_id', 'tasks.php' => 'task_id'] as $path => $idField) {
             $page = bulkHttp($path, $session);
             expectBulkHttp(!str_contains($page['body'], 'data-bulk-delete') && !str_contains($page['body'], 'aria-label="Delete '), 'Non-admin lists hide both deletion options.');
@@ -84,8 +87,8 @@ try {
         expectBulkHttp(bulkHttp('bulk_delete.php', $admin, ['csrf_token' => $admin[1], 'action' => 'review', 'entity' => 'task', 'selected_ids' => $ids])['status'] === 400, 'Malformed/empty/oversized selections are rejected.');
     }
     $org = $insert('organizations', 'INSERT INTO organizations (organization_name) VALUES (?)', ['Bulk parent ' . $suffix]);
-    foreach (['organization', 'contact', 'speaker', 'engagement', 'task'] as $entity) {
-        $table = ['organization' => 'organizations', 'contact' => 'contacts', 'speaker' => 'speakers', 'engagement' => 'engagements', 'task' => 'follow_up_tasks'][$entity];
+    foreach (['organization', 'contact', 'speaker', 'engagement', 'task', 'inbound_mail'] as $entity) {
+        $table = ['organization' => 'organizations', 'contact' => 'contacts', 'speaker' => 'speakers', 'engagement' => 'engagements', 'task' => 'follow_up_tasks', 'inbound_mail' => 'inbound_email_messages'][$entity];
         $ids = [];
         for ($n = 0; $n < 3; $n++) {
             $name = 'Bulk ' . $entity . ' ' . $n . ' ' . $suffix;
@@ -95,13 +98,37 @@ try {
                 'speaker' => $insert($table, "INSERT INTO speakers (name, email, phone) VALUES (?, 'bulk@example.test', '+19494002892')", [$name]),
                 'engagement' => $insert($table, "INSERT INTO engagements (organization_id, event_title, event_start_date, event_end_date, event_type, confirmation_status) VALUES (?, ?, '2026-10-01', '2026-10-02', 'conference', 'under_review')", [$org, $name]),
                 'task' => $insert($table, "INSERT INTO follow_up_tasks (title, subject_type) VALUES (?, 'general')", [$name]),
+                'inbound_mail' => $insert($table, "INSERT INTO inbound_email_messages
+                    (transport_key, deduplication_hash, gateway_address, sender_address, to_addresses, cc_addresses,
+                     subject, received_at, body_text, attachment_names, raw_headers, status)
+                    VALUES (?, UNHEX(SHA2(?, 256)), 'inbox@example.test', 'sender@example.test', '[]', '[]',
+                            ?, UTC_TIMESTAMP(), 'Bulk inbox test', '[]', '', 'processed')", [$name, $name, $name]),
             };
         }
-        $page = $entity === 'organization' ? 'organizations.php' : $entity . 's.php';
-        $list = bulkHttp($page . ($entity === 'task' ? '?scope=everyone' : ''), $admin);
+        $page = match ($entity) {
+            'organization' => 'organizations.php',
+            'inbound_mail' => 'inbound_mail.php',
+            default => $entity . 's.php',
+        };
+        $listQuery = match ($entity) {
+            'task' => '?scope=everyone',
+            'inbound_mail' => '?status=processed&q=' . $suffix,
+            default => '',
+        };
+        $list = bulkHttp($page . $listQuery, $admin);
         expectBulkHttp($list['status'] === 200 && str_contains($list['body'], $entity === 'task' ? 'data-task-selection' : 'data-bulk-item'), 'Admin list has checkboxes: ' . $page);
-        expectBulkHttp(str_contains($list['body'], 'aria-label="Delete '), 'Individual deletion remains available: ' . $page);
+        expectBulkHttp(str_contains($list['body'], $entity === 'inbound_mail' ? 'Purge Mail Entry' : 'aria-label="Delete '), 'Individual deletion remains available: ' . $page);
         $return = $page . '?page=2&per_page=20';
+        if ($entity === 'inbound_mail') {
+            $return .= '&status=processed&q=' . $suffix . '&sort=oldest#inbound-queue-search';
+            $chronId = $insert('organization_chron_entries',
+                'INSERT INTO organization_chron_entries (organization_id, inbound_email_message_id, entry_text) VALUES (?, ?, ?)',
+                [$org, $ids[0], 'Filed email ' . $suffix]);
+            $dom = new DOMDocument(); @$dom->loadHTML($list['body']); $xpath = new DOMXPath($dom);
+            expectBulkHttp($xpath->query('//input[@data-bulk-item and @form="bulk-delete-form"]')->length === 3
+                && $xpath->query('//a//input[@data-bulk-item]')->length === 0,
+                'Inbox selection checkboxes belong to the deletion form and are separate from message links.');
+        }
         bulkElevation($admin, null);
         [$url, $selection] = bulkSelection($entity, [$ids[0], $ids[1], $ids[0]], $admin, $return);
         expectBulkHttp(str_starts_with(bulkHttp($url, $admin)['location'], 'admin_elevation.php?'), 'Locked review prompts for unlock.');
@@ -109,7 +136,7 @@ try {
         expectBulkHttp(str_starts_with(bulkHttp('bulk_delete.php', $admin, $delete)['location'], 'admin_elevation.php?') && $exists($table, $ids[0]), 'Forged direct deletion is blocked while locked.');
         bulkElevation($admin, time() - 30);
         $review = bulkHttp($url, $admin);
-        expectBulkHttp($review['status'] === 200 && str_contains($review['body'], '2 ' . $entity) && $exists($table, $ids[0]), 'Review preserves the deduplicated selection through unlock without deleting.');
+        expectBulkHttp($review['status'] === 200 && str_contains($review['body'], '2 ' . ($entity === 'inbound_mail' ? 'emails' : $entity)) && $exists($table, $ids[0]), 'Review preserves the deduplicated selection through unlock without deleting.');
         expectBulkHttp(bulkHttp('bulk_delete.php', $admin, array_replace($delete, ['csrf_token' => 'bad']))['status'] === 400, 'Confirmation needs CSRF.');
         bulkElevation($admin, time() - 301);
         expectBulkHttp(str_starts_with(bulkHttp('bulk_delete.php', $admin, $delete)['location'], 'admin_elevation.php?') && $exists($table, $ids[0]), 'Expiry between review and confirmation blocks deletion.');
@@ -117,6 +144,13 @@ try {
         $done = bulkHttp('bulk_delete.php', $admin, $delete);
         expectBulkHttp($done['status'] === 303 && $done['location'] === $return, 'Deletion preserves pagination/filter context.');
         expectBulkHttp(!$exists($table, $ids[0]) && !$exists($table, $ids[1]) && $exists($table, $ids[2]), 'Only selected records are deleted: ' . $entity);
+        if ($entity === 'inbound_mail') {
+            $chron = $conn->execute_query('SELECT inbound_email_message_id, entry_text FROM organization_chron_entries WHERE id = ?', [$chronId])->fetch_assoc();
+            expectBulkHttp($chron !== null && $chron['inbound_email_message_id'] === null && $chron['entry_text'] === 'Filed email ' . $suffix,
+                'Bulk email deletion preserves filed Chron entries and removes their source links.');
+            expectBulkHttp(str_contains(bulkHttp($return, $admin)['body'], '2 of 2 selected emails permanently deleted.'),
+                'Inbox displays the bulk deletion result after returning to its filters.');
+        }
         expectBulkHttp(bulkHttp('bulk_delete.php', $admin, $delete)['status'] === 400, 'A consumed selection cannot be replayed.');
         [$cancelUrl, $cancelId] = bulkSelection($entity, [$ids[2]], $admin, $return);
         bulkHttp('bulk_delete.php', $admin, ['csrf_token' => $admin[1], 'action' => 'cancel', 'selection' => $cancelId]);
@@ -212,7 +246,7 @@ try {
             'Unsafe and recursive destinations fall back to the dashboard.');
     }
 } finally {
-    foreach (['presentations', 'follow_up_tasks', 'engagements', 'contacts', 'organizations', 'speakers', 'users'] as $table) {
+    foreach (['organization_chron_entries', 'inbound_email_messages', 'presentations', 'follow_up_tasks', 'engagements', 'contacts', 'organizations', 'speakers', 'users'] as $table) {
         foreach ($fixtures[$table] ?? [] as $id) $conn->execute_query("DELETE FROM {$table} WHERE id = ?", [$id]);
     }
     foreach ($sessions as $session) { session_id($session[0]); session_start(); $_SESSION = []; session_destroy(); session_id(''); }

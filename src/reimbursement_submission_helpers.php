@@ -7,8 +7,9 @@ require_once __DIR__ . '/email_helpers.php';
 require_once __DIR__ . '/email_ascii_footer.php';
 require_once __DIR__ . '/reimbursement_photo_helpers.php';
 require_once __DIR__ . '/shared/csv.php';
+require_once __DIR__ . '/reimbursement_record_helpers.php';
 
-const REIMBURSEMENT_SUBMISSION_TEMPLATE_VERSION = 8;
+const REIMBURSEMENT_SUBMISSION_TEMPLATE_VERSION = 9;
 
 /** The review fingerprint covers every value used for recipients, email, and ZIP. */
 function reimbursementSubmissionContext(mysqli $conn, int $id, int $userId, bool $lock = false): array
@@ -206,7 +207,8 @@ function reimbursementSubmissionMessage(array $context, bool $forDelivery = fals
     $receiptsByExpense = [];
     foreach ($context['receipts'] as $receipt) $receiptsByExpense[(int) $receipt['expense_id']][] = reimbursementReceiptPackageFilename($receipt);
     $cellStyle = 'padding:10px;border-bottom:1px solid #dfe4ec;vertical-align:top';
-    $wrapStyle = $cellStyle . ';overflow-wrap:anywhere;word-break:break-word';
+    $wrapStyle = $cellStyle . ';overflow-wrap:normal;word-break:normal;hyphens:none';
+    $mobileLabel = static fn(string $label): string => '<span class="reimbursement-email-label" style="display:none;mso-hide:all;color:#667085;font-size:12px;font-weight:bold">' . $label . '</span>';
     $rows = '';
     foreach ($context['items'] as $item) {
         $amount = reimbursementMoney((int) $item['amount_cents']);
@@ -220,28 +222,45 @@ function reimbursementSubmissionMessage(array $context, bool $forDelivery = fals
         $body .= $item['expense_date'] . ' | ' . $item['merchant'] . ' | ' . $item['coa_number'] . ' | ' . $amount
             . ($description !== '' ? "\nDescription: " . $description : '') . "\nReceipt Files: " . $receiptText . "\n";
         $rows .= '<tr>'
-            . '<td style="' . $cellStyle . ';white-space:nowrap">' . $h($item['expense_date']) . '</td>'
-            . '<td style="' . $wrapStyle . '"><strong>' . $h($item['merchant']) . '</strong>' . $descriptionHtml
+            . '<td style="' . $cellStyle . ';white-space:nowrap">' . $mobileLabel('Date') . $h($item['expense_date']) . '</td>'
+            . '<td style="' . $wrapStyle . '">' . $mobileLabel('Merchant / Payee') . '<strong>' . $h($item['merchant']) . '</strong>' . $descriptionHtml
             . '<div style="margin-top:6px;font-size:12px"><strong>Receipt Files:</strong><br>'
-            . $receiptHtml . '</div></td>'
-            . '<td style="' . $wrapStyle . '">' . $h($item['coa_number'] . ' · ' . $item['coa_description']) . '</td>'
-            . '<td align="right" style="' . $cellStyle . ';white-space:nowrap">' . $h($amount) . '</td></tr>';
+            . '<span style="overflow-wrap:anywhere;word-wrap:break-word;word-break:break-word">' . $receiptHtml . '</span></div></td>'
+            . '<td style="' . $wrapStyle . '">' . $mobileLabel('Account') . $h($item['coa_number'] . ' · ' . $item['coa_description']) . '</td>'
+            . '<td align="right" style="' . $cellStyle . ';white-space:nowrap">' . $mobileLabel('Amount') . $h($amount) . '</td></tr>';
     }
     $expenseTable = <<<HTML
-<table width="100%" style="border-collapse:collapse;font-size:14px;margin:18px 0">
+<table class="reimbursement-email-expenses" width="100%" style="table-layout:fixed;border-collapse:collapse;font-size:14px;margin:18px 0">
 <thead><tr>
-<th scope="col" width="16%" align="left" style="$cellStyle">Date</th>
-<th scope="col" width="57%" align="left" style="$cellStyle">Merchant / Payee</th>
-<th scope="col" width="17%" align="left" style="$cellStyle">Account</th>
-<th scope="col" width="10%" align="right" style="$cellStyle">Amount</th>
+<th scope="col" width="18%" align="left" style="$cellStyle">Date</th>
+<th scope="col" width="35%" align="left" style="$cellStyle">Merchant / Payee</th>
+<th scope="col" width="32%" align="left" style="$cellStyle">Account</th>
+<th scope="col" width="15%" align="right" style="$cellStyle">Amount</th>
 </tr></thead><tbody>$rows</tbody></table>
+HTML;
+    // Keep inline desktop styles as the fallback for email clients without media queries.
+    $responsiveStyles = <<<HTML
+<style>
+@media only screen and (max-width:640px) {
+    .reimbursement-email-outer { padding:12px 6px !important; }
+    .reimbursement-email-panel { padding:18px 16px !important; }
+    .reimbursement-email-expenses { font-size:15px !important; }
+    .reimbursement-email-expenses thead { display:none !important; }
+    .reimbursement-email-expenses tbody,
+    .reimbursement-email-expenses tr,
+    .reimbursement-email-expenses td { display:block !important; width:auto !important; }
+    .reimbursement-email-expenses tr { margin-bottom:16px; padding-bottom:12px; border-bottom:1px solid #dfe4ec; }
+    .reimbursement-email-expenses td { padding:6px 0 !important; border:0 !important; text-align:left !important; }
+    .reimbursement-email-label { display:block !important; margin-bottom:2px; }
+}
+</style>
 HTML;
     $body .= "\nAttached: {$filename} (ZIP containing the expense report PDF, CSV, and {$receiptDescription}).\nThe CSV has one row per expense; its receipt filenames match the files in the ZIP receipts/ folder.\n\nThank you,\n{$name}\n";
     $body .= "\n" . emailAsciiFooterText() . "\n";
     $logo = $h($forDelivery ? emailBrandLogoUrl() : applicationPublicUrl(applicationBrandEmailLogo()));
     $inlineImages = [];
     $noteHtml = $note === '' ? '' : '<p style="white-space:pre-wrap;overflow-wrap:anywhere"><strong>Note from ' . $h($name) . ':</strong><br>' . $h($note) . '</p>';
-    $html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . $h($subject) . '</title></head><body style="margin:0;background:#f6f7fb;color:#172033;font:15px/1.6 Arial,sans-serif"><table role="presentation" width="100%" style="background:#f6f7fb"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="720" style="width:100%;max-width:720px"><tr><td style="padding:20px 24px;background:#fff;border:1px solid #dfe4ec;border-radius:14px"><img src="' . $logo . '" alt="' . $h(applicationBrandLabel()) . '" width="227" height="39" border="0" style="display:block;width:227px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;"><h1 style="font-size:24px;margin:16px 0 0">Reimbursement Request</h1><p style="color:#667085;margin:4px 0">' . $h($setup['account_name']) . '</p></td></tr><tr><td style="height:16px"></td></tr><tr><td style="padding:24px;background:#fff;border:1px solid #dfe4ec;border-radius:14px"><p>Hello ' . $h($greeting) . ',</p><p>Please process the following reimbursement request from <strong>' . $h($name) . '</strong>.</p><p><strong>Request:</strong> ' . $h($request['request_hash']) . '<br><strong>Expense Dates:</strong> ' . $h($range) . '<br><strong>Expenses:</strong> ' . count($context['items']) . ' · <strong>Receipts:</strong> ' . count($context['receipts']) . '</p><div style="background:#eff4ff;border-radius:10px;padding:16px;color:#2457d6"><strong>Total Amount Due: ' . $h($total) . '</strong></div><div data-reimbursement-note-preview>' . $noteHtml . '</div>' . $expenseTable . '<p><strong>Attachments:</strong> ' . $h($filename) . ' (ZIP containing the expense report PDF, CSV, and ' . $h($receiptDescription) . ').<br>The CSV has one row per expense; its receipt filenames match the files in the ZIP receipts/ folder.</p><p>Thank you,<br>' . $h($name) . '</p></td></tr><tr><td style="padding:16px;text-align:center;color:#667085;font-size:12px">Sent through ' . $h(applicationBrandName()) . '</td></tr><tr><td align="center" style="padding:18px 8px 2px">' . renderEmailAsciiFooter() . '</td></tr></table></td></tr></table></body></html>';
+    $html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . $h($subject) . '</title>' . $responsiveStyles . '</head><body style="margin:0;background:#f6f7fb;color:#172033;font:15px/1.6 Arial,sans-serif"><table role="presentation" width="100%" style="background:#f6f7fb"><tr><td class="reimbursement-email-outer" align="center" style="padding:24px 12px"><table role="presentation" width="720" style="width:100%;max-width:720px"><tr><td class="reimbursement-email-panel" style="padding:20px 24px;background:#fff;border:1px solid #dfe4ec;border-radius:14px"><img src="' . $logo . '" alt="' . $h(applicationBrandLabel()) . '" width="227" height="39" border="0" style="display:block;width:227px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;"><h1 style="font-size:24px;margin:16px 0 0">Reimbursement Request</h1><p style="color:#667085;margin:4px 0">' . $h($setup['account_name']) . '</p></td></tr><tr><td style="height:16px"></td></tr><tr><td class="reimbursement-email-panel" style="padding:24px;background:#fff;border:1px solid #dfe4ec;border-radius:14px"><p>Hello ' . $h($greeting) . ',</p><p>Please process the following reimbursement request from <strong>' . $h($name) . '</strong>.</p><p><strong>Request:</strong> ' . $h($request['request_hash']) . '<br><strong>Expense Dates:</strong> ' . $h($range) . '<br><strong>Expenses:</strong> ' . count($context['items']) . ' · <strong>Receipts:</strong> ' . count($context['receipts']) . '</p><div style="background:#eff4ff;border-radius:10px;padding:16px;color:#2457d6"><strong>Total Amount Due: ' . $h($total) . '</strong></div><div data-reimbursement-note-preview>' . $noteHtml . '</div>' . $expenseTable . '<p><strong>Attachments:</strong> <span style="overflow-wrap:anywhere;word-wrap:break-word;word-break:break-word">' . $h($filename) . '</span> (ZIP containing the expense report PDF, CSV, and ' . $h($receiptDescription) . ').<br>The CSV has one row per expense; its receipt filenames match the files in the ZIP receipts/ folder.</p><p>Thank you,<br>' . $h($name) . '</p></td></tr><tr><td style="padding:16px;text-align:center;color:#667085;font-size:12px">Sent through ' . $h(applicationBrandName()) . '</td></tr><tr><td align="center" style="padding:18px 8px 2px">' . renderEmailAsciiFooter() . '</td></tr></table></td></tr></table></body></html>';
     return ['subject' => $subject, 'body' => $body, 'html_body' => $html, 'filename' => $filename,
         'individual_attachments' => reimbursementIndividualAttachmentManifest($context), 'inline_images' => $inlineImages];
 }
@@ -282,8 +301,9 @@ function queueReimbursementSubmission(mysqli $conn, int $id, int $userId, string
             foreach ($savedContext['receipts'] as &$receipt) unset($receipt['package_path']);
             unset($receipt);
             $snapshot = ['template_version'=>REIMBURSEMENT_SUBMISSION_TEMPLATE_VERSION, 'context'=>$savedContext, 'recipients'=>$recipients, 'deliveries'=>$deliveries];
-            $conn->execute_query('INSERT INTO reimbursement_submissions (id,attachment_key,snapshot_ciphertext) VALUES (?,?,?)',
-                [$id,$key,\Dnr\Security\ApplicationKey::seal(json_encode($snapshot,JSON_THROW_ON_ERROR))]);
+            $conn->execute_query('INSERT INTO reimbursement_submissions (id,attachment_key,snapshot_ciphertext,record_ciphertext) VALUES (?,?,?,?)',
+                [$id,$key,\Dnr\Security\ApplicationKey::seal(json_encode($snapshot,JSON_THROW_ON_ERROR)),
+                    \Dnr\Security\ApplicationKey::seal(json_encode(reimbursementHistoricalRecord($snapshot),JSON_THROW_ON_ERROR))]);
             reimbursementEvent($conn,'request',$id,'submitted','Approved package SHA-256: '.$checksum,$userId);
             $conn->commit();
         } catch (Throwable $e) { $conn->rollback(); throw $e; }

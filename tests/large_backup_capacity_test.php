@@ -8,6 +8,7 @@ $source = getenv('DNR_TEST_SOURCE_DIR') ?: __DIR__ . '/../src';
 require_once $source . '/config.php';
 require_once $source . '/functions.php';
 require_once $source . '/database_backup_helpers.php';
+require_once $source . '/database_backup_stream.php';
 ini_set('memory_limit', '512M');
 $started = microtime(true);
 $conn->query("INSERT INTO organizations (organization_name) VALUES ('Large backup synthetic organization')");
@@ -26,7 +27,7 @@ try {
     fclose($fileHandle);
     unset($chunk);
     $fileChecksum = hash_file('sha256', $fileSource);
-    for ($i = 0; $i < 10; $i++) {
+    for ($i = 0; $i < 12; $i++) {
         $fileKeys[] = storePersistentFileFromPath($conn, $fileSource, "capacity-$i.pdf",
             'application/pdf', 134217728, $fileChecksum);
     }
@@ -41,13 +42,17 @@ try {
                 UNHEX(SHA2(REPEAT(CHAR(65+$i),104857600),256)))");
     }
     $expected = $conn->query("SELECT p.id, HEX(n.sha256) AS hash FROM presentations p JOIN presentation_notes n ON n.presentation_id=p.id AND n.speaker_id=p.speaker_id WHERE engagement_id=$engagement ORDER BY id")->fetch_all(MYSQLI_ASSOC);
-    $backup = createDatabaseBackup($conn, 'capacity-test');
-    if ($backup['size'] < 2000 * 1048576 || $backup['size'] >= databaseBackupMaximumBytes()) throw new RuntimeException('Capacity fixture must exercise a backup near the 2 GiB limit');
-    fwrite(STDERR, 'Near-limit snapshot created: ' . $backup['size'] . " bytes.\n");
-    $encrypted = encryptDatabaseBackup($backup['path'], 'Large synthetic backup password');
-    unlink($backup['path']); $backup = null;
+    $archive = persistentFileRoot() . '/.capacity-encrypted-' . bin2hex(random_bytes(8));
+    $salt = random_bytes(SODIUM_CRYPTO_PWHASH_SALTBYTES);
+    $key = databaseBackupDeriveEncryptionKey('Large synthetic backup password', $salt);
+    $stream = new DatabaseBackupEncryptedStream($archive, $key, $salt, databaseBackupMaximumBytes());
+    $backup = createDatabaseBackup($conn, 'capacity-test', null, $stream->write(...));
+    $encrypted = $stream->finish(); $encrypted['path'] = $archive; unset($stream); sodium_memzero($key);
+    if ($backup['path'] !== null || $backup['size'] <= 2147483648) throw new RuntimeException('Capacity fixture must exceed 2 GiB without a plaintext export file');
+    fwrite(STDERR, 'Large streamed snapshot created: ' . $backup['size'] . " bytes.\n");
+    $backup = null;
     $export_seconds = round(microtime(true)-$started, 1);
-    fwrite(STDERR, "Encryption and plaintext cleanup passed.\n");
+    fwrite(STDERR, "Direct encryption without plaintext staging passed.\n");
     $decrypted = decryptDatabaseBackup($encrypted['path'], 'Large synthetic backup password');
     unlink($encrypted['path']); $encrypted = null;
     $schema = databaseBackupSchemaDescriptor($conn);

@@ -64,11 +64,14 @@ foreach ($lists as $page => [$defaultColumn, $defaultDirection, $columns]) {
 $fixture = listUiFixture('engagements');
 $document = new DOMDocument(); @$document->loadHTML($fixture['controls']);
 $xpath = new DOMXPath($document);
-expectListUi($xpath->evaluate('normalize-space(//nav[@class="list-context-tabs"]/a[@aria-current="page"])') === 'Active'
+expectListUi($xpath->evaluate('normalize-space(//nav[@class="list-context-tabs"]/a[@aria-current="page"]/span[1])') === 'Active'
     && $xpath->evaluate('normalize-space(//div[@aria-label="Engagement Lifecycle Filter"]//a[@aria-current="true"])') === 'Scheduled', 'Engagements opens with Active visibility and Scheduled lifecycle.');
 expectListUi($xpath->query('//div[@class="engagement-date-filter-row"]/fieldset[@data-engagement-date-window]')->length === 1
     && $xpath->query('//div[@class="directory-filter-row"]/div[@aria-label="Engagement Lifecycle Filter"]')->length === 1,
     'Lifecycle shares the main controls row; dates have their own compact row.');
+expectListUi($xpath->evaluate('string(//nav[@class="list-context-tabs"]/a[1]/span[@class="list-count-badge"])') === '1,234'
+    && $xpath->evaluate('string(//nav[@class="list-context-tabs"]/a[2]/span[@class="list-count-badge"])') === '0',
+    'Status tabs display full formatted totals, including empty archives.');
 ob_start();
 renderListContextTabs(['active' => ['Active <script>', 'organizations.php?q=A&B']], 'active', 'Context "label"');
 $escaped = ob_get_clean();

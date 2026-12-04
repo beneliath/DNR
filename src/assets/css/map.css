@@ -577,8 +577,10 @@ html.dark-mode .maplibregl-ctrl-attrib-button {
 .engagement-map-pin.lifecycle-canceled .engagement-map-pin-center,
 .engagement-map-pin.lifecycle-completed .engagement-map-pin-center { display: grid; place-items: center; }
 .map-location-list { margin-top: 22px; padding: 20px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.map-location-list>summary { cursor: pointer; }
+.map-location-list>summary h2 { display: inline; margin: 0; }
+.map-location-list>summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 6px; }
 .map-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.map-list-heading h2 { margin: 0; }
 .map-list-heading p { color: var(--text-muted); }
 .map-list-filters { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 18px; }
 html body .map-list-filters button { background: var(--surface) !important; color: var(--text) !important; border: 1px solid var(--border-strong) !important; border-radius: var(--radius-md) !important; min-height: 44px !important; }

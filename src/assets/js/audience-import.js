@@ -102,10 +102,60 @@
                 const option = input.parentElement;option.hidden = !option.textContent.toLocaleLowerCase().includes(query);
                 if (!option.hidden) visible++;
             }
-            panel.querySelector('[data-import-tags-empty]').hidden = visible > 0;
+            panel.querySelector('[data-import-tags-empty]').hidden = visible > 0 || tags.length === 0;
+            panel.querySelector('[data-import-no-tags]').hidden = tags.length > 0;
         };
         if (search) {panel.querySelector('[data-import-tag-search-wrap]').hidden = false;search.addEventListener('input', filter);search.addEventListener('search', filter);}
         panel.addEventListener('change', event => {if (tags.includes(event.target) || groups.includes(event.target)) refreshSelected();});
+        const create = panel.querySelector('[data-import-create-tag]');
+        const dialog = doc.getElementById('import-create-tag');
+        const wizard = panel.closest('form');
+        if (create && dialog && wizard) {
+            const form = dialog.querySelector('form');
+            const name = form.elements.namedItem('name');
+            const error = form.querySelector('[data-import-create-tag-error]');
+            const controls = Array.from(form.querySelectorAll('button, input'));
+            let pending = false;
+            create.hidden = false;
+            create.addEventListener('click', () => {
+                form.reset();error.hidden = true;error.textContent = '';
+                dialog.showModal();name.focus();
+            });
+            dialog.querySelectorAll('[data-import-create-tag-cancel]').forEach(button => button.addEventListener('click', () => {if (!pending) dialog.close();}));
+            dialog.addEventListener('cancel', event => {if (pending) event.preventDefault();});
+            form.addEventListener('submit', async event => {
+                event.preventDefault();
+                if (pending) return;
+                const payload = new FormData(wizard);
+                payload.set('action', 'create_import_tag');payload.set('name', name.value);
+                pending = true;error.hidden = true;form.setAttribute('aria-busy', 'true');
+                controls.forEach(control => {control.disabled = true;});
+                try {
+                    const response = await fetch(wizard.getAttribute('action') || doc.location.href, {method: 'POST', body: payload, headers: {'Accept': 'application/json'}});
+                    const result = await response.json().catch(() => null);
+                    if (!response.ok || !Number.isSafeInteger(Number(result?.tag?.id)) || Number(result?.tag?.id) <= 0 || typeof result?.tag?.name !== 'string') {
+                        throw new Error(result?.error || 'Unable to create the tag. Please try again.');
+                    }
+                    const tag = result.tag;
+                    let input = tags.find(item => item.value === String(tag.id));
+                    if (!input) {
+                        const option = doc.createElement('label'), label = doc.createElement('span');
+                        option.className = 'audience-check import-tag-option';option.setAttribute('data-import-tag-option', '');
+                        input = doc.createElement('input');input.type = 'checkbox';input.name = 'tag_ids[]';input.value = String(tag.id);
+                        label.textContent = tag.name;option.append(input, label);
+                        const before = tags.find(item => item.parentElement.querySelector('span').textContent.localeCompare(tag.name, undefined, {sensitivity: 'base'}) > 0);
+                        panel.querySelector('[data-import-tag-options]').insertBefore(option, before?.parentElement || null);
+                        if (before) tags.splice(tags.indexOf(before), 0, input);else tags.push(input);
+                    }
+                    input.checked = true;search.value = '';filter();refreshSelected();dialog.close();
+                } catch (failure) {
+                    error.textContent = failure.message;error.hidden = false;
+                } finally {
+                    pending = false;form.removeAttribute('aria-busy');controls.forEach(control => {control.disabled = false;});
+                    if (dialog.open) name.focus();
+                }
+            });
+        }
         refreshSelected();
     }
 

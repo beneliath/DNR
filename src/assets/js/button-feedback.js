@@ -5,6 +5,7 @@
         const url = new URL(control.href, base);
         if (url.origin !== new URL(base).origin) return null;
         const page = url.pathname.split('/').pop();
+        if (page === 'database_backup_download.php') return 'native';
         if (['download_reimbursement.php', 'download_engagement_pdf.php', 'presentation_pdf_view.php',
             'presentation_qr_pdf_view.php', 'reimbursement_receipt.php', 'calendar.php'].includes(page)
             || (page === 'reimbursement_submit.php' && url.searchParams.get('preview') === 'package')
@@ -156,6 +157,7 @@
             const link = event.target.closest('a[href]');
             if (!link) return;
             const kind = downloadKind(link, win.location.href);
+            if (kind === 'native') return;
             if (!kind) {
                 if (link.target === '_blank' && link.matches('.action-button, .button-secondary, .export-button, .presentation-view-pdf')) {
                     const finish = begin(link, 'Opening…');

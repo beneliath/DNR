@@ -3,6 +3,7 @@ $activeIndex=array_search($threadId,array_map('intval',array_column($list['items
 $threadDraft=null;foreach($drafts as$d)if((int)$d['thread_id']===$threadId){$threadDraft=$d;break;}
 $sendBlocked=!$canSend||!$readiness['ready']||$replyReasons;
 $folder = $thread['folder'] ?? $thread['status'];
+$directions=$sort==='oldest'?[-1=>'Older',1=>'Newer']:[-1=>'Newer',1=>'Older'];
 ?>
 <header class="inbox-conversation-heading">
     <div class="inbox-conversation-topline"><span class="inbox-source-tag"><?php $icon($thread['source']); ?><?= $h($sourceNames[$thread['source']]) ?></span><span class="inbox-status-tag inbox-status-<?= $h($folder) ?>"><?= $h($statusNames[$folder]) ?></span><span class="inbox-top-spacer"></span><a class="inbox-icon-button" href="<?= $h($filterUrl(['thread'=>$threadId])) ?>" aria-label="Refresh Conversation" title="Refresh"><?php $icon('refresh'); ?></a></div>
@@ -17,7 +18,7 @@ $folder = $thread['folder'] ?? $thread['status'];
         <?php if($forwardMessages): ?><button type="button" class="inbox-forward-button" data-open-dialog="inbox-forward-dialog" aria-haspopup="dialog"><?php $icon('forward'); ?>Forward Email</button><?php endif; ?>
         <span class="inbox-top-spacer"></span>
         <?php if($thread['status']!=='trash'): ?><form method="post"><?php $form('inbox_thread',['thread_id'=>$threadId,'version'=>$thread['version'],'operation'=>'trash']); ?><button class="action-icon-button inbox-icon-button inbox-move-to-trash" aria-label="Move to Trash" data-tooltip="Move to Trash"><?php $icon('move-to-trash'); ?></button></form><?php elseif($canDelete): ?><form method="post" data-admin-unlock-required data-confirm="Permanently delete this conversation and all its messages, drafts, and attachments from Inbox? This cannot be undone. Delivery receipts are kept."><?php $form('inbox_thread',['thread_id'=>$threadId,'version'=>$thread['version'],'operation'=>'purge']); ?><button type="submit" class="action-icon-button inbox-icon-button inbox-purge-button" data-admin-unlock-required aria-label="Permanently Delete Conversation" data-tooltip="Delete Permanently (Admin Unlock Required)"><?= actionIconSvg('delete') ?></button></form><?php endif; ?>
-        <?php if($activeIndex!==false): ?><div class="inbox-thread-pager" aria-label="Conversation Navigation"><span><?= $activeIndex+1 ?> of <?= count($list['items']) ?></span><?php foreach([-1=>'Newer',1=>'Older']as$offset=>$direction): ?><?php if(isset($list['items'][$activeIndex+$offset])): ?><a class="inbox-icon-button<?= $offset===-1?' inbox-arrow-back':'' ?>" href="<?= $h($filterUrl(['thread'=>(int)$list['items'][$activeIndex+$offset]['id']])) ?>" aria-label="<?= $direction ?> Conversation" title="<?= $direction ?>"><?php $icon('arrow'); ?></a><?php else: ?><span class="inbox-icon-button is-disabled<?= $offset===-1?' inbox-arrow-back':'' ?>" aria-hidden="true"><?php $icon('arrow'); ?></span><?php endif; ?><?php endforeach; ?></div><?php endif; ?>
+        <?php if($activeIndex!==false): ?><div class="inbox-thread-pager" aria-label="Conversation Navigation"><span><?= $activeIndex+1 ?> of <?= count($list['items']) ?></span><?php foreach($directions as$offset=>$direction): ?><?php if(isset($list['items'][$activeIndex+$offset])): ?><a class="inbox-icon-button<?= $offset===-1?' inbox-arrow-back':'' ?>" href="<?= $h($filterUrl(['thread'=>(int)$list['items'][$activeIndex+$offset]['id']])) ?>" aria-label="<?= $direction ?> Conversation" title="<?= $direction ?>"><?php $icon('arrow'); ?></a><?php else: ?><span class="inbox-icon-button is-disabled<?= $offset===-1?' inbox-arrow-back':'' ?>" aria-hidden="true"><?php $icon('arrow'); ?></span><?php endif; ?><?php endforeach; ?></div><?php endif; ?>
     </div>
     <span class="inbox-presence" role="status" data-inbox-presence></span>
 </header>
@@ -29,6 +30,13 @@ $folder = $thread['folder'] ?? $thread['status'];
         <?php foreach($messages as$m): ?>
         <article class="inbox-message inbox-message-<?= $h($m['direction']) ?>" id="message-<?= (int)$m['id'] ?>">
             <header><span class="inbox-message-author"><?php if($m['direction']==='comment')$icon('note');elseif($m['direction']==='outbound')$icon('reply'); ?><strong><?= $h($m['sender_name']?:$m['sender_email']?:'Team member') ?></strong><span><?= $m['direction']==='comment'?'Internal note':($m['direction']==='outbound'?'Reply':'To your team') ?></span></span><?php $time($m['occurred_at']); ?></header>
+            <?php if (!empty($m['forwards'])): ?>
+            <ul class="inbox-message-forwards" role="list">
+                <?php foreach ($m['forwards'] as $forward): ?>
+                <li>Forwarded to <strong><?= $h($forward['email']) ?></strong> · <?php if ($forward['forwarded_at'] !== null) $time($forward['forwarded_at']); else echo 'Time unavailable'; ?></li>
+                <?php endforeach; ?>
+            </ul>
+            <?php endif; ?>
             <?php if($m['parent_id']): ?><p class="inbox-note-parent"><a href="#message-<?= (int)$m['parent_id'] ?>">Reply to Internal Note</a></p><?php endif; ?>
             <?php if($m['direction']==='inbound'): ?><div class="inbox-message-text"><?= $h($m['body_text']) ?></div><?php else: ?><div class="inbox-message-html"><?= audienceDesignRichText($m['body_html']) ?></div><?php endif; ?>
             <?php if($m['direction']==='outbound'): ?><p class="inbox-delivery">Delivery: <?= $h($m['delivery_state']??'Not queued') ?><?= ($m['delivery_state']??'')==='accepted'?' (provider accepted; delivery confirmation below)':'' ?><?php foreach($m['delivery_events']as$event): ?> · <?= $h($event['event_type'].' '.formatUserTimestamp($event['event_at'],'Y-m-d H:i:s')) ?><?php endforeach; ?><?= $m['delivery_error']?' · '.$h($m['delivery_error']):'' ?><?= ($m['delivery_state']??'')==='uncertain'?' · Acceptance is uncertain. Check the provider receipt before sending again.':'' ?></p><?php endif; ?>
