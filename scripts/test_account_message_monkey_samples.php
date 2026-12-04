@@ -125,7 +125,7 @@ $sampleLocations = static function() use ($s,$insert,$j,$at): array {
     );
     $ids=[];
     foreach ($examples as [$name,$type,$day,$location]) {
-        $person=$s->one('SELECT id,email_status FROM marketing_contacts WHERE audience_id=? AND email=? AND source=? AND deleted_at IS NULL',[$s->audienceId,'demo.'.strtolower($name).'@example.invalid','Test Account sample']);
+        $person=$s->one('SELECT id,email_status FROM marketing_contacts WHERE audience_id=? AND first_name=? AND source=? AND deleted_at IS NULL',[$s->audienceId,$name,'Test Account sample']);
         if (!$person) throw new RuntimeException('Fictional sample connection is missing: '.$name);
         if ($type==='status' && $person['email_status']!=='unsubscribed') throw new RuntimeException('Fictional unsubscribe status changed: '.$name);
         $key=strtolower($name).'-'.$type;
@@ -147,17 +147,20 @@ if ($locationsOnly) {
 }
 $result = $s->transaction(function() use ($s,$insert,$j,$at,$month,$anchor,$plan,$sampleMedia,$sampleLocations): array {
     $aid=['audience_id'=>1]; $actor=['actor_label'=>$s->actorLabel]; $people=[]; $tags=[];
-    foreach (['Community news','Volunteers','Event guests','Follow up'] as $name) $tags[]=$insert('marketing_tags',$aid+['name'=>$name,'created_at'=>$at(-60)]);
-    $group=$insert('marketing_group_categories',$aid+['name'=>'Demo interests','display_type'=>'checkboxes']); $groups=[];
+    foreach (['Ministry updates','Event volunteers','Teaching weekend guests','Host follow-up'] as $name) $tags[]=$insert('marketing_tags',$aid+['name'=>$name,'created_at'=>$at(-60)]);
+    $group=$insert('marketing_group_categories',$aid+['name'=>'What would you like to hear about?','display_type'=>'checkboxes']); $groups=[];
     foreach (['Community gatherings','Learning resources','Volunteer opportunities'] as $i=>$name) $groups[]=$insert('marketing_group_options',['category_id'=>$group,'name'=>$name,'position'=>$i]);
     $fields=[];
     foreach (['CITY'=>['City','text'],'NEXT_EVENT'=>['Next gathering','date']] as $tag=>[$label,$type]) $fields[$tag]=$insert('marketing_fields',$aid+['label'=>$label,'merge_tag'=>$tag,'field_type'=>$type,'default_value'=>'','options_json'=>'[]']);
     $first=['Avery','Jordan','Morgan','Riley','Casey','Taylor','Jamie','Quinn','Parker','Reese','Rowan','Skyler','Alex','Cameron','Drew','Emerson','Finley','Hayden','Kendall','Logan','Marley','Noel','Payton','Sage'];
+    $last=['Lawson','Wells','Hayes','Bennett','Reed','Brooks','Ellis','Patel','Chen','Ortiz','Stone','James','Rivera','Fields','Kim','Price','Ross','Cole','Hughes','Ward','Lane','Foster','Bell','Reed'];
+    // These hosts are the same fictional people in MOED, matched by email.
+    $hostEmails=['Avery'=>'avery.0.0','Morgan'=>'morgan.2.0','Riley'=>'riley.4.0','Casey'=>'casey.5.0','Taylor'=>'taylor.6.0','Jamie'=>'jamie.3.0','Cameron'=>'cameron.fields'];
     foreach ($first as $i=>$name) {
         $status=$i<16?'subscribed':['non-subscribed','pending','unsubscribed','cleaned'][$i%4];
-        $email='demo.'.strtolower($name).'@example.invalid'; $created=$at(-80+$i*3);
-        $id=$insert('marketing_contacts',$aid+['email'=>$email,'first_name'=>$name,'last_name'=>'Sample','email_status'=>$status,'source'=>'Test Account sample','notes'=>'','is_archived'=>(int)($i>=22),'is_vip'=>(int)($i<3),'language'=>'en','timezone'=>'America/Chicago','custom_json'=>$j([(string)$fields['CITY']=>['Chicago','Madison','St. Louis'][$i%3],(string)$fields['NEXT_EVENT']=>substr($at(14),0,10)]),'created_at'=>$created,'updated_at'=>$at(-1)]);
-        $people[]=['id'=>$id,'email'=>$email,'name'=>$name];
+        $email=($hostEmails[$name]??strtolower($name.'.'.$last[$i])).'@example.invalid'; $created=$at(-88+$i%5);
+        $id=$insert('marketing_contacts',$aid+['email'=>$email,'first_name'=>$name,'last_name'=>$last[$i],'email_status'=>$status,'source'=>'Test Account sample','notes'=>'','is_archived'=>(int)($i>=22),'is_vip'=>(int)($i<3),'language'=>'en','timezone'=>'America/Chicago','custom_json'=>$j([(string)$fields['CITY']=>['Chicago','Madison','St. Louis'][$i%3],(string)$fields['NEXT_EVENT']=>substr($at(14),0,10)]),'created_at'=>$created,'updated_at'=>$at(-1)]);
+        $people[]=['id'=>$id,'email'=>$email,'name'=>$name,'full_name'=>$name.' '.$last[$i]];
         $insert('marketing_contact_tags',['contact_id'=>$id,'tag_id'=>$tags[$i%4]]);
         $insert('marketing_contact_groups',['contact_id'=>$id,'option_id'=>$groups[$i%3]]);
         $insert('marketing_contact_events',['contact_id'=>$id,'actor_user_id'=>$s->actorId]+$actor+['actor_type'=>'system','event_type'=>'subscription_changed','details_json'=>$j(['from'=>'non-subscribed','to'=>$status,'sample'=>true,'note'=>'Simulated permission history; no real signup or email.']),'created_at'=>$created]);
@@ -240,9 +243,9 @@ $result = $s->transaction(function() use ($s,$insert,$j,$at,$month,$anchor,$plan
     foreach(['Gathering accessibility question','Thank you for the newsletter','Volunteer availability','Resource request','Survey feedback','Archived duplicate question'] as $i=>$subject) {
         $person=$people[$i];$date=$at(-1-$i);
         $source=['email','direct','contact','email','survey','direct'][$i];
-        $thread=$insert('marketing_inbox_threads',$aid+['contact_id'=>$person['id'],'sender_email'=>$person['email'],'sender_name'=>$person['name'].' Sample','subject'=>'Demo · '.$subject,'source'=>$source,'source_ref'=>$i===4?$resources[4]:0,'status'=>$i===5?'trash':($i===1?'done':'todo'),'sender_verified'=>0,'last_activity_at'=>$date,'created_at'=>$date]);
+        $thread=$insert('marketing_inbox_threads',$aid+['contact_id'=>$person['id'],'sender_email'=>$person['email'],'sender_name'=>$person['full_name'],'subject'=>'Demo · '.$subject,'source'=>$source,'source_ref'=>$i===4?$resources[4]:0,'status'=>$i===5?'trash':($i===1?'done':'todo'),'sender_verified'=>0,'last_activity_at'=>$date,'created_at'=>$date]);
         $body='Fictional message for testing: '.$subject.'. Could you share the next steps? No external email was received or sent.';
-        $mid=$insert('marketing_inbox_messages',$aid+['thread_id'=>$thread,'direction'=>'inbound','email_subject'=>in_array($source,['email','direct'],true)?'Demo · '.$subject:null,'source_key'=>bin2hex(random_bytes(32)),'references_json'=>'[]','sender_email'=>$person['email'],'sender_name'=>$person['name'].' Sample','body_text'=>$body,'body_html'=>'<p>'.$body.'</p>','occurred_at'=>$date,'created_at'=>$date]);
+        $mid=$insert('marketing_inbox_messages',$aid+['thread_id'=>$thread,'direction'=>'inbound','email_subject'=>in_array($source,['email','direct'],true)?'Demo · '.$subject:null,'source_key'=>bin2hex(random_bytes(32)),'references_json'=>'[]','sender_email'=>$person['email'],'sender_name'=>$person['full_name'],'body_text'=>$body,'body_html'=>'<p>'.$body.'</p>','occurred_at'=>$date,'created_at'=>$date]);
         $s->write('UPDATE marketing_inbox_threads SET last_message_id=?,last_inbound_id=? WHERE id=?',[$mid,$mid,$thread]);
         $insert('marketing_inbox_thread_labels',$aid+['thread_id'=>$thread,'label_id'=>$labels[$i%3]]);
         if($i===0) {

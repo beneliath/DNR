@@ -28,7 +28,7 @@ reimbursement_receipts reimbursement_events reimbursement_submissions standard_e
 # inherit any review attribution from the replaced tester records.
 MESSAGE_MONKEY_TABLES="""marketing_contacts marketing_tags marketing_contact_tags marketing_segments
 marketing_contact_events marketing_fields marketing_group_categories marketing_group_options marketing_contact_groups
-marketing_notes marketing_donations marketing_campaign_folders marketing_campaigns marketing_campaign_deliveries marketing_campaign_recipients
+marketing_notes marketing_donations marketing_jobs marketing_job_items marketing_campaign_folders marketing_campaigns marketing_campaign_deliveries marketing_campaign_recipients
 marketing_message_events marketing_email_templates marketing_design_revisions marketing_design_comments marketing_design_library
 marketing_campaign_plans marketing_campaign_touchpoints marketing_campaign_publications
 marketing_collection_resources marketing_collection_revisions marketing_collection_responses marketing_collection_visits
@@ -61,7 +61,9 @@ CLEAR_TABLES += ['marketing_inbox_forwards']
 # Dismissals refer to discarded notification identities; never carry them into
 # the refreshed examples, where numeric record IDs may be reused.
 CLEAR_TABLES += ['marketing_notification_dismissals','marketing_notification_history','marketing_notification_history_state']
-CLEAR_TABLES += """marketing_jobs marketing_job_items marketing_deleted_emails marketing_email_optouts
+# Jobs are regenerated business records: exactly one completed giving import and
+# one draft. All tester jobs are replaced; queued/processing jobs remain forbidden.
+CLEAR_TABLES += """marketing_deleted_emails marketing_email_optouts
 marketing_service_mail marketing_consent_challenges marketing_collection_limits marketing_delivery_setup_jobs
 marketing_inbox_notifications marketing_inbox_delivery_events marketing_inbox_preferences marketing_inbox_optout_tokens
 marketing_inbox_presence marketing_inbox_routes marketing_ses_inbox marketing_ses_notifications
@@ -79,7 +81,7 @@ def month_shift(anchor,months):
 
 def code_hash():
  digest=hashlib.sha256()
- for name in ['test_account_baseline_refresh.py','test_account_baseline_remap.php','test_account_set_owner.php','test_account_task_samples.php','test_account_source_fingerprint.php','test_account_message_monkey_samples.php','install_test_account_refresh_schedule.py']:
+ for name in ['test_account_baseline_refresh.py','test_account_baseline_remap.php','test_account_set_owner.php','test_account_task_samples.php','test_account_source_fingerprint.php','test_account_message_monkey_samples.php','test_account_workflow_scenarios.php','install_test_account_refresh_schedule.py']:
   digest.update(name.encode());digest.update((OPS/name).read_bytes())
  return digest.hexdigest()
 
@@ -265,7 +267,7 @@ def message_monkey_settings_import_sql(db):
 def validate_message_monkey(db,anchor):
  expected={'marketing_contacts':24,'marketing_campaigns':9,'marketing_collection_resources':6,
            'marketing_flows':3,'marketing_inbox_threads':6,'marketing_campaign_touchpoints':13,
-           'marketing_design_library':6,'marketing_donations':0}
+           'marketing_design_library':6,'marketing_donations':37,'marketing_jobs':2,'marketing_segments':13}
  for table,count in expected.items():
   require(int(query(db,'SELECT COUNT(*) FROM dnr.'+table))==count,'Wrong MessageMonkey sample count: '+table)
  for table,condition in {
@@ -287,7 +289,7 @@ def validate_message_monkey(db,anchor):
   require(query(db,'SELECT COUNT(*) FROM dnr.'+table+' WHERE '+condition)=='0','Unsafe demo data: '+table)
  require(query(db,"SELECT MIN(DATE(start_at)),MAX(DATE(end_at)) FROM dnr.marketing_campaign_touchpoints")=='\t'.join([month_shift(anchor,-3).isoformat(),month_shift(anchor,9).isoformat()]),'MessageMonkey planner window mismatch')
  require(query(db,"SELECT COUNT(*) FROM dnr.marketing_campaigns WHERE DATE(sent_at)='"+(anchor-datetime.timedelta(days=3)).isoformat()+"'")=='1','MessageMonkey reporting dates were not refreshed')
- require(query(db,"SELECT JSON_TYPE(JSON_EXTRACT(settings_json,'$.analytics_reports')),JSON_LENGTH(JSON_EXTRACT(settings_json,'$.analytics_reports')),JSON_UNQUOTE(JSON_EXTRACT(settings_json,'$.analytics_reports[0].definition.end')),JSON_UNQUOTE(JSON_EXTRACT(settings_json,'$.analytics_reports[1].definition.end')) FROM dnr.marketing_audiences WHERE id=1")=='\t'.join(['ARRAY','2',anchor.isoformat(),anchor.isoformat()]),'Saved-report type, count or date mismatch')
+ require(query(db,"SELECT JSON_TYPE(JSON_EXTRACT(settings_json,'$.analytics_reports')),JSON_LENGTH(JSON_EXTRACT(settings_json,'$.analytics_reports')),JSON_UNQUOTE(JSON_EXTRACT(settings_json,'$.analytics_reports[0].definition.end')),JSON_UNQUOTE(JSON_EXTRACT(settings_json,'$.analytics_reports[1].definition.end')),JSON_UNQUOTE(JSON_EXTRACT(settings_json,'$.analytics_reports[2].definition.end')),JSON_UNQUOTE(JSON_EXTRACT(settings_json,'$.analytics_reports[3].definition.end')) FROM dnr.marketing_audiences WHERE id=1")=='\t'.join(['ARRAY','4',*([anchor.isoformat()]*4)]),'Saved-report type, count or date mismatch')
  require(query(db,"SELECT COUNT(*) FROM dnr.marketing_design_library WHERE audience_id=1 AND item_type='image' AND deleted_at IS NULL AND JSON_UNQUOTE(JSON_EXTRACT(data_json,'$.sample_dataset'))='test-account-message-monkey-media-v1'")=='6','Demo My Files images missing')
  require(query(db,"SELECT JSON_UNQUOTE(JSON_EXTRACT(settings_json,'$.brand.logo')) LIKE 'data:image/svg+xml;base64,%',JSON_UNQUOTE(JSON_EXTRACT(settings_json,'$.brand.secondary_logo')) LIKE 'data:image/svg+xml;base64,%' FROM dnr.marketing_audiences WHERE id=1")=='1\t1','Demo Brand Kit logos missing')
  location_where="JSON_UNQUOTE(JSON_EXTRACT(details_json,'$.sample_dataset'))='test-account-interaction-location-v1'"
@@ -301,7 +303,17 @@ def validate_message_monkey(db,anchor):
              " AND "+city+" IN ('Tel Aviv','Nazareth','Paris','Berlin','Rome','Sydney','Melbourne','Tokyo','Osaka') ORDER BY 1")
  require(added=='\n'.join(['AU|Melbourne','AU|Sydney','DE|Berlin','FR|Paris','IL|Nazareth','IL|Tel Aviv','IT|Rome','JP|Osaka','JP|Tokyo']),'Recent regional interaction locations missing')
  require(query(db,"SELECT COUNT(*) FROM dnr.marketing_contacts c WHERE c.audience_id=1 AND c.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM dnr.marketing_contact_events e WHERE e.contact_id=c.id AND "+location_where+" AND JSON_CONTAINS_PATH(e.details_json,'all','$.interaction_location.ip_address','$.interaction_location.country_code'))")=='0','Demo connection without a sample location')
- return dict(expected,outgoing_jobs=0,ses_unconfigured=True,saved_reports=2,brand_logos=2,interaction_locations=41)
+ require(query(db,'SELECT CAST(SUM(amount)*100 AS UNSIGNED),COUNT(DISTINCT contact_id) FROM dnr.marketing_donations')=='729500\t21','Giving ledger total or donor count mismatch')
+ require(query(db,"SELECT source,COUNT(*) FROM dnr.marketing_donations GROUP BY source ORDER BY source")=='Import\t31\nManual Entry\t6','Giving sources mismatch')
+ require(query(db,"SELECT COUNT(*) FROM (SELECT contact_id,donated_at,amount FROM dnr.marketing_donations GROUP BY contact_id,donated_at,amount HAVING COUNT(*)>1) duplicates")=='0','Duplicate giving records')
+ require(query(db,"SELECT COUNT(*) FROM dnr.marketing_donations WHERE donated_at<'"+(anchor-datetime.timedelta(days=80)).isoformat()+"' OR donated_at>='"+(anchor+datetime.timedelta(days=1)).isoformat()+"'")=='0','Giving dates were not refreshed')
+ require(query(db,"SELECT state,COUNT(*) FROM dnr.marketing_jobs WHERE job_type='import' GROUP BY state ORDER BY CAST(state AS CHAR)")=='complete\t1\ndraft\t1','Only completed/draft demonstration imports may be restored')
+ require(query(db,"SELECT processed,updated,skipped,errors FROM dnr.marketing_jobs WHERE state='complete'")=='34\t31\t2\t1','Giving import duplicate/status/error outcomes mismatch')
+ require(query(db,"SELECT COUNT(*) FROM dnr.marketing_job_items i JOIN dnr.marketing_jobs j ON j.id=i.job_id WHERE j.state='draft' AND i.state='pending'")=='3','Draft giving import missing')
+ require(query(db,"SELECT COUNT(*) FROM dnr.marketing_contacts m JOIN dnr.contacts c ON c.contact_email=m.email WHERE c.is_deleted=0")=='7','Shared fictional MOED/MessageMonkey identities mismatch')
+ require(query(db,"SELECT email_status FROM dnr.marketing_contacts WHERE first_name='Finley'")=='non-subscribed','Imported giving changed email permission')
+ require(query(db,"SELECT email_status FROM dnr.marketing_contacts WHERE first_name='Kendall'")=='unsubscribed','Giving changed an opt-out')
+ return dict(expected,outgoing_jobs=0,ses_unconfigured=True,saved_reports=4,brand_logos=2,interaction_locations=41,giving_total_cents=729500,linked_moed_contacts=7)
 
 def check_baseline_presentation_requirement(db):
  # The approved engagements predate the checkbox. Their full-row import carries
@@ -476,6 +488,7 @@ def stage_approved_baseline(source_db,image,database_image,member_directory,base
    samples=run_staged((OPS/'test_account_task_samples.php').read_text(),['--apply','--as-of='+anchor.isoformat()])
    assert len(samples['added_task_ids'])==6 and ownership['users_and_settings_unchanged']
    message_monkey=run_staged((OPS/'test_account_message_monkey_samples.php').read_text(),['--apply','--as-of='+anchor.isoformat()])
+   message_monkey['workflows']=run_staged((OPS/'test_account_workflow_scenarios.php').read_text(),['--apply','--as-of='+anchor.isoformat()])
    # Rehearse the exact saved-report transfer, including MySQL JSON typing.
    execute(staged,message_monkey_settings_import_sql(staged).decode())
    message_monkey_validation=validate_message_monkey(staged,anchor)

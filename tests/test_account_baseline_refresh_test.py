@@ -194,6 +194,9 @@ class BaselineRefreshTest(unittest.TestCase):
         self.assertIn('marketing_campaign_recipients',MESSAGE_MONKEY_TABLES)
         self.assertIn('marketing_inbox_attachments',MESSAGE_MONKEY_TABLES)
         self.assertIn('marketing_donations',MESSAGE_MONKEY_TABLES)
+        for table in ['marketing_jobs','marketing_job_items']:
+            self.assertIn(table,MESSAGE_MONKEY_TABLES)
+            self.assertNotIn(table,CLEAR_TABLES)
         self.assertIn('marketing_service_mail',CLEAR_TABLES)
         self.assertIn('marketing_inbox_forwards',CLEAR_TABLES)
         self.assertIn('marketing_notification_dismissals',CLEAR_TABLES)
@@ -205,6 +208,17 @@ class BaselineRefreshTest(unittest.TestCase):
         with patch('test_account_baseline_refresh.query',return_value=links):check_external_references()
         with patch('test_account_baseline_refresh.query',return_value='future_mail_records\tmarketing_service_mail'):
             with self.assertRaisesRegex(RuntimeError,'future_mail_records'):check_external_references()
+
+    def test_workflow_plan_has_stable_ledger_and_rejects_invalid_dates(self):
+        for date in ['2026-12-04','2028-02-29','2028-05-31']:
+            result=subprocess.run(['php',str(ROOT/'scripts/test_account_workflow_scenarios.php'),'--as-of='+date],capture_output=True,text=True,check=True)
+            plan=json.loads(result.stdout)
+            self.assertEqual(plan['anchor'],date)
+            self.assertEqual((plan['donations'],plan['giving_total_cents']),(37,729500))
+            self.assertEqual((plan['giving_segments'],plan['imports'],plan['linked_moed_contacts']),(11,2,7))
+            self.assertEqual(plan['outgoing_jobs'],0)
+        result=subprocess.run(['php',str(ROOT/'scripts/test_account_workflow_scenarios.php'),'--as-of=2028-02-30'],capture_output=True)
+        self.assertNotEqual(result.returncode,0)
 
     def test_campaign_reviews_do_not_survive_baseline_replacement(self):
         for answers in [['0'], ['3', '0']]:
