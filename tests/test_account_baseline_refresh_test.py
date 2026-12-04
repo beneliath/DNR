@@ -21,6 +21,12 @@ from install_test_account_refresh_schedule import scheduled_crontab,BEGIN,END
 
 
 class BaselineRefreshTest(unittest.TestCase):
+    def test_subsplash_configuration_is_preserved_and_runtime_state_is_cleared(self):
+        self.assertIn('marketing_subsplash_settings', PRESERVE)
+        for table in ['marketing_subsplash_state','marketing_subsplash_profiles','marketing_subsplash_gifts']:
+            self.assertIn(table, CLEAR_TABLES)
+            self.assertNotIn(table, PRESERVE)
+
     def mapped(self,cases):
         result=subprocess.run(['php',str(ROOT/'scripts/test_account_baseline_remap.php'),'--map-json='+json.dumps(cases)],capture_output=True,text=True,check=True)
         return json.loads(result.stdout)

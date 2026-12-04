@@ -208,7 +208,7 @@ services:
     volumes:
       - audience_exports:/var/lib/dnr/audience-exports
       - ${DNR_CONFIG_FILE_HOST:-./deployments/moed/application.yaml}:/run/dnr/config/application.yaml:ro
-    networks: [backend]
+    networks: [backend, egress]
     labels: *watchtower-disabled-labels
     healthcheck:
       test: ["CMD", "php", "/opt/dnr/bin/check_worker_health.php", "audience-jobs"]

@@ -170,7 +170,7 @@ jobs:
           coverage: none
       - run: composer install --no-interaction --no-progress --prefer-dist
       - name: Install browsers for layout and interaction checks
-        run: npx playwright install --with-deps chromium webkit
+        run: npx playwright install --with-deps chromium webkit firefox
       - name: Verify desktop and mobile fixtures
         run: npm run test:browser
 

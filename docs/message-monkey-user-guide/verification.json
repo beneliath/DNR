@@ -1,12 +1,12 @@
 {
-  "pages": 95,
+  "pages": 107,
   "chapters": 14,
-  "native_3x_figures": 66,
+  "native_3x_figures": 74,
   "minimum_effective_dpi": 300.0,
-  "verified_internal_links": 717,
-  "verified_external_links": 3,
-  "verified_bookmarks": 130,
-  "lossless_pixel_matches": 66,
+  "verified_internal_links": 803,
+  "verified_external_links": 4,
+  "verified_bookmarks": 143,
+  "lossless_pixel_matches": 74,
   "page_bounds": "passed",
-  "pdf_sha256": "1487f9d7bee56165073e0e1dcaf3728e1780131edef8b93597116a34c927dfaa"
+  "pdf_sha256": "393a1d209b8fc5b33fd3820968ebb120ec5c87df8cc1d7fdfb972e9d3eb100e1"
 }

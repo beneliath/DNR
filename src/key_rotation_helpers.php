@@ -13,6 +13,8 @@ const APPLICATION_ENCRYPTED_COLUMNS = [
     'reimbursement_submissions' => 'snapshot_ciphertext',
     'record_merge_journal' => 'snapshot_ciphertext',
     'marketing_ses_credentials' => 'credential_ciphertext',
+    'marketing_subsplash_settings' => 'credential_ciphertext',
+    'marketing_subsplash_profiles' => 'profile_ciphertext',
     'marketing_ses_inbox' => 'payload_ciphertext',
     'marketing_collection_responses' => 'payload_ciphertext',
     'marketing_campaign_deliveries' => 'snapshot_ciphertext',
@@ -28,7 +30,7 @@ function rotateApplicationKeyBatch(mysqli $conn, string $table, int $after = 0, 
     if (!ApplicationKey::versioned()) throw new RuntimeException('Configure a versioned keyring before re-encryption.');
     $column = APPLICATION_ENCRYPTED_COLUMNS[$table] ?? null;
     if ($column === null || $after < 0) throw new InvalidArgumentException('Choose a supported encrypted table and cursor.');
-    $primary=in_array($table,['marketing_ses_credentials','marketing_delivery_policy'],true)?'audience_id':'id';
+    $primary=in_array($table,['marketing_ses_credentials','marketing_delivery_policy','marketing_subsplash_settings'],true)?'audience_id':'id';
     $conn->begin_transaction();
     try {
         $rows = $conn->execute_query("SELECT {$primary} AS id, {$column} AS payload FROM {$table}

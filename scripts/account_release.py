@@ -90,6 +90,12 @@ def refresh_worker_contracts(document, canonical):
     private_volumes = {'audience_exports', 'backup_jobs', 'backup_restore_work'}
     for name, service in document['services'].items():
         template = canonical['services'].get(name, {})
+        if name == 'audience-jobs' and 'egress' in template.get('networks', {}):
+            # Frozen member runtimes must receive the same read-only provider
+            # access as newly provisioned Accounts, using their own network.
+            if 'egress' not in document.get('networks', {}):
+                raise ValueError('Account outbound network is missing')
+            service.setdefault('networks', {}).setdefault('egress', {})
         environment = service.setdefault('environment', {})
         for key, value in template.get('environment', {}).items():
             if not key.startswith(('DNR_DATABASE_BACKUP_', 'DNR_AUDIENCE_EXPORT_')):

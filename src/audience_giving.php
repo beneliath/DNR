@@ -84,6 +84,7 @@ trait AudienceGiving
     public function saveDonation(int $personId, array $donation, int $id = 0, int $version = 0, bool $import = false): bool
     {
         return $this->transaction(function () use ($personId, $donation, $id, $version, $import) {
+            if (subsplashGivingManaged($this,true)) throw new InvalidArgumentException('Subsplash manages giving history. Make donation changes in Subsplash.');
             $this->person($personId, true);
             $amount = audienceDonationAmount(audienceText($donation, 'amount', 50));
             $at = audienceDonationTimestamp(audienceText($donation, 'donated_at', 100), '', 'UTC');
@@ -113,6 +114,7 @@ trait AudienceGiving
     public function deleteDonation(int $personId, int $id, int $version): void
     {
         $this->transaction(function () use ($personId, $id, $version) {
+            if (subsplashGivingManaged($this,true)) throw new InvalidArgumentException('Subsplash manages giving history. Make donation changes in Subsplash.');
             $this->person($personId, true);
             $this->write('DELETE FROM marketing_donations WHERE id=? AND contact_id=? AND version=?', [$id, $personId, $version]);
             if ($this->db->affected_rows !== 1) throw new InvalidArgumentException('This donation changed. Reload before deleting it.');

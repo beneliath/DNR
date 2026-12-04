@@ -6,6 +6,10 @@ trait AudienceContacts
 {
     public function event(int $id, string $type, array $details = []): void
     {
+        if ($this->actorId === 0) {
+            $this->write("INSERT INTO marketing_contact_events (contact_id,actor_label,actor_type,event_type,details_json) VALUES (?,?,'system',?,?)", [$id,$this->actorLabel,$type,json_encode($details,JSON_THROW_ON_ERROR)]);
+            return;
+        }
         $this->write('INSERT INTO marketing_contact_events (contact_id,actor_user_id,actor_label,event_type,details_json) VALUES (?,?,?,?,?)', [$id,$this->actorId,$this->actorLabel,$type,json_encode($details,JSON_THROW_ON_ERROR)]);
     }
 
@@ -239,6 +243,7 @@ trait AudienceContacts
                 return;
             }
             if($action==='delete'){
+                if (subsplashInstalled($this->db)) $this->write("UPDATE marketing_subsplash_profiles SET profile_ciphertext=NULL,reason='This connection was permanently deleted.' WHERE audience_id=? AND contact_id=?",[$this->audienceId,$id]);
                 $this->write('INSERT IGNORE INTO marketing_deleted_emails (audience_id,email_hash) VALUES (?,?)',[$this->audienceId,hash('sha256',$person['email'])]);
                 $this->write('DELETE FROM marketing_contact_tags WHERE contact_id=?',[$id]);$this->write('DELETE FROM marketing_contact_groups WHERE contact_id=?',[$id]);$this->write('DELETE FROM marketing_notes WHERE contact_id=?',[$id]);$this->write('DELETE FROM marketing_donations WHERE contact_id=?',[$id]);
                 $this->write("UPDATE marketing_contact_events SET details_json=JSON_OBJECT('redacted',true) WHERE contact_id=?",[$id]);

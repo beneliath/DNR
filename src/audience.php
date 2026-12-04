@@ -72,7 +72,7 @@ if(($_GET['api']??null)==='notifications'){
 if(($_GET['api']??null)==='workspace_search'){
     releaseApplicationSessionLock();header('Content-Type: application/json; charset=UTF-8');header('Cache-Control: no-store');
     if($_SERVER['REQUEST_METHOD']!=='GET'){http_response_code(405);header('Allow: GET');$result=['error'=>'Search requires a GET request.'];}
-    else try{$result=audienceWorkspaceSearch($store,$_GET,$canManage,$canDelete);}catch(InvalidArgumentException $e){http_response_code(400);$result=['error'=>$e->getMessage()];}
+    else try{$result=audienceWorkspaceSearch($store,$_GET,$canManage,$canDelete,$canDelete&&accountSecurityAccessAllowed()&&!isRestrictedDemoSession());}catch(InvalidArgumentException $e){http_response_code(400);$result=['error'=>$e->getMessage()];}
     echo json_encode($result,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_THROW_ON_ERROR);exit;
 }
 // Apply transfer permissions before dispatching to any MessageMonkey workspace.
@@ -80,6 +80,10 @@ if(!$canExport&&$workspaceRequest->requiresTransferAccess()){http_response_code(
 $id=$workspaceRequest->id;
 $message=(string)($_SESSION['audience_message']??'');unset($_SESSION['audience_message']);$error='';
 switch ($workspaceRequest->controller()) {
+    case 'subsplash':
+        require __DIR__.'/audience_subsplash_controller.php';
+        renderAudienceSubsplash($store,$audience,$message,$canManage,$canDelete,$displayName,$actor);
+        exit;
     case 'notifications':
         require __DIR__.'/audience_notifications_controller.php';
         renderAudienceNotifications($store,$audience,$message,$canManage,$canDelete,$displayName,$actor);

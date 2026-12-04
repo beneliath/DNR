@@ -38,7 +38,7 @@ marketing_inbox_labels marketing_inbox_thread_labels marketing_inbox_templates m
 TABLES += MESSAGE_MONKEY_TABLES
 # Users include the selected display timezone; baseline restores preserve it.
 PRESERVE=['users','account_profile','calendar_subscriptions','marketing_audiences',
- 'marketing_ses_settings','marketing_ses_credentials','marketing_delivery_policy',
+ 'marketing_ses_settings','marketing_ses_credentials','marketing_delivery_policy','marketing_subsplash_settings',
  'marketing_sending_domains','marketing_sending_addresses','marketing_inbox_settings','marketing_inbox_user_settings']
 # Operational rows can refer to discarded tester data. Clear, never restore/replay.
 CLEAR_TABLES='''document_scan_jobs reimbursement_email_deliveries
@@ -49,6 +49,9 @@ inbound_email_quarantine inbound_mail_reconciliation notification_outbox'''.spli
 # cleared before business replacement. New compact/void snapshots are columns of
 # reimbursement_submissions; no new external dependencies or actor FKs exist.
 CLEAR_TABLES += ['marketing_ses_alert_outbox']
+# Preserve encrypted Subsplash configuration; discard donor links, downloads and
+# sync checkpoints. The shared account policy prevents any sync on Test Account.
+CLEAR_TABLES += ['marketing_subsplash_state','marketing_subsplash_profiles','marketing_subsplash_gifts']
 # Bulk replacement disables foreign key checks, so clear these explicitly even
 # though individual source deletions cascade to their attachment parts and receipts.
 INBOUND_SOURCE_METADATA = ['marketing_inbox_inbound_parts','marketing_inbox_route_receipts']

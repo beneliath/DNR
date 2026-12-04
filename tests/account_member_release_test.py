@@ -16,6 +16,19 @@ from deploy_release_host import reload_account_operators, active_account_worker
 
 
 class MemberReleaseTest(unittest.TestCase):
+    def test_existing_worker_gains_its_own_outbound_network(self):
+        document = {'services': {'audience-jobs': {'networks': {'backend': {'aliases': ['jobs']}}}},
+                    'networks': {'backend': {'internal': True}, 'egress': {'name': 'member_egress'}}}
+        canonical = {'services': {'audience-jobs': {'networks': {'backend': {}, 'egress': {}}}}}
+        original_networks = copy.deepcopy(document['networks'])
+        release.refresh_worker_contracts(document, canonical)
+        self.assertEqual(document['services']['audience-jobs']['networks'],
+                         {'backend': {'aliases': ['jobs']}, 'egress': {}})
+        self.assertEqual(document['networks'], original_networks)
+        del document['networks']['egress']
+        with self.assertRaisesRegex(ValueError, 'outbound network is missing'):
+            release.refresh_worker_contracts(document, canonical)
+
     def setUp(self):
         # Unit staging checks stay independent of the Docker CLI. The Compose
         # contract test exercises the canonical service definition separately.

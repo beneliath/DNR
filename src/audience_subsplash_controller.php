@@ -1,0 +1,57 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__.'/audience_subsplash.php';
+
+function renderAudienceSubsplash(AudienceStore $store, array $audience, string $message, bool $canManage, bool $canDelete, string $displayName, int $actor): void
+{
+    if (!$canDelete || isRestrictedDemoSession() || !accountSecurityAccessAllowed()) { http_response_code(403); exit('Subsplash settings require an administrator on a non-demo account.'); }
+    if (!subsplashInstalled($store->db)) { http_response_code(503); header('Retry-After: 60'); exit('Subsplash sync is being installed. Please try again shortly.'); }
+    header('Cache-Control: no-store');
+    $view = 'subsplash'; $pageTitle = 'Subsplash Sync'; $error = '';
+    $audienceId = (int)$audience['id']; $canExport = $canManage;
+    $h = static fn($value): string => htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+    $url = static fn(array $params = []): string => 'audience.php'.($params?'?'.http_build_query($params):'');
+    $themeKey = currentAccountKey().':'.$actor.':'.$audienceId;
+    $catalog = $tags = $groups = $fields = []; $rules = ['match'=>'all','rules'=>[]];
+    $filters = audienceListFilters([]); $segment = $job = null;
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        try {
+            if (!validateCsrfToken($_POST['csrf_token'] ?? null)) throw new InvalidArgumentException('Invalid or expired request token. Reload the page.');
+            switch ($_POST['action'] ?? '') {
+                case 'subsplash_save':
+                    $before = subsplashSettings($store); $backup = null;
+                    if (!empty($_POST['enabled']) && !$before['managed']) {
+                        requireRecentAdminElevation($url(['view'=>'subsplash']));
+                        try { subsplashRequireBackup($before); }
+                        catch (InvalidArgumentException) {
+                            if (($_POST['backup_downloaded'] ?? '') !== '1') throw new InvalidArgumentException('Download the verified database backup before enabling the first sync.');
+                            $backup = subsplashVerifiedUiBackup($store->db);
+                        }
+                    }
+                    subsplashSaveSettings($store,$_POST,$backup); $message = 'Subsplash settings saved.'; break;
+                case 'subsplash_test': subsplashQueue($store,true); $message = 'Connection test queued. Refresh this page for the result.'; break;
+                case 'subsplash_sync': subsplashQueue($store,false); $message = 'Sync queued. Refresh this page to check progress.'; break;
+                default: throw new InvalidArgumentException('Choose a valid Subsplash action.');
+            }
+            $_SESSION['audience_message'] = $message;
+            header('Location: '.$url(['view'=>'subsplash']),true,303); return;
+        } catch (InvalidArgumentException $exception) { $error = $exception->getMessage(); http_response_code(400); }
+        catch (Throwable) { $error = 'The settings could not be saved. Check the backup service and account configuration, then retry.'; http_response_code(503); }
+    } elseif ($_SERVER['REQUEST_METHOD'] !== 'GET' && $_SERVER['REQUEST_METHOD'] !== 'HEAD') { http_response_code(405); header('Allow: GET, HEAD, POST'); return; }
+    $settings = subsplashSettings($store);
+    // Neither saved nor submitted secrets are passed to a template.
+    $secretSaved = !empty($settings['credential_ciphertext']); unset($settings['credential_ciphertext']);
+    $stats = audienceJson((string)($settings['stats_json'] ?? '{}'));
+    $backupReady = false;
+    try { subsplashRequireBackup($settings); $backupReady = true; } catch (InvalidArgumentException) {}
+    $backupReceipt = audienceJson((string)($settings['backup_json'] ?? '{}'));
+    $issues = $store->all("SELECT g.remote_id,COALESCE(NULLIF(g.reason,''),NULLIF(p.reason,''),'The donor could not be assigned.') reason
+        FROM marketing_subsplash_gifts g JOIN marketing_subsplash_state s ON s.audience_id=g.audience_id AND s.run_key=g.run_key
+        LEFT JOIN marketing_subsplash_profiles p ON p.audience_id=g.audience_id AND p.remote_id=g.profile_id
+        WHERE g.audience_id=? AND (g.reason<>'' OR (g.amount>0 AND (p.contact_id IS NULL OR p.reason<>''))) ORDER BY g.id LIMIT 25", [$audienceId]);
+    $csrf = csrfInput(); releaseApplicationSessionLock();
+    ?><!doctype html><html lang="en"><?php
+    renderPageHead(applicationPageTitle($pageTitle), ['styles'=>['assets/css/pages/audience.min.css'],'scripts'=>['assets/js/audience.min.js']]);
+    include __DIR__.'/templates/audience/workspace.php';
+    ?></html><?php
+}
