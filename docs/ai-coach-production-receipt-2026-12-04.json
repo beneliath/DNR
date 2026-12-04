@@ -1,0 +1,149 @@
+{
+  "schema_version": 1,
+  "redacted": true,
+  "reviewed_date": "2026-12-04",
+  "source": {
+    "host": "192.168.1.150",
+    "container": "moed-web-1",
+    "environment": "production",
+    "application_version": "2.12.1"
+  },
+  "production_guidance_revision": "f392a5995cae3673af22c61aa119043829ee65f4acd454e1644031e4cff21bda",
+  "local_builder_guidance_revision_at_intake": "697ea1f30512abc97ca866894c5216241122cf27aeb7c027dcb204c9633f991f",
+  "tested_base_commit": "ee476e6f95007a179194af022dafff3e9aa3c870",
+  "merged_main_commit": "c352b87e61e08e93a30780648fd4211624e63c7c",
+  "pending_in_batch": 22,
+  "new_signal_versions": 1,
+  "unchanged_previously_reviewed_signals": 21,
+  "requests": [
+    {
+      "id": 57,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete",
+      "role": "admin",
+      "original_application_version": "2.11.62",
+      "original_guidance_revision": "f392a5995cae3673af22c61aa119043829ee65f4acd454e1644031e4cff21bda",
+      "disposition": "deferred",
+      "summary": "Native audience-history report and grounded synthetic subscription-change findings reproduced. Recurrent model latency remains unresolved; no safe source correction demonstrated.",
+      "original_duration_ms": 31595,
+      "original_queue_ms": 103,
+      "original_first_prompt_eval_ms": 15018.16,
+      "original_stage_total_ms": [
+        21854.59,
+        4808.95,
+        3286.4
+      ],
+      "local_replay_seconds": 24.631,
+      "local_stage_seconds": [
+        16.652,
+        4.779,
+        3.198
+      ],
+      "local_first_prompt_eval_ms": 13457.73,
+      "local_model": "qwen3.5:9b-q4_K_M"
+    }
+  ],
+  "investigation": {
+    "classification": "One completed, unrated analytics request exceeded the automatic latency threshold; no administrator correction or missing-control report.",
+    "behavior": "Fresh local answer used the native audience/month report and observed net subscription changes. Three synthetic totals/member facts matched the fictional history. Prior negative values used the defined absolute-baseline percentage formula; a zero baseline produced an unavailable-percentage explanation. Selected dates were retained. No production business values were recomputed.",
+    "timing": "Production first-call model loading and prompt evaluation dominate; queue time is small. Fresh local replay still exceeds the latency threshold and reproduces the same three-stage structure. Measurements do not isolate model-service hardware, cache or concurrent load. No verified safe source correction follows.",
+    "reproduction": "Disposable container with dedicated-worktree source mounts, fictional in-memory audience history, no database/business-record access and local model inference through the existing tunnel. Original private field catalog was not exported; token count and cold state differ from production.",
+    "manual_and_source": "Current Comprehensive User Guide requires correct reporting dates, dataset, metric labels/denominators and evidence inspection. Native history code counts observed subscription transitions separately from contacts added; the response retained that label. No manual or UI defect established, so PDF/index were not changed or rebuilt.",
+    "deferred_review": "Donation history/giving segments and Subsplash sync introduce separate capabilities. Notification history/settings, backup downloads and segment painting do not resolve historical missing-control reports or model latency. Existing model dialogue/query and relevant entry pages were unchanged; earlier verified corrections preserved in the non-destructive main merge. Existing deferred findings remain open.",
+    "application_changes": false
+  },
+  "verification": {
+    "query_checks": 204,
+    "findings_checks": 38,
+    "fresh_model_replays": 1,
+    "synthetic_fact_assertions": 3,
+    "negative_and_zero_baselines_checked": true,
+    "integration_rerun": false,
+    "reason": "No application/test correction; existing role/scope/grouping and calculated-findings regressions passed. No new regression added for an uncorrected latency limitation."
+  },
+  "tests": [
+    {
+      "command": "docker run --rm --network none -v /Users/dgilmore/.codex/worktrees/moed-feedback-review/DNR/src:/opt/dnr/src:ro -v /Users/dgilmore/.codex/worktrees/moed-feedback-review/DNR/tests:/opt/dnr/tests:ro --entrypoint php dnr-app:local -r 'require \"/opt/dnr/vendor/autoload.php\"; require $argv[1];' /opt/dnr/tests/audience_ai_queries_test.php",
+      "exit_code": 0
+    },
+    {
+      "command": "docker run --rm --network none -v /Users/dgilmore/.codex/worktrees/moed-feedback-review/DNR/src:/opt/dnr/src:ro -v /Users/dgilmore/.codex/worktrees/moed-feedback-review/DNR/tests:/opt/dnr/tests:ro --entrypoint php dnr-app:local -r 'require \"/opt/dnr/vendor/autoload.php\"; require $argv[1];' /opt/dnr/tests/audience_ai_findings_test.php",
+      "exit_code": 0
+    },
+    {
+      "command": "python3 scripts/ai_help/read_production_feedback.py",
+      "exit_code": 0
+    },
+    {
+      "command": "python3 scripts/ai_help/read_production_feedback.py --summary",
+      "exit_code": 0
+    },
+    {
+      "command": "git diff --check",
+      "exit_code": 0
+    }
+  ],
+  "sources": [
+    {
+      "path": "src/audience_ai_dialogue.php",
+      "sha256": "bc0ac440f0024ac9a4428718e9e09e19734ae2eed00501d0fc99d937f1d05f36"
+    },
+    {
+      "path": "src/audience_ai_queries.php",
+      "sha256": "c33cd2224a83f09f635bdbb7a6c65c66f43cc0c2eda3c4596f3fe3c9434cfd8d"
+    },
+    {
+      "path": "src/audience_ai_findings.php",
+      "sha256": "2e9c22c58873aeb97d9c2b9d7f9f172c24834234109762feff76ca111cbe86db"
+    },
+    {
+      "path": "src/audience_analytics.php",
+      "sha256": "1a3315e861c5897d2ac555d30314311e24e67148e59913ad5a93167251006ddd"
+    },
+    {
+      "path": "src/audience_analytics_reports.php",
+      "sha256": "e18ea2843b1c49187d3e67f2b744c80fd9de1137b819585d41a88422ebec4edc"
+    },
+    {
+      "path": "src/ai_coach_helpers.php",
+      "sha256": "7dccb7ffac384be63a8a3fb8e15f46174864981b2a50201c03529ba2aac96732"
+    },
+    {
+      "path": "tests/audience_ai_queries_test.php",
+      "sha256": "1c5a49ab9587881230bdcb511adcf548881b1b1972da37e1285899d20c5bbc84"
+    },
+    {
+      "path": "tests/audience_ai_findings_test.php",
+      "sha256": "c8c5da0da9b8539e9dadbd3843b8ec4c8394bd2a402685d38812229a7222ea94"
+    },
+    {
+      "path": "docs/message-monkey-user-guide/chapters.json",
+      "sha256": "3de5286d7396f6037d688e1d88bda3d1b6dc2d8615f4fea334e503efad92f029"
+    },
+    {
+      "path": "src/assets/docs/message-monkey-comprehensive-user-guide.pdf",
+      "sha256": "393a1d209b8fc5b33fd3820968ebb120ec5c87df8cc1d7fdfb972e9d3eb100e1"
+    }
+  ],
+  "limitations": [
+    "Synthetic local timings do not establish production performance or reproduce the original field catalog.",
+    "No semantic, authorization or security gate was weakened.",
+    "No verified latency improvement; original signal remains deferred."
+  ],
+  "production_versions_rechecked": true,
+  "final_source": {
+    "host": "192.168.1.150",
+    "container": "moed-web-1",
+    "environment": "production",
+    "application_version": "2.12.1"
+  },
+  "final_production_guidance_revision": "f392a5995cae3673af22c61aa119043829ee65f4acd454e1644031e4cff21bda",
+  "worktree": "/Users/dgilmore/.codex/worktrees/moed-feedback-review/DNR",
+  "shared_branch_observed": "main",
+  "shared_files_written_by_run": false,
+  "shared_services_restarted": false,
+  "production_feedback_writes": false,
+  "production_inference": false,
+  "deployment": false
+}
