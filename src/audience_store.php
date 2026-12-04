@@ -5,6 +5,7 @@ require_once __DIR__ . '/audience_interaction_location.php';
 require_once __DIR__ . '/audience_rules.php';
 require_once __DIR__ . '/audience_jobs.php';
 require_once __DIR__ . '/audience_giving.php';
+require_once __DIR__ . '/audience_subsplash.php';
 require_once __DIR__ . '/audience_settings.php';
 require_once __DIR__ . '/audience_campaigns.php';
 require_once __DIR__ . '/audience_campaign_advanced.php';

@@ -7,6 +7,39 @@ $db=applicationDatabaseConnection();$user=$db->query("SELECT id FROM users WHERE
 if(!$user)throw new RuntimeException('Create the guide account first.');
 $_SESSION=['user_id'=>(int)$user['id'],'role'=>'admin','username'=>'avery.guide'];
 $s=new AudienceStore($db,1,(int)$user['id'],'Guide example');
+if (($argv[1] ?? '') === '--giving-examples') {
+    if ($s->one('SELECT id FROM marketing_donations LIMIT 1')) {
+        throw new RuntimeException('Start with a fresh guide preview without donation examples.');
+    }
+    $person = $s->one('SELECT id,email FROM marketing_contacts WHERE audience_id=1 AND is_archived=0 AND deleted_at IS NULL ORDER BY id LIMIT 1');
+    if (!$person) throw new RuntimeException('Seed the fictional audience first.');
+    $personId = (int) $person['id'];
+    $s->saveDonation($personId, ['donated_at'=>'2026-10-15 15:00:00', 'amount'=>'125.00']);
+    $csv = "Email,Transaction Date,Transaction Timestamp,Net Amount,Status\n"
+        .$person['email'].",2026-11-12,12:00:00-06:00,75.00,paid\n"
+        .$person['email'].",2026-12-01,09:00:00-06:00,200.00,batched\n"
+        .$person['email'].",2026-11-12,12:00:00-06:00,75.00,paid\n"
+        .$person['email'].",2026-12-02,10:00:00-06:00,50.00,pending";
+    $parsed = audienceParseImport($csv);
+    $settings = ['mapping'=>audienceDefaultImportMapping($parsed['headers'], $s->fields()),
+        'import_status'=>'non-subscribed', 'donation_timezone'=>'America/Chicago'];
+    $completed = $s->createImport($parsed, 'Giving history - completed donations');
+    $s->configureImport($completed, $settings, true);
+    while ($s->processJob($completed)['state'] !== 'complete') {}
+    $draft = $s->createImport($parsed, 'Donation import - review mappings');
+    $s->configureImport($draft, $settings, false);
+    $segment = $s->saveSegment('Giving - at least $100 in the last 30 days', ['match'=>'all', 'rules'=>[
+        ['field'=>'giving:period_total', 'operator'=>'gte', 'value'=>'100', 'period'=>'last_days',
+            'days'=>'30', 'timezone'=>'America/Chicago'],
+    ]], 0, 0);
+    $summary = $s->givingSummary($personId);
+    if ((int) $summary['total'] !== 3 || $summary['amount'] !== '400.00') {
+        throw new RuntimeException('The giving example must contain three completed gifts totaling $400.');
+    }
+    echo json_encode(['contact_id'=>$personId, 'completed_import_id'=>$completed,
+        'draft_import_id'=>$draft, 'segment_id'=>$segment, 'external_messages_sent'=>0], JSON_THROW_ON_ERROR), PHP_EOL;
+    exit;
+}
 if (($argv[1] ?? '') === '--signup-examples') {
     $form = $s->one("SELECT id FROM marketing_collection_resources WHERE name='Community newsletter signup'");
     if (!$form || $s->one("SELECT id FROM marketing_contacts WHERE email='pending-guide@example.test'")) {

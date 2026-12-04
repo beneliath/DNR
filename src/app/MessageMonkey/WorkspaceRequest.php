@@ -10,6 +10,7 @@ use Dnr\Http\RequestInput;
 final class WorkspaceRequest
 {
     private const CONTROLLERS = [
+        'subsplash' => ['subsplash'],
         'manual' => ['manual'],
         'assistant' => ['assistant'],
         'analytics' => ['home', 'analytics'],
@@ -23,6 +24,7 @@ final class WorkspaceRequest
     ];
 
     private const ACTION_PREFIXES = [
+        'subsplash' => ['subsplash_'],
         'inbox' => ['inbox_'],
         'flows' => ['flow_'],
         'campaigns' => ['campaign_', 'delivery_'],

@@ -154,3 +154,4 @@
 20261201_void_reimbursement_requests.sql
 20261203_add_notification_history.sql
 20261203_add_marketing_donations.sql
+20261203_add_subsplash_sync.sql

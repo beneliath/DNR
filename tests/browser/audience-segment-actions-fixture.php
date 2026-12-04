@@ -25,4 +25,5 @@ $segments=[['id'=>7,'audience_id'=>1,'version'=>3,'name'=>'Newsletter subscriber
 $segmentCounts=[7=>['active'=>128,'archived'=>3],8=>['active'=>24,'archived'=>17]];
 foreach(array_slice($tags,2)as$tag){$segments[]=['id'=>$tag['id'],'audience_id'=>1,'version'=>1,'name'=>$tag['name'],'created_at'=>'2026-10-20 12:00:00','updated_at'=>'2026-10-21 12:00:00','filters_json'=>'{"match":"all","rules":[]}'];$segmentCounts[(int)$tag['id']]=['active'=>0,'archived'=>0];}
 $catalog=audienceRuleCatalog($fixtureSegmentFields??[],$tags,$fixtureSegmentGroups??[],$fixtureSegmentCampaigns??[],$fixtureSegmentLinks??[]);
+require __DIR__.'/../../src/message_monkey/controllers/segments-data.php';
 echo '<!doctype html><html>';renderPageHead('Segment actions fixture',['styles'=>['assets/css/pages/audience.min.css'],'scripts'=>['assets/js/audience.min.js']]);require __DIR__.'/../../src/templates/audience/workspace.php';echo '</html>';

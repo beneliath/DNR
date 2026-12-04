@@ -1,0 +1,134 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__.'/audience_store.php';
+require_once __DIR__.'/audience_subsplash.php';
+use Dnr\Security\ApplicationKey;
+
+/** One bounded request per tick; no transaction spans an HTTP request. */
+function processSubsplashSync(mysqli $db, mixed $transport = null): int
+{
+    if (!accountSecurityAccessAllowed() || !subsplashInstalled($db)) return 0;
+    if ((int)$db->query("SELECT GET_LOCK('marketing_subsplash_sync',0)")->fetch_row()[0] !== 1) return 0;
+    $settings = null; $store = null;
+    try {
+        $settings = $db->query("SELECT s.*,p.phase,p.run_key,p.page_number,p.expected_total,p.first_total,p.started_at,p.managed,p.backup_json
+            FROM marketing_subsplash_settings s JOIN marketing_subsplash_state p USING (audience_id)
+            WHERE (s.enabled=1 OR p.phase='test') AND p.next_run_at<=UTC_TIMESTAMP() ORDER BY p.next_run_at LIMIT 1")->fetch_assoc();
+        if (!$settings) return 0;
+        $store = new AudienceStore($db, (int)$settings['audience_id'], 0, 'Subsplash Sync');
+        if ($settings['phase'] !== 'test') subsplashRequireBackup($settings);
+        if ($settings['phase'] === 'idle') {
+            $store->transaction(function () use ($store, &$settings): void {
+                if (!subsplashCurrentRun($store,$settings)) return;
+                $settings['run_key'] = bin2hex(random_bytes(16)); $settings['phase'] = 'donations';
+                $settings['page_number'] = 1; $settings['expected_total'] = null; $settings['first_total'] = 0;
+                $settings['started_at'] = gmdate('Y-m-d H:i:s', time()-60);
+                $store->write("UPDATE marketing_subsplash_state SET phase='donations',run_key=?,page_number=1,expected_total=NULL,first_total=0,started_at=? WHERE audience_id=?", [$settings['run_key'],$settings['started_at'],$store->audienceId]);
+                // Failed/abandoned downloads contain no published history.
+                $store->write('DELETE FROM marketing_subsplash_gifts WHERE audience_id=?', [$store->audienceId]);
+            });
+        }
+        if ($settings['phase'] === 'publish') {
+            $store->transaction(function () use ($store,$settings): void {
+                $state = subsplashCurrentRun($store,$settings);
+                if ($state) subsplashPublish($store,$state);
+            });
+            return 1;
+        }
+        $credentials = json_decode(ApplicationKey::open($settings['credential_ciphertext']),true,16,JSON_THROW_ON_ERROR);
+        $client = new SubsplashClient($settings['client_id'],$credentials,$transport);
+        $profile = null; $testProfile = false;
+        $query = ['filter[org_key]'=>$settings['org_key'],'page[size]'=>100,'page[number]'=>1];
+        $path = '/donations/v1/donations';
+        if ($settings['phase'] === 'profiles') {
+            $profile = $store->one("SELECT p.* FROM marketing_subsplash_profiles p WHERE p.audience_id=? AND p.run_key=? AND p.profile_ciphertext IS NULL AND p.reason='' ORDER BY p.id LIMIT 1", [$store->audienceId,$settings['run_key']]);
+            if (!$profile) {
+                $store->transaction(function () use ($store,$settings): void {
+                    if (subsplashCurrentRun($store,$settings)) $store->write("UPDATE marketing_subsplash_state SET phase='publish' WHERE audience_id=?", [$store->audienceId]);
+                });
+                return 1;
+            }
+            $path = '/people/v1/profiles'; $query['filter[id]'] = $profile['remote_id']; $query['filter[status]'] = '*';
+        } elseif ($settings['phase'] === 'test') {
+            // Check both Giving and People read access before reporting success.
+            $testProfile = !empty($settings['run_key']);
+            $path = $testProfile ? '/people/v1/profiles' : $path;
+            $query['page[size]'] = 1;
+        } else {
+            // The specification defines hidden as a boolean. Fetch both partitions
+            // explicitly instead of relying on its ambiguous comma-list example.
+            $query += ['sort'=>'id','include'=>'profile,refunds','filter[hidden]'=>$settings['phase']==='hidden'?'true':'false',
+                'filter[auth_date.max]'=>str_replace(' ','T',$settings['started_at']).'Z'];
+            $query['page[number]'] = (int)$settings['page_number'];
+        }
+        $response = $client->get($path,$query);
+        [$rows,$total] = subsplashCollection($response,$path === '/people/v1/profiles' ? 'profiles' : 'donations');
+        $store->transaction(function () use ($store,$settings,$rows,$total,$client,$profile,$testProfile): void {
+            if (!subsplashCurrentRun($store,$settings)) return;
+            $store->write('UPDATE marketing_subsplash_settings SET credential_ciphertext=? WHERE audience_id=?', [ApplicationKey::seal(json_encode($client->credentials,JSON_THROW_ON_ERROR)),$store->audienceId]);
+            if ($settings['phase'] === 'test') {
+                foreach ($rows as $row) if (($row['org_key'] ?? null) !== $settings['org_key']) throw new SubsplashException('Subsplash returned data for a different organization.');
+                $store->write($testProfile
+                    ? "UPDATE marketing_subsplash_state SET phase='idle',run_key=NULL,last_test_at=UTC_TIMESTAMP(),last_error='',failures=0,next_run_at=IF(?=1,UTC_TIMESTAMP(),NULL) WHERE audience_id=?"
+                    : "UPDATE marketing_subsplash_state SET run_key=?,last_error='',failures=0 WHERE audience_id=?",
+                    [$testProfile ? (int)$settings['enabled'] : bin2hex(random_bytes(16)), $store->audienceId]);
+                return;
+            }
+            if ($profile !== null) {
+                $reason = ''; $data = ['email'=>'','first_name'=>'','last_name'=>''];
+                if ($total !== 1 || count($rows) !== 1) $reason = 'The donor profile is unavailable.';
+                else {
+                    $row = $rows[0];
+                    if (subsplashUuid($row['id'] ?? null) !== $profile['remote_id'] || ($row['org_key'] ?? null) !== $settings['org_key']) throw new SubsplashException('Subsplash returned an unexpected donor profile.');
+                    $email = strtolower(trim((string)($row['email'] ?? '')));
+                    if (!in_array($row['status'] ?? '', ['active','archived'], true)) $reason = 'The donor profile is merged, removed, or restricted in Subsplash.';
+                    elseif ($profile['linked_at'] === null && (!filter_var($email,FILTER_VALIDATE_EMAIL) || strlen($email)>254)) $reason = 'The donor has no valid primary email in Subsplash.';
+                    else $data = ['email'=>$email,'first_name'=>mb_substr((string)($row['first_name'] ?? ''),0,100),'last_name'=>mb_substr((string)($row['last_name'] ?? ''),0,100)];
+                }
+                $store->write('UPDATE marketing_subsplash_profiles SET profile_ciphertext=?,reason=? WHERE id=?', [ApplicationKey::seal(json_encode($data,JSON_THROW_ON_ERROR)),$reason,$profile['id']]);
+            } else {
+                if ($total + (int)$settings['first_total'] > 100000) throw new SubsplashException('The Subsplash download exceeds the 100,000-record sync limit. Existing history is unchanged.');
+                if ($settings['expected_total'] !== null && $total !== (int)$settings['expected_total']) throw new SubsplashException('Subsplash changed during the download. A fresh download will retry; existing history is unchanged.');
+                foreach ($rows as $row) {
+                    $gift = subsplashGift($row,$settings['org_key']);
+                    if ($store->one('SELECT id FROM marketing_subsplash_gifts WHERE audience_id=? AND run_key=? AND remote_id=?', [$store->audienceId,$settings['run_key'],$gift['id']])) throw new SubsplashException('Subsplash returned a repeated page. Existing history is unchanged.');
+                    $store->write('INSERT INTO marketing_subsplash_gifts (audience_id,run_key,remote_id,profile_id,donated_at,amount,source_status,reason) VALUES (?,?,?,?,?,?,?,?)',
+                        [$store->audienceId,$settings['run_key'],$gift['id'],$gift['profile_id'],$gift['donated_at'],$gift['amount'],$gift['status'],$gift['reason']]);
+                    if ($gift['profile_id'] !== null) {
+                        $store->write('INSERT INTO marketing_subsplash_profiles (audience_id,remote_id,run_key) VALUES (?,?,?) ON DUPLICATE KEY UPDATE
+                            profile_ciphertext=IF(run_key=VALUES(run_key),profile_ciphertext,NULL),reason=IF(run_key=VALUES(run_key),reason,\'\'),run_key=VALUES(run_key)', [$store->audienceId,$gift['profile_id'],$settings['run_key']]);
+                    }
+                }
+                $seen = (int)$store->one('SELECT COUNT(*) n FROM marketing_subsplash_gifts WHERE audience_id=? AND run_key=?', [$store->audienceId,$settings['run_key']])['n'] - (int)$settings['first_total'];
+                if ($seen > $total || (!$rows && $seen < $total) || (count($rows)<100 && $seen<$total)) throw new SubsplashException('Subsplash returned an incomplete page. Existing history is unchanged.');
+                if ($seen===$total && $settings['phase']==='donations') {
+                    $store->write("UPDATE marketing_subsplash_state SET first_total=?,expected_total=NULL,page_number=1,phase='hidden' WHERE audience_id=?", [$total,$store->audienceId]);
+                } else {
+                    $store->write('UPDATE marketing_subsplash_state SET expected_total=?,page_number=page_number+1,phase=? WHERE audience_id=?',
+                        [$seen===$total?$total+(int)$settings['first_total']:$total,$seen===$total?'profiles':$settings['phase'],$store->audienceId]);
+                }
+            }
+            $store->write("UPDATE marketing_subsplash_state SET last_error='',failures=0 WHERE audience_id=?", [$store->audienceId]);
+        });
+        return 1;
+    } catch (Throwable $error) {
+        if ($store === null || $settings === null) throw $error;
+        if ($store !== null && $settings !== null) {
+            // Do not propagate response bodies, credential values, donor data or SQL to logs/UI.
+            $message = $error instanceof SubsplashException || $error instanceof InvalidArgumentException ? $error->getMessage() : 'Subsplash sync could not finish. Existing giving history was retained. Check the account configuration and retry.';
+            $delay = $error instanceof SubsplashException ? $error->retryAfter : 300;
+            $store->transaction(function () use ($store,$settings,$message,$delay): void {
+                if (subsplashCurrentRun($store,$settings)) $store->write("UPDATE marketing_subsplash_state SET phase=IF(phase='test','test','idle'),run_key=NULL,last_error=?,failures=failures+1,next_run_at=DATE_ADD(UTC_TIMESTAMP(),INTERVAL ? SECOND) WHERE audience_id=?", [$message,$delay,$store->audienceId]);
+            });
+        }
+        return 0;
+    } finally { $db->query("DO RELEASE_LOCK('marketing_subsplash_sync')"); }
+}
+
+/** Settings edits invalidate old worker responses without holding row locks during HTTP. */
+function subsplashCurrentRun(AudienceStore $store, array $expected): ?array
+{
+    $settings = $store->one('SELECT version FROM marketing_subsplash_settings WHERE audience_id=? FOR UPDATE', [$store->audienceId]);
+    $state = $store->one('SELECT * FROM marketing_subsplash_state WHERE audience_id=? FOR UPDATE', [$store->audienceId]);
+    return $settings && (int)$settings['version']===(int)$expected['version'] && $state['run_key']===$expected['run_key'] && $state['phase']===$expected['phase'] ? $state : null;
+}

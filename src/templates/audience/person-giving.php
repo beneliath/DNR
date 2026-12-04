@@ -8,13 +8,14 @@ if ($donationRecovery) {
 }
 $donationZone = userDisplayTimezoneName();
 ?>
+<?php if ($givingManaged): ?><p class="audience-help">Giving history is synchronized from Subsplash. Make financial corrections there; email permissions remain controlled in MessageMonkey.</p><?php endif; ?>
 <div class="section-title">
     <h2>Giving History</h2>
-    <?php if ($canManage): ?><button type="button" class="primary" data-donation-edit="{}">Add Donation</button><?php endif; ?>
+    <?php if (($canManage && !$givingManaged)): ?><button type="button" class="primary" data-donation-edit="{}">Add Donation</button><?php endif; ?>
 </div>
 <div class="audience-table-card person-giving-history"><div class="audience-table-scroll">
     <table class="data-table audience-table" data-mm-paginated-table>
-        <thead><tr><th scope="col" aria-sort="<?= $givingDirection==='asc'?'ascending':'descending' ?>"><a href="<?= $h($url(['view'=>'contact','id'=>$id,'tab'=>'giving','giving_size'=>$givingSize,'giving_direction'=>$givingDirection==='asc'?'desc':'asc'])) ?>">Date and Time <?= $givingDirection==='asc'?'↑':'↓' ?></a></th><th scope="col">Amount (USD)</th><th scope="col">Running Total (USD)</th><th scope="col">Source</th><?php if ($canManage): ?><th scope="col">Actions</th><?php endif; ?></tr></thead>
+        <thead><tr><th scope="col" aria-sort="<?= $givingDirection==='asc'?'ascending':'descending' ?>"><a href="<?= $h($url(['view'=>'contact','id'=>$id,'tab'=>'giving','giving_size'=>$givingSize,'giving_direction'=>$givingDirection==='asc'?'desc':'asc'])) ?>">Date and Time <?= $givingDirection==='asc'?'↑':'↓' ?></a></th><th scope="col">Amount (USD)</th><th scope="col">Running Total (USD)</th><th scope="col">Source</th><?php if (($canManage && !$givingManaged)): ?><th scope="col">Actions</th><?php endif; ?></tr></thead>
         <tbody>
         <?php foreach ($givingRows as $donation):
             $editValues = ['donation_id'=>$donation['id'], 'version'=>$donation['version'], 'donation_amount'=>$donation['amount'],
@@ -26,19 +27,19 @@ $donationZone = userDisplayTimezoneName();
                 <td>$<?= $h(number_format((float)$donation['amount'], 2)) ?></td>
                 <td data-giving-running-total>$<?= $h(number_format((float)$donation['running_total'], 2)) ?></td>
                 <td><?= $h($donation['source']) ?></td>
-                <?php if ($canManage): ?><td><div class="audience-actions audience-donation-actions">
+                <?php if (($canManage && !$givingManaged)): ?><td><div class="audience-actions audience-donation-actions">
                     <button type="button" class="action-icon-button" data-donation-edit="<?= $encoded ?>" aria-label="Edit Donation" data-tooltip="Edit"><?= actionIconSvg('edit') ?></button>
-                    <?php if ($canDelete): ?><button type="button" class="action-icon-button" data-donation-delete="<?= $encoded ?>" data-admin-unlock-required aria-label="Delete Donation" data-tooltip="Delete (Admin Unlock Required)"><?= actionIconSvg('delete') ?></button><?php endif; ?>
+                    <?php if (($canDelete && !$givingManaged)): ?><button type="button" class="action-icon-button" data-donation-delete="<?= $encoded ?>" data-admin-unlock-required aria-label="Delete Donation" data-tooltip="Delete (Admin Unlock Required)"><?= actionIconSvg('delete') ?></button><?php endif; ?>
                 </div></td><?php endif; ?>
             </tr>
         <?php endforeach; ?>
-        <?php if (!$givingRows): ?><tr><td colspan="<?= $canManage ? 5 : 4 ?>" class="audience-empty">No donations recorded</td></tr><?php endif; ?>
+        <?php if (!$givingRows): ?><tr><td colspan="<?= ($canManage && !$givingManaged) ? 5 : 4 ?>" class="audience-empty">No donations recorded</td></tr><?php endif; ?>
         </tbody>
     </table>
 </div>
 <?php audiencePagination(['total'=>$givingSummary['total'], 'page'=>$givingPage, 'size'=>$givingSize, 'page_key'=>'giving_page', 'size_key'=>'giving_size', 'label'=>'Giving History Pages', 'params'=>['view'=>'contact','id'=>$id,'tab'=>'giving','giving_direction'=>$givingDirection], 'url'=>$url]); ?>
 </div>
-<?php if ($canManage): ?>
+<?php if (($canManage && !$givingManaged)): ?>
 <dialog id="donation-editor" aria-labelledby="donation-editor-title"<?= $donationRecovery && $_POST['action'] === 'save_donation' ? ' data-reopen-dialog' : '' ?>>
     <form method="post">
         <?= $csrf ?>
@@ -58,7 +59,7 @@ $donationZone = userDisplayTimezoneName();
     </form>
 </dialog>
 <?php endif; ?>
-<?php if ($canDelete): ?>
+<?php if (($canDelete && !$givingManaged)): ?>
 <dialog id="donation-delete" aria-labelledby="donation-delete-title"<?= $donationRecovery && $_POST['action'] === 'delete_donation' ? ' data-reopen-dialog' : '' ?>>
     <form method="post" data-donation-delete-form data-admin-unlock-required>
         <?= $csrf ?>

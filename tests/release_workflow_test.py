@@ -25,6 +25,30 @@ loader.exec_module(prepare)
 
 
 class BoundedReleaseRunner(unittest.TestCase):
+    def test_changed_message_monkey_guide_is_verified_before_installation(self):
+        commands = []
+        with patch.object(release_s1, 'guide_changed_since', return_value=True) as changed, \
+                patch.object(release_s1, 'run', side_effect=lambda args: commands.append(args)), \
+                patch.object(release_s1.shutil, 'copyfile', side_effect=lambda *args: commands.append(['install', *args])):
+            release_s1.prepare_message_monkey_guide_if_changed('deployed')
+        changed.assert_called_once_with('deployed', release_s1.MESSAGE_MONKEY_GUIDE_PATHS)
+        self.assertEqual([command[1] for command in commands if command[0] == sys.executable],
+                         ['scripts/message-monkey-manual/build.py', 'scripts/message-monkey-manual/verify.py'])
+        self.assertEqual(commands[2][0], 'install')
+        self.assertEqual(commands[3], ['node', 'scripts/build-asset-manifest.mjs'])
+        with patch.object(release_s1, 'guide_changed_since', return_value=True), \
+                patch.object(release_s1, 'run', side_effect=[None, subprocess.CalledProcessError(1, 'verify')]), \
+                patch.object(release_s1.shutil, 'copyfile') as install:
+            with self.assertRaises(subprocess.CalledProcessError):
+                release_s1.prepare_message_monkey_guide_if_changed('deployed')
+            install.assert_not_called()
+
+    def test_unchanged_message_monkey_guide_is_not_rebuilt(self):
+        with patch.object(release_s1, 'guide_changed_since', return_value=False), \
+                patch.object(release_s1, 'run') as run:
+            release_s1.prepare_message_monkey_guide_if_changed('deployed')
+        run.assert_not_called()
+
     def test_checkout_accepts_the_same_authorized_gitlab_repository_over_ssh_or_https(self):
         for url in ('https://gitlab.beneliath.com/SiMM/dnr.git', 'git@gitlab.beneliath.com:SiMM/dnr.git'):
             def git(*args):

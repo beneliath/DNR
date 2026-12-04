@@ -47,12 +47,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "c99b5df884ae62f4244f1a6a5e92e31c62356c3610f42ceba58446a77032f8ad",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-03",
+      "sha256": "7feaf0da287c2167d3c2653cee2f08e144276df9e8293f2c749153ae575f42d1"
     }
   },
   {
@@ -193,7 +189,7 @@
     "route": "audience.php?view=contacts",
     "steps": [
       "Search for a connection or narrow the list with filters.",
-      "Check the active or archived scope and the number of matching records.",
+      "Check the active or archived scope and matching count. All-Time Giving shows recorded USD totals and can be sorted or selected in the column chooser.",
       "Open the email address or name to review a profile before making changes."
     ],
     "file": "screenshots/connections.png",
@@ -206,12 +202,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "8e657ffa96d6c65ed0727bc6f2029605aadd317d402382dc4e0c97e2020598cc",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-03",
+      "sha256": "ed8a2c19c18fdd4773eaae76231c6d83c094a5a3fdee478774982f3aac747907"
     },
     "crop": [
       720,
@@ -227,7 +219,7 @@
     "route": "audience.php?view=contact&id=1",
     "steps": [
       "Confirm the email address and subscription status.",
-      "Review profile fields, tags, groups, and the available activity or notes tabs.",
+      "Review profile fields, tags, groups, and All-Time Giving. Open Giving to see the individual donations and running totals.",
       "Save each edited section and wait for confirmation."
     ],
     "file": "screenshots/profile.png",
@@ -240,12 +232,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "c02485d9d09c7ec1efb16352b2ecfdfb531ae93a441eab5f8328c5abdb5ace2d",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-03",
+      "sha256": "9c4919532ee5b33537fe4590e85239d577d5899b02a28402cb9ac3bdc0ffd8e2"
     },
     "crop": [
       720,
@@ -253,6 +241,179 @@
       3120,
       2400
     ]
+  },
+  {
+    "id": "giving-history",
+    "chapter": 3,
+    "title": "Read giving history and running totals",
+    "route": "audience.php?view=contact&id=1&tab=giving",
+    "steps": [
+      "Open the Giving tab or View Giving History from a connection profile.",
+      "Read each completed gift, its source, and its running total. This example has three gifts totaling $400.",
+      "Change Date and Time sorting or use the page controls as needed. Running totals still follow chronological order; dates use your profile time zone."
+    ],
+    "clip": {
+      "x": 240,
+      "y": 68,
+      "width": 1360,
+      "height": 800
+    },
+    "file": "screenshots/giving-history.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 3,
+      "viewport_css": {
+        "width": 1600,
+        "height": 1000
+      },
+      "clip_css": {
+        "x": 240,
+        "y": 68,
+        "width": 1360,
+        "height": 800
+      },
+      "theme": "light",
+      "captured_at": "2026-12-03",
+      "sha256": "c2329890e9fea93ac33ce008a447aefda841030bbbdc7d00e86591b5b7facd57"
+    },
+    "viewport": {
+      "width": 1600,
+      "height": 1000
+    }
+  },
+  {
+    "id": "subsplash-settings",
+    "chapter": 3,
+    "title": "Set up scheduled Subsplash giving sync",
+    "route": "audience.php?view=subsplash",
+    "steps": [
+      "The equal-height desktop panes put connection settings on the left and sync status and first-sync safeguards on the right. They stack on smaller screens.",
+      "Enter credentials issued by Subsplash for Giving and People read access, save, then test the connection. Saved secrets are encrypted and never displayed.",
+      "Keep a verified database backup, confirm replacement, and enable the schedule with Admin Unlock. The sync only pulls information; email permissions are preserved."
+    ],
+    "file": "screenshots/subsplash-settings.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 3,
+      "viewport_css": {
+        "width": 1700,
+        "height": 1160
+      },
+      "clip_css": {
+        "x": 256,
+        "y": 185,
+        "width": 1428,
+        "height": 850
+      },
+      "theme": "light",
+      "captured_at": "2026-12-03",
+      "sha256": "248c197d22e9704730adb58240db648ee2ed091a6009ffdfcf3b3474b15db6eb"
+    },
+    "viewport": {
+      "width": 1700,
+      "height": 1160
+    },
+    "clip": {
+      "x": 256,
+      "y": 185,
+      "width": 1428,
+      "height": 850
+    }
+  },
+  {
+    "id": "subsplash-status",
+    "chapter": 3,
+    "title": "Monitor scheduled giving sync",
+    "route": "audience.php?view=subsplash",
+    "focus": ".subsplash-monitor",
+    "steps": [
+      "This unconfigured example shows a paused schedule. After setup, use Refresh Status to see the last successful sync, current step, and next retry.",
+      "Use Sync Now to request an earlier refresh after scheduled sync is enabled.",
+      "Review excluded donations and donor issues; make financial corrections in Subsplash."
+    ],
+    "file": "screenshots/subsplash-status.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 3,
+      "viewport_css": {
+        "width": 1700,
+        "height": 1160
+      },
+      "clip_css": {
+        "x": 970,
+        "y": 78,
+        "width": 714,
+        "height": 985
+      },
+      "theme": "dark",
+      "captured_at": "2026-12-03",
+      "sha256": "d543c16e70787eae2d505c9b5e8d687e4aa075a5bc493f6021d86cb7ce2e3cd2"
+    },
+    "actions": [
+      {
+        "selector": ".subsplash-explanation:nth-of-type(1) summary",
+        "op": "click"
+      }
+    ],
+    "viewport": {
+      "width": 1700,
+      "height": 1160
+    },
+    "clip": {
+      "x": 970,
+      "y": 78,
+      "width": 714,
+      "height": 985
+    },
+    "theme": "dark",
+    "focus_offset_css": 90,
+    "crop": [
+      0,
+      330,
+      2142,
+      2625
+    ]
+  },
+  {
+    "id": "donation-editor",
+    "chapter": 3,
+    "title": "Add or edit a completed donation",
+    "route": "audience.php?view=contact&id=1&tab=giving",
+    "steps": [
+      "Editors and administrators can add a donation or edit a recorded gift. This example shows an existing manual entry.",
+      "Check the date, time, and USD amount. The stated time zone applies when an explicit offset is absent.",
+      "Choose Save Donation, then verify the history and total. A duplicate date, time, and amount is rejected; permanent deletion requires Admin Unlock."
+    ],
+    "clip": {
+      "x": 370,
+      "y": 260,
+      "width": 540,
+      "height": 480
+    },
+    "actions": [
+      {
+        "selector": ".person-giving-history tbody tr:last-child [data-donation-edit]",
+        "op": "click"
+      }
+    ],
+    "file": "screenshots/donation-editor.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 3,
+      "viewport_css": {
+        "width": 1280,
+        "height": 1000
+      },
+      "clip_css": {
+        "x": 370,
+        "y": 260,
+        "width": 540,
+        "height": 480
+      },
+      "theme": "light",
+      "captured_at": "2026-12-03",
+      "sha256": "d7a905baf08e6dbb9dfbf5e35b4d5afd0aca8e874f1fb8f174df20311a255ec1"
+    }
   },
   {
     "id": "pending-form-tags",
@@ -328,6 +489,52 @@
     ]
   },
   {
+    "id": "import-create-tag",
+    "chapter": 3,
+    "title": "Create a tag without leaving an import",
+    "route": "audience.php?view=import&id=5&step=tag",
+    "steps": [
+      "Open the Tag step, review existing labels, and choose Create Tag when another label is needed.",
+      "Enter the tag name and confirm Create Tag. The saved label is automatically selected while other selections remain available.",
+      "Review all selections before continuing. Creating the label saves it immediately; connection assignments happen as the import processes applicable profile changes."
+    ],
+    "clip": {
+      "x": 370,
+      "y": 322,
+      "width": 540,
+      "height": 356
+    },
+    "actions": [
+      {
+        "selector": "[data-import-create-tag]",
+        "op": "click"
+      },
+      {
+        "selector": "#import-new-tag-name",
+        "op": "fill",
+        "value": "Community supporters"
+      }
+    ],
+    "file": "screenshots/import-create-tag.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 3,
+      "viewport_css": {
+        "width": 1280,
+        "height": 1000
+      },
+      "clip_css": {
+        "x": 370,
+        "y": 322,
+        "width": 540,
+        "height": 356
+      },
+      "theme": "light",
+      "captured_at": "2026-12-03",
+      "sha256": "58ec0962f2beb25d99a33a5560a6fca714202c6e459b4add8c35d9fb94729c98"
+    }
+  },
+  {
     "id": "import-map",
     "chapter": 3,
     "title": "Match imported columns",
@@ -347,12 +554,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "71ce01450be832d34cb9a58f079504089d46a32c3889e56587387b0feb285506",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-03",
+      "sha256": "e34b84bf7ff6fffb07082e9b1e4725ad274cb371c527579f8fa0ddc16bf8513e"
     },
     "crop": [
       720,
@@ -362,14 +565,86 @@
     ]
   },
   {
+    "id": "import-donations",
+    "chapter": 3,
+    "title": "Map donation dates, amounts, and statuses",
+    "route": "audience.php?view=import&id=5&step=match",
+    "steps": [
+      "Map Email Address, Donation Date / Timestamp, and Donation Amount (USD). A separate time column maps to Donation Time (Separate Column).",
+      "Review the suggested Net Amount mapping and map Donation Status. Only paid and batched values add gifts.",
+      "Repeated email rows can add different donations. A matching date, time, and amount counts once, even across imports."
+    ],
+    "clip": {
+      "x": 240,
+      "y": 68,
+      "width": 1040,
+      "height": 820
+    },
+    "focus": ".import-mapping",
+    "file": "screenshots/import-donations.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 3,
+      "viewport_css": {
+        "width": 1280,
+        "height": 1000
+      },
+      "clip_css": {
+        "x": 240,
+        "y": 68,
+        "width": 1040,
+        "height": 820
+      },
+      "theme": "light",
+      "captured_at": "2026-12-03",
+      "sha256": "51b5293342cee4fcc8aa926ca03bedf81758f3055de6c67a536f71e1a424a3b8"
+    }
+  },
+  {
+    "id": "donation-import-settings",
+    "chapter": 3,
+    "title": "Confirm donation time zone and completed status",
+    "route": "audience.php?view=import&id=5&step=match",
+    "steps": [
+      "Choose Donation Time Zone for timestamps without an explicit UTC offset. A date without a time means midnight in that zone.",
+      "If Donation Status is not mapped, confirm that all donation rows are paid or batched before continuing.",
+      "Check consent for new connections separately. Existing subscription status and archived state remain unchanged; mapped gifts can be added even when Update Existing Connections is unchecked."
+    ],
+    "clip": {
+      "x": 240,
+      "y": 68,
+      "width": 1040,
+      "height": 820
+    },
+    "focus": ".audience-panel:has(#donation-timezone)",
+    "file": "screenshots/donation-import-settings.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 3,
+      "viewport_css": {
+        "width": 1280,
+        "height": 1000
+      },
+      "clip_css": {
+        "x": 240,
+        "y": 68,
+        "width": 1040,
+        "height": 820
+      },
+      "theme": "light",
+      "captured_at": "2026-12-03",
+      "sha256": "3b49b7bb6934ec332f54223e9301ae206a3c86dd98251ff25a1def5cce023767"
+    }
+  },
+  {
     "id": "import-job",
     "chapter": 3,
     "title": "Check import results",
-    "route": "audience.php?view=job&id=1",
+    "route": "audience.php?view=job&id=4",
     "steps": [
-      "Wait for the final job state rather than assuming that queued means complete.",
-      "Read the processed and rejected row counts and any available error details.",
-      "Verify sample profiles. Undo has a limited scope and does not restore every later edit."
+      "Wait for the final job state and read the updated, skipped, and error counts. Counts describe rows, not unique connections or total giving.",
+      "Review row errors and sample Giving History records. Duplicate gifts and donations with statuses other than paid or batched do not add to the total.",
+      "Undo Import archives eligible newly created connections. It does not remove donations added to existing connections."
     ],
     "file": "screenshots/import-job.png",
     "capture": {
@@ -381,12 +656,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "20699d9aa198e32c3462b5431fe45b2dfd20705118d09e138d5e3cf4962fa12c",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-03",
+      "sha256": "0aa62ba327611d8f3e9080cb80966dc386879c3b8592dc26dd52a7838bd12a1a"
     },
     "crop": [
       720,
@@ -555,7 +826,7 @@
     ],
     "file": "screenshots/segments.png",
     "capture": {
-      "source": "Native browser PNG from shared templates with fictional records; no resizing or sharpening",
+      "source": "Native browser PNG; no resizing or sharpening",
       "device_scale_factor": 3,
       "viewport_css": {
         "width": 1600,
@@ -568,8 +839,8 @@
         "height": 507
       },
       "theme": "light",
-      "captured_at": "2026-12-01",
-      "sha256": "708043caebf8b91b1a26ac7a737b4d9779ebf35a97e41bf8f3bfeeffaaf50db4"
+      "captured_at": "2026-12-03",
+      "sha256": "e5c53521bd365714711c6923cbc0f7a691aa47ed69a614065853626f39e57050"
     },
     "viewport": {
       "width": 1600,
@@ -580,6 +851,52 @@
       "y": 68,
       "width": 1360,
       "height": 507
+    }
+  },
+  {
+    "id": "giving-segments",
+    "chapter": 4,
+    "title": "Target connections with giving rules",
+    "route": "audience.php?view=segments",
+    "steps": [
+      "Create or edit a segment and choose a measure from Giving. This rule requires at least $100 given in the latest 30 days.",
+      "Choose the comparison, amount, and giving period. Calendar ranges include both dates and retain the selected time zone.",
+      "Review the matching connections and save a descriptive name. Giving Changes compares equal consecutive periods; consent and delivery rules still apply."
+    ],
+    "clip": {
+      "x": 8,
+      "y": 98,
+      "width": 1084,
+      "height": 704
+    },
+    "actions": [
+      {
+        "role": "button",
+        "name": "Edit Segment Giving - at least $100 in the last 30 days",
+        "op": "click"
+      }
+    ],
+    "file": "screenshots/giving-segments.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 3,
+      "viewport_css": {
+        "width": 1100,
+        "height": 900
+      },
+      "clip_css": {
+        "x": 8,
+        "y": 98,
+        "width": 1084,
+        "height": 704
+      },
+      "theme": "light",
+      "captured_at": "2026-12-03",
+      "sha256": "b4da6100505e3d71ee6fec68b0a01d6eaa722f21d904aa8fd698342ef09133cb"
+    },
+    "viewport": {
+      "width": 1100,
+      "height": 900
     }
   },
   {
@@ -1980,12 +2297,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "c6982f0a6115dc8a5112a1f1510b9d011a56060ab68d8df98afab538f106c951",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-03",
+      "sha256": "f5f90d82d6be579e841cd90daa4bd889501a44cd93f7e03678080aecfe4d336e"
     },
     "crop": [
       720,

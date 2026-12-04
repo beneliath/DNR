@@ -189,6 +189,7 @@ if($view==='contact'&&$id){try{$contact=array_replace($contact,$store->person($i
 if($view==='contact'&&$id){
     $profileActivity=$store->personActivity($id,$eventFilter,$days,$activityYear,$eventPage,$canManage,$eventSize);$eventPage=$profileActivity['page'];$events=$profileActivity['rows'];$eventTotal=$profileActivity['total'];$activityYears=$profileActivity['years'];
     $givingSummary = $store->givingSummary($id);
+    $givingManaged = subsplashGivingManaged($store);
     $givingRows = [];
     if ($tab === 'giving') {
         $givingSize = audiencePageSize($_GET, 'giving_size');
@@ -224,6 +225,9 @@ if($isPost&&$error!==''){
 }
 $csrf=csrfInput();$themeKey=currentAccountKey().':'.$actor.':'.$audienceId;
 releaseApplicationSessionLock();
+// Finish segment queries before sending the new page. Normal navigation keeps
+// the previous page and its loading indicator visible during this work.
+if ($view === 'segments') require __DIR__ . '/segments-data.php';
 ?>
 <!DOCTYPE html><html lang="en">
 <?php renderPageHead(applicationPageTitle($pageTitle),['styles'=>['assets/css/pages/audience.min.css'],'scripts'=>array_merge(['assets/js/audience.min.js'],$view==='import'?['assets/js/audience-import.min.js']:[])]); ?>

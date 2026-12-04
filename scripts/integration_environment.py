@@ -216,6 +216,8 @@ def main():
                 if failed_restore.returncode != 1 or 'Database restore failed:' not in failed_restore.stderr:
                     raise RuntimeError('Invalid archive did not reach the CLI restore failure path')
                 subprocess.run(cleanup + ['verify'], cwd=ROOT, env=env, check=True)
+                subprocess.run([sys.executable, 'tests/database_backup_timeout_integration_test.py'],
+                    cwd=ROOT, env={**env, 'DNR_TEST_APP_IMAGE': values['DNR_APP_IMAGE']}, check=True)
                 if sys.argv[1:] == ['backups-http']:
                     return
                 for suite in ('database_backup_integration_test.php', 'large_backup_capacity_test.php'):
