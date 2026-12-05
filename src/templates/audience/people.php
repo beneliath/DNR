@@ -83,7 +83,7 @@ if($segment)$chips[]=['key'=>'segment','value'=>'','label'=>$segment['name']];el
             <?php elseif($key==='tags'): $connectionTags=$rowTags[$row['id']]; foreach(array_slice($connectionTags,0,3)as$tag): ?><a class="audience-tag" href="<?= $h($url(['tags'=>[$tag['id']]])) ?>"><?= $h($tag['name']) ?></a><?php endforeach; ?><?php if(count($connectionTags)>3): ?><a class="audience-more-tags" href="<?= $h($url(['view'=>'contact','id'=>$row['id']])) ?>" aria-label="View <?= count($connectionTags)-3 ?> More Tags" title="<?= $h(implode(', ',array_column(array_slice($connectionTags,3),'name'))) ?>">+ <?= count($connectionTags)-3 ?></a><?php endif; ?>
             <?php elseif(str_starts_with($key,'group:')): foreach($rowGroups[$row['id']]as$group): if((string)$group['category_id']!==substr($key,6))continue; ?><span class="audience-tag" title="<?= $h($group['category']) ?>"><?= $h($group['name']) ?></span><?php endforeach; ?>
             <?php elseif($key==='email_status'): ?><span class="audience-status <?= $h($row[$key]) ?>"><?= $h(\Dnr\Domain\ReferenceData::label($row[$key])) ?></span>
-            <?php elseif($key==='all_time_giving'): ?>$<?= $h(number_format((float)($row[$key] ?? 0), 2)) ?>
+            <?php elseif($key==='all_time_giving'): ?>$<?= $h(number_format((float)($row[$key] ?? 0), 2, '.', ',')) ?>
             <?php elseif(str_starts_with($key,'custom:')): $v=$custom[substr($key,7)]??''; ?><?= $h(is_array($v)?implode(', ',$v):$v) ?>
             <?php else: ?><?= $h(in_array($key,['created_at','updated_at'],true)?formatUserTimestamp($row[$key],'Y-m-d H:i'):$row[$key]) ?><?php endif; ?>
         </td><?php endforeach; ?>
