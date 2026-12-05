@@ -309,6 +309,10 @@ def validate_message_monkey(db,anchor):
  require(query(db,"SELECT COUNT(*) FROM dnr.marketing_donations WHERE donated_at<'"+(anchor-datetime.timedelta(days=80)).isoformat()+"' OR donated_at>='"+(anchor+datetime.timedelta(days=1)).isoformat()+"'")=='0','Giving dates were not refreshed')
  require(query(db,"SELECT state,COUNT(*) FROM dnr.marketing_jobs WHERE job_type='import' GROUP BY state ORDER BY CAST(state AS CHAR)")=='complete\t1\ndraft\t1','Only completed/draft demonstration imports may be restored')
  require(query(db,"SELECT processed,updated,skipped,errors FROM dnr.marketing_jobs WHERE state='complete'")=='34\t31\t2\t1','Giving import duplicate/status/error outcomes mismatch')
+ # Test the earliest instant of the Chicago anchor day, so an early/nightly
+ # restore cannot make the historical rejected row a new operational incident.
+ import_cutoff=(datetime.datetime.combine(anchor,datetime.time(),ZoneInfo('America/Chicago')).astimezone(datetime.timezone.utc)-datetime.timedelta(hours=24)).strftime('%Y-%m-%d %H:%M:%S')
+ require(query(db,"SELECT COUNT(*) FROM dnr.marketing_jobs WHERE state='complete' AND errors>0 AND updated_at>='"+import_cutoff+"'")=='0','Historical demo import falls inside the recent queue-error window')
  require(query(db,"SELECT COUNT(*) FROM dnr.marketing_job_items i JOIN dnr.marketing_jobs j ON j.id=i.job_id WHERE j.state='draft' AND i.state='pending'")=='3','Draft giving import missing')
  require(query(db,"SELECT COUNT(*) FROM dnr.marketing_contacts m JOIN dnr.contacts c ON c.contact_email=m.email WHERE c.is_deleted=0")=='7','Shared fictional MOED/MessageMonkey identities mismatch')
  require(query(db,"SELECT email_status FROM dnr.marketing_contacts WHERE first_name='Finley'")=='non-subscribed','Imported giving changed email permission')

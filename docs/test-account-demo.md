@@ -129,7 +129,11 @@ active connections. The first-gift thank-you draft targets its saved segment;
 draft automations show giving entry filters and a donor/guest conditional split.
 
 The completed giving import retains 31 accepted gift rows, one duplicate skipped,
-one pending gift skipped and one invalid-amount row for review. The separate
+one pending gift skipped and one invalid-amount row for review. Its history is
+dated two days before the Chicago anchor date, outside the queue monitor's
+24-hour error window even during an early refresh or daylight-saving change.
+The example error remains visible, and genuine recent import errors still alert.
+The separate
 three-row draft import is ready for mapping/review; its gifts are not counted
 until a tester runs it. Only these completed/draft jobs are restored, with no
 queued or processing jobs. Four shared reports cover email, audience growth,

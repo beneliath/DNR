@@ -42,6 +42,8 @@ try {
         $db->execute_query("INSERT INTO marketing_jobs(audience_id,job_type,name,state,actor_user_id,actor_label,params_json,errors,created_at,updated_at)
             VALUES (?,'import','Queue fixture',?,?,'Fixture',JSON_OBJECT(),?,UTC_TIMESTAMP()-INTERVAL 10 MINUTE,UTC_TIMESTAMP()-INTERVAL 10 MINUTE)", [$audience, $state, $user, $errors]);
     }
+    $db->execute_query("INSERT INTO marketing_jobs(audience_id,job_type,name,state,actor_user_id,actor_label,params_json,errors,created_at,updated_at)
+        VALUES (?,'import','Historical rejected-row example','complete',?,'Fixture',JSON_OBJECT(),1,UTC_TIMESTAMP()-INTERVAL 2 DAY,UTC_TIMESTAMP()-INTERVAL 2 DAY)", [$audience, $user]);
     $db->execute_query("INSERT INTO marketing_jobs(audience_id,job_type,name,state,actor_user_id,actor_label,params_json)
         VALUES (?,'export','Removed history','failed',?,'Fixture',JSON_OBJECT('history_deleted',true))", [$audience, $user]);
     $report = applicationQueueHealth($db);
@@ -55,7 +57,7 @@ try {
     queueIntegrationExpect($mail['oldest_due_seconds'] >= 1800, 'Oldest due age is measured from availability');
     queueIntegrationExpect($queues['campaigns']['queued'] === $baseline['campaigns']['queued'] + 1, 'Future and paused campaigns do not create false overdue alerts');
     queueIntegrationExpect($queues['audience_jobs']['stalled'] === $baseline['audience_jobs']['stalled'] + 1, 'Stopped bulk jobs are detected');
-    queueIntegrationExpect($queues['audience_jobs']['partial'] === $baseline['audience_jobs']['partial'] + 1, 'Completed jobs with rejected rows remain actionable');
+    queueIntegrationExpect($queues['audience_jobs']['partial'] === $baseline['audience_jobs']['partial'] + 1, 'Recent rejected rows remain actionable while historical examples stay outside the 24-hour window');
     queueIntegrationExpect($queues['audience_jobs']['failed'] === $baseline['audience_jobs']['failed'], 'Removed export history does not generate unresolvable alerts');
     queueIntegrationExpect(count($queues) === 9 && !str_contains(json_encode($report), 'fixture@example.test'), 'Every queue is covered without recipient data');
     echo "Queue health real-schema and restricted-role tests passed.\n";
