@@ -27,6 +27,7 @@ $count = 0; $cents = 0;
 foreach ($gifts as $history) foreach ($history as [$offset,$amount]) { $count++; $cents += $amount; }
 $plan = ['dataset'=>'ministry-workflows-v1','account'=>'test-account','anchor'=>$anchor,
     'donations'=>$count,'giving_total_cents'=>$cents,'giving_segments'=>11,'imports'=>2,
+    'completed_import_at'=>$at(-2),'draft_import_at'=>$at(-1),
     'linked_moed_contacts'=>7,'outgoing_jobs'=>0];
 if (!isset($options['apply'])) { echo json_encode($plan, JSON_PRETTY_PRINT|JSON_THROW_ON_ERROR), "\n"; exit; }
 require_once '/var/www/html/bootstrap.php';
@@ -103,8 +104,8 @@ $result = $s->transaction(function() use ($s,$plan,$gifts,$day,$at,$anchor,$j,$m
         } else $importRows[]=$person['email'].','.$day($offset).',10:00:00,'.$money($amount).','.($index%2?'batched':'paid');
     }
     $csv.=implode("\n",$importRows)."\n".$importRows[0]."\n"
-        .$people['Finley']['email'].','.$day(-1).",10:00:00,900.00,pending\n"
-        .$people['Jordan']['email'].','.$day(-1).",10:00:00,not-an-amount,paid";
+        .$people['Finley']['email'].','.$day(-2).",10:00:00,900.00,pending\n"
+        .$people['Jordan']['email'].','.$day(-2).",10:00:00,not-an-amount,paid";
     $parsed=audienceParseImport($csv);
     $settings=['mapping'=>audienceDefaultImportMapping($parsed['headers'],$s->fields()),'import_status'=>'non-subscribed','donation_timezone'=>'America/Chicago'];
     $completed=$s->createImport($parsed,'Teaching ministry gifts — reconciled history');
@@ -117,9 +118,13 @@ $result = $s->transaction(function() use ($s,$plan,$gifts,$day,$at,$anchor,$j,$m
         .$people['Jamie']['email'].','.$day(-1).",15:00:00,100.00,pending";
     $draft=$s->createImport(audienceParseImport($draftCsv),'Latest giving export — review before importing');
     $s->configureImport($draft,$settings,false);
-    $s->write('UPDATE marketing_jobs SET created_at=?,updated_at=? WHERE id IN (?,?)',[$at(-1),$at(-1),$completed,$draft]);
-    $s->write('UPDATE marketing_donations SET created_at=?,updated_at=?',[$at(-1),$at(-1)]);
-    $s->write("UPDATE marketing_contact_events SET created_at=? WHERE event_type LIKE 'donation%'",[$at(-1)]);
+    // The completed history includes an intentional rejected row. Keep it older
+    // than the queue monitor's 24-hour window throughout the Chicago anchor day,
+    // including early refreshes and DST changes; the editable draft stays recent.
+    $s->write('UPDATE marketing_jobs SET created_at=?,updated_at=? WHERE id=?',[$plan['completed_import_at'],$plan['completed_import_at'],$completed]);
+    $s->write('UPDATE marketing_jobs SET created_at=?,updated_at=? WHERE id=?',[$plan['draft_import_at'],$plan['draft_import_at'],$draft]);
+    $s->write('UPDATE marketing_donations SET created_at=?,updated_at=?',[$plan['completed_import_at'],$plan['completed_import_at']]);
+    $s->write("UPDATE marketing_contact_events SET created_at=? WHERE event_type LIKE 'donation%'",[$plan['completed_import_at']]);
 
     $subscribed=['field'=>'email_status','operator'=>'is','value'=>'subscribed'];
     $period=['period'=>'between','start_date'=>$day(-29),'end_date'=>$anchor,'timezone'=>'America/Chicago'];

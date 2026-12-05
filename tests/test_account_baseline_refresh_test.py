@@ -12,6 +12,7 @@ import threading
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'scripts'))
@@ -210,13 +211,18 @@ class BaselineRefreshTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError,'future_mail_records'):check_external_references()
 
     def test_workflow_plan_has_stable_ledger_and_rejects_invalid_dates(self):
-        for date in ['2026-12-04','2028-02-29','2028-05-31']:
+        for date in ['2026-12-04','2028-02-29','2028-05-31','2026-03-09','2026-11-02','2027-01-01']:
             result=subprocess.run(['php',str(ROOT/'scripts/test_account_workflow_scenarios.php'),'--as-of='+date],capture_output=True,text=True,check=True)
             plan=json.loads(result.stdout)
             self.assertEqual(plan['anchor'],date)
             self.assertEqual((plan['donations'],plan['giving_total_cents']),(37,729500))
             self.assertEqual((plan['giving_segments'],plan['imports'],plan['linked_moed_contacts']),(11,2,7))
             self.assertEqual(plan['outgoing_jobs'],0)
+            start=datetime.datetime.fromisoformat(date).replace(tzinfo=ZoneInfo('America/Chicago')).astimezone(datetime.timezone.utc)
+            completed=datetime.datetime.fromisoformat(plan['completed_import_at']).replace(tzinfo=datetime.timezone.utc)
+            draft=datetime.datetime.fromisoformat(plan['draft_import_at']).replace(tzinfo=datetime.timezone.utc)
+            self.assertGreater(start-completed,datetime.timedelta(hours=24),'Historical row errors must never enter the recent-error window, even at midnight after DST changes')
+            self.assertLess(start-draft,datetime.timedelta(hours=24),'The editable draft remains recent')
         result=subprocess.run(['php',str(ROOT/'scripts/test_account_workflow_scenarios.php'),'--as-of=2028-02-30'],capture_output=True)
         self.assertNotEqual(result.returncode,0)
 
