@@ -140,5 +140,9 @@ function renderAudienceAnalytics(AudienceStore $store,array $audience,string $vi
     if($section==='locations')$styles[]='assets/css/map.min.css';
     // Home's server-rendered summary can paint while its lightweight controls load.
     $workspaceScript=$view==='home'?'assets/js/audience-home.min.js':'assets/js/audience.min.js';
-    ?><!doctype html><html lang="en"><?php renderPageHead(applicationPageTitle($pageTitle),['styles'=>$styles,'scripts'=>[$workspaceScript,'assets/js/audience-analytics.min.js']]);include __DIR__.'/templates/audience/workspace.php';?></html><?php
+
+    $workspacePageTitle = applicationPageTitle($pageTitle);
+    $workspaceHeadOptions = ['styles'=>$styles,'scripts'=>[$workspaceScript,'assets/js/audience-analytics.min.js']];
+    $workspaceBodyTemplate = 'workspace';
+    require __DIR__ . '/templates/audience/page.php';
 }

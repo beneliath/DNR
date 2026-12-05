@@ -50,8 +50,9 @@ function renderAudienceSubsplash(AudienceStore $store, array $audience, string $
         LEFT JOIN marketing_subsplash_profiles p ON p.audience_id=g.audience_id AND p.remote_id=g.profile_id
         WHERE g.audience_id=? AND (g.reason<>'' OR (g.amount>0 AND (p.contact_id IS NULL OR p.reason<>''))) ORDER BY g.id LIMIT 25", [$audienceId]);
     $csrf = csrfInput(); releaseApplicationSessionLock();
-    ?><!doctype html><html lang="en"><?php
-    renderPageHead(applicationPageTitle($pageTitle), ['styles'=>['assets/css/pages/audience.min.css'],'scripts'=>['assets/js/audience.min.js']]);
-    include __DIR__.'/templates/audience/workspace.php';
-    ?></html><?php
+
+    $workspacePageTitle = applicationPageTitle($pageTitle);
+    $workspaceHeadOptions = ['styles'=>['assets/css/pages/audience.min.css'],'scripts'=>['assets/js/audience.min.js']];
+    $workspaceBodyTemplate = 'workspace';
+    require __DIR__ . '/templates/audience/page.php';
 }

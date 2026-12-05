@@ -30,5 +30,9 @@ function renderAudienceAi(AudienceStore $store,array $audience,bool $canManage,b
         catch(mysqli_sql_exception){/* The history endpoint can retry without interrupting the editor. */}
     }
     releaseApplicationSessionLock();
-    ?><!doctype html><html lang="en"><?php renderPageHead(applicationPageTitle($pageTitle),['styles'=>['assets/css/pages/audience.min.css','assets/css/pages/audience-ai.min.css'],'scripts'=>['assets/js/audience.min.js','assets/js/audience-ai.min.js']]);include __DIR__.'/templates/audience/workspace.php';?></html><?php
+
+    $workspacePageTitle = applicationPageTitle($pageTitle);
+    $workspaceHeadOptions = ['styles'=>['assets/css/pages/audience.min.css','assets/css/pages/audience-ai.min.css'],'scripts'=>['assets/js/audience.min.js','assets/js/audience-ai.min.js']];
+    $workspaceBodyTemplate = 'workspace';
+    require __DIR__ . '/templates/audience/page.php';
 }
