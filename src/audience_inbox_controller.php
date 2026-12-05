@@ -111,5 +111,9 @@ function renderAudienceInbox(AudienceStore $store,array $audience,string $messag
     $replyReasons=$draft?$store->inboxRecipientEligibility($draft)['reasons']:($thread?$store->inboxRecipientEligibility(['contact_id'=>$thread['contact']['id']??0,'thread_id'=>$threadId])['reasons']:[]);
     $csrf=csrfInput();$themeKey=currentAccountKey().':'.$actor.':'.$store->audienceId;
     $config=['endpoint'=>$draftWorkspace?$draftUrl():$url(),'thread'=>$threadId,'draftWorkspace'=>$draftWorkspace,'lastMessage'=>$thread?(int)$thread['last_message_id']:0,'draft'=>$draftId,'draftVersion'=>(int)($draft['version']??0),'browserAlerts'=>(bool)$preferences['browser_alerts'],'notifications'=>$available?$store->inboxNotifications():[]];
-    releaseApplicationSessionLock();?><!doctype html><html lang="en"><?php renderPageHead(applicationPageTitle('Inbox'),['styles'=>['assets/css/pages/audience.min.css','assets/css/pages/audience-inbox.min.css'],'scripts'=>['assets/js/audience.min.js','assets/js/audience-inbox.min.js']]);include __DIR__.'/templates/audience/inbox.php';?></html><?php
+    releaseApplicationSessionLock();
+    $workspacePageTitle = applicationPageTitle('Inbox');
+    $workspaceHeadOptions = ['styles'=>['assets/css/pages/audience.min.css','assets/css/pages/audience-inbox.min.css'],'scripts'=>['assets/js/audience.min.js','assets/js/audience-inbox.min.js']];
+    $workspaceBodyTemplate = 'inbox';
+    require __DIR__ . '/templates/audience/page.php';
 }

@@ -228,10 +228,9 @@ releaseApplicationSessionLock();
 // Finish segment queries before sending the new page. Normal navigation keeps
 // the previous page and its loading indicator visible during this work.
 if ($view === 'segments') require __DIR__ . '/segments-data.php';
-?>
-<!DOCTYPE html><html lang="en">
-<?php renderPageHead(applicationPageTitle($pageTitle),['styles'=>['assets/css/pages/audience.min.css'],'scripts'=>array_merge(['assets/js/audience.min.js'],$view==='import'?['assets/js/audience-import.min.js']:[])]); ?>
-<?php include dirname(__DIR__, 2).'/templates/audience/workspace.php'; ?>
-</html>
-<?php
+
+    $workspacePageTitle = applicationPageTitle($pageTitle);
+    $workspaceHeadOptions = ['styles'=>['assets/css/pages/audience.min.css'],'scripts'=>array_merge(['assets/js/audience.min.js'],$view==='import'?['assets/js/audience-import.min.js']:[])];
+    $workspaceBodyTemplate = 'workspace';
+    require dirname(__DIR__, 2) . '/templates/audience/page.php';
 }

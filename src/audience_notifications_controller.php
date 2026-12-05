@@ -59,8 +59,9 @@ function renderAudienceNotifications(AudienceStore $store,array $audience,string
     $themeKey=currentAccountKey().':'.$actor.':'.$audienceId;
     $catalog=$tags=$groups=$fields=[];$rules=['match'=>'all','rules'=>[]];$filters=audienceListFilters([]);$segment=$job=null;$csrf=csrfInput();
     releaseApplicationSessionLock();
-    ?><!doctype html><html lang="en"><?php
-    renderPageHead(applicationPageTitle($pageTitle),['styles'=>['assets/css/pages/audience.min.css'],'scripts'=>['assets/js/audience.min.js']]);
-    include __DIR__.'/templates/audience/workspace.php';
-    ?></html><?php
+
+    $workspacePageTitle = applicationPageTitle($pageTitle);
+    $workspaceHeadOptions = ['styles'=>['assets/css/pages/audience.min.css'],'scripts'=>['assets/js/audience.min.js']];
+    $workspaceBodyTemplate = 'workspace';
+    require __DIR__ . '/templates/audience/page.php';
 }

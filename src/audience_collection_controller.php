@@ -222,10 +222,9 @@ function renderAudienceCollectionWorkspace(AudienceStore $store,array $audience,
     $collectionBrand=$resource?($store->contentSettings()['settings']['brand']??[]):[];
     $csrf=csrfInput(); $themeKey=currentAccountKey().':'.$actor.':'.$audienceId;
     releaseApplicationSessionLock();
-    ?>
-    <!doctype html><html lang="en">
-    <?php renderPageHead(applicationPageTitle($pageTitle),['styles'=>['assets/css/pages/audience.min.css'],'scripts'=>['assets/js/audience.min.js','assets/js/audience-collection.min.js']]); ?>
-    <?php include __DIR__.'/templates/audience/workspace.php'; ?>
-    </html>
-    <?php
+
+    $workspacePageTitle = applicationPageTitle($pageTitle);
+    $workspaceHeadOptions = ['styles'=>['assets/css/pages/audience.min.css'],'scripts'=>['assets/js/audience.min.js','assets/js/audience-collection.min.js']];
+    $workspaceBodyTemplate = 'workspace';
+    require __DIR__ . '/templates/audience/page.php';
 }

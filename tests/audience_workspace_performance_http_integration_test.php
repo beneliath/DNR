@@ -39,12 +39,22 @@ try {
         }
         $db->execute_query("INSERT INTO marketing_contacts(audience_id,email,first_name,notes,custom_json) VALUES ".implode(',',array_fill(0,100,"(1,?,?,'',JSON_OBJECT())")), $params);
     }
-    $views = ['home','contacts','tags','groups','fields','segments','settings','campaigns','campaign-manager','templates','content','brand','delivery','automations','flow-templates','forms','landing-pages','surveys','preferences','inbox','analytics','assistant','manual','import','jobs'];
+    $views = ['home','contacts','contact','tags','groups','fields','segments','settings','campaigns','campaign-manager','templates','content','brand','delivery','automations','flow-templates','forms','landing-pages','surveys','preferences','inbox','analytics','assistant','manual','notifications','subsplash','import','jobs'];
+    $routes = array_combine($views, array_map(static fn($view) => ['view'=>$view,'per_page'=>100], $views));
+    foreach (['audience','conversions','reports','custom','activity','links','devices','insights','locations'] as $section) {
+        $routes['analytics/'.$section] = ['view'=>'analytics','section'=>$section];
+    }
+    $person = $db->execute_query('SELECT id FROM marketing_contacts WHERE audience_id=1 AND email=?', ['mm-perf-'.$suffix.'-0@example.test'])->fetch_assoc();
+    foreach (['overview','insights','notes','giving','settings'] as $tab) {
+        $routes['contact/'.$tab] = ['view'=>'contact','id'=>(int)$person['id'],'tab'=>$tab];
+    }
+    $routes['inbox/compose'] = ['view'=>'inbox','panel'=>'compose','recipient_query'=>$suffix];
+    $routes['jobs/export'] = ['view'=>'jobs','kind'=>'export'];
     $timings = []; $checks = 0;
-    foreach ($views as $view) {
+    foreach ($routes as $view => $query) {
         $samples = []; $bytes = 0;
         for ($iteration = 0; $iteration < 6; $iteration++) {
-            $response = $client('audience.php?'.http_build_query(['view'=>$view,'per_page'=>100]));
+            $response = $client('audience.php?'.http_build_query($query));
             if ($response['status'] !== 200 || preg_match('/(?:Warning|Fatal error|Deprecated):/', $response['body'])) {
                 throw new RuntimeException($view.' failed during performance sampling: HTTP '.$response['status']);
             }
@@ -63,7 +73,7 @@ try {
     }
     // Latencies are evidence, not flaky CI thresholds on shared development hosts.
     echo 'MessageMonkey workspace timing (5000 added contacts, one warmup + five requests per view): '.json_encode($timings,JSON_THROW_ON_ERROR)."\n";
-    echo "MessageMonkey workspace performance: $checks HTTP checks passed across ".count($views)." views.\n";
+    echo "MessageMonkey workspace performance: $checks HTTP checks passed across ".count($routes)." routes and tabs.\n";
 } finally {
     if (is_file($cookie)) unlink($cookie);
 }
