@@ -15,7 +15,7 @@ $donationZone = userDisplayTimezoneName();
 </div>
 <div class="audience-table-card person-giving-history"><div class="audience-table-scroll">
     <table class="data-table audience-table" data-mm-paginated-table>
-        <thead><tr><th scope="col" aria-sort="<?= $givingDirection==='asc'?'ascending':'descending' ?>"><a href="<?= $h($url(['view'=>'contact','id'=>$id,'tab'=>'giving','giving_size'=>$givingSize,'giving_direction'=>$givingDirection==='asc'?'desc':'asc'])) ?>">Date and Time <?= $givingDirection==='asc'?'↑':'↓' ?></a></th><th scope="col">Amount (USD)</th><th scope="col">Running Total (USD)</th><th scope="col">Source</th><?php if (($canManage && !$givingManaged)): ?><th scope="col">Actions</th><?php endif; ?></tr></thead>
+        <thead><tr><th scope="col" aria-sort="<?= $givingDirection==='asc'?'ascending':'descending' ?>"><a href="<?= $h($url(['view'=>'contact','id'=>$id,'tab'=>'giving','giving_size'=>$givingSize,'giving_direction'=>$givingDirection==='asc'?'desc':'asc'])) ?>">Date and Time <?= $givingDirection==='asc'?'↑':'↓' ?></a></th><th scope="col" class="currency-cell">Amount (USD)</th><th scope="col" class="currency-cell">Running Total (USD)</th><th scope="col">Source</th><?php if (($canManage && !$givingManaged)): ?><th scope="col">Actions</th><?php endif; ?></tr></thead>
         <tbody>
         <?php foreach ($givingRows as $donation):
             $editValues = ['donation_id'=>$donation['id'], 'version'=>$donation['version'], 'donation_amount'=>$donation['amount'],
@@ -24,8 +24,8 @@ $donationZone = userDisplayTimezoneName();
         ?>
             <tr>
                 <td><?= $h(formatUserTimestamp($donation['donated_at'], 'M j, Y, g:i:s A')) ?></td>
-                <td>$<?= $h(number_format((float)$donation['amount'], 2)) ?></td>
-                <td data-giving-running-total>$<?= $h(number_format((float)$donation['running_total'], 2)) ?></td>
+                <td class="currency-cell">$<?= $h(number_format((float)$donation['amount'], 2, '.', ',')) ?></td>
+                <td class="currency-cell" data-giving-running-total>$<?= $h(number_format((float)$donation['running_total'], 2, '.', ',')) ?></td>
                 <td><?= $h($donation['source']) ?></td>
                 <?php if (($canManage && !$givingManaged)): ?><td><div class="audience-actions audience-donation-actions">
                     <button type="button" class="action-icon-button" data-donation-edit="<?= $encoded ?>" aria-label="Edit Donation" data-tooltip="Edit"><?= actionIconSvg('edit') ?></button>
