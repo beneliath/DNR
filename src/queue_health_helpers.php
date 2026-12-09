@@ -15,12 +15,13 @@ function applicationQueueHealth(mysqli $db): array
     ];
     foreach ($definitions as [$key, $label, $table, $column, $pending, $started, $changed, $url]) {
         $uncertain = $column === 'status' ? 'delivery_uncertain' : 'uncertain';
+        $needsReview = $table === 'notification_outbox' ? ' AND reconciled_at IS NULL' : '';
         $row = $db->query("SELECT
             SUM($column='$pending' AND next_attempt_at<=UTC_TIMESTAMP()) queued,
             SUM($column='retry' AND next_attempt_at<=UTC_TIMESTAMP()) retry,
             SUM($column='processing') processing,
             SUM($column='failed' AND $changed>=UTC_TIMESTAMP()-INTERVAL 24 HOUR) failed,
-            SUM($column='$uncertain') uncertain,
+            SUM($column='$uncertain'$needsReview) uncertain,
             MAX(CASE WHEN $column IN ('$pending','retry') AND next_attempt_at<=UTC_TIMESTAMP()
                 THEN TIMESTAMPDIFF(SECOND,next_attempt_at,UTC_TIMESTAMP()) END) oldest_due_seconds,
             SUM($column='processing' AND ($started IS NULL OR $started<UTC_TIMESTAMP()-INTERVAL 15 MINUTE)) stalled

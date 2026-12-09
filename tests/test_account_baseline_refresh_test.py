@@ -234,6 +234,14 @@ class BaselineRefreshTest(unittest.TestCase):
             with patch('test_account_baseline_refresh.query',side_effect=answers), self.assertRaises(RuntimeError):
                 refresh_operator.check_campaign_uncertainty_reviews('isolated-stage')
 
+    def test_task_notification_reviews_are_cleared_with_outbound_work(self):
+        for answers in [['0', '0'], ['5', '0']]:
+            with patch('test_account_baseline_refresh.query', side_effect=answers):
+                refresh_operator.check_task_notification_reconciliation('isolated-stage')
+        for answers in [['4'], ['5', '1'], ['0', '1']]:
+            with patch('test_account_baseline_refresh.query', side_effect=answers), self.assertRaises(RuntimeError):
+                refresh_operator.check_task_notification_reconciliation('isolated-stage')
+
     def test_report_and_logo_transfer_decodes_json_without_replacing_other_settings(self):
         with patch('test_account_baseline_refresh.query',return_value='5B5D\t226C6F676F22\t22616C7422'):
             sql=message_monkey_settings_import_sql('stage')

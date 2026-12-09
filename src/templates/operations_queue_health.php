@@ -4,7 +4,7 @@
     <p><strong><?= $queue_health['healthy'] ? 'Work is progressing normally.' : 'Attention required.' ?></strong>
         These results measure queued work and delivery outcomes independently of worker heartbeats.
         Waiting counts include work due now; future schedules and paused campaigns are excluded.
-        Failures and jobs completed with errors cover the last 24 hours. Uncertain deliveries remain visible until resolved.</p>
+        Failures and jobs completed with errors cover the last 24 hours. Unreviewed uncertain deliveries remain actionable.</p>
     <div class="data-table-scroll">
         <table class="data-table">
             <thead><tr><th scope="col">Queue</th><th scope="col">Waiting / Retry</th><th scope="col">Processing</th><th scope="col">Oldest Due</th><th scope="col">Failed / Partial</th><th scope="col">Uncertain</th><th scope="col">Stalled</th></tr></thead>
@@ -24,4 +24,5 @@
         <?php if ($queue['issues']): ?><p><strong><?= htmlspecialchars($queue['label'], ENT_QUOTES, 'UTF-8') ?>:</strong> <?= htmlspecialchars($queue['action'], ENT_QUOTES, 'UTF-8') ?></p><?php endif; ?>
     <?php endforeach; ?>
     <p>Attention thresholds: 5 minutes without bulk-job progress; 15 minutes for overdue delivery or automation work. Review delivery receipts before resending an uncertain message.</p>
+    <?php if (!isRestrictedDemoSession()): ?><p><a href="task_notification_review.php" class="button-secondary">Review Task Notifications</a></p><?php endif; ?>
 </section>
