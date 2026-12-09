@@ -1,15 +1,20 @@
 """Verified SMB archives for expired MOED deployment backups and their database images."""
 
+import errno
 import gzip
 import hashlib
+from http.client import IncompleteRead, HTTPException, RemoteDisconnected
 import json
 import os
 from pathlib import Path
 import re
 import shutil
+import socket
+import ssl
 import subprocess
 import tarfile
 import tempfile
+import time
 from urllib import error, parse, request
 
 from replicate_verified_backup import SMB, sha
@@ -27,6 +32,41 @@ INDEX = 'application/vnd.oci.image.index.v1+json'
 MANIFEST = 'application/vnd.oci.image.manifest.v1+json'
 DOCKER_INDEX = 'application/vnd.docker.distribution.manifest.list.v2+json'
 DOCKER_MANIFEST = 'application/vnd.docker.distribution.manifest.v2+json'
+DOWNLOAD_RETRY_DELAYS = (5, 15, 30)
+RETRYABLE_HTTP_STATUS = {408, 429, 500, 502, 503, 504}
+RETRYABLE_NETWORK_ERRNOS = {
+    errno.ETIMEDOUT, errno.ECONNRESET, errno.ECONNABORTED, errno.ECONNREFUSED,
+    errno.EPIPE, errno.EHOSTUNREACH, errno.ENETUNREACH, errno.ENETDOWN,
+}
+
+
+def transient_download_failure(exc):
+    """Classify transport failures without logging URLs, tokens, or response bodies."""
+    if isinstance(exc, error.HTTPError):
+        return f'HTTP {exc.code}' if exc.code in RETRYABLE_HTTP_STATUS else None
+    if isinstance(exc, error.URLError):
+        exc = exc.reason
+    if isinstance(exc, ssl.SSLCertVerificationError):
+        return None
+    if isinstance(exc, TimeoutError):
+        return 'timeout'
+    if isinstance(exc, socket.gaierror):
+        return 'temporary DNS failure' if exc.errno == socket.EAI_AGAIN else None
+    if isinstance(exc, (IncompleteRead, RemoteDisconnected, ssl.SSLEOFError, ssl.SSLZeroReturnError)):
+        return 'interrupted response'
+    if isinstance(exc, OSError) and exc.errno in RETRYABLE_NETWORK_ERRNOS:
+        return 'connection failure'
+    return None
+
+
+def download_retry_delay(exc, delay):
+    # Honor a registry's numeric Retry-After without allowing an unbounded wait.
+    if isinstance(exc, error.HTTPError) and exc.headers:
+        try:
+            delay = max(delay, min(60, int(exc.headers.get('Retry-After', '0'))))
+        except ValueError:
+            pass
+    return delay
 
 
 def checked_path(path):
@@ -189,14 +229,57 @@ class Registry:
             except error.HTTPError as exc:
                 if exc.code != 401 or attempt:
                     raise
+                exc.close()
                 self.tokens.pop(key)
 
+    def download(self, host, repo, part, digest, consume):
+        """Retry the complete GET, including authentication and reading its body."""
+        attempts = len(DOWNLOAD_RETRY_DELAYS) + 1
+        target = f'{host}/{repo}/{part}/{digest[:19]}'
+        for attempt in range(attempts):
+            try:
+                with self.get(host, repo, part, digest) as reply:
+                    return consume(reply)
+            except (OSError, HTTPException) as exc:
+                reason = transient_download_failure(exc)
+                if isinstance(exc, error.HTTPError):
+                    exc.close()
+                if reason is None:
+                    raise
+                if attempt == attempts - 1:
+                    print(f'Registry download exhausted {attempts} attempts: {target} ({reason})', flush=True)
+                    raise
+                delay = download_retry_delay(exc, DOWNLOAD_RETRY_DELAYS[attempt])
+                print(f'Retrying registry download {target}: {reason}; '
+                      f'attempt {attempt + 2}/{attempts} in {delay}s', flush=True)
+                time.sleep(delay)
+
     def manifest(self, host, repo, digest):
-        with self.get(host, repo, 'manifests', digest) as reply:
-            raw = reply.read(8 * 2**20)
+        def read(reply):
+            maximum = 8 * 2**20
+            raw = reply.read(maximum + 1)
+            if len(raw) > maximum:
+                raise ValueError('Registry manifest is too large')
+            length = reply.headers.get('Content-Length')
+            if length is not None and len(raw) < int(length):
+                raise IncompleteRead(b'', int(length) - len(raw))
+            return raw
+
+        raw = self.download(host, repo, 'manifests', digest, read)
         if metadata(raw)['sha256'] != digest.removeprefix('sha256:'):
             raise ValueError('Registry manifest checksum mismatch')
         return raw, json.loads(raw)
+
+    def blob(self, host, repo, digest, handle, size):
+        def read(reply):
+            # Never append a new attempt to partial bytes from an earlier one.
+            handle.seek(0)
+            handle.truncate()
+            shutil.copyfileobj(reply, handle)
+            if handle.tell() < size:
+                raise IncompleteRead(b'', size - handle.tell())
+
+        self.download(host, repo, 'blobs', digest, read)
 
     def resolve(self, reference, image):
         match = PACKAGE.fullmatch(reference)
@@ -313,8 +396,7 @@ class DatabaseArchive:
                 self.nas.verify(dest, expected)
             else:
                 with tempfile.TemporaryFile() as handle:
-                    with self.registry.get(host, repo, 'blobs', digest) as source:
-                        shutil.copyfileobj(source, handle)
+                    self.registry.blob(host, repo, digest, handle, expected['bytes'])
                     handle.seek(0)
                     if handle.seek(0, os.SEEK_END) != expected['bytes']:
                         raise ValueError('Registry image blob size mismatch')

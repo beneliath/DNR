@@ -1,5 +1,7 @@
 from datetime import datetime, timedelta, timezone
+from contextlib import redirect_stdout
 import hashlib
+import io
 import json
 from pathlib import Path
 import sys
@@ -10,7 +12,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'scripts'))
 from deployment_retention import (
     archive_set, capture_set, eligible_images, image_use, inspect_backup, local_candidates,
-    prune_images, retire_local, rollback_local_sets, roots,
+    prune_images, retire_local, rollback_local_sets, roots, run,
 )
 from deployment_retention_storage import DatabaseArchive, MANIFEST, json_bytes, metadata
 
@@ -46,6 +48,11 @@ class MemoryNAS:
     def put_bytes(self, contents, dest):
         self.files[dest] = contents
         return metadata(contents)
+
+    def put_stream(self, handle, dest, expected):
+        handle.seek(0)
+        self.files[dest] = handle.read()
+        self.verify(dest, expected)
 
     def publish_directory(self, stage, final):
         self.directories.add(final)
@@ -168,6 +175,47 @@ class DeploymentRetentionTest(unittest.TestCase):
         self.nas.put_bytes(json_bytes(record), marker)
         with self.assertRaisesRegex(ValueError, 'inventory is incomplete'):
             self.archive.verify({'marker': marker, 'record': record})
+
+    def test_registry_failure_never_retires_local_backup_or_publishes_image_proof(self):
+        config = json_bytes({'architecture': 'amd64', 'os': 'linux', 'rootfs': {'diff_ids': []}})
+        image = 'sha256:' + metadata(config)['sha256']
+        manifest = {'mediaType': MANIFEST, 'config': {'digest': image, 'size': len(config)}, 'layers': []}
+        self.receipt.update(database_image=image, verified_at='2000-01-01T00:00:00+00:00', previous_commit='a' * 40)
+        self.write_receipt()
+        (self.deploy / ('a' * 40 + '.json')).write_bytes(json_bytes({
+            'outcome': 'success', 'manifest': {'images': {'database': REFERENCE}},
+        }))
+        (self.deploy / 'deploy.lock').touch()
+        (self.recovery / 'job.lock').touch()
+        marker = f'retention/image-records/{image[7:]}.json'
+        source = ('ghcr.io', 'beneliath/dnr/database', json_bytes(manifest), manifest)
+        with patch('deployment_retention_storage.Registry.resolve', return_value=source), \
+                patch('deployment_retention_storage.Registry.get', side_effect=TimeoutError()) as get, \
+                patch('deployment_retention_storage.time.sleep') as sleep, \
+                patch('deployment_retention.docker_output', return_value=''), \
+                patch('deployment_retention.prune_images', return_value=(0, 0)), \
+                redirect_stdout(io.StringIO()):
+            result = run(self.project, self.recovery, self.recovery, self.nas, apply=True, archive_root='retention')
+        self.assertEqual(result, 1)
+        self.assertEqual(get.call_count, 4)
+        self.assertEqual(sleep.call_count, 3)
+        self.assertTrue(self.dump.exists())
+        self.assertNotIn(marker, self.nas.files)
+        self.assertFalse(any(path.endswith('/archive-record.json') for path in self.nas.files))
+
+        # A transient failure recovered within the next run can retire exactly this set.
+        with patch('deployment_retention_storage.Registry.resolve', return_value=source), \
+                patch('deployment_retention_storage.Registry.get', side_effect=[TimeoutError(), io.BytesIO(config)]) as get, \
+                patch('deployment_retention_storage.time.sleep') as sleep, \
+                patch('deployment_retention.docker_output', return_value=''), \
+                patch('deployment_retention.prune_images', return_value=(0, 0)), \
+                redirect_stdout(io.StringIO()):
+            result = run(self.project, self.recovery, self.recovery, self.nas, apply=True, archive_root='retention')
+        self.assertEqual(result, 0)
+        self.assertEqual(get.call_count, 2)
+        sleep.assert_called_once_with(5)
+        self.assertIn(marker, self.nas.files)
+        self.assertFalse(self.directory.exists())
 
 
 if __name__ == '__main__':

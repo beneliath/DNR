@@ -99,6 +99,16 @@ open recovery in place. It publishes older sets under
 hashing every copied file and its exact database image over encrypted SMB3.
 A private local journal lets it retry an interrupted retirement.
 
+Registry downloads (including authentication, manifests, and image layers) retry
+transient timeouts, temporary DNS/connection failures, interrupted responses, and
+HTTP 408/429/500/502/503/504 responses up to four attempts, waiting 5, 15, then
+30 seconds. A numeric `Retry-After` can extend a wait to at most 60 seconds.
+Partial downloads restart from an empty temporary file. The systemd journal logs each
+retry and exhaustion without credentials or response bodies. Certificate,
+checksum, and permanent HTTP failures are not retried. Exhausted downloads still
+fail the job and Gatus check; local retirement still requires a verified NAS
+backup and database-image archive.
+
 The job checks running and stopped containers, retained local and NAS backup
 receipts, and rollback records before pruning any matching local database image.
 Deployment and scheduled snapshot locks cover local removal. The separate
