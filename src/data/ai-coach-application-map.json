@@ -4236,7 +4236,7 @@
       ]
     },
     "task_notification_review.php": {
-      "sha256": "3dea02bc0f01be390aa7d2575f7ac54805db6e349168da4df3bb91bc35c9e5f6",
+      "sha256": "19649ead5fe9c617ab7264dfdd5d4440fd301dcc9ecb0de03b7c854191af0303",
       "controls": [
         {
           "kind": "h1",
@@ -4254,19 +4254,19 @@
         },
         {
           "kind": "label",
-          "label": "Reviewed outcomeChoose an outcomeProvider acceptance confirmedReviewed \u2014 outcome remains unknown"
+          "label": "Reviewed OutcomeChoose an OutcomeProvider Acceptance ConfirmedReviewed \u2014 Outcome Remains Unknown"
         },
         {
           "kind": "label",
-          "label": "Provider reference or review note"
+          "label": "Provider Reference or Review Note"
         },
         {
           "kind": "label",
-          "label": "Provider acceptance time (UTC, optional)"
+          "label": "Provider Acceptance Time (UTC, Optional)"
         },
         {
           "kind": "label",
-          "label": "I checked the provider evidence and understand that this action does not send or retry mail."
+          "label": "I Checked the Provider Evidence"
         },
         {
           "kind": "button",

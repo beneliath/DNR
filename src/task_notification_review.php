@@ -51,24 +51,24 @@ $h = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 
             <div><dt>Outcome</dt><dd><?= $row['status']==='sent' ? 'Accepted by provider — reconciled' : ($row['reconciled_at']!==null ? 'Reviewed — outcome unknown' : 'Needs review') ?></dd></div>
             <div><dt>Message-ID</dt><dd><code><?= $h($row['smtp_message_id'] ?? 'Unavailable') ?></code></dd></div>
             <div><dt>Attempts</dt><dd><?= (int)$row['attempts'] ?></dd></div>
-            <div><dt>Send started</dt><dd><?= $h($row['delivery_started_at'] ? formatUserTimestamp($row['delivery_started_at'],'Y-m-d H:i:s T') : 'Unavailable') ?></dd></div>
-            <?php if ($row['reconciliation_outcome']==='accepted'): ?><div><dt>Provider acceptance time</dt><dd><?= $h($row['sent_at'] ? formatUserTimestamp($row['sent_at'],'Y-m-d H:i:s T') : 'Not recorded') ?></dd></div><?php endif; ?>
-            <div><dt>Original diagnostic</dt><dd><?= $h($row['last_error'] ?? 'None recorded') ?></dd></div>
+            <div><dt>Send Started</dt><dd><?= $h($row['delivery_started_at'] ? formatUserTimestamp($row['delivery_started_at'],'Y-m-d H:i:s T') : 'Unavailable') ?></dd></div>
+            <?php if ($row['reconciliation_outcome']==='accepted'): ?><div><dt>Provider Acceptance Time</dt><dd><?= $h($row['sent_at'] ? formatUserTimestamp($row['sent_at'],'Y-m-d H:i:s T') : 'Not recorded') ?></dd></div><?php endif; ?>
+            <div><dt>Original Diagnostic</dt><dd><?= $h($row['last_error'] ?? 'None recorded') ?></dd></div>
             <?php if ($row['reconciled_at']): ?>
             <div><dt>Reviewed</dt><dd><?= $h($row['reconciled_by_label']) ?> · <?= $h(formatUserTimestamp($row['reconciled_at'],'Y-m-d H:i:s T')) ?></dd></div>
             <div><dt>Evidence</dt><dd><?= $h($row['reconciliation_note']) ?></dd></div>
             <?php endif; ?>
         </dl>
         <?php if ($row['status']==='delivery_uncertain'): ?>
-        <details><summary><?= $row['reconciled_at'] ? 'Record a later provider receipt' : 'Review this notification' ?></summary>
+        <details><summary><?= $row['reconciled_at'] ? 'Record a Later Provider Receipt' : 'Review This Notification' ?></summary>
             <form method="post" class="form-grid">
                 <?= csrfInput() ?>
                 <input type="hidden" name="id" value="<?= (int)$row['id'] ?>">
                 <input type="hidden" name="proof" value="<?= $h(taskNotificationReviewProof($row)) ?>">
-                <label>Reviewed outcome<select name="outcome" required><option value="">Choose an outcome</option><option value="accepted">Provider acceptance confirmed</option><?php if (!$row['reconciled_at']): ?><option value="unknown">Reviewed — outcome remains unknown</option><?php endif; ?></select></label>
-                <label>Provider reference or review note<textarea name="note" required maxlength="500" rows="3"></textarea></label>
-                <label>Provider acceptance time (UTC, optional)<input type="datetime-local" name="provider_time" step="1"></label>
-                <label><input type="checkbox" name="confirmed" value="1" required> I checked the provider evidence and understand that this action does not send or retry mail.</label>
+                <label>Reviewed Outcome<select name="outcome" required><option value="">Choose an Outcome</option><option value="accepted">Provider Acceptance Confirmed</option><?php if (!$row['reconciled_at']): ?><option value="unknown">Reviewed — Outcome Remains Unknown</option><?php endif; ?></select></label>
+                <label>Provider Reference or Review Note<textarea name="note" required maxlength="500" rows="3"></textarea></label>
+                <label>Provider Acceptance Time (UTC, Optional)<input type="datetime-local" name="provider_time" step="1"></label>
+                <label><input type="checkbox" name="confirmed" value="1" required> I Checked the Provider Evidence</label>
                 <button type="submit" class="button-primary">Save Reconciliation</button>
             </form>
         </details>
