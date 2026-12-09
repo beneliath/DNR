@@ -151,7 +151,7 @@ GRANT SELECT, INSERT ON \`${MYSQL_DATABASE}\`.security_audit_log TO '${MYSQL_USE
 GRANT SELECT, INSERT, UPDATE ON \`${MYSQL_DATABASE}\`.marketing_sending_domains TO '${MYSQL_USER}'@'%';
 GRANT SELECT, INSERT, UPDATE ON \`${MYSQL_DATABASE}\`.marketing_sending_addresses TO '${MYSQL_USER}'@'%';
 GRANT SELECT, INSERT, UPDATE ON \`${MYSQL_DATABASE}\`.marketing_delivery_setup_jobs TO '${MYSQL_USER}'@'%';
-GRANT SELECT (status,next_attempt_at,processing_started_at,created_at,updated_at) ON \`${MYSQL_DATABASE}\`.notification_outbox TO '${MYSQL_USER}'@'%';
+GRANT SELECT (id,user_id,notification_type,digest_date,status,attempts,smtp_message_id,delivery_started_at,sent_at,last_error,next_attempt_at,processing_started_at,created_at,updated_at,reconciled_at,reconciled_by,reconciled_by_label,reconciliation_outcome,reconciliation_note), UPDATE (status,sent_at,payload_ciphertext,reconciled_at,reconciled_by,reconciled_by_label,reconciliation_outcome,reconciliation_note) ON \`${MYSQL_DATABASE}\`.notification_outbox TO '${MYSQL_USER}'@'%';
 GRANT SELECT, UPDATE ON \`${MYSQL_DATABASE}\`.marketing_ses_settings TO '${MYSQL_USER}'@'%';
 GRANT SELECT (audience_id), UPDATE (credential_ciphertext) ON \`${MYSQL_DATABASE}\`.marketing_ses_credentials TO '${MYSQL_USER}'@'%';
 GRANT SELECT ON \`${MYSQL_DATABASE}\`.marketing_ses_usage TO '${MYSQL_USER}'@'%';

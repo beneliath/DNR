@@ -45,6 +45,8 @@ CLEAR_TABLES='''document_scan_jobs reimbursement_email_deliveries
 mattermost_post_reaction_notifications mattermost_reply_notifications
 record_creation_operations record_merge_journal notes_cache_purge_queue
 inbound_email_quarantine inbound_mail_reconciliation notification_outbox'''.split()
+# Task notification reconciliation lives on these cleared operational rows. Actor
+# attribution is a snapshot (no new FK); never restore reviews or pending digests.
 # Both submission and void notices use reimbursement_email_deliveries and are
 # cleared before business replacement. New compact/void snapshots are columns of
 # reimbursement_submissions; no new external dependencies or actor FKs exist.
@@ -372,10 +374,16 @@ def check_campaign_uncertainty_reviews(db):
  if columns:
   require(query(db,"SELECT COUNT(*) FROM dnr.marketing_campaign_recipients WHERE uncertainty_reviewed_at IS NOT NULL OR uncertainty_reviewed_by IS NOT NULL OR uncertainty_reviewed_by_label<>''")=='0','Restored campaign examples retain stale uncertainty reviews')
 
+def check_task_notification_reconciliation(db):
+ columns=int(query(db,"SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='dnr' AND table_name='notification_outbox' AND column_name IN ('reconciled_at','reconciled_by','reconciled_by_label','reconciliation_outcome','reconciliation_note')"))
+ require(columns in (0,5),'Task notification reconciliation schema is incomplete')
+ require(query(db,'SELECT COUNT(*) FROM dnr.notification_outbox')=='0','Restored task notifications or reconciliation metadata must not survive refresh')
+
 def validate(db,anchor):
  check_baseline_presentation_requirement(db)
  check_baseline_speaker_sort_names(db)
  check_campaign_uncertainty_reviews(db)
+ check_task_notification_reconciliation(db)
  for table in INBOUND_SOURCE_METADATA:
   require(query(db,'SELECT COUNT(*) FROM dnr.`'+table+'`')=='0','Stale inbox receive/routing metadata remains: '+table)
  window=[month_shift(anchor,-3).isoformat(),month_shift(anchor,9).isoformat()]

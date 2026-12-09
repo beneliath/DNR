@@ -564,7 +564,8 @@ function mailConfigurationSecret($name)
 
 final class SmtpResponseException extends RuntimeException
 {
-    public function __construct(private readonly int $statusCode, private readonly ?string $providerRetryAt = null)
+    public function __construct(private readonly int $statusCode, private readonly ?string $providerRetryAt = null,
+        private readonly ?string $transportFailure = null)
     {
         parent::__construct(
             'SMTP server rejected a mail-delivery step with status ' . $statusCode . '.',
@@ -573,6 +574,7 @@ final class SmtpResponseException extends RuntimeException
     }
 
     public function providerRetryAt(): ?string { return $this->providerRetryAt; }
+    public function transportFailure(): ?string { return $this->transportFailure; }
 
     public function statusCode(): int
     {
@@ -584,14 +586,40 @@ final class SmtpPreDataException extends RuntimeException
 {
 }
 
-function smtpReadResponse($stream, array $accepted_codes)
+function smtpReadResponse($stream, array $accepted_codes, ?int $timeoutSeconds = null, ?callable $progress = null)
 {
     $response = '';
-    while (($line = fgets($stream, 4096)) !== false) {
-        $response .= $line;
-        if (strlen($line) >= 4 && $line[3] === ' ') {
-            break;
+    $line = '';
+    $deadline = $timeoutSeconds === null ? null : hrtime(true) + $timeoutSeconds * 1_000_000_000;
+    try {
+        while (true) {
+            if ($deadline !== null) {
+                $remaining = ($deadline - hrtime(true)) / 1_000_000_000;
+                if ($remaining <= 0) throw new SmtpResponseException(0, null, 'timeout');
+                // A fixed overall deadline prevents partial replies from extending the wait.
+                // Short reads let a worker renew its claim while the provider finishes DATA.
+                $slice = min(1.0, $remaining);
+                stream_set_timeout($stream, (int) $slice, (int) (($slice - (int) $slice) * 1_000_000));
+                if ($progress !== null) $progress();
+            }
+            $part = fgets($stream, 4096);
+            if ($part === false) {
+                $metadata = stream_get_meta_data($stream);
+                if (!empty($metadata['timed_out'])) {
+                    if ($deadline !== null) continue;
+                    throw new SmtpResponseException(0, null, 'timeout');
+                }
+                throw new SmtpResponseException(0, null, feof($stream) ? 'disconnect' : 'read_error');
+            }
+            $response .= $part;
+            $line .= $part;
+            if (strlen($response) > 65536) throw new SmtpResponseException(0, null, 'invalid_response');
+            if (!str_ends_with($line, "\n")) continue;
+            if (strlen($line) >= 4 && $line[3] === ' ') break;
+            $line = '';
         }
+    } finally {
+        if ($deadline !== null && is_resource($stream)) stream_set_timeout($stream, 10);
     }
     $code = (int) substr($response, 0, 3);
     if (!in_array($code, $accepted_codes, true)) {
@@ -822,9 +850,14 @@ final class SmtpSession
     private $stream = null;
     private string $from;
     private string $fromName;
+    private int $finalAckTimeoutSeconds;
 
-    public function __construct(private readonly ?mysqli $budgetDb = null, private readonly string $budgetLane = 'operational')
+    public function __construct(private readonly ?mysqli $budgetDb = null, private readonly string $budgetLane = 'operational',
+        ?int $finalAckTimeoutSeconds = null)
     {
+        $configured = $finalAckTimeoutSeconds ?? filter_var(getenv('DNR_SMTP_FINAL_ACK_TIMEOUT_SECONDS') ?: '600', FILTER_VALIDATE_INT);
+        if ($configured === false || $configured < 1 || $configured > 900) throw new RuntimeException('SMTP final acknowledgement timeout must be between 1 and 900 seconds.');
+        $this->finalAckTimeoutSeconds = $configured;
         requireAccountOutboundMailAllowed();
         $this->from = normalizeAccountEmail(getenv('DNR_MAIL_FROM') ?: '');
         $this->fromName = deploymentConfig()->string('brand.mail_name');
@@ -892,7 +925,7 @@ final class SmtpSession
         throw new MailBudgetDeferredException($exception->providerRetryAt(), 'The SMTP provider requested a sending pause.');
     }
 
-    public function send($recipient, $subject, $body, $replyTo = '', $htmlBody = null, ?array $visibleRecipients = null, ?string $messageId = null, array $attachments = [], array $listHeaders = [], ?string $fromName = null, ?string $recipientName = null): bool
+    public function send($recipient, $subject, $body, $replyTo = '', $htmlBody = null, ?array $visibleRecipients = null, ?string $messageId = null, array $attachments = [], array $listHeaders = [], ?string $fromName = null, ?string $recipientName = null, ?callable $progress = null): bool
     {
         requireAccountOutboundMailAllowed();
         if (!is_resource($this->stream)) {
@@ -949,6 +982,14 @@ final class SmtpSession
                 $exception
             );
         }
+        $ackStarted = null;
+        $diagnostic = function (string $outcome, ?int $ackStarted, ?int $code = null) use ($messageId): void {
+            applicationLog($outcome === 'accepted' ? 'info' : 'warning', 'SMTP final acknowledgement', [
+                'smtp_message_id' => $messageId, 'outcome' => $outcome, 'status_code' => $code,
+                'acknowledgement_ms' => $ackStarted === null ? null : (int) round((hrtime(true) - $ackStarted) / 1_000_000),
+                'timeout_seconds' => $this->finalAckTimeoutSeconds,
+            ]);
+        };
         try {
             $wire = $message . "\r\n.\r\n";
             for ($offset = 0; $offset < strlen($wire);) {
@@ -956,8 +997,11 @@ final class SmtpSession
                 if ($written === false || $written === 0) throw new SmtpUncertainDeliveryException('SMTP connection was lost during DATA.');
                 $offset += $written;
             }
-            smtpReadResponse($stream, [250]);
+            $ackStarted = hrtime(true);
+            smtpReadResponse($stream, [250], $this->finalAckTimeoutSeconds, $progress);
+            $diagnostic('accepted', $ackStarted, 250);
         } catch (SmtpResponseException $exception) {
+            $diagnostic($exception->transportFailure() ?? 'rejected', $ackStarted, $exception->statusCode());
             $this->disconnect(false);
             $this->deferProviderLimit($exception);
             if ($exception->statusCode() >= 500 && $exception->statusCode() <= 599) {
@@ -970,6 +1014,7 @@ final class SmtpSession
             if ($exception->statusCode() === 0) throw new SmtpUncertainDeliveryException('SMTP acceptance could not be confirmed.', 0, $exception);
             throw $exception;
         } catch (Throwable $exception) {
+            $diagnostic($ackStarted === null ? 'data_write_failure' : 'progress_failure', $ackStarted);
             // After DATA begins, delivery state can be ambiguous. Discard this
             // connection so no subsequent envelope inherits a partial transaction.
             $this->disconnect(false);
@@ -1042,7 +1087,8 @@ function deliverApplicationEmailWithSession(
     ?array $visibleRecipients = null,
     ?string $messageId = null,
     array $attachments = [],
-    ?mysqli $budgetDb = null
+    ?mysqli $budgetDb = null,
+    ?callable $progress = null
 ): bool {
     if (accountMailTransport() === 'log') {
         return deliverApplicationEmail($recipient, $subject, $body, $replyTo, $htmlBody, $visibleRecipients, $messageId, $attachments);
@@ -1051,7 +1097,7 @@ function deliverApplicationEmailWithSession(
     while (true) {
         $session ??= new SmtpSession($budgetDb);
         try {
-            return $session->send($recipient, $subject, $body, $replyTo, $htmlBody, $visibleRecipients, $messageId, $attachments);
+            return $session->send($recipient, $subject, $body, $replyTo, $htmlBody, $visibleRecipients, $messageId, $attachments, progress: $progress);
         } catch (SmtpPreDataException $exception) {
             $session->close();
             $session = null;

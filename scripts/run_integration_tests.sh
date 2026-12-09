@@ -237,6 +237,16 @@ run_integration_suite() {
         trap - EXIT HUP INT TERM
         return
     fi
+    if [ "$test_name" = 'task_notification_reconciliation_integration_test.php' ]; then
+        # The administrator HTTP fixture shares Apache's session ownership;
+        # delivery fixtures use only the separate disposable dispatch identity.
+        compose exec -T -u www-data \
+            -e DNR_INTEGRATION_TEST=1 -e DNR_INTEGRATION_TARGET=disposable \
+            -e DNR_TEST_SOURCE_DIR=/var/www/html \
+            -e DNR_TEST_MAIL_DISPATCH_PASSWORD_FILE=/run/secrets/test_dispatch_password \
+            web php "/opt/dnr/${test_file}" </dev/null
+        return
+    fi
     if [ "$test_name" = 'task_notifications_integration_test.php' ]; then
         # Fixtures use maintenance; scheduling exercises the restricted mail account.
         compose run --rm --no-deps --entrypoint php \

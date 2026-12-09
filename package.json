@@ -18,7 +18,7 @@
     "d3-geo": "^3.1.2",
     "esbuild": "^0.28.2",
     "maplibre-gl": "6.20.0",
-    "playwright": "1.65.1"
+    "playwright": "1.65.2"
   },
   "dependencies": {
     "pdfjs-dist": "6.5.438"

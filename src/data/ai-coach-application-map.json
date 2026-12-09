@@ -4235,6 +4235,45 @@
         }
       ]
     },
+    "task_notification_review.php": {
+      "sha256": "19649ead5fe9c617ab7264dfdd5d4440fd301dcc9ecb0de03b7c854191af0303",
+      "controls": [
+        {
+          "kind": "h1",
+          "label": "Task Notification Review"
+        },
+        {
+          "kind": "a",
+          "label": "Back to Operations",
+          "href": "operations.php"
+        },
+        {
+          "kind": "h2",
+          "label": "Digest \u00b7 Notification #",
+          "id": "notification-"
+        },
+        {
+          "kind": "label",
+          "label": "Reviewed OutcomeChoose an OutcomeProvider Acceptance ConfirmedReviewed \u2014 Outcome Remains Unknown"
+        },
+        {
+          "kind": "label",
+          "label": "Provider Reference or Review Note"
+        },
+        {
+          "kind": "label",
+          "label": "Provider Acceptance Time (UTC, Optional)"
+        },
+        {
+          "kind": "label",
+          "label": "I Checked the Provider Evidence"
+        },
+        {
+          "kind": "button",
+          "label": "Save Reconciliation"
+        }
+      ]
+    },
     "tasks.php": {
       "sha256": "b23dbc8da76ac407004ae9796b8eee713588b11177fd1c028d5156901f6639f5",
       "controls": [

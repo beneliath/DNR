@@ -136,9 +136,29 @@ function smtpFakeRelayRun($server, string $scenario): array
             return $result;
         }
 
-        if ($scenario === 'post-data-failure') {
+        if (in_array($scenario, ['slow-ack', 'fragmented-ack'], true)) {
             smtpFakeRelayEnvelope($first, false);
             $result['messages']++;
+            if ($scenario === 'slow-ack') sleep(12);
+            else {
+                fwrite($first, '250');
+                usleep(1100000);
+                fwrite($first, ' queued');
+                usleep(1100000);
+            }
+            smtpFakeRelayWrite($first, $scenario === 'slow-ack' ? '250 queued' : '');
+            smtpFakeRelayExpect($first, 'QUIT');
+            $result['quits']++;
+            smtpFakeRelayWrite($first, '221 goodbye');
+            fclose($first);
+            return $result;
+        }
+
+        if (in_array($scenario, ['post-data-failure', 'final-timeout', 'partial-ack', 'progress-failure'], true)) {
+            smtpFakeRelayEnvelope($first, false);
+            $result['messages']++;
+            if (in_array($scenario, ['final-timeout', 'progress-failure'], true)) sleep(2);
+            if ($scenario === 'partial-ack') fwrite($first, '250 queued');
             fclose($first);
             $unexpected = @stream_socket_accept($server, 2);
             if (is_resource($unexpected)) {
@@ -229,7 +249,7 @@ function runSmtpSessionScenario(string $scenario): ?array
         pcntl_signal(SIGALRM, static function (): void {
             exit(124);
         });
-        pcntl_alarm(15);
+        pcntl_alarm(20);
         $result = smtpFakeRelayRun($server, $scenario);
         file_put_contents($resultPath, json_encode($result, JSON_THROW_ON_ERROR));
         fclose($server);
@@ -246,10 +266,15 @@ function runSmtpSessionScenario(string $scenario): ?array
     putenv('DNR_SMTP_USERNAME');
     putenv('DNR_SMTP_PASSWORD');
     putenv('DNR_SMTP_PASSWORD_FILE');
+    putenv('DNR_SMTP_FINAL_ACK_TIMEOUT_SECONDS');
 
-    $session = null;
+    $session = $scenario === 'final-timeout' ? new SmtpSession(finalAckTimeoutSeconds: 1) : null;
     $clientError = null;
     $clientType = null;
+    $clientTransport = null;
+    $progressCalls = 0;
+    $logPath = $resultPath . '.log';
+    $oldLog = ini_set('error_log', $logPath);
     try {
         if ($scenario === 'marketing-headers') {
             $session = new SmtpSession();
@@ -272,7 +297,11 @@ function runSmtpSessionScenario(string $scenario): ?array
             attachments: [
                 ...($scenario === 'attachment' ? [['filename' => 'request.zip', 'content_type' => 'application/zip', 'data' => "PK\x03\x04synthetic-zip"]] : []),
                 ...(in_array($scenario, ['attachment', 'inline-image'], true) ? [['filename' => 'logo.png', 'content_type' => 'image/png', 'content_id' => 'logo@dnr.invalid', 'data' => file_get_contents(__DIR__ . '/../src/assets/dnr-logo-email.png')]] : []),
-            ]
+            ],
+            progress: static function () use (&$progressCalls, $scenario): void {
+                $progressCalls++;
+                if ($scenario === 'progress-failure') throw new RuntimeException('Synthetic lost claim');
+            }
         );
         if (in_array($scenario, ['reuse', 'pre-data-reconnect'], true)) {
             deliverApplicationEmailWithSession(
@@ -289,11 +318,14 @@ function runSmtpSessionScenario(string $scenario): ?array
     } catch (Throwable $exception) {
         $clientType = get_class($exception);
         $clientError = get_class($exception) . ': ' . $exception->getMessage();
+        $cause = $exception->getPrevious();
+        if ($cause instanceof SmtpResponseException) $clientTransport = $cause->transportFailure();
     } finally {
         if ($session instanceof SmtpSession) {
             $session->close();
         }
         $session = null;
+        ini_set('error_log', $oldLog);
     }
 
     pcntl_waitpid($pid, $status);
@@ -304,6 +336,10 @@ function runSmtpSessionScenario(string $scenario): ?array
         : ['connections' => 0, 'messages' => 0, 'quits' => 0, 'error' => 'No relay result.'];
     $result['client_error'] = $clientError;
     $result['client_type'] = $clientType;
+    $result['client_transport'] = $clientTransport;
+    $result['progress_calls'] = $progressCalls;
+    $result['log'] = is_file($logPath) ? file_get_contents($logPath) : '';
+    @unlink($logPath);
     $result['child_status'] = pcntl_wexitstatus($status);
     return $result;
 }
@@ -327,6 +363,27 @@ expectSmtpSessionProtocol(
         && $reuse['quits'] === 1,
     'a healthy session should carry two envelopes and emit only one QUIT even when close is repeated.'
 );
+
+foreach (['slow-ack', 'fragmented-ack'] as $scenario) {
+    $delayed = runSmtpSessionScenario($scenario);
+    expectSmtpSessionProtocol($delayed['child_status'] === 0 && $delayed['client_error'] === null
+        && $delayed['messages'] === 1 && $delayed['connections'] === 1 && $delayed['progress_calls'] > 1,
+        'Delayed and fragmented final replies must succeed with progress and without a replay: ' . $scenario);
+    expectSmtpSessionProtocol(str_contains($delayed['log'], '"outcome":"accepted"')
+        && str_contains($delayed['log'], '"timeout_seconds":600')
+        && preg_match('/"acknowledgement_ms":(\d+)/', $delayed['log'], $timing)
+        && (int)$timing[1] >= ($scenario === 'slow-ack' ? 12000 : 2200),
+        'Successful acknowledgements record measured timing and the ten-minute allowance.');
+}
+foreach (['final-timeout'=>'timeout', 'post-data-failure'=>'disconnect', 'partial-ack'=>'disconnect', 'progress-failure'=>'progress_failure'] as $scenario=>$diagnostic) {
+    $failed = runSmtpSessionScenario($scenario);
+    expectSmtpSessionProtocol($failed['child_status'] === 0 && $failed['client_type'] === SmtpUncertainDeliveryException::class
+        && $failed['messages'] === 1 && $failed['connections'] === 1, 'An ambiguous final acknowledgement must never replay: ' . $scenario);
+    expectSmtpSessionProtocol(str_contains($failed['log'], '"outcome":"' . $diagnostic . '"')
+        && str_contains($failed['log'], '"smtp_message_id":"<stable-delivery-id@dnr.invalid>"')
+        && preg_match('/"acknowledgement_ms":\d+/', $failed['log']), 'Ambiguity records its exact cause, stable ID and timing.');
+    if ($diagnostic !== 'progress_failure') expectSmtpSessionProtocol($failed['client_transport'] === $diagnostic, 'The transport cause survives exception wrapping.');
+}
 
 $typed = runSmtpSessionScenario('recipient-headers');
 $marketing = runSmtpSessionScenario('marketing-headers');

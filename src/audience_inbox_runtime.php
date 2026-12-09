@@ -124,7 +124,8 @@ function audienceInboxForwardViaSmtp(mysqli $db, array $message): string
     }
     try {
         $smtp->send($message['email'], $message['subject'], $message['text'],
-            messageId: $message['message_id'], attachments: $message['attachments']);
+            messageId: $message['message_id'], attachments: $message['attachments'],
+            progress: smtpDeliveryProgress($db, 'marketing_service_mail', (int) $message['native_service_id'], $message['claim_token']));
         return 'accepted';
     } finally {
         $smtp->close();

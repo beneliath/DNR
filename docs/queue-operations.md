@@ -50,6 +50,40 @@ message bodies, credentials, or encrypted payloads.
   uncertain in storage and in campaign reporting, but no longer fail queue health.
   New uncertain attempts still alert. The monitor never retries a delivery.
 
+For task digests, an unrestricted administrator can use **Operations → Review
+Task Notifications**. Match the displayed Message-ID to a provider receipt or
+Sent-folder submission. **Provider acceptance confirmed** records `sent`, clears
+the encrypted pending payload, and optionally saves the provider's UTC timestamp.
+It does not claim recipient inbox delivery. **Reviewed — outcome remains unknown**
+retains the uncertain state and acknowledges that specific alert. A later receipt
+can resolve a reviewed unknown outcome; new uncertain notifications still alert.
+Both actions preserve the attempt count, Message-ID, original send time and error,
+record the actor and full evidence in the audit log, and never send or retry mail.
+Changed attempts and stale review forms must be reloaded before reconciliation.
+
+SMTP waits up to ten minutes for the final reply after transmitting DATA, as
+recommended by [RFC 5321 §4.5.3.2.6](https://www.rfc-editor.org/rfc/rfc5321.html#section-4.5.3.2.6).
+`DNR_SMTP_FINAL_ACK_TIMEOUT_SECONDS` defaults to `600` in the SMTP Compose overlay
+and accepts 1–900 seconds; reducing it below 600 can recreate ambiguous sends.
+The wait has an overall monotonic deadline, including fragmented replies. During
+that wait the dispatch worker renews its current claim every 15 seconds, preserving
+the original send timestamp. A renewable 30-second health allowance covers this
+active wait without claiming a completed pass. An abandoned claim still expires
+under the existing ten-minute lease. A timeout, disconnect or lost claim after
+DATA remains uncertain and is never replayed automatically.
+
+Structured `SMTP final acknowledgement` logs include the stable `smtp_message_id`,
+`outcome` (`accepted`, `timeout`, `disconnect`, `read_error`, `invalid_response`,
+`rejected`, `data_write_failure`, or `progress_failure`), `status_code`, measured
+`acknowledgement_ms`, and `timeout_seconds`. They contain no body, recipient or
+credentials. Match their Message-ID to the queue record and provider evidence.
+
+Release this recovery feature with `20261208_reconcile_task_notifications.sql`,
+the corresponding column-level web grants, and the updated Test Account baseline
+operator. Apply the same qualified release to all active production accounts.
+The nightly operator clears task notifications and their reconciliation metadata
+before restoring examples, and rejects a partially installed reconciliation schema.
+
 Worker container health continues to measure liveness. Successful heartbeats
 cannot hide these separate delivery failures or stalled-job warnings.
 

@@ -148,7 +148,7 @@ try {
         'the restricted worker should prepare closeout data and queue one idempotent scheduled digest.'
     );
 
-    $queued = $conn->query(
+    $queued = $worker->query(
         "SELECT id, status, payload_ciphertext
          FROM notification_outbox
          WHERE user_id = {$userId} AND digest_date = '{$businessDate}'"
@@ -160,7 +160,7 @@ try {
         'the separate notification outbox should retain only encrypted pending content.'
     );
 
-    $claimed = claimQueuedNotificationEmail($conn, $businessDate);
+    $claimed = claimQueuedNotificationEmail($worker, $businessDate);
     expectTaskNotificationIntegration(
         $claimed !== null && $claimed['user_id'] === $userId,
         'a valid same-day digest should be claimable once.'
@@ -196,8 +196,8 @@ try {
             && str_contains($message['html_body'], 'edit_task.php?id='),
         'the daily digest should retain its text fallback and an encrypted linked Dashboard HTML alternative.'
     );
-    completeQueuedNotificationEmail($conn, (int) $claimed['id'], $claimed['claim_token']);
-    $completed = $conn->query(
+    completeQueuedNotificationEmail($worker, (int) $claimed['id'], $claimed['claim_token']);
+    $completed = $worker->query(
         "SELECT status, payload_ciphertext FROM notification_outbox
          WHERE id = {$claimed['id']}"
     )->fetch_assoc();
@@ -209,20 +209,20 @@ try {
     $nextInstant = $instant->modify('+1 day');
     $nextDate = applicationBusinessDate($nextInstant);
     expectTaskNotificationIntegration(
-        queueDueDailyTaskDigests($conn, $nextInstant) === 0,
+        queueDueDailyTaskDigests($worker, $nextInstant) === 0,
         'an unselected weekday should not receive a digest.'
     );
     $conn->query("UPDATE users SET task_digest_days = 31 WHERE id = {$userId}");
     expectTaskNotificationIntegration(
-        queueDueDailyTaskDigests($conn, $nextInstant) === 1,
+        queueDueDailyTaskDigests($worker, $nextInstant) === 1,
         'a newly selected weekday should receive its own digest record.'
     );
     $conn->query("UPDATE users SET task_digest_enabled = 0 WHERE id = {$userId}");
     expectTaskNotificationIntegration(
-        claimQueuedNotificationEmail($conn, $nextDate) === null,
+        claimQueuedNotificationEmail($worker, $nextDate) === null,
         'disabling the preference should invalidate queued undelivered mail.'
     );
-    $disabled = $conn->query(
+    $disabled = $worker->query(
         "SELECT status, payload_ciphertext FROM notification_outbox
          WHERE user_id = {$userId} AND digest_date = '{$nextDate}'"
     )->fetch_assoc();
@@ -258,7 +258,7 @@ try {
     }
     $bulkUserStatement->close();
 
-    $bulkQueued = queueDueDailyTaskDigests($conn, $instant);
+    $bulkQueued = queueDueDailyTaskDigests($worker, $instant);
     $bulkOutboxStatement = $conn->prepare(
         "SELECT COUNT(*) AS total
          FROM notification_outbox outbox
@@ -300,8 +300,8 @@ try {
         $bulkUserStatement->execute();
         $bulkUserStatement->close();
     }
-    $firstBoundedPass = queueDueDailyTaskDigests($conn, $instant, 2, 2, 20.0);
-    $secondBoundedPass = queueDueDailyTaskDigests($conn, $instant, 2, 2, 20.0);
+    $firstBoundedPass = queueDueDailyTaskDigests($worker, $instant, 2, 2, 20.0);
+    $secondBoundedPass = queueDueDailyTaskDigests($worker, $instant, 2, 2, 20.0);
     $starvationState = $conn->prepare(
         "SELECT
             SUM(outbox.status = 'failed') AS failed_total,
@@ -327,13 +327,13 @@ try {
         // of the separate stale-digest check.
         $digestDate = '2099-01-0' . ($index + 1);
         $conn->execute_query("UPDATE users SET task_digest_enabled = 1, task_digest_days = 127 WHERE id = ?", [$userId]);
-        $conn->execute_query("INSERT INTO notification_outbox
+        $worker->execute_query("INSERT INTO notification_outbox
             (user_id, notification_type, digest_date, recipient_hash, payload_ciphertext, status, attempts, processing_started_at)
             SELECT id, 'daily_task_digest', ?, UNHEX(SHA2(LOWER(TRIM(email)), 256)), 'lease-fixture', 'processing', ?,
                 DATE_SUB(UTC_TIMESTAMP(), INTERVAL ? SECOND) FROM users WHERE id = ?", [$digestDate, $attempts, $age, $userId]);
-        $outboxId = (int) $conn->insert_id;
-        maintainQueuedNotificationEmail($conn, $digestDate);
-        $row = $conn->execute_query('SELECT status, payload_ciphertext, processing_started_at FROM notification_outbox WHERE id = ?', [$outboxId])->fetch_assoc();
+        $outboxId = (int) $worker->insert_id;
+        maintainQueuedNotificationEmail($worker, $digestDate);
+        $row = $worker->execute_query('SELECT status, payload_ciphertext, processing_started_at FROM notification_outbox WHERE id = ?', [$outboxId])->fetch_assoc();
         expectTaskNotificationIntegration($label === 'expired'
             ? $row['status'] === 'failed' && $row['payload_ciphertext'] === null && $row['processing_started_at'] === null
             : $row['status'] === 'processing' && $row['payload_ciphertext'] !== null,

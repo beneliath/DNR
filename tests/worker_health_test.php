@@ -31,7 +31,23 @@ try {
     $assert($run($check) === 1, 'A running but failing worker must become unhealthy');
     file_put_contents($path, 'invalid');
     $assert($run($check) === 1, 'A corrupt heartbeat must fail closed');
+    $mailPath = $directory . '/dnr-mail-dispatch-heartbeat.json';
+    $mailCheck = '$argv = ["probe", "mail-dispatch"]; require ' . $probe . ';';
+    file_put_contents($mailPath, json_encode(['successful_at'=>$stale, 'checked_at'=>$stale]));
+    $assert($run('require ' . $helper . '; recordWorkerHeartbeat("mail-dispatch", false, time()+30);') === 0, 'Recording an active SMTP wait failed');
+    $assert($run($mailCheck) === 0, 'An actively renewed SMTP claim can wait beyond the last completed pass');
+    $state = json_decode(file_get_contents($mailPath), true);
+    $assert($state['successful_at'] === $stale, 'Waiting must not fabricate a successful pass');
+    foreach ([time()-1, time()+3600] as $until) {
+        file_put_contents($mailPath, json_encode(['successful_at'=>$stale, 'checked_at'=>time(), 'smtp_waiting_until'=>$until]));
+        $assert($run($mailCheck) === 1, 'Expired or unbounded SMTP waiting cannot mask a stalled worker');
+    }
+    $run('require ' . $helper . '; recordWorkerHeartbeat("mail-dispatch", false, time()+30); recordWorkerHeartbeat("mail-dispatch", false);');
+    $assert($run($mailCheck) === 1, 'A failed pass clears the waiting allowance');
+    $run('require ' . $helper . '; recordWorkerHeartbeat("geocoder", false, time()+30);');
+    $assert($run($check) === 1, 'The waiting allowance applies only to mail dispatch');
     echo "Worker heartbeat tests passed.\n";
 } finally {
-    @unlink($path); @unlink($path . '.tmp'); rmdir($directory);
+    foreach (glob($directory . '/*') as $file) unlink($file);
+    rmdir($directory);
 }

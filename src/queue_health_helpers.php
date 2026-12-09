@@ -7,20 +7,20 @@ function applicationQueueHealth(mysqli $db): array
     $queues = [];
     // Identifiers and expressions below are fixed application definitions, never input.
     $definitions = [
-        ['account_mail', 'Account email', 'email_outbox', 'status', 'pending', 'processing_started_at', 'updated_at', 'users.php'],
-        ['task_mail', 'Task notifications', 'notification_outbox', 'status', 'pending', 'processing_started_at', 'updated_at', 'tasks.php'],
-        ['correspondence', 'Correspondence', 'engagement_email_deliveries', 'status', 'pending', 'processing_started_at', 'updated_at', 'inbound_mail.php?status=all'],
-        ['reimbursements', 'Reimbursement email', 'reimbursement_email_deliveries', 'status', 'pending', 'processing_started_at', 'COALESCE(processing_started_at,created_at)', 'reimbursement_requests.php'],
-        ['audience_mail', 'MessageMonkey service email', 'marketing_service_mail', 'state', 'queued', 'started_at', 'COALESCE(started_at,created_at)', 'audience.php?view=delivery'],
+        ['account_mail', 'Account email', 'email_outbox', 'status', 'pending', 'processing_started_at', 'updated_at', 'users.php', ''],
+        ['task_mail', 'Task notifications', 'notification_outbox', 'status', 'pending', 'processing_started_at', 'updated_at', 'tasks.php', ' AND reconciled_at IS NULL'],
+        ['correspondence', 'Correspondence', 'engagement_email_deliveries', 'status', 'pending', 'processing_started_at', 'updated_at', 'inbound_mail.php?status=all', ''],
+        ['reimbursements', 'Reimbursement email', 'reimbursement_email_deliveries', 'status', 'pending', 'processing_started_at', 'COALESCE(processing_started_at,created_at)', 'reimbursement_requests.php', ''],
+        ['audience_mail', 'MessageMonkey service email', 'marketing_service_mail', 'state', 'queued', 'started_at', 'COALESCE(started_at,created_at)', 'audience.php?view=delivery', ''],
     ];
-    foreach ($definitions as [$key, $label, $table, $column, $pending, $started, $changed, $url]) {
+    foreach ($definitions as [$key, $label, $table, $column, $pending, $started, $changed, $url, $needsReview]) {
         $uncertain = $column === 'status' ? 'delivery_uncertain' : 'uncertain';
         $row = $db->query("SELECT
             SUM($column='$pending' AND next_attempt_at<=UTC_TIMESTAMP()) queued,
             SUM($column='retry' AND next_attempt_at<=UTC_TIMESTAMP()) retry,
             SUM($column='processing') processing,
             SUM($column='failed' AND $changed>=UTC_TIMESTAMP()-INTERVAL 24 HOUR) failed,
-            SUM($column='$uncertain') uncertain,
+            SUM($column='$uncertain'$needsReview) uncertain,
             MAX(CASE WHEN $column IN ('$pending','retry') AND next_attempt_at<=UTC_TIMESTAMP()
                 THEN TIMESTAMPDIFF(SECOND,next_attempt_at,UTC_TIMESTAMP()) END) oldest_due_seconds,
             SUM($column='processing' AND ($started IS NULL OR $started<UTC_TIMESTAMP()-INTERVAL 15 MINUTE)) stalled
