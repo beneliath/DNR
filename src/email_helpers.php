@@ -983,7 +983,7 @@ final class SmtpSession
             );
         }
         $ackStarted = null;
-        $diagnostic = function (string $outcome, ?int $code = null) use ($messageId, &$ackStarted): void {
+        $diagnostic = function (string $outcome, ?int $ackStarted, ?int $code = null) use ($messageId): void {
             applicationLog($outcome === 'accepted' ? 'info' : 'warning', 'SMTP final acknowledgement', [
                 'smtp_message_id' => $messageId, 'outcome' => $outcome, 'status_code' => $code,
                 'acknowledgement_ms' => $ackStarted === null ? null : (int) round((hrtime(true) - $ackStarted) / 1_000_000),
@@ -999,9 +999,9 @@ final class SmtpSession
             }
             $ackStarted = hrtime(true);
             smtpReadResponse($stream, [250], $this->finalAckTimeoutSeconds, $progress);
-            $diagnostic('accepted', 250);
+            $diagnostic('accepted', $ackStarted, 250);
         } catch (SmtpResponseException $exception) {
-            $diagnostic($exception->transportFailure() ?? 'rejected', $exception->statusCode());
+            $diagnostic($exception->transportFailure() ?? 'rejected', $ackStarted, $exception->statusCode());
             $this->disconnect(false);
             $this->deferProviderLimit($exception);
             if ($exception->statusCode() >= 500 && $exception->statusCode() <= 599) {
@@ -1014,7 +1014,7 @@ final class SmtpSession
             if ($exception->statusCode() === 0) throw new SmtpUncertainDeliveryException('SMTP acceptance could not be confirmed.', 0, $exception);
             throw $exception;
         } catch (Throwable $exception) {
-            $diagnostic($ackStarted === null ? 'data_write_failure' : 'progress_failure');
+            $diagnostic($ackStarted === null ? 'data_write_failure' : 'progress_failure', $ackStarted);
             // After DATA begins, delivery state can be ambiguous. Discard this
             // connection so no subsequent envelope inherits a partial transaction.
             $this->disconnect(false);
