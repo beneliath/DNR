@@ -23,6 +23,9 @@ $shared = '<sst><si><r><t>synthetic</t></r><r><t>@example.test</t></r></si></sst
 try {
     $parsed = audienceParseXlsx($workbook($sheet, $shared));
     $expect($parsed === ['headers' => ['Email', 'Name'], 'rows' => [['synthetic@example.test', 'Avery Rivéra']]], 'Shared/inline rich strings preserve text, Unicode and whitespace without phonetic annotation.');
+    $reject($workbook(str_replace('B2', 'A2', $sheet), $shared), 'Duplicate column references cannot replace an earlier cell.');
+    $emptyCell = str_replace('<c r="B2" t="inlineStr"><is><r><t>Avery </t></r><r><t>Rivéra</t></r><rPh><t>ignored pronunciation</t></rPh></is></c>', '<c r="B2"/>', $sheet);
+    $expect(audienceParseXlsx($workbook($emptyCell, $shared))['rows'] === [['synthetic@example.test', '']], 'An empty cell preserves its column and completes through the shared row accumulator.');
     $reject($workbook($sheet, $shared, 'https://example.test/sheet.xml', 'External'), 'External worksheet relationships remain forbidden.');
     $reject($workbook($sheet, $shared, '../worksheets/sheet1.xml'), 'Unsafe worksheet paths remain forbidden.');
     $reject($workbook(str_replace('B2', 'GS2', $sheet), $shared), 'Every worksheet cell respects the 200-column ceiling.');
