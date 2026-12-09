@@ -67,8 +67,9 @@ $noticeRejected=false;try{audienceChangeAlertReady($conn,$noticeMessage);}catch(
 audienceHttpExpect($noticeRejected,'Dispatch rechecks staff verification');
 $campaignStore->write('UPDATE users SET email_verified_at=UTC_TIMESTAMP() WHERE id=?',[$noticeUser]);
 $clockTomorrow=(new DateTimeImmutable('@'.audienceDailySummaryDue($noticeClock)))->setTimezone(new DateTimeZone('America/Chicago'))->modify('+1 day')->getTimestamp();
-// Put only this fixture's events inside the selected report window, including DST days.
-$campaignStore->write('UPDATE marketing_contact_events SET created_at=? WHERE contact_id=?',[gmdate('Y-m-d H:i:s',$clockTomorrow-3600),$noticePerson]);
+// Noon on the previous UTC day is inside both this counter's UTC-day window
+// and the next 23:11 Chicago summary window, including DST days.
+$campaignStore->write('UPDATE marketing_contact_events SET created_at=? WHERE contact_id=?',[gmdate('Y-m-d',$clockTomorrow-86400).' 12:00:00',$noticePerson]);
 $digest=audienceNotificationDigest($conn,1,$noticePrefs,$clockTomorrow);
 audienceHttpExpect($digest===['signup'=>1,'unsubscribe'=>1],'Daily digest counts observed changes once and ignores imports');
 audienceHttpExpect(queueAudienceChangeAlerts($conn,500,$clockTomorrow)===1&&queueAudienceChangeAlerts($conn,500,$clockTomorrow)===0,'One daily summary per staff recipient at the Chicago send time');
