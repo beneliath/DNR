@@ -103,7 +103,8 @@ audienceHttpExpect($disableArchive['status']===302 && $savedAfterDisable['auto_a
 $campaignStore->write("UPDATE marketing_service_mail SET state='cancelled' WHERE kind='audience-alert'");
 $campaignStore->write('UPDATE marketing_ses_settings SET enabled=? WHERE audience_id=1',[$noticeSes['enabled']]);
 $campaignStore->write('UPDATE marketing_audiences SET settings_json=?,version=version+1 WHERE id=1',[$noticeAudience['settings_json']]);
-if($noticePriorState===null)$campaignStore->write('DELETE FROM marketing_audience_notification_state WHERE audience_id=1');
-else $campaignStore->write('UPDATE marketing_audience_notification_state SET generation=?,event_cursor=?,digest_day=? WHERE audience_id=1',[$noticePriorState['generation'],$noticePriorState['event_cursor'],$noticePriorState['digest_day']]);
+// The application role can update this checkpoint, but cannot delete it.
+$noticeRestoreState=$noticePriorState??['generation'=>str_repeat('0',32),'event_cursor'=>0,'digest_day'=>gmdate('Y-m-d',audienceDailySummaryDue(time()))];
+$campaignStore->write('UPDATE marketing_audience_notification_state SET generation=?,event_cursor=?,digest_day=? WHERE audience_id=1',[$noticeRestoreState['generation'],$noticeRestoreState['event_cursor'],$noticeRestoreState['digest_day']]);
 $campaignStore->write('UPDATE users SET email=?,email_verified_at=? WHERE id=?',[$noticeStaff['email'],$noticeStaff['email_verified_at'],$noticeUser]);
 echo 'Audience defaults and notifications: '.($checks-$noticeStart)." checks passed; no external mail.\n";
