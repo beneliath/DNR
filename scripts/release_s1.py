@@ -2,6 +2,7 @@
 """Run the authorized protected release and s1 deployment as one bounded process."""
 
 import argparse
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
@@ -97,6 +98,71 @@ def validate_checkout():
     if unexpected:
         raise ValueError('Review additional remotes before release: ' + ', '.join(sorted(unexpected)))
     return branch
+
+
+@contextmanager
+def publication_checkout(head, branch, notice_id, *, retain=False):
+    """Publish from independent refs/index; a linked worktree still shares refs."""
+    global ROOT
+    source = ROOT
+    parent = STATE_DIRECTORY / 'checkouts'
+    parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    checkout = Path(tempfile.mkdtemp(prefix=head[:12] + '-', dir=parent))
+    seed_file = os.environ.get('DNR_S1_SPEAKER_SEED_FILE')
+    ready = False
+    try:
+        remotes = {remote: (git('remote', 'get-url', remote),
+                            git('remote', 'get-url', '--push', remote))
+                   for remote in EXPECTED_REMOTES}
+        # No shared object store or refs: source-side fetches, lazygit updates,
+        # branch switches and later edits cannot change this release checkout.
+        run(['git', 'clone', '--no-hardlinks', '--no-checkout', '--single-branch',
+             '--branch', branch, '--origin', 'source', source, checkout])
+        def clone_git(*args):
+            return run(['git', '-C', checkout, *args], capture=True)
+        clone_git('remote', 'remove', 'source')
+        for remote, (fetch_url, push_url) in remotes.items():
+            clone_git('remote', 'add', remote, fetch_url)
+            clone_git('remote', 'set-url', '--push', remote, push_url)
+        for key in ('user.name', 'user.email', 'user.signingkey', 'tag.gpgsign',
+                    'gpg.format', 'gpg.program', 'gpg.ssh.program', 'core.sshCommand'):
+            setting = subprocess.run(['git', 'config', '--get', key], cwd=source,
+                                     text=True, capture_output=True)
+            if setting.returncode == 0:
+                clone_git('config', key, setting.stdout.rstrip('\n'))
+        clone_git('switch', '--detach', head)
+        # Metadata checks need the already-installed PHP dependencies. Copy
+        # them, never symlink back into the developer's mutable checkout.
+        if (source / 'vendor').is_dir():
+            shutil.copytree(source / 'vendor', checkout / 'vendor')
+        notice_directory = checkout / '.git/dnr-deploy'
+        notice_directory.mkdir(mode=0o700)
+        (notice_directory / 'notice-id').write_text(notice_id + '\n')
+        if seed_file:
+            os.environ['DNR_S1_SPEAKER_SEED_FILE'] = str((source / seed_file).resolve())
+        ROOT = checkout
+        ready = True
+        # The retained clone owns notice cleanup/recovery after the handoff.
+        # Leaving a second cached ID behind would block the next release once
+        # that notice is completed or cancelled from the clone.
+        source_notice = STATE_DIRECTORY / 'notice-id'
+        if source_notice.exists() and source_notice.read_text().strip() == notice_id:
+            source_notice.unlink()
+        milestone('Using independent publication checkout: ' + str(checkout))
+        yield checkout
+    except BaseException:
+        if ready:
+            milestone('Publication checkout retained for recovery: ' + str(checkout))
+        else:
+            shutil.rmtree(checkout)
+        raise
+    else:
+        if not retain:
+            shutil.rmtree(checkout)
+    finally:
+        ROOT = source
+        if seed_file is not None:
+            os.environ['DNR_S1_SPEAKER_SEED_FILE'] = seed_file
 
 
 def deployed_commit():
@@ -339,6 +405,7 @@ def parse_args(argv=None):
 
 
 def main(argv=None):
+    global STATE_DIRECTORY
     args = parse_args(argv)
     require_tools()
     branch = validate_checkout()
@@ -347,18 +414,20 @@ def main(argv=None):
         print(json.dumps({
             'branch': branch,
             'bump': args.bump,
-            'stages': ['AI Coach source hashes', 'notice', 'prepare', 'commit', 'publish branch', 'protected PR checks',
+            'stages': ['AI Coach source hashes', 'notice', 'prepare', 'commit', 'isolated publication checkout', 'publish branch', 'protected PR checks',
                        'merge', 'publish main', 'final-main CI', 'publish tag',
                        'retain qualified release' if args.qualify_only else 'verified backup and s1 deployment', 'receipt'],
             'polling': 'internal; one progress line every five minutes',
         }, indent=2))
         return
 
+    STATE_DIRECTORY = Path(git('rev-parse', '--path-format=absolute', '--git-path', 'dnr-deploy'))
     milestone('AI Coach source hashes match')
 
     notice_started = False
     completed = False
     receipt = {}
+    publication_directory = None
     stage = 'quick deployment preflight'
     try:
         quick_preflight()
@@ -385,37 +454,39 @@ def main(argv=None):
         head = git('rev-parse', 'HEAD')
         if not succeeds(['git', 'merge-base', '--is-ancestor', 'origin/main', head]):
             raise ValueError('Release branch must contain current origin/main')
-        milestone(f'Publishing release branch {branch} at {head[:12]}')
-        stage = 'publishing release branch'
-        for remote in EXPECTED_REMOTES:
-            run(['git', 'push', remote, f'{head}:refs/heads/{branch}'])
-        stage = 'protected PR checks and merge'
-        pr = open_or_update_pr(branch, title, release_body(version, args.summary.strip()))
-        milestone('Release PR: ' + pr['url'])
-        merged = wait_for_pr(pr['number'], head, args.ci_timeout_minutes)
-        milestone(f'PR #{pr["number"]} merged as {merged[:12]}')
-        run(['git', 'fetch', 'origin'])
-        run(['git', 'switch', 'main'])
-        run(['git', 'merge', '--ff-only', 'origin/main'])
-        if git('rev-parse', 'HEAD') != merged:
-            raise ValueError('Local main does not match the protected merge commit')
-        stage = 'publishing merged main'
-        for remote in EXPECTED_REMOTES:
-            run(['git', 'push', remote, f'{merged}:refs/heads/main'])
-        stage = 'final-main CI and image qualification'
-        ci = find_main_ci(merged)
-        wait_for_main_ci(ci['databaseId'], args.ci_timeout_minutes)
-        milestone('Final-main CI and immutable image qualification passed')
-        with tempfile.TemporaryDirectory(prefix='dnr-release-') as directory:
-            release_directory = Path(directory)
-            run(['gh', 'run', 'download', str(ci['databaseId']), '--name', f'release-{merged}', '--dir', release_directory])
-            mirrors = release_directory / 'mirrors.json'
-            stage = 'publishing release tag and mirrors'
-            run(['python3', 'scripts/mirror_release.py', release_directory / 'manifest.json',
-                 '--publish', '--output', mirrors])
-            stage = 'retaining qualified release' if args.qualify_only else 'verified backup and s1 deployment'
-            qualified_directory = finish_qualified_release(release_directory, merged, args.qualify_only)
-            mirror_state = json.loads(mirrors.read_text())
+        stage = 'creating isolated publication checkout'
+        with publication_checkout(head, branch, notice_id, retain=args.qualify_only) as publication_directory:
+            milestone(f'Publishing release branch {branch} at {head[:12]}')
+            stage = 'publishing release branch'
+            for remote in EXPECTED_REMOTES:
+                run(['git', 'push', remote, f'{head}:refs/heads/{branch}'])
+            stage = 'protected PR checks and merge'
+            pr = open_or_update_pr(branch, title, release_body(version, args.summary.strip()))
+            milestone('Release PR: ' + pr['url'])
+            merged = wait_for_pr(pr['number'], head, args.ci_timeout_minutes)
+            milestone(f'PR #{pr["number"]} merged as {merged[:12]}')
+            run(['git', 'fetch', 'origin'])
+            run(['git', 'switch', 'main'])
+            run(['git', 'merge', '--ff-only', 'origin/main'])
+            if git('rev-parse', 'HEAD') != merged:
+                raise ValueError('Publication checkout does not match the protected merge commit')
+            stage = 'publishing merged main'
+            for remote in EXPECTED_REMOTES:
+                run(['git', 'push', remote, f'{merged}:refs/heads/main'])
+            stage = 'final-main CI and image qualification'
+            ci = find_main_ci(merged)
+            wait_for_main_ci(ci['databaseId'], args.ci_timeout_minutes)
+            milestone('Final-main CI and immutable image qualification passed')
+            with tempfile.TemporaryDirectory(prefix='dnr-release-') as directory:
+                release_directory = Path(directory)
+                run(['gh', 'run', 'download', str(ci['databaseId']), '--name', f'release-{merged}', '--dir', release_directory])
+                mirrors = release_directory / 'mirrors.json'
+                stage = 'publishing release tag and mirrors'
+                run(['python3', 'scripts/mirror_release.py', release_directory / 'manifest.json',
+                     '--publish', '--output', mirrors])
+                stage = 'retaining qualified release' if args.qualify_only else 'verified backup and s1 deployment'
+                qualified_directory = finish_qualified_release(release_directory, merged, args.qualify_only)
+                mirror_state = json.loads(mirrors.read_text())
         receipt = {
             'status': 'qualified' if args.qualify_only else 'success', 'version': version, 'commit': merged,
             'pull_request': pr['url'], 'ci_run_id': ci['databaseId'],
@@ -423,20 +494,24 @@ def main(argv=None):
         }
         if qualified_directory:
             receipt['qualified_directory'] = str(qualified_directory)
+            receipt['publication_checkout'] = str(publication_directory)
         receipt_path = write_receipt(receipt)
         completed = True
         milestone(f'{"Release qualified; s1 unchanged" if args.qualify_only else "Deployment verified"}; receipt {receipt_path}')
         print(json.dumps(receipt, indent=2, sort_keys=True))
-    except (ValueError, TimeoutError, subprocess.CalledProcessError) as error:
-        write_receipt({'status': 'failed', 'stage': stage, 'error': str(error)})
+    except (OSError, ValueError, TimeoutError, subprocess.CalledProcessError) as error:
+        write_receipt({'status': 'failed', 'stage': stage, 'error': str(error),
+                       'notice_id': notice_id if notice_started else None,
+                       'publication_checkout': str(publication_directory) if publication_directory else None})
         raise
     finally:
         if notice_started and not completed:
-            subprocess.run(['scripts/deployment_notice.sh', 'cancel'], cwd=ROOT)
+            notice_checkout = publication_directory if publication_directory and publication_directory.exists() else ROOT
+            subprocess.run(['scripts/deployment_notice.sh', 'cancel', notice_id], cwd=notice_checkout)
 
 
 if __name__ == '__main__':
     try:
         main()
-    except (ValueError, TimeoutError, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, TimeoutError, subprocess.CalledProcessError) as error:
         raise SystemExit(str(error))
