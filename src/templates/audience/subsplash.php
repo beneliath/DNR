@@ -43,7 +43,7 @@
             <span class="subsplash-activity" role="status"><span class="subsplash-download-spinner" aria-hidden="true"<?= $progress['downloading']?'':' hidden' ?>></span><span data-subsplash-activity><?= $h($progress['activity']) ?></span></span>
             <div class="subsplash-progress"<?= $progress['active'] && $progress['phase']!=='test'?'':' hidden' ?>>
                 <p data-subsplash-step><?= $h($progress['step']) ?></p>
-                <progress aria-label="Current download progress" max="<?= max(1,(int)$progress['total']) ?>"<?= $progress['total']!==null?' value="'.min($progress['done'],(int)$progress['total']).'"':'' ?><?= $progress['downloading']?'':' hidden' ?>></progress>
+                <progress aria-label="Current Download Progress" max="<?= max(1,(int)$progress['total']) ?>"<?= $progress['total']!==null?' value="'.min($progress['done'],(int)$progress['total']).'"':'' ?><?= $progress['downloading']?'':' hidden' ?>></progress>
                 <p data-subsplash-count><?= $progress['downloading']?number_format($progress['done']).($progress['total']!==null?' of '.number_format($progress['total']):' downloaded'):'' ?></p>
                 <p class="audience-help" data-subsplash-eta><?= $progress['phase']==='publish'?'Finishing validation and saving.':'Estimating time remaining…' ?></p>
             </div>
