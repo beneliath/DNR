@@ -32,7 +32,7 @@ const root = path.resolve(__dirname, '../..');
             assert.equal(await firstNote.locator('.audience-notes-body').evaluate(element => getComputedStyle(element).whiteSpace), 'pre-wrap');
             assert.equal(await notes.locator('article').last().evaluate(element => getComputedStyle(element).borderBottomWidth), '0px', 'Pagination owns the bottom separator');
             assert.equal(await nav.evaluate(element => getComputedStyle(element).borderTopWidth), '1px');
-            assert.match(await firstNote.locator('a').getAttribute('href'), /tab=notes#note-27$/);
+            assert.equal(await firstNote.locator('a').getAttribute('href'), 'audience.php?view=contact&id=1&tab=notes');
             if (process.env.DNR_REVIEW_OUTPUT) {
                 fs.mkdirSync(process.env.DNR_REVIEW_OUTPUT, {recursive: true});
                 await page.screenshot({path: path.join(process.env.DNR_REVIEW_OUTPUT, `notes-${width}${dark ? '-dark' : ''}.png`)});
