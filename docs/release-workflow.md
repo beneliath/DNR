@@ -114,6 +114,26 @@ Use `major` or `minor` for the corresponding SemVer increments and add
 summary becomes the commit and PR title. `--plan` validates the local branch and
 remote configuration without changing files, publishing, or contacting s1.
 
+Version preparation, guide generation and the release commit run on the initiating
+working branch. After that commit, the runner creates a private independent clone
+under the initiating Git directory's `dnr-deploy/checkouts/`. All branch pushes,
+PR checks and merging, the switch to `main`, final-main qualification, tag
+publication and deployment run in that clone. Its refs, index and files are
+independent; a linked worktree would still share branch refs with lazygit. The
+clone copies the installed PHP dependencies and takes ownership of the deployment notice ID, without
+copying local environment files or account secrets.
+
+The initiating checkout stays on its working branch at the prepared commit. The
+runner does not switch it to `main`, advance its local `main`, or stage/discard
+edits made after preparation. After a successful deployment the private clone is
+removed. On failure it is retained and its path is recorded as
+`publication_checkout` in the initiating checkout's release receipt. Recover the
+same release from that retained clone using the qualified publication/deployment
+steps below; do not allocate another version or run recovery in the checkout
+lazygit is managing. Inspect or cancel its notice from the retained clone, or pass
+the receipt's `notice_id` explicitly. Git state paths are resolved with `git rev-parse --git-path`,
+so the initiating checkout may itself be a linked worktree.
+
 Before publishing a preparation notice or allocating a version, the runner checks
 GitHub authentication, local asset consistency, and s1 over SSH. The read-only host
 preflight checks the clean main checkout, Docker access, the private backup password,
@@ -133,9 +153,10 @@ For a first Account rollout requiring an isolated rehearsal with the exact
 qualified images, add `--qualify-only`. The runner completes protected merge,
 final-main qualification and mirror publication, retains `manifest.json` and
 `mirrors.json` under `.git/dnr-deploy/qualified-SHA`, and reports `qualified`
-without deploying. The preparation notice remains active. Complete the required
+without deploying. Its independent publication checkout is also retained and
+recorded in the receipt. The preparation notice remains active. Complete the required
 rehearsal and prepare the reviewed Account overlay, then invoke
-`scripts/deploy_s1.sh SHA` for that same qualified main commit. Cancel the notice
+`scripts/deploy_s1.sh SHA` from the retained checkout for that same qualified main commit. Cancel the notice
 if rehearsal cannot proceed. This mode never skips deployment backup or readiness
 checks; those run when the deployment command is subsequently invoked.
 
@@ -155,7 +176,7 @@ application map before retrying the release.
 3. Apply the [Comprehensive Guide version requirement](#comprehensive-guide-version-for-s1) after finalizing the release version. Commit all pending project changes, including the version bump and any rebuilt guide, on the current working branch before merging. Publish the working branch as needed for the protected PR workflow.
 4. Review the PR and merge when authorized; invoking any of the deployment shorthands above supplies that authorization. `scripts/merge_pr.sh PR_NUMBER` requests squash auto-merge for the observed PR head. Repository auto-merge must be enabled by an owner if this optional feature is used. No administrator bypass, reviewer requirement, or merge queue is added. Keep the six required checks and strict up-to-date protection.
 5. Wait for **CI on the final merged main SHA**, including `release-image`. That job builds or reuses commit-tagged application, ingress, database and Proton Bridge images, scans their software inventories, exercises the application image, rehearses the native backup/restore gate on its disposable database, and uploads `release-SHA`. Only a successful run qualifies its manifest. Registry access errors stop a retry instead of rebuilding over a possibly existing tag.
-6. Download that run's `release-SHA` artifact. On local main at that exact SHA, run `python3 scripts/mirror_release.py /path/to/manifest.json --publish --output /path/to/mirrors.json`. This creates the annotated `vVERSION` tag on the merged SHA and pushes/verifies main and the tag on both `origin` and `gitlab`. If additional Git remotes are configured, also push and verify that exact `main` SHA on each of them before deployment; the mirror script currently handles only `origin` and `gitlab`. Retries preserve completed pushes. A conflicting version/tag is an error; never force it or allocate a replacement version merely to retry a mirror outage.
+6. Download that run's `release-SHA` artifact. On main at that exact SHA in the independent publication checkout, run `python3 scripts/mirror_release.py /path/to/manifest.json --publish --output /path/to/mirrors.json`. This creates the annotated `vVERSION` tag on the merged SHA and pushes/verifies main and the tag on both `origin` and `gitlab`. If additional Git remotes are configured, also push and verify that exact `main` SHA on each of them before deployment; the mirror script currently handles only `origin` and `gitlab`. Retries preserve completed pushes. A conflicting version/tag is an error; never force it or allocate a replacement version merely to retry a mirror outage.
 
 The publishing job alone receives `packages: write`; other CI jobs retain read-only repository access. The s1 account needs read access to the GHCR packages. Run `docker login ghcr.io` on s1 with an appropriately scoped read-only credential before the first deployment. Runtime support is reviewed quarterly through `config/runtime-support.json`; Dependabot continues checking dependency and base-image pins.
 
@@ -163,7 +184,7 @@ The publishing job alone receives `packages: write`; other CI jobs retain read-o
 
 Configure a private password file on s1 containing at least 16 characters; the default is `/home/dgilmore/moed/secrets/deployment_backup_password`. Preserve this password independently of the host. It encrypts native deployment recovery archives; it is separate from database credentials and the temporary `backup_password` file used for browser-format restores. Set `DNR_S1_BACKUP_PASSWORD_FILE` to override its absolute path.
 
-From a clean local main at the qualified, mirrored SHA:
+From clean main in the independent publication checkout at the qualified, mirrored SHA:
 
 ```sh
 ./scripts/deploy_s1.sh "$(git rev-parse HEAD)"
