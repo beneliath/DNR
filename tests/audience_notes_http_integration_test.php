@@ -60,8 +60,8 @@ try{
     $filter=['note_search'=>$prefix,'per_page'=>10];
     $expect($request([])['status']===302,'Notes require login');
     $first=$admin($filter);$dom=$xpath($first);
-    $expect($first['status']===200&&!preg_match('/(?:Warning|Fatal error):/',$first['body']),'Notes page renders without PHP errors');
-    $expect($ids($first)===array_slice($newest,0,10),'Newest-first ordering uses creation date and a stable ID tiebreaker');
+    $expect($first['status']===200&&!preg_match('/(?:Warning|Fatal error):/',strip_tags($first['body'])),'Notes page renders without PHP errors');
+    $expect($ids($first)===array_slice($newest,0,10),'Newest-first ordering uses creation date and a stable ID tiebreaker: '.json_encode(['expected'=>array_slice($newest,0,10),'actual'=>$ids($first)],JSON_THROW_ON_ERROR));
     $expect($dom->query('//a[@aria-current="page" and contains(@href,"view=notes")]')->length===1,'Audience submenu selects Notes');
     $expect(str_contains($first['body'],'1–10 of 27'),'Count includes archived connections and excludes deleted connections and other audiences');
     $expect($ids($admin($filter+['page'=>2]))===array_slice($newest,10,10),'Second page contains the next distinct notes');
