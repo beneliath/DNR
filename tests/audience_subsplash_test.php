@@ -10,7 +10,7 @@ function subsplashFixtureId(int $n): string { return sprintf('00000000-0000-4000
 function subsplashFixtureGift(int $n, int $profile = 1): array {
     return ['id'=>subsplashFixtureId($n),'org_key'=>'TEST0001','status'=>'paid','auth_date'=>'2026-11-01T12:00:00-06:00',
         'total_amount'=>['value'=>12345,'currency'=>'USD'],'total_fee'=>['value'=>345,'currency'=>'USD'],
-        '_embedded'=>['profile'=>['id'=>subsplashFixtureId($profile)],'refunds'=>[]]];
+        '_embedded'=>['profile'=>['id'=>subsplashFixtureId($profile)]]];
 }
 $gift = subsplashFixtureGift(1);
 $parsed = subsplashGift($gift,'TEST0001');
@@ -21,8 +21,18 @@ subsplashExpect(subsplashGift($refunded,'TEST0001')['amount']===null,'Paid gifts
 subsplashReject(fn()=>subsplashGift($gift,'OTHERORG'));
 subsplashReject(fn()=>subsplashGift(array_replace($gift,['status'=>'new-status']),'TEST0001'));
 $bad=$gift;$bad['total_amount']['value']=1.2;subsplashReject(fn()=>subsplashGift($bad,'TEST0001'));
-$bad=$gift;unset($bad['_embedded']['refunds']);subsplashReject(fn()=>subsplashGift($bad,'TEST0001'));
+$empty=$gift;$empty['_embedded']['refunds']=[];subsplashExpect(subsplashGift($empty,'TEST0001')===$parsed,'Absent and explicitly empty refund lists both represent an unrefunded gift.');
+foreach([null,'',false,['id'=>subsplashFixtureId(9)]] as $invalid){$bad=$gift;$bad['_embedded']['refunds']=$invalid;subsplashReject(fn()=>subsplashGift($bad,'TEST0001'));}
 $bad=$gift;$bad['auth_date']='2026-11-01 12:00:00';subsplashReject(fn()=>subsplashGift($bad,'TEST0001'));
+$profile=['org_key'=>'TEST0001','phone'=>'2535550100','phone_number'=>['country'=>['calling_code'=>'+1'],'significant'=>'2535550101'],
+    '_embedded'=>['address'=>['org_key'=>'TEST0001','street'=>"123 Example Street\nSuite 2",'city'=>'Example City','state'=>'TN','postal_code'=>'37024','country'=>'US']]];
+$details=subsplashProfileDetails($profile);
+subsplashExpect($details['phone']==='+12535550101' && $details['address']['address1']==='123 Example Street' && $details['address']['address2']==='Suite 2','Copy expanded mailing addresses and prefer phone numbers with their country calling code.');
+subsplashExpect(subsplashProfileDetails(['phone'=>'2535550100'])['phone']==='2535550100','Keep a valid legacy phone exactly as supplied without guessing a country.');
+subsplashExpect(subsplashProfileDetails([])===['address'=>null,'phone'=>''],'Missing optional contact details remain empty.');
+$profile['_embedded']['address']['deleted_at']='2026-01-01';subsplashExpect(subsplashProfileDetails($profile)['address']===null,'Deleted mailing addresses are not copied.');
+unset($profile['_embedded']['address']['deleted_at']);$profile['_embedded']['address']['org_key']='OTHERORG';subsplashExpect(subsplashProfileDetails($profile)['address']===null,'Do not copy an embedded address from another organization.');
+subsplashExpect(subsplashProfileDetails(['phone'=>['invalid'],'phone_number'=>'invalid','_embedded'=>['address'=>['street'=>['invalid']]]])===['address'=>null,'phone'=>''],'Malformed optional contact details do not fail a valid donation sync.');
 $foreign=$gift;$foreign['total_amount']['currency']='CAD';subsplashExpect(subsplashGift($foreign,'TEST0001')['amount']===null,'No implicit FX conversion.');
 foreach ([[],['_embedded'=>['donations'=>[]]],['_embedded'=>['donations'=>[]],'total'=>1,'count'=>1]] as $bad) subsplashReject(fn()=>subsplashCollection($bad,'donations'));
 $secret=bin2hex(random_bytes(32));$calls=[];

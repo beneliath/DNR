@@ -438,8 +438,9 @@ dialog .primary{margin-top:16px}
 .subsplash-settings-form{display:grid;gap:18px;max-width:none}
 .subsplash-field{display:grid;gap:7px;min-width:0}
 .subsplash-settings-form .subsplash-field>label{margin:0}
+#subsplash-secret::placeholder{color:var(--audience-text);opacity:1}
 .audience-subsplash .audience-help{margin:0;font-size:inherit}
-.subsplash-org-field{max-width:240px}
+.subsplash-org-field input{max-width:240px}
 .subsplash-schedule{border-top:1px solid var(--audience-border);padding-top:20px;margin-top:2px}
 .subsplash-settings-form label.subsplash-enable{margin:16px 0 8px}
 .audience-subsplash label.audience-check{align-items:flex-start;line-height:1.5;gap:10px}
@@ -448,12 +449,24 @@ dialog .primary{margin-top:16px}
 .subsplash-permissions{margin-top:24px;padding-top:18px;border-top:1px solid var(--audience-border);color:var(--audience-muted)}
 .subsplash-permissions strong{color:var(--audience-text)}
 .subsplash-permissions p{margin:5px 0 0}
-.subsplash-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.subsplash-panel-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px}
+.subsplash-connection-result p{margin:5px 0 0}
 .subsplash-status-pill{border:1px solid var(--audience-border);border-radius:20px;padding:4px 10px;color:var(--audience-muted);background:var(--audience-row-hover);font-weight:600}
 .subsplash-status-pill.enabled{color:var(--audience-primary)}
 .subsplash-status-list>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--audience-border)}
 .audience-panel .subsplash-status-list dt,.audience-panel .subsplash-status-list dd{margin:0;font-size:inherit;line-height:1.5}
 .subsplash-status-list dd{font-weight:500}
+.subsplash-activity{display:inline-flex;align-items:center;gap:8px}
+.audience-subsplash [hidden]{display:none}
+.subsplash-progress{margin-top:10px;font-weight:400}
+.subsplash-progress p{margin:4px 0}
+.subsplash-progress progress{display:block;width:100%;height:10px;margin:8px 0;accent-color:var(--audience-primary);border:0;border-radius:6px;overflow:hidden;background:var(--audience-row-hover)}
+.subsplash-progress progress::-webkit-progress-bar{background:var(--audience-row-hover)}
+.subsplash-progress progress::-webkit-progress-value{background:var(--audience-primary)}
+.subsplash-progress progress::-moz-progress-bar{background:var(--audience-primary)}
+.subsplash-download-spinner{flex-shrink:0;width:1em;height:1em;box-sizing:border-box;border:2px solid var(--audience-border);border-top-color:var(--audience-link);border-radius:50%;animation:subsplash-download-spin .8s linear infinite}
+@keyframes subsplash-download-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.subsplash-download-spinner{animation:none}}
 .subsplash-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:20px 0}
 .subsplash-safeguards{border-top:1px solid var(--audience-border);padding-top:20px;margin-top:22px}
 .subsplash-safeguards h3{margin:0 0 10px}
@@ -464,9 +477,10 @@ dialog .primary{margin-top:16px}
 .subsplash-explanation summary{font-weight:600;cursor:pointer}
 .subsplash-explanation p{color:var(--audience-muted);margin:10px 0 0}
 .subsplash-issues{grid-column:1/-1}
+.subsplash-issues summary{font-weight:600;cursor:pointer}
 .subsplash-issues td:first-child{overflow-wrap:anywhere}
 @media(max-width:1050px){.audience-subsplash{grid-template-columns:minmax(0,1fr);max-width:760px}}
-@media(max-width:540px){.audience-subsplash{gap:16px}.audience-subsplash>.audience-panel{padding:18px}.subsplash-org-field{max-width:none}.subsplash-save{align-items:flex-start;flex-direction:column}.subsplash-save button{width:100%}}
+@media(max-width:540px){.audience-subsplash{gap:16px}.audience-subsplash>.audience-panel{padding:18px}.subsplash-org-field input{max-width:none}.subsplash-save{align-items:flex-start;flex-direction:column}.subsplash-save button{width:100%}}
 .audience-edit-form.audience-defaults-form{max-width:none;width:100%}
 .audience-defaults-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start}
 .audience-defaults-panel{min-width:0}

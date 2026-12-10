@@ -7,6 +7,7 @@ export const javascriptAssets = [
     {name: 'page-loading'},
     {name: 'audience-ai', bundle: true},
     {name: 'audience-analytics', bundle: true},
+    {name: 'audience-subsplash'},
     {name: 'audience-inbox'},
     {name: 'audience-designer', bundle: true},
     {name: 'audience', bundle: true},

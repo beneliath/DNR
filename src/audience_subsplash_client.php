@@ -80,6 +80,26 @@ function subsplashCollection(array $response, string $kind): array
     return [$rows, $total];
 }
 
+/** Optional contact details never turn a valid gift into a failed download. */
+function subsplashProfileDetails(array $row): array
+{
+    $details = ['address'=>null,'phone'=>''];
+    $address = $row['_embedded']['address'] ?? null;
+    if (is_array($address) && empty($address['deleted_at']) && (!isset($address['org_key']) || $address['org_key'] === ($row['org_key'] ?? null)) && is_string($address['street'] ?? null) && trim($address['street']) !== '') {
+        $lines = preg_split('/\R/u', trim($address['street']));
+        $parts = ['address1'=>array_shift($lines),'address2'=>implode(', ', $lines),'city'=>$address['city']??'',
+            'region'=>$address['state']??'','postal_code'=>$address['postal_code']??'','country'=>$address['country']??''];
+        if (count(array_filter($parts, static fn($value) => !is_string($value) || mb_strlen($value) > 300 || preg_match('/[\r\n]/', $value))) === 0) $details['address'] = $parts;
+    }
+    $number = $row['phone_number'] ?? null;
+    if (is_array($number) && is_string($number['country']['calling_code'] ?? null) && is_string($number['significant'] ?? null)) {
+        $phone = $number['country']['calling_code'].$number['significant'];
+        if (preg_match('/^\+[1-9][0-9]{7,14}$/D', $phone)) $details['phone'] = $phone;
+    }
+    if ($details['phone'] === '' && is_string($row['phone'] ?? null) && preg_match('/^\+?[0-9]{7,15}$/D', $row['phone'])) $details['phone'] = $row['phone'];
+    return $details;
+}
+
 /** Match existing CSV semantics: completed USD gifts, net of fees; no guessed FX or refund accounting. */
 function subsplashGift(array $row, string $org): array
 {
@@ -89,10 +109,13 @@ function subsplashGift(array $row, string $org): array
     if (!in_array($status, ['paid','batched','pending','transfer pending','transfer_pending','failed','refunded','partial refund','disputed','deleted'], true)) throw new SubsplashException('Subsplash returned an unknown donation status.');
     $gift = ['id'=>$id, 'profile_id'=>null, 'donated_at'=>null, 'amount'=>null, 'status'=>$status, 'reason'=>''];
     if (!in_array($status, ['paid','batched'], true)) return $gift;
-    // A paid status can still have refunds. Exclude these just as refunded statuses,
-    // and report them explicitly; fee refunds are not defined by the published API.
-    $refunds = $row['_embedded']['refunds'] ?? null;
-    if (!is_array($refunds) || !array_is_list($refunds)) throw new SubsplashException('Subsplash omitted requested refund information.');
+    // Subsplash omits this optional HAL relationship when a donation has no refunds,
+    // even with include=refunds. Present refunds still exclude a paid gift; malformed
+    // relationship data must never be treated as an empty refund list.
+    $embedded = $row['_embedded'] ?? [];
+    if (!is_array($embedded)) throw new SubsplashException('Subsplash returned invalid donation details.');
+    $refunds = array_key_exists('refunds', $embedded) ? $embedded['refunds'] : [];
+    if (!is_array($refunds) || !array_is_list($refunds)) throw new SubsplashException('Subsplash returned invalid refund information.');
     if ($refunds) { $gift['reason'] = 'Refunded gifts are excluded from giving totals.'; return $gift; }
     $money = $row['total_amount'] ?? []; $fee = $row['total_fee'] ?? [];
     if (($money['currency'] ?? null) !== 'USD' || ($fee['currency'] ?? null) !== 'USD') {
