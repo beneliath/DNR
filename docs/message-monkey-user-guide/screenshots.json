@@ -288,7 +288,7 @@
     "route": "audience.php?view=subsplash",
     "steps": [
       "The equal-height desktop panes put connection settings on the left and sync status and first-sync safeguards on the right. They stack on smaller screens.",
-      "Enter credentials issued by Subsplash for Giving and People read access, save, then test the connection. Saved secrets are encrypted and never displayed.",
+      "Enter credentials issued by Subsplash for Giving and People read access, save, then test the connection. The saved secret is represented by solid circles and cannot be viewed.",
       "Keep a verified database backup, confirm replacement, and enable the schedule with Admin Unlock. The sync only pulls information; email permissions are preserved."
     ],
     "file": "screenshots/subsplash-settings.png",
@@ -306,8 +306,8 @@
         "height": 850
       },
       "theme": "light",
-      "captured_at": "2026-12-03",
-      "sha256": "248c197d22e9704730adb58240db648ee2ed091a6009ffdfcf3b3474b15db6eb"
+      "captured_at": "2026-12-09",
+      "sha256": "3ac1d7f161601ca180ba2d24d6146c11375721ee106644a8253e1a5b85e18cc2"
     },
     "viewport": {
       "width": 1700,
@@ -325,11 +325,10 @@
     "chapter": 3,
     "title": "Monitor scheduled giving sync",
     "route": "audience.php?view=subsplash",
-    "focus": ".subsplash-monitor",
     "steps": [
-      "This unconfigured example shows a paused schedule. After setup, use Refresh Status to see the last successful sync, current step, and next retry.",
-      "Use Sync Now to request an earlier refresh after scheduled sync is enabled.",
-      "Review excluded donations and donor issues; make financial corrections in Subsplash."
+      "This fictional example shows a verified connection with donor profiles downloading. The progress bar reports completed profiles and the total for the current step.",
+      "Status updates automatically. After enough progress is observed, an approximate time remaining for that step appears. Refresh Status also updates without clearing unsaved settings.",
+      "Later runs download changed donations and refresh donor profiles in batches; a daily full refresh catches removals. Skipped Donation Details is informational, with no required action in MessageMonkey."
     ],
     "file": "screenshots/subsplash-status.png",
     "capture": {
@@ -337,42 +336,29 @@
       "device_scale_factor": 3,
       "viewport_css": {
         "width": 1700,
-        "height": 1160
+        "height": 1360
       },
       "clip_css": {
         "x": 970,
-        "y": 78,
+        "y": 185,
         "width": 714,
-        "height": 985
+        "height": 850
       },
       "theme": "dark",
-      "captured_at": "2026-12-03",
-      "sha256": "d543c16e70787eae2d505c9b5e8d687e4aa075a5bc493f6021d86cb7ce2e3cd2"
+      "captured_at": "2026-12-09",
+      "sha256": "b1506e311c4e6333dd9c1abadee84bce0963386d3c40c43278bfd355ce003049"
     },
-    "actions": [
-      {
-        "selector": ".subsplash-explanation:nth-of-type(1) summary",
-        "op": "click"
-      }
-    ],
     "viewport": {
       "width": 1700,
-      "height": 1160
+      "height": 1360
     },
     "clip": {
       "x": 970,
-      "y": 78,
+      "y": 185,
       "width": 714,
-      "height": 985
+      "height": 850
     },
-    "theme": "dark",
-    "focus_offset_css": 90,
-    "crop": [
-      0,
-      330,
-      2142,
-      2625
-    ]
+    "theme": "dark"
   },
   {
     "id": "donation-editor",

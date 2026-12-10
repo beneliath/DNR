@@ -29,8 +29,8 @@ function renderAudienceSubsplash(AudienceStore $store, array $audience, string $
                         }
                     }
                     subsplashSaveSettings($store,$_POST,$backup); $message = 'Subsplash settings saved.'; break;
-                case 'subsplash_test': subsplashQueue($store,true); $message = 'Connection test queued. Refresh this page for the result.'; break;
-                case 'subsplash_sync': subsplashQueue($store,false); $message = 'Sync queued. Refresh this page to check progress.'; break;
+                case 'subsplash_test': subsplashQueue($store,true); $message = 'Connection test queued. The result will update automatically.'; break;
+                case 'subsplash_sync': subsplashQueue($store,false); $message = 'Sync queued. Progress will update automatically.'; break;
                 default: throw new InvalidArgumentException('Choose a valid Subsplash action.');
             }
             $_SESSION['audience_message'] = $message;
@@ -40,19 +40,35 @@ function renderAudienceSubsplash(AudienceStore $store, array $audience, string $
     } elseif ($_SERVER['REQUEST_METHOD'] !== 'GET' && $_SERVER['REQUEST_METHOD'] !== 'HEAD') { http_response_code(405); header('Allow: GET, HEAD, POST'); return; }
     $settings = subsplashSettings($store);
     // Neither saved nor submitted secrets are passed to a template.
-    $secretSaved = !empty($settings['credential_ciphertext']); unset($settings['credential_ciphertext']);
-    $stats = audienceJson((string)($settings['stats_json'] ?? '{}'));
+    $secretSaved = !empty($settings['credential_ciphertext']);
+    $connectionResult = match (true) {
+        !$secretSaved => ['', 'Connection not configured', 'Save your Subsplash credentials, then choose Test Connection.'],
+        $settings['phase'] === 'test' && $settings['last_error'] !== '' => ['error', 'Connection test failed', 'Review the error below, update your credentials if needed, and test again.'],
+        $settings['phase'] === 'test' => ['', 'Testing connection', 'Checking Giving and People read access. The result will update automatically.'],
+        !empty($settings['last_test_at']) => ['success', 'Connection verified', 'Giving and People read access confirmed.'.(!$settings['enabled'] && !$settings['managed'] ? ' Complete the first-sync steps below to enable scheduled sync.' : '')],
+        default => ['', 'Connection not tested', 'Credentials are saved. Choose Test Connection to verify Giving and People read access.'],
+    };
+    $progress = subsplashProgress($store);
+    $issues = $store->all("SELECT g.remote_id,COALESCE(NULLIF(g.reason,''),NULLIF(p.reason,''),'The donor could not be assigned.') reason
+        FROM marketing_subsplash_gifts g JOIN marketing_subsplash_state s ON s.audience_id=g.audience_id AND s.run_key=g.run_key
+        LEFT JOIN marketing_subsplash_profiles p ON p.audience_id=g.audience_id AND p.remote_id=g.profile_id AND p.run_key=g.run_key
+        WHERE g.audience_id=? AND s.phase='idle' AND s.last_error='' AND s.last_success_at IS NOT NULL
+        AND (g.reason<>'' OR (g.amount>0 AND (p.contact_id IS NULL OR p.reason<>''))) ORDER BY g.id LIMIT 25", [$audienceId]);
+    if (($_GET['status'] ?? '') === '1') {
+        releaseApplicationSessionLock();
+        header('Content-Type: application/json; charset=UTF-8');
+        if ($_SERVER['REQUEST_METHOD'] !== 'HEAD') echo json_encode(['progress'=>$progress,'connection'=>$connectionResult,'issues'=>$issues], JSON_THROW_ON_ERROR);
+        return;
+    }
+    $secretMask = subsplashSecretMask($settings['credential_ciphertext']);
+    unset($settings['credential_ciphertext']);
     $backupReady = false;
     try { subsplashRequireBackup($settings); $backupReady = true; } catch (InvalidArgumentException) {}
     $backupReceipt = audienceJson((string)($settings['backup_json'] ?? '{}'));
-    $issues = $store->all("SELECT g.remote_id,COALESCE(NULLIF(g.reason,''),NULLIF(p.reason,''),'The donor could not be assigned.') reason
-        FROM marketing_subsplash_gifts g JOIN marketing_subsplash_state s ON s.audience_id=g.audience_id AND s.run_key=g.run_key
-        LEFT JOIN marketing_subsplash_profiles p ON p.audience_id=g.audience_id AND p.remote_id=g.profile_id
-        WHERE g.audience_id=? AND (g.reason<>'' OR (g.amount>0 AND (p.contact_id IS NULL OR p.reason<>''))) ORDER BY g.id LIMIT 25", [$audienceId]);
     $csrf = csrfInput(); releaseApplicationSessionLock();
 
     $workspacePageTitle = applicationPageTitle($pageTitle);
-    $workspaceHeadOptions = ['styles'=>['assets/css/pages/audience.min.css'],'scripts'=>['assets/js/audience.min.js']];
+    $workspaceHeadOptions = ['styles'=>['assets/css/pages/audience.min.css'],'scripts'=>['assets/js/audience.min.js','assets/js/audience-subsplash.min.js']];
     $workspaceBodyTemplate = 'workspace';
     require __DIR__ . '/templates/audience/page.php';
 }

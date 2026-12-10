@@ -1,5 +1,7 @@
 # MessageMonkey Comprehensive User Guide
 
+The December 9, 2026 update documents Admin/Superadmin access, separate connection and schedule status, live download progress with estimates for each step, incremental donation downloads with a daily full refresh, and batched donor downloads that fill empty mailing address and phone fields. Skipped donations are informational. The two refreshed Subsplash figures use fictional credentials and simulated verification/progress; no external API was contacted by the preview.
+
 The December 3, 2026 edition documents MessageMonkey in MOED 2.12.1. It adds
 Giving History and All-Time Giving, donation entry and protected deletion,
 completed-donation imports, tag creation within the import wizard, and the nine
