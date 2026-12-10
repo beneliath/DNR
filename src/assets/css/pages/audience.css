@@ -535,8 +535,18 @@ dialog .primary{margin-top:16px}
 .audience-note-form textarea{width:100%;display:block;margin:8px 0 12px}
 .audience-note{padding:22px 0;border-bottom:1px solid var(--audience-border)}
 .audience-note form{margin:14px 0}
+.audience-note textarea{display:block;margin-block-end:12px}
 .audience-note summary{cursor:pointer;color:var(--audience-link)}
 .preserve-lines{white-space:pre-wrap;overflow-wrap:anywhere}
+.audience-notes .audience-definition-search{column-gap:16px}
+.audience-notes-list{margin-top:20px}
+.audience-notes-list .audience-note:last-child{border-bottom:0}
+.audience-notes-heading{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px 24px}
+.audience-notes-heading>div{min-width:0;overflow-wrap:anywhere}
+.audience-notes-connection{font-weight:600}
+.audience-notes-email{display:block;margin-top:4px}
+.audience-notes-author{margin:10px 0}
+.audience-notes-body{margin:0;line-height:1.6}
 .settings-details{display:grid;grid-template-columns:160px minmax(0,1fr);gap:16px 24px}
 .audience-panel .settings-details dt,.audience-panel .settings-details dd{margin:0}
 .audience-settings-links{display:flex;flex-direction:column;gap:18px;margin-top:30px}

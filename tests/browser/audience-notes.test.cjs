@@ -1,0 +1,79 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const {execFileSync} = require('node:child_process');
+const {chromium} = require(process.env.DNR_PLAYWRIGHT_MODULE || 'playwright');
+const root = path.resolve(__dirname, '../..');
+
+(async () => {
+    const browser = await chromium.launch({headless: true});
+    let checks = 0;
+    try {
+        for (const dark of [false, true]) for (const width of [390, 1440]) {
+            const page = await browser.newPage({viewport: {width, height: 1000}});
+            const errors = [];
+            page.on('pageerror', error => errors.push(error.message));
+            await page.addInitScript(dark => localStorage.setItem('theme', dark ? 'dark' : 'light'), dark);
+            await page.route('http://notes.test/**', route => {
+                const url = new URL(route.request().url());
+                if (url.pathname === '/audience.php') return route.fulfill({contentType: 'text/html', body: execFileSync('php', ['tests/browser/audience-notes-fixture.php', url.searchParams.toString()], {cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024})});
+                const file = path.join(root, 'src', url.pathname);
+                return fs.existsSync(file) && fs.statSync(file).isFile() ? route.fulfill({body: fs.readFileSync(file), contentType: file.endsWith('.css') ? 'text/css' : /\.(m?js)$/.test(file) ? 'text/javascript' : 'image/svg+xml'}) : route.fulfill({status: 404, body: ''});
+            });
+            await page.goto('http://notes.test/audience.php?view=notes&per_page=10');
+            const notes = page.locator('.audience-notes');
+            const nav = page.getByRole('navigation', {name: 'Connection Notes Pages'});
+            const firstNote = notes.locator('article').first();
+            assert.equal(await notes.locator('article').count(), 10);
+            assert.equal(await firstNote.getAttribute('data-note-id'), '27');
+            assert.equal(await nav.getByRole('button', {name: 'Previous Page', exact: true}).isDisabled(), true);
+            assert.equal(await page.evaluate(() => document.scrollingElement.scrollWidth > innerWidth), false, 'Long note text must wrap within mobile and desktop layouts');
+            assert.equal(await firstNote.locator('.audience-notes-body').evaluate(element => getComputedStyle(element).whiteSpace), 'pre-wrap');
+            assert.equal(await notes.locator('article').last().evaluate(element => getComputedStyle(element).borderBottomWidth), '0px', 'Pagination owns the bottom separator');
+            assert.equal(await nav.evaluate(element => getComputedStyle(element).borderTopWidth), '1px');
+            assert.match(await firstNote.locator('a').getAttribute('href'), /tab=notes#note-27$/);
+            if (process.env.DNR_REVIEW_OUTPUT) {
+                fs.mkdirSync(process.env.DNR_REVIEW_OUTPUT, {recursive: true});
+                await page.screenshot({path: path.join(process.env.DNR_REVIEW_OUTPUT, `notes-${width}${dark ? '-dark' : ''}.png`)});
+            }
+            await notes.getByRole('combobox', {name: 'Sort By'}).selectOption('oldest');
+            await page.waitForURL(url => url.searchParams.get('note_order') === 'oldest');
+            assert.equal(await firstNote.getAttribute('data-note-id'), '1');
+            assert.match(await firstNote.textContent(), /Archived/);
+            await notes.getByRole('searchbox', {name: 'Search Connection Notes'}).fill('community event');
+            await notes.getByRole('button', {name: 'Search', exact: true}).click();
+            await page.waitForURL(url => url.searchParams.get('note_search') === 'community event');
+            assert.equal(new URL(page.url()).searchParams.get('note_order'), 'oldest');
+            await nav.getByRole('link', {name: 'Next Page', exact: true}).click();
+            await page.waitForURL(url => url.searchParams.get('page') === '2');
+            assert.equal(await nav.locator('.mm-pagination-range').textContent(), '11–20 of 27');
+            assert.equal(new URL(page.url()).searchParams.get('note_search'), 'community event');
+            await nav.getByRole('combobox', {name: 'Items Per Page'}).selectOption('25');
+            await page.waitForURL(url => url.searchParams.get('per_page') === '25');
+            assert.equal(await nav.locator('.mm-pagination-page').textContent(), '1 / 2');
+            assert.equal(new URL(page.url()).searchParams.get('note_order'), 'oldest');
+            await nav.getByRole('link', {name: 'Next Page', exact: true}).click();
+            await page.waitForURL(url => url.searchParams.get('page') === '2');
+            assert.equal(await notes.locator('article').count(), 2);
+            assert.equal(await nav.getByRole('button', {name: 'Next Page', exact: true}).isDisabled(), true);
+            await notes.getByRole('link', {name: 'Clear All'}).click();
+            await page.waitForURL(url => !url.searchParams.has('note_search'));
+            assert.equal(await notes.getByRole('searchbox').inputValue(), '');
+            assert.equal(await notes.getByRole('combobox', {name: 'Sort By'}).inputValue(), 'newest');
+            await notes.getByRole('searchbox').fill('missing');
+            await notes.getByRole('button', {name: 'Search', exact: true}).click();
+            await page.waitForURL(url => url.searchParams.get('note_search') === 'missing');
+            assert.equal(await notes.locator('article').count(), 0);
+            assert.equal(await nav.locator('.mm-pagination-range').textContent(), '0 of 0');
+            assert.equal(await nav.locator('button:disabled').count(), 2);
+            assert.equal(await page.evaluate(() => document.scrollingElement.scrollWidth > innerWidth), false);
+            assert.deepEqual(errors, []);
+            checks++;
+            await page.close();
+        }
+        console.log(`Connection notes browser: ${checks} viewport/theme scenarios passed (search, sorting, paging, boundaries, wrapping, profile links).`);
+    } finally {
+        await browser.close();
+    }
+})().catch(error => {console.error(error); process.exitCode = 1;});

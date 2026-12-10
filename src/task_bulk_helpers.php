@@ -18,8 +18,11 @@ function applyTaskBulkItem(mysqli $conn, array $snapshot, array $operation, int 
 {
     $conn->begin_transaction();
     try {
-        lockFollowUpTaskEngagements($conn, [$snapshot['engagement_id']]);
         lockFollowUpTaskInquiries($conn, [$snapshot['inquiry_id']]);
+        lockFollowUpTaskEngagements($conn, [$snapshot['engagement_id']]);
+        // Match individual task edits and account deactivation: assignee before task.
+        $assignee = $operation['operation'] === 'assign' ? ($operation['value'] ?: null) : null;
+        if ($assignee && !$conn->execute_query("SELECT id FROM users WHERE id=? AND account_status='active' FOR UPDATE", [$assignee])->fetch_assoc()) throw new InvalidArgumentException('The selected owner is no longer active');
         $task = fetchFollowUpTask($conn, (int) $snapshot['id'], true);
         if (!$task || !hash_equals($snapshot['updated_at'], $task['updated_at'])) throw new InvalidArgumentException('Changed since preview; reload and review again');
         requireUnarchivedFollowUpTask($task);
@@ -27,8 +30,6 @@ function applyTaskBulkItem(mysqli $conn, array $snapshot, array $operation, int 
         $visible = $conn->execute_query('SELECT t.id FROM follow_up_tasks t WHERE t.id=? AND ' . followUpTaskUnarchivedParentSql(), [$task['id']])->fetch_assoc();
         if (!$visible) throw new InvalidArgumentException('The related record is archived');
         if ($operation['operation'] === 'assign') {
-            $assignee = $operation['value'] ?: null;
-            if ($assignee && !$conn->execute_query("SELECT id FROM users WHERE id=? AND account_status='active' FOR UPDATE", [$assignee])->fetch_assoc()) throw new InvalidArgumentException('The selected owner is no longer active');
             $conn->execute_query('UPDATE follow_up_tasks SET assigned_to=?,updated_at=GREATEST(CURRENT_TIMESTAMP(6),DATE_ADD(updated_at,INTERVAL 1 MICROSECOND)) WHERE id=?', [$assignee,$task['id']]);
         } elseif ($operation['operation'] === 'due') {
             $conn->execute_query('UPDATE follow_up_tasks SET due_date=?,due_date_overridden=1,updated_at=GREATEST(CURRENT_TIMESTAMP(6),DATE_ADD(updated_at,INTERVAL 1 MICROSECOND)) WHERE id=?', [$operation['value'] ?: null,$task['id']]);
