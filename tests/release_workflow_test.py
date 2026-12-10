@@ -56,7 +56,10 @@ class BoundedReleaseRunner(unittest.TestCase):
                 if args==('remote',):return 'origin\ngitlab'
                 return 'git@github.com:beneliath/DNR.git' if args[-1]=='origin' else url
             with self.subTest(url=url),patch.object(release_s1,'git',side_effect=git):
-                self.assertEqual(release_s1.validate_checkout(),'codex/release-fixture')
+                self.assertEqual(release_s1.validate_checkout(), ('codex/release-fixture', {
+                    'origin': ('git@github.com:beneliath/DNR.git', 'git@github.com:beneliath/DNR.git'),
+                    'gitlab': (url, url),
+                }))
         url='git@gitlab.beneliath.com:other/repository.git'
         with patch.object(release_s1,'git',side_effect=git):
             with self.assertRaisesRegex(ValueError,'unexpected push URL'):
@@ -111,7 +114,9 @@ class BoundedReleaseRunner(unittest.TestCase):
 
     def test_quick_preflight_failure_precedes_notice_and_version_preparation(self):
         with patch.object(release_s1, 'require_tools'), \
-                patch.object(release_s1, 'validate_checkout', return_value='codex/fixture'), \
+                patch.object(release_s1, 'validate_checkout', return_value=('codex/fixture', {})), \
+                patch.object(release_s1, 'git', return_value=str(ROOT / '.git/dnr-deploy')), \
+                patch.object(release_s1, 'release_checkout', return_value=nullcontext((ROOT, 'codex/fixture'))), \
                 patch.object(release_s1, 'run') as run, \
                 patch.object(release_s1, 'quick_preflight', side_effect=ValueError('Free disk space')), \
                 patch.object(release_s1, 'prepare_version') as prepare_version, \
