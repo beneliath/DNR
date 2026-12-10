@@ -15,7 +15,7 @@ function renderAudienceContactsWorkspace(
     $h = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
     $url = static fn(array $params = []): string => 'audience.php' . ($params ? '?' . http_build_query($params) : '');
     $redirect = $url(['view' => $view]);
-$withDefinitionCounts=$view!=='segments';
+$withDefinitionCounts=!in_array($view,['segments','notes'],true);
 $withArchivedTagCounts = $view === 'tags';
 $tags=$store->tags(true,$withDefinitionCounts,withArchivedCounts:$withArchivedTagCounts);$groups=$store->groups(true,$withDefinitionCounts);$fields=$store->fields();
 $catalog = $store->catalogForDefinitions($fields, $tags, $groups);
@@ -205,7 +205,7 @@ if($view==='contact'&&$id){
 }
 if($isPost&&$error!==''&&($_POST['action']??'')==='save_person'){$view='contact';$contact=array_replace($contact,array_intersect_key($_POST,$contact));}
 $job=null;if(in_array($view,['job','import'],true)&&$id){try{$job=$store->job($id);}catch(InvalidArgumentException $e){http_response_code(404);exit($h($e->getMessage()));}}
-$pageTitle=match($view){'tags'=>'Tags','groups'=>'Groups','fields'=>'Fields and Merge Tags','segments'=>'Segments','contact'=>$id?'Connection Profile':'Add a Single Connection','settings'=>'Audience Settings','import'=>'Import Connections','jobs'=>(($_GET['kind']??'import')==='export'?'Export History':'Import History'),'job'=>$job['name']??'Operation',default=>$filters['archived']==='1'?'Archived Connections':'Connections'};
+$pageTitle=match($view){'notes'=>'Connection Notes','tags'=>'Tags','groups'=>'Groups','fields'=>'Fields and Merge Tags','segments'=>'Segments','contact'=>$id?'Connection Profile':'Add a Single Connection','settings'=>'Audience Settings','import'=>'Import Connections','jobs'=>(($_GET['kind']??'import')==='export'?'Export History':'Import History'),'job'=>$job['name']??'Operation',default=>$filters['archived']==='1'?'Archived Connections':'Connections'};
 $editorRecovery=null;
 if($isPost&&$error!==''){
     $recoveryDialogs=['save_tag'=>'tag-editor','save_group'=>'group-editor','save_field'=>'field-editor','save_segment'=>'segment-builder','rename_segment'=>'rename-segment','bulk_tag_paste'=>'bulk-tag','unsubscribe_emails'=>'unsubscribe-emails'];
@@ -228,6 +228,7 @@ releaseApplicationSessionLock();
 // Finish segment queries before sending the new page. Normal navigation keeps
 // the previous page and its loading indicator visible during this work.
 if ($view === 'segments') require __DIR__ . '/segments-data.php';
+if ($view === 'notes') require __DIR__ . '/notes-data.php';
 
     $workspacePageTitle = applicationPageTitle($pageTitle);
     $workspaceHeadOptions = ['styles'=>['assets/css/pages/audience.min.css'],'scripts'=>array_merge(['assets/js/audience.min.js'],$view==='import'?['assets/js/audience-import.min.js']:[])];

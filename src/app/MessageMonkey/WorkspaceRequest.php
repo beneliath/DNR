@@ -20,7 +20,7 @@ final class WorkspaceRequest
         'collection' => ['forms', 'form', 'form-settings', 'landing-pages', 'surveys', 'collection-report', 'preferences', 'collection-create'],
         'design' => ['templates', 'designer'],
         'campaigns' => ['campaigns', 'campaign', 'campaign-manager', 'campaign-plan', 'campaign-review', 'campaign-send', 'campaign-delivery', 'content', 'brand', 'delivery'],
-        'contacts' => ['contacts', 'contact', 'tags', 'groups', 'fields', 'settings', 'segments', 'import', 'jobs', 'job'],
+        'contacts' => ['contacts', 'contact', 'notes', 'tags', 'groups', 'fields', 'settings', 'segments', 'import', 'jobs', 'job'],
     ];
 
     private const ACTION_PREFIXES = [

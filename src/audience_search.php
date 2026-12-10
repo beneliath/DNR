@@ -26,7 +26,7 @@ function audienceSearchCategories(): array
 function audienceSearchCatalog(bool $canManage,bool $canAccessDelivery=false,bool $canAccessSubsplash=false): array
 {
     $pages=[];
-    foreach(['home'=>'Home','analytics'=>'Analytics','contacts'=>'Connections','campaigns'=>'Campaigns','campaign-manager'=>'Campaign Manager','templates'=>'Email Templates','tags'=>'Tags','segments'=>'Segments','content'=>'Content Library','brand'=>'Brand Kit','groups'=>'Groups','fields'=>'Fields and Merge Tags','settings'=>'Audience Settings','manual'=>'User Manual'] as $view=>$title) {
+    foreach(['home'=>'Home','analytics'=>'Analytics','contacts'=>'Connections','notes'=>'Connection Notes','campaigns'=>'Campaigns','campaign-manager'=>'Campaign Manager','templates'=>'Email Templates','tags'=>'Tags','segments'=>'Segments','content'=>'Content Library','brand'=>'Brand Kit','groups'=>'Groups','fields'=>'Fields and Merge Tags','settings'=>'Audience Settings','manual'=>'User Manual'] as $view=>$title) {
         $pages[]=['title'=>$title,'description'=>'MessageMonkey workspace','href'=>'audience.php?view='.$view,'icon'=>'page'];
     }
     foreach(['automations'=>'Automations','flow-templates'=>'Flow Templates','forms'=>'Forms','surveys'=>'Surveys','landing-pages'=>'Landing Pages','preferences'=>'Subscriber Preferences'] as $view=>$title)$pages[]=['title'=>$title,'description'=>'MessageMonkey workspace','href'=>'audience.php?view='.$view,'icon'=>'page'];

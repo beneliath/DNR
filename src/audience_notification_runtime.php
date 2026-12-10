@@ -14,7 +14,8 @@ function queueAudienceChangeAlerts(mysqli $db,int $limit=100,?int $now=null):int
         if(empty($prefs['generation']))return 0;
         $due=audienceDailySummaryDue($now);$today=gmdate('Y-m-d',$due);
         $firstDay=gmdate('Y-m-d',audienceDailySummaryDue(strtotime($prefs['start_at'].' UTC')));
-        $store->write('INSERT IGNORE INTO marketing_audience_notification_state(audience_id,generation,event_cursor,digest_day) VALUES (1,?,?,?)',[$prefs['generation'],$prefs['start_event'],$firstDay]);
+        // Concurrent workers must serialize before reading or advancing this checkpoint.
+        $store->write('INSERT INTO marketing_audience_notification_state(audience_id,generation,event_cursor,digest_day) VALUES (1,?,?,?) ON DUPLICATE KEY UPDATE audience_id=audience_id',[$prefs['generation'],$prefs['start_event'],$firstDay]);
         $state=$store->one('SELECT * FROM marketing_audience_notification_state WHERE audience_id=1 FOR UPDATE');
         if($state['generation']!==$prefs['generation']){
             $state['generation']=$prefs['generation'];$state['event_cursor']=$prefs['start_event'];
