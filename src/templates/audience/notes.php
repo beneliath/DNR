@@ -21,7 +21,7 @@
             <article class="audience-note" data-note-id="<?= (int)$note['id'] ?>">
                 <header class="audience-notes-heading">
                     <div>
-                        <a class="audience-notes-connection" href="<?= $h($url(['view'=>'contact','id'=>$note['contact_id'],'tab'=>'notes']).'#note-'.$note['id']) ?>"><?= $h($connectionName!==''?$connectionName:$note['email']) ?></a>
+                        <a class="audience-notes-connection" href="<?= $h($url(['view'=>'contact','id'=>$note['contact_id'],'tab'=>'notes'])) ?>"><?= $h($connectionName!==''?$connectionName:$note['email']) ?></a>
                         <?php if($note['is_archived']): ?><span class="audience-help"> · Archived</span><?php endif; ?>
                         <?php if($connectionName!==''&&$note['email']!==''): ?><span class="audience-notes-email audience-help"><?= $h($note['email']) ?></span><?php endif; ?>
                     </div>

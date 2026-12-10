@@ -75,7 +75,7 @@ try{
     $expect(str_contains($special['body'],'&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;')&&!str_contains($special['body'],'<script>alert('),'Note content is escaped');
     $expect(str_contains($specialDom->query('//article//p[contains(@class,"preserve-lines")]')->item(0)->textContent,"\nPriority review"),'Note line breaks are retained');
     $profile=$specialDom->query('//article//a')->item(0)->getAttribute('href');
-    $expect($profile==='audience.php?view=contact&id='.$person.'&tab=notes#note-'.$specialId,'Connection link opens the matching profile note');
+    $expect($profile==='audience.php?view=contact&id='.$person.'&tab=notes','Connection link opens the profile at the top with the Notes tab selected');
     foreach([[$connectionName,26],[$email,27],['Notes author '.$suffix,26]]as[$search,$matches]){
         $expect(count($ids($admin(['note_search'=>$search,'per_page'=>100])))===$matches,'Search finds connection names, emails, and authors: '.$search);
     }
