@@ -102,19 +102,25 @@ function processSubsplashSync(mysqli $db, mixed $transport = null): int
                 foreach ($rows as $row) {
                     $remoteId = subsplashUuid($row['id'] ?? null);
                     if (!isset($requested[$remoteId]) || isset($byId[$remoteId]) || ($row['org_key'] ?? null) !== $settings['org_key']) throw new SubsplashException('Subsplash returned an unexpected donor profile.');
+                    if (!is_string($row['status'] ?? null) || trim($row['status'])==='') {
+                        throw new SubsplashException('Subsplash omitted a donor status. Giving history was retained. Retry the sync or check People access.');
+                    }
                     $byId[$remoteId] = $row;
                 }
+                // A self-consistent response can still omit donors. Retry from the
+                // published checkpoint instead of treating absence as a removal.
+                $missing = count(array_diff_key($requested, $byId));
+                if ($missing) {
+                    throw new SubsplashException("Subsplash omitted {$missing} of ".count($profiles)." requested donor profiles. Giving history was retained. Retry the sync or check People access.");
+                }
                 foreach ($profiles as $profile) {
-                $reason = ''; $data = ['email'=>'','first_name'=>'','last_name'=>''];
-                if (!isset($byId[$profile['remote_id']])) $reason = 'The donor profile is unavailable.';
-                else {
+                    $reason = ''; $data = ['email'=>'','first_name'=>'','last_name'=>''];
                     $row = $byId[$profile['remote_id']];
                     $email = strtolower(trim((string)($row['email'] ?? '')));
                     if (!in_array($row['status'] ?? '', ['active','archived'], true)) $reason = 'The donor profile is merged, removed, or restricted in Subsplash.';
                     elseif ($profile['linked_at'] === null && (!filter_var($email,FILTER_VALIDATE_EMAIL) || strlen($email)>254)) $reason = 'The donor has no valid primary email in Subsplash.';
                     else $data = ['email'=>$email,'first_name'=>mb_substr((string)($row['first_name'] ?? ''),0,100),'last_name'=>mb_substr((string)($row['last_name'] ?? ''),0,100)] + subsplashProfileDetails($row);
-                }
-                $store->write('UPDATE marketing_subsplash_profiles SET profile_ciphertext=?,reason=? WHERE id=?', [ApplicationKey::seal(json_encode($data,JSON_THROW_ON_ERROR)),$reason,$profile['id']]);
+                    $store->write('UPDATE marketing_subsplash_profiles SET profile_ciphertext=?,reason=? WHERE id=?', [ApplicationKey::seal(json_encode($data,JSON_THROW_ON_ERROR)),$reason,$profile['id']]);
                 }
             } else {
                 if ($total + (int)$settings['first_total'] > 100000) throw new SubsplashException('The Subsplash download exceeds the 100,000-record sync limit. Existing history is unchanged.');

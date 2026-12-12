@@ -4,6 +4,22 @@ declare(strict_types=1);
 
 trait AudienceContacts
 {
+    /** Current audience totals shared by Connections and the daily email. */
+    public function connectionCounts(): array
+    {
+        $counts = $this->one("SELECT COUNT(CASE WHEN is_archived=0 THEN 1 END) records,
+            COUNT(CASE WHEN is_archived=0 AND email_status='subscribed' THEN 1 END) subscribed,
+            COUNT(CASE WHEN is_archived=0 AND email_status='unsubscribed' THEN 1 END) unsubscribed,
+            COUNT(CASE WHEN is_archived=0 AND email_status='non-subscribed' THEN 1 END) non_subscribed,
+            COUNT(CASE WHEN is_archived=0 AND email_status='pending' THEN 1 END) pending,
+            COUNT(CASE WHEN is_archived=0 AND email_status='cleaned' THEN 1 END) cleaned,
+            COUNT(CASE WHEN is_archived=1 THEN 1 END) archived
+            FROM marketing_contacts WHERE audience_id=? AND deleted_at IS NULL", [$this->audienceId]);
+        $counts = array_map('intval', $counts);
+        $counts['total'] = $counts['subscribed'] + $counts['unsubscribed'] + $counts['non_subscribed'];
+        return $counts;
+    }
+
     public function event(int $id, string $type, array $details = []): void
     {
         if ($this->actorId === 0) {

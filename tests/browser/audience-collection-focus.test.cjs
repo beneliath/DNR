@@ -38,7 +38,24 @@ try{for(const kind of ['hosted','embedded','popup'])for(const width of [390,1600
         assert.equal(await consent.evaluate(input=>getComputedStyle(input).outlineWidth),'3px');checks++;
     };
     await page.goto('https://collection.test/audience.php?view=form&id=7');
-    if(width===390)await page.locator('[data-collection-device="mobile"]').click();
+    if(width===390){
+        const mobile=page.locator('[data-collection-device="mobile"]');
+        const modes=page.locator('.mm-mobile-editor-switch button');
+        await mobile.click();
+        assert.equal(await page.locator('.collection-preview').isVisible(),true);
+        assert.equal(await modes.last().getAttribute('aria-pressed'),'true');
+        await modes.first().click();
+        assert.equal(await page.locator('.collection-controls').isVisible(),true);
+        assert.equal(await page.locator('.collection-preview').isVisible(),false);
+        await modes.last().click();
+        assert.equal(await page.locator('.collection-controls').isVisible(),false);
+        assert.equal(await page.locator('.collection-preview').isVisible(),true);
+        await page.setViewportSize({width:1440,height:1000});
+        await page.locator('.collection-controls').waitFor();
+        await page.setViewportSize({width:390,height:1000});
+        await modes.first().waitFor();
+        await mobile.click(); checks+=6;
+    }
     await exercise(page.frameLocator('[data-collection-preview]'),true);
     await page.goto('https://collection.test/form');await exercise(page,false);
     assert.equal(posts,0);assert.deepEqual(errors,[]);checks+=2;await page.close();

@@ -63,6 +63,23 @@
                     <?php endforeach; ?>
                 </tr></table>
             </td></tr>
+            <tr><td style="padding-top:16px">
+                <table role="presentation" width="100%" class="email-surface" bgcolor="#ffffff" style="width:100%;border:1px solid #dfe4ec;border-radius:12px;background:#fff">
+                    <tr><td colspan="2" bgcolor="#edf2ff" style="padding:15px 18px;border-radius:11px 11px 0 0">
+                        <h2 style="margin:0;color:#172033;font-size:17px;line-height:1.3">Current Audience</h2>
+                    </td></tr>
+                    <?php foreach ($audienceTotals as $label=>$number):
+                        $subtotal = str_starts_with($label, 'Total ');
+                        $style = $subtotal ? 'padding:12px 18px;border-top:1px solid #dfe4ec;color:#172033;font-size:15px;font-weight:bold'
+                            : 'padding:4px 18px 9px;color:#475467;font-size:13px';
+                    ?>
+                        <tr>
+                            <td style="<?= $style ?>;padding-left:<?= $subtotal ? 18 : 34 ?>px"><?= $h($label) ?></td>
+                            <td align="right" style="<?= $style ?>;text-align:right;font-variant-numeric:tabular-nums"><?= number_format($number) ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </table>
+            </td></tr>
             <?php foreach ($sections as $kind => $section): ?>
                 <tr><td style="padding-top:16px">
                     <table role="presentation" width="100%" class="email-surface" bgcolor="#ffffff" style="width:100%;border:1px solid #dfe4ec;border-radius:12px;background:#fff">

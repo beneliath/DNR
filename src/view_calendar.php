@@ -11,7 +11,8 @@ header('Pragma: no-cache');
 
 $user_id = (int) $_SESSION['user_id'];
 $can_issue_subscription = platformIdentityPayload() === [];
-$calendar_fragment = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && ($_GET['fragment'] ?? '') === 'calendar';
+$agenda_fragment = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && ($_GET['fragment'] ?? '') === 'agenda';
+$calendar_fragment = $agenda_fragment || (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && ($_GET['fragment'] ?? '') === 'calendar');
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireValidCsrfToken();
     $action = is_string($_POST['action'] ?? null) ? $_POST['action'] : '';
@@ -124,6 +125,12 @@ $calendar_view_mode = normalizeCalendarViewerMode(
     is_string($_GET['show'] ?? null) ? $_GET['show'] : null
 );
 $calendar_month = calendarMonthContext($effective_month, $business_date);
+if ($agenda_fragment && !$has_requested_day) {
+    http_response_code(400);
+    exit('Choose a valid calendar day.');
+}
+$range_start = $agenda_fragment ? $calendar_day['date'] : $calendar_month['grid_start'];
+$range_end = $agenda_fragment ? $calendar_day['date'] : $calendar_month['grid_end'];
 $calendar_show_events = in_array($calendar_view_mode, ['events', 'everything'], true);
 $calendar_show_birthdays = in_array($calendar_view_mode, ['birthdays', 'everything'], true);
 $calendar_show_tasks = in_array($calendar_view_mode, ['my_tasks', 'all_tasks', 'everything'], true);
@@ -132,8 +139,8 @@ try {
     $calendar_events = $calendar_show_events
         ? fetchCalendarViewerEngagements(
             $conn,
-            $calendar_month['grid_start'],
-            $calendar_month['grid_end']
+            $range_start,
+            $range_end
         )
         : [];
     if ($calendar_show_birthdays) {
@@ -141,16 +148,16 @@ try {
             $calendar_events,
             calendarBirthdayOccurrences(
                 fetchCalendarViewerBirthdays($conn),
-                $calendar_month['grid_start'],
-                $calendar_month['grid_end']
+                $range_start,
+                $range_end
             )
         );
     }
     $calendar_tasks = $calendar_show_tasks
         ? fetchCalendarViewerTasks(
             $conn,
-            $calendar_month['grid_start'],
-            $calendar_month['grid_end'],
+            $range_start,
+            $range_end,
             $calendar_view_mode === 'my_tasks' ? $user_id : null
         )
         : [];
@@ -165,13 +172,13 @@ try {
 }
 $calendar_events_by_date = calendarEventsByDate(
     $calendar_events,
-    $calendar_month['grid_start'],
-    $calendar_month['grid_end']
+    $range_start,
+    $range_end
 );
 $calendar_tasks_by_date = calendarTasksByDate(
     $calendar_tasks,
-    $calendar_month['grid_start'],
-    $calendar_month['grid_end']
+    $range_start,
+    $range_end
 );
 $calendar_month_event_count = count(array_filter(
     $calendar_events,

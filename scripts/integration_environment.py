@@ -68,6 +68,15 @@ def allocate_test_networks(existing):
     raise ValueError('Unable to allocate five non-overlapping test networks in 10.252.0.0/16')
 
 
+def test_bridge_config(name, subnet):
+    config = {'subnet': str(subnet)}
+    if name == 'backend':
+        # The test ingress owns .254 even when stopped. Dynamic containers
+        # use the lower half of this disposable /24 in every startup order.
+        config['ip_range'] = str(next(subnet.subnets()))
+    return config
+
+
 def verify(project, token):
     if not project.startswith('dnr-test-') or len(token) != 32:
         raise ValueError('A marked disposable test project is required')
@@ -145,7 +154,7 @@ def main():
         services = ('web', 'downloads', 'document-scans', 'document-scanner', 'audience-jobs', 'data-maintenance', 'file-monitor', 'file-migrator', 'backup', 'ingress', 'geocoder', 'maintenance', 'key-rotation', 'db', 'migrator', 'mail-ingest', 'ai-coach-worker')
         override = {'services': {s: {'labels': {LABEL: token}} for s in services},
                     'volumes': {v: {'labels': {LABEL: token}} for v in ('app_sessions', 'uploaded_files', 'audience_exports', 'backup_jobs', 'backup_restore_work', 'db_data', 'db_keyring', 'db_socket', 'scanner_signatures')},
-                    'networks': {name: {'labels': {LABEL: token}, 'ipam': {'config': [{'subnet': str(subnet)}]}}
+                    'networks': {name: {'labels': {LABEL: token}, 'ipam': {'config': [test_bridge_config(name, subnet)]}}
                                  for name, subnet in test_networks.items()}}
         if os.environ.get('DNR_TEST_DATABASE_TMPFS') == '1':
             # Opt-in memory-backed storage for disposable tests on small Docker disks.

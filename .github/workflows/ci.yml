@@ -169,6 +169,8 @@ jobs:
           extensions: curl, gd, mbstring, mysqli, sodium, zip
           coverage: none
       - run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Inventory standard, extended and environment-dependent browser tests
+        run: node scripts/test-browser.mjs --inventory
       - name: Install browsers for layout and interaction checks
         run: npx playwright install --with-deps chromium webkit firefox
       - name: Verify desktop and mobile fixtures

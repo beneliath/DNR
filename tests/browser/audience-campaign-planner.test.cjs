@@ -87,7 +87,7 @@ try{
   const widths=await page.locator('.campaign-agenda-card').evaluateAll(cards=>cards.map(card=>card.getBoundingClientRect().width));
   assert(widths.every(w=>phone?w<=360:w===360));await checkPageWidth(page,width);checks+=2;
   await checkActionSpacing(page.locator('.campaign-agenda-actions').nth(1),width,phone);checks++;
-  assert.deepEqual(await page.locator('.campaign-agenda-actions').nth(1).locator('button,a').evaluateAll(items=>items.map(item=>item.dataset.tooltip)),['Edit','View email','Archive']);checks++;
+  assert.deepEqual(await page.locator('.campaign-agenda-actions').nth(1).locator('button,a').evaluateAll(items=>items.map(item=>item.dataset.tooltip)),['Edit','View Email','Archive']);checks++;
   const edits=page.locator('.campaign-agenda-actions [data-touchpoint-edit]');assert.equal(await edits.count(),6);assert.equal(await page.locator('.campaign-agenda-actions a').count(),2);checks+=2;
   for(const button of await edits.all()){assert.match(await button.getAttribute('aria-label'),/^Edit /);assert.equal(await button.getAttribute('data-tooltip'),'Edit');assert.equal(await button.locator('svg').count(),1);checks+=3;}
   if(phone){
@@ -124,7 +124,7 @@ try{
   if(!dark&&width===1600){
    layout='list';
    for(archived of [false,true])for(role of ['admin','editor','reviewer']){
-    await open();assert.equal(await page.locator('.campaign-plan-lifecycle-tabs [aria-current=page]').count(),1);assert.equal(await page.locator('.campaign-plan-lifecycle-tabs [aria-current=page]').textContent(),archived?'Archive':'Active');checks+=2;
+    await open();assert.equal(await page.locator('.campaign-plan-lifecycle-tabs [aria-current=page]').count(),1);assert.equal(await page.locator('.campaign-plan-lifecycle-tabs [aria-current=page]').textContent(),archived?'Archive 1':'Active 3');checks+=2;
     const actions=page.locator('.campaign-plan-row-actions').first();
     assert.equal(await actions.locator('[data-tooltip="Manage"]').count(),archived?0:1);
     assert.equal(await actions.locator('[data-tooltip="Archive"]').count(),!archived&&role!=='reviewer'?1:0);
@@ -141,7 +141,7 @@ try{
      }
     }
    }
-   role='admin';layout='agenda';archived=true;await open();assert.equal(await page.locator('[data-touchpoint-edit]').count(),0);assert.equal(await page.locator('.campaign-agenda-actions [data-tooltip="Restore"]').count(),6);assert.equal(await page.locator('.campaign-agenda-actions [data-tooltip="Delete"]').count(),6);assert.deepEqual(await page.locator('.campaign-agenda-actions').nth(1).locator('button,a').evaluateAll(items=>items.map(item=>item.dataset.tooltip)),['Restore','Delete','View email']);checks+=4;
+   role='admin';layout='agenda';archived=true;await open();assert.equal(await page.locator('[data-touchpoint-edit]').count(),0);assert.equal(await page.locator('.campaign-agenda-actions [data-tooltip="Restore"]').count(),6);assert.equal(await page.locator('.campaign-agenda-actions [data-tooltip="Delete"]').count(),6);assert.deepEqual(await page.locator('.campaign-agenda-actions').nth(1).locator('button,a').evaluateAll(items=>items.map(item=>item.dataset.tooltip)),['Restore','Delete','View Email']);checks+=4;
    role='editor';archived=false;await open();await page.locator('[data-touchpoint-edit]').first().click();assert.equal(await page.locator('[data-touchpoint-delete]').count(),0);assert.equal(await page.locator('[data-touchpoint-actions] [value=archive]').count(),1);checks+=2;
   }
   assert.deepEqual(errors,[]);await page.close();

@@ -9,6 +9,9 @@ $samples=audienceAnalyticsFixture($as,'Sample');$window=audienceAnalyticsWindow(
 // Keep synthetic observations inside this report window even when the suite crosses midnight.
 $analyticsAt=$window['end'].' 00:00:00';
 $result=$as->analyticsOverview($window);
+$noComparison=$as->analyticsOverview(array_replace($window,['compare'=>'none']));
+audienceHttpExpect($noComparison['previous_cohorts']===[] && $noComparison['totals']===$result['totals'],
+    'Disabling comparisons skips prior recipient history and retains current metrics');
 audienceHttpExpect($result['totals']['accepted']===36,'Analytics counts accepted messages once');
 audienceHttpExpect($result['totals']['delivered']===33&&$result['totals']['delivery_rate']===91.67,'Delivery rate requires provider receipts and keeps the accepted denominator');
 audienceHttpExpect($result['totals']['opens']===18&&$result['totals']['clicks']===3,'Known bot activity is excluded by default');

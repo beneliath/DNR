@@ -19,6 +19,15 @@ function bookingInquiryReadiness(array $inquiry): array
     ];
 }
 
+/** Tie a schedule acknowledgement to the exact warnings presented. */
+function bookingInquiryConflictKey(array $conflicts): string
+{
+    $warnings = array_map(static fn(array $row): array => [
+        $row['record_type'], (int)$row['id'], $row['start_date'], $row['end_date'],
+    ], $conflicts);
+    return hash('sha256', json_encode($warnings, JSON_THROW_ON_ERROR));
+}
+
 /** @return list<array<string, mixed>> */
 function bookingInquiryDateConflicts(
     mysqli $conn,
@@ -114,7 +123,7 @@ function convertBookingInquiry(
     mysqli $conn,
     int $inquiryId,
     string $expectedVersion,
-    bool $acknowledgeConflicts,
+    string $reviewedConflicts,
     array $taskIds,
     int $userId,
     string $username,
@@ -150,9 +159,9 @@ function convertBookingInquiry(
             $inquiryId,
             true
         );
-        if ($conflicts !== [] && !$acknowledgeConflicts) {
+        if ($conflicts !== [] && !hash_equals(bookingInquiryConflictKey($conflicts), $reviewedConflicts)) {
             throw new InvalidArgumentException(
-                'Review and acknowledge the schedule warnings before booking.'
+                'Review and acknowledge the current schedule warnings before booking.'
             );
         }
 
@@ -211,10 +220,14 @@ function convertBookingInquiry(
         }
 
         $nextActionTaskId = null;
+        $moved = 0;
         if ($nextActionResolution !== '' && $nextActionDecision === 'carry_forward') {
             if (!empty($inquiry['next_action_task_id'])) {
                 $nextActionTaskId = (int) $inquiry['next_action_task_id'];
-                $conn->execute_query("UPDATE follow_up_tasks SET subject_type='engagement', engagement_id=?, inquiry_id=NULL WHERE id=?", [$engagementId, $nextActionTaskId]);
+                $conn->execute_query("UPDATE follow_up_tasks SET subject_type='engagement', engagement_id=?, inquiry_id=NULL
+                    WHERE id=? AND inquiry_id=? AND is_archived=0 AND status IN ('open','in_progress','waiting')", [$engagementId,$nextActionTaskId,$inquiryId]);
+                if ($conn->affected_rows !== 1) throw new InvalidArgumentException('The linked next action changed. Review the inquiry before booking.');
+                $moved = 1;
             } else $nextActionTaskId = insertFollowUpTask($conn, [
                 'title' => (string) $inquiry['next_action'], 'details' => 'Carried forward from inquiry #' . $inquiryId,
                 'status' => 'open', 'priority' => (string) $inquiry['priority'],
@@ -241,7 +254,6 @@ function convertBookingInquiry(
         $chron->execute();
         $chron->close();
 
-        $moved = 0;
         if ($taskIds !== []) {
             $placeholders = implode(', ', array_fill(0, count($taskIds), '?'));
             $move = $conn->prepare(
@@ -259,7 +271,7 @@ function convertBookingInquiry(
             unset($taskId);
             $move->bind_param(...$values);
             $move->execute();
-            $moved = $move->affected_rows + ($nextActionTaskId !== null && in_array($nextActionTaskId, $taskIds, true) ? 1 : 0);
+            $moved += $move->affected_rows;
             $move->close();
         }
 

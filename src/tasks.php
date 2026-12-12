@@ -175,7 +175,8 @@ $request_reminder_counts = fetchTaskReminderCounts(
     $conn,
     $current_user_id,
     (string) $user_role,
-    $business_date
+    $business_date,
+    badgeOnly: true
 );
 
 $where = [];
@@ -327,7 +328,7 @@ if ($cursor !== null && ctype_digit((string) $cursor['id'])) {
     $cursor = null;
 }
 $query_limit = $page_size;
-$pagination = queryPagination($conn, $summary_from . " WHERE {$where_sql}", $pagination_types, $pagination_values, $page_size, $_GET['page'] ?? null, $cursor_sql, substr($bind_types, strlen($pagination_types)), array_slice($bind_values, count($pagination_values)));
+$pagination = queryPagination($conn, $summary_from . " WHERE {$where_sql}", $pagination_types, $pagination_values, $page_size, $_GET['page'] ?? null, $cursor_sql, substr($bind_types, strlen($pagination_types)), array_slice($bind_values, count($pagination_values)), $summary[$view]);
 $current_page = $pagination['page'];
 $page_offset = $pagination['offset'];
 $bind_types = $pagination_types;

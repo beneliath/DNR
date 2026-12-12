@@ -8,13 +8,17 @@ const { execFileSync } = require('node:child_process');
 const { chromium } = require(process.env.DNR_PLAYWRIGHT_MODULE || 'playwright');
 const root = path.resolve(__dirname, '../..');
 
-function calendar(month) {
+function calendar(month,day='') {
+    assert.match(month,/^\d{4}-\d\d$/);
+    assert.ok(!day || /^\d{4}-\d\d-\d\d$/.test(day));
     return execFileSync('php', ['-r', `
         require 'src/calendar_helpers.php';
         $calendar_month = calendarMonthContext(${JSON.stringify(month)}, '2026-10-13');
         $calendar_day = calendarDayContext($calendar_month['month'] . '-13', '2026-10-13');
         $calendar_view_mode = 'everything';
-        $has_requested_day = false;
+        $agenda_fragment = (bool) ${JSON.stringify(day)};
+        if ($agenda_fragment) $calendar_day = calendarDayContext(${JSON.stringify(day)}, '2026-10-13');
+        $has_requested_day = $agenda_fragment;
         $calendar_viewer_error = '';
         $calendar_month_event_count = $calendar_month_birthday_count = 1;
         $calendar_month_task_count = 46;
@@ -52,7 +56,8 @@ function calendar(month) {
                 const file = path.join(root, 'src', url.pathname);
                 return route.fulfill({ body: fs.readFileSync(file), contentType: file.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8' });
             }
-            const markup = calendar(url.searchParams.get('month') || '2026-10');
+            const day = url.searchParams.get('fragment')==='agenda' ? url.searchParams.get('day') : '';
+            const markup = calendar(day ? day.slice(0,7) : url.searchParams.get('month') || '2026-10', day);
             if (url.searchParams.has('fragment')) return route.fulfill({ contentType: 'text/html; charset=utf-8', body: markup });
             return route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!doctype html><html><head>'
                 + '<meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -82,10 +87,14 @@ function calendar(month) {
         assert.ok((await trigger.boundingBox()).height <= 26, 'date control fits the fixed day heading');
         await trigger.hover();
         await panel.waitFor({ state: 'visible' });
+        await panel.locator('.calendar-item').nth(16).waitFor({state:'attached'});
+        assert.equal(await cell('2026-10-13').locator('.calendar-item').count(),3);
         assert.equal(await panel.locator('.calendar-item').count(), 17, 'every event, birthday and task appears');
         assert.match(await panel.locator('h3').textContent(), /Tuesday, October 13, 2026/);
         const sourceLinks = await cell('2026-10-13').locator('.calendar-item').evaluateAll(items => items.map(item => item.getAttribute('href')));
-        assert.deepEqual(await panel.locator('.calendar-item').evaluateAll(items => items.map(item => item.getAttribute('href'))), sourceLinks);
+        const links = await panel.locator('.calendar-item').evaluateAll(items => items.slice(0,3).map(item => item.getAttribute('href')));
+        assert.deepEqual(links.slice(0,2),sourceLinks.slice(0,2));
+        assert.equal(links[2],sourceLinks[2].replace('%23event-calendar','%26day%3D2026-10-13%23event-calendar'), 'return to the selected date');
         assert.match(await panel.locator('.calendar-task').first().textContent(), /<materials> &/);
         assert.equal(await panel.locator('materials').count(), 0, 'escaped titles remain text');
         if (process.env.DNR_CALENDAR_SCREENSHOT) await page.screenshot({ path: process.env.DNR_CALENDAR_SCREENSHOT });

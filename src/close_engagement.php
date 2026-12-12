@@ -74,6 +74,10 @@ $form_values = $financial_report ?: $financial_draft ?: [
     'notes' => '',
 ];
 $form_error = '';
+// Keep every failed POST bound to the revision whose values the user saw.
+$submitted_version = $_SERVER['REQUEST_METHOD'] === 'POST'
+    ? (is_string($_POST['report_version'] ?? null) ? trim($_POST['report_version']) : '')
+    : (string) ($financial_report['updated_at'] ?? '');
 $draft_message = (string) ($_SESSION['financial_draft_message'] ?? '');
 unset($_SESSION['financial_draft_message']);
 
@@ -90,7 +94,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $submitted = FinancialReportInput::normalize($_POST);
         $form_values = $submitted;
-        $submitted_version = trim((string) ($_POST['report_version'] ?? ''));
         $confirmed_final = isset($_POST['confirm_final']) && $_POST['confirm_final'] === 'yes';
         $current_user_id = (int) ($_SESSION['user_id'] ?? 0);
         if ($current_user_id < 1) {
@@ -387,6 +390,17 @@ $closed_timestamp = $is_correction
 
     <?php if ($draft_message !== ''): ?><p class="success" role="status"><?php echo htmlspecialchars($draft_message, ENT_QUOTES, 'UTF-8'); ?></p><?php endif; ?>
     <?php if ($financial_draft): ?><p class="closeout-status">Receipt draft saved <?php echo htmlspecialchars(formatUserTimestamp($financial_draft['updated_at'], 'M j, Y g:i A T'), ENT_QUOTES, 'UTF-8'); ?>. Draft amounts are excluded from finalized financial totals.</p><?php endif; ?>
+    <?php $stale_report = $is_correction && $submitted_version !== (string) $financial_report['updated_at']; ?>
+    <?php if ($stale_report): ?>
+        <section role="alert" class="closeout-status">
+            <strong>Current saved figures</strong>
+            <p>Compare these amounts with your unsaved entries below. Reload the report before making a new correction.</p>
+            <?php foreach (['giving_income_received'=>'Giving','lodging_received'=>'Lodging','travel_received'=>'Travel','book_table_received'=>'Book Table'] as $key=>$label): ?>
+                <p><?= $label ?>: <?= $financial_report[$key] === null ? 'Not entered' : '$'.htmlspecialchars((string)$financial_report[$key], ENT_QUOTES, 'UTF-8') ?></p>
+            <?php endforeach; ?>
+            <a href="close_engagement.php?id=<?= $engagement_id ?>">Reload Current Report</a>
+        </section>
+    <?php endif; ?>
     <form method="post" action="close_engagement.php?id=<?php echo $engagement_id; ?>" class="closeout-form">
         <?php echo csrfInput(); ?>
         <input type="hidden" name="draft_version" value="<?php echo htmlspecialchars((string) ($_SERVER['REQUEST_METHOD'] === 'POST' && is_scalar($_POST['draft_version'] ?? null) ? $_POST['draft_version'] : ($financial_draft['updated_at'] ?? '')), ENT_QUOTES, 'UTF-8'); ?>">
@@ -394,7 +408,7 @@ $closed_timestamp = $is_correction
         <div class="form-field"><label for="correction_reason" class="required">Correction Reason *</label>
             <textarea id="correction_reason" name="correction_reason" rows="2" maxlength="1000" required><?php echo htmlspecialchars(is_string($_POST['correction_reason'] ?? null) ? $_POST['correction_reason'] : '', ENT_QUOTES, 'UTF-8'); ?></textarea></div>
         <?php endif; ?>
-        <input type="hidden" name="report_version" value="<?php echo htmlspecialchars((string) ($financial_report['updated_at'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
+        <input type="hidden" name="report_version" value="<?php echo htmlspecialchars($submitted_version, ENT_QUOTES, 'UTF-8'); ?>">
 
         <fieldset>
             <legend>Actual Receipts</legend>
@@ -435,7 +449,7 @@ $closed_timestamp = $is_correction
         <div class="form-actions">
             <a href="view_engagement.php?id=<?php echo $engagement_id; ?>#financial-closeout" class="action-button back-button">Cancel</a>
             <?php if (!$is_correction): ?><button type="submit" name="action" value="save_draft" formnovalidate class="button-secondary">Save Draft</button><?php endif; ?>
-            <button type="submit" name="action" value="finalize" class="action-button save-button"<?php echo $closeout_is_held ? ' disabled' : ''; ?>><?php echo $is_correction ? 'Save Correction' : 'Finalize and Close Event'; ?></button>
+            <button type="submit" name="action" value="finalize" class="action-button save-button"<?php echo ($closeout_is_held || $stale_report) ? ' disabled' : ''; ?>><?php echo $is_correction ? 'Save Correction' : 'Finalize and Close Event'; ?></button>
         </div>
     </form>
 </div>

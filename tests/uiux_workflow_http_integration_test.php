@@ -61,6 +61,37 @@ try {
     $stmt->execute();
     $organizationId = (int) $conn->insert_id;
 
+    require_once $sourceDirectory.'/dashboard_helpers.php';
+    require_once $sourceDirectory.'/notification_helpers.php';
+    $conn->begin_transaction();
+    try {
+        $conn->execute_query("INSERT INTO contacts(organization_id,contact_first_name,contact_last_name,contact_role,contact_email)
+            VALUES (?, 'Ready','Host','pastor','host@example.test')",[$organizationId]);
+        $host = (int)$conn->insert_id;
+        $window = '2098-07-01';
+        for ($i=1; $i<=49; $i++) {
+            $conn->execute_query("INSERT INTO engagements(organization_id,event_title,event_start_date,event_end_date,event_type,
+                confirmation_status,presentation_not_required,event_city) VALUES (?,?,?,?,'conference','confirmed',1,'Chicago')",
+                [$organizationId,"Readiness $i",$window,$window]);
+            $event=(int)$conn->insert_id;
+            if ($i<=40) $conn->execute_query("INSERT INTO engagement_contacts(engagement_id,contact_id,contact_role)
+                VALUES (?,?,'primary_host')",[$event,$host]);
+            if ($i===40 || $i===41) {
+                $issues=fetchDashboardUpcomingEngagements($conn,$window,$window,8,true);
+                expectUiuxHttp(count($issues)===$i-40,'Readiness filters before limiting the panel');
+            }
+        }
+        $conn->execute_query("INSERT INTO engagements(organization_id,event_title,event_start_date,event_end_date,event_type,
+            confirmation_status,lifecycle_status,cancellation_reason) VALUES (?, 'Canceled event',?,?,'conference','confirmed','canceled','Fixture')",
+            [$organizationId,$window,$window]);
+        $digest=fetchDailyTaskDigestSharedDashboardData($conn,$window);
+        $later=fetchDashboardUpcomingEngagements($conn,$window,$window,8,true,8);
+        expectUiuxHttp($digest['upcoming_count']===49 && $digest['readiness_count']===9 && count($digest['readiness_items'])===8
+            && $digest['readiness_items'][0]['readiness_issues']===['No Event Contacts Assigned']
+            && $later[0]['event_title']==='Readiness 49','Digest and dashboard account for every incomplete event');
+    } finally {
+        $conn->rollback();
+    }
     $login = $request('login.php');
     expectUiuxHttp($login['status'] === 200, 'Login form should render');
     $login = $request('login.php', ['csrf_token' => uiuxHidden($login['body'], 'csrf_token'),
@@ -170,6 +201,16 @@ try {
     expectUiuxHttp($corrected['status']===302 && count(fetchEngagementFinancialRevisions($conn,$engagementId))===2
         && fetchEngagementFinancialReport($conn,$engagementId)['book_table_received']==='0.00'
         && $readCloseoutTask() === $completedTask, 'Correction preserves both revisions, confirmed zero book-table receipts, and task completion history');
+    $stale = array_replace($correction, ['giving_income_received'=>'234.56', 'book_table_received'=>'7.55']);
+    foreach (['', 'Updated giving', 'Retry'] as $reason) {
+        $blocked = $request($path, array_replace($stale, ['correction_reason'=>$reason]));
+        $stale['report_version'] = uiuxHidden($blocked['body'], 'report_version');
+        $stale['csrf_token'] = uiuxHidden($blocked['body'], 'csrf_token');
+        expectUiuxHttp($blocked['status']===200 && $stale['report_version']===$report['updated_at']
+            && str_contains($blocked['body'], 'Reload Current Report')
+            && fetchEngagementFinancialReport($conn,$engagementId)['book_table_received']==='0.00'
+            && count(fetchEngagementFinancialRevisions($conn,$engagementId))===2, 'Retry must not accept stale financial values');
+    }
     $revisions=fetchEngagementFinancialRevisions($conn,$engagementId);
     expectUiuxHttp($revisions[0]['book_table_received']==='0.00' && $revisions[1]['book_table_received']==='7.55', 'Book-table-only corrections retain the original amount in revision history');
 
@@ -224,7 +265,7 @@ try {
         $form = $request('convert_inquiry.php?id=' . $inquiryId);
         expectUiuxHttp($form['status'] === 200, 'Conversion form should render');
         $post = ['id' => $inquiryId, 'convert_inquiry' => '1', 'csrf_token' => uiuxHidden($form['body'], 'csrf_token'),
-            'inquiry_version' => uiuxHidden($form['body'], 'inquiry_version'), 'acknowledge_conflicts' => '1',
+            'inquiry_version' => uiuxHidden($form['body'], 'inquiry_version'), 'acknowledge_conflicts' => '1', 'conflict_key'=>uiuxHidden($form['body'],'conflict_key'),
             'next_action_decision' => $decision, 'next_action_reason' => $decision === 'resolved' ? 'Confirmed during booking' : ''];
         // An unchecked checkbox group is absent entirely in a browser POST.
         if ($moveCount > 0) { $post['task_ids'] = array_slice($taskIds, 0, $moveCount); }
@@ -235,6 +276,15 @@ try {
             expectUiuxHttp($rejected['status'] === 200
                 && $conn->query("SELECT stage FROM booking_inquiries WHERE id={$inquiryId}")->fetch_assoc()['stage'] === 'new',
                 'Conversion must require explicit reconciliation before clearing the next action');
+        }
+        if ($moveCount === 1) {
+            $conn->execute_query("INSERT INTO engagements(organization_id,event_title,event_start_date,event_end_date,event_type,confirmation_status)
+                VALUES (?, 'Late schedule change','2099-01-01','2099-01-02','conference','confirmed')",[$organizationId]);
+            $again = $request('convert_inquiry.php',$post);
+            expectUiuxHttp($again['status']===200 && str_contains($again['body'],'Late schedule change')
+                && !str_contains($again['body'],'name="acknowledge_conflicts" value="1" checked')
+                && uiuxHidden($again['body'],'conflict_key')!==$post['conflict_key'],'New overlaps require a fresh acknowledgement');
+            $post['conflict_key']=uiuxHidden($again['body'],'conflict_key');
         }
         $converted = $request('convert_inquiry.php', $post);
         expectUiuxHttp($converted['status'] === 302, 'Conversion should accept none, some, or all task selections');

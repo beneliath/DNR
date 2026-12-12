@@ -80,7 +80,7 @@ function audienceChangeAlertReady(mysqli $db,array $message):array
         $store=new AudienceStore($db,1,0,'Audience notifications');
         $startEvent=(int)($notice['start_event']??$prefs['digest_start_event']??$prefs['start_event']??0);
         $groups=audienceDailySummaryRows($store,$from,$until,$startEvent);
-        $message=array_replace($message,audienceDailySummaryEmail($row['name'],$from,$until,$groups));
+        $message=array_replace($message,audienceDailySummaryEmail($row['name'],$from,$until,$groups,$store->connectionCounts()));
     }
     return $message;
 }

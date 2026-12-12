@@ -34,7 +34,27 @@ try{
     $checkpoint=static fn()=>$store->one('SELECT digest_day FROM marketing_audience_notification_state WHERE audience_id=1')['digest_day'];
     $expect(queueAudienceChangeAlerts($db,100,$before)===0&&$jobs()===[],'No daily summary before 23:11');
     $expect(queueAudienceChangeAlerts($db,100,$first)===1,'A quiet day queues a summary at 23:11');
-    $quiet=$last();$quietMessage=audienceChangeAlertReady($db,$message($quiet));
+    $quiet=$last();
+    $beforeCounts=$store->connectionCounts();
+    $db->begin_transaction();
+    try {
+        foreach (['subscribed','unsubscribed','non-subscribed','cleaned','pending','subscribed','cleaned','subscribed'] as $i=>$status) {
+            $db->execute_query("INSERT INTO marketing_contacts(audience_id,email,notes,custom_json,email_status,is_archived,deleted_at)
+                VALUES (1,?,'',JSON_OBJECT(),?,?,IF(?,UTC_TIMESTAMP(),NULL))",
+                ["summary-status-$i-$suffix@example.test",$status,(int)in_array($i,[5,6],true),(int)($i===7)]);
+        }
+        $totals = $store->connectionCounts();
+        $snapshot = audienceChangeAlertReady($db,$message($quiet));
+        foreach (['total'=>['Total Connections',3], 'subscribed'=>['Subscribed',1], 'unsubscribed'=>['Unsubscribed',1],
+            'non_subscribed'=>['Non-Subscribed',1], 'cleaned'=>['Total Cleaned',1], 'archived'=>['Total Archived',2]] as $key=>[$label,$change]) {
+            $expected=number_format($beforeCounts[$key]+$change);
+            $expect($totals[$key]===$beforeCounts[$key]+$change && str_contains($snapshot['text'],$label.' · '.$expected)
+                && preg_match('~>'.preg_quote($label,'~').'</td>\s*<td[^>]*>'.$expected.'</td>~',$snapshot['html'])===1, 'Both summary formats include '.$label);
+        }
+    } finally {
+        $db->rollback();
+    }
+    $quietMessage=audienceChangeAlertReady($db,$message($quiet));
     $expect(str_contains($quietMessage['text'],'0 subscriptions · 0 pending sign-ups · 0 unsubscribes')&&str_contains($quietMessage['html'],'No pending sign-ups.'),'Quiet-day email explicitly reports all three empty categories');
     foreach (['text','html'] as $part) $expect(!str_contains($quietMessage[$part],'Current IP Estimate')&&!str_contains($quietMessage[$part],'IP Geolocation by DB-IP'),'Quiet days omit location estimates and attribution in '.$part);
     foreach (['text','html'] as $part) {

@@ -265,7 +265,7 @@
       "entry": "Calendar → Create Subscription",
       "condition": "Private subscriptions require a direct sign-in to the Account. Create Private Link must be selected by the user. Save This New Link and its copy control appear only after creation. The URL is secret; never collect it.",
       "source_files": {
-        "view_calendar.php": "82b40679751339d1ebd5e1848eb6bc351c33938a9e4e584a5dde3ed8f2f6e63b"
+        "view_calendar.php": "f2ebcd601bbb2c161f30c7b599b7806b4433225fdcc8ed97d7dcc1172f080ce3"
       },
       "controls": {
         "calendar-device": {
@@ -315,7 +315,7 @@
       "entry": "Tasks → + New Task, or event → Tasks → Add Task.",
       "condition": "Select Tasks before using the Add Task link inside its panel.",
       "source_files": {
-        "tasks.php": "b23dbc8da76ac407004ae9796b8eee713588b11177fd1c028d5156901f6639f5",
+        "tasks.php": "e6122a1f839742d5b5190141d4754f2f1821c8be4221d870182e04e225ad1c86",
         "view_engagement.php": "f0c9ba0f9a89e1b976cf915cf6372846d20e2c42ef31922f5042457553667aef"
       },
       "controls": {

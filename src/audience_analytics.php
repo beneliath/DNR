@@ -297,7 +297,8 @@ trait AudienceAnalytics
             return $snapshot;
         }
         $rows = $this->analyticsRecipients($window['from'],$window['until'],$window['bots'],$window);
-        $priorRows=$this->analyticsRecipients($window['previous_from'],$window['previous_until'],$window['bots'],$window);
+        $priorRows = $window['compare'] === 'none' ? []
+            : $this->analyticsRecipients($window['previous_from'],$window['previous_until'],$window['bots'],$window);
         $previous = $this->analyticsTotals($priorRows);
         $byCampaign = []; $daily = [];
         for ($day = new DateTimeImmutable($window['start']); $day->format('Y-m-d') <= $window['end']; $day=$day->modify('+1 day')) {

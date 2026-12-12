@@ -48,6 +48,13 @@ try {
         $upcoming_window_end
     );
 
+    $readiness_page = max(1, min(1000000, (int)($_GET['readiness_page'] ?? 1)));
+    $readiness_items = fetchDashboardUpcomingEngagements($conn, $business_date, $upcoming_window_end, 8, true, ($readiness_page-1)*8);
+    if (!$readiness_items && $readiness_page > 1) {
+        $readiness_page = 1;
+        $readiness_items = fetchDashboardUpcomingEngagements($conn, $business_date, $upcoming_window_end, 8, true);
+    }
+    $readiness_total = (int)($readiness_items[0]['dashboard_total'] ?? 0);
     $my_tasks = fetchDashboardMyTasks($conn, $user_id);
     $booking_inquiries = fetchDashboardBookingInquiries($conn, $user_id);
     $booking_inquiry_count = fetchDashboardOpenBookingInquiryCount(
@@ -88,17 +95,8 @@ try {
 $financial_closeout_count = $financial_closeouts === []
     ? 0
     : (int) $financial_closeouts[0]['dashboard_total'];
-$readiness_items = [];
-foreach ($upcoming_engagements as $upcoming_engagement) {
-    $issues = dashboardEngagementReadinessIssues($upcoming_engagement);
-    if ($issues === []) {
-        continue;
-    }
-    $upcoming_engagement['readiness_issues'] = $issues;
-    $readiness_items[] = $upcoming_engagement;
-    if (count($readiness_items) === 8) {
-        break;
-    }
+foreach ($readiness_items as $key => $item) {
+    $readiness_items[$key]['readiness_issues'] = dashboardEngagementReadinessIssues($item);
 }
 
 $displayed_upcoming_engagements = array_slice($upcoming_engagements, 0, 8);
@@ -267,6 +265,13 @@ $task_status_labels = followUpTaskStatuses();
                 <div>
                     <h3 id="event-readiness-heading">Event Readiness</h3>
                     <p>Missing essentials for events in the next <?php echo $dashboard_upcoming_days; ?> days.</p>
+                    <?php if ($readiness_total > 8): ?>
+                        <nav aria-label="Event Readiness Pages">
+                            <?php if ($readiness_page > 1): ?><a href="?readiness_page=<?= $readiness_page-1 ?>#event-readiness">Previous</a><?php endif; ?>
+                            <?= ($readiness_page-1)*8+1 ?>–<?= min($readiness_page*8,$readiness_total) ?> of <?= $readiness_total ?>
+                            <?php if ($readiness_page*8 < $readiness_total): ?><a href="?readiness_page=<?= $readiness_page+1 ?>#event-readiness">Next</a><?php endif; ?>
+                        </nav>
+                    <?php endif; ?>
                 </div>
             </div>
             <?php if ($readiness_items === []): ?>

@@ -114,6 +114,10 @@ COPY --chmod=0644 deployments/moed/application.yaml /opt/dnr/config/application.
 
 # Copy the PHP source code into Apache’s document root
 COPY src/ /var/www/html/
+# Verify and freeze walkthroughs in the same immutable layer as the manual.
+# Development's source bind mount replaces this file along with its inputs.
+RUN php -r 'require "/var/www/html/ai_coach_helpers.php"; echo "<?php return ",var_export(aiCoachWalkthroughPayload(),true),";";' \
+    > /var/www/html/data/ai-coach-walkthroughs.php
 
 # Add immutable source metadata last so changing only the commit does not
 # invalidate the expensive dependency and PHP-extension build layers.

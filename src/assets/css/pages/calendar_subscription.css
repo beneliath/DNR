@@ -367,3 +367,9 @@ html body button.calendar-day-popover-close {
         display: none;
     }
 }
+
+.calendar-day-items .calendar-more { grid-row:1; font-weight:600; font-size:0.82rem; }
+@media (min-width:861px) {
+    .calendar-viewer:has(#calendar-agenda-title:target) .calendar-agenda-heading-copy,
+    .calendar-viewer:has(#calendar-agenda-title:target) .calendar-daily-agenda { display:block; }
+}

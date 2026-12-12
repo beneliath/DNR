@@ -30,9 +30,6 @@ if ($screen === 'home') {
     ];
     $window = $presets[$rangeKey] + ['bots'=>'filtered'];
     $h = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
-    function audienceInputs(array $values): void {
-        foreach ($values as $name=>$value) echo '<input type="hidden" name="'.htmlspecialchars($name).'" value="'.htmlspecialchars($value).'">';
-    }
     include __DIR__.'/../../src/templates/audience/analytics-filters.php';
 } elseif ($screen === 'expense') {
     renderPageHead('New Expense', ['styles'=>['assets/css/style.min.css', 'assets/css/modern.min.css', 'assets/css/pages/reimbursements.min.css']]);

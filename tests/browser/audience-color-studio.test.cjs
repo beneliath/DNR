@@ -57,7 +57,7 @@ const html=execFileSync('php',['tests/browser/audience-tag-actions-fixture.php',
    await page.locator('#email-canvas .designer-block').first().dispatchEvent('click');await openDesignerTools(page);
    const rich=page.locator('.designer-rich-text');await rich.waitFor({state:'visible'});
    const geometry=await page.locator('.designer-rich-toolbar').evaluate(node=>{
-    const rect=label=>{const r=node.querySelector(`[aria-label="${label}"]`).getBoundingClientRect();return {x:r.x,y:r.y,height:r.height};};const clear=node.querySelector('[aria-label="Clear styles"]');
+    const rect=label=>{const r=node.querySelector(`[aria-label="${label}"]`).getBoundingClientRect();return {x:r.x,y:r.y,height:r.height};};const clear=node.querySelector('[aria-label="Clear Styles"]');
     return {bold:rect('Bold Selection'),strike:rect('Strikethrough'),undo:rect('Undo Text Change'),redo:rect('Redo Text Change'),clearFits:clear.scrollWidth<=clear.clientWidth+1,clearLabel:clear.textContent,clearIcon:!!clear.querySelector('svg'),clearTooltip:clear.getAttribute('title')||clear.getAttribute('data-audience-tooltip'),genericButtons:node.querySelectorAll('.action-icon-button').length};
    });
    console.log('Designer toolbar',width,JSON.stringify(geometry));assert.equal(await page.locator('.designer-panel>.app-footer').count(),0,'Sidebar leaves space for the text editor instead of app footer artwork');

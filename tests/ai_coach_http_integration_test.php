@@ -40,6 +40,14 @@ try {
     completeIntegrationTestMfaSession();
     $session = session_id();
     session_write_close();
+    coachHttpExpect($http('ai_coach.php?walkthroughs=1', null, '', false)['status'] === 401, 'Anonymous walkthroughs are rejected');
+    $home = $http('dashboard.php');
+    coachHttpExpect($home['status']===200 && str_contains($home['body'],'data-walkthroughs=')
+        && !str_contains($home['body'],'data-coach-steps'), 'Ordinary pages do not build the walkthrough catalog');
+    $walkthroughs = $http('ai_coach.php?walkthroughs=1');
+    coachHttpExpect($walkthroughs['status'] === 200, 'Expected the walkthrough catalog, received HTTP '.$walkthroughs['status']);
+    $catalog = json_decode($walkthroughs['body'], true, 512, JSON_THROW_ON_ERROR);
+    coachHttpExpect(isset($catalog['steps']['notes-choose'],$catalog['workflows']['engagement'],$catalog['revision']), 'Verified walkthroughs load on demand');
     coachHttpExpect($http('ai_coach.php', ['question' => 'How do I upload?'], '', false)['status'] === 401, 'Anonymous inference must be rejected');
     coachHttpExpect($http('ai_coach_requests.php')['status'] === 403, 'Editors cannot read request history');
     coachHttpExpect($http('ai_coach_requests.php', ['id' => 1, 'version' => 0, 'review_status' => 'useful'], $csrf)['status'] === 403, 'Editors cannot review requests');
@@ -55,8 +63,9 @@ try {
     foreach (['help.php', 'tasks.php', 'profile.php'] as $page) {
         $response = $http($page);
         coachHttpExpect($response['status'] === 200 && str_contains($response['body'], 'id="moed-coach"'), 'Coach is available on ' . $page);
-        coachHttpExpect(str_contains($response['body'], 'Delete a Presentation'), 'The presentation deletion starter uses Title Case on ' . $page);
+        coachHttpExpect(str_contains($response['body'], 'data-coach-starters'), 'The walkthrough menu is available on ' . $page);
     }
+    coachHttpExpect($catalog['workflows']['delete-saved-presentation']['label'] === 'Delete a Presentation', 'The presentation deletion starter uses Title Case');
     $reply = $http('ai_coach.php', ['question' => 'How do calendar subscriptions work?', 'page' => 'help.php'], $csrf);
     $data = json_decode($reply['body'], true, 32, JSON_THROW_ON_ERROR);
     coachHttpExpect($data['history_saved'] === true, 'Accepted questions and fallback responses are recorded');

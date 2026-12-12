@@ -98,6 +98,8 @@ trait AudienceFlows
                 $encoded=json_encode($d,JSON_THROW_ON_ERROR);$old=$row['published_revision']?$this->one('SELECT document_json FROM marketing_flow_revisions WHERE audience_id=? AND flow_id=? AND id=?',[$this->audienceId,$id,$row['published_revision']]):null;
                 if(!$old||audienceJson($old['document_json'])!=$d){$this->write('INSERT INTO marketing_flow_revisions(audience_id,flow_id,document_json,actor_label) VALUES (?,?,?,?)',[$this->audienceId,$id,$encoded,$this->actorLabel]);$revision=(int)$this->db->insert_id;}else $revision=(int)$row['published_revision'];
                 $cursor=audienceJson($row['cursor_json']);if(!$row['published_revision'])$cursor=$this->flowCursor();
+                // Activation or resume starts fresh. Never replay a paused interval.
+                unset($cursor['date_windows']);
                 if(in_array('complaint',array_column([$d['trigger'],...$d['additional_triggers']],'type'),true)){
                     // Skip complaints recorded before activation without advancing other triggers' cursors.
                     $start=$row['published_revision']?$this->flowCursor():$cursor;

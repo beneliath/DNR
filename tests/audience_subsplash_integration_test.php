@@ -121,12 +121,44 @@ for($n=0;$n<10 && subsplashSettings($s)['last_error']==='';$n++)processSubsplash
 subsplashExpect(str_contains(subsplashSettings($s)['last_error'],'unexpected donor profile') && audienceJson(subsplashSettings($s)['stats_json'])['checkpoint']===$checkpoint,'An unexpected profile in a batch fails safely without publishing or advancing the checkpoint.');
 $unexpectedProfile=false;
 
+$readGifts = fn()=>$s->all('SELECT d.* FROM marketing_donations d JOIN marketing_contacts c ON c.id=d.contact_id WHERE c.audience_id=? ORDER BY d.id',[$s->audienceId]);
+$readVersions = fn()=>$s->all('SELECT id,version FROM marketing_contacts WHERE audience_id=? ORDER BY id',[$s->audienceId]);
+$unchanged=$readGifts();$versions=$readVersions();$completeProfiles=$profiles;
+$withoutStatus=$completeProfiles;
+unset($withoutStatus[subsplashFixtureId(1)]['status']);
+foreach ([array_slice($completeProfiles,1,null,true),[],$withoutStatus] as $profiles) {
+    subsplashQueue($s,false);
+    for($n=0;$n<10 && subsplashSettings($s)['last_error']==='';$n++)processSubsplashSync($db,$transport);
+    subsplashExpect(str_contains(subsplashSettings($s)['last_error'],'omitted')
+        && audienceJson(subsplashSettings($s)['stats_json'])['checkpoint']===$checkpoint
+        && $readGifts()===$unchanged && $readVersions()===$versions,'Missing profile results cannot replace published history.');
+}
+$profiles=$completeProfiles;subsplashQueue($s,false);$finish();
+subsplashExpect($readGifts()===$unchanged && $readVersions()===$versions,'No-op sync retains gift IDs and connection versions.');
+
 // A daily full refresh reconciles hard removals that cannot appear in a delta.
 $stats=audienceJson(subsplashSettings($s)['stats_json']);$stats['checkpoint']['full_at']=gmdate('Y-m-d H:i:s',time()-90000);
 $s->write('UPDATE marketing_subsplash_state SET stats_json=? WHERE audience_id=?',[json_encode($stats,JSON_THROW_ON_ERROR),$s->audienceId]);
 $gifts=array_values(array_filter($gifts,fn($gift)=>$gift['id']!==subsplashFixtureId(105)));
 subsplashQueue($s,false);$finish();$stats=audienceJson(subsplashSettings($s)['stats_json']);
 subsplashExpect($stats['mode']==='full' && $stats['fetched']===104 && !$s->one('SELECT id FROM marketing_donations WHERE contact_id=? AND subsplash_id=?',[$ids[0],subsplashFixtureId(105)]),'The daily full refresh removes gifts absent from the source and renews its checkpoint.');
+
+// Even a matching provider total of zero cannot explain the loss of every gift.
+$validGifts=$gifts;
+$gifts=[];
+$published=$readGifts();
+$stats['checkpoint']['full_at']=gmdate('Y-m-d H:i:s',time()-90000);
+$s->write('UPDATE marketing_subsplash_state SET stats_json=? WHERE audience_id=?',[json_encode($stats,JSON_THROW_ON_ERROR),$s->audienceId]);
+subsplashQueue($s,false);
+for($n=0;$n<10 && subsplashSettings($s)['last_error']==='';$n++)processSubsplashSync($db,$transport);
+$failed=subsplashSettings($s);
+subsplashExpect(str_contains($failed['last_error'],'empty donation history')
+    && audienceJson($failed['stats_json'])['checkpoint']===$stats['checkpoint']
+    && $published!==[] && $readGifts()===$published,'An unexpectedly empty full refresh must preserve published gifts and the checkpoint.');
+$gifts=$validGifts;
+subsplashQueue($s,false);$finish();
+subsplashExpect($readGifts()===$published,'A complete retry after an empty refresh keeps the same donations.');
+
 $before=$s->givingSummary($ids[0]);$pauseDuringRequest=true;subsplashQueue($s,false);processSubsplashSync($db,$transport);
 subsplashExpect(!subsplashSettings($s)['enabled'] && $s->givingSummary($ids[0])===$before,'In-flight responses cannot override a settings change.');
 subsplashReject(fn()=>$s->saveDonation($ids[0],['amount'=>'1.00','donated_at'=>'2026-01-01']));

@@ -3,7 +3,7 @@ $sort=$list['sort']??'newest';
 $baseFilters=array_intersect_key($_GET,array_flip(['status','source','label','q','unread']));
 $baseFilters['sort']=$sort;
 $filterUrl=static function(array $p=[])use($baseFilters,$list):string{
-    if ($list['status']==='review' && ($p===[] || isset($p['thread']))) $p+=['page'=>$list['page'],'per_page'=>$list['per_page']];
+    if ($p===[] || isset($p['thread'])) $p+=['page'=>$list['page'],'per_page'=>$list['per_page']];
     return 'audience.php?'.http_build_query(['view'=>'inbox']+array_replace($baseFilters,$p));
 };
 $clearFiltersUrl='audience.php?'.http_build_query(['view'=>'inbox','status'=>$list['status'],'sort'=>$sort]);

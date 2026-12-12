@@ -2,6 +2,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{execFileSync}=require('node:child_process');
 const {chromium}=require(process.env.DNR_PLAYWRIGHT_MODULE||'playwright');
 const root=path.resolve(__dirname,'../..');
+const {expandRowActions,assertActionGeometry}=require('./helpers/responsive-workspace.cjs');
 const fixtures={
  templates:()=>execFileSync('php',['tests/browser/audience-template-lifecycle-fixture.php','admin','saved','locked'],{cwd:root,encoding:'utf8'}),
  forms:()=>execFileSync('php',['tests/browser/audience-collection-lifecycle-fixture.php','admin','active','','forms'],{cwd:root,encoding:'utf8'}),
@@ -18,13 +19,18 @@ try{for(const dark of [false,true])for(const width of [390,1600]){
   await page.goto('http://selected.test/audience.php?view='+view);await page.waitForFunction(()=>document.documentElement.dataset.mmUiStandards==='1');
   const icons=page.locator('.collection-row-actions .action-icon-button,.campaign-agenda-actions .action-icon-button,.campaign-plan-row-actions .action-icon-button,.campaign-row-actions .action-icon-button,.template-card-actions .action-icon-button');
   assert((await icons.count())>0);
-  for(const icon of await icons.all()){const geometry=await icon.evaluate(el=>{const r=el.getBoundingClientRect(),s=getComputedStyle(el);return {width:r.width,height:r.height,border:s.borderTopStyle,radius:s.borderRadius};});assert.deepEqual(geometry,{width:44,height:44,border:'solid',radius:'10px'});checks++;}
+  for(const group of await page.locator('[data-mm-actions]').all())await expandRowActions(group);
+  const labeled=icons.and(page.locator('[data-mm-actions] .action-icon-button'));
+  await assertActionGeometry(page,labeled,width===390);
+  for(const icon of await icons.all()){const geometry=await icon.evaluate(el=>{const r=el.getBoundingClientRect(),s=getComputedStyle(el);return {width:r.width,height:r.height,border:s.borderTopStyle,radius:s.borderRadius};});assert(geometry.width>=44 && geometry.height>=44,view+' actions are large enough for touch');assert.equal(geometry.border,'solid');assert.equal(geometry.radius,'10px');checks++;}
   for(const archive of await icons.filter({has:page.locator('svg')}).all())if(/^Archive\b/.test(await archive.getAttribute('aria-label')||'')){
-   const position=await archive.evaluate(el=>{const owner=el.parentElement.matches('form')?el.parentElement:el,group=owner.parentElement,r=el.getBoundingClientRect();return {last:group.lastElementChild===owner,rightmost:[...group.querySelectorAll('.action-icon-button')].filter(other=>other.checkVisibility()).every(other=>{const a=other.getBoundingClientRect();return Math.abs(a.top-r.top)>2||a.right<=r.right+1;})};});assert.equal(position.last,true,view+' Archive ends the action order');if(width===1600)assert.equal(position.rightmost,true,view+' Archive is furthest right');checks++;
+   const position=await archive.evaluate(el=>{const owner=el.parentElement.matches('form')?el.parentElement:el,group=owner.parentElement,r=el.getBoundingClientRect();return {last:[...group.children].filter(e=>!e.matches('.mm-mobile-action-toggle')).at(-1)===owner,rightmost:[...group.querySelectorAll('.action-icon-button')].filter(other=>other.checkVisibility()).every(other=>{const a=other.getBoundingClientRect();return Math.abs(a.top-r.top)>2||a.right<=r.right+1;})};});assert.equal(position.last,true,view+' Archive ends the action order');if(width===1600)assert.equal(position.rightmost,true,view+' Archive is furthest right');checks++;
   }
   const overflow=await page.evaluate(()=>[...document.querySelectorAll('body *')].filter(el=>{const r=el.getBoundingClientRect();return r.width&&r.right>innerWidth+1;}).map(el=>({tag:el.tagName,cls:el.className,width:Math.round(el.getBoundingClientRect().width),right:Math.round(el.getBoundingClientRect().right)})).slice(0,12));assert.equal(await page.evaluate(()=>document.scrollingElement.scrollWidth>innerWidth),false,view+' remains within the viewport '+JSON.stringify(overflow));checks++;
+  const filters=page.locator('.mm-mobile-filter-toggle').first();
+  if(await filters.isVisible() && await filters.getAttribute('aria-expanded')==='false') await filters.click();
   if(view==='forms'||view==='plans'){
-   const input=page.locator('input[type=search]').first();assert.equal(await input.evaluate(el=>!!el.closest('.mm-search-field')),true);assert.equal(await page.locator('[data-mm-search-text]').count(),1);assert.equal(await page.getByRole('link',{name:'Clear all',exact:true}).isVisible(),true);checks+=3;
+   const input=page.locator('input[type=search]').first();assert.equal(await input.evaluate(el=>!!el.closest('.mm-search-field')),true);assert.equal(await page.locator('[data-mm-search-text]').count(),1);assert.equal(await page.getByRole('link',{name:'Clear All',exact:true}).isVisible(),true);checks+=3;
    await input.fill('Community');assert.equal(await page.locator('[data-mm-search-text]').evaluate(el=>el.classList.contains('mm-search-pending')),true);await page.locator('[data-mm-search-text]').click();await page.waitForURL(/(?:q|plan_search)=Community/);checks+=2;
   }
   if(view==='templates'){

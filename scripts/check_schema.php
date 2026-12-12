@@ -30,6 +30,18 @@ try {
     exit(1);
 }
 
+// Immutable images include verified Coach data. The development source mount
+// has no artifact and always validates current sources on first use.
+if (is_file('/var/www/html/data/ai-coach-walkthroughs.php')) {
+    require_once '/var/www/html/ai_coach_helpers.php';
+    try {
+        aiCoachVerifiedWalkthroughs();
+    } catch (Throwable $exception) {
+        fwrite(STDERR, "Packaged Coach walkthrough verification failed.\n");
+        if (aiCoachEnabled()) exit(1);
+    }
+}
+
 $migrationDirectory = '/opt/dnr/migrations';
 $orderPath = $migrationDirectory . '/order.txt';
 $migrationPaths = glob($migrationDirectory . '/*.sql') ?: [];

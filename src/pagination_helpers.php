@@ -135,7 +135,7 @@ function paginationState(int $total, int $size, mixed $requested_page): array {
  * @param list<mixed> $legacy_values
  * @return array{total: int, page: int, pages: int, offset: int}
  */
-function queryPagination(mysqli $conn, string $from, string $types, array $values, int $size, mixed $requested_page, string $legacy_filter = '', string $legacy_types = '', array $legacy_values = []): array {
+function queryPagination(mysqli $conn, string $from, string $types, array $values, int $size, mixed $requested_page, string $legacy_filter = '', string $legacy_types = '', array $legacy_values = [], ?int $known_total = null): array {
     $count = static function (string $sql, string $bind_types, array $bind_values) use ($conn): int {
         $stmt = $conn->prepare('SELECT COUNT(*) ' . $sql);
         if ($bind_types !== '') $stmt->bind_param($bind_types, ...$bind_values);
@@ -144,7 +144,7 @@ function queryPagination(mysqli $conn, string $from, string $types, array $value
         $stmt->close();
         return $total;
     };
-    $total = $count($from, $types, $values);
+    $total = $known_total ?? $count($from, $types, $values);
     if ($requested_page === null && $legacy_filter !== '') {
         $remaining = $count($from . $legacy_filter, $types . $legacy_types, array_merge($values, $legacy_values));
         $requested_page = intdiv(max(0, $total - $remaining), max(1, $size)) + 1;

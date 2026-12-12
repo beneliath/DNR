@@ -500,3 +500,8 @@ html.dark-mode .inbox-message-comment { border-color: #665e3d; }
 .inbox-search-manual .inbox-search-field:focus-within{outline:2px solid var(--audience-primary);outline-offset:2px}
 .inbox-search-manual .inbox-search-field :is(input,kbd){font-size:inherit}
 .audience-app .inbox-search-manual>[data-mm-search-text]{min-height:44px;padding:8px 12px;border:1px solid var(--inbox-line);border-radius:6px;background:var(--inbox-surface);color:var(--inbox-ink);font:inherit}
+
+.inbox-list > .mm-pagination { flex:none; display:flex; flex-wrap:wrap; gap:8px; margin-top:0; padding:10px; justify-content:space-between; }
+.inbox-list .mm-pagination-size { min-width:0; }
+.inbox-list .mm-pagination-range { font-size:var(--inbox-font-caption); }
+.inbox-thread-list { overflow-anchor:none; }

@@ -6,7 +6,7 @@ import sys
 import unittest
 from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'scripts'))
-from integration_environment import verify, allocate_test_networks, LABEL
+from integration_environment import verify, allocate_test_networks, test_bridge_config, LABEL
 from local_docker_storage import eligible_images, old_open_webui_images, remove_run_images
 from storage_encryption_preflight import contains_encryption, require_encrypted_upload_storage
 
@@ -24,6 +24,15 @@ class IsolationTests(unittest.TestCase):
             self.assertTrue(network.subnet_of(ipaddress.ip_network('10.252.0.0/16')))
             self.assertFalse(network.overlaps(ipaddress.ip_network('192.168.1.0/24')))
             self.assertTrue(all(not network.overlaps(other) for key, other in networks.items() if key != name))
+
+    def test_ingress_reservation_survives_a_stopped_container(self):
+        networks = allocate_test_networks([])
+        backend = networks['backend']
+        pool = ipaddress.ip_network(test_bridge_config('backend', backend)['ip_range'])
+        self.assertTrue(pool.subnet_of(backend))
+        self.assertNotIn(backend.network_address + 254, pool)
+        self.assertGreaterEqual(pool.num_addresses, 64)
+        self.assertNotIn('ip_range', test_bridge_config('egress', networks['egress']))
 
     def test_exhausted_test_pool_fails_without_automatic_docker_fallback(self):
         with self.assertRaisesRegex(ValueError, 'five non-overlapping'):

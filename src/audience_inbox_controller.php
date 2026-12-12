@@ -5,7 +5,7 @@ function renderAudienceInbox(AudienceStore $store,array $audience,string $messag
 {
     if(!$canManage){http_response_code(403);exit('Inbox requires an editor or administrator.');}
     $h=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
-    $filters=array_intersect_key($_GET,array_flip(['status','source','label','q','unread','sort']));
+    $filters=array_intersect_key($_GET,array_flip(['status','source','label','q','unread','sort','page','per_page']));
     $url=static fn(array $p=[])=>'audience.php?'.http_build_query(['view'=>'inbox']+array_replace($filters,$p));
     $json=($_POST['format']??'')==='json'||isset($_GET['inbox_api']);
     $respond=static function(array $data,int $status=200):void{http_response_code($status);header('Content-Type: application/json; charset=UTF-8');header('Cache-Control: no-store');echo json_encode($data,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_THROW_ON_ERROR);};
@@ -42,7 +42,8 @@ function renderAudienceInbox(AudienceStore $store,array $audience,string $messag
                 case 'inbox_template_operation':$operation=audienceText($_POST,'operation',20);if($operation==='delete'){if(!$canDelete){http_response_code(403);throw new InvalidArgumentException('Deleting message templates requires an administrator.');}requireRecentAdminElevation($url($templateView));}$store->inboxTemplateOperation($id,$version,$operation);$redirect=$url($templateView);$message=match($operation){'archive'=>'Template archived. It is no longer available when composing a message.','restore'=>'Template restored and ready to use.',default=>'Template permanently deleted. Conversation history was kept.'};break;
                 case 'inbox_thread':$operation=audienceText($_POST,'operation',20);if($operation==='purge'){if(!$canDelete){http_response_code(403);throw new InvalidArgumentException('Permanently deleting a conversation requires an administrator.');}requireRecentAdminElevation($url(['status'=>'trash','thread'=>$threadId]));}$store->inboxThreadOperation($threadId,$version,$operation,$_POST);if($operation!=='labels')$redirect=$url();$message=$operation==='purge'?'Conversation permanently deleted.':'Conversation updated.';break;
                 case 'inbox_thread_bulk_purge':if(!$canDelete){http_response_code(403);throw new InvalidArgumentException('Permanently deleting conversations requires an administrator.');}requireRecentAdminElevation($url(['status'=>'trash']));$count=$store->inboxPurgeThreads($_POST['threads']??[]);$redirect=$url(['status'=>'trash']);$message=$count.' conversations permanently deleted.';break;
-                case 'inbox_read':$store->inboxMarkRead($threadId,($_POST['read']??'')==='1');if(($_POST['read']??'')!=='1')$redirect=$url(['selection'=>'none']);$message='Read status updated.';break;
+                case 'inbox_read':$store->inboxMarkRead($threadId,($_POST['read']??'')==='1',
+                    (int)($_POST['through']??0),(int)($_POST['observed']??-1));if(($_POST['read']??'')!=='1')$redirect=$url(['selection'=>'none']);$message='Read status updated.';break;
                 case 'inbox_forward':
                     if(!$canSend){http_response_code(403);throw new InvalidArgumentException('Forwarding is unavailable in this access mode.');}
                     $store->queueInboxForward($threadId, (int)($_POST['message_id']??0), $_POST['recipient_ids']??[], audienceText($_POST,'forward_key',32));
@@ -110,7 +111,11 @@ function renderAudienceInbox(AudienceStore $store,array $audience,string $messag
     $routing=$available&&$panel==='sources'&&$canSources?$store->inboxRoutingStatus():['configured'=>false,'address'=>'','latest'=>null,'verified_at'=>null];
     $replyReasons=$draft?$store->inboxRecipientEligibility($draft)['reasons']:($thread?$store->inboxRecipientEligibility(['contact_id'=>$thread['contact']['id']??0,'thread_id'=>$threadId])['reasons']:[]);
     $csrf=csrfInput();$themeKey=currentAccountKey().':'.$actor.':'.$store->audienceId;
-    $config=['endpoint'=>$draftWorkspace?$draftUrl():$url(),'thread'=>$threadId,'draftWorkspace'=>$draftWorkspace,'lastMessage'=>$thread?(int)$thread['last_message_id']:0,'draft'=>$draftId,'draftVersion'=>(int)($draft['version']??0),'browserAlerts'=>(bool)$preferences['browser_alerts'],'notifications'=>$available?$store->inboxNotifications():[]];
+    $visibleMessage = $thread && $panel==='' && $messages && !$before && $messagePage===1
+        ? (int)$messages[array_key_last($messages)]['id'] : 0;
+    $observedRead = $visibleMessage ? $store->one('SELECT last_read_id FROM marketing_inbox_read_state
+        WHERE audience_id=? AND thread_id=? AND user_id=?',[$store->audienceId,$threadId,$actor]) : null;
+    $config=['endpoint'=>$draftWorkspace?$draftUrl():$url(),'thread'=>$threadId,'draftWorkspace'=>$draftWorkspace,'lastMessage'=>$visibleMessage,'observedRead'=>(int)($observedRead['last_read_id']??-1),'draft'=>$draftId,'draftVersion'=>(int)($draft['version']??0),'browserAlerts'=>(bool)$preferences['browser_alerts'],'notifications'=>$available?$store->inboxNotifications():[]];
     releaseApplicationSessionLock();
     $workspacePageTitle = applicationPageTitle('Inbox');
     $workspaceHeadOptions = ['styles'=>['assets/css/pages/audience.min.css','assets/css/pages/audience-inbox.min.css'],'scripts'=>['assets/js/audience.min.js','assets/js/audience-inbox.min.js']];

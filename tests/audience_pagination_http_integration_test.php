@@ -71,8 +71,15 @@ try{
   paginationHttpExpect($response['status']===200&&!preg_match('/(?:Warning|Fatal error|Deprecated):/',$response['body']),'Continuous conversation list renders without runtime errors');
   $dom=new DOMDocument();@$dom->loadHTML('<?xml encoding="UTF-8">'.$response['body']);$xpath=new DOMXPath($dom);
   $rows=$xpath->query('//a[contains(concat(" ",normalize-space(@class)," ")," inbox-thread-item ")]');
-  paginationHttpExpect($rows->length===70,'Conversation list includes all 70 matching threads despite stale page and size parameters');
-  paginationHttpExpect($xpath->query('//nav[@data-mm-pagination and @aria-label="Conversation Pages"]')->length===0,'Continuous conversation list has no pager');
+  paginationHttpExpect($rows->length===min($size,70-$size),'Second Inbox page respects the selected size and remaining conversations');
+  paginationHttpExpect($xpath->query('//nav[@data-mm-pagination and @aria-label="Conversation Pages"]')->length===1,'Continuous conversations retain keyboard-accessible pages');
+  $seen=[];
+  for($part=1;$part<=ceil(70/$size);$part++){
+      $window=$store->inboxList(['q'=>$prefix,'per_page'=>$size,'page'=>$part],true);
+      array_push($seen,...array_map('intval',array_column($window['items'],'id')));
+  }
+  $expected=$threads;sort($expected);sort($seen);
+  paginationHttpExpect($seen===$expected,'Every matching thread is reachable exactly once at each page size');
   paginationHttpExpect($xpath->query('//a[contains(concat(" ",normalize-space(@class)," ")," inbox-thread-item ") and @aria-current]')->length===0,'Landing does not select a conversation');
   paginationHttpExpect(str_contains($response['body'],'Choose a Conversation'),'Unselected conversation reader shows selection guidance');
  }

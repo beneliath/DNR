@@ -149,7 +149,7 @@ function audienceDailySummaryRows(AudienceStore $store, int $from, int $until, i
 }
 
 /** Render both MIME alternatives from the same rows and account-scoped links. */
-function audienceDailySummaryEmail(string $audienceName, int $from, int $until, array $groups): array
+function audienceDailySummaryEmail(string $audienceName, int $from, int $until, array $groups, array $totals): array
 {
     $chicago = new DateTimeZone(AUDIENCE_DAILY_SUMMARY_TIME_ZONE);
     $startLabel = (new DateTimeImmutable('@'.$from))->setTimezone($chicago)->format('M j, Y, g:i A T');
@@ -174,6 +174,19 @@ function audienceDailySummaryEmail(string $audienceName, int $from, int $until, 
     }
     $summary = implode(' · ', $counts);
     $lines = ['MessageMonkey Daily Audience Summary', $audienceName, 'Reporting window (Chicago time)', $window, $summary];
+    $audienceTotals = [
+        'Total Connections'=>$totals['total'],
+        'Subscribed'=>$totals['subscribed'],
+        'Unsubscribed'=>$totals['unsubscribed'],
+        'Non-Subscribed'=>$totals['non_subscribed'],
+        'Total Cleaned'=>$totals['cleaned'],
+        'Total Archived'=>$totals['archived'],
+    ];
+    $lines[] = '';
+    $lines[] = 'Current Audience';
+    foreach ($audienceTotals as $label=>$number) {
+        $lines[] = (in_array($label, ['Subscribed','Unsubscribed','Non-Subscribed'],true) ? '  ' : '').$label.' · '.number_format($number);
+    }
     $usesDbip = false;
     foreach ($sections as $kind => $section) {
         $lines[] = '';

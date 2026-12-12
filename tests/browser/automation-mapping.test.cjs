@@ -24,15 +24,20 @@ if(process.env.DNR_EXPORT_AUTOMATION_FIXTURES){fs.writeFileSync(process.env.DNR_
                 await page.waitForFunction(()=>document.querySelector('.flow-preview-map-scroll') || document.querySelector('.flow-map .flow-node') || document.querySelector('.flow-overview-tabs') || document.querySelector('[data-flow-template-count]')?.textContent==='17 flow templates');
                 assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),label+': no page overflow');
                 if(kind==='catalog'){
-                    const selectHeights=await page.locator('.flow-catalog-controls select').evaluateAll(es=>es.map(e=>e.getBoundingClientRect().height));assert.ok(selectHeights.every(h=>h>=34),label+': controls retain their box size');
-                    await page.getByRole('combobox',{name:'Topics:',exact:true}).selectOption('Special dates');
+                    const selectHeights=await page.locator('.flow-catalog-controls :is(select,.mm-filter-choice):visible').evaluateAll(es=>es.map(e=>e.getBoundingClientRect().height));assert.ok(selectHeights.length && selectHeights.every(h=>h>=34),label+': controls retain their box size '+selectHeights.join(','));
+                    const filter=async (selector,value)=>{
+                        const select=page.locator(selector);
+                        if(await select.isVisible())return select.selectOption(value);
+                        await select.locator('xpath=ancestor::label/preceding-sibling::*[1]').locator('[data-value="'+value+'"]').click();
+                    };
+                    await filter('[data-flow-template-topic]','Special dates');
                     assert.equal(await page.locator('[data-flow-template-count]').textContent(),'2 flow templates',label+': unique result count');
                     assert.equal(await page.locator('[data-flow-template-section]:visible').count(),1,label+': hide empty sections');
                     await page.locator('[data-flow-template-clear]:visible').click();
-                    await page.getByRole('combobox',{name:'Apps & Integrations:',exact:true}).selectOption('forms');
+                    await filter('[data-flow-template-integration]','forms');
                     assert.equal(await page.locator('[data-flow-template-count]').textContent(),'5 flow templates',label+': native integration filter');
                     await page.locator('[data-flow-template-clear]:visible').click();
-                    await page.getByRole('combobox',{name:'Channels:',exact:true}).selectOption('data');assert.equal(await page.locator('[data-flow-template-count]').textContent(),'3 flow templates',label+': data-only channel');
+                    await filter('[data-flow-template-channel]','data');assert.equal(await page.locator('[data-flow-template-count]').textContent(),'3 flow templates',label+': data-only channel');
                     await page.locator('[data-flow-template-clear]:visible').click();
                     await page.getByRole('searchbox',{name:'Search templates'}).fill('MOED Forms');assert.equal(await page.locator('[data-flow-template-count]').textContent(),'5 flow templates',label+': search by visible integration name');
                     await page.locator('[data-flow-template-clear]:visible').click();
@@ -47,18 +52,18 @@ if(process.env.DNR_EXPORT_AUTOMATION_FIXTURES){fs.writeFileSync(process.env.DNR_
                         assert.equal(await page.locator('.flow-overview-recommended .flow-template-card').count(),3,label+': recommended graphics');
                         assert.equal(await page.locator('[data-flow-task]:visible').count(),1,label+': focused setup task');
                         assert.equal(await page.locator('[data-flow-setup-status]').textContent(),'1/5 tasks addressed',label+': real setup state');
-                        await page.getByRole('button',{name:'Dismiss task',exact:true}).filter({visible:true}).click();
+                        await page.getByRole('button',{name:'Dismiss Task',exact:true}).filter({visible:true}).click();
                         assert.equal(await page.locator('[data-flow-setup-status]').textContent(),'2/5 tasks addressed',label+': dismissal progress');
                         assert.equal(await page.locator('[data-flow-task="delivery"]').isVisible(),true,label+': next setup task');
-                        await page.getByRole('button',{name:'Show all',exact:false}).click();
+                        await page.getByRole('button',{name:'Show All',exact:false}).click();
                         assert.equal(await page.locator('[data-flow-task]:visible').count(),5,label+': all five tasks');
                         assert.equal(await page.locator('.flow-task-art .flow-overview-illustration').count(),5,label+': distinct task illustrations');
-                        await page.getByRole('button',{name:'Restore dismissed tasks',exact:true}).click();
+                        await page.getByRole('button',{name:'Restore Dismissed Tasks',exact:true}).click();
                         assert.equal(await page.locator('[data-flow-setup-status]').textContent(),'1/5 tasks addressed',label+': restore dismissals');
-                        await page.getByRole('link',{name:'View the guide',exact:false}).click();assert.equal(await page.locator('.flow-basics').evaluate(e=>e.open),true,label+': guide opens');
+                        await page.getByRole('link',{name:'View the Guide',exact:false}).click();assert.equal(await page.locator('.flow-basics').evaluate(e=>e.open),true,label+': guide opens');
                     }else if(['overview-list','overview-classic','overview-trash'].includes(kind)){
                         assert.equal(await page.locator('.flow-overview-row').count(),2,label+': flow rows');
-                        assert.equal(await page.getByRole('combobox',{name:'Sort by:',exact:true}).count(),1,label+': real sort control');
+                        assert.equal(await page.getByRole('combobox',{name:'Sort By:',exact:true}).count(),1,label+': real sort control');
                         if(kind!=='overview-trash'){
                             const rowActions=page.locator('.flow-overview-row-actions').first();
                             assert.equal(await rowActions.locator('details').count(),0,label+': actions are directly available');
@@ -86,8 +91,8 @@ if(process.env.DNR_EXPORT_AUTOMATION_FIXTURES){fs.writeFileSync(process.env.DNR_
                     if(kind==='cleanup')assert.equal(await page.locator('.flow-preview-graph-node.kind-trigger').count(),2,label+': both cleanup triggers');
                     if(kind==='split')assert.deepEqual(await page.locator('.flow-preview-edge-label').allTextContents(),['Yes','No'],label+': real branch labels');
                     if(kind==='followup')assert.deepEqual(await page.locator('.flow-preview-edge-label').allTextContents(),['Trigger matched','Timed out'],label+': click or timeout');
-                    await page.getByRole('button',{name:'Zoom out',exact:true}).click();assert.equal(await page.locator('[data-flow-preview-zoom]').textContent(),'90%',label+': zoom');
-                    await page.getByRole('button',{name:'Reset view',exact:true}).click();assert.equal(await page.locator('[data-flow-preview-zoom]').textContent(),'100%',label+': reset');
+                    await page.getByRole('button',{name:'Zoom Out',exact:true}).click();assert.equal(await page.locator('[data-flow-preview-zoom]').textContent(),'90%',label+': zoom');
+                    await page.getByRole('button',{name:'Reset View',exact:true}).click();assert.equal(await page.locator('[data-flow-preview-zoom]').textContent(),'100%',label+': reset');
                     const colors=await graph.locator('rect').evaluateAll(es=>es.map(e=>getComputedStyle(e).fill));assert.ok(colors.every(c=>dark?c!=='rgb(255, 255, 255)':c==='rgb(255, 255, 255)'),label+': node theme');
                 }
                 layouts++;

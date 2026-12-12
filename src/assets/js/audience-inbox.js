@@ -91,6 +91,74 @@
     time.title = window.DnrUserTime.format(date,{dateStyle:'full',timeStyle:'long'});
   };
   document.querySelectorAll('[data-inbox-time]').forEach(renderTime);
+  // Keep standard paging for keyboard/navigation and for Trash selections.
+  // Scroll within the regular list by adjoining one window on either side.
+  const threadList = document.querySelector('.inbox-thread-list[data-page]');
+  if (threadList && !['review','trash'].includes(threadList.dataset.folder)) {
+    const pane = threadList.closest('.inbox-list');
+    const restoreKey = 'inbox-visible:' + document.body.dataset.audienceKey;
+    const rows = () => [...threadList.querySelectorAll('.inbox-thread-item')];
+    const tag = (items, page) => items.forEach(row => { row.dataset.window = page; });
+    tag(rows(), threadList.dataset.page);
+    const selected = threadList.querySelector('.selected');
+    try {
+      const last = JSON.parse(sessionStorage.getItem(restoreKey) || 'null');
+      const anchor = rows().find(row => row.dataset.thread === last?.thread);
+      if (anchor && (!selected || anchor === selected)) {
+        threadList.scrollTop += anchor.getBoundingClientRect().top - threadList.getBoundingClientRect().top - last.top;
+      }
+      else if (selected) selected.scrollIntoView({block:'nearest'});
+    } catch (_) { /* Storage is optional. */ }
+    threadList.addEventListener('click', event => {
+      const link = event.target.closest('.inbox-thread-item');
+      if (!link) return;
+      const top = link.getBoundingClientRect().top - threadList.getBoundingClientRect().top;
+      try { sessionStorage.setItem(restoreKey, JSON.stringify({thread:link.dataset.thread,top})); } catch (_) { /* Optional. */ }
+    });
+    let loading = false;
+    let lastTop = threadList.scrollTop;
+    threadList.addEventListener('scroll', async () => {
+      const before = threadList.scrollTop < lastTop;
+      lastTop = threadList.scrollTop;
+      const distance = before ? lastTop : threadList.scrollHeight - threadList.clientHeight - lastTop;
+      if (loading || distance > 80) return;
+      const current = rows();
+      const edge = before ? current[0] : current.at(-1);
+      const page = Number(edge?.dataset.window) + (before ? -1 : 1);
+      const pager = pane.querySelector('[data-mm-pagination]');
+      if (!edge || !pager || page < 1 || page > Number(threadList.dataset.pages)) return;
+      const url = new URL(edge.href);
+      url.searchParams.delete('thread');
+      url.searchParams.set('page', String(page));
+      url.searchParams.set('inbox_edge', (before ? 'before:' : 'after:') + edge.dataset.edge);
+      loading = true;
+      try {
+        const response = await fetch(url, {credentials:'same-origin',signal:AbortSignal.timeout(10000)});
+        if (!response.ok || response.redirected) return;
+        const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+        const next = doc.querySelector('.inbox-thread-list[data-page]');
+        const nextPager = doc.querySelector('.inbox-list [data-mm-pagination]');
+        if (!next || !nextPager || Number(next.dataset.page)!==page) return;
+        const existing = new Set(current.map(row => row.dataset.thread));
+        const added = [...next.querySelectorAll('.inbox-thread-item')].filter(row => !existing.has(row.dataset.thread));
+        if (!added.length) return;
+        tag(added, page);
+        const y = edge.getBoundingClientRect().top;
+        added.forEach(row => {
+          row.querySelectorAll('[data-inbox-time]').forEach(renderTime);
+          if (Number(row.dataset.thread)===config.thread) { row.classList.add('selected'); row.setAttribute('aria-current','page'); }
+        });
+        if (before) threadList.prepend(...added);
+        else threadList.append(...added);
+        current.filter(row => Math.abs(Number(row.dataset.window)-page)>=3 && !row.contains(document.activeElement)).forEach(row => row.remove());
+        threadList.dataset.pages = next.dataset.pages;
+        pager.replaceWith(nextPager);
+        threadList.scrollTop += edge.getBoundingClientRect().top-y;
+        lastTop = threadList.scrollTop;
+      } catch (_) { /* The shared page controls still work during a failed prefetch. */ }
+      finally { loading = false; }
+    }, {passive:true});
+  }
   const trashBulk = document.getElementById('inbox-trash-bulk');
   if (trashBulk) {
     const selectAll = trashBulk.querySelector('[data-inbox-trash-all]');
@@ -296,7 +364,7 @@
     } catch { /* Keep draft editing available during a temporary connection failure. */ }
   }
   if (config.thread && config.lastMessage && (!compose || compose.hasAttribute('data-inbox-inline')) && csrf) {
-    post('inbox_read',{thread_id:config.thread,read:1}).then(() => {
+    post('inbox_read',{thread_id:config.thread,read:1,through:config.lastMessage,observed:config.observedRead}).then(() => {
       const selected = document.querySelector('.inbox-thread-item.selected'); selected?.classList.remove('unread'); selected?.querySelector('[aria-label="Unread"]')?.remove();
     }).catch(() => announce('Read status could not be updated.'));
   }

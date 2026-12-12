@@ -85,13 +85,13 @@ document.querySelector('#run').onclick=async()=>{
     expect(!find('Image Layout').hidden,'Image click shows layout tools');
     const imageWidth=find('Image Width (Px)');imageWidth.focus();imageWidth.value='160';imageWidth.dispatchEvent(new Event('input'));expect(document.activeElement===imageWidth,'Width editing keeps input focus');imageWidth.dispatchEvent(new Event('change'));
     expect(image.width===160&&image.getBoundingClientRect().height===80,'Width adjustment preserves image proportions');
-    find('Wrap left image').click();expect(image.getAttribute('align')==='left'&&image.style.float==='left'&&image.style.marginRight==='12px','Left alignment wraps with text spacing');
+    find('Wrap Left Image').click();expect(image.getAttribute('align')==='left'&&image.style.float==='left'&&image.style.marginRight==='12px','Left alignment wraps with text spacing');
     const wrapRange=document.createRange();wrapRange.setStart(rich.querySelector('p').lastChild,0);wrapRange.setEnd(rich.querySelector('p').lastChild,4);
     expect(wrapRange.getBoundingClientRect().left>=image.getBoundingClientRect().right,'Text flows beside left image');
-    find('Wrap right image').click();expect(image.getAttribute('align')==='right'&&image.style.float==='right'&&image.style.marginLeft==='12px','Right alignment wraps with text spacing');
+    find('Wrap Right Image').click();expect(image.getAttribute('align')==='right'&&image.style.float==='right'&&image.style.marginLeft==='12px','Right alignment wraps with text spacing');
     find('Image Inline Without Wrapping').click();expect(!image.hasAttribute('align')&&!image.style.float,'Inline removes wrapping');
     find('Resize Image').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));expect(image.width===170,'Accessible resize handle adjusts width');
-    find('Wrap left image').click();
+    find('Wrap Left Image').click();
     const target=rich.querySelectorAll('p')[1].firstChild;target.parentElement.scrollIntoView({block:'nearest'});const targetRange=document.createRange();targetRange.setStart(target,5);targetRange.setEnd(target,6);const targetRect=targetRange.getBoundingClientRect();
     const transfer=new DataTransfer();image.dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:transfer}));rich.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:transfer,clientX:targetRect.left+1,clientY:targetRect.top+5}));
     expect(rich.querySelectorAll('p')[1].contains(image)&&rich.querySelectorAll('img').length===1,'Dragging moves image to another text position without duplication');

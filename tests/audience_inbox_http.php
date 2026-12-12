@@ -33,7 +33,23 @@ $actor=(int)$conn->execute_query('SELECT id FROM users WHERE username=?',['audie
 $conn->query("INSERT INTO marketing_contacts(audience_id,email,first_name,email_status,notes) VALUES (1,'inbox-person@example.test','Inbox','subscribed','')");$inboxPerson=(int)$conn->insert_id;$inboxAudience=$ib->one('SELECT * FROM marketing_audiences WHERE id=1');
 $key=hash('sha256','inbox-fixture');$tid=$ib->inboxReceive('direct',0,'inbox-person@example.test','Inbox sender','Thread subject','Original message',$key,true,[],0,[],false,'<inbox-original@example.test>');
 audienceHttpExpect($ib->inboxReceive('direct',0,'inbox-person@example.test','','Changed duplicate','Duplicate',$key,true)===$tid&&count($ib->inboxMessages($tid))===1,'Replay does not append or modify inbound message');
+$seen=(int)$ib->inboxThread($tid)['last_message_id'];
+$beforeReply=$editor($inboxPath.'&thread='.$tid);
+audienceHttpExpect(str_contains($beforeReply['body'],'"lastMessage":'.$seen.','),'Automatic read uses the newest visible item');
 $reply=$ib->inboxReceive('email',0,'inbox-person@example.test','','Re: subject','Thread reply',hash('sha256','reply'),true,['<inbox-original@example.test>']);audienceHttpExpect($reply===$tid,'Reference and exact sender join existing conversation');
+$later=(int)$ib->inboxThread($tid)['last_message_id'];
+$ib->write("INSERT IGNORE INTO marketing_inbox_notifications(audience_id,user_id,thread_id,message_id,kind) VALUES(1,?,?,?,'inbound')",[$actor,$tid,$later]);
+$readAction=['csrf_token'=>$inboxCsrf,'format'=>'json','action'=>'inbox_read','thread_id'=>$tid,'read'=>1,'through'=>$seen];
+$readResponse=$editor($inboxPath,$readAction);
+$readState=fn()=>(int)$ib->one('SELECT last_read_id FROM marketing_inbox_read_state WHERE thread_id=? AND user_id=?',[$tid,$actor])['last_read_id'];
+audienceHttpExpect($readResponse['status']===200 && $readState()===$seen
+    && $ib->one('SELECT id FROM marketing_inbox_notifications WHERE user_id=? AND message_id=? AND read_at IS NULL',[$actor,$later]),
+    'An unseen message arriving before auto-read retains its notification');
+$ib->inboxMarkRead($tid,true,$later);
+$editor($inboxPath,$readAction);
+audienceHttpExpect($readState()===$later,'Delayed reads cannot move the cursor backwards');
+$history=$editor($inboxPath.'&thread='.$tid.'&before='.$later);
+audienceHttpExpect(str_contains($history['body'],'"lastMessage":0,'),'History pages do not mark newer messages read');
 $unknown=$ib->inboxReceive('contact',0,'inbox-person@example.test','Claimed sender','Unverified contact','Claimed identity',hash('sha256','unverified'),false);audienceHttpExpect($ib->inboxThread($unknown)['contact']===null,'Anonymous form does not inherit an existing contact identity');
 $comment=$ib->inboxComment($tid,'<p>Private team note</p>');$ib->inboxComment($tid,'<p>Private reply</p>',$comment);
 $label=$ib->saveInboxNamed('label',['name'=>'Stage6 label']);$thread=$ib->inboxThread($tid);$ib->inboxThreadOperation($tid,(int)$thread['version'],'labels',['labels'=>[$label]]);
@@ -168,17 +184,24 @@ for($scrollIndex=0;$scrollIndex<26;$scrollIndex++){
     $scrollIds[]=$ib->inboxReceive('direct',0,'scroll-'.$scrollIndex.'@example.test','Scroll fixture '.$scrollIndex,'Scroll queue '.$scrollIndex,'Continuous scrolling fixture',hash('sha256','inbox-scroll-'.$scrollIndex),false,
         receivedAt:$scrollIndex===0?'2026-10-02 12:00:00':'2026-10-01 12:00:00');
 }
-$continuous=$ib->inboxList(['per_page'=>10,'page'=>99],true);
-audienceHttpExpect(count($continuous['items'])===$continuous['total']&&$continuous['page']===1,'Continuous Inbox returns the full matching queue despite old page-size preferences');
+$window=$ib->inboxList(['per_page'=>10,'page'=>99],true);
+audienceHttpExpect(count($window['items'])<=10 && $window['page']===(int)ceil($window['total']/10),'Inbox bounds the last page');
 $scrollPage=$editor($inboxPath.'&per_page=10&page=99');
-audienceHttpExpect(substr_count($scrollPage['body'],'class="inbox-thread-item')===$continuous['total']&&!str_contains($scrollPage['body'],'aria-label="Conversation pages"'),'Inbox renders every conversation in one scrollable list without pagination');
+audienceHttpExpect(substr_count($scrollPage['body'],'class="inbox-thread-item')===count($window['items'])
+    && str_contains($scrollPage['body'],'aria-label="Conversation Pages"'),'Inbox returns one bounded window with accessible pagination');
 $oldestIds=[...array_slice($scrollIds,1),$scrollIds[0]];
 $sortFilters=['source'=>'direct','q'=>'Scroll queue'];
+$firstPage=$ib->inboxList($sortFilters+['per_page'=>10],true);
+$edge=$firstPage['items'][9];
+$nextPage=$ib->inboxList($sortFilters+['per_page'=>10,'page'=>2,'inbox_edge'=>'after:'.$edge['last_activity_at'].':'.$edge['id']],true);
+audienceHttpExpect(array_map('intval',array_column($nextPage['items'],'id'))===array_slice(array_reverse($oldestIds),10,10)
+    && (int)$firstPage['nextId']===(int)$nextPage['items'][0]['id'],'Scrolling resumes after a stable activity and ID boundary');
+$sortFilters['per_page']=50;
 foreach(['oldest'=>$oldestIds,'newest'=>array_reverse($oldestIds)] as $sort=>$expectedIds){
     $sorted=$ib->inboxList($sortFilters+['sort'=>$sort],true);
     audienceHttpExpect(array_map('intval',array_column($sorted['items'],'id'))===$expectedIds,
         'Conversation sort uses activity date and stable ordering for equal dates: '.$sort);
-    $sortedPage=$ib->inboxList($sortFilters+['sort'=>$sort,'per_page'=>10,'page'=>2]);
+    $sortedPage=$ib->inboxList(['sort'=>$sort,'per_page'=>10,'page'=>2]+$sortFilters);
     audienceHttpExpect(array_map('intval',array_column($sortedPage['items'],'id'))===array_slice($expectedIds,10,10),
         'Pagination uses the chosen conversation order: '.$sort);
     $sortPath=$inboxPath.'&'.http_build_query($sortFilters+['sort'=>$sort]);
@@ -211,6 +234,16 @@ $invalidOrder=$ib->inboxList($sortFilters+['sort'=>'invalid'],true);
 audienceHttpExpect(array_map('intval',array_column($defaultOrder['items'],'id'))===array_reverse($oldestIds)
     &&array_column($defaultOrder['items'],'id')===array_column($invalidOrder['items'],'id'),
     'Default and invalid sort options use newest first');
+// A reply reorders the first window while the next one is in flight.
+$ib->inboxReceive('direct',0,'scroll-25@example.test','Scroll fixture 25','Scroll queue 25','New reply',
+    hash('sha256','inbox-scroll-late-reply'),true,thread:$scrollIds[25],receivedAt:'2026-10-03 12:00:00');
+$more=$ib->inboxList(['per_page'=>10,'page'=>2,'inbox_edge'=>'after:'.$edge['last_activity_at'].':'.$edge['id']]+$sortFilters,true);
+audienceHttpExpect(array_column($more['items'],'id')===array_column($nextPage['items'],'id'),'Reply reordering above the cursor cannot skip or duplicate later threads');
+$top=$more['items'][0];
+$back=$ib->inboxList(['per_page'=>10,'inbox_edge'=>'before:'.$top['last_activity_at'].':'.$top['id']]+$sortFilters,true);
+audienceHttpExpect((int)$back['items'][0]['id']===$scrollIds[25] && count($back['items'])===10,'Scrolling back includes the new reply in current order');
+$invalid=$ib->inboxList(['per_page'=>10,'inbox_edge'=>'after:2026-02-31 12:00:00:1']+$sortFilters,true);
+audienceHttpExpect(array_column($invalid['items'],'id')===array_column($back['items'],'id'),'Invalid scroll timestamps return a regular page');
 $sortThread=$ib->inboxThread($scrollIds[0]);
 $sortedTrash=$editor($inboxPath.'&sort=oldest',['csrf_token'=>$inboxCsrf,'action'=>'inbox_thread',
     'thread_id'=>$sortThread['id'],'version'=>$sortThread['version'],'operation'=>'trash']);

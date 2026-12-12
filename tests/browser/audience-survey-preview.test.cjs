@@ -43,9 +43,9 @@ try{for(const role of ['admin','reviewer'])for(const width of [390,1600]){
         assert.equal(await page.getByLabel('What would you like to ask?',{exact:true}).inputValue(),'Updated question before preview');
         assert.equal(await page.locator('.collection-save-unsaved').count(),2);checks+=2;
         await page.getByRole('button',{name:'Preview',exact:true}).click();assert(await panel.isVisible());await page.getByRole('button',{name:'Back to Editing',exact:true}).click();assert(await form.isVisible());checks+=2;
-        await page.locator('[data-collection-tab="design"]').click();assert(await panel.isVisible());
-        await mobile.click();assert(await form.isVisible());assert(await panel.isVisible());checks+=3;
-        await desktop.click();assert(await form.isVisible());checks++;
+        await page.locator('[data-collection-tab="design"]').click();assert.equal(await panel.isVisible(),width>860);
+        await mobile.click();assert.equal(await form.isVisible(),width>860);assert(await panel.isVisible());checks+=3;
+        await desktop.click();assert.equal(await form.isVisible(),width>860);checks++;
     }else{assert.equal(await page.locator('[data-collection-save]').count(),0);checks++;}
     assert(calls.length>0&&calls.every(action=>action==='collection_preview'));assert.deepEqual(errors,[]);checks+=2;
     await page.close();

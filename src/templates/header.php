@@ -127,7 +127,8 @@ if (!empty($_SESSION['user_id'])) {
         $nav_reminders = $request_reminder_counts ?? fetchTaskReminderCounts(
             applicationDatabaseConnection(),
             (int) $_SESSION['user_id'],
-            $user_role
+            $user_role,
+            badgeOnly: true
         );
         $nav_task_count = (int) $nav_reminders['dashboard_overdue']
             + (int) $nav_reminders['dashboard_today'];

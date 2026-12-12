@@ -69,6 +69,38 @@ function emailHeadersReferenceMessage(string $rawHeaders, string $smtpMessageId)
     return in_array('<' . trim($smtpMessageId, '<>') . '>', $ids[0], true);
 }
 
+/**
+ * Check only filed messages with the same sender and a candidate Message-ID.
+ * Recheck exact thread headers after the SQL prefilter, so body/subject text
+ * never counts and detaching or refiling a message takes effect immediately.
+ */
+function filedEmailReplyIds(mysqli $conn, array $messageIds): array
+{
+    if (!$messageIds) return [];
+    $placeholders = implode(',', array_fill(0, count($messageIds), '?'));
+    $candidates = $conn->execute_query(
+        "SELECT d.message_id, d.smtp_message_id, i.id, i.raw_headers
+         FROM engagement_email_deliveries d
+         JOIN engagement_email_messages m ON m.id = d.message_id
+         JOIN inbound_email_messages i ON i.status = 'processed' AND i.received_at >= m.created_at
+             AND LOWER(i.sender_address) = LOWER(d.recipient_email)
+         WHERE d.message_id IN ({$placeholders}) AND d.smtp_message_id IS NOT NULL
+             AND LOCATE(TRIM(TRAILING '>' FROM TRIM(LEADING '<' FROM d.smtp_message_id)), i.raw_headers)>0
+             AND (EXISTS (SELECT 1 FROM engagement_chron_entries c
+                          WHERE c.inbound_email_message_id = i.id AND c.engagement_id = m.engagement_id)
+               OR EXISTS (SELECT 1 FROM booking_inquiry_chron_entries c
+                          WHERE c.inbound_email_message_id = i.id AND c.booking_inquiry_id = m.booking_inquiry_id))
+         ORDER BY i.received_at DESC, i.id DESC", $messageIds);
+    $replies = [];
+    while ($row = $candidates->fetch_assoc()) {
+        $id = (int)$row['message_id'];
+        if (!isset($replies[$id]) && emailHeadersReferenceMessage($row['raw_headers'], $row['smtp_message_id'])) {
+            $replies[$id] = (int)$row['id'];
+        }
+    }
+    return $replies;
+}
+
 /** Load email follow-up labels for a task page with a fixed number of queries. */
 function emailFollowUpStatesForTasks(mysqli $conn, array $taskIds): array
 {
@@ -103,34 +135,8 @@ function emailFollowUpStatesForTasks(mysqli $conn, array $taskIds): array
     }
     if (!$openMessageIds) return $states;
 
-    $placeholders = implode(',', array_fill(0, count($openMessageIds), '?'));
-    $candidates = $conn->execute_query(
-        "SELECT ranked.message_id, ranked.smtp_message_id, i.raw_headers
-         FROM (
-             SELECT d.id AS delivery_id, d.message_id, d.smtp_message_id, i.id AS inbound_id,
-                    ROW_NUMBER() OVER (PARTITION BY d.id ORDER BY i.received_at DESC) AS candidate_rank
-             FROM engagement_email_deliveries d
-             JOIN engagement_email_messages m ON m.id = d.message_id
-             JOIN inbound_email_messages i ON i.status = 'processed'
-                 AND i.received_at >= m.created_at
-                 AND LOWER(i.sender_address) = LOWER(d.recipient_email)
-             WHERE d.message_id IN ({$placeholders}) AND d.smtp_message_id IS NOT NULL
-                 AND (EXISTS (SELECT 1 FROM engagement_chron_entries c
-                              WHERE c.inbound_email_message_id = i.id AND c.engagement_id = m.engagement_id)
-                   OR EXISTS (SELECT 1 FROM booking_inquiry_chron_entries c
-                              WHERE c.inbound_email_message_id = i.id AND c.booking_inquiry_id = m.booking_inquiry_id))
-         ) ranked
-         JOIN inbound_email_messages i ON i.id = ranked.inbound_id
-         WHERE ranked.candidate_rank <= 100
-         ORDER BY ranked.delivery_id, ranked.candidate_rank",
-        $openMessageIds
-    );
-    while ($candidate = $candidates->fetch_assoc()) {
-        $taskId = $taskIdByMessageId[(int) $candidate['message_id']];
-        if ($states[$taskId]['label'] === 'Awaiting reply'
-            && emailHeadersReferenceMessage($candidate['raw_headers'], $candidate['smtp_message_id'])) {
-            $states[$taskId]['label'] = 'Reply received — review needed';
-        }
+    foreach (filedEmailReplyIds($conn, $openMessageIds) as $messageId => $replyId) {
+        $states[$taskIdByMessageId[$messageId]]['label'] = 'Reply received — review needed';
     }
     return $states;
 }
@@ -141,21 +147,7 @@ function emailFollowUpState(mysqli $conn, int $messageId): ?array
     if (!workflowTasksAvailable($conn)) return null;
     $message = $conn->execute_query('SELECT m.*,t.status AS task_status,t.due_date,t.is_archived FROM engagement_email_messages m JOIN follow_up_tasks t ON t.id=m.follow_up_task_id WHERE m.id=?', [$messageId])->fetch_assoc();
     if (!$message) return null;
-    $message['reply_id'] = null;
-    $deliveries = $conn->execute_query('SELECT smtp_message_id,recipient_email FROM engagement_email_deliveries WHERE message_id=? AND smtp_message_id IS NOT NULL', [$messageId])->fetch_all(MYSQLI_ASSOC);
-    foreach ($deliveries as $delivery) {
-        $candidates = $conn->execute_query("SELECT i.id,i.raw_headers FROM inbound_email_messages i
-            WHERE i.status='processed' AND i.received_at>=? AND LOWER(i.sender_address)=LOWER(?)
-            AND (EXISTS (SELECT 1 FROM engagement_chron_entries c WHERE c.inbound_email_message_id=i.id AND c.engagement_id=?)
-              OR EXISTS (SELECT 1 FROM booking_inquiry_chron_entries c WHERE c.inbound_email_message_id=i.id AND c.booking_inquiry_id=?))
-            ORDER BY i.received_at DESC LIMIT 100", [$message['created_at'],$delivery['recipient_email'],$message['engagement_id'],$message['booking_inquiry_id']])->fetch_all(MYSQLI_ASSOC);
-        foreach ($candidates as $candidate) {
-            if (emailHeadersReferenceMessage($candidate['raw_headers'], $delivery['smtp_message_id'])) {
-                $message['reply_id'] = (int) $candidate['id'];
-                break 2;
-            }
-        }
-    }
+    $message['reply_id'] = filedEmailReplyIds($conn, [$messageId])[$messageId] ?? null;
     $message['label'] = !in_array($message['task_status'], ['open','in_progress','waiting'], true) || $message['is_archived']
         ? 'Follow-up closed' : ($message['reply_id'] ? 'Reply received — review needed' : 'Awaiting reply');
     return $message;
