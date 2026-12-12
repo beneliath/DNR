@@ -23,22 +23,6 @@ $overview=['totals'=>$totals,'previous'=>$store->analyticsTotals([]),'includes_s
     'audience'=>['visible_total'=>10000,'subscribed'=>7500,'added'=>15],
     'campaigns'=>[['id'=>1,'name'=>'Community Update','status'=>'sent','metrics'=>$totals]]];
 
-if (($argv[1] ?? '') === 'notes') {
-    require_once __DIR__.'/../../src/audience_pagination.php';
-    $view = 'notes';
-    $pageTitle = 'Connection Notes';
-    $noteQuery = ['view' => 'notes'];
-    $noteOrder = 'newest';
-    $noteSearch = '';
-    $notePage = 1;
-    $noteTotal = $pageSize = 25;
-    $noteRows = array_fill(0, $noteTotal, [
-        'id'=>1, 'first_name'=>'Avery', 'last_name'=>'Lee', 'email'=>'avery@example.org',
-        'contact_id'=>1, 'is_archived'=>false, 'created_at'=>'2026-12-12 12:00:00',
-        'version'=>1, 'actor_label'=>'Guide', 'body'=>'Send a follow-up after the meeting.'
-    ]);
-}
-
 echo '<!doctype html><html lang="en">';
 renderPageHead('Home paint fixture',['styles'=>['assets/css/pages/audience.min.css','assets/css/pages/audience-analytics.min.css'],
     'scripts'=>['assets/js/'.(($argv[1]??'')==='legacy'?'audience':'audience-home').'.min.js','assets/js/audience-analytics.min.js']]);

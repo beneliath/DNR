@@ -129,17 +129,34 @@
     font-weight: 620;
   }
   body.audience-app .audience-notes-list .audience-note { padding: 20px 24px; }
+  body.audience-app .audience-notes { container: notes / inline-size; }
+  body.audience-app .notes-compact-title { display: none; }
+  @container notes (min-width: 56rem) {
+    body.audience-app .audience-notes .mm-search-row.is-pinned { flex-wrap: nowrap; }
+    body.audience-app .audience-notes .is-pinned .notes-compact-title {
+      display: block;
+      flex: none;
+      color: var(--ink);
+      font-size: clamp(1.25rem, 2.2cqi, 1.65rem);
+      font-weight: 730;
+      letter-spacing: -.04em;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+  }
   body.audience-app .audience-notes > .audience-help { margin: 0 0 6px; }
   body.audience-app .audience-notes .mm-search-row {
     background-color: var(--canvas);
     position: sticky;
-    top: calc(var(--audience-topbar-height,68px) + var(--audience-shell-offset,0px) + var(--notes-heading-height,0px));
+    top: calc(var(--audience-topbar-height,68px) + var(--audience-shell-offset,0px));
     z-index: 3;
     padding-block: 10px;
     margin-block: 0;
     border-bottom: 1px solid var(--line);
+    /* Keep list text clear of both edges, including at fractional zoom. */
+    box-shadow: 0 -4px 0 var(--canvas), 0 5px 0 var(--canvas);
   }
-  body.audience-app .audience-content:has(.audience-notes) .audience-page-heading { padding-block: 16px; min-height: 0; border-bottom: none; }
+  body.audience-app #audience-content:has(.audience-notes) .audience-page-heading { position: static; padding-block: 16px; min-height: 0; border-bottom: none; }
   body.audience-app .audience-content:has(.audience-notes) .audience-page-heading + * { padding-top: 0; }
   html body.audience-app .analytics-home-heading .analytics-home-range-summary,
   html body.audience-app .analytics-card .analytics-bot-info summary { color: var(--iris); }
@@ -323,7 +340,6 @@
 /* With the drawer layout the title scrolls away, leaving only the top bar.
    Give the tablet enough space to show reporting controls on one line. */
 @media screen and (max-width: 860px), screen and (max-width: 1024px) and (hover: none) and (pointer: coarse) {
-  body[data-mm-workspace] #audience-content:has(.audience-notes) .audience-page-heading { position: static; }
   body[data-mm-workspace] .audience-notes .mm-search-row {
     top: calc(var(--audience-shell-offset,0px) + var(--audience-topbar-height,60px));
   }

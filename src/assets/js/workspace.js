@@ -12,15 +12,18 @@
         });
     }
 
-    const notes = document.querySelector('.audience-notes');
-    if (notes) {
-        const heading = document.querySelector('.audience-page-heading');
-        if (heading) {
-            // Rounding the sticky heading to whole CSS pixels can expose scrolling text below it.
-            const sync = () => notes.style.setProperty('--notes-heading-height', heading.getBoundingClientRect().height + 'px');
-            sync();
-            new ResizeObserver(sync).observe(heading);
-        }
+    const notesBar = document.querySelector('.audience-notes .mm-search-row');
+    if (notesBar) {
+        // The full heading scrolls away. Only show its compact label once the controls pin.
+        const syncNotesBar = () => {
+            const style = getComputedStyle(notesBar);
+            const pinned = style.position === 'sticky' && notesBar.getBoundingClientRect().top <= parseFloat(style.top) + 0.5;
+            notesBar.classList.toggle('is-pinned', pinned);
+        };
+        syncNotesBar();
+        window.addEventListener('scroll', syncNotesBar, {passive: true});
+        window.addEventListener('resize', syncNotesBar);
+        new ResizeObserver(syncNotesBar).observe(notesBar);
     }
 
     const filters = document.querySelector('.task-focus');

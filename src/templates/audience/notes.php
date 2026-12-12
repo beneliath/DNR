@@ -1,6 +1,7 @@
 <section class="audience-notes" aria-label="Connection Notes">
     <p class="audience-help">Browse notes from active and archived connections. Search note text, connection names, email addresses, or authors.</p>
     <div class="audience-definition-controls mm-search-row">
+        <span class="notes-compact-title" aria-hidden="true"><?= $h($pageTitle) ?></span>
         <form method="get" class="audience-list-search audience-definition-search">
             <?php audienceInputs(array_diff_key($noteQuery,['note_search'=>true])); ?>
             <label class="search-with-icon"><?php audienceNavIcon('search'); ?><input id="connection-note-search" type="search" name="note_search" maxlength="200" autocomplete="off" aria-label="Search Connection Notes" placeholder="Search Notes" value="<?= $h($noteSearch) ?>"></label>
