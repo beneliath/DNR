@@ -115,19 +115,46 @@ try {
     $cookie = session_name() . '=' . $sessionId;
     session_write_close();
     expectCalendarContent($request('view_calendar.php?fragment=calendar')['status'] === 302, 'Scrolling fragments require login');
+    expectCalendarContent($request('view_calendar.php?fragment=agenda&day='.$date)['status'] === 302, 'Day agendas require login');
+    expectCalendarContent($request('view_calendar.php?fragment=agenda&day=invalid', null, $cookie)['status'] === 400, 'Reject invalid agenda dates');
+    // Exercise overflow even in an empty database. Other suites may also have
+    // records on the 15th, so check the target day and its full ordered agenda.
+    $crowdedDate = substr($date, 0, 7) . '-15';
+    for ($i = 1; $i <= 3; $i++) {
+        $conn->execute_query("INSERT INTO engagements (organization_id,event_title,event_type,confirmation_status,event_start_date,event_end_date)
+            VALUES (?,?,'conference','confirmed',?,?)", [$organizationId, "Preview fixture $i", $crowdedDate, $crowdedDate]);
+    }
+    $titles = static function (Dom\Element $container): array {
+        $items = [];
+        foreach ($container->querySelectorAll('.calendar-item-title') as $title) $items[] = $title->textContent;
+        return $items;
+    };
     foreach ([-1, 0, 1] as $offset) {
-        $visibleDate = (new DateTimeImmutable(substr($date, 0, 7) . '-15'))->modify(sprintf('%+d month', $offset))->format('Y-m-d');
+        $visibleDate = (new DateTimeImmutable($crowdedDate))->modify(sprintf('%+d month', $offset))->format('Y-m-d');
         $conn->execute_query('UPDATE engagements SET event_start_date=?, event_end_date=? WHERE id=?', [$visibleDate, $visibleDate, $engagementId]);
         $conn->execute_query('UPDATE follow_up_tasks SET due_date=? WHERE id=?', [$visibleDate, $taskIds[0]]);
-        $fragmentPath = 'view_calendar.php?fragment=calendar&month=' . substr($visibleDate, 0, 7);
-        $fragment = $request($fragmentPath . '&show=everything', null, $cookie);
-        expectCalendarContent($fragment['status'] === 200, 'Adjacent month fragment must load successfully');
-        expectCalendarContent(str_contains($fragment['body'], 'Calendar event fixture')
-            && str_contains($fragment['body'], 'Calendar work fixture')
-            && str_contains($fragment['body'], 'datetime="' . $visibleDate . '"'), 'Scrolling must return populated event and task cells for each requested month');
-        $eventsOnly = $request($fragmentPath . '&show=events', null, $cookie);
-        expectCalendarContent(str_contains($eventsOnly['body'], 'Calendar event fixture')
-            && !str_contains($eventsOnly['body'], 'Calendar work fixture'), 'Scrolling preserves the selected content filter');
+        foreach (['everything', 'events'] as $mode) {
+            $fragment = $request('view_calendar.php?fragment=calendar&month='.substr($visibleDate, 0, 7).'&show='.$mode, null, $cookie);
+            $agenda = $request('view_calendar.php?fragment=agenda&day='.$visibleDate.'&show='.$mode, null, $cookie);
+            expectCalendarContent($fragment['status'] === 200 && $agenda['status'] === 200, "Load $mode month and agenda for $visibleDate");
+            $month = Dom\HTMLDocument::createFromString($fragment['body'], LIBXML_NOERROR);
+            $time = $month->querySelector('.calendar-month-day time[datetime="'.$visibleDate.'"]');
+            $cell = $time?->parentElement?->parentElement?->querySelector('.calendar-day-items');
+            $day = Dom\HTMLDocument::createFromString($agenda['body'], LIBXML_NOERROR)->querySelector('[data-calendar-agenda="'.$visibleDate.'"]');
+            expectCalendarContent($cell !== null && $day !== null, "Scrolling returns the requested date $visibleDate");
+            $all = $titles($day);
+            expectCalendarContent(in_array('Calendar event fixture', $all, true)
+                && in_array('Calendar work fixture', $all, true) === ($mode === 'everything'), "Agenda preserves $mode for $visibleDate");
+            expectCalendarContent((int)$cell->getAttribute('data-count') === count($all)
+                && $titles($cell) === array_slice($all, 0, 3), "Month count and preview match the $mode agenda for $visibleDate");
+            $more = $cell->querySelector('[data-calendar-more]');
+            expectCalendarContent($more?->getAttribute('href') === (count($all) > 3 ? calendarViewerPageUrl(null, $mode, $visibleDate, true) : null),
+                "Overflow links to the same filtered date $visibleDate");
+            if ($offset === 0) {
+                expectCalendarContent(count($all) >= 4 && !in_array('Calendar work fixture', $titles($cell), true),
+                    'Events fill the preview and the full agenda retains any overflow tasks');
+            }
+        }
     }
     $conn->execute_query('UPDATE engagements SET event_start_date=?, event_end_date=? WHERE id=?', [$date, $date, $engagementId]);
     $conn->execute_query('UPDATE follow_up_tasks SET due_date=? WHERE id=?', [$date, $taskIds[0]]);

@@ -39,6 +39,32 @@ try {
         'The 101st running flow must be processed in the same paged scan.');
     foreach ($flowIds as $id) $store->write("UPDATE marketing_flows SET state='paused' WHERE id=?", [$id]);
 
+    // An in-progress scan crosses midnight. The following pass must cover the
+    // missed minute even if it starts tomorrow and reloads the cursor each time.
+    $dateDoc = $document;
+    $dateDoc['trigger'] = ['type'=>'anniversary','time'=>'23:59'];
+    $dateDoc['settings']['timezone']='UTC';
+    $dateDoc['settings']['recipient_timezone']=false;
+    $dateDoc['settings']['repeat']=true;
+    $dateDoc['settings']['cooldown']=0;
+    $store->write("INSERT INTO marketing_contacts(audience_id,email,notes,custom_json,created_at) VALUES ".
+        implode(',',array_map(fn($i)=>"(1,'midnight-$suffix-$i@example.test','',JSON_OBJECT(),'2025-12-11 18:00:00')",range(1,501))));
+    $midnight = $newFlow($dateDoc, 'Midnight '.$suffix);
+    $tick = strtotime('2026-12-11 23:58:45 UTC');
+    $passes = 3 * (1 + (int)ceil((int)$store->one('SELECT COUNT(*) n FROM marketing_contacts WHERE audience_id=1')['n']/100));
+    for ($i=0; $i<$passes; $i++) processAudienceFlows($conn,1,$tick+15*$i);
+    $runs = $store->one("SELECT COUNT(*) n,COUNT(DISTINCT r.contact_id) people FROM marketing_flow_runs r
+        JOIN marketing_contacts c ON c.id=r.contact_id WHERE r.flow_id=? AND c.email LIKE ?", [$midnight['id'],"midnight-$suffix-%"]);
+    $expect((int)$runs['n']===501 && (int)$runs['people']===501, 'Every anniversary enters once across midnight.');
+    $store->write("UPDATE marketing_flows SET state='paused' WHERE id=?",[$midnight['id']]);
+    $store->write("UPDATE marketing_contacts SET is_archived=1 WHERE audience_id=1 AND email LIKE ?",["midnight-$suffix-%"]);
+    $zone = new DateTimeZone('America/Chicago');
+    $trigger = ['type'=>'birthday','time'=>'02:30','offset'=>0];
+    foreach ([['02-29','2026-02-28'],['03-08','2026-03-08'],['11-01','2026-11-01']] as [$value,$day]) {
+        $now=(new DateTimeImmutable($day.' 04:00',$zone))->getTimestamp();
+        $expect(audienceFlowDueDate($value,$trigger,$zone,$now-14400,$now)===$day,'Date trigger uses local calendar across DST and leap dates.');
+    }
+
     // No provider is contacted: this fixture qualifies a fictional sender for a callback transport.
     $conn->query("UPDATE marketing_ses_settings SET enabled=1,from_email='sender@flow-queue.example',access_key_tail='TEST',check_state='ready',checked_at=UTC_TIMESTAMP(),production_access=1,sending_enabled=1,max_daily=100000,max_rate=100,subscription_arn='arn:aws:sns:us-east-1:123456789012:fixture:review' WHERE audience_id=1");
     $fixtureSettings = audienceJson($audienceSettings);

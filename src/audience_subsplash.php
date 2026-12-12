@@ -209,6 +209,10 @@ function subsplashResolveProfiles(AudienceStore $store, string $run): void
                 }
             }
         }
+        if ($contact && $profile['linked_at'] === null) {
+            // Import Undo must not remove a newly linked donor, even one without posted gifts.
+            $store->write('UPDATE marketing_contacts SET version=version+1 WHERE audience_id=? AND id=?', [$store->audienceId,$contact['id']]);
+        }
         if ($contact && $reason === '') subsplashAddContactDetails($store,(int)$contact['id'],$data,$fields);
         $store->write('UPDATE marketing_subsplash_profiles SET contact_id=?,linked_at=IF(? IS NOT NULL,COALESCE(linked_at,UTC_TIMESTAMP()),linked_at),reason=? WHERE id=?',
             [$contact['id'] ?? null,$contact['id'] ?? null,$reason,$id]);
@@ -256,13 +260,28 @@ function subsplashPublish(AudienceStore $store, array $state): void
         WHERE g.audience_id=? AND g.run_key=? AND g.amount>0 AND g.reason='' AND p.reason=''";
     $posted = (int)$store->one('SELECT COUNT(*) n '.$eligible, [$store->audienceId,$run])['n'];
     $old = (int)$store->one('SELECT COUNT(*) n FROM marketing_donations d JOIN marketing_contacts c ON c.id=d.contact_id WHERE c.audience_id=?', [$store->audienceId])['n'];
+    // An empty snapshot has no evidence of a refund, restriction or deletion.
+    // Incremental runs already include unchanged gifts from the last snapshot.
+    if ($state['managed'] && $old > 0 && $count === 0) {
+        throw new SubsplashException('Subsplash returned an empty donation history. Existing giving history was retained. Check the organization and API permissions.');
+    }
     if (!$state['managed'] && $old > 0 && $posted === 0) throw new SubsplashException('No donations could be assigned. Existing giving history was retained. Check the organization, donor emails, and API permissions.');
-    // A version change also protects an old import Undo from deleting an API-linked connection.
-    $store->write('UPDATE marketing_contacts c SET version=version+1 WHERE c.audience_id=? AND (EXISTS (SELECT 1 FROM marketing_donations d WHERE d.contact_id=c.id)
-        OR EXISTS (SELECT 1 FROM marketing_subsplash_profiles p WHERE p.audience_id=c.audience_id AND p.contact_id=c.id AND p.run_key=?))', [$store->audienceId,$run]);
-    $store->write('DELETE d FROM marketing_donations d JOIN marketing_contacts c ON c.id=d.contact_id WHERE c.audience_id=?', [$store->audienceId]);
+    // Match on provider identity and owner. Reassignments remove the old
+    // link and insert the new one in this same publication transaction.
+    $existing = "marketing_contacts c JOIN marketing_donations d ON d.contact_id=c.id
+        LEFT JOIN marketing_subsplash_gifts g ON g.audience_id=c.audience_id AND g.run_key=? AND g.remote_id=d.subsplash_id AND g.amount>0 AND g.reason=''
+        LEFT JOIN marketing_subsplash_profiles p ON p.audience_id=g.audience_id AND p.run_key=g.run_key AND p.remote_id=g.profile_id AND p.contact_id=c.id AND p.reason=''";
+    $removed = "c.audience_id=? AND (c.deleted_at IS NOT NULL OR p.id IS NULL)";
+    $store->write("UPDATE $existing SET c.version=c.version+1 WHERE $removed", [$run,$store->audienceId]);
+    $store->write("DELETE d FROM $existing WHERE $removed", [$run,$store->audienceId]);
+    $store->write("UPDATE $existing SET c.version=c.version+1, d.version=d.version+1,
+            d.amount=g.amount, d.donated_at=g.donated_at
+        WHERE c.audience_id=? AND p.id IS NOT NULL AND (d.amount<>g.amount OR d.donated_at<>g.donated_at)", [$run,$store->audienceId]);
+    $new = $eligible." AND NOT EXISTS (SELECT 1 FROM marketing_donations d WHERE d.contact_id=c.id AND d.subsplash_id=g.remote_id)";
+    $store->write("UPDATE marketing_contacts target JOIN (SELECT DISTINCT c.id $new) added ON added.id=target.id
+        SET target.version=target.version+1", [$store->audienceId,$run]);
     $store->write("INSERT INTO marketing_donations (contact_id,donated_at,amount,source,actor_label,subsplash_id)
-        SELECT c.id,g.donated_at,g.amount,'Subsplash','Subsplash Sync',g.remote_id ".$eligible, [$store->audienceId,$run]);
+        SELECT c.id,g.donated_at,g.amount,'Subsplash','Subsplash Sync',g.remote_id $new", [$store->audienceId,$run]);
     $unassigned = (int)$store->one("SELECT COUNT(*) n FROM marketing_subsplash_gifts g LEFT JOIN marketing_subsplash_profiles p ON p.audience_id=g.audience_id AND p.remote_id=g.profile_id AND p.run_key=g.run_key
         WHERE g.audience_id=? AND g.run_key=? AND (g.reason<>'' OR (g.amount>0 AND (p.contact_id IS NULL OR p.reason<>'')))", [$store->audienceId,$run])['n'];
     $previousStats = audienceJson((string)($state['stats_json'] ?? '{}'));

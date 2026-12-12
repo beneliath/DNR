@@ -809,7 +809,7 @@
       ]
     },
     "close_engagement.php": {
-      "sha256": "90057a8afc2f7c2f053b1880382cdff12c5796706ce7070e2ff883f608b9125d",
+      "sha256": "75d775ea2e18cf5024f461c6d3e84d5db2cd6ab2d7898ccba6de31050c6dd87b",
       "controls": [
         {
           "kind": "a",
@@ -828,6 +828,10 @@
         {
           "kind": "a",
           "label": "Back to Event Tasks"
+        },
+        {
+          "kind": "a",
+          "label": "Reload Current Report"
         },
         {
           "kind": "label",
@@ -1080,7 +1084,7 @@
       ]
     },
     "convert_inquiry.php": {
-      "sha256": "cad20c634d2717362987da0e065748185fa953558facb806a33f997ad9884c4d",
+      "sha256": "1d5bb842547784eab2742a5a489e9e15aa0f9a278ee03b0d12b453e17eccf9e2",
       "controls": [
         {
           "kind": "a",
@@ -1144,7 +1148,7 @@
       ]
     },
     "dashboard.php": {
-      "sha256": "ef5f97242c9c09e9b6e9e07aa30bbc4ec0c1f9cd095ba21b8390122a5ad80d30",
+      "sha256": "ba93f8befc18d09c24c785aca1bf4022a1823cdd91f69631ec6e1718624d3987",
       "controls": [
         {
           "kind": "h1",
@@ -1215,6 +1219,14 @@
           "kind": "h3",
           "label": "Event Readiness",
           "id": "event-readiness-heading"
+        },
+        {
+          "kind": "a",
+          "label": "Previous"
+        },
+        {
+          "kind": "a",
+          "label": "Next"
         },
         {
           "kind": "h3",
@@ -1986,7 +1998,7 @@
       ]
     },
     "engagements.php": {
-      "sha256": "178dc8aff849cdc1c0044eaba7243e1fb032569eb2f33d98ab485574808810f3",
+      "sha256": "b4f643d9f6325f776dd1ed28c716713b77ae9ed0c5c0206aebe515895352d871",
       "controls": [
         {
           "kind": "a",
@@ -2739,7 +2751,7 @@
       ]
     },
     "organizations.php": {
-      "sha256": "b2b86fc7723dec8820aef2132cd1e467edbcc3a385664c6d2d803053b7c95d1e",
+      "sha256": "1f47c04e53ab43dec5482d5dc1fd5a655a05a625b7b52dc1560929da7a0f5620",
       "controls": [
         {
           "kind": "a",
@@ -4275,7 +4287,7 @@
       ]
     },
     "tasks.php": {
-      "sha256": "b23dbc8da76ac407004ae9796b8eee713588b11177fd1c028d5156901f6639f5",
+      "sha256": "e6122a1f839742d5b5190141d4754f2f1821c8be4221d870182e04e225ad1c86",
       "controls": [
         {
           "kind": "h1",
@@ -4498,7 +4510,7 @@
       ]
     },
     "view_calendar.php": {
-      "sha256": "82b40679751339d1ebd5e1848eb6bc351c33938a9e4e584a5dde3ed8f2f6e63b",
+      "sha256": "f2ebcd601bbb2c161f30c7b599b7806b4433225fdcc8ed97d7dcc1172f080ce3",
       "controls": [
         {
           "kind": "h1",

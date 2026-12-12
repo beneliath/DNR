@@ -22,7 +22,8 @@ function fetchTaskReminderCounts(
     int $userId,
     string $role,
     ?string $businessDate = null,
-    ?int $sharedCloseoutCount = null
+    ?int $sharedCloseoutCount = null,
+    bool $badgeOnly = false
 ): array {
     $counts = [
         'active' => 0,
@@ -40,6 +41,15 @@ function fetchTaskReminderCounts(
     }
 
     $businessDate ??= applicationBusinessDate();
+    if ($badgeOnly) {
+        $row = $conn->execute_query("SELECT SUM(due_date < ?) overdue_count, SUM(due_date = ?) today_count
+            FROM follow_up_tasks WHERE assigned_to=? AND due_date<=? AND is_archived=0
+            AND status IN ('open','in_progress','waiting') AND ".followUpTaskUnarchivedParentSql('follow_up_tasks'),
+            [$businessDate,$businessDate,$userId,$businessDate])->fetch_assoc();
+        $counts['dashboard_overdue'] = (int)$row['overdue_count'];
+        $counts['dashboard_today'] = (int)$row['today_count'];
+        return $counts;
+    }
     $upcomingDays = applicationWorkflowSetting('task_upcoming_days');
     $taskStatement = $conn->prepare(
         "SELECT
@@ -132,6 +142,7 @@ function fetchDailyTaskDigestCloseouts(mysqli $conn, string $businessDate): arra
  *   upcoming_count: int,
  *   upcoming_engagements: list<array<string, mixed>>,
  *   readiness_items: list<array<string, mixed>>,
+ *   readiness_count: int,
  *   financial_closeout_count: int,
  *   financial_closeouts: list<array<string, mixed>>,
  *   inbound_review_count: int
@@ -156,18 +167,9 @@ function fetchDailyTaskDigestSharedDashboardData(
         $businessDate,
         $windowEnd
     );
-    $displayedUpcoming = array_slice($upcoming, 0, 8);
-    $readiness = [];
-    foreach ($upcoming as $engagement) {
-        $issues = dashboardEngagementReadinessIssues($engagement);
-        if ($issues === []) {
-            continue;
-        }
-        $engagement['readiness_issues'] = $issues;
-        $readiness[] = $engagement;
-        if (count($readiness) === 8) {
-            break;
-        }
+    $readiness = fetchDashboardUpcomingEngagements($conn, $businessDate, $windowEnd, 8, true);
+    foreach ($readiness as $key => $engagement) {
+        $readiness[$key]['readiness_issues'] = dashboardEngagementReadinessIssues($engagement);
     }
 
     $closeouts = fetchDailyTaskDigestCloseouts($conn, $businessDate);
@@ -175,8 +177,9 @@ function fetchDailyTaskDigestSharedDashboardData(
         'upcoming_count' => $upcoming === []
             ? 0
             : (int) ($upcoming[0]['dashboard_total'] ?? 0),
-        'upcoming_engagements' => $displayedUpcoming,
+        'upcoming_engagements' => $upcoming,
         'readiness_items' => $readiness,
+        'readiness_count' => (int)($readiness[0]['dashboard_total'] ?? 0),
         'financial_closeout_count' => (int) $closeouts['count'],
         'financial_closeouts' => $closeouts['items'],
         'inbound_review_count' => fetchDashboardInboundReviewCount($conn),

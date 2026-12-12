@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+$givingManaged=false;
 // Render Tag actions using a synthetic session and records only.
 require __DIR__.'/../../src/functions.php';
 require __DIR__.'/../../src/audience_store.php';
@@ -33,6 +34,7 @@ if($view==='contact'){
 $rules=['match'=>'all','rules'=>[]];$filters=['q'=>'','status'=>[],'source'=>[],'tags'=>[],'archived'=>'0'];$segment=$job=null;
 
 if($view==='add-person'){
+    $activeTags=$tags;
     $view='tags';ob_start();require __DIR__.'/../../src/templates/audience/workspace.php';ob_end_clean();$view='add-person';
     $contact=['id'=>0,'version'=>0,'first_name'=>'','last_name'=>'','email'=>'','custom'=>[],'email_status'=>'non-subscribed','consent_note'=>'','tag_ids'=>[],'group_ids'=>[],'language'=>'en','timezone'=>'America/Chicago','source'=>'Manual'];$groups=$fields=[];$baseForm=[];$id=0;$personModal=true;
     echo '<!doctype html><html>';renderPageHead('Add a connection fixture',['styles'=>['assets/css/pages/audience.min.css']]);echo '<body class="audience-app"><dialog id="add-person" class="audience-wide-dialog"><h2>Add a connection</h2>';require __DIR__.'/../../src/templates/audience/person-form.php';echo '</dialog></body></html>';exit;

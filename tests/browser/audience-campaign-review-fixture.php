@@ -2,9 +2,6 @@
 declare(strict_types=1);
 require __DIR__.'/../../src/functions.php';
 require __DIR__.'/../../src/audience_store.php';
-function audienceInputs(array $values): void {
-    foreach($values as $key=>$value)echo '<input type="hidden" name="'.htmlspecialchars($key,ENT_QUOTES,'UTF-8').'" value="'.htmlspecialchars((string)$value,ENT_QUOTES,'UTF-8').'">';
-}
 $_SESSION=['user_id'=>11,'username'=>'qa-editor','role'=>'editor','_csrf_token'=>'fixture-token'];
 $h=static fn($value)=>htmlspecialchars((string)$value,ENT_QUOTES,'UTF-8');
 $url=static fn(array $params=[])=>'audience.php?'.http_build_query($params);

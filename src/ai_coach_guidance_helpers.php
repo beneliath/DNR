@@ -4,9 +4,12 @@ declare(strict_types=1);
 function aiCoachGuidanceRevision(): string
 {
     $hashes = [];
-    foreach (['assets/docs/moed-comprehensive-user-manual.pdf', 'ai_coach_helpers.php', 'ai_coach_guidance_helpers.php', 'ai_coach_intent_helpers.php', 'ai_coach_improvement_helpers.php', 'data/ai-coach-forms.json',
+    foreach (['assets/docs/moed-comprehensive-user-manual.pdf', 'data/ai-coach-comprehensive-manual.json', 'ai_coach_helpers.php', 'ai_coach_guidance_helpers.php', 'ai_coach_intent_helpers.php', 'ai_coach_improvement_helpers.php', 'data/ai-coach-forms.json',
               'data/ai-coach-application-map.json', 'data/ai-coach-procedures.json', 'assets/js/ai-coach.min.js'] as $path) {
-        if (is_file(__DIR__ . '/' . $path)) $hashes[] = hash_file('sha256', __DIR__ . '/' . $path);
+        if (!is_file(__DIR__ . '/' . $path)) continue;
+        // Knowledge verification already computed the full manual digest.
+        $verified = str_ends_with($path,'.pdf') ? (aiCoachKnowledge()['document']['sha256'] ?? null) : null;
+        $hashes[] = $verified ?? hash_file('sha256', __DIR__ . '/' . $path);
     }
     $catalog = json_decode((string)file_get_contents(__DIR__.'/data/ai-coach-procedures.json'),true);
     $files=[]; foreach ($catalog['procedures'] ?? [] as $procedure) foreach ($procedure['source_files'] as $file=>$hash) $files[$file]=true;

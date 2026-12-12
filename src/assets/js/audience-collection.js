@@ -321,15 +321,22 @@ import { enhanceAudienceFileInput } from './audience-file-drop.mjs';
     const previewPanel = frame.closest('.collection-preview');
     const previewButton = document.querySelector('[data-collection-focus-preview]');
     const previewReturn = previewPanel.querySelector('[data-collection-back-to-editing]');
+    const builder = form.closest('.collection-builder');
+    // Mobile tabs and the device controls share the same preview transition.
     const showPreview = enabled => {
+        if (builder?.hasAttribute('data-mm-editor')) {
+            builder.dispatchEvent(new CustomEvent('collection-pane', {detail:enabled ? 'second' : 'first'}));
+        }
         form.classList.toggle('preview-hidden', enabled);
         previewPanel.classList.toggle('preview-focus', enabled);
         if (previewButton) {
             previewButton.textContent = enabled ? 'Back to Editing' : 'Preview';
             previewButton.setAttribute('aria-pressed', String(enabled));
         }
-        if (previewReturn) previewReturn.hidden = !enabled || Boolean(previewButton);
+        if (previewReturn) previewReturn.hidden = !enabled || Boolean(previewButton?.getClientRects().length);
     };
+    builder?.addEventListener('collection-mode', event => showPreview(event.detail === 'second'));
+    form.addEventListener('invalid', () => showPreview(false), true);
     previewButton?.setAttribute('aria-pressed', 'false');
     previewButton?.setAttribute('aria-controls', frame.id);
     previewButton?.addEventListener('click', () => showPreview(!form.classList.contains('preview-hidden')));
@@ -348,6 +355,7 @@ import { enhanceAudienceFileInput } from './audience-file-drop.mjs';
         const label = origins.closest('label');
         form.scrollTop += label.getBoundingClientRect().top - form.getBoundingClientRect().top - 24;
         origins.focus({preventScroll:true});
+        if (builder?.hasAttribute('data-mm-editor')) label.scrollIntoView({block:'center'});
     };
     origins?.addEventListener('input', () => {
         origins.removeAttribute('aria-invalid'); origins.setAttribute('aria-describedby', 'collection-origins-help');

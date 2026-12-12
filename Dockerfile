@@ -2,6 +2,7 @@ FROM composer:2@sha256:d8f6343d3fae98107426bc49163ccad46ef85aabd4a27d80a74401fab
 
 WORKDIR /app
 COPY composer.json composer.lock ./
+COPY resources/pdf-fonts/ resources/pdf-fonts/
 RUN --mount=type=cache,target=/tmp/composer-cache \
     COMPOSER_CACHE_DIR=/tmp/composer-cache composer install \
     --no-dev \
@@ -114,6 +115,10 @@ COPY --chmod=0644 deployments/moed/application.yaml /opt/dnr/config/application.
 
 # Copy the PHP source code into Apache’s document root
 COPY src/ /var/www/html/
+# Verify and freeze walkthroughs in the same immutable layer as the manual.
+# Development's source bind mount replaces this file along with its inputs.
+RUN php -r 'require "/var/www/html/ai_coach_helpers.php"; echo "<?php return ",var_export(aiCoachWalkthroughPayload(),true),";";' \
+    > /var/www/html/data/ai-coach-walkthroughs.php
 
 # Add immutable source metadata last so changing only the commit does not
 # invalidate the expensive dependency and PHP-extension build layers.

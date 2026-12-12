@@ -18,7 +18,20 @@ $directions=$sort==='oldest'?[-1=>'Older',1=>'Newer']:[-1=>'Newer',1=>'Older'];
         <?php if($forwardMessages): ?><button type="button" class="inbox-forward-button" data-open-dialog="inbox-forward-dialog" aria-haspopup="dialog"><?php $icon('forward'); ?>Forward Email</button><?php endif; ?>
         <span class="inbox-top-spacer"></span>
         <?php if($thread['status']!=='trash'): ?><form method="post"><?php $form('inbox_thread',['thread_id'=>$threadId,'version'=>$thread['version'],'operation'=>'trash']); ?><button class="action-icon-button inbox-icon-button inbox-move-to-trash" aria-label="Move to Trash" data-tooltip="Move to Trash"><?php $icon('move-to-trash'); ?></button></form><?php elseif($canDelete): ?><form method="post" data-admin-unlock-required data-confirm="Permanently delete this conversation and all its messages, drafts, and attachments from Inbox? This cannot be undone. Delivery receipts are kept."><?php $form('inbox_thread',['thread_id'=>$threadId,'version'=>$thread['version'],'operation'=>'purge']); ?><button type="submit" class="action-icon-button inbox-icon-button inbox-purge-button" data-admin-unlock-required aria-label="Permanently Delete Conversation" data-tooltip="Delete Permanently (Admin Unlock Required)"><?= actionIconSvg('delete') ?></button></form><?php endif; ?>
-        <?php if($activeIndex!==false): ?><div class="inbox-thread-pager" aria-label="Conversation Navigation"><span><?= $activeIndex+1 ?> of <?= count($list['items']) ?></span><?php foreach($directions as$offset=>$direction): ?><?php if(isset($list['items'][$activeIndex+$offset])): ?><a class="inbox-icon-button<?= $offset===-1?' inbox-arrow-back':'' ?>" href="<?= $h($filterUrl(['thread'=>(int)$list['items'][$activeIndex+$offset]['id']])) ?>" aria-label="<?= $direction ?> Conversation" title="<?= $direction ?>"><?php $icon('arrow'); ?></a><?php else: ?><span class="inbox-icon-button is-disabled<?= $offset===-1?' inbox-arrow-back':'' ?>" aria-hidden="true"><?php $icon('arrow'); ?></span><?php endif; ?><?php endforeach; ?></div><?php endif; ?>
+        <?php if ($activeIndex!==false): ?>
+        <div class="inbox-thread-pager" aria-label="Conversation Navigation">
+            <span><?= ($list['page']-1)*$list['per_page']+$activeIndex+1 ?> of <?= (int)$list['total'] ?></span>
+            <?php foreach ($directions as $offset=>$direction):
+                $neighbor = $list['items'][$activeIndex+$offset] ?? null;
+                $adjacentId = $neighbor['id'] ?? ($offset<0 ? ($list['previousId']??null) : ($list['nextId']??null));
+                $backClass = $offset===-1 ? ' inbox-arrow-back' : '';
+                if ($adjacentId): ?>
+                    <a class="inbox-icon-button<?= $backClass ?>" href="<?= $h($filterUrl(['thread'=>(int)$adjacentId,
+                        'page'=>$list['page']+($neighbor ? 0 : $offset)])) ?>" aria-label="<?= $direction ?> Conversation" title="<?= $direction ?>"><?php $icon('arrow'); ?></a>
+                <?php else: ?><span class="inbox-icon-button is-disabled<?= $backClass ?>" aria-hidden="true"><?php $icon('arrow'); ?></span><?php endif; ?>
+            <?php endforeach; ?>
+        </div>
+        <?php endif; ?>
     </div>
     <span class="inbox-presence" role="status" data-inbox-presence></span>
 </header>

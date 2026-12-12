@@ -9,7 +9,7 @@ $coach_key = aiCoachStorageKey();
     data-role="<?php echo htmlspecialchars((string) ($_SESSION['role'] ?? 'reviewer'), ENT_QUOTES, 'UTF-8'); ?>"
     data-storage-key="<?php echo $coach_key; ?>"
     data-pane-key="<?php echo aiCoachPaneKey(); ?>"
-    data-endpoint="ai_coach.php" data-csrf-token="<?php echo htmlspecialchars(generateCsrfToken(), ENT_QUOTES, 'UTF-8'); ?>">
+    data-walkthroughs="ai_coach.php?walkthroughs=1" data-endpoint="ai_coach.php" data-csrf-token="<?php echo htmlspecialchars(generateCsrfToken(), ENT_QUOTES, 'UTF-8'); ?>">
     <header class="coach-heading">
         <div><h2 id="coach-title">AI Coach</h2><p>Learn one step at a time</p></div>
         <button type="button" class="coach-close button-secondary" data-coach-close aria-label="Minimize AI Coach">−</button>
@@ -19,11 +19,7 @@ $coach_key = aiCoachStorageKey();
         <section class="coach-welcome" data-coach-welcome>
             <h3>What Would You Like to Learn?</h3>
             <p>Ask about MOED or start a walkthrough. You stay in control of every change.</p>
-            <div class="coach-starters">
-                <?php foreach (aiCoachWorkflows() as $id => $workflow): ?>
-                <button type="button" class="button-secondary" data-coach-workflow="<?php echo htmlspecialchars($id, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($workflow['label'], ENT_QUOTES, 'UTF-8'); ?></button>
-                <?php endforeach; ?>
-            </div>
+            <div class="coach-starters" data-coach-starters></div>
         </section>
         <div class="coach-messages" data-coach-messages role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions"></div>
         <section class="coach-step" data-coach-step hidden aria-label="Current Guided Step">
@@ -53,7 +49,4 @@ $coach_key = aiCoachStorageKey();
         </form>
         <p class="coach-privacy">Questions and responses are recorded for administrator review to improve guidance. Do not include passwords. The coach does not collect page-field contents.</p>
     </div>
-    <script nonce="<?php echo htmlspecialchars(contentSecurityPolicyNonce(), ENT_QUOTES, 'UTF-8'); ?>" type="application/json" data-coach-steps><?php echo json_encode(aiCoachSteps(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR); ?></script>
-    <script nonce="<?php echo htmlspecialchars(contentSecurityPolicyNonce(), ENT_QUOTES, 'UTF-8'); ?>" type="application/json" data-coach-workflows><?php echo json_encode(aiCoachBrowserWorkflows(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR); ?></script>
-    <script nonce="<?php echo htmlspecialchars(contentSecurityPolicyNonce(), ENT_QUOTES, 'UTF-8'); ?>" type="application/json" data-coach-controls><?php echo json_encode(aiCoachControlCatalog(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR); ?></script>
 </aside>

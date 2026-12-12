@@ -1,4 +1,5 @@
 'use strict';
+const {expandHeadingActions,openDesignerTools,openCollectionPreview}=require('./helpers/responsive-workspace.cjs');
 // The real shared editor, validator, public renderer and bundles; synthetic records only.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{execFileSync}=require('node:child_process');
 const {chromium}=require(process.env.DNR_PLAYWRIGHT_MODULE||'playwright');
@@ -40,7 +41,9 @@ try{for(const dark of [false,true])for(const width of [390,1600]){
     const model=async()=>JSON.parse(await page.locator('[data-collection-document]').inputValue());
     const tab=key=>page.locator(`[data-collection-rail="${key}"]`).click();
     const frame=page.frameLocator('[data-collection-preview]');
+    await openCollectionPreview(page);
     await frame.locator('.collection-embedded').waitFor();
+    await openDesignerTools(page);
     assert.equal(await page.locator('.collection-builder').count(),1);
     assert.equal(await page.locator('[data-collection-undo],[data-collection-redo],[data-collection-device]').count(),4);
     assert.equal(await page.locator('footer,.embedded-workspace').count(),0);checks+=3;
@@ -58,7 +61,7 @@ try{for(const dark of [false,true])for(const width of [390,1600]){
     const code=page.locator('[data-collection-embed-code]'),copy=page.locator('[data-copy-collection-embed]');
     assert.match(await code.inputValue(),/^<iframe/);assert.equal(await copy.isDisabled(),false);checks+=2;
     await tab('setup');await page.locator('[data-embed-option="disable_javascript"]').uncheck();
-    await page.locator('[data-collection-undo]').click();
+    await expandHeadingActions(page);await page.locator('[data-collection-undo]').click();
     assert.equal(await page.locator('[data-embed-option="disable_javascript"]').isChecked(),true);assert.equal(await page.locator('[data-doc="width"]').inputValue(),'');checks+=2;
     await page.locator('[data-collection-redo]').click();
     assert.equal(await page.locator('[data-embed-option="disable_javascript"]').isChecked(),false);checks++;
@@ -78,6 +81,7 @@ try{for(const dark of [false,true])for(const width of [390,1600]){
     await page.locator('[data-collection-save]').first().click();
     await page.waitForFunction(()=>!document.querySelector('.collection-save-unsaved'));
     await tab('publish');assert.equal(await copy.isDisabled(),true);checks++;
+    await expandHeadingActions(page);
     await page.locator('[data-open-dialog="collection-publish"]').click();
     await page.locator('#collection-publish').getByRole('button',{name:'Publish',exact:true}).click();
     await page.waitForFunction(()=>!document.querySelector('.collection-publish-pending'));
@@ -86,11 +90,11 @@ try{for(const dark of [false,true])for(const width of [390,1600]){
     const publicHtml=php('public',{document:current,tags});
     assert.match(publicHtml,/Saved help/);assert.match(publicHtml,/collection-referral-light/);assert.match(publicHtml,/--collection-width:480px/);assert.match(publicHtml,/name="email_format"/);checks+=4;
     await tab('setup');await page.locator('[data-doc="width"]').fill('');
-    await page.locator('[data-collection-undo]').click();assert.equal(await page.locator('[data-doc="width"]').inputValue(),'480');
+    await expandHeadingActions(page);await page.locator('[data-collection-undo]').click();assert.equal(await page.locator('[data-doc="width"]').inputValue(),'480');
     await page.locator('[data-collection-redo]').click();assert.equal(await page.locator('[data-doc="width"]').inputValue(),'');assert.equal((await model()).width,0);checks+=3;
-    // Editor layout has fixed chrome and independently scrolling panes on desktop and mobile.
+    // Phones use document scrolling. Desktop panes scroll independently.
     const layout=await page.evaluate(()=>({overflow:document.documentElement.scrollHeight>innerHeight+1,railOverflow:document.querySelector('.collection-rail').scrollHeight>document.querySelector('.collection-rail').clientHeight+1}));
-    assert.equal(layout.overflow,false);assert.equal(layout.railOverflow,false);checks+=2;
+    assert.equal(layout.overflow,width===390);assert.equal(layout.railOverflow,false);checks+=2;
     assert.equal(writes.filter(data=>data.action==='collection_save').length,1);assert.equal(writes.filter(data=>data.operation==='publish').length,1);assert.deepEqual(errors,[]);checks+=3;
     if(process.env.DNR_REVIEW_OUTPUT&&width===1600){await tab('setup');await page.screenshot({path:path.join(process.env.DNR_REVIEW_OUTPUT,`embedded-shared-${dark?'dark':'light'}.png`)});}
     await page.close();

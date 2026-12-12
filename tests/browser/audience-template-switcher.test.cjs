@@ -33,7 +33,7 @@ const html=execFileSync('php',['tests/browser/audience-image-editing-fixture.php
     const file=path.join(root,'src',url.pathname),type={'.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.woff2':'font/woff2'}[path.extname(file)];
     return fs.existsSync(file)?route.fulfill({contentType:type||'application/octet-stream',body:fs.readFileSync(file)}):route.fulfill({status:404,body:''});
    });
-   const open=async()=>{const menu=page.locator('.designer-top-actions .designer-save-menu').nth(1);if(await menu.getAttribute('open')===null)await menu.locator('summary').click();await page.locator('#design-change').click();};
+   const open=async()=>{const menu=page.locator('.designer-top-actions .designer-save-menu').filter({has:page.locator('#design-change')});if(await menu.getAttribute('open')===null)await menu.locator('summary').press('Enter');await page.locator('#design-change').click();};
    await page.goto('http://switcher.test/audience.php?view=designer');
    assert.equal(choices.size,0,'Opening the editor requests no template alternatives');
    assert.equal(await page.locator('#design-change-dialog iframe').count(),0);
@@ -69,7 +69,7 @@ const html=execFileSync('php',['tests/browser/audience-image-editing-fixture.php
    await confirm.getByRole('button',{name:'Continue',exact:true}).click();
    await page.waitForFunction(()=>document.querySelector('#design-status').textContent==='Saved');
    assert.equal(saves.at(-1).mode,'code');assert.match(saves.at(-1).code,/Saved code template/);
-   await page.locator('.designer-top-actions .designer-save-menu > summary').nth(1).click();await page.locator('#design-undo').click();
+   await page.locator('.designer-top-actions .designer-save-menu > summary').nth(1).press('Enter');await page.locator('#design-undo').click();
    await page.waitForFunction(()=>document.querySelector('#design-status').textContent==='Saved');
    assert.deepEqual(saves.at(-1).rows.map(row=>row.id),choices.get('newsletter').rows.map(row=>row.id),'Undo restores the previous design');
    await open();assert(await dialog.evaluate(node=>node.scrollWidth<=node.clientWidth+1),'Switcher fits its viewport');

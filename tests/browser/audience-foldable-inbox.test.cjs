@@ -80,6 +80,39 @@ async function fits(page, selector) {
             assert.equal(new URL(page.url()).searchParams.has('thread'), false);
             await context.close();
         }
+        // Render actual templates and let the Inbox load adjacent pages in
+        // both directions. All server requests are routed to local fixtures.
+        const page = await browser.newPage({viewport:{width:1440,height:850}});
+        const edges = [], errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        page.setDefaultTimeout(6000);
+        await page.route('https://windows.test/**', route => {
+            const url = new URL(route.request().url());
+            if (url.pathname.startsWith('/assets/')) {
+                const file = path.join(root,'src',url.pathname);
+                return fs.existsSync(file) ? route.fulfill({path:file}) : route.fulfill({status:404,body:''});
+            }
+            if (url.searchParams.has('inbox_api') || url.pathname==='/admin_unlock_status.php') {
+                return route.fulfill({json:{items:[],settings:{},unlocked:false}});
+            }
+            if (url.searchParams.has('inbox_edge')) edges.push(url.searchParams);
+            return route.fulfill({contentType:'text/html',body:render('window-'+(url.searchParams.get('page')||'1'))});
+        });
+        await page.goto('https://windows.test/audience.php?view=inbox&q=newsletter&sort=oldest&per_page=10');
+        const list = page.locator('.inbox-thread-list');
+        for (const [edge,target] of [['end',20],['end',30],['end',40],['start',1]]) {
+            await list.evaluate((el,edge) => {el.scrollTop=edge==='end'?el.scrollHeight:0;},edge);
+            await list.locator('[data-thread="'+target+'"]').waitFor({state:'attached'});
+            const ids=await list.locator('[data-thread]').evaluateAll(items=>items.map(item=>Number(item.dataset.thread)));
+            assert.ok(ids.length<=30);
+            assert.deepEqual(ids,Array.from({length:ids.length},(_,i)=>i+ids[0]));
+            await settle(page);
+        }
+        assert.deepEqual(edges.map(params=>params.get('inbox_edge').split(':').at(-1)),['10','20','30','11']);
+        assert(edges.every(params=>params.get('q')==='newsletter' && params.get('sort')==='oldest' && !params.has('thread')));
+        assert.equal(await page.locator('.inbox-list [data-mm-page-size]').inputValue(),'10');
+        assert.deepEqual(errors,[]);
+        await page.close();
         console.log(`Foldable Inbox passed (${checks} light/dark layouts, retained replies, resized dialogs, and return navigation).`);
     } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

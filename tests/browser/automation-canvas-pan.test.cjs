@@ -39,18 +39,18 @@ const frame=page=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame((
             const released=await canvas.evaluate(element=>[element.scrollLeft,element.scrollTop]);
             await page.mouse.move(origin.x,origin.y);await frame(page);
             assert.deepEqual(await canvas.evaluate(element=>[element.scrollLeft,element.scrollTop]),released,'Moving after release does not pan');
-            await page.getByRole('button',{name:'Reset view',exact:true}).click();await frame(page);
+            await page.getByRole('button',{name:'Reset View',exact:true}).click();await frame(page);
             const reset=await node.boundingBox();assert.ok(Math.abs(reset.x-initial.x)<2&&Math.abs(reset.y-initial.y)<2,'Reset restores the centered view');
             await page.mouse.move(origin.x,origin.y);await page.mouse.down();await page.mouse.move(origin.x-70,origin.y-60,{steps:4});await page.mouse.up();
             const reverse=await node.boundingBox();assert.ok(Math.abs(reverse.x-initial.x+70)<2&&Math.abs(reverse.y-initial.y+60)<2,'Panning works in the opposite direction');
-            await page.getByRole('button',{name:'Reset view',exact:true}).click();await frame(page);
+            await page.getByRole('button',{name:'Reset View',exact:true}).click();await frame(page);
             await node.click();assert.equal(await page.getByRole('heading',{name:'Starting Point',exact:true}).count(),1,'Node clicks still open the inspector');
             if(editable){
-                await page.getByRole('button',{name:'Add a step after trigger',exact:true}).last().click();
+                await page.getByRole('button',{name:'Add a Step After Trigger',exact:true}).last().click();
                 assert.equal(await page.locator('[data-flow-add="email"]').evaluate(element=>element===document.activeElement),true,'Add-step controls still focus the palette');
             }
-            await page.getByRole('button',{name:'Zoom out',exact:true}).click();assert.equal(await page.locator('[data-flow-zoom-label]').textContent(),'90%');
-            await page.getByRole('button',{name:'Reset view',exact:true}).click();
+            await page.getByRole('button',{name:'Zoom Out',exact:true}).click();assert.equal(await page.locator('[data-flow-zoom-label]').textContent(),'90%');
+            await page.getByRole('button',{name:'Reset View',exact:true}).click();
             await canvas.focus();const top=await canvas.evaluate(element=>element.scrollTop);await page.keyboard.press('ArrowDown');
             await page.waitForFunction(top=>document.querySelector('.flow-map-scroll').scrollTop>top,top);
             await page.setViewportSize({width:1024,height:900});await frame(page);

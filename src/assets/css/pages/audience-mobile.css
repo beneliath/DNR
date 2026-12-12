@@ -11,6 +11,8 @@
   body.audience-app[data-mm-workspace].audience-navigation-open{overflow:hidden}
   body[data-mm-workspace] :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea,[contenteditable=true]){font-size:max(16px,1em);max-width:100%;min-width:0}
   body[data-mm-workspace] :is(button,.audience-button,.button,summary){min-height:44px;touch-action:manipulation}
+  /* Reorder grips own their touch gesture, even inside a scrolling editor. */
+  body[data-mm-workspace] button:is(.group-option-drag,.collection-field-handle){touch-action:none}
   body[data-mm-workspace] button.marketing-info{flex:0 0 44px;width:44px;height:44px;min-width:44px;min-height:44px}
   body[data-mm-workspace] :is(input[type=checkbox],input[type=radio]){min-width:22px;min-height:22px}
   body[data-mm-workspace] :is(button,a,input,select,textarea,summary):focus-visible{outline:3px solid var(--audience-primary);outline-offset:3px}

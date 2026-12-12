@@ -208,8 +208,22 @@ export function wireAudienceMobile() {
                 workspace.setAttribute('data-mm-editor', value);
                 buttons.forEach((button, index) => button.setAttribute('aria-pressed', String(value === (index ? 'second' : 'first'))));
             };
-            buttons.forEach((button, index) => { button.addEventListener('click', () => select(index ? 'second' : 'first')); nav.append(button); });
-            workspace.before(nav); cleanups.push(() => nav.remove()); select(initial);
+            const collection = selector === '.collection-builder';
+            const choose = value => {
+                select(value);
+                if (collection) workspace.dispatchEvent(new CustomEvent('collection-mode', {detail:value}));
+            };
+            buttons.forEach((button, index) => { button.addEventListener('click', () => choose(index ? 'second' : 'first')); nav.append(button); });
+            workspace.before(nav); cleanups.push(() => nav.remove());
+            if (collection) {
+                const syncPane = event => select(event.detail);
+                workspace.addEventListener('collection-pane', syncPane);
+                cleanups.push(() => {
+                    workspace.removeEventListener('collection-pane', syncPane);
+                    workspace.dispatchEvent(new CustomEvent('collection-mode', {detail:'first'}));
+                });
+                select(workspace.querySelector('.preview-focus') ? 'second' : 'first');
+            } else select(initial);
             if (selector === '.designer-workspace') {
                 const edit = event => {
                     if (!event.target.closest('.designer-block,.designer-layout-tools')) return;

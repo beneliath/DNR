@@ -12,6 +12,7 @@ $suffix = bin2hex(random_bytes(6));
 $username = 'mm-performance-'.$suffix;
 $password = bin2hex(random_bytes(20));
 $db->execute_query("INSERT INTO users(username,password,role) VALUES (?,?,'admin')", [$username,password_hash($password,PASSWORD_DEFAULT)]);
+$actor = (int)$db->insert_id;
 $cookie = tempnam(sys_get_temp_dir(), 'mm-performance-');
 $client = static function(string $path, ?array $post = null) use ($cookie): array {
     $curl = curl_init('http://127.0.0.1/'.$path);
@@ -71,6 +72,11 @@ try {
         sort($samples);
         $timings[$view] = ['samples'=>count($samples),'median_ms'=>round($samples[2],2),'max_ms'=>round(max($samples),2),'html_bytes'=>$bytes];
     }
+    require_once $source.'/audience_store.php';
+    require_once $source.'/calendar_helpers.php';
+    require_once __DIR__.'/workspace_volume_fixtures.php';
+    $volume = workspaceVolumeChecks($db,$client,$actor,$suffix);
+    echo 'Large workspace measurements '.json_encode($volume,JSON_THROW_ON_ERROR)."\n";
     // Latencies are evidence, not flaky CI thresholds on shared development hosts.
     echo 'MessageMonkey workspace timing (5000 added contacts, one warmup + five requests per view): '.json_encode($timings,JSON_THROW_ON_ERROR)."\n";
     echo "MessageMonkey workspace performance: $checks HTTP checks passed across ".count($routes)." routes and tabs.\n";

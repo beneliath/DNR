@@ -129,10 +129,9 @@ trait AudienceInbox
         $this->write('UPDATE marketing_inbox_labels SET deleted_at=UTC_TIMESTAMP(),version=version+1 WHERE audience_id=? AND id=? AND version=? AND deleted_at IS NULL',[$this->audienceId,$id,$version]);
         if($this->db->affected_rows!==1)throw new InvalidArgumentException('This item changed. Reload before removing it.');
     }
-    public function inboxList(array $input,bool $continuous=false):array
+    public function inboxList(array $input,bool $withNeighbors=false):array
     {
         $status=in_array($input['status']??'todo',['todo','review','done','trash','all'],true)?($input['status']??'todo'):'todo';
-        $continuous = $continuous && $status !== 'review';
         $source=in_array($input['source']??'',['email','contact','survey','direct'],true)?$input['source']:'';
         $sort=($input['sort']??'')==='oldest'?'oldest':'newest';
         $direction=$sort==='oldest'?'ASC':'DESC';
@@ -153,8 +152,32 @@ trait AudienceInbox
         if($q!==''){$where.=' AND (LOCATE(?,t.subject)>0 OR LOCATE(?,t.sender_email)>0 OR LOCATE(?,t.sender_name)>0 OR EXISTS(SELECT 1 FROM marketing_inbox_messages sm WHERE sm.audience_id=t.audience_id AND sm.thread_id=t.id AND LOCATE(?,sm.body_text)>0))';array_push($p,$q,$q,$q,$q);}
         $read='COALESCE((SELECT last_read_id FROM marketing_inbox_read_state rs WHERE rs.audience_id=t.audience_id AND rs.thread_id=t.id AND rs.user_id='.(int)$this->actorId.'),0)';
         if($unread)$where.=" AND t.last_message_id>$read";
-        $size=audiencePageSize($input);$total=(int)$this->one("SELECT COUNT(*) n FROM marketing_inbox_threads t WHERE $where",$p)['n'];$page=$continuous?1:max(1,min(max(1,(int)ceil($total/$size)),(int)($input['page']??1)));
-        $items=$this->all("SELECT t.*,$folder folder,t.last_message_id>$read unread,LEFT(m.body_text,180) preview,m.direction FROM marketing_inbox_threads t JOIN marketing_inbox_messages m ON m.id=t.last_message_id AND m.audience_id=t.audience_id WHERE $where ORDER BY t.last_activity_at $direction,t.id $direction".($continuous?'':' LIMIT ? OFFSET ?'),$continuous?$p:[...$p,$size,($page-1)*$size]);
+        $size = audiencePageSize($input);
+        $total = (int)$this->one("SELECT COUNT(*) n FROM marketing_inbox_threads t WHERE $where",$p)['n'];
+        $page = max(1,min(max(1,(int)ceil($total/$size)),(int)($input['page']??1)));
+        $offset = ($page-1)*$size;
+        // One neighbor on each side keeps the conversation arrows usable across
+        // pages. Scrolling uses the last observed activity and ID to avoid drift.
+        $previousId = $nextId = null;
+        $edge = $input['inbox_edge'] ?? '';
+        $seek = $withNeighbors && !in_array($status,['review','trash'],true) && is_string($edge)
+            && preg_match('/^(before|after):(\d{4}-\d{2}-\d{2} (?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:[.]\d{1,6})?):([1-9]\d{0,18})$/D',$edge,$parts)
+            && validIsoDate(substr($parts[2],0,10));
+        if ($seek) {
+            if ($parts[1]==='before') $direction = $direction==='ASC' ? 'DESC' : 'ASC';
+            $op = $direction==='ASC' ? '>' : '<';
+            $where .= " AND (t.last_activity_at $op ? OR (t.last_activity_at=? AND t.id $op ?))";
+            array_push($p,$parts[2],$parts[2],(int)$parts[3]);
+            $offset=0;
+        }
+        $lead = (int)($withNeighbors && $offset>0);
+        $items = $this->all("SELECT t.*,$folder folder,t.last_message_id>$read unread,LEFT(m.body_text,180) preview,m.direction
+            FROM marketing_inbox_threads t JOIN marketing_inbox_messages m ON m.id=t.last_message_id AND m.audience_id=t.audience_id
+            WHERE $where ORDER BY t.last_activity_at $direction,t.id $direction LIMIT ? OFFSET ?",
+            [...$p,$size+$lead+(int)$withNeighbors,$offset-$lead]);
+        if ($lead) $previousId = array_shift($items)['id'] ?? null;
+        if (count($items)>$size) $nextId = array_pop($items)['id'];
+        if ($seek && $parts[1]==='before') $items = array_reverse($items);
         $itemLabels=[];
         if($items){$ids=array_column($items,'id');foreach($this->all('SELECT tl.thread_id,l.name FROM marketing_inbox_thread_labels tl JOIN marketing_inbox_labels l ON l.id=tl.label_id AND l.audience_id=tl.audience_id AND l.deleted_at IS NULL WHERE tl.audience_id=? AND tl.thread_id IN ('.implode(',',array_fill(0,count($ids),'?')).') ORDER BY l.name',[$this->audienceId,...$ids])as$l)$itemLabels[$l['thread_id']][]=$l['name'];}
         $forwardStates=$this->inboxForwardStates(array_column($items,'id'));
@@ -164,7 +187,7 @@ trait AudienceInbox
         }unset($item);
         $counts=['todo'=>0,'review'=>0,'done'=>0,'trash'=>0,'all'=>0];foreach($this->all("SELECT $folder folder,COUNT(*) n FROM marketing_inbox_threads t WHERE t.audience_id=? AND t.last_message_id>0 GROUP BY folder",[$this->audienceId])as$r){$counts[$r['folder']]=(int)$r['n'];if($r['folder']!=='trash')$counts['all']+=(int)$r['n'];}
         $sources=['email'=>0,'contact'=>0,'survey'=>0,'direct'=>0];foreach($this->all("SELECT source,COUNT(*) n FROM marketing_inbox_threads WHERE audience_id=? AND last_message_id>0 AND status<>'trash' GROUP BY source",[$this->audienceId])as$r)$sources[$r['source']]=(int)$r['n'];
-        return ['per_page'=>$size]+compact('items','total','page','status','source','q','label','unread','sort','counts','sources');
+        return ['per_page'=>$size]+compact('items','previousId','nextId','total','page','status','source','q','label','unread','sort','counts','sources');
     }
     public function inboxThread(int $id,bool $lock=false):array
     {
@@ -192,11 +215,30 @@ trait AudienceInbox
         unset($m);
         return array_reverse($messages);
     }
-    public function inboxMarkRead(int $id,bool $read):void
+    public function inboxMarkRead(int $id, bool $read, ?int $through=null, ?int $observed=null): void
     {
-        $t=$this->inboxThread($id);
-        $this->write('INSERT INTO marketing_inbox_read_state(audience_id,thread_id,user_id,last_read_id) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE last_read_id=VALUES(last_read_id)',[$this->audienceId,$id,$this->actorId,$read?(int)$t['last_message_id']:0]);
-        if($read)$this->write('UPDATE marketing_inbox_notifications SET read_at=UTC_TIMESTAMP() WHERE audience_id=? AND user_id=? AND thread_id=? AND message_id<=? AND read_at IS NULL',[$this->audienceId,$this->actorId,$id,$t['last_message_id']]);
+        $this->transaction(function () use ($id,$read,$through,$observed) {
+            $thread = $this->inboxThread($id,true);
+            // Trusted, explicit whole-thread actions may omit the boundary. The
+            // browser always supplies the highest message actually rendered.
+            $boundary = $read ? ($through ?? (int)$thread['last_message_id']) : 0;
+            if ($read && (!$boundary || !$this->one('SELECT id FROM marketing_inbox_messages
+                WHERE audience_id=? AND thread_id=? AND id=?',[$this->audienceId,$id,$boundary]))) {
+                throw new InvalidArgumentException('Refresh this conversation before marking it read.');
+            }
+            $key = [$this->audienceId,$id,$this->actorId];
+            $current = $this->one('SELECT last_read_id FROM marketing_inbox_read_state
+                WHERE audience_id=? AND thread_id=? AND user_id=? FOR UPDATE',$key);
+            // A manual unread in another tab takes precedence over a delayed POST.
+            if ($read && $observed!==null && $current && (int)$current['last_read_id']===0 && $observed!==0) {
+                throw new InvalidArgumentException('This conversation was marked unread. Refresh to continue.');
+            }
+            $update = $read ? 'GREATEST(last_read_id,VALUES(last_read_id))' : '0';
+            $this->write("INSERT INTO marketing_inbox_read_state(audience_id,thread_id,user_id,last_read_id)
+                VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE last_read_id=$update",[...$key,$boundary]);
+            if ($read) $this->write('UPDATE marketing_inbox_notifications SET read_at=UTC_TIMESTAMP()
+                WHERE audience_id=? AND thread_id=? AND user_id=? AND message_id<=? AND read_at IS NULL',[...$key,$boundary]);
+        });
     }
     public function inboxThreadOperation(int $id,int $version,string $operation,array $input=[]):void
     {

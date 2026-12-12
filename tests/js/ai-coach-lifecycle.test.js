@@ -31,6 +31,9 @@ class Element {
         listeners.push(listener);
         this.handlers.set(name, listeners);
     }
+    removeEventListener(name, listener) {
+        this.handlers.set(name, (this.handlers.get(name) || []).filter(handler => handler !== listener));
+    }
     append(...nodes) {
         for (const node of nodes) {
             node.remove();
@@ -65,10 +68,10 @@ class Element {
     }
 }
 
-function createPage({ ageMs = 0, responses = [], pendingRequest = true, pageName = 'dashboard.php', savedState,
+function createPage({ lazy = false, ageMs = 0, responses = [], pendingRequest = true, pageName = 'dashboard.php', savedState,
     narrow = false, stepDefinitions = {}, controlSelectors = {}, pageTargets = {} } = {}) {
     const fields = Object.fromEntries([
-        'steps', 'context', 'step', 'workflow-title', 'step-message', 'show', 'go', 'source', 'step-note',
+        'starters', 'steps', 'context', 'step', 'workflow-title', 'step-message', 'show', 'go', 'source', 'step-note',
         'acknowledge', 'end', 'missing', 'welcome', 'messages', 'send', 'stop', 'status', 'close', 'reset', 'form'
     ].map(name => [name, new Element(name)]));
     fields.steps.textContent = JSON.stringify(stepDefinitions);
@@ -84,6 +87,7 @@ function createPage({ ageMs = 0, responses = [], pendingRequest = true, pageName
     const selectedTab = new Element('selected-tab');
     panel.hidden = true;
     panel.dataset = { page: pageName, role: 'editor', storageKey: 'test-key', paneKey: 'test-pane-key', endpoint: 'ai_coach.php', csrfToken: 'test-csrf' };
+    if (lazy) panel.dataset.walkthroughs = 'ai_coach.php?walkthroughs=1';
     panel.querySelector = selector => selector === 'textarea' ? question : selector === '.coach-scroll' ? scroll
         : fields[selector.match(/\[data-coach-(.*?)\]/)?.[1]];
     fields.step.querySelector = panel.querySelector;
@@ -146,6 +150,25 @@ function createPage({ ageMs = 0, responses = [], pendingRequest = true, pageName
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
 const complete = { state: 'complete', response: { message: 'MOED helps coordinate engagements and follow-up work.', question: '', sources: [], mode: 'conversation', history_saved: true } };
+
+test('walkthroughs load once on first open, retry after failure and resume on navigation', async () => {
+    const catalog = {revision:'test',steps:{},workflows:{engagement:{label:'Add a New Event',roles:['editor']}},controls:{}};
+    const page = createPage({lazy:true,pendingRequest:false,responses:[{incomplete:true},catalog]});
+    assert.equal(page.requests.length,0);
+    const open = () => page.opener.handlers.get('click')[0]({currentTarget:page.opener});
+    await open();
+    assert.equal(page.panel.hidden,true);
+    assert.equal(page.opener.textContent,'Retry AI Coach');
+    await Promise.all([open(),open()]);
+    assert.deepEqual(page.requests.map(request=>request.url), Array(2).fill('ai_coach.php?walkthroughs=1'));
+    assert.equal(page.panel.hidden,false);
+    assert.equal(page.fields.starters.children[0].textContent,'Add a New Event');
+    assert.equal(page.opener.handlers.get('click').length,1);
+    const next = createPage({lazy:true,savedState:page.stored(),responses:[catalog]});
+    await settle();
+    assert.equal(next.requests.length,1);
+    assert.equal(next.panel.hidden,false);
+});
 
 test('ordinary navigation preserves the chosen pane state at desktop and narrow widths', () => {
     for (const narrow of [false, true]) {

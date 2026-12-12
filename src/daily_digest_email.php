@@ -195,7 +195,11 @@ function renderDailyTaskDigestText(
     }
 
     $lines[] = '';
-    $lines[] = 'Event Readiness (' . count($readiness) . ')';
+    $readinessCount = (int)($dashboard['readiness_count'] ?? count($readiness));
+    $lines[] = 'Event Readiness (' . $readinessCount . ')';
+    if ($readinessCount > count($readiness)) {
+        $lines[] = 'View all affected events · '.applicationPublicUrl('dashboard.php').'#event-readiness';
+    }
     if ($readiness === []) {
         $lines[] = '- Upcoming records are ready.';
     } else {
@@ -644,7 +648,10 @@ function renderDailyTaskDigestHtml(
                                 <tr>
                                     <td width="50%" class="mobile-column" style="width:50%;padding-right:5px;">
                                         <table role="presentation" width="100%" height="100%" class="email-surface" bgcolor="#ffffff" style="width:100%;height:100%;overflow:hidden;border:1px solid #dfe4ec;border-radius:12px;background:#ffffff;">
-                                            <tr><td style="padding:17px 18px 13px;border-bottom:1px solid #dfe4ec;"><h3 style="margin:0;color:#172033;font-size:15px;line-height:1.3;">Event Readiness</h3><p style="margin:5px 0 0;color:#667085;font-size:11px;line-height:1.45;">Missing essentials for upcoming events.</p></td></tr>
+                                            <tr><td style="padding:17px 18px 13px;border-bottom:1px solid #dfe4ec;"><h3 style="margin:0;color:#172033;font-size:15px;line-height:1.3;">Event Readiness (<?= (int)($dashboard['readiness_count'] ?? count($readinessItems)) ?>)</h3>
+                                            <?php if (($dashboard['readiness_count'] ?? 0) > count($readinessItems)): ?>
+                                                <a href="<?= $dashboardUrl ?>#event-readiness">View All Affected Events</a>
+                                            <?php endif; ?><p style="margin:5px 0 0;color:#667085;font-size:11px;line-height:1.45;">Missing essentials for upcoming events.</p></td></tr>
                                             <?php if ($readinessItems === []): ?>
                                                 <tr><td align="center" style="padding:28px 16px;color:#667085;font-size:12px;"><strong style="display:block;margin-bottom:4px;color:#137a55;">Upcoming records are ready</strong>No missing essentials were found.</td></tr>
                                             <?php else: ?>

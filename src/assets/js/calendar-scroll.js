@@ -26,6 +26,31 @@
         + '<div class="calendar-day-popover-items"></div>';
     document.body.appendChild(popover);
     const popoverItems = popover.querySelector('.calendar-day-popover-items');
+    let agendaRequest;
+    async function expandAgenda(trigger, source) {
+        const link = source.querySelector('[data-calendar-more]');
+        if (!link) return;
+        const url = new URL(link.href);
+        const date = url.searchParams.get('day');
+        url.searchParams.set('fragment','agenda');
+        const request = new AbortController();
+        agendaRequest = request;
+        popoverItems.setAttribute('aria-busy','true');
+        try {
+            const response = await fetch(url,{credentials:'same-origin',cache:'no-store',signal:request.signal});
+            if (!response.ok || response.redirected) return;
+            const wrapper = new DOMParser().parseFromString(await response.text(),'text/html').querySelector('[data-calendar-agenda]');
+            if (!wrapper || wrapper.dataset.calendarAgenda!==date || dayTrigger!==trigger || request.signal.aborted) return;
+            const previous = popoverItems.contains(document.activeElement) ? document.activeElement.getAttribute('href') : null;
+            popoverItems.replaceChildren(...Array.from(wrapper.children));
+            const count = popoverItems.children.length;
+            popover.querySelector('p').textContent = count+' '+(count===1?'Item':'Items');
+            if (previous) (Array.from(popoverItems.querySelectorAll('a')).find(a=>a.getAttribute('href')===previous)
+                || popoverItems.querySelector('a') || popover.querySelector('button')).focus({preventScroll:true});
+            positionDay(trigger);
+        } catch (_) { /* The full agenda link remains usable on failure. */ }
+        finally { if (request===agendaRequest) popoverItems.removeAttribute('aria-busy'); }
+    }
     let dayTrigger = null;
     let dayPinned = false;
     let closeDayTimer;
@@ -33,12 +58,25 @@
     function closeDay(restoreFocus = false) {
         clearTimeout(closeDayTimer);
         if (!dayTrigger) return;
+        agendaRequest?.abort();
+        popoverItems.removeAttribute('aria-busy');
         const previous = dayTrigger;
         previous.setAttribute('aria-expanded', 'false');
         dayTrigger = null;
         dayPinned = false;
         popover.hidden = true;
         if (restoreFocus && previous.isConnected) previous.focus({ preventScroll: true });
+    }
+    function positionDay(trigger) {
+        const anchor = trigger.getBoundingClientRect();
+        const bounds = popover.getBoundingClientRect();
+        const left = Math.max(12, Math.min(anchor.left, window.innerWidth - bounds.width - 12));
+        const below = anchor.bottom + 6;
+        const above = anchor.top - bounds.height - 6;
+        const top = below + bounds.height <= window.innerHeight - 12 ? below
+            : above >= 12 ? above : Math.max(12, window.innerHeight - bounds.height - 12);
+        popover.style.left = `${left}px`;
+        popover.style.top = `${top}px`;
     }
     function openDay(trigger, pin = false) {
         if (!desktop.matches || (dayPinned && !pin)) return;
@@ -50,18 +88,12 @@
             popoverItems.replaceChildren(...Array.from(items.children, item => item.cloneNode(true)));
             popoverItems.scrollTop = 0;
             popover.querySelector('h3').textContent = trigger.querySelector('time').getAttribute('aria-label');
-            popover.querySelector('p').textContent = `${items.children.length} ${items.children.length === 1 ? 'Item' : 'Items'}`;
+            const count = Number(items.dataset.count ?? items.children.length);
+            popover.querySelector('p').textContent = count+' '+(count===1?'Item':'Items');
             trigger.setAttribute('aria-expanded', 'true');
             popover.hidden = false;
-            const anchor = trigger.getBoundingClientRect();
-            const bounds = popover.getBoundingClientRect();
-            const left = Math.max(12, Math.min(anchor.left, window.innerWidth - bounds.width - 12));
-            const below = anchor.bottom + 6;
-            const above = anchor.top - bounds.height - 6;
-            const top = below + bounds.height <= window.innerHeight - 12 ? below
-                : above >= 12 ? above : Math.max(12, window.innerHeight - bounds.height - 12);
-            popover.style.left = `${left}px`;
-            popover.style.top = `${top}px`;
+            positionDay(trigger);
+            expandAgenda(trigger, items);
         }
         dayPinned = pin;
         if (pin) popoverItems.querySelector('a').focus({ preventScroll: true });
@@ -104,7 +136,7 @@
                 indicator.textContent = '▾';
                 trigger.appendChild(indicator);
             }
-            const count = items.children.length;
+            const count = Number(items.dataset.count ?? items.children.length);
             const label = `View ${count} ${count === 1 ? 'Item' : 'Items'} for ${trigger.querySelector('time').getAttribute('aria-label')}`;
             trigger.setAttribute('aria-label', label);
         });
@@ -143,7 +175,9 @@
         }
     });
     window.addEventListener('scroll', event => {
-        if (!popover.contains(event.target)) closeDay(popover.contains(document.activeElement));
+        if (popover.contains(event.target)) return;
+        if (dayTrigger?.matches(':hover') && !dayPinned) positionDay(dayTrigger);
+        else closeDay(popover.contains(document.activeElement));
     }, true);
     window.addEventListener('resize', () => {
         closeDay(popover.contains(document.activeElement));

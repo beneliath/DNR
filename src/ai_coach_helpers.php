@@ -120,6 +120,52 @@ function aiCoachSteps(): array
     return $steps;
 }
 
+/** Build only from verified local sources. The image includes this immutable
+ * payload beside its source tree. Development mounts generate it on demand. */
+function aiCoachWalkthroughPayload(): array
+{
+    $procedures = json_decode((string)file_get_contents(__DIR__.'/data/ai-coach-procedures.json'), true, 32, JSON_THROW_ON_ERROR);
+    $forms = json_decode((string)file_get_contents(__DIR__.'/data/ai-coach-forms.json'), true, 32, JSON_THROW_ON_ERROR);
+    if (!aiCoachManualTopics() || count(aiCoachProcedures()) !== count($procedures['procedures'])
+        || count(aiCoachForms()) !== count($forms['forms'])) {
+        throw new RuntimeException('Coach source verification failed.');
+    }
+    $map = json_decode((string)file_get_contents(__DIR__.'/data/ai-coach-application-map.json'), true, 64, JSON_THROW_ON_ERROR);
+    foreach ($map['pages'] as $path=>$page) {
+        if (!is_file(__DIR__.'/'.$path) || hash_file('sha256',__DIR__.'/'.$path)!==$page['sha256']) {
+            throw new RuntimeException('Coach application map is out of date.');
+        }
+    }
+    return [
+        'revision'=>aiCoachGuidanceRevision(),
+        'steps'=>aiCoachSteps(),
+        'workflows'=>aiCoachBrowserWorkflows(),
+        'controls'=>aiCoachControlCatalog(),
+    ];
+}
+
+/**
+ * The packaged web root is read-only and /tmp is fresh on every container
+ * start. Only the CLI health check records a successful comparison. A missing
+ * marker means verify inline, including during startup or on a different host.
+ */
+function aiCoachVerifiedWalkthroughs(): array
+{
+    $file = __DIR__.'/data/ai-coach-walkthroughs.php';
+    if (!is_file($file)) return aiCoachWalkthroughPayload();
+    $compiled = require $file;
+    $marker = '/tmp/moed-coach-'.hash_file('sha256',$file).'.verified';
+    if (is_file($marker) && !is_link($marker) && fileowner($marker)===0) return $compiled;
+    if ($compiled !== aiCoachWalkthroughPayload()) {
+        throw new RuntimeException('Coach walkthroughs do not match the packaged source.');
+    }
+    if (PHP_SAPI==='cli' && !file_exists($marker)) {
+        $handle = fopen($marker,'x');
+        if ($handle) fclose($handle);
+    }
+    return $compiled;
+}
+
 function aiCoachNormalize(string $value): string
 {
     $value = strtolower(iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $value) ?: $value);

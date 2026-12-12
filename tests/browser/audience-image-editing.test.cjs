@@ -21,7 +21,7 @@ try{for(const width of [390,1500]){
  await page.reload();await page.locator('[data-block-id=image-block]').click();await page.getByRole('button',{name:'Edit Image',exact:true}).click();await dialog.waitFor({state:'visible'});await dialog.getByRole('button',{name:'Reset',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#design-crop-canvas').getContext('2d').getImageData(0,0,1,1).data[3]===255);assert.deepEqual(await pixels(canvas),original,'Reset restores the original image after Apply, save, and reload');assert.equal(await page.locator('#crop-zoom').inputValue(),'0');assert.equal(await page.locator('#crop-x').inputValue(),'50');assert.equal(await page.locator('#crop-y').inputValue(),'50');await page.locator('#crop-apply').click();await page.waitForFunction(()=>document.querySelector('#design-status').textContent==='Saved');assert.equal(saved.rows[0].columns[0][0].originalImage,undefined);checks+=5;
  // The video toggle controls visibility independently of the saved caption.
  await page.locator('[data-panel="add"]').click();
- await page.getByRole('button',{name:'Add Video block',exact:true}).click();
+ await page.getByRole('button',{name:'Add Video Block',exact:true}).click();
  const toggle=page.getByRole('checkbox',{name:'Video Caption',exact:true});
  const captionText=page.getByRole('textbox',{name:'Video Caption Text'});
  const captionLine=page.locator('#email-canvas .designer-video-caption');
