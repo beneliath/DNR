@@ -16,7 +16,8 @@
     if (notes) {
         const heading = document.querySelector('.audience-page-heading');
         if (heading) {
-            const sync = () => notes.style.setProperty('--notes-heading-height', heading.offsetHeight + 'px');
+            // Rounding the sticky heading to whole CSS pixels can expose scrolling text below it.
+            const sync = () => notes.style.setProperty('--notes-heading-height', heading.getBoundingClientRect().height + 'px');
             sync();
             new ResizeObserver(sync).observe(heading);
         }

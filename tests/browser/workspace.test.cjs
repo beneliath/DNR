@@ -10,6 +10,7 @@ const pages = {
     '/dashboard.php': fixture('tests/browser/workspace-fixture.php'),
     '/login.php': fixture('tests/browser/workspace-fixture.php', 'login'),
     '/viewer.php': fixture('tests/browser/workspace-fixture.php', 'viewer'),
+    '/notes.php': fixture('tests/browser/audience-home-fixture.php', 'notes'),
     '/audience.php': fixture('tests/browser/audience-home-fixture.php')
 };
 
@@ -78,6 +79,18 @@ async function exercise(engine, width, theme) {
         assert.equal(await search.getAttribute('aria-activedescendant'), 'jump-result-1');
         await page.keyboard.press('Escape');
         assert.equal(await jump.isVisible(), false);
+        await visit('/notes.php');
+        const title = page.locator('.audience-page-heading');
+        for (const height of [72.75, 79.25]) {
+            if (!mobile) await title.evaluate((el, h) => el.style.height = h + 'px', height);
+            await page.evaluate(() => window.scrollTo({top: 310, behavior: 'instant'}));
+            await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+            const anchor = await (mobile ? page.locator('.audience-topbar') : title).boundingBox();
+            const toolbar = await page.locator('.audience-notes .mm-search-row').boundingBox();
+            const gap = toolbar.y - (anchor.y + anchor.height);
+            assert.ok(gap <= 0 && gap >= -1, 'Notes toolbar gap: ' + gap + 'px');
+            if (mobile) break;
+        }
         await visit('/viewer.php');
         await page.keyboard.press('Control+k');
         await search.fill('New Engagement');

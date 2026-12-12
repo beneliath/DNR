@@ -154,12 +154,12 @@ $task_status_labels = followUpTaskStatuses();
         </a>
         <?php if ($financial_closeout_count > 0): ?>
             <a class="summary-card dashboard-summary-card summary-review" href="#financial-closeouts" data-dashboard-highlight="financial-closeouts">
-                <span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M18 7q-1-3-6-3C5 4 4 11 12 12s7 8 0 8q-5 0-6-3m6-15v20"/></svg></span>
+                <span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="9" cy="6" rx="7" ry="3"/><path d="M2 6v10c0 1.7 3.1 3 7 3M2 11c0 1.7 3.1 3 7 3M16 6v4"/><circle cx="16" cy="16" r="6"/></svg></span>
                 <span><small>Financial Closeouts</small><strong><?php echo $financial_closeout_count; ?></strong></span>
             </a>
         <?php else: ?>
             <div class="summary-card dashboard-summary-card summary-review dashboard-summary-card-disabled" aria-disabled="true">
-                <span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M18 7q-1-3-6-3C5 4 4 11 12 12s7 8 0 8q-5 0-6-3m6-15v20"/></svg></span>
+                <span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="9" cy="6" rx="7" ry="3"/><path d="M2 6v10c0 1.7 3.1 3 7 3M2 11c0 1.7 3.1 3 7 3M16 6v4"/><circle cx="16" cy="16" r="6"/></svg></span>
                 <span><small>Financial Closeouts</small><strong>0</strong></span>
             </div>
         <?php endif; ?>
