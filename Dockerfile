@@ -2,6 +2,7 @@ FROM composer:2@sha256:d8f6343d3fae98107426bc49163ccad46ef85aabd4a27d80a74401fab
 
 WORKDIR /app
 COPY composer.json composer.lock ./
+COPY resources/pdf-fonts/ resources/pdf-fonts/
 RUN --mount=type=cache,target=/tmp/composer-cache \
     COMPOSER_CACHE_DIR=/tmp/composer-cache composer install \
     --no-dev \

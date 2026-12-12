@@ -228,8 +228,8 @@ try {
         $download = $editor('download_reimbursement.php?id=' . $requestId . '&format=' . $format);
         expectReimbursement($download['status'] === 200 && str_starts_with($download['body'], $signature), strtoupper($format) . ' export must succeed');
         if ($format === 'pdf') {
-            $reader = new \setasign\Fpdi\Tcpdf\Fpdi();
-            expectReimbursement($reader->setSourceFile(\setasign\Fpdi\PdfParser\StreamReader::createByString($download['body'])) === 5, 'Report retains both compressed receipt pages');
+            $pages = reimbursementPdfPageCount(\setasign\Fpdi\PdfParser\StreamReader::createByString($download['body']));
+            expectReimbursement($pages === 5, 'Report retains both compressed receipt pages');
         }
         if ($format === 'zip') {
             $tmp = tempnam(sys_get_temp_dir(), 'reimburse-zip-'); file_put_contents($tmp, $download['body']);

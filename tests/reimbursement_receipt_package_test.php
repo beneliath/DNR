@@ -36,9 +36,8 @@ try {
     $compatibleTools = is_executable('/usr/bin/qpdf') && is_executable('/usr/bin/prlimit') && is_executable('/usr/bin/timeout');
     if ($compatibleTools) {
         $compressed = file_get_contents(__DIR__ . '/fixtures/compressed-receipt.pdf');
-        $probe = new \setasign\Fpdi\Tcpdf\Fpdi();
         try {
-            $probe->setSourceFile(\setasign\Fpdi\PdfParser\StreamReader::createByString($compressed));
+            reimbursementPdfPageCount(\setasign\Fpdi\PdfParser\StreamReader::createByString($compressed));
             throw new RuntimeException('The regression fixture must need compressed-PDF compatibility.');
         } catch (\setasign\Fpdi\PdfParser\CrossReference\CrossReferenceException $error) {
             if ($error->getCode() !== $error::COMPRESSED_XREF) throw $error;
@@ -83,8 +82,7 @@ try {
     $byExpense = [];
     foreach ($receipts as $receipt) $byExpense[$receipt['expense_id']][] = $receipt;
     $report = renderReimbursementPdf($context['request'], $context['owner'], $context['items'], $byExpense, $context['setup']);
-    $reader = new \setasign\Fpdi\Tcpdf\Fpdi();
-    $pages = $reader->setSourceFile(\setasign\Fpdi\PdfParser\StreamReader::createByString($report));
+    $pages = reimbursementPdfPageCount(\setasign\Fpdi\PdfParser\StreamReader::createByString($report));
     if ($pages !== ($compatibleTools ? 9 : 7)) throw new RuntimeException('The report must include every PDF page and image receipt.');
     if ($compatibleTools) {
         $reportPath = $root . '/report.pdf';
@@ -93,8 +91,8 @@ try {
         $process = proc_open(['/usr/bin/pdftotext', $reportPath, $textPath], [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
         if (!is_resource($process) || proc_close($process) !== 0) throw new RuntimeException('Unable to inspect generated report text.');
         $text = file_get_contents($textPath);
-        foreach (['Compressed receipt page one', 'Compressed receipt page two'] as $label) {
-            if (!str_contains($text, $label)) throw new RuntimeException('Compressed receipt text was lost from the report.');
+        foreach (['PDF receipt page one', 'PDF receipt page two', 'Compressed receipt page one', 'Compressed receipt page two'] as $label) {
+            if (!str_contains($text, $label)) throw new RuntimeException('Receipt text was lost from the report.');
         }
         if (glob(sys_get_temp_dir() . '/dnr-receipt-pdf-*')) throw new RuntimeException('A compatible receipt temporary directory leaked.');
     }

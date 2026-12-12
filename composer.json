@@ -27,7 +27,7 @@
         "setasign/fpdi": "^2.6",
         "spomky-labs/otphp": "^11.4",
         "symfony/yaml": "^8.1",
-        "tecnickcom/tcpdf": "^6.11",
+        "tecnickcom/tcpdf": "^7.0",
         "zbateson/mail-mime-parser": "^4.0.3"
     },
     "config": {
@@ -39,6 +39,7 @@
         "phpstan/phpstan": "^2.1"
     },
     "scripts": {
+        "post-autoload-dump": "@php resources/pdf-fonts/build.php -i resources/pdf-fonts/",
         "lint": "sh scripts/lint_php.sh",
         "analyse": [
             "phpstan analyse --no-progress --debug --memory-limit=512M",
