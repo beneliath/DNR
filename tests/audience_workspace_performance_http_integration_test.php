@@ -73,6 +73,7 @@ try {
         $timings[$view] = ['samples'=>count($samples),'median_ms'=>round($samples[2],2),'max_ms'=>round(max($samples),2),'html_bytes'=>$bytes];
     }
     require_once $source.'/audience_store.php';
+    require_once $source.'/calendar_helpers.php';
     require_once __DIR__.'/workspace_volume_fixtures.php';
     $volume = workspaceVolumeChecks($db,$client,$actor,$suffix);
     echo 'Large workspace measurements '.json_encode($volume,JSON_THROW_ON_ERROR)."\n";

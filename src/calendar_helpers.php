@@ -804,27 +804,30 @@ function buildCalendar(
         'X-PUBLISHED-TTL:PT15M',
     ];
 
+    // Fold each item once. Repeated array_merge() copies the entire feed for
+    // every new entry and can time out on a busy private subscription.
+    $calendar = '';
+    $append = static function (array $entry) use (&$calendar): void {
+        foreach ($entry as $line) {
+            $calendar .= calendarFoldLine($line) . "\r\n";
+        }
+    };
+    $append($lines);
     foreach ($engagements as $engagement) {
-        $lines = array_merge($lines, calendarEventLines($engagement));
+        $append(calendarEventLines($engagement));
     }
-
     foreach ($presentations as $presentation) {
-        $lines = array_merge(
-            $lines,
-            calendarPresentationEventLines($presentation, $timezone_name)
-        );
+        $append(calendarPresentationEventLines($presentation, $timezone_name));
     }
-
     foreach ($birthdays as $birthday) {
-        $lines = array_merge($lines, calendarBirthdayEventLines($birthday));
+        $append(calendarBirthdayEventLines($birthday));
     }
-
     foreach ($tasks as $task) {
-        $lines = array_merge($lines, calendarTaskEventLines($task));
+        $append(calendarTaskEventLines($task));
     }
 
-    $lines[] = 'END:VCALENDAR';
-    return implode("\r\n", array_map('calendarFoldLine', $lines)) . "\r\n";
+    $calendar .= "END:VCALENDAR\r\n";
+    return $calendar;
 }
 
 function calendarTokenHash($token) {

@@ -40,25 +40,53 @@ function workspaceVolumeChecks(mysqli $db, callable $client, int $actor, string 
     if ($inbox['rows']!==100) throw new RuntimeException('Expected the first 100 of 5,000 threads');
 
     $today = applicationBusinessDate();
-    $db->execute_query("INSERT INTO organizations (organization_name)
-        SELECT CONCAT('Performance ',c.id,'-',n.i) FROM marketing_contacts c CROSS JOIN (SELECT 1 i UNION ALL SELECT 2) n
-        WHERE c.audience_id=1 AND c.first_name=?",['Performance '.$suffix]);
-    if ($db->affected_rows!==10000) throw new RuntimeException('Expected 10,000 fixture organizations');
-    $first = (int)$db->insert_id;
-    $db->execute_query("INSERT INTO engagements (organization_id,event_title,event_start_date,event_end_date,event_type,confirmation_status)
-        SELECT id,CONCAT('Performance ',id),DATE_ADD(?,INTERVAL (CAST(MOD(id,60) AS SIGNED)-30) DAY),
-        DATE_ADD(?,INTERVAL (CAST(MOD(id,60) AS SIGNED)-30) DAY),'conference','confirmed'
-        FROM organizations WHERE id>=?",[$today,$today,$first]);
-    $db->execute_query("INSERT INTO follow_up_tasks (title,subject_type,engagement_id,created_by,assigned_to,due_date)
-        SELECT CONCAT('Performance task ',id),'engagement',id,?,?,event_start_date FROM engagements WHERE organization_id>=?",[$actor,$actor,$first]);
-    $month = $metrics['month'] = $sample('view_calendar.php?fragment=calendar','class="calendar-item ');
-    $day = $metrics['day'] = $sample('view_calendar.php?fragment=agenda&day='.$today,'class="calendar-item ');
-    $expected = $db->execute_query('SELECT COUNT(*) FROM engagements WHERE event_start_date=? AND organization_id>=?',[$today,$first])->fetch_row()[0]*2;
-    if ($month['rows']>42*3 || $day['rows']<$expected || $expected<330) {
-        throw new RuntimeException('Month preview or full agenda size incorrect '.json_encode([$month,$day,$expected]));
-    }
-    foreach (['dashboard','tasks','organizations'] as $page) {
-        $metrics['large'][$page] = $sample($page.'.php','<main');
+    // HTTP fixtures need committed rows. Give this run a unique name so that
+    // later suites never inherit its 10,000 events and 10,000 due tasks.
+    $prefix = 'Performance '.$suffix.'-';
+    $match = $prefix.'%';
+    $subscription = null;
+    try {
+        $db->execute_query("INSERT INTO organizations (organization_name)
+            SELECT CONCAT(?,c.id,'-',n.i) FROM marketing_contacts c CROSS JOIN (SELECT 1 i UNION ALL SELECT 2) n
+            WHERE c.audience_id=1 AND c.first_name=?",[$prefix,'Performance '.$suffix]);
+        if ($db->affected_rows!==10000) throw new RuntimeException('Expected 10,000 fixture organizations');
+        $db->execute_query("INSERT INTO engagements (organization_id,event_title,event_start_date,event_end_date,event_type,confirmation_status)
+            SELECT id,organization_name,DATE_ADD(?,INTERVAL (CAST(MOD(id,60) AS SIGNED)-30) DAY),
+            DATE_ADD(?,INTERVAL (CAST(MOD(id,60) AS SIGNED)-30) DAY),'conference','confirmed'
+            FROM organizations WHERE organization_name LIKE ?",[$today,$today,$match]);
+        $db->execute_query("INSERT INTO follow_up_tasks (title,subject_type,engagement_id,created_by,assigned_to,due_date)
+            SELECT CONCAT('Task ',event_title),'engagement',id,?,?,event_start_date FROM engagements WHERE event_title LIKE ?",[$actor,$actor,$match]);
+        if ($db->affected_rows!==10000) throw new RuntimeException('Expected 10,000 fixture tasks');
+        $month = $metrics['month'] = $sample('view_calendar.php?fragment=calendar','class="calendar-item ');
+        $day = $metrics['day'] = $sample('view_calendar.php?fragment=agenda&day='.$today,'class="calendar-item ');
+        $expected = $db->execute_query('SELECT COUNT(*) FROM engagements WHERE event_start_date=? AND event_title LIKE ?',[$today,$match])->fetch_row()[0]*2;
+        if ($month['rows']>42*3 || $day['rows']<$expected || $expected<330) {
+            throw new RuntimeException('Month preview or full agenda size incorrect '.json_encode([$month,$day,$expected]));
+        }
+        foreach (['dashboard','tasks','organizations'] as $page) {
+            $metrics['large'][$page] = $sample($page.'.php','<main');
+        }
+
+        // Subscription feeds must still carry the full window, including all
+        // work omitted by the month preview. Do not emit the private token.
+        $subscription = createCalendarSubscription($db,$actor,'Performance',['events','all_work']);
+        $feed = $client('calendar.php?token='.$subscription['token']);
+        $from = applicationBusinessDateOffset(-applicationWorkflowSetting('calendar_past_days'));
+        $to = applicationBusinessDateOffset(applicationWorkflowSetting('calendar_future_days'));
+        $inWindow = (int)$db->execute_query('SELECT COUNT(*) FROM engagements WHERE event_title LIKE ? AND event_start_date BETWEEN ? AND ?',
+            [$match,$from,$to])->fetch_row()[0];
+        $events = substr_count($feed['body'],'SUMMARY:Confirmed-'.$prefix);
+        $work = substr_count($feed['body'],'SUMMARY:Work: Task '.$prefix);
+        if ($feed['status']!==200 || $inWindow===0 || $events!==$inWindow || $work!==$inWindow) {
+            throw new RuntimeException("Subscription expected $inWindow events and tasks, got $events events and $work tasks");
+        }
+        $metrics['subscription'] = ['ms'=>round($feed['ms'],2),'bytes'=>strlen($feed['body']),'rows'=>$events+$work];
+        unset($feed);
+    } finally {
+        if ($subscription) $db->execute_query('DELETE FROM calendar_subscriptions WHERE id=? AND user_id=?',[$subscription['id'],$actor]);
+        $db->execute_query('DELETE FROM follow_up_tasks WHERE created_by=? AND title LIKE ?',[$actor,'Task '.$match]);
+        $db->execute_query('DELETE FROM engagements WHERE event_title LIKE ?',[$match]);
+        $db->execute_query('DELETE FROM organizations WHERE organization_name LIKE ?',[$match]);
     }
 
     $store = new AudienceStore($db,1,$actor,'Performance fixture');
