@@ -168,7 +168,7 @@ if (!empty($_SESSION['user_id'])) {
     <div class="app-sidebar" id="app-sidebar" aria-label="Application Navigation" data-nav-preference-user="<?php echo htmlspecialchars($nav_preference_user, ENT_QUOTES, 'UTF-8'); ?>" data-nav-preference-cookie="<?php echo htmlspecialchars($nav_preference_cookie, ENT_QUOTES, 'UTF-8'); ?>">
         <button type="button" class="sidebar-close-button button-secondary" data-nav-close>Close Navigation</button>
         <a class="app-brand" href="dashboard.php" aria-label="<?php echo htmlspecialchars($shell_brand_label . ' Home', ENT_QUOTES, 'UTF-8'); ?>">
-            <img class="app-brand-logo" src="<?php echo htmlspecialchars(assetUrl($shell_logo_light . '?rev=sidebar-crop-1'), ENT_QUOTES, 'UTF-8'); ?>" data-theme-logo data-light-src="<?php echo htmlspecialchars(assetUrl($shell_logo_light . '?rev=sidebar-crop-1'), ENT_QUOTES, 'UTF-8'); ?>" data-dark-src="<?php echo htmlspecialchars(assetUrl($shell_logo_dark . '?rev=sidebar-dark-1'), ENT_QUOTES, 'UTF-8'); ?>" alt="" width="228" height="39">
+            <img class="app-brand-logo" src="<?php echo htmlspecialchars(assetUrl($shell_logo_dark . '?rev=sidebar-dark-1'), ENT_QUOTES, 'UTF-8'); ?>" alt="" width="228" height="39">
         </a>
 
         <form class="shell-search" action="search.php" method="get" role="search" aria-label="Search All Records">
@@ -321,6 +321,7 @@ if (!empty($_SESSION['user_id'])) {
             </nav>
         </div>
 
+        <?php include __DIR__ . '/quick-jump.php'; ?>
         <div class="sidebar-account">
             <a href="profile.php" class="sidebar-account-link<?php echo $active_nav === 'profile' ? ' active' : ''; ?>"
                 <?php if ($active_nav === 'profile'): ?>aria-current="<?php echo $shell_current_page === 'profile.php' ? 'page' : 'location'; ?>"<?php endif; ?>

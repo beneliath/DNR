@@ -259,7 +259,8 @@ footer .ascii-art-container pre {
 
 /* Buttons */
 :where(
-  button:not(.logout-link-button, .sidebar-backdrop, .date-picker-trigger, .date-picker-calendar button),
+  button:not(.logout-link-button, .sidebar-backdrop, .date-picker-trigger, .date-picker-calendar button,
+    .quick-jump, .section-index button, [data-focus-tasks], [data-show-password], .jump-header button),
   input[type="button"],
   input[type="submit"],
   input[type="reset"],

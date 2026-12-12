@@ -85,7 +85,7 @@ const coachForms = JSON.parse(fs.readFileSync(path.join(root, 'src/data/ai-coach
                     const svg = node.querySelector('svg');
                     return [getComputedStyle(node).backgroundColor, getComputedStyle(svg).color, svg.getBoundingClientRect().width];
                 });
-                assert.deepEqual(icon, ['rgba(0, 0, 0, 0)', dark ? 'rgb(84, 201, 194)' : 'rgb(0, 124, 137)', 21]);
+                assert.deepEqual(icon, ['rgba(0, 0, 0, 0)', dark ? 'rgb(181, 174, 255)' : 'rgb(81, 70, 206)', 21]);
                 await button.click();
                 await page.mouse.move(0, 0);
                 const style = await panel.evaluate(node => {

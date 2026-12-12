@@ -33,6 +33,17 @@ const root = path.resolve(__dirname, '../..');
             assert.equal(await notes.locator('article').last().evaluate(element => getComputedStyle(element).borderBottomWidth), '0px', 'Pagination owns the bottom separator');
             assert.equal(await nav.evaluate(element => getComputedStyle(element).borderTopWidth), '1px');
             assert.equal(await firstNote.locator('a').getAttribute('href'), 'audience.php?view=contact&id=1&tab=notes');
+            await page.evaluate(() => window.scrollTo(0, 650));
+            await page.waitForFunction(() => window.scrollY > 500);
+            const position = await page.evaluate(() => {
+                const header = document.querySelector('.audience-page-heading');
+                const stack = getComputedStyle(header).position === 'sticky'
+                    ? header : document.querySelector('.audience-topbar');
+                return Math.round(document.querySelector('.audience-notes .mm-search-row').getBoundingClientRect().top
+                    - stack.getBoundingClientRect().bottom);
+            });
+            assert.ok(Math.abs(position) <= 1, 'Search should stay immediately below the visible navigation');
+            await page.evaluate(() => window.scrollTo(0, 0));
             if (process.env.DNR_REVIEW_OUTPUT) {
                 fs.mkdirSync(process.env.DNR_REVIEW_OUTPUT, {recursive: true});
                 await page.screenshot({path: path.join(process.env.DNR_REVIEW_OUTPUT, `notes-${width}${dark ? '-dark' : ''}.png`)});
