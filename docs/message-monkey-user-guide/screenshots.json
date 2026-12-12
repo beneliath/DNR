@@ -5,9 +5,8 @@
     "title": "Start with the Home overview",
     "route": "audience.php?view=home",
     "steps": [
-      "Check the account identity and the selected reporting dates.",
-      "Use the sidebar to open the workspace you need. The Home tiles summarize the current scope.",
-      "Open a detailed report before drawing conclusions from a headline number."
+      "Check the reporting dates on Home. Total Connections and Email Subscribers are current counts. The number added uses the selected period.",
+      "Review the bot indicator above Email Snapshot. Open Email Dashboard to inspect the results or View Connections to review your audience."
     ],
     "file": "screenshots/home.png",
     "capture": {
@@ -19,12 +18,45 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "0f9f2c672308a2da05877e767dc945a54e8af10a75feaa98ffb7f023eeaad366",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "13f25b4c641ff1d8f265422b7f8c8dbbb71f4683661b4987615f6f0a286949d5"
+    },
+    "web_example": true
+  },
+  {
+    "chapter": 1,
+    "id": "message-jump",
+    "title": "Switch pages with Quick Jump",
+    "route": "audience.php?view=home",
+    "steps": [
+      "Open Quick Jump in the sidebar. You can also press Command + K on Mac or Ctrl + K on Windows outside a text field.",
+      "Type “campaign” and select a destination. Use the arrow keys and Enter to navigate by keyboard. Esc closes the list."
+    ],
+    "file": "screenshots/message-jump.png",
+    "web_example": true,
+    "theme": "dark",
+    "actions": [
+      {
+        "op": "click",
+        "selector": "[data-jump-open]"
+      },
+      {
+        "op": "fill",
+        "selector": ".jump-dialog input",
+        "value": "campaign"
+      }
+    ],
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 3,
+      "viewport_css": {
+        "width": 1280,
+        "height": 1000
+      },
+      "clip_css": null,
+      "theme": "dark",
+      "captured_at": "2026-12-12",
+      "sha256": "080c5f3a69b144cf42d0c99d33bbd518d9e6312bc0c3822b91c4654a7f04a6f8"
     }
   },
   {
@@ -47,8 +79,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-03",
-      "sha256": "7feaf0da287c2167d3c2653cee2f08e144276df9e8293f2c749153ae575f42d1"
+      "captured_at": "2026-12-12",
+      "sha256": "a28a3909dce07e8332212511e9e1a04c0fc56b85f047d08e2de5b8a07c1c369e"
     }
   },
   {
@@ -72,12 +104,8 @@
       },
       "clip_css": null,
       "theme": "dark",
-      "captured_at": "2026-11-17",
-      "sha256": "1140bbda25d2b7b5faebc8e9455d600c7a0ed20e43d5d40127e20d120ba786dc",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "475bc885160f989fa6386666b69e757cfdeb18dcb93c4026bc61b5de7afa8dcb"
     }
   },
   {
@@ -104,8 +132,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-28",
-      "sha256": "7f57ad4e57bc30b1ffe56e19a0943c68d58e3c53b76bb19082ff6c1af207ca9f"
+      "captured_at": "2026-12-12",
+      "sha256": "1d391dfbf8da479009afae029e52ee8162b99ee6aed856ca90ad94b1c2ed8654"
     }
   },
   {
@@ -129,12 +157,8 @@
       },
       "clip_css": null,
       "theme": "dark",
-      "captured_at": "2026-11-17",
-      "sha256": "4ef0db3898eb5ee09b92555ce11ddd4feb16db9d7a9f789609b1f0d3b66091e2",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "1dfc3a21121012ce85025bcdd95141010ddf24a1f94d96c6c730277c258ace1f"
     }
   },
   {
@@ -174,12 +198,8 @@
         "height": 850
       },
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "4358765cf8c4350941a2366ba6dd9fee9e57b33be05d55a8b766f68442f6af90",
-      "native_pixels": [
-        3090,
-        2550
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "e0a54a4eba88370b6857af6989b3c5728859ccf261a90c348c9e69a65665af71"
     }
   },
   {
@@ -202,8 +222,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-03",
-      "sha256": "ed8a2c19c18fdd4773eaae76231c6d83c094a5a3fdee478774982f3aac747907"
+      "captured_at": "2026-12-12",
+      "sha256": "44e2518672ee28ffc14c30c29323138d47ab94e6492b679ebb11def04c25c066"
     },
     "crop": [
       720,
@@ -232,8 +252,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-03",
-      "sha256": "9c4919532ee5b33537fe4590e85239d577d5899b02a28402cb9ac3bdc0ffd8e2"
+      "captured_at": "2026-12-12",
+      "sha256": "08fcd17543bed5addee06a0d812e11ca30dcab8c987280799c039c05ebf7e061"
     },
     "crop": [
       720,
@@ -241,6 +261,67 @@
       3120,
       2400
     ]
+  },
+  {
+    "chapter": 3,
+    "id": "connection-notes",
+    "title": "Find notes across connections",
+    "route": "audience.php?view=notes",
+    "steps": [
+      "Choose Audience → Notes. Search by note text, connection name, email address or author. Results include archived connections.",
+      "Sort by date, then choose a name to open its Notes tab. Clear All resets the search and sort order."
+    ],
+    "file": "screenshots/connection-notes.png",
+    "web_example": true,
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 3,
+      "viewport_css": {
+        "width": 1280,
+        "height": 1000
+      },
+      "clip_css": null,
+      "theme": "light",
+      "captured_at": "2026-12-12",
+      "sha256": "58dc49d20c659d912cfc0bff4acf71fc9a5346041616736e1757b249dfb56651"
+    }
+  },
+  {
+    "chapter": 3,
+    "id": "connection-notes-pinned",
+    "title": "Search while reading a long list",
+    "route": "audience.php?view=notes",
+    "steps": [
+      "Scroll down a long list of notes. On wide screens the title moves into the search bar, keeping the current page and controls together.",
+      "Change the sort order or refine your search without scrolling back. On smaller screens the title scrolls away to make room for the controls."
+    ],
+    "file": "screenshots/connection-notes-pinned.png",
+    "theme": "dark",
+    "focus": ".audience-notes-list .audience-note:nth-child(3)",
+    "focus_offset_css": 140,
+    "clip": {
+      "x": 240,
+      "y": 68,
+      "width": 1040,
+      "height": 594
+    },
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 3,
+      "viewport_css": {
+        "width": 1280,
+        "height": 1000
+      },
+      "clip_css": {
+        "x": 240,
+        "y": 68,
+        "width": 1040,
+        "height": 594
+      },
+      "theme": "dark",
+      "captured_at": "2026-12-12",
+      "sha256": "1b1ba40a2eed50d309d321d01c0249c3092715b8e9c16b057539f2e01bdae529"
+    }
   },
   {
     "id": "giving-history",
@@ -273,8 +354,8 @@
         "height": 800
       },
       "theme": "light",
-      "captured_at": "2026-12-03",
-      "sha256": "c2329890e9fea93ac33ce008a447aefda841030bbbdc7d00e86591b5b7facd57"
+      "captured_at": "2026-12-12",
+      "sha256": "10a0d4d69299b922e946927f5dbb68ebdec5fa91b3d9c69c4893f2d3a79f9e83"
     },
     "viewport": {
       "width": 1600,
@@ -397,8 +478,8 @@
         "height": 480
       },
       "theme": "light",
-      "captured_at": "2026-12-03",
-      "sha256": "d7a905baf08e6dbb9dfbf5e35b4d5afd0aca8e874f1fb8f174df20311a255ec1"
+      "captured_at": "2026-12-12",
+      "sha256": "bb53609155543231ac07148f2e28f3e3e249a302f6ec5e802fa9471d54fba530"
     }
   },
   {
@@ -426,8 +507,8 @@
         "height": 1300
       },
       "theme": "light",
-      "captured_at": "2026-11-24",
-      "sha256": "a54bdba08bfe6cc9bc7308b823ecb6c5903edb3d91d533efc30abf00f4951647"
+      "captured_at": "2026-12-12",
+      "sha256": "c5a4fc876dd13f53b3908aaab6b26fb77c0c41034a02abbee4f5cba109167d17"
     },
     "viewport": {
       "width": 1280,
@@ -460,12 +541,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "d9097727ffeee4f1f666b1674ed7f08288ea2592e0408aefa31b9c69e51b935b",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "426c5b51f58df63484f9fdb5681a399d789ed4702b872a5bb6b81f4067c2fb42"
     },
     "crop": [
       720,
@@ -516,8 +593,8 @@
         "height": 356
       },
       "theme": "light",
-      "captured_at": "2026-12-03",
-      "sha256": "58ec0962f2beb25d99a33a5560a6fca714202c6e459b4add8c35d9fb94729c98"
+      "captured_at": "2026-12-12",
+      "sha256": "4ead437368417578091440ddcc9ce4636d48d531391e50561ef1c760c9d2c172"
     }
   },
   {
@@ -540,8 +617,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-03",
-      "sha256": "e34b84bf7ff6fffb07082e9b1e4725ad274cb371c527579f8fa0ddc16bf8513e"
+      "captured_at": "2026-12-12",
+      "sha256": "d4eec7b443d6c4e7d7d1e706724a14ce1472c5ed5edfc295985ef4f10cb79d46"
     },
     "crop": [
       720,
@@ -582,8 +659,8 @@
         "height": 820
       },
       "theme": "light",
-      "captured_at": "2026-12-03",
-      "sha256": "51b5293342cee4fcc8aa926ca03bedf81758f3055de6c67a536f71e1a424a3b8"
+      "captured_at": "2026-12-12",
+      "sha256": "72558472bc6e23de2fe8aed3fbe8e137b7e38416f362404c80cb9cb0992581df"
     }
   },
   {
@@ -618,8 +695,8 @@
         "height": 820
       },
       "theme": "light",
-      "captured_at": "2026-12-03",
-      "sha256": "3b49b7bb6934ec332f54223e9301ae206a3c86dd98251ff25a1def5cce023767"
+      "captured_at": "2026-12-12",
+      "sha256": "465611e8fe95fc349751e46df9590a4bb0ca6389bb7b108f11c0dfbf31b1800c"
     }
   },
   {
@@ -642,8 +719,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-03",
-      "sha256": "0aa62ba327611d8f3e9080cb80966dc386879c3b8592dc26dd52a7838bd12a1a"
+      "captured_at": "2026-12-12",
+      "sha256": "713e280759f7f731bdaa50b8e0afdf7f703e89311ba419ec09929fa7c4e0634e"
     },
     "crop": [
       720,
@@ -672,12 +749,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "02ffee67aa30c70da0edbddc9600cf68bfdc112e210dbf014e51f99dcc34b72a",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "5416bf3a4074d1b9eef9d0e18ec76fff939b987d33b3b82b5cd6b3cf674fb136"
     },
     "crop": [
       720,
@@ -692,7 +765,7 @@
     "title": "View active and archived connections by tag",
     "route": "audience.php?view=tags",
     "steps": [
-      "Create or locate an internal label with a clear purpose.",
+      "Choose Active or Archived in the title bar. Create or locate an internal label with a clear purpose.",
       "Select the Active or Archived count on a tag row to open the corresponding connection list.",
       "Select Tag Name, Active, Archived, or Created to sort. The Active and Archived tabs filter the tags themselves."
     ],
@@ -711,8 +784,8 @@
         "height": 695
       },
       "theme": "light",
-      "captured_at": "2026-11-28",
-      "sha256": "6e8a30961ad79142e1b933ca3774581a248f8d4c6894ea7d66ff2e53d92fcc03"
+      "captured_at": "2026-12-12",
+      "sha256": "c541dd43181327280dd9191659aae372aa9588a15ded47ddd4462a52c530c6de"
     },
     "viewport": {
       "width": 1600,
@@ -737,7 +810,7 @@
     "title": "Manage subscriber interest groups",
     "route": "audience.php?view=groups",
     "steps": [
-      "Open an existing group or create a category for related choices.",
+      "Choose Active or Archived in the title bar. Open an existing group or create a category for related choices.",
       "Choose the display type and options that fit the question.",
       "Check which choices appear in signup and preferences forms. The Archived view holds groups no longer available for new choices."
     ],
@@ -751,17 +824,13 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "731ad42a82b0417871f22ee6e80030951fb00ea499105633ad334e0cbee56259",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "1f36be3e64e3a387d51ff441fb5391a40b669ed2b53656b9c21b9aff26d4b050"
     },
     "crop": [
-      720,
-      336,
-      3120,
+      696,
+      204,
+      3144,
       2400
     ]
   },
@@ -785,12 +854,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "1009f8ee59c8ff3a14aa86f108146048deabfcb39197773788b0357cfe5ec883",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "255712eb0bd3540d4642fca802182e4714906b15fc52e65a6696e5a2636bc373"
     },
     "crop": [
       720,
@@ -805,7 +870,7 @@
     "title": "Choose a reusable segment",
     "route": "audience.php?view=segments",
     "steps": [
-      "Open a segment to inspect its rules.",
+      "Choose Active or Archived in the title bar. Open a segment to inspect its rules.",
       "Review whether all rules or any rule must match. Sort by Segment Name, Active, Archived, or Last Modified. Select either connection count to review matches in that state.",
       "To identify connections with a recorded complaint, use Email Complaint under Email Engagement in the rule builder.",
       "Use the Archived view to find a retired segment; restore it before new targeting. Recheck recipient eligibility at send time."
@@ -825,8 +890,8 @@
         "height": 507
       },
       "theme": "light",
-      "captured_at": "2026-12-03",
-      "sha256": "e5c53521bd365714711c6923cbc0f7a691aa47ed69a614065853626f39e57050"
+      "captured_at": "2026-12-12",
+      "sha256": "52b08df491309722cd8b4832c11c3dc77ac8a12f354036812c89e3fb39b3c8e8"
     },
     "viewport": {
       "width": 1600,
@@ -877,8 +942,8 @@
         "height": 704
       },
       "theme": "light",
-      "captured_at": "2026-12-03",
-      "sha256": "b4da6100505e3d71ee6fec68b0a01d6eaa722f21d904aa8fd698342ef09133cb"
+      "captured_at": "2026-12-12",
+      "sha256": "149b54e7ba7b42238794aa3a26c5d92c819d80d89b51a0cec1a92086810256c0"
     },
     "viewport": {
       "width": 1100,
@@ -897,7 +962,7 @@
     ],
     "file": "screenshots/campaigns.png",
     "capture": {
-      "source": "Native browser PNG from shared templates with fictional records; no resizing or sharpening",
+      "source": "Native browser PNG; no resizing or sharpening",
       "device_scale_factor": 3,
       "viewport_css": {
         "width": 2000,
@@ -910,8 +975,8 @@
         "height": 752
       },
       "theme": "light",
-      "captured_at": "2026-12-01",
-      "sha256": "507bb30bc791bf0bb5fc255bc6982dd3adee8542f98a889eccafa6be6f4a661e"
+      "captured_at": "2026-12-12",
+      "sha256": "c3f8d5914d15f74c02af8e56bff3232a0d91528eb803d44549eea204a6662444"
     },
     "viewport": {
       "width": 2000,
@@ -944,12 +1009,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "5404f6f23003a40b74d30c00d368e8bb1a8ab59756b00687641c864ffc45dfa2",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "05939245e0b9c10fca24d81abfb766e2dab317a7c739dc41398dc18040c3a780"
     },
     "crop": [
       720,
@@ -978,12 +1039,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "499ef3b18e7f443fe389b0498255b137617b00603193cdf3ed27c6b241b5ff9f",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "5e228424bd0cf43e2684d5f56587327129fdfde65f5874627eb91788e3543f9d"
     },
     "crop": [
       720,
@@ -1012,12 +1069,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "d6d95a0c50730f77df9c0b8e2d5e4fe56a2706da8f7389e5450f21d297e5c2d7",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "ad3b505649b7ef5975d4340016d2c49c9426af5a4674e3dc9b25bef5dcc2df52"
     },
     "crop": [
       720,
@@ -1046,8 +1099,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-28",
-      "sha256": "7e30a5b6fc1e0e037ea1ebd8d4a831d4dbbb73f853024ce4755c1e401f000eb1"
+      "captured_at": "2026-12-12",
+      "sha256": "1115cce6717feaa70081dd527aca0326a6056e48360d424a4d29e3b9995ab6e2"
     },
     "crop": [
       720,
@@ -1076,8 +1129,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-28",
-      "sha256": "fda0dcd17d205b56140aa7afbbbfb7d2941e78a95de6c276b86b5a1f9df8f4e8"
+      "captured_at": "2026-12-12",
+      "sha256": "c8ff172b6b8eddca6677ba7e2d7a8535baf4614884b46cf44428b8c7b5a72fbe"
     },
     "actions": []
   },
@@ -1101,12 +1154,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "d317fd7f9260a5d8172364ea1ecf870c092a3684583bc17950b4cb6b915ccd74",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "92aa97a26bbeb6cae51ad5372beefc3cadbb2d6e22eaec502a31a7f82c174e9f"
     },
     "crop": [
       720,
@@ -1145,12 +1194,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "9a90a1547a3ce1de3097be70efc916949c1a995dd83f593bb358121c17a87d6a",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "24496f994e8b02b33c8af859389dd9b1399e896f4285a77d4aea1043e6e54d95"
     }
   },
   {
@@ -1187,12 +1232,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "47d802785a77036c4014f0e5da617810d97308832d48310d40e595d639f77161",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "2b490e6265632dd2c3f570e6139e5cb4040f93d3d3d1d5b4d864c2e778cc44cf"
     }
   },
   {
@@ -1215,12 +1256,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "752af0ed0d5206f07668cdd21b1c8acdf5dfa3980d1787b2c2c00ea0e9c5421d",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "e9f628bc5464257fadf7371804987f6d1bec6d2b673d5a5ca694f11d8ae776ee"
     },
     "crop": [
       720,
@@ -1249,12 +1286,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "0cf9cb059aaa82586abb15ba02b31379564af8fec9759d53fc24cb6ae5f7eb66",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "4032dd605d3885faf2d0b3c220708f9b1b285303fc33e2893241c98c78e883c9"
     },
     "crop": [
       720,
@@ -1283,12 +1316,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "c38be28c58afea6a869f210ee5fb7a4801f7be827de3cd8d146be5b928419e27",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "abaecf33fe71531965cc878f6f7337ebb57aaaa1dc508f8a8c3f412407311449"
     },
     "crop": [
       720,
@@ -1317,12 +1346,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "5cdc2fee0e6e473e4541ef9464b199a7de0030ada223088a784618e1683a0d72",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "fdf492104367c949583905c494f022cbefb2859975af5495e79a44385c0fc991"
     },
     "crop": [
       720,
@@ -1372,12 +1397,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "fd435e82e282c10f02be1d0f1ae1e21e4ab5aa0fc700ec3f7be2e432fcca70fa",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "4a3b642aaf35dbf6c30c489c97bc338e0abfe2d91f5e9504639f9b7764b611b9"
     }
   },
   {
@@ -1400,8 +1421,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-28",
-      "sha256": "3c0fc2ea466851b998408f0b77a6516907f945bdbf477b65a5685eea3ec48ad3"
+      "captured_at": "2026-12-12",
+      "sha256": "6d41baf912b637ef076736e9e2ce599b24ee8522839e16046477953b195c67d9"
     },
     "crop": [
       720,
@@ -1430,12 +1451,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "28b1e715cc12c30db871216e1ec562a380a737bfccc6ed2097a6567e7b071a48",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "9b547d5034239af85901c84f9c32e5a51b0c9e9bb93fe8fe6a8d4208098c7581"
     },
     "crop": [
       720,
@@ -1464,12 +1481,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "62b7cdbf1974d7e3e82e5028d0ee656d927bd0a6b5c6ba412fde1822a5fededa",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "36fccb02b79aaa776b355a9e96368cc2f8cf07ca6d191c95adc873640fc958cc"
     },
     "crop": [
       720,
@@ -1498,12 +1511,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "6aafb051cb313fd39bc24e26fd3df891e346527e3c219bc7b342608033433c2c",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "c73ea8d59944893e4e249f14c62d3e61b09fb2f9b9f0e34207d5ec4eafa39b43"
     },
     "crop": [
       720,
@@ -1532,8 +1541,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-24",
-      "sha256": "9215f2289dd9e415df92cb1f0a7dcc585248ddca543d9d1a7708674730d90e8e"
+      "captured_at": "2026-12-12",
+      "sha256": "9784f8786b50378e4efc1f6bb1d8e6c52a3c74339d8701cf7aa4a5b2343761dd"
     },
     "crop": [
       720,
@@ -1562,8 +1571,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-24",
-      "sha256": "ea389894f1114a63748db0228a03bef399fb1e0980f52595f53548078011d2ee"
+      "captured_at": "2026-12-12",
+      "sha256": "796dd5254ae623b263cb694d6030d8cf8ed81bd260b9ab9049e6bf580eded87f"
     }
   },
   {
@@ -1586,12 +1595,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "886b453414a6f2481649e229f73b7f6a350a8cb228423028e2455c444462db63",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "33e3092bd83905018daf3b15088ff11a4f75a7f7ef2447f51cdba708dc62fb8f"
     }
   },
   {
@@ -1614,12 +1619,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "08f3e42d1fc02c87b5f6ea286f346f7b96a5f72801176a971cb9672139cecec7",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "6e4ba26173783e44a90edf035a54a93810217b29e3ec238f9053d2fb720b4fab"
     }
   },
   {
@@ -1642,8 +1643,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-24",
-      "sha256": "004c01abbca51cd66e0b0f92ace0d7b72737d66e85c641a7054cf18f6a04cf05"
+      "captured_at": "2026-12-12",
+      "sha256": "8042504eb5bbddf0d0ef0cbdff50d65cfd1ad22aaec4cf9895f63d141458f70f"
     }
   },
   {
@@ -1669,8 +1670,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-24",
-      "sha256": "a3d2ab8763acc317c40e4ac1bbbaa0dde774b35b896998483097f92c3762586a"
+      "captured_at": "2026-12-12",
+      "sha256": "584e6e292deef4c4ceafe74c21738fa6e0ef3254c3d0d27eb1af9eb69d2683a7"
     }
   },
   {
@@ -1679,7 +1680,7 @@
     "title": "Manage surveys and review results first",
     "route": "audience.php?view=surveys",
     "steps": [
-      "Choose a starter or open an existing survey.",
+      "Choose Active or Archived in the title bar. Choose a starter or open an existing survey.",
       "Use Results, the first row action, to review responses; use Edit to change the draft.",
       "Read the resource status before sharing or changing a published survey."
     ],
@@ -1693,17 +1694,13 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "3b22a2ad5c9583382c28078688f0c55d8beb161dd298bfff6cfb3d87f62f6deb",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "f364cae4755ec50b7ee73dd75bfcfa13a332926dc18c0c47f7edb60e42d56558"
     },
     "crop": [
-      720,
-      336,
-      3120,
+      696,
+      204,
+      3144,
       2400
     ]
   },
@@ -1727,12 +1724,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "aa00d52348ff502eae9b1a0d14b832dc636c948667c0ba56c9a066ea9088674a",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "7a0ea71f1b9ecf5a3d9c69ec727738e10b3191a0140924f26bcaab84a0e81ec1"
     }
   },
   {
@@ -1741,7 +1734,7 @@
     "title": "Manage subscriber preferences",
     "route": "audience.php?view=preferences",
     "steps": [
-      "Open the preferences resource for the audience.",
+      "Choose Active or Archived in the title bar. Open the preferences resource for the audience.",
       "Review the fields and groups subscribers may change.",
       "Test the published experience and distinguish preference changes from unsubscribing."
     ],
@@ -1755,14 +1748,14 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-28",
-      "sha256": "c365759028f7750008c214ea2a4df41ad43eae60d32162dae09f9c179eaeae1e"
+      "captured_at": "2026-12-12",
+      "sha256": "c92dfea7974b0470ef480492f1e0724d60ede4690831b521c5061e5dea0d3405"
     },
     "crop": [
-      720,
-      216,
-      3120,
-      1908
+      696,
+      204,
+      3144,
+      2400
     ]
   },
   {
@@ -1785,12 +1778,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "4728f8a716e23d44711d84c836774707d5baa312322d7da80c4fcdaa636af2d5",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "ef6a37bbe76d079d270814829e93993349627506e3b12ec39f18dfd015fba72a"
     },
     "crop": [
       720,
@@ -1819,12 +1808,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "2c55c7be663f52b1d6b553f4a77b59de1fbf8d17e0f66e41ef4fa11708e40f3d",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "db7745d95ecc7bf22d1501f503a54f88f63227e5a2950ec5172ff4678b50cd6a"
     },
     "crop": [
       0,
@@ -1853,12 +1838,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "194b4a6bee6e8522ce6f53f64e7cdce6107e39d8a303349fe7a5bacb2ea7c0ee",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "d08d530e8311ed581724778a9c10b5d2f5235d3c2b644944e3020142134bc0bc"
     },
     "crop": [
       0,
@@ -1887,12 +1868,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "3cf2cd3740add07483c179fff39f1819cdcaef544b42d8d7262ab29464346281",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "b4c29bd2c7ac652ba7818503de7c6ad53ce3a6b2179acc910afc0145d77c1a37"
     },
     "crop": [
       0,
@@ -1921,12 +1898,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "17672d486ca361275e5e2f219feb0fe0b3f4cec174412d71c07f650047ef550f",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "3e37164b210a43038f79c53c9fbd7fd8191c1f33c002b2b78303cc8c5ed729eb"
     },
     "crop": [
       0,
@@ -1955,12 +1928,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "7aa4027f22c02b9767c681cdbde57e603c2c4daf01d26c8a6aada0c8bc2e3976",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "1dc377c2c211f44c19ea9a3033bcddaef1c65d91cc0c5cc0f6d896c01fe44c59"
     },
     "crop": [
       0,
@@ -1989,12 +1958,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "bd87b64d279ce37dbe7ee50b0340432306aa95730f7ec16ffcffea043cabcf96",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "cbd2fb7c3970adff59746e6adb266635767073082009f61914a36cb824938f3c"
     },
     "crop": [
       720,
@@ -2023,12 +1988,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "4a9a803be2043a26d683ea2b9cfb7fd750234f69a3c4d22cdeb537e229d4969e",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "848fac4d8b02c49aeaf7beb214e741b3eed4cd5e6099f816b53ad358c7914e6d"
     },
     "crop": [
       720,
@@ -2063,12 +2024,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "b3b3108aee6a1d4a80dc4a3e62cb43b2cb581290ff573a41ea424700ba462ad0",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "9f16c13c4178660bf414a8270086c96acce5d6d3d3b0affe43ebd251fa41b78d"
     }
   },
   {
@@ -2091,8 +2048,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-24",
-      "sha256": "1d85496b3678eaf9462f08f104cd78519cd9720ab0bf3579d9d761d72bab5d08"
+      "captured_at": "2026-12-12",
+      "sha256": "8777cd3406c4fcd3fe000e6879c6bf8339a49219bfa6e654d63dd1d5db54cd95"
     },
     "crop": [
       720,
@@ -2122,8 +2079,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-03",
-      "sha256": "f243309c110d68c4d0296d176736afe180d5c3e692665b2473f450af90ddc590"
+      "captured_at": "2026-12-12",
+      "sha256": "9742006aa3bc6dc87f36e8a95d6442f4caab0105927ed66c1db280f2fbd7ccf6"
     },
     "focus_offset_css": 175,
     "viewport": {
@@ -2157,12 +2114,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "654333c933ec0cd7ae7b09d3c440811f77d59501293d42b39ccea42d81346225",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "ae1b6645d49ed882f3908606cfbab1c1af36986f491b3cce3d55b1c46a278691"
     },
     "crop": [
       720,
@@ -2191,12 +2144,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "8decfd00c3cba06d03c24611ef45bb25f200d1eb0a3d2b5ebfca1938f9739abf",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "91f8eca49612a6185a5329e1a99518832eff781cdb8637e90219c9a9cfb77288"
     },
     "crop": [
       720,
@@ -2248,12 +2197,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "b1c773c0ccf479104d3fe7074c78c7f9d1468b2c796266610113e34b515fd790",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "9308a9a75c7aecee5584c3c3f8b2019c7bfbfe9d49215f06f06fa9624a731993"
     }
   },
   {
@@ -2283,8 +2228,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-03",
-      "sha256": "f5f90d82d6be579e841cd90daa4bd889501a44cd93f7e03678080aecfe4d336e"
+      "captured_at": "2026-12-12",
+      "sha256": "d4960a2fbdd269f7458c15946893b9994b7ee0a19f9518b6cdc41ce43c677304"
     },
     "crop": [
       720,
@@ -2389,12 +2334,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "ed70d5c4ac7ea4ba49c0585b21c40cec3f790fe4a851aeeb17d0ddc3f082d279",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "098aff52fe038818cd5015aa6056ea9ac7113d98d527538b5719fcacbed53e95"
     }
   },
   {
@@ -2423,12 +2364,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "93fcadfaaf37b9cd0c863992ddb86b563c6acc9b54b6635c4c45b1e0f52534f5",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+      "captured_at": "2026-12-12",
+      "sha256": "9a55482d62e3ba53bdfff2ae486b72d2a20c7a50f5adbec0dd536dd0a562612b"
     }
   },
   {
@@ -2486,8 +2423,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-03",
-      "sha256": "b506f0802a5ab44def8745cf82407af18bb2dac4849e9b49c38e22af7fa2c603"
+      "captured_at": "2026-12-12",
+      "sha256": "627b9bccf6f82dca135e91b166e241c99dc7ae0f9ff0563fe45bf8a9afadc5a8"
     },
     "viewport": {
       "width": 1600,
@@ -2515,8 +2452,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-03",
-      "sha256": "0a67eab84580c6d50882c8719474178824f0f8e172f98e62864f4e0073fe8e89"
+      "captured_at": "2026-12-12",
+      "sha256": "422c3fb2b37c0a0b12538e001c34636d973f402ff8ffa04e485cb62803eb5156"
     },
     "focus_offset_css": 175,
     "viewport": {

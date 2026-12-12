@@ -128,6 +128,48 @@
     color: var(--quiet);
     font-weight: 620;
   }
+  /* Keep the current list and its counts with the title, separate from row actions. */
+  body[data-mm-workspace] .audience-page-heading:has(> div > :is(.audience-definition-tabs,.audience-lifecycle-tabs)) {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+  body[data-mm-workspace] .audience-page-heading > div:has(> :is(.audience-definition-tabs,.audience-lifecycle-tabs)) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 24px;
+    max-width: 100%;
+  }
+  body[data-mm-workspace] .audience-page-heading :is(.audience-definition-tabs,.audience-lifecycle-tabs) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  body[data-mm-workspace] .audience-page-heading :is(.audience-definition-tabs,.audience-lifecycle-tabs) > a {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 12px;
+    margin: 0;
+    min-height: 40px;
+    font-size: .9rem;
+    font-weight: 600;
+    color: var(--quiet);
+    border: 0;
+    border-radius: 10px;
+    white-space: nowrap;
+  }
+  body[data-mm-workspace] .audience-page-heading :is(.audience-definition-tabs,.audience-lifecycle-tabs) > a:is([aria-current],:hover) {
+    color: var(--iris);
+    background: var(--iris-tint);
+  }
+  @media (pointer: coarse) {
+    body[data-mm-workspace] .audience-page-heading :is(.audience-definition-tabs,.audience-lifecycle-tabs) > a { min-height: 44px; }
+  }
   body.audience-app .audience-notes-list .audience-note { padding: 20px 24px; }
   body.audience-app .audience-notes { container: notes / inline-size; }
   body.audience-app .notes-compact-title { display: none; }

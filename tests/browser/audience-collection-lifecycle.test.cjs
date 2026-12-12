@@ -19,7 +19,11 @@ try{for(const dark of [false,true]){
   assert.equal(await page.locator('[data-collection-lifecycle="rename"]').count(),role!=='reviewer'&&tab==='active'?2:0);checks++;
  }
  for(const view of ['forms','landing-pages','surveys','preferences','form-settings'])for(const width of [390,1024,1600]){
-  await page.setViewportSize({width,height:1000});await go('admin','archived',view);assert.equal(await page.evaluate(()=>document.scrollingElement.scrollWidth>innerWidth),false,view+' keeps wide tables inside their scroller');assert.equal(await page.locator('a[aria-current=page]').filter({hasText:'Archive'}).count(),1);checks++;
+  await page.setViewportSize({width,height:1000});await go('admin','archived',view);assert.equal(await page.evaluate(()=>document.scrollingElement.scrollWidth>innerWidth),false,view+' keeps wide tables inside their scroller');assert.equal(await page.locator('a[aria-current=page]').filter({hasText:'Archive'}).count(),1);
+  const moved = ['surveys','preferences'].includes(view);
+  assert.equal(await page.locator('.audience-page-heading .audience-lifecycle-tabs a').count(), moved ? 2 : 0);
+  assert.equal(await page.locator('.collection-workspace .audience-lifecycle-tabs a').count(), moved ? 0 : 2);
+  checks++;
  }
  await page.setViewportSize({width:1600,height:1000});await go('editor');
  const rename=page.locator('[data-collection-lifecycle="rename"]:visible').first(),renameDialog=page.locator('#collection-rename'),renameName=renameDialog.locator('[name=name]'),renameSave=renameDialog.locator('[data-collection-rename-save]');

@@ -19,6 +19,10 @@ const examples = fs.existsSync(path.join(work, 'signup-examples.json'))
   ? JSON.parse(fs.readFileSync(path.join(work, 'signup-examples.json')))
   : null;
 function captureRoute(shot) {
+  if (shot.id === 'report-builder' && fs.existsSync(path.join(work, 'fixture.json'))) {
+    const {report} = JSON.parse(fs.readFileSync(path.join(work, 'fixture.json')));
+    if (report) return 'audience.php?view=analytics&section=custom&report=' + encodeURIComponent(report);
+  }
   if (shot.id === 'public-signup-background' && examples?.public_key) {
     return 'audience_collect_public.php?key=' + encodeURIComponent(examples.public_key);
   }
@@ -91,6 +95,7 @@ function totp() {
         else await locator.click();
       }
       if (shot.focus) await page.locator(shot.focus).first().evaluate((element, offset) => { element.scrollIntoView({block:'start'}); window.scrollBy(0,-offset); }, shot.focus_offset_css ?? 90);
+      if (shot.id === 'connection-notes-pinned') await page.locator('.is-pinned .notes-compact-title').waitFor({state:'visible'});
       if (shot.id === 'interaction-locations') await page.waitForTimeout(2500);
       await page.evaluate(() => document.fonts.ready);
       await page.waitForTimeout(200);
@@ -118,6 +123,11 @@ function totp() {
       if (/Fatal error:|Warning:.*\.php on line|Uncaught .*Error:/.test(body)) throw Error('Application error in rendered page: ' + body.slice(-1300));
       const file = 'screenshots/' + shot.id + '.png';
       await page.screenshot({ path: path.join(output, file), type: 'png', scale: 'device', animations: 'disabled', ...(shot.clip ? { clip: shot.clip } : {}) });
+      if (shot.web_example) {
+        const examplesDir = process.env.DNR_MANUAL_EXAMPLES_DIR || path.join(root, 'src/assets/docs/examples');
+        fs.mkdirSync(examplesDir, { recursive: true });
+        await page.screenshot({ path: path.join(examplesDir, shot.id + '.png'), scale: 'css', animations: 'disabled', ...(shot.clip ? { clip: shot.clip } : {}) });
+      }
       shot.file = file;
       shot.capture = { source: 'Native browser PNG; no resizing or sharpening', device_scale_factor: 3, viewport_css: page.viewportSize(), clip_css: shot.clip || null, theme: shot.theme || 'light', captured_at: new Intl.DateTimeFormat('en-CA', {timeZone:'America/Chicago', year:'numeric', month:'2-digit', day:'2-digit'}).format(new Date()), sha256: crypto.createHash('sha256').update(fs.readFileSync(path.join(output, file))).digest('hex') };
       console.log('Captured ' + shot.id);

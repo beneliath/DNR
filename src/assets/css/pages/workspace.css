@@ -715,3 +715,10 @@ html body .date-picker-calendar { background: var(--paper) !important; border-ra
     html body .dashboard-page .dashboard-summary-card, html body .section-index button { transition: none; transform: none; }
   }
 }
+
+/* Both manuals link to a full-size browser example for closer inspection. */
+figure.manual-screenshot { margin: 1rem 0 0; max-width: 100%; }
+.manual-screenshot a { display: block; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; cursor: zoom-in; }
+.manual-screenshot a:focus-visible { outline: 3px solid var(--iris); outline-offset: 3px; }
+.manual-screenshot img { display: block; width: 100%; height: auto; }
+.manual-screenshot figcaption { margin-top: .45rem; color: var(--quiet); font-size: .85rem; line-height: 1.4; }

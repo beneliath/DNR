@@ -12,6 +12,12 @@
         $xpath = new DOMXPath($document);
         $tabs = $xpath->query('//nav[@aria-label="' . $label . '"]/a[span[@class="list-count-badge"]]');
         audienceHttpExpect($tabs->length >= 2, 'Both status tabs have badges: ' . $label);
+        parse_str((string) parse_url($path, PHP_URL_QUERY), $query);
+        if (in_array($query['view'] ?? '', ['tags','groups','segments','surveys','preferences'], true)) {
+            $titleNav = $xpath->query('//div[contains(@class,"audience-page-heading")]//nav[@aria-label="' . $label . '"]');
+            audienceHttpExpect($tabs->length === 2 && $titleNav->length === 1, 'One status switch in the title bar: ' . $label);
+            audienceHttpExpect($xpath->query('a[@aria-current="page"]', $titleNav->item(0))->length === 1, 'One selected list: ' . $label);
+        }
         $counts = [];
         foreach ($tabs as $tab) {
             $badge = $xpath->query('span[@class="list-count-badge"]', $tab)->item(0);

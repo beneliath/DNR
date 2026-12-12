@@ -77,7 +77,7 @@ function route(s){
 const targets={
  'inquiry-action':'#inquiry-next-action','presentation-form':'.presentation-fields','presentation-files':'.presentation-assets','presentation-file-pending':'.presentation-assets','presentation-management':'.presentation-management-actions','lifecycle':'[data-engagement-lifecycle]',
  'statistics':'.short-link-report','email-template-fields':'.email-template-field-help','speaker-links':'#speaker-custom-links-heading','email-message':'#body','subscription':'#calendar-subscriptions-title','retention':'#audit-retention-title','link-controls':'[name=target_url]','closeout-amounts':'.closeout-form','recovery-email':'#recovery-email-heading',
- 'digest-preferences':'#notification-preferences-heading','reimbursement-profile':'.profile-reviewer-email','reimbursement-receipts':'[data-receipt-drop]','reimbursement-selection':'.reimbursement-selection-summary','reimbursement-confirm':'.reimbursement-confirm','dashboard-timing':'.dashboard-my-work'};
+ 'digest-preferences':'#notification-preferences-heading','reimbursement-profile':'.profile-reviewer-email','reimbursement-receipts':'[data-receipt-drop]','reimbursement-selection':'.reimbursement-selection-summary','reimbursement-confirm':'.reimbursement-confirm','dashboard-timing':'#my-work'};
 (async()=>{
  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{})});
  const context=await browser.newContext({...(fs.existsSync(session)?{storageState:session}:{}),viewport:{width:desktopWidth,height:1000},deviceScaleFactor,reducedMotion:'reduce'});
@@ -145,6 +145,11 @@ const targets={
    if(s.id==='elevation'){await page.locator('a[data-admin-unlock-link]:visible').first().click();await page.locator('#admin-unlock-dialog[open]').waitFor({state:'visible'});}
    if(s.id==='dark')await page.locator('[data-theme-toggle]').last().click();
    if(s.id==='mobile')await page.locator('[data-nav-toggle]').click();
+   if(s.id==='quick-jump'){
+    await page.locator('[data-jump-open]').click();
+    await page.locator('.jump-dialog input').fill('task');
+   }
+   if(s.id==='task-focus')await page.locator('[data-focus-tasks="today"]').click();
    if(s.id==='recovery-email')await page.locator('.profile-recovery-email > summary').click();
    if(s.id==='backup-confirmation'){
     await page.locator('#backup_admin_password').fill('FictionalPreviewPassword!');
@@ -291,6 +296,10 @@ const targets={
    }else{
     const v=page.viewportSize();clip={x:270,y:0,width:v.width-270,height:mapFigure||['engagement-form','task-form'].includes(s.id)?v.height:Math.min(850,v.height)};
    }
+   if(s.id==='task-focus'){
+    const box=await page.locator('#my-work').boundingBox();
+    clip={x:Math.floor(box.x-8),y:Math.floor(box.y-8),width:Math.ceil(box.width+16),height:Math.ceil(box.height+16)};
+   }
    const footer=page.locator('.app-footer');const fb=await footer.count()?await footer.boundingBox():null;
    if(s.id==='backup'){
     const box=await page.locator('#database-backup-form').evaluate(e=>{const r=e.closest('section').getBoundingClientRect();return {x:r.x,width:r.width,bottom:r.bottom};});
@@ -306,6 +315,11 @@ const targets={
    }
    const file=path.join(output,'screenshots',s.id+'.png');
    const png=await page.screenshot({type:'png',scale:'device',clip,animations:'disabled'});
+   if(s.web_example){
+    const examples=process.env.DNR_MANUAL_EXAMPLES_DIR || path.join(root,'src/assets/docs/examples');
+    fs.mkdirSync(examples,{recursive:true});
+    await page.screenshot({path:path.join(examples,s.id+'.png'),scale:'css',clip,animations:'disabled'});
+   }
    const capture=captureMetadata(file,png,{device_scale_factor:deviceScaleFactor,viewport:page.viewportSize(),clip,source:'native browser PNG; no resizing or sharpening',...(mapProvider?{map_provider:mapProvider}:{})});
    if(releaseUpload){releaseUpload();releaseUpload=null;}
    fs.writeFileSync(path.join(folder,'captures',s.id+'.txt'),body);fs.writeFileSync(path.join(folder,'captures',s.id+'.html'),await page.content());

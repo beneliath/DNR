@@ -7,6 +7,9 @@ $isCollectionView=in_array($view,['forms','form','form-settings','landing-pages'
 $collectionKind=$resource['kind']??($view==='collection-create'?($creationKind??''):null);
 $isFormsView=($view==='collection-create'&&!in_array($creationKind??'',['survey','landing','preferences'],true))||in_array($view,['forms','form-settings'],true)||($isCollectionView&&isset($resource)&&in_array($resource['kind'],['hosted','embedded','popup'],true));
 $isCampaignView=$view==='landing-pages'||($isCollectionView&&$collectionKind==='landing')||in_array($view,['campaigns','campaign','templates','campaign-manager','campaign-plan','campaign-review','campaign-send','campaign-delivery','delivery'],true);$isAiAnalytics=$view==='assistant'&&($aiMode??'content')==='analytics';$isAiWriting=$view==='assistant'&&!$isAiAnalytics;$isContentView=in_array($view,['content','brand'],true)||$isAiWriting;
+if (in_array($view, ['tags','groups'], true)) require __DIR__.'/definition-list.php';
+$titleStatus = (in_array($view, ['tags','groups','segments'], true) && $definitionArchiveAvailable)
+    || (in_array($view, ['surveys','preferences'], true) && $available);
 $analyticsAiQuery=['view'=>'assistant','mode'=>'analytics'];
 if(in_array($view,['home','analytics'],true)){
     $analyticsAiQuery+=array_intersect_key($window,array_flip(['start','end','compare','bots','channel','messages_mode','messages','segment']));
@@ -58,7 +61,8 @@ if(in_array($view,['home','analytics'],true)){
         <?php if($view==='flow-templates'&&!empty($flowPreview)): ?><div class="flow-preview-heading"><a href="<?= $h($url(['view'=>'flow-templates'])) ?>" data-flow-catalog-back aria-label="Back to Flow Templates">←</a><div><nav class="flow-preview-breadcrumbs" aria-label="Breadcrumbs"><a href="<?= $h($url(['view'=>'automations'])) ?>">Automation Flows</a><span>/</span><a data-flow-catalog-back href="<?= $h($url(['view'=>'flow-templates'])) ?>">Flow Templates</a></nav><h1><?= $h($pageTitle) ?></h1></div></div><?php else: ?><div<?= $view==='form'?' class="collection-editor-heading"':($view==='campaign'?' class="campaign-editor-title"':'') ?>>
             <?php if($view==='form'): ?><a class="collection-editor-back" href="<?= $h($url(['view'=>'forms'])) ?>" aria-label="Back to Forms" title="Back to Forms">←</a><a class="audience-logo-wrap collection-editor-logo" href="<?= $h($url(['view'=>'home'])) ?>" data-audience-logo data-dashboard-url="dashboard.php" aria-label="MessageMonkey Home" title="MessageMonkey Home (Ctrl-Click for MOED Dashboard)"><?php readfile(__DIR__.'/../../assets/audience-logo-transparent.svg'); ?></a><?php endif; ?>
             <h1><?= $h($pageTitle) ?><?php if($isAiAnalytics): ?><span class="analytics-ai-beta">Beta</span><?php endif; ?></h1>
-            <?php if($view==='campaign'&&$canManage&&$campaign['status']==='draft'&&audienceCampaignCanRename($campaign)): ?>
+            <?php if ($titleStatus) require __DIR__.'/list-status.php'; ?>
+        <?php if($view==='campaign'&&$canManage&&$campaign['status']==='draft'&&audienceCampaignCanRename($campaign)): ?>
                 <button type="button" data-campaign-op="rename"
                     data-campaign-row="<?= $campaignJson(array_intersect_key($campaign,array_flip(['id','name','version']))) ?>"
                     aria-label="Rename <?= $h($campaign['name']) ?>">Rename</button>

@@ -1,4 +1,10 @@
 <?php
+require_once dirname(__DIR__) . '/manual-example.php';
+$manualExamples = [
+    'home-numbers' => ['home', 'Current Audience Totals and Email Snapshot'],
+    'quick-jump' => ['message-jump', 'Find Campaigns with Quick Jump'],
+    'connection-notes' => ['connection-notes', 'Search and Sort Connection Notes'],
+];
 /** @var bool $canManage Permission supplied by renderAudienceManual(). */
 /** @var bool $canDelete Permission supplied by renderAudienceManual(). */
 ?>
@@ -33,7 +39,9 @@
                 <?php include __DIR__.'/manual-visuals.php'; ?>
                 <div class="manual-topic-grid">
                     <?php foreach($chapter['topics'] as [$topicId,$topicTitle,$topicBody]): ?>
-                    <article class="manual-topic"><h3 id="manual-<?= $h($topicId) ?>"><?= $h($topicTitle) ?></h3><?= str_replace('<ol>','<ol class="manual-steps" role="list">',$topicBody) ?></article>
+                    <article class="manual-topic"><h3 id="manual-<?= $h($topicId) ?>"><?= $h($topicTitle) ?></h3><?= str_replace('<ol>','<ol class="manual-steps" role="list">',$topicBody) ?>
+                        <?php if (isset($manualExamples[$topicId])) renderManualExample(...$manualExamples[$topicId]); ?>
+                    </article>
                     <?php endforeach; ?>
                 </div>
             </section>

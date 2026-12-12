@@ -1148,7 +1148,7 @@
       ]
     },
     "dashboard.php": {
-      "sha256": "5ad5b3521b1504f8774e3046482cdbc0f2e13cbdc8fbc2ce4d5ac760bd5b689f",
+      "sha256": "b06216b2cd37188f70aa3e262586b05fbe01b15cafab20d3bae5975717bcfe04",
       "controls": [
         {
           "kind": "h1",
