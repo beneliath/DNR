@@ -53,11 +53,29 @@ const settle = page => page.evaluate(() => new Promise(resolve => requestAnimati
             await page.setViewportSize({width:1440,height:1000});
             await settle(page);
             assert.equal(await page.locator('.audience-manual [data-mm-card-table]').count(),0,'Desktop restores the original tables');
+            const topics = await page.locator('.manual-topic').evaluateAll(cards => cards.map(card => {
+                const box = card.getBoundingClientRect();
+                return {
+                    id: card.querySelector('h3').id,
+                    fullWidth: box.width >= card.parentElement.clientWidth - 1,
+                    trailingSpace: box.bottom - card.lastElementChild.getBoundingClientRect().bottom
+                };
+            }));
+            assert.ok(topics.find(topic => topic.id === 'manual-subsplash-sync').fullWidth, 'Long sync instructions use the full row');
+            assert.ok(topics.some(topic => !topic.fullWidth), 'Shorter topics can still sit side by side');
+            for (const topic of topics) assert.ok(topic.trailingSpace < 40, topic.id + ' fits its own content');
             for (const table of await page.locator('.audience-manual table').all()) {
                 const cells = await table.locator('tbody tr').first().locator('th,td').evaluateAll(cells=>cells.map(cell=>{const r=cell.getBoundingClientRect();return {x:r.x,y:r.y};}));
                 assert.ok(cells.every(cell=>Math.abs(cell.y-cells[0].y)<1),'Desktop reference cells remain in one row');
                 assert.ok(cells[1].x>cells[0].x,'Desktop columns remain side by side');
             }
+            await page.keyboard.press('/');
+            const search = page.locator('[data-manual-search]');
+            assert.ok(await search.evaluate(input => document.activeElement === input));
+            await search.fill('Scheduled Subsplash Giving Sync');
+            await search.press('Enter');
+            assert.equal(await page.evaluate(() => document.activeElement.id), 'manual-subsplash-sync');
+            assert.ok(await page.locator('#manual-subsplash-sync mark').count() > 0, 'Search highlights the matching topic title');
             assert.deepEqual(errors,[]);
             page.removeAllListeners('pageerror');
         } finally { await browser.close(); }

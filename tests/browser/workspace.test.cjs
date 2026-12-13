@@ -8,6 +8,7 @@ const root = path.resolve(__dirname, '../..');
 const fixture = (...args) => execFileSync('php', args, {cwd: root, encoding: 'utf8'});
 const pages = {
     '/dashboard.php': fixture('tests/browser/workspace-fixture.php', 'coach'),
+    '/help.php': fixture('tests/browser/workspace-fixture.php', 'manual'),
     '/login.php': fixture('tests/browser/workspace-fixture.php', 'login'),
     '/verify_2fa.php': fixture('tests/browser/workspace-fixture.php', 'verify'),
     '/viewer.php': fixture('tests/browser/workspace-fixture.php', 'viewer'),
@@ -47,6 +48,14 @@ async function exercise(engine, width, theme) {
             await page.goto('https://workspace.test' + pathname);
             assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, pathname);
             assert.equal(await page.locator('html.dark-mode').count(), theme === 'dark' ? 1 : 0);
+        };
+        const expectIrisTint = async locator => {
+            await page.waitForFunction(element => {
+                const style = getComputedStyle(element);
+                const swatch = document.createElement('span');
+                swatch.style.color = style.getPropertyValue('--iris-tint');
+                return style.backgroundColor === swatch.style.color;
+            }, await locator.elementHandle());
         };
         await visit('/login.php');
         const scene = page.locator('.auth-scene .landscape');
@@ -132,6 +141,11 @@ async function exercise(engine, width, theme) {
         assert.equal(await jump.getByRole('option').count(), 1);
         await page.keyboard.press('Enter');
         await page.waitForURL('**/audience.php?view=home');
+        if (!mobile) {
+            const themeButton = page.locator('.audience-theme-trigger');
+            await themeButton.hover();
+            await expectIrisTint(themeButton);
+        }
         assert.equal(await page.locator('.audience-overview .ridge-flock').isVisible(), theme === 'light');
         assert.equal(await page.locator('.audience-overview .analytics-audience dd').first().innerText(), '10,000');
         assert.equal(await page.locator('.analytics-metrics meter').first().getAttribute('value'), '98');
@@ -148,6 +162,34 @@ async function exercise(engine, width, theme) {
         await page.keyboard.press('Control+k');
         await search.fill('New Engagement');
         assert.equal(await jump.getByRole('option').count(), 0);
+        if (!mobile) await page.setViewportSize({width: 2224, height: 1100});
+        await visit('/help.php');
+        const example = page.locator('#manual-topic-orientation-quick-jump ~ .manual-screenshot');
+        assert.equal(await example.locator('a').count(), 0, 'Quick Jump is an inline illustration');
+        assert.equal(await example.locator('figcaption').innerText(), 'Quick Jump with Matching Destinations');
+        await example.scrollIntoViewIfNeeded();
+        const image = example.locator('img:visible');
+        const dialogFile = theme === 'dark' ? 'quick-jump.png' : 'quick-jump-dark.png';
+        assert.ok((await image.getAttribute('src')).includes('/' + dialogFile), 'The dialog contrasts with the app theme');
+        assert.equal(await image.getAttribute('alt'), '', 'The caption appears only below the illustration');
+        await page.waitForFunction(img => img.complete && img.naturalWidth > 0, await image.elementHandle());
+        assert.ok(await image.evaluate(img => {
+            return +img.getAttribute('width') === img.naturalWidth && +img.getAttribute('height') === img.naturalHeight;
+        }), 'The manual reserves the exact image proportions while loading');
+        const preview = await image.boundingBox();
+        const instructions = await page.locator('#manual-topic-orientation-quick-jump').boundingBox();
+        assert.ok(preview.width > 0 && preview.width <= 504 && preview.x + preview.width <= page.viewportSize().width);
+        if (!mobile) {
+            assert.equal(preview.width, 504, 'Quick Jump has a larger preview on a wide screen');
+            assert.ok(preview.x >= instructions.x + instructions.width, 'The preview sits beside the instructions');
+            const chapter = page.locator('[data-manual-toc]').nth(1);
+            await chapter.hover();
+            await expectIrisTint(chapter);
+            await expectIrisTint(page.locator('[data-manual-toc].is-active'));
+            await page.locator('.theme-toggle-button').click();
+            assert.ok(!(await image.getAttribute('src')).includes('/' + dialogFile), 'The dialog switches with the theme');
+            assert.equal((await image.boundingBox()).height, preview.height, 'Changing the theme preserves the dialog layout');
+        }
         assert.deepEqual(errors, []);
         return colors;
     } finally {

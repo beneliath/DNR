@@ -20,7 +20,7 @@ $manual_marker_example='[DNR#123.<signed-token>]'; $manual_marker_template='[DNR
 function applicationGeneralWorkLabel(){ return 'General MOED work'; }
 function isSuperAdmin(){ return true; }
 // PDF walkthroughs supply the full-resolution counterparts of the inline examples.
-function renderManualExample($figure, $caption){}
+function renderManualExample($figure, $caption, $inlineDialog=false){}
 ?>'''
 rendered=subprocess.run(['php'],input=context+body,text=True,capture_output=True,check=True).stdout
 root=html.fragment_fromstring(rendered,create_parent='div')
