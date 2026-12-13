@@ -153,7 +153,6 @@ def secure_account_services(document, canonical, directory):
                 raise ValueError('Missing frozen scanner configuration. Requalify this Account before activation.')
             if name not in document['x-moed-active-services']:
                 document['x-moed-active-services'].append(name)
-        services['document-scanner']['image'] = templates['document-scanner']['image']
         for name, service in services.items():
             env = service.get('environment', {})
             if 'DNR_DOCUMENT_SCANNING' in env or name in ('web','downloads','document-scans','receipt-previews'):
@@ -186,6 +185,8 @@ def stage_runtime(root, directory, document, release, timestamp):
         updated['x-moed-active-services'].append('audience-jobs')
     refresh_worker_contracts(updated, canonical)
     secure_account_services(updated, canonical, directory)
+    if 'document-scanner' in updated['services']:
+        updated['services']['document-scanner']['image'] = release['images']['scanner']
     original_images = {kind:document['services'][service]['image'] for kind, service in
         [('app', 'web'), ('database', 'db'), ('ingress', 'ingress')]}
     replacements = {value:release['images'][kind] for kind, value in original_images.items()}

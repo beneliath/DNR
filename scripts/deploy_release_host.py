@@ -102,7 +102,7 @@ def main():
         if release.get('migration_mode') != 'pause-writers':
             raise ValueError('Unknown migration compatibility policy')
         images = release['images']
-        if set(images) != {'app', 'ingress', 'bridge', 'database'} or not all(re.fullmatch(r'ghcr\.io/[a-z0-9._/-]+@sha256:[0-9a-f]{64}', image) for image in images.values()):
+        if set(images) != {'app', 'ingress', 'bridge', 'database', 'scanner'} or not all(re.fullmatch(r'ghcr\.io/[a-z0-9._/-]+@sha256:[0-9a-f]{64}', image) for image in images.values()):
             raise ValueError('Release images must be immutable GHCR digests')
         # The first rollout may publish a notice before the old checkout has its
         # .gitignore entry. Exclude only these runtime files, not source changes.
@@ -264,6 +264,8 @@ def main():
             compose('up', '-d', '--no-build', '--wait', '--wait-timeout', '600')
             for service in ('web', 'downloads', 'document-scans', 'receipt-previews', 'document-scanner'):
                 instance = inspect(container(service))
+                if service == 'document-scanner' and instance['Image'] != inspect(images['scanner'])['Id']:
+                    raise ValueError('Document scanner is not using the qualified image')
                 if instance['State'].get('Health', {}).get('Status') != 'healthy' or (
                         service != 'document-scanner' and 'DNR_DOCUMENT_SCANNING=1' not in instance['Config']['Env']):
                     raise ValueError('Document scanning readiness failed for ' + service)

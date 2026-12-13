@@ -154,7 +154,10 @@ def main():
                       DNR_INGRESS_PROXY_IP=str(test_networks['backend'].network_address + 254))
         owned_images = []
         build_services = []
-        for kind, service in [('APP', 'web'), ('INGRESS', 'ingress'), ('DATABASE', 'db')]:
+        image_services = [('APP', 'web'), ('INGRESS', 'ingress'), ('DATABASE', 'db')]
+        if scanning_only:
+            image_services.append(('SCANNER', 'document-scanner'))
+        for kind, service in image_services:
             image = os.environ.get('DNR_TEST_' + kind + '_IMAGE')
             if not image:
                 image = project + '-' + kind.lower() + ':latest'

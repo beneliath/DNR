@@ -14,7 +14,7 @@ import sys
 import tempfile
 from urllib.parse import urlencode
 
-TEST_IMAGE = re.compile(r'(dnr-test-[0-9a-f]{12})-(?:app|ingress|database):latest')
+TEST_IMAGE = re.compile(r'(dnr-test-[0-9a-f]{12})-(?:app|ingress|database|scanner):latest')
 RESERVE = 16 * 1024**3
 MIN_AGE = timedelta(days=2)
 AGENT = 'com.moed.local-docker-storage'

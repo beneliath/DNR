@@ -245,7 +245,7 @@ class ReleaseWorkflow(unittest.TestCase):
     def test_release_manifest_rejects_unqualified_inputs(self):
         m=dict(format=1,commit='a'*40,version=(ROOT/'VERSION').read_text().strip(),
                migrations=release_manifest.migration_manifest(ROOT),
-               images={k:'ghcr.io/example/dnr/'+k+'@sha256:'+'b'*64 for k in ('app','ingress','bridge','database')},
+               images={k:'ghcr.io/example/dnr/'+k+'@sha256:'+'b'*64 for k in ('app','ingress','bridge','database','scanner')},
                plugin_sha256='c'*64,plugin_version=json.loads((ROOT/'mattermost-plugin/plugin.json').read_text())['version'],
                migration_mode='pause-writers',ci_run_id='1')
         release_manifest.validate(m)
@@ -298,7 +298,7 @@ class ReleaseWorkflow(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory); (root/'.git').mkdir()
             manifest=root/'manifest.json'; expected='a'*40
-            manifest.write_text(json.dumps(dict(commit=expected,migration_mode='pause-writers',images={k:'ghcr.io/example/dnr/'+k+'@sha256:'+'b'*64 for k in ('app','ingress','bridge','database')})))
+            manifest.write_text(json.dumps(dict(commit=expected,migration_mode='pause-writers',images={k:'ghcr.io/example/dnr/'+k+'@sha256:'+'b'*64 for k in ('app','ingress','bridge','database','scanner')})))
             calls=[]
             def run(args,**kwargs):
                 calls.append(args)
@@ -370,7 +370,7 @@ class DeploymentBackupGate(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory); (root/'.git').mkdir()
             expected='a'*40; previous='c'*40
-            images={k:'ghcr.io/example/dnr/'+k+'@sha256:'+'b'*64 for k in ('app','ingress','bridge','database')}
+            images={k:'ghcr.io/example/dnr/'+k+'@sha256:'+'b'*64 for k in ('app','ingress','bridge','database','scanner')}
             manifest=root/'manifest.json'
             manifest.write_text(json.dumps(dict(commit=expected,version='1.11.7',migration_mode='pause-writers',images=images,
                 migrations={'001.sql':hashlib.sha256(b'SELECT 1;').hexdigest()})))
@@ -382,7 +382,7 @@ class DeploymentBackupGate(unittest.TestCase):
             events=[]
             clock=[1000.0]
             def sleep(seconds):
-                self.assertEqual(len([event for event in events if event[:2] == ['docker', 'pull']]), 4,
+                self.assertEqual(len([event for event in events if event[:2] == ['docker', 'pull']]), len(images),
                                  'Download all qualified images before the countdown')
                 clock[0] += seconds
             notice=DeploymentNotice(root, clock=lambda:clock[0], sleep=sleep)

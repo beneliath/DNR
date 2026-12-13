@@ -7,13 +7,14 @@ registry_repository=$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower
 version=$(cat VERSION)
 build_timestamp=$(python3 scripts/release_timestamp.py "$(git show -s --format=%cI "$GITHUB_SHA")")
 mkdir -p release
-for kind in app ingress bridge database; do
+for kind in app ingress bridge database scanner; do
     image="ghcr.io/$registry_repository/$kind:$GITHUB_SHA"
     case "$kind" in
         app) dockerfile=Dockerfile ;;
         ingress) dockerfile=docker/ingress.Dockerfile ;;
         bridge) dockerfile=docker/proton-bridge.Dockerfile ;;
         database) dockerfile=docker/mysql.Dockerfile ;;
+        scanner) dockerfile=docker/document-scanner.Dockerfile ;;
     esac
     if docker manifest inspect "$image" > /dev/null 2> release/registry-error.log; then
         docker pull "$image"
@@ -38,7 +39,7 @@ python3 - <<'PY'
 import json
 from pathlib import Path
 p = Path('release')
-images = {kind: (p / (kind + '.digest')).read_text().strip() for kind in ('app', 'ingress', 'bridge', 'database')}
+images = {kind: (p / (kind + '.digest')).read_text().strip() for kind in ('app', 'ingress', 'bridge', 'database', 'scanner')}
 (p / 'images.json').write_text(json.dumps(images, indent=2) + '\n')
 with open('release/images.env', 'w') as env:
     for kind, image in images.items(): env.write(f'DNR_{kind.upper()}_IMAGE={image}\n')
