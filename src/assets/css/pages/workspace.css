@@ -21,7 +21,9 @@
   --rail-active: #5a50d9;
   --rail-hover: #ffffff13;
 }
-html.dark-mode {
+/* Coach keeps the dark navigation palette even when the page is light. */
+html.dark-mode, .coach-panel, .coach-launcher {
+  color-scheme: dark;
   --paper: #1c2034;
   --canvas: #121524;
   --wash: #22273e;
@@ -38,7 +40,7 @@ html.dark-mode {
   --float: 0 18px 42px #07091870;
   --rail: linear-gradient(168deg, #1b1e38, #111324);
 }
-html:root, html:root.dark-mode {
+html:root, html:root.dark-mode, .coach-panel, .coach-launcher {
   --app-bg: var(--canvas);
   --surface: var(--paper);
   --surface-subtle: var(--wash);
@@ -121,14 +123,18 @@ html:root, html:root.dark-mode {
     font-weight: 650;
   }
   body:not(.audience-app) :is(main, [role="main"]) tbody td { border-color: var(--line); }
-  html body :is(.app-sidebar, .audience-sidebar) {
+  html body :is(.app-sidebar, .audience-sidebar, .coach-panel, .coach-launcher) {
     color: var(--rail-text);
     background: var(--rail) !important;
-    border-right-color: var(--rail-line);
     scrollbar-color: #ffffff35 transparent;
+  }
+  html body :is(.app-sidebar, .audience-sidebar) {
+    border-right-color: var(--rail-line);
     --admin-nav: #ffca91;
     --admin-nav-focus: #ffdfba;
   }
+  /* Legacy dark-mode form rules use this token for labels and textareas. */
+  .coach-panel { --dark-text-color: var(--text); }
   html body .app-sidebar .app-brand { margin: 4px 10px 21px; }
   html body .app-sidebar .app-brand-logo { width: min(100%, 168px); filter: brightness(1.23) saturate(.8); }
   html body .app-sidebar .shell-search {
@@ -210,7 +216,6 @@ html:root, html:root.dark-mode {
     box-shadow: 0 3px 12px #11112c35;
   }
   html body .app-sidebar .nav-link > svg { color: inherit; }
-  html body .app-sidebar .nav-link .message-monkey-nav-logo-light { filter: invert(1); }
   html body .app-sidebar .sidebar-account { color: #fff; border-color: var(--rail-line); }
   html body .app-sidebar .sidebar-account-link :is(span,small,strong) { color: var(--rail-text); }
   html body .app-sidebar .sidebar-account button { color: var(--rail-text); background: var(--rail-hover); border-color: var(--rail-line); }

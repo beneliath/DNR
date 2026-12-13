@@ -78,7 +78,7 @@ $listTotal=count($items);$listPage=min($listPage,max(1,(int)ceil($listTotal/$lis
     $tagHeaderParams=['view'=>'tags','definition_status'=>$definitionStatus,'list_search'=>$listSearch,'list_size'=>$listSize];
     ?>
     <section class="audience-tags-card" aria-label="Tags">
-        <div class="audience-definition-controls mm-search-row">
+        <div class="audience-definition-controls mm-search-row definition-list-bar">
             <form method="get" class="audience-list-search audience-definition-search"><?php audienceInputs($baseForm+['view'=>'tags','definition_status'=>$definitionStatus,'tag_sort'=>$tagSort,'list_size'=>$listSize]); ?><label class="search-with-icon"><?php audienceNavIcon('search'); ?><input id="tag-list-search" type="search" autocomplete="off" name="list_search" list="tag-search-options" placeholder="Search Tags" aria-label="Search Tags" value="<?= $h($listSearch) ?>"></label><button type="submit" data-mm-search-text="tag-list-search">Search</button></form>
             <?php if($canDelete): ?><div class="audience-definition-toolbar"><?php include __DIR__.'/definition-selection.php'; ?></div><?php endif; ?>
             <form method="get" class="audience-definition-sort"><?php audienceInputs($baseForm+$tagHeaderParams); ?><label for="tag-sort">Sort By</label><select id="tag-sort" name="tag_sort" data-auto-submit><?php foreach($tagSortOptions as $value=>$label): ?><option value="<?= $value ?>"<?= $tagSort===$value?' selected':'' ?>><?= $label ?></option><?php endforeach; ?></select></form><a class="mm-clear-all" href="<?= $h($url(array_replace($tagHeaderParams,['list_search'=>'']))) ?>">Clear All</a>

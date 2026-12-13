@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 // Exercise the real page markup without database reads or a signed-in session.
 chdir(__DIR__ . '/../../src');
+if (($argv[1] ?? '') === 'coach') putenv('DNR_AI_COACH_ENABLED=1');
 require 'functions.php';
 require 'dashboard_helpers.php';
 require 'follow_up_task_helpers.php';

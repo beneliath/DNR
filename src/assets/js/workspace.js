@@ -26,6 +26,49 @@
         new ResizeObserver(syncNotesBar).observe(notesBar);
     }
 
+    const listBar = document.querySelector('.definition-list-bar');
+    if (listBar) {
+        const list = listBar.parentElement;
+        const heading = document.querySelector('.audience-definition-heading');
+        const title = heading.firstElementChild;
+        const actions = heading.querySelector('.audience-actions');
+        const selection = listBar.querySelector('[data-definition-actions]');
+        const topbar = document.querySelector('.audience-topbar');
+        let anchor = heading, fitsTitle = false;
+
+        // Keep the original forms in place so typing, selection and keyboard focus survive scrolling.
+        const pin = () => {
+            const pinned = listBar.getBoundingClientRect().top <= anchor.getBoundingClientRect().bottom + 0.5;
+            listBar.classList.toggle('is-pinned', pinned);
+            listBar.classList.toggle('in-title', fitsTitle && pinned);
+        };
+        const measure = () => {
+            const bounds = list.getBoundingClientRect();
+            const header = heading.getBoundingClientRect();
+            anchor = getComputedStyle(heading).position === 'sticky' ? heading : topbar;
+            const height = anchor === heading ? header.height : 0;
+            const start = Math.max(0, title.getBoundingClientRect().right + 20 - bounds.left);
+            const end = Math.max(0, bounds.right - actions.getBoundingClientRect().left + 20);
+            const barHeight = listBar.getBoundingClientRect().height;
+            // Leave room for the search field and use a full row for expanded bulk actions.
+            const gap = parseFloat(getComputedStyle(listBar).columnGap);
+            const required = Array.from(listBar.children).slice(1)
+                .reduce((width, item) => width + item.offsetWidth + gap, 260);
+            fitsTitle = height >= barHeight && bounds.width - start - end >= required && (!selection || selection.hidden);
+            listBar.style.setProperty('--list-gutter', bounds.left - header.left + 'px');
+            listBar.style.setProperty('--list-heading', height + 'px');
+            listBar.style.setProperty('--list-inset', (height - barHeight) / 2 + 'px');
+            listBar.style.setProperty('--list-start', start + 'px');
+            listBar.style.setProperty('--list-end', end + 'px');
+            pin();
+        };
+        const sizes = new ResizeObserver(measure);
+        [list, heading, title, actions, selection].forEach(node => { if (node) sizes.observe(node); });
+        window.addEventListener('scroll', pin, {passive: true});
+        window.addEventListener('resize', measure);
+        measure();
+    }
+
     const filters = document.querySelector('.task-focus');
     if (filters) {
         const tasks = document.querySelectorAll('#my-work .dashboard-task-list > li');

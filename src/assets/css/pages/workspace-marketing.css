@@ -140,6 +140,14 @@
     gap: 6px 24px;
     max-width: 100%;
   }
+  /* Center the visible letters, including the descenders in Tags, Segments, Groups and Surveys.
+     Subscriber Preferences already centers on its cap height. */
+  body[data-mm-workspace] .audience-page-heading.audience-definition-heading h1,
+  body[data-mm-workspace] .audience-content:has([data-collection-view="surveys"]) .audience-page-heading h1 {
+    margin: 0;
+    line-height: 1;
+    padding-block-end: .2em;
+  }
   body[data-mm-workspace] .audience-page-heading :is(.audience-definition-tabs,.audience-lifecycle-tabs) {
     display: flex;
     flex-wrap: wrap;
@@ -158,10 +166,16 @@
     min-height: 40px;
     font-size: .9rem;
     font-weight: 600;
+    line-height: 1.5;
     color: var(--quiet);
     border: 0;
     border-radius: 10px;
     white-space: nowrap;
+  }
+  body[data-mm-workspace] .audience-page-heading .list-count-badge {
+    line-height: 1.4;
+    min-height: 1.65em;
+    padding-block: 0;
   }
   body[data-mm-workspace] .audience-page-heading :is(.audience-definition-tabs,.audience-lifecycle-tabs) > a:is([aria-current],:hover) {
     color: var(--iris);
@@ -169,6 +183,75 @@
   }
   @media (pointer: coarse) {
     body[data-mm-workspace] .audience-page-heading :is(.audience-definition-tabs,.audience-lifecycle-tabs) > a { min-height: 44px; }
+  }
+  /* Keep the Tags and Segments controls in the heading when they fit, or flush below it. */
+  body.audience-app .definition-list-bar {
+    --list-top: calc(var(--audience-shell-offset,0px) + var(--audience-topbar-height,68px));
+    position: sticky;
+    top: calc(var(--list-top) + var(--list-heading,0px));
+    z-index: 3;
+    padding-block: 8px;
+    margin-block: -8px 12px;
+    row-gap: 8px;
+  }
+  body.audience-app .definition-list-bar.is-pinned::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -2px calc(-1 * var(--list-gutter)) -4px;
+    background: var(--canvas);
+    border-bottom: 1px solid var(--line);
+    pointer-events: none;
+  }
+  body.audience-app .definition-list-bar.in-title {
+    top: calc(var(--list-top) + var(--list-inset));
+    margin-inline: var(--list-start) var(--list-end);
+    flex-wrap: nowrap;
+  }
+  body.audience-app .definition-list-bar.in-title::before { inset: 0; border: 0; }
+  body.audience-app .definition-list-bar :is(.audience-definition-search,.definition-selection,.audience-check) { margin: 0; }
+  body.audience-app .definition-list-bar .audience-check { min-height: 44px; padding: 0; }
+  body.audience-app .definition-list-bar .audience-definition-toolbar { padding: 0; }
+  @media (min-width: 1181px) {
+    body.audience-app .definition-list-bar:has([data-definition-actions]:not([hidden])) { flex-wrap: wrap; }
+    body.audience-app .definition-list-bar .audience-definition-toolbar:has([data-definition-actions]:not([hidden])) {
+      flex-basis: 100%;
+      order: 1;
+    }
+  }
+  @media (max-width: 1180px) {
+    body.audience-app .definition-list-bar {
+      display: grid;
+      grid-template-columns: minmax(0,1fr) auto;
+      gap: 6px 12px;
+    }
+    body.audience-app .definition-list-bar :is(.audience-definition-search,.audience-definition-toolbar) {
+      grid-column: 1 / -1;
+      max-width: none;
+    }
+    body.audience-app .definition-list-bar .audience-definition-sort { width: 100%; margin: 0; }
+    body.audience-app .definition-list-bar .audience-definition-sort select { flex: 1; min-width: 0; max-width: none; }
+    body.audience-app .definition-list-bar .mm-clear-all { justify-self: end; }
+  }
+  @media (min-width: 600px) and (max-width: 1180px) {
+    body.audience-app .definition-list-bar:has([data-definition-actions][hidden]) :is(.audience-definition-search,.audience-definition-toolbar) { grid-column: auto; }
+  }
+  @media (max-width: 680px) {
+    body[data-mm-workspace] .audience-page-heading > div:has(> :is(.audience-definition-tabs,.audience-lifecycle-tabs)) { column-gap: 10px; }
+    body[data-mm-workspace] .audience-page-heading:has(> div > :is(.audience-definition-tabs,.audience-lifecycle-tabs)) { padding-block: 10px; row-gap: 6px; }
+    body.audience-app .definition-list-bar .definition-selection:has([data-definition-actions]:not([hidden])) {
+      display: grid;
+      grid-template-columns: repeat(6,minmax(0,1fr));
+      gap: 6px 12px;
+      width: 100%;
+    }
+    body.audience-app .definition-list-bar [data-definition-actions]:not([hidden]) { display: contents; }
+    body.audience-app .definition-list-bar .audience-check { grid-column: span 4; gap: 8px; }
+    body.audience-app .definition-list-bar [data-definition-count] { grid-column: span 2; text-align: right; }
+    body.audience-app .definition-list-bar [data-definition-actions] button { grid-column: span 3; padding-inline: 6px; }
+  }
+  @media (max-height: 680px) {
+    body.audience-app #audience-content:has(.definition-list-bar) .audience-page-heading { position: static; }
   }
   body.audience-app .audience-notes-list .audience-note { padding: 20px 24px; }
   body.audience-app .audience-notes { container: notes / inline-size; }

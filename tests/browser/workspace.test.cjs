@@ -7,11 +7,13 @@ const {chromium, webkit} = require(process.env.DNR_PLAYWRIGHT_MODULE || 'playwri
 const root = path.resolve(__dirname, '../..');
 const fixture = (...args) => execFileSync('php', args, {cwd: root, encoding: 'utf8'});
 const pages = {
-    '/dashboard.php': fixture('tests/browser/workspace-fixture.php'),
+    '/dashboard.php': fixture('tests/browser/workspace-fixture.php', 'coach'),
     '/login.php': fixture('tests/browser/workspace-fixture.php', 'login'),
     '/viewer.php': fixture('tests/browser/workspace-fixture.php', 'viewer'),
     '/audience.php': fixture('tests/browser/audience-home-fixture.php')
 };
+// Exercise the real source checks that can prevent the panel from opening.
+const walkthroughs = fixture('-r', 'require "src/ai_coach_helpers.php"; echo json_encode(aiCoachVerifiedWalkthroughs(), JSON_THROW_ON_ERROR);');
 
 async function exercise(engine, width, theme) {
     const browser = await engine.launch();
@@ -33,6 +35,9 @@ async function exercise(engine, width, theme) {
         await page.route('**/*', route => {
             const url = new URL(route.request().url());
             if (url.origin !== 'https://workspace.test') return route.abort();
+            if (url.pathname === '/ai_coach.php' && url.search === '?walkthroughs=1') {
+                return route.fulfill({contentType: 'application/json', body: walkthroughs});
+            }
             if (pages[url.pathname]) return route.fulfill({contentType: 'text/html', body: pages[url.pathname]});
             if (url.pathname.startsWith('/assets/')) return route.fulfill({path: path.join(root, 'src', url.pathname)});
             return route.fulfill({status: 404, body: ''});
@@ -57,6 +62,31 @@ async function exercise(engine, width, theme) {
         }
         const jump = page.locator('.jump-dialog');
         const search = jump.getByRole('combobox');
+        if (mobile) await page.locator('[data-nav-toggle]').click();
+        const monkey = page.locator('.app-sidebar a[href="audience.php?view=home"]');
+        assert.equal(await monkey.locator('img, svg').count(), 1);
+        assert.equal(await monkey.locator('svg.message-monkey-nav-icon').isVisible(), true);
+        assert.equal(await monkey.evaluate(link =>
+            getComputedStyle(link.querySelector('svg g')).fill === getComputedStyle(link).color
+        ), true);
+        const launcher = page.locator(mobile ? '.coach-navigation-entry' : '.coach-launcher');
+        const coach = page.locator('#moed-coach');
+        await launcher.click();
+        await coach.waitFor({state: 'visible'});
+        assert.equal(await launcher.getAttribute('aria-expanded'), 'true');
+        assert.ok(await coach.locator('[data-coach-workflow]').count() > 0);
+        const colors = await coach.evaluate(panel => {
+            const style = getComputedStyle(panel);
+            const field = getComputedStyle(panel.querySelector('textarea'));
+            return [style.backgroundImage, style.color, field.backgroundColor, field.color,
+                getComputedStyle(panel.querySelector('label')).color];
+        });
+        if (theme === 'dark') {
+            assert.equal(colors[0], await page.locator('.app-sidebar').evaluate(nav => getComputedStyle(nav).backgroundImage));
+        }
+        await coach.getByRole('button', {name: 'Minimize AI Coach'}).click();
+        await coach.waitFor({state: 'hidden'});
+        assert.equal(await launcher.getAttribute('aria-expanded'), 'false');
         if (mobile) {
             await page.locator('[data-nav-toggle]').click();
             await page.locator('[data-jump-open]').click();
@@ -83,16 +113,17 @@ async function exercise(engine, width, theme) {
         await search.fill('New Engagement');
         assert.equal(await jump.getByRole('option').count(), 0);
         assert.deepEqual(errors, []);
+        return colors;
     } finally {
         await browser.close();
     }
 }
 
 (async () => {
-    for (const theme of ['light', 'dark']) {
-        await exercise(chromium, 1366, theme);
-        await exercise(chromium, 768, theme);
-        await exercise(webkit, 390, theme);
+    for (const [engine, width] of [[chromium, 1366], [chromium, 768], [webkit, 390]]) {
+        const dark = await exercise(engine, width, 'dark');
+        const light = await exercise(engine, width, 'light');
+        assert.deepEqual(light, dark, 'AI Coach keeps the dark palette in light mode');
     }
-    console.log('Workspace navigation, task filters, permission visibility and password controls passed');
+    console.log('Workspace navigation, AI Coach, task filters, permission visibility and password controls passed');
 })().catch(error => { console.error(error); process.exitCode = 1; });

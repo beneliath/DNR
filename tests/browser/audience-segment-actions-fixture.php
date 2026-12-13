@@ -5,7 +5,7 @@ require __DIR__.'/../../src/functions.php';
 require __DIR__.'/../../src/audience_store.php';
 $view='segments';$role=$argv[1]??'admin';$tab=$argv[2]??'active';$unlocked=($argv[3]??'locked')==='unlocked';
 parse_str($argv[5]??'',$_GET);
-$definitionArchiveAvailable ??= false;
+$definitionArchiveAvailable ??= isset($_GET['definition_status']);
 $_SESSION=['user_id'=>11,'username'=>'fixture-'.$role,'role'=>$role,'_csrf_token'=>'fixture-token'];
 if($unlocked)$_SESSION['_admin_elevated_at']=time();
 $h=static fn($value)=>htmlspecialchars((string)$value,ENT_QUOTES,'UTF-8');
@@ -25,5 +25,9 @@ $segments=[['id'=>7,'audience_id'=>1,'version'=>3,'name'=>'Newsletter subscriber
 $segmentCounts=[7=>['active'=>128,'archived'=>3],8=>['active'=>24,'archived'=>17]];
 foreach(array_slice($tags,2)as$tag){$segments[]=['id'=>$tag['id'],'audience_id'=>1,'version'=>1,'name'=>$tag['name'],'created_at'=>'2026-10-20 12:00:00','updated_at'=>'2026-10-21 12:00:00','filters_json'=>'{"match":"all","rules":[]}'];$segmentCounts[(int)$tag['id']]=['active'=>0,'archived'=>0];}
 $catalog=audienceRuleCatalog($fixtureSegmentFields??[],$tags,$fixtureSegmentGroups??[],$fixtureSegmentCampaigns??[],$fixtureSegmentLinks??[]);
+if (($_GET['definition_status'] ?? '') === 'archived') {
+    foreach ($segments as &$example) $example['archived_at'] = '2026-10-23 12:00:00';
+    unset($example);
+}
 require __DIR__.'/../../src/message_monkey/controllers/segments-data.php';
 echo '<!doctype html><html>';renderPageHead('Segment actions fixture',['styles'=>['assets/css/pages/audience.min.css'],'scripts'=>['assets/js/audience.min.js']]);require __DIR__.'/../../src/templates/audience/workspace.php';echo '</html>';
