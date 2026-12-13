@@ -84,7 +84,9 @@ putenv('DNR_TIMEZONE');
 
 expectGithubVersion(
     str_contains($footer_markup, 'test-repo 1.1.2</a>')
-        && str_contains($footer_markup, '>test-owner</a>')
+        && !str_contains(strip_tags($footer_markup), 'test-owner')
+        && !str_contains($footer_markup, 'href="https://github.com/test-owner"')
+        && str_contains($footer_markup, 'href="https://github.com/' . $test_repository . '"')
         && str_contains($footer_markup, '<time datetime="2026-08-17T07:58:09Z">2026-08-17 02:58:09 CDT</time>')
         && !str_contains($footer_markup, 'pushed <time')
         && str_contains($footer_markup, '/commit/' . $release_commit)
