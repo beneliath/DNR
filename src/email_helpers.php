@@ -211,14 +211,18 @@ function consumeUserEmailToken(mysqli $conn, $token_id)
     return $consumed;
 }
 
+/** Use the same cache revision for hosted PNG and SVG mastheads and previews. */
+function emailBrandLogoQuery(): array
+{
+    return ['v' => applicationVersion(), 'rev' => 'ascent-m-1'];
+}
+
 /** Use the public hosted artwork, with an override for local email delivery. */
 function emailBrandLogoUrl(): string
 {
     $url = trim((string) (getenv('DNR_EMAIL_LOGO_URL') ?: ''));
     if ($url === '') {
-        return applicationPublicUrl(applicationBrandEmailLogo(), [
-            'v' => applicationVersion(), 'rev' => 'transparent-1',
-        ]);
+        return applicationPublicUrl(applicationBrandEmailLogo(), emailBrandLogoQuery());
     }
     if (!filter_var($url, FILTER_VALIDATE_URL)
         || parse_url($url, PHP_URL_SCHEME) !== 'https'

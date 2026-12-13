@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -11 120 120" role="img" aria-label="MOED">
   <style>
     @media (prefers-color-scheme: dark) {
-      .sun { fill: #ffca6b; }
+      .sun { fill: #ffffff; }
       .west { fill: #9a94ff; }
       .east { fill: #d7d8ff; }
       .ink { fill: #f3f3ff; }

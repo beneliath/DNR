@@ -132,7 +132,7 @@ expectTaskNotificationsFeature(
 expectTaskNotificationsFeature(
     is_array($emailLogoSize)
         && ($emailLogoSize[0] ?? 0) === 454
-        && ($emailLogoSize[1] ?? 0) === 78
+        && ($emailLogoSize[1] ?? 0) === 106
         && ($emailLogoSize['mime'] ?? '') === 'image/png',
     'the digest masthead should use the cropped, email-compatible 2x PNG artwork.'
 );

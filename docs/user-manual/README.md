@@ -1,5 +1,18 @@
 # MOED comprehensive PDF manual
 
+## December 13, 2026 · Themes and notifications
+
+The guide shows the mountain M on the cover, sign-in screen, Dashboard,
+sidebar and phone calendar. It explains the theme indicator, animation controls,
+reduced motion, Daily Digest schedule and how to match a void notice to a
+reimbursement request. The Dashboard examples use fictional tasks and a
+confirmed visit. The screenshots show individual frames of the scenery.
+
+After editing the in-app chapters, run `python3 scripts/manual/export-online.py`.
+When the MOED logo changes, regenerate the artwork before building the PDF.
+The cover uses the light SVG directly. Keep the original capture dates for
+older walkthroughs that still illustrate the same steps.
+
 ## December 12, 2026 · Redesigned workspace
 
 The in-app manual and PDF now cover Quick Jump, the password reveal control,

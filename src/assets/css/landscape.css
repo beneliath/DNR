@@ -35,7 +35,11 @@ html.dark-mode .landscape {
   --ridge-ink: #10142c;
   --lights: #ffdc83;
 }
-html.dark-mode .landscape .ridge-flock { display: none; }
+html.dark-mode .landscape .ridge-flock,
+html.dark-mode .ridge-reflection > path,
+html.dark-mode .ridge-water-shadows { display: none; }
+/* The header shows a narrow slice of the valley, below the sign-in sky. */
+:is(.dashboard-heading, .audience-overview) .ridge-glide { transform: translateY(66px); }
 html:not(.dark-mode) .ridge-stars { opacity: .36; }
 html:has(.auth-scene) { scrollbar-gutter: auto; }
 :is(.verification-art, .maintenance-art) { position: absolute; inset: 0; overflow: hidden; }
@@ -85,23 +89,47 @@ html:not(.dark-mode) .auth-scene .ridge-stars,
   /* Each cloud layer has a second copy one tile to the left for a continuous pass. */
   .auth-scene .ridge-clouds { animation: ridge-drift 300s linear infinite; }
   .auth-scene .ridge-wisps { animation: ridge-drift 195s linear infinite; }
-  .auth-scene .ridge-reflection path { animation: ridge-ripple 4s ease-in-out infinite alternate; }
-  .auth-scene .ridge-reflection path + path { animation-direction: alternate-reverse; animation-duration: 3.1s; }
+  .auth-scene .ridge-reflection > path { animation: ridge-ripple 4s ease-in-out infinite alternate; }
+  .auth-scene .ridge-reflection > path + path { animation-direction: alternate-reverse; animation-duration: 3.1s; }
 
-  /* Start in the valley. The flock wraps only once every bird is outside the viewBox. */
-  .auth-scene .ridge-flock { animation: ridge-flight 52s linear var(--flight-start, -24s) infinite; }
+  /* At night all visible reflections are short-lived. Stagger the rows and
+     slow the more widely spaced foreground crests as they approach. */
+  .dark-mode .ridge-shimmer { display: inline; }
+  .auth-scene:not(.is-playing) .ridge-shimmer { display: none; }
+  .ridge-shimmer g:nth-child(2) { --depth: .43s; }
+  .ridge-shimmer g:nth-child(3) { --depth: 1.12s; }
+  .dark-mode .ridge-shimmer use {
+    animation: ridge-shine calc(var(--period, 2.41s) + var(--depth, 0s)) ease-in-out var(--phase, -1.6s) infinite;
+  }
+  .ridge-shimmer use:nth-child(2n) { --period: 1.93s; }
+  .ridge-shimmer use:nth-child(3n) { --period: 2.72s; }
+  .ridge-shimmer use:nth-child(4n) { --period: 2.18s; }
+  .ridge-shimmer use:nth-child(5n) { --period: 3.03s; }
+  .ridge-shimmer use:nth-child(3n+2) { --phase: -.32s; }
+  .ridge-shimmer use:nth-child(3n) { --phase: -2.07s; }
+  .ridge-shimmer use:nth-child(n+6) { --drift: -5px; }
+
+  /* Both turnarounds happen with the entire flock beyond the viewBox. */
+  .auth-scene .ridge-flock { animation: ridge-flight 52s linear var(--flight-start, -24s) infinite alternate; }
   .auth-scene .ridge-glide { animation: ridge-rise 52s ease-in-out var(--glide-start, -24s) infinite; }
-  .auth-scene .ridge-glide g:nth-child(2) { --beat: -.4s; }
-  .auth-scene .ridge-glide g:nth-child(3) { --beat: -1.9s; }
-  .auth-scene .ridge-glide g:nth-child(4) { --beat: -2.6s; }
-  .auth-scene .ridge-glide use { animation: ridge-wingbeat 3.6s ease-in-out var(--beat, 0s) infinite; }
-  .auth-scene .ridge-glide use:first-child { --stroke: -39deg; }
-  .auth-scene .ridge-glide use:last-child { --stroke: 39deg; }
+  :is(.dashboard-heading, .audience-overview) .ridge-flock { animation: ridge-flight 32s linear -16s infinite alternate; }
+  :is(.dashboard-heading, .audience-overview) .ridge-glide { animation: ridge-soar 10s ease-in-out -3s infinite alternate; }
+  .ridge-glide g:nth-child(2) { --beat: -.4s; }
+  .ridge-glide g:nth-child(3) { --beat: -1.9s; }
+  .ridge-glide g:nth-child(4) { --beat: -2.6s; }
+  .ridge-glide use { animation: ridge-wingbeat 3.6s ease-in-out var(--beat, 0s) infinite; }
+  .ridge-glide use:first-child { --stroke: -39deg; }
+  .ridge-glide use:last-child { --stroke: 39deg; }
+  html.dark-mode .ridge-flock, html.dark-mode .ridge-flock * { animation: none; }
   .auth-scene:not(.is-playing) .landscape * { animation-play-state: paused; }
 }
 @keyframes ridge-flight {
   from { transform: translateX(-550px); }
   to { transform: translateX(640px); }
+}
+@keyframes ridge-soar {
+  from { transform: translateY(56px); }
+  to { transform: translateY(94px); }
 }
 @keyframes ridge-rise {
   0%, 100% { transform: translateY(-104px); }
@@ -116,4 +144,11 @@ html:not(.dark-mode) .auth-scene .ridge-stars,
 @keyframes ridge-ripple {
   from { transform: translateX(-5px); opacity: .68; }
   to { transform: translateX(5px); opacity: 1; }
+}
+@keyframes ridge-shine {
+  0%, 100% { opacity: 0; transform: translate(0, -1px); }
+  25% { opacity: .8; }
+  41% { opacity: .18; }
+  58% { opacity: 1; }
+  86% { opacity: 0; transform: translate(var(--drift, 6px), 2px); }
 }

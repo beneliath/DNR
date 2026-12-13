@@ -23,7 +23,8 @@ HTML],
 HTML],
             ['navigation', 'Navigation, Search, and Display', <<<'HTML'
 <p>The sidebar opens Campaigns, Automations, Forms, Audience, Content, Analytics, and the AI tools available to your role. Related pages appear beneath the active area; <strong>Groups</strong> follows <strong>Segments</strong> under Audience. The sidebar control minimizes navigation; on a small screen, use the menu button to open it.</p>
-<p>Use <strong>Search MessageMonkey</strong> in the top bar to find available pages, connections, campaigns, flows, and help. Use each page’s search box for that list. Theme controls in the account tools switch between light and dark display.</p>
+<p>Use <strong>Search MessageMonkey</strong> in the top bar to find available pages, connections, campaigns, flows, and help. Use each page’s search box for that list.</p>
+<p>Use the sun or moon button in the top bar to switch themes. On <strong>Home</strong>, birds cross the valley in light mode and moonlight shimmers on the lake in dark mode. To keep the scene still, turn on reduced motion in your device settings.</p>
 <p>Return here through <strong>User Manual</strong>. Search this guide with words such as “import”, “unsubscribe”, or “schedule”. Press <kbd>/</kbd> to focus the manual search, <kbd>Enter</kbd> to open the first matching topic, and <kbd>Escape</kbd> in the search field to clear it.</p>
 HTML],
             ['lists-actions', 'Lists, Selection, and Action Icons', <<<'HTML'
@@ -53,6 +54,7 @@ HTML],
             ['subscriber-notifications', 'Subscriber Notifications and Daily Summary', <<<'HTML'
 <p>Administrators can open <strong>Audience → Settings → Subscriber Notifications</strong> and choose which events appear in the notification bell or go to verified staff email addresses. Leave an email field blank to disable its alerts.</p>
 <p>The <strong>Daily Summary</strong> is queued even on days with no changes. Individual alerts start with new activity after settings are saved. Imported activity snapshots are excluded. The sending queue and provider limits can delay delivery past the reporting cutoff.</p>
+<p>The <strong>Daily Audience Summary</strong> always shows the night scene. Use the reporting window below the activity counts to check which day the email covers.</p>
 <p>Read the <strong>Daily Audience Summary</strong> in two parts. Subscriptions, pending sign-ups and unsubscribes describe activity in the Chicago reporting window. The audience totals show the current snapshot. <strong>Total Connections</strong> adds Subscribed, Unsubscribed and Non-Subscribed. Pending sign-ups are excluded. <strong>Total Cleaned</strong> and <strong>Total Archived</strong> appear separately.</p>
 HTML],
             ['audience-settings', 'Audience Settings and Bounce Cleaning', <<<'HTML'
@@ -314,6 +316,10 @@ HTML],
             ['inbox-setup', 'Access and Receiving Sources', <<<'HTML'
 <p>Editors and administrators open <strong>Audience → Inbox</strong>. Use its navigation to review To do, Done, all conversations, Trash, drafts, and the available source or label filters.</p>
 <p>An unrestricted administrator manages receiving sources. Follow the Sources setup and routing verification instructions, including an external test message when requested. Preparing a receiving address does not itself send that test. If replies are missing, verify the receiving route and filters before assuming the conversation was deleted.</p>
+HTML],
+            ['inbox-notifications', 'Choose Your Inbox Notifications', <<<'HTML'
+<p>Open <strong>Audience → Inbox → Notifications</strong>. Select <strong>Email Notifications</strong> for new conversations and internal comments, confirm your verified profile address, then choose <strong>Save Preferences</strong>. This changes only your alerts. Open the conversation in Inbox to read the message.</p>
+<p>The email shows daylight before 6 p.m. and the night scene from 6 p.m. until midnight. MessageMonkey checks <strong>My Profile → Display Timezone</strong> when it sends the email. If you leave it unset, the scene follows MOED’s default time zone. Choose UTC to use UTC instead. Switching the app theme does not change these emails.</p>
 HTML],
             ['inbox-reply', 'Reply, Save a Draft, or Add a Note', <<<'HTML'
 <ol><li>Open the conversation and read the latest messages. Verify the connection and the intended recipient.</li><li>Write a reply, optionally starting from a saved message template. Personalize its text and inspect links and attachments.</li><li>Use <strong>Save draft</strong> to keep unfinished work, or <strong>Send reply</strong> after reviewing it. Sending requires unrestricted access and the necessary delivery readiness.</li><li>Check the queued message and its delivery status in the conversation.</li></ol>

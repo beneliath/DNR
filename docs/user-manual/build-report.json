@@ -1,6 +1,6 @@
 {
-  "version": "2.12.15",
-  "edition_date": "December 12, 2026",
+  "version": "2.12.16",
+  "edition_date": "December 13, 2026",
   "pages": 207,
   "screenshots": 127,
   "chapters": 14,
@@ -322,7 +322,7 @@
     "topic-10-set-reimbursement-recipients": 118,
     "topic-10-to-bookkeeper": 118,
     "topic-10-cc-visible-copies": 118,
-    "topic-10-bcc-hidden-copy": 118,
+    "topic-10-bcc-hidden-copy": 119,
     "topic-10-review-the-request-and-its-downloads": 119,
     "topic-10-screen-reference-expenses": 119,
     "topic-10-screen-reference-expense-entry-and-detail": 119,
@@ -371,7 +371,7 @@
     "topic-11-set-up-two-factor-authentication": 139,
     "topic-11-recover-access": 139,
     "topic-11-choose-a-reimbursement-reviewer": 139,
-    "topic-11-change-the-recovery-email-securely": 139,
+    "topic-11-change-the-recovery-email-securely": 140,
     "shot-profile": 141,
     "end-shot-profile": 141,
     "shot-digest-preferences": 142,
@@ -550,7 +550,7 @@
     "__total__": 207
   },
   "outline_entries": 414,
-  "edition_scope": "Application release 2.12.15",
+  "edition_scope": "Application release 2.12.16",
   "sources": [
     "src/bulk_delete.php",
     "src/bulk_delete_helpers.php",
@@ -1173,8 +1173,8 @@
   },
   "readme_appendix": {
     "source": "README.md",
-    "sha256": "f09516b914a87e1a84922031aa41ed805cb8cc38c7ab75b00153fd8fa0fe5810",
-    "bytes": 124694,
+    "sha256": "faa9c9e6eba3111fdb252464052f68e3cece94658a4e26e9b4ad102e5f22747e",
+    "bytes": 124729,
     "start_page": 179,
     "sections": 62,
     "attachment": "README.md"

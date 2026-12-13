@@ -7,7 +7,7 @@ $header = [
     'heading' => $voided ? 'Reimbursement Request Voided' : 'Reimbursement Request',
     'subtitle' => $context['setup']['account_name'],
     'reference' => $request['request_hash'],
-    'logo' => $forDelivery ? emailBrandLogoUrl() : applicationPublicUrl(applicationBrandEmailLogo()),
+    'logo' => $forDelivery ? emailBrandLogoUrl() : applicationPublicUrl(applicationBrandEmailLogo(), emailBrandLogoQuery()),
     'brand' => applicationBrandLabel(),
 ];
 $panel = 'width:100%;table-layout:fixed;border:1px solid #e1e4f0;border-radius:16px;background:#fff';

@@ -5599,7 +5599,7 @@ html.dark-mode .login-secondary-link a {
 
   .mobile-brand-logo {
     display: block;
-    width: min(100%, 180px);
+    width: min(100%, 160px);
     height: auto;
     max-height: 38px;
   }

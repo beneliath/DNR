@@ -72,9 +72,10 @@ expectHeaderScope($current_page === 2, 'The shared header must not overwrite a p
 expectHeaderScope($shell_current_page === 'contacts.php', 'The header should retain its own active-page state.');
 expectHeaderScope(
     substr_count($header_markup, 'class="app-brand-logo"') === 1
-        && str_contains($header_markup, 'class="app-brand-logo" src="assets/dnr-logo-dark.svg?rev=sidebar-dark-1&amp;v=test"')
-        && str_contains($header_markup, 'width="228" height="39"'),
-    'The dark desktop navigation should use the versioned dark-background logo in either theme.'
+        && str_contains($header_markup, 'class="app-brand-logo" src="assets/dnr-logo-sidebar.svg?v=test" data-theme-logo')
+        && str_contains($header_markup, 'data-light-src="assets/dnr-logo-sidebar.svg?v=test" data-dark-src="assets/dnr-logo-dark.svg?v=test"')
+        && str_contains($header_markup, 'width="168" height="39"'),
+    'The sidebar should use the sun or moon logo without changing the dark-background lettering.'
 );
 expectHeaderScope(
     str_contains($header_markup, 'data-nav-preference-cookie="dnr_sidebar_')
@@ -99,7 +100,7 @@ expectHeaderScope(
         && str_contains($header_markup, 'src="assets/dnr-logo.svg?rev=mobile-crop-1&amp;v=test"')
         && str_contains($header_markup, 'data-light-src="assets/dnr-logo.svg?rev=mobile-crop-1&amp;v=test"')
         && str_contains($header_markup, 'data-dark-src="assets/dnr-logo-dark.svg?rev=mobile-dark-1&amp;v=test"')
-        && str_contains($header_markup, 'width="180" height="31"'),
+        && str_contains($header_markup, 'width="160" height="37"'),
     'The current theme-aware DNR logo should render in the mobile application bar.'
 );
 expectHeaderScope(!str_contains($header_markup, 'app-brand-copy'), 'The desktop sidebar should not retain the previous text-only brand.');
@@ -316,7 +317,7 @@ expectHeaderScope(
         && str_contains($login_markup, 'data-theme-logo')
         && str_contains($login_markup, "assetUrl(applicationBrandLogo('light') . '?rev=sidebar-crop-1')")
         && str_contains($login_markup, "assetUrl(applicationBrandLogo('dark') . '?rev=sidebar-dark-1')")
-        && str_contains($login_markup, 'width="320" height="55"'),
+        && str_contains($login_markup, 'width="320" height="74"'),
     'The login page should render one responsive DNR logo with light- and dark-theme sources.'
 );
 
@@ -326,7 +327,7 @@ expectHeaderScope(
         && str_contains($verification_markup, 'data-theme-logo')
         && str_contains($verification_markup, "assetUrl(applicationBrandLogo('light') . '?rev=sidebar-crop-1')")
         && str_contains($verification_markup, "assetUrl(applicationBrandLogo('dark') . '?rev=sidebar-dark-1')")
-        && str_contains($verification_markup, 'width="320" height="55"'),
+        && str_contains($verification_markup, 'width="320" height="74"'),
     'The verification page should render one responsive DNR logo with light- and dark-theme sources.'
 );
 
@@ -394,7 +395,7 @@ expectHeaderScope(
 expectHeaderScope(
     preg_match('/\.app-brand-logo\s*\{[^}]*width:\s*100%;[^}]*max-width:\s*100%;[^}]*height:\s*auto;/s', $modern_styles) === 1
         && preg_match('/\.auth-brand-logo\s*\{[^}]*width:\s*100%;[^}]*max-width:\s*320px;[^}]*height:\s*auto;/s', $modern_styles) === 1
-        && preg_match('/\.mobile-brand-logo\s*\{[^}]*width:\s*min\(100%, 180px\);[^}]*height:\s*auto;[^}]*max-height:\s*38px;/s', $modern_styles) === 1
+        && preg_match('/\.mobile-brand-logo\s*\{[^}]*width:\s*min\(100%, 160px\);[^}]*height:\s*auto;[^}]*max-height:\s*38px;/s', $modern_styles) === 1
         && preg_match('/html\.dark-mode \.app-sidebar nav\s*\{[^}]*background:\s*transparent\s*!important;/s', $modern_styles) === 1
         && preg_match('/\.auth-brand-copy strong\s*\{[^}]*font-size:\s*2\.53125rem;/s', $modern_styles) === 1,
     'The desktop, mobile, and authentication logos should scale cleanly and adapt to dark mode.'

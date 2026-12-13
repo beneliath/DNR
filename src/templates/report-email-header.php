@@ -7,6 +7,7 @@ $landscapeUrl = applicationPublicUrl(
 );
 $bannerColor = $daylight ? '#eeedff' : '#222443';
 $titleColor = $daylight ? '#1c203b' : '#ffffff';
+[$logoWidth, $logoHeight] = isset($header['url']) ? [178, 41] : [227, 53];
 ?>
 <!doctype html>
 <html lang="en" style="color-scheme: light only; supported-color-schemes: light;">
@@ -79,7 +80,7 @@ $titleColor = $daylight ? '#1c203b' : '#ffffff';
                     <table role="presentation" width="100%" style="width:100%"><tr>
                         <td valign="middle">
                             <?php if (isset($header['url'])): ?><a href="<?= $h($header['url']) ?>" style="display:inline-block;vertical-align:middle"><?php endif; ?>
-                            <img class="masthead-logo" src="<?= $h($header['logo']) ?>" alt="<?= $h($header['brand']) ?>" width="227" height="39" style="display:block;width:<?= isset($header['url']) ? 178 : 227 ?>px;max-width:100%;height:auto;border:0">
+                            <img class="masthead-logo" src="<?= $h($header['logo']) ?>" alt="<?= $h($header['brand']) ?>" width="<?= $logoWidth ?>" height="<?= $logoHeight ?>" style="display:block;width:<?= $logoWidth ?>px;max-width:100%;height:auto;border:0">
                             <?php if (isset($header['url'])): ?></a><?php endif; ?>
                         </td>
                         <td align="right" valign="middle" style="padding-left:8px">

@@ -18,8 +18,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "13f25b4c641ff1d8f265422b7f8c8dbbb71f4683661b4987615f6f0a286949d5"
+      "captured_at": "2026-12-13",
+      "sha256": "9a946aca82bd2ef7a6f31ace1e48f126d1b38e312877cac2aac50d429017d8c0"
     },
     "web_example": true
   },
@@ -55,8 +55,8 @@
       },
       "clip_css": null,
       "theme": "dark",
-      "captured_at": "2026-12-12",
-      "sha256": "080c5f3a69b144cf42d0c99d33bbd518d9e6312bc0c3822b91c4654a7f04a6f8"
+      "captured_at": "2026-12-13",
+      "sha256": "65b1dba5953c0c3f956f0989e91638e4db4521f3fe4030d69a4ab4c1910bfd29"
     }
   },
   {
@@ -79,8 +79,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "a28a3909dce07e8332212511e9e1a04c0fc56b85f047d08e2de5b8a07c1c369e"
+      "captured_at": "2026-12-13",
+      "sha256": "101328231e0ac2eba2118341624a525735d602ccb7a868460984f3f7c3362c36"
     }
   },
   {
@@ -157,8 +157,8 @@
       },
       "clip_css": null,
       "theme": "dark",
-      "captured_at": "2026-12-12",
-      "sha256": "1dfc3a21121012ce85025bcdd95141010ddf24a1f94d96c6c730277c258ace1f"
+      "captured_at": "2026-12-13",
+      "sha256": "510566c2dcdab055cb39f2aafe96d0782aa32c647cdedab70b90d58cb7f520ae"
     }
   },
   {
@@ -1286,14 +1286,14 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "4032dd605d3885faf2d0b3c220708f9b1b285303fc33e2893241c98c78e883c9"
+      "captured_at": "2026-12-13",
+      "sha256": "d969ab691f429948c0ac52f4691790c236c2be0fd5ef9488dd36678483e746fd"
     },
     "crop": [
       720,
-      336,
+      204,
       3120,
-      2400
+      1776
     ]
   },
   {
@@ -1819,6 +1819,41 @@
     ]
   },
   {
+    "id": "inbox-notifications",
+    "chapter": 11,
+    "title": "Set up Inbox email notifications",
+    "route": "audience.php?view=inbox&panel=notifications",
+    "steps": [
+      "Open Inbox and choose Notifications. A browser permission warning applies only to browser alerts. You can still receive email.",
+      "Select Email Notifications. Check the address beside Send to and verify it under Manage Profile Email if needed. Choose Save Preferences.",
+      "To change when the email switches to the night scene, open My Profile. Under Personal Details, set Display Timezone and select Save Changes. The scene changes at 6 p.m. in that time zone."
+    ],
+    "clip": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 680
+    },
+    "file": "screenshots/inbox-notifications.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 3,
+      "viewport_css": {
+        "width": 1280,
+        "height": 1000
+      },
+      "clip_css": {
+        "x": 0,
+        "y": 0,
+        "width": 1280,
+        "height": 680
+      },
+      "theme": "light",
+      "captured_at": "2026-12-13",
+      "sha256": "e305307e376f3b7b2332acc7fe20cf4b60d8edc412f0d1abacbe46ec538efb87"
+    }
+  },
+  {
     "id": "conversation",
     "chapter": 11,
     "title": "Review a conversation before replying",
@@ -2228,8 +2263,8 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "d4960a2fbdd269f7458c15946893b9994b7ee0a19f9518b6cdc41ce43c677304"
+      "captured_at": "2026-12-13",
+      "sha256": "02296708921ee69fa35672ed3cc08db40517b1cd779e2b081ae221b9126fe367"
     },
     "crop": [
       720,
