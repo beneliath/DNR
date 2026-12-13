@@ -361,10 +361,6 @@ expectHeaderScope(
     'The footer project name and version should safely open the GitHub project page in a new tab.'
 );
 expectHeaderScope(
-    str_contains($footer_source, "'https://github.com/' . rawurlencode(\$footer_repository_owner)"),
-    'The footer author should safely open the GitHub profile in a new tab.'
-);
-expectHeaderScope(
     preg_match('/\.footer-link\s*\{[^}]*text-decoration:\s*none;/s', $modern_styles) === 1,
     'Footer links should not be underlined.'
 );
@@ -375,7 +371,11 @@ foreach (['/dashboard.php', '/a/example/dashboard.php', '/contacts.php', '/a/exa
     include __DIR__ . '/../src/templates/app-footer.php';
     $footer = ob_get_clean();
     $dashboard = basename($script) === 'dashboard.php';
-    expectHeaderScope(str_contains($footer, '&copy;') && str_contains($footer, 'class="footer-link"'), "Keep footer metadata on $script.");
+    expectHeaderScope(
+        str_contains(strip_tags($footer), '&copy; ' . date('Y') . ' · ' . githubRepositoryParts()[1] . ' ')
+            && str_contains($footer, 'class="footer-link" href="' . githubRepositoryUrl() . '"'),
+        "Show the copyright year and linked project without the repository owner on $script."
+    );
     foreach (['class="footer-ascii-cat"', 'aria-label="ASCII Art Cat"', '(_Y_.)', 'Genesis 49:9,10 ... Revelation 5:5', 'Do you see Him?'] as $marker) {
         expectHeaderScope(substr_count($footer, $marker) === (int) $dashboard, "Only the MOED dashboard displays artwork and its caption ($script).");
     }
