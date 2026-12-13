@@ -14,7 +14,7 @@ require_once __DIR__ . '/integration_auth_helpers.php';
 function coachHttpExpect(bool $condition, string $message): void {
     if (!$condition) throw new RuntimeException($message);
 }
-$uid = 0; $session = ''; $csrf = bin2hex(random_bytes(32));
+$uid = 0; $session = ''; $csrf = '';
 $http = static function (string $path, ?array $body = null, string $token = '', bool $authenticated = true) use (&$session): array {
     $handle = curl_init('http://127.0.0.1/' . $path);
     $form = str_starts_with($path, 'ai_coach_requests.php') || str_starts_with($path, 'ai_coach_improvements.php');
@@ -34,12 +34,18 @@ try {
         ['coach-test-' . bin2hex(random_bytes(5)), password_hash(bin2hex(random_bytes(16)), PASSWORD_DEFAULT)]);
     $uid = (int) $conn->insert_id;
     $user = $conn->execute_query('SELECT * FROM users WHERE id=?', [$uid])->fetch_assoc();
-    session_start();
-    $_SESSION = ['user_id' => $uid, 'username' => $user['username'], 'role' => 'editor',
-        'auth_version' => (int) $user['auth_version'], 'auth_complete' => true, '_csrf_token' => $csrf];
-    completeIntegrationTestMfaSession();
-    $session = session_id();
-    session_write_close();
+    $signIn = static function () use ($conn, $uid, &$session, &$csrf): void {
+        $current = fetchAuthenticationUserById($conn, $uid);
+        session_id('');
+        session_start();
+        $csrf = bin2hex(random_bytes(32));
+        $_SESSION = ['user_id' => $uid, 'username' => $current['username'], 'role' => $current['role'],
+            'authenticated_role' => $current['role'], 'auth_complete' => true, '_csrf_token' => $csrf];
+        completeIntegrationTestMfaSession();
+        $session = session_id();
+        session_write_close();
+    };
+    $signIn();
     coachHttpExpect($http('ai_coach.php?walkthroughs=1', null, '', false)['status'] === 401, 'Anonymous walkthroughs are rejected');
     $home = $http('dashboard.php');
     coachHttpExpect($home['status']===200 && str_contains($home['body'],'data-walkthroughs=')
@@ -121,11 +127,13 @@ try {
     coachHttpExpect($http($statusPath)['status'] === 404, 'Current role cannot recover answers created with higher access');
     $conn->execute_query("UPDATE ai_coach_requests SET user_role='editor' WHERE id=?", [$record['id']]);
     $conn->execute_query("UPDATE users SET role='admin' WHERE id=?", [$uid]);
+    coachHttpExpect($http('ai_coach_requests.php')['status'] === 302, 'Promotion invalidates the editor session');
+    $signIn();
     coachHttpExpect($http('ai_coach_requests.php')['status'] === 403, 'Account administrators cannot read request history');
     coachHttpExpect($http('ai_coach_improvements.php?source=' . $record['id'])['status'] === 403, 'Account administrators cannot read requests through improvements');
     coachHttpExpect($http('ai_coach_requests.php', ['action' => 'prepare_clear'], $csrf)['status'] === 403, 'Account administrators cannot clear requests');
     if (!accountsEnabled()) {
-        echo "Coach HTTP inference and access checks passed; SuperAdmin review coverage requires an Account-enabled disposable server.\n";
+        fwrite(STDOUT, "Coach HTTP inference and access checks passed; SuperAdmin review coverage requires an Account-enabled disposable server.\n");
         return;
     }
     $conn->execute_query('UPDATE users SET is_superadmin=1 WHERE id=?', [$uid]);
@@ -234,10 +242,11 @@ try {
     coachHttpExpect($conn->execute_query('SELECT source_request_id FROM ai_coach_improvements WHERE id=?', [$caseId])->fetch_assoc()['source_request_id'] === null, 'Improvement case survives individual deletion');
     coachHttpExpect(array_map('intval', array_column($conn->query('SELECT id FROM ai_coach_requests')->fetch_all(MYSQLI_ASSOC), 'id')) === [(int) $record['id']], 'Only the confirmed request is deleted');
     coachHttpExpect($http('ai_coach_requests.php', $delete, $csrf)['status'] === 400, 'Individual deletion cannot be replayed');
-    session_id($session); session_start(); unset($_SESSION['_ai_coach_last_request']); session_write_close();
     $conn->execute_query("UPDATE users SET role='reviewer' WHERE id=?", [$uid]);
-    $reply = $http('ai_coach.php', ['question' => 'Why do I need to save?', 'step' => 'presentation-save', 'role' => 'admin'], $csrf);
-    coachHttpExpect($reply['status'] === 200, 'Role changes are refreshed before answering');
+    $question = ['question' => 'Why do I need to save?', 'step' => 'presentation-save', 'role' => 'admin'];
+    coachHttpExpect($http('ai_coach.php', $question, $csrf)['status'] === 302, 'Demotion invalidates the admin session');
+    $signIn();
+    coachHttpExpect($http('ai_coach.php', $question, $csrf)['status'] === 200, 'A newly authenticated reviewer can ask the coach');
     $page = $http('help.php');
     coachHttpExpect(str_contains($page['body'], 'data-role="reviewer"'), 'Browser guide receives the current server role');
 } finally {

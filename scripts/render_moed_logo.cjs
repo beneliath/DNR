@@ -7,9 +7,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assets = path.resolve(__dirname, '../src/assets');
 
-const day = {sun: '#f6a62e', west: '#7875ff', east: '#4933c6', ink: '#191940', letters: '#525576'};
+const daylight = sun => ({sun, ink: sun});
+const day = {...daylight('#f6a62e'), west: '#7875ff', east: '#4933c6', letters: '#525576'};
 const night = {sun: '#ffffff', west: '#9a94ff', east: '#d7d8ff', ink: '#f3f3ff', letters: '#b7bcdf'};
-const sidebarDay = {...night, sun: '#ffca6b'};
+const sidebarDay = {...night, ...daylight('#ffca6b')};
 
 // The gaps between the peaks and the horizon let the background show through.
 const mark = [

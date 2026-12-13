@@ -173,7 +173,13 @@ if [ -s "$coach_key_file" ]; then
 fi
 # Reimbursement receipt previews are part of every production application release.
 case "$mode" in
-    production*|prod*) set -- --profile reimbursements "$@" ;;
+    production*|prod*)
+        export DNR_DOCUMENT_SCANNING=1
+        export DNR_OUTBOUND_EMAIL_POLICY_DEFAULT=0
+        set -- --profile reimbursements --profile scanning "$@" ;;
+esac
+case "$mode" in
+    development*"-smtp"*|dev*"-smtp"*) set -- -f docker-compose.dev-smtp.yaml "$@" ;;
 esac
 case "$mode" in
     development|dev)

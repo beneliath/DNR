@@ -72,7 +72,7 @@ try {
         $inspection['file_count']
     ));
 } catch (Throwable $exception) {
-    fwrite(STDERR, "Database restore failed: " . $exception->getMessage() . "\n");
+    fwrite(STDERR, 'Database restore failed: request ' . applicationRequestId() . "\n");
     $exit_status = 1;
 } finally {
     if (is_array($decrypted) && isset($decrypted['path'])) {

@@ -7,6 +7,7 @@ require_once __DIR__ . '/email_inline_image_helpers.php';
 
 require_once __DIR__ . '/application_runtime.php';
 require_once __DIR__ . '/restore_security_helpers.php';
+require_once __DIR__ . '/outbound_email_policy.php';
 
 // Proton limits the complete outgoing message, measured in decimal bytes.
 const SMTP_MAX_MESSAGE_BYTES = 25_000_000;
@@ -936,7 +937,7 @@ final class SmtpSession
             throw new RuntimeException('The SMTP session is closed.');
         }
         $recipient = normalizeAccountEmail($recipient);
-        $replyTo = trim((string) $replyTo);
+        $replyTo = requireOutboundEmailRecipients($recipient, $visibleRecipients, $this->budgetDb) ?? trim((string) $replyTo);
         if ($replyTo !== '') {
             $replyTo = normalizeAccountEmail($replyTo);
         }

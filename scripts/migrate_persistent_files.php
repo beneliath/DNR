@@ -15,7 +15,7 @@ try {
     $count = migratePersistentFiles($conn);
     fwrite(STDOUT, "Persistent storage migration completed: {$count} files converted.\n");
 } catch (Throwable $exception) {
-    fwrite(STDERR, "Persistent storage migration failed: {$exception->getMessage()}\n");
+    applicationLog('error', 'Persistent storage migration failed');
     exit(1);
 } finally {
     if ($locked) $conn->query("DO RELEASE_LOCK('dnr_persistent_file_migration')");

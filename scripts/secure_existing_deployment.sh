@@ -42,7 +42,7 @@ if [ -e "$environment_path" ]; then
 fi
 
 for secret_name in \
-    mysql_root_password mysql_app_password mysql_backup_password mysql_maintenance_password \
+    mysql_root_password mysql_app_password mysql_backup_password mysql_maintenance_password mysql_file_monitor_password mysql_file_migrator_password \
     mysql_geocoder_password mysql_mail_ingest_password mysql_mail_dispatch_password \
     backup_password
 do
@@ -80,6 +80,8 @@ new_root_password=$(openssl rand -hex 32)
 new_app_password=$(openssl rand -hex 32)
 new_backup_password=$(openssl rand -hex 32)
 new_maintenance_password=$(openssl rand -hex 32)
+new_file_monitor_password=$(openssl rand -hex 32)
+new_file_migrator_password=$(openssl rand -hex 32)
 new_geocoder_password=$(openssl rand -hex 32)
 new_mail_ingest_password=$(openssl rand -hex 32)
 new_mail_dispatch_password=$(openssl rand -hex 32)
@@ -112,6 +114,8 @@ printf '%s' "$new_root_password" > "$secret_directory/mysql_root_password"
 printf '%s' "$new_app_password" > "$secret_directory/mysql_app_password"
 printf '%s' "$new_backup_password" > "$secret_directory/mysql_backup_password"
 printf '%s' "$new_maintenance_password" > "$secret_directory/mysql_maintenance_password"
+printf '%s' "$new_file_monitor_password" > "$secret_directory/mysql_file_monitor_password"
+printf '%s' "$new_file_migrator_password" > "$secret_directory/mysql_file_migrator_password"
 printf '%s' "$new_geocoder_password" > "$secret_directory/mysql_geocoder_password"
 printf '%s' "$new_mail_ingest_password" > "$secret_directory/mysql_mail_ingest_password"
 printf '%s' "$new_mail_dispatch_password" > "$secret_directory/mysql_mail_dispatch_password"
@@ -123,6 +127,8 @@ if [ ! -s "$secret_directory/dnr_inbound_routing_key" ]; then
     openssl rand -base64 32 > "$secret_directory/dnr_inbound_routing_key"
 fi
 chmod 600 "$secret_directory"/*
+# The host directory is private (0700). Mount only the matching file per worker.
+chmod 444 "$secret_directory/mysql_file_monitor_password" "$secret_directory/mysql_file_migrator_password"
 
 printf "%s\n" \
     '# Database and application secrets are mounted from ignored files.' \
@@ -130,6 +136,8 @@ printf "%s\n" \
     'DNR_MYSQL_APP_PASSWORD_FILE=./secrets/mysql_app_password' \
     'DNR_MYSQL_BACKUP_PASSWORD_FILE=./secrets/mysql_backup_password' \
     'DNR_MYSQL_MAINTENANCE_PASSWORD_FILE=./secrets/mysql_maintenance_password' \
+    'DNR_MYSQL_FILE_MONITOR_PASSWORD_FILE=./secrets/mysql_file_monitor_password' \
+    'DNR_MYSQL_FILE_MIGRATOR_PASSWORD_FILE=./secrets/mysql_file_migrator_password' \
     'DNR_MYSQL_GEOCODER_PASSWORD_FILE=./secrets/mysql_geocoder_password' \
     'DNR_MYSQL_MAIL_INGEST_PASSWORD_FILE=./secrets/mysql_mail_ingest_password' \
     'DNR_MYSQL_MAIL_DISPATCH_PASSWORD_FILE=./secrets/mysql_mail_dispatch_password' \

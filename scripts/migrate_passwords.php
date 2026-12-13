@@ -61,7 +61,7 @@ try {
     }
 } catch (Throwable $exception) {
     $conn->rollback();
-    fwrite(STDERR, "Password migration failed: {$exception->getMessage()}\n");
+    fwrite(STDERR, 'Password migration failed: request ' . applicationRequestId() . "\n");
     exit(1);
 }
 

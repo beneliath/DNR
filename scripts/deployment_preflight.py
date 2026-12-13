@@ -93,6 +93,17 @@ def account_issues(containers, projects, expected):
     return issues
 
 
+def scanner_capacity_issues(projects, containers, available_bytes):
+    # Reserve the full configured scanner ceiling for each new instance. Already
+    # running scanners have their own health checks and need no duplicate allocation.
+    running = {c['Config']['Labels']['com.docker.compose.project'] for c in containers
+        if c.get('State', {}).get('Running') and
+        (c.get('Config', {}).get('Labels') or {}).get('com.docker.compose.service') == 'document-scanner'
+        and 'com.docker.compose.project' in c['Config']['Labels']}
+    needed = len(set(projects) - running) * (4096 + 128) * 1024**2
+    return [] if available_bytes >= needed else ['Insufficient available memory for the per-Account document scanners']
+
+
 def check_host(root, password):
     os.chdir(root)
     if command('git', 'branch', '--show-current') != 'main' or command(
@@ -117,6 +128,9 @@ def check_host(root, password):
     projects = [primary['Config']['Labels']['com.docker.compose.project']]
     members = discover_members(root, config)
     projects += [member['project'] for member in members]
+    available = next(int(line.split()[1]) * 1024 for line in Path('/proc/meminfo').read_text().splitlines()
+                     if line.startswith('MemAvailable:'))
+    issues += scanner_capacity_issues(projects, containers, available)
     for member in members:
         if member['metadata']['commit'] != expected:
             issues.append('Reconcile saved application commit parity for ' + member['key'])

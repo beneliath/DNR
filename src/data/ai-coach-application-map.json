@@ -3314,7 +3314,7 @@
       ]
     },
     "reimbursement_request.php": {
-      "sha256": "7507103fb7834425f346bd967751b7e752651415416bbd6ecdee12f2ca551d8b",
+      "sha256": "c67ac9cb615c982392fba325b3664716a24cdd90d5143dbdf8a78e8dc7cd88db",
       "controls": [
         {
           "kind": "a",
@@ -4359,7 +4359,7 @@
       ]
     },
     "two_factor_settings.php": {
-      "sha256": "7f1ba88a7867ba359ab0b7a9ff9ea7740ba9368bc1f1839b5c5a27b1b83e2ed0",
+      "sha256": "54ec0001d1b7aa8cea6d44423d0853e4a38e9fe8ec4ca18f0eb33a9b78735c1c",
       "controls": [
         {
           "kind": "h1",
@@ -4399,6 +4399,30 @@
         {
           "kind": "button",
           "label": "Change Password"
+        },
+        {
+          "kind": "h2",
+          "label": "Passkey or Security Key"
+        },
+        {
+          "kind": "label",
+          "label": "Current Password",
+          "for": "key-password"
+        },
+        {
+          "kind": "label",
+          "label": "Current Authenticator Code",
+          "for": "key-code"
+        },
+        {
+          "kind": "button",
+          "label": "Register Key",
+          "name": "action"
+        },
+        {
+          "kind": "button",
+          "label": "Remove Key",
+          "name": "action"
         },
         {
           "kind": "h2",
@@ -4482,11 +4506,15 @@
       ]
     },
     "verify_2fa.php": {
-      "sha256": "8376171c48e382f0870c3614f1144fb31fe585a8c06b6254d5136fc5afa59b08",
+      "sha256": "a0ad8ed96393d4ac308f899bcd226a954a1bfcca20f8dbf67ddbe9cb9912de00",
       "controls": [
         {
           "kind": "h1",
           "label": "Verification"
+        },
+        {
+          "kind": "button",
+          "label": "Use a Passkey or Security Key"
         },
         {
           "kind": "label",

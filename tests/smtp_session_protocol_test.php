@@ -380,7 +380,8 @@ foreach (['final-timeout'=>'timeout', 'post-data-failure'=>'disconnect', 'partia
     expectSmtpSessionProtocol($failed['child_status'] === 0 && $failed['client_type'] === SmtpUncertainDeliveryException::class
         && $failed['messages'] === 1 && $failed['connections'] === 1, 'An ambiguous final acknowledgement must never replay: ' . $scenario);
     expectSmtpSessionProtocol(str_contains($failed['log'], '"outcome":"' . $diagnostic . '"')
-        && str_contains($failed['log'], '"smtp_message_id":"<stable-delivery-id@dnr.invalid>"')
+        && str_contains($failed['log'], substr(hash('sha256', '<stable-delivery-id@dnr.invalid>'), 0, 24))
+        && !str_contains($failed['log'], 'stable-delivery-id@')
         && preg_match('/"acknowledgement_ms":\d+/', $failed['log']), 'Ambiguity records its exact cause, stable ID and timing.');
     if ($diagnostic !== 'progress_failure') expectSmtpSessionProtocol($failed['client_transport'] === $diagnostic, 'The transport cause survives exception wrapping.');
 }

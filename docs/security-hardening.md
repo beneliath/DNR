@@ -1,0 +1,70 @@
+# Security rollout and verification
+
+Apply one qualified release to the primary account and every active member. The checks below describe release requirements. Passing local tests does not establish the state of a deployed account.
+
+## Before upgrading
+
+1. Record the account inventory and check the host with the release preflight. Check disk space, host routes and every Docker network, including stopped containers. Each backend /24 uses its lower /25 for dynamic allocation and reserves .254 for ingress. For custom networks set a matching `DNR_BACKEND_IP_RANGE` that excludes all static addresses. Correct existing conflicting pools during a planned maintenance window.
+2. Budget 4 GiB for each additional ClamAV instance and 128 MiB for its queue worker. Allow signature downloads and reserve time for the initial receipt backlog. Keep the existing backup, writer pause, rehearsal and recovery safeguards.
+3. Confirm the primary secrets directory is private (0700). The release stages two new random credentials after backup verification. To stage them in advance or for a local upgrade, run `python3 scripts/storage_worker_secrets.py secrets` from the project root. The helper preserves existing credentials. Sites with custom secret paths must provision the two configured files themselves. Each needs a distinct random alphanumeric value of at least 32 characters. For file-backed Compose secrets, keep the parent directory at 0700 and make each individually mounted file readable by the corresponding container user. Keep credentials out of Git, shell history and logs.
+4. Use the qualified release workflow for production. For a local upgrade, take a verified backup first, recreate the database service with the two new secret mounts using the existing project's Compose files, run the canonical grants and migrations, then recreate both file services and the application containers. Retain the volumes. A missing credential stops upgrade. A previously deployed application image without the new Composer package also needs a rebuild to support keys.
+5. Check readiness and the effective settings below for each account before restoring traffic. Keep the previous release and verified backups until the new release passes. A failed migration, scan or recovery gate requires investigation while writers stay paused.
+
+## Mail delivery in development
+
+Leave `DNR_MAIL_TRANSPORT=disabled` by default. For intentional test delivery use a development SMTP mode of `scripts/compose_with_provenance.sh`. It mounts `DNR_LOCAL_RECIPIENT_POLICY_FILE` read-only in web and dispatch. The default is `var/deployment/main-local/recipient-guard.json`. Use a separate, operator-approved file for each account. Recreate the senders after replacing a bind-mounted file.
+
+The version 1 JSON contains `account_key`, positive integer `audience_id` and `segment_id`, `segment_name` equal to `testSegment`, four distinct approved addresses in `recipients` and a `reply_to` selected from them. An optional `expires_at` is an integer Unix timestamp. New approvals should set an expiry. Pre-existing files without one still require live membership checks on every send. Any non-Compose test sender must set `DNR_OUTBOUND_EMAIL_POLICY_REQUIRED=1` and point `DNR_OUTBOUND_EMAIL_POLICY_FILE` at the approved file inside its runtime.
+
+SMTP and SES recheck the account, exact segment rules and active records at delivery. Missing policy, an expired approval, membership drift, an unapproved envelope or visible address, and a restore hold all stop delivery. Replies are pinned to the approved address. Review queued messages after a denial before retrying. Do not disable the guard to clear a queue.
+
+## Uploaded documents and worker access
+
+Production starts both `document-scanner` and `document-scans`. Verify both are healthy and that `DNR_DOCUMENT_SCANNING=1` is effective for web, downloads, receipt previews and the worker. Check the worker heartbeat, a successful signature probe, no signatures older than 72 hours, no unscanned legacy receipts and no pending job older than 15 minutes. A scanner outage should enqueue a retry and leave the previous approved version available. Investigate rejected receipts before relying on a reimbursement report. Continue enforcing existing type, storage and size checks.
+
+| Job | Allowed work | Required secret |
+| --- | --- | --- |
+| File monitor | Bounded metadata and checksum checks, storage health and temporary chunk housekeeping | `dnr_mysql_file_monitor_password` |
+| File migrator | Move existing file and portrait data into persistent storage | `dnr_mysql_file_migrator_password` |
+| Maintenance | Separately authorized preview and pruning of unused files | Dedicated maintenance credential |
+
+Neither file job needs the application password, MFA key, routing key or platform key. Inspect grants and mount names without printing secret values. Follow the [storage pruning procedure](storage-and-delivery-operations.md) for cleanup.
+
+## Identity and unattended work
+
+The session settings use [NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html#aal2) as a benchmark. The defaults are 3,600 seconds idle, 86,400 seconds absolute and 900 seconds between session ID rotations. Configuration accepts integer seconds from 300 through 86,400 and rejects an idle window longer than the absolute lifetime. Check environment overrides on existing deployments. Admin Unlock retains its separate five-minute window and existing extension rules.
+
+A two-minute warning lets users save or copy work. Only intentional activity can renew the idle window. Background status checks do not renew it. At hard expiry, keep the original tab open, sign in in another tab and copy any unsaved work into a fresh form. The warning does not store drafts. A role change, revoked authentication version or restore invalidates old access.
+
+Primary and standalone administrators with two-factor authentication can register one user-verified [WebAuthn](https://www.w3.org/TR/webauthn-3/) passkey or hardware key in Account Security. Set the canonical HTTPS public origin and keep the per-account `passkeys` volume private to web replicas. Localhost HTTP is supported for development. Use the password and a fresh authenticator code to add, replace or remove a key. Sign-in offers a registered key after the password. If a device is lost, use an authenticator or unused recovery code, remove or replace the lost key, and follow the existing factor-reset process if the authenticator was lost too. Re-enroll after recovery or a credential change invalidates the binding. Keep the local [password blocklist](../src/app/Security/blocked-passwords.txt) under review with each release. It screens new passwords without changing verification of existing hashes.
+
+## Test Account restrictions
+
+TestAdmin, TestEditor and TestReviewer share these denials regardless of renamed profiles, role previews or role changes.
+
+| Area | Always restricted |
+| --- | --- |
+| Users | Registering users, managing other users or their profile pictures, bulk user deletion |
+| Administration | Account settings, task notification reconciliation and security settings |
+| Delivery | Campaign and designer sends, inbox replies, flow activation and delivery configuration |
+| Integrations | Mattermost linking and protected integration configuration |
+
+Check the pinned numeric IDs in the Test Account profile after each approved baseline refresh. Password-only login additionally requires the exact expected username and role, an active ordinary member identity, and the expected MFA state. Verify that switching accounts restores the destination account's own policy. No refresh is required to install this release.
+
+## Logs and release checks
+
+Use the request ID, event code, HTTP status and source location for triage. Restrict access to Docker logs, backups, recovery reports and operator diagnostics. The Compose local log driver rotates at 10 MiB and keeps five files per configured service. Verify the effective driver after container recreation. Check external aggregators separately and expire older historical logs under the site's retention policy.
+
+Run `python3 scripts/security_scans.py secrets` against the candidate Git index. Release CI scans immutable application, database, ingress, bridge and document-scanner images and writes inventory, vulnerability reports and CycloneDX SBOMs under `release/scans`. A fixable high or critical finding blocks the release. Each unfixed high or critical advisory needs an entry in [the advisory register](../operations/image-advisories.json) with `image` (exact inventory digest), `id`, `package`, `version`, `owner` and `review_by` (YYYY-MM-DD, UTC). Expired reviews block qualification. Release references and installed image IDs may differ. Review findings against the precise inventory for each run.
+
+On the deployment host, run `python3 scripts/security_scans.py deployed` under the deployment operator. Check the named Compose projects and optional services in the inventory under `~/.local/state/moed-scans/`. Install the [operator cron entries](../operations/security-checks.cron) only after checking the host paths, project name, time zone, backup window, Docker access and alert forwarding for `moed-security`. These schedule daily rescans of the installed image IDs and a weekly isolated NAS restore. Retain the evidence in restricted storage and review failures promptly.
+
+## Recovery drill
+
+After a fresh backup, use `python3 scripts/verify_nas_recovery.py --report /private/operator/path/drill.json` with a new protected report path on the operator host. The drill checks account coverage, reads back the encrypted off-host key copy and verifies its checksum, then uses the matching key to restore the database, files, source and configuration in isolation. For a separate operator recovery exercise, supply `--recovery-key-file` pointing to an independently recovered copy on private temporary storage. Check `independent_key_used` and securely dispose of the temporary key after the exercise. The scheduled check uses the installed key. A matching encrypted copy alone cannot prove that an operator still has the recovery passphrase.
+
+Review per-account snapshot age, elapsed time, checksums, session revocation, disabled outbound networking, mail hold and total fleet time. The initial limits follow existing backup freshness and timeout settings of 4½ hours and 20 minutes per account. Snapshot age bounds potential data loss. It does not measure lost records. Confirm objectives with operations before rollout. Keep mail held after any actual recovery until an authorized operator has reconciled provider receipts, uncertain sends, subscription changes and consent since the snapshot. Follow the [recovery procedure](storage-and-delivery-operations.md) before any explicit release of the hold.
+
+## Local qualification
+
+Run the repository PHP and Python suites, the four PHPStan configurations, and the browser tests for `passkey` and `session-activity`. Use `python3 scripts/integration_environment.py` with each of `backups-http`, `scanning` and `recovery` in turn. These create disposable infrastructure, use synthetic data and avoid real recipients. Keep the synthetic timings separate from deployment recovery evidence.

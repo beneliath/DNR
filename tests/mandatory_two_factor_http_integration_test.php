@@ -160,6 +160,15 @@ try {
             'admin_password' => $password, 'admin_code' => array_shift($recovery['editor']), 'backup_password' => $payload['backup_password']]);
         throw new LogicException('Exporter accepted non-admin credentials');
     } catch (RuntimeException $expected) {}
+    $editorPage = $clients['editor']('two_factor_settings.php');
+    mfaExpect(str_contains($editorPage['body'], 'name="session-limits"'), 'Authenticated pages include the session warning');
+    $activity = ['csrf_token'=>mfaCsrf($editorPage), 'activity'=>'1'];
+    $timer = $clients['editor']('session_activity.php', $activity);
+    $limits = json_decode($timer['body'], true, 4, JSON_THROW_ON_ERROR);
+    mfaExpect($timer['status'] === 200 && $limits['remaining'] > 0 && $limits['remaining'] <= $limits['maximum'], 'Activity respects both limits');
+    mfaExpect($clients['editor']('session_activity.php', ['activity'=>'1'])['status'] === 400, 'Activity requires CSRF validation');
+    $conn->execute_query("UPDATE users SET role='reviewer' WHERE id=?", [$ids['editor']]);
+    mfaExpect(mfaLocation($clients['editor']('session_activity.php', $activity), 'login.php'), 'Role change expires the prior session');
     $conn->query('UPDATE users SET auth_version=auth_version+1 WHERE id=' . $ids['admin']);
     mfaExpect($admin($downloadPath)['status'] !== 200, 'Revoking the administrator session revokes existing download access');
     // Administrative factor reset invalidates the session and requires enrollment again.

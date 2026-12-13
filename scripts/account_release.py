@@ -81,15 +81,17 @@ def shared_runtime_template(root):
     """Read release-owned contracts without host overrides or container changes."""
     from provision_local_account import clean_environment
     command = ['docker', 'compose', '--env-file', '/dev/null', '--project-directory', str(root),
-               '-f', str(root / 'docker-compose.yaml'), '--profile', 'maintenance', 'config', '--format', 'json']
+               '-f', str(root / 'docker-compose.yaml'), '--profile', 'maintenance', '--profile', 'scanning', 'config', '--format', 'json']
     return json.loads(subprocess.check_output(command, env=clean_environment(), text=True, timeout=45))
 
 
 def refresh_worker_contracts(document, canonical):
     """Upgrade storage/startup contracts while retaining Account settings and topology."""
-    private_volumes = {'audience_exports', 'backup_jobs', 'backup_restore_work'}
+    private_volumes = {'audience_exports', 'backup_jobs', 'backup_restore_work', 'passkeys'}
     for name, service in document['services'].items():
         template = canonical['services'].get(name, {})
+        if 'logging' in template:
+            service['logging'] = copy.deepcopy(template['logging'])
         if name == 'audience-jobs' and 'egress' in template.get('networks', {}):
             # Frozen member runtimes must receive the same read-only provider
             # access as newly provisioned Accounts, using their own network.
@@ -124,6 +126,42 @@ def refresh_worker_contracts(document, canonical):
                 {'name': document['name'] + '_' + volume['source']})
 
 
+def secure_account_services(document, canonical, directory):
+    """Bring previously frozen Accounts up to the same contracts as fresh provisioning."""
+    from storage_worker_secrets import prepare
+    templates = canonical['services']
+    services = document['services']
+    if 'file-monitor' in templates:
+        credentials = prepare(directory, member=True)
+        for secret, path in credentials.items():
+            document.setdefault('secrets', {})[secret] = {'file': str(path), 'name': document['name'] + '_' + secret}
+        for name in ('db', 'migrator'):
+            service = services[name]
+            for entry in templates[name]['secrets']:
+                if entry['source'] not in credentials:
+                    continue
+                if entry['source'] not in {s['source'] for s in service['secrets']}:
+                    service['secrets'].append(copy.deepcopy(entry))
+            service['environment'].update({k:v for k,v in templates[name]['environment'].items()
+                                           if k.startswith('MYSQL_FILE_')})
+        for name in ('file-monitor', 'file-migrator'):
+            for field in ('environment', 'secrets'):
+                services[name][field] = copy.deepcopy(templates[name][field])
+    if 'document-scanner' in templates:
+        for name in ('document-scanner', 'document-scans'):
+            if name not in services:
+                raise ValueError('Missing frozen scanner configuration. Requalify this Account before activation.')
+            if name not in document['x-moed-active-services']:
+                document['x-moed-active-services'].append(name)
+        services['document-scanner']['image'] = templates['document-scanner']['image']
+        for name, service in services.items():
+            env = service.get('environment', {})
+            if 'DNR_DOCUMENT_SCANNING' in env or name in ('web','downloads','document-scans','receipt-previews'):
+                env['DNR_DOCUMENT_SCANNING'] = '1'
+            if env.get('DNR_SESSION_IDLE_SECONDS') == '43200':
+                env['DNR_SESSION_IDLE_SECONDS'] = '3600'
+
+
 def stage_runtime(root, directory, document, release, timestamp):
     """Preserve topology/settings; refresh qualified code binds into a new frozen tree."""
     from account_production import configuration_digest, ingress_security_configuration
@@ -147,6 +185,7 @@ def stage_runtime(root, directory, document, release, timestamp):
     if 'audience-jobs' not in updated['x-moed-active-services']:
         updated['x-moed-active-services'].append('audience-jobs')
     refresh_worker_contracts(updated, canonical)
+    secure_account_services(updated, canonical, directory)
     original_images = {kind:document['services'][service]['image'] for kind, service in
         [('app', 'web'), ('database', 'db'), ('ingress', 'ingress')]}
     replacements = {value:release['images'][kind] for kind, value in original_images.items()}
@@ -247,7 +286,7 @@ def start_and_verify_members(members, config, release, probe_options=()):
     from account_lifecycle_local import inspect
     results = []
     for member in members:
-        compose(member, 'up', '-d', '--no-build', '--no-deps', '--wait', '--wait-timeout', '180', *member['active'])
+        compose(member, 'up', '-d', '--no-build', '--no-deps', '--wait', '--wait-timeout', '600', *member['active'])
         for service in ['db', *member['active']]:
             image = member['document']['services'][service]['image']
             expected_id = inspect(image)['Id']

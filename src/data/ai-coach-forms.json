@@ -424,7 +424,7 @@
       "condition": "Only the signed-in owner can select unclaimed Available expenses or edit an active draft. Mileage must have an Ending Odometer Reading before selection or addition to a request; incomplete mileage is excluded.",
       "source_files": {
         "reimbursements.php": "ae6ec6934271adc82bb5e02c36beee0cd757b4584f2379d02c83729656617f7d",
-        "reimbursement_request.php": "7507103fb7834425f346bd967751b7e752651415416bbd6ecdee12f2ca551d8b",
+        "reimbursement_request.php": "c67ac9cb615c982392fba325b3664716a24cdd90d5143dbdf8a78e8dc7cd88db",
         "reimbursement_requests.php": "264334eedc0e3daac15d2ab93718b53cd742074dc86099002d47b9bbdf7372c6",
         "assets/js/date-picker.mjs": "f2eb49279a81ba810499b12deea80c3ddfe15d342dc8bd651c76275636a0f4c2"
       },
@@ -475,8 +475,8 @@
       "condition": "Review recipients, expense descriptions below each Merchant / Payee in the email preview, report PDF, expense CSV, and receipts before confirming. Reduce Photo Sizes creates smaller email copies without changing original uploads; download the package and check receipt readability. Submission queues email and locks content.",
       "source_files": {
         "reimbursement_submit.php": "7e06bd017aca13aeaa37885bf489317a2ff6eb66d0453ec2a910d60003fd06a8",
-        "reimbursement_submission_helpers.php": "8fdf5352c1482652e48156991f363af8ea60b23a956cf1e18a359330f718d4b1",
-        "reimbursement_request.php": "7507103fb7834425f346bd967751b7e752651415416bbd6ecdee12f2ca551d8b",
+        "reimbursement_submission_helpers.php": "4a94ad143b9c2308c32159b7d1555779d9e6a4bd7155bc19cae6574735451896",
+        "reimbursement_request.php": "c67ac9cb615c982392fba325b3664716a24cdd90d5143dbdf8a78e8dc7cd88db",
         "reimbursement_photo_helpers.php": "ac4c993d867110a05f8183b01fb6391209a9d34a652a24899cb4f5f063cec499",
         "reimbursement_workflow_helpers.php": "2cbe107d07727b9767ec39969d45786e765d91eb8488252ef2970a698e32883c"
       },

@@ -1,5 +1,5 @@
 {
-  "version": "2.12.16",
+  "version": "2.12.17",
   "edition_date": "December 13, 2026",
   "pages": 207,
   "screenshots": 127,
@@ -550,7 +550,7 @@
     "__total__": 207
   },
   "outline_entries": 414,
-  "edition_scope": "Application release 2.12.16",
+  "edition_scope": "Application release 2.12.17",
   "sources": [
     "src/bulk_delete.php",
     "src/bulk_delete_helpers.php",
@@ -1173,8 +1173,8 @@
   },
   "readme_appendix": {
     "source": "README.md",
-    "sha256": "faa9c9e6eba3111fdb252464052f68e3cece94658a4e26e9b4ad102e5f22747e",
-    "bytes": 124729,
+    "sha256": "1be2c8b22a7eac727f717bf66688dd816b82ca070e45fbfdb86d7bb2457446e8",
+    "bytes": 125242,
     "start_page": 179,
     "sections": 62,
     "attachment": "README.md"

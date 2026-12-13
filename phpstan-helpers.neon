@@ -73,9 +73,10 @@ parameters:
         - src/engagement_lifecycle_helpers.php
         - src/engagement_search_helpers.php
         - src/email_helpers.php
+        - src/outbound_email_policy.php
+        - src/passkey_helpers.php
         - src/audience_mail_budget.php
         - src/audience_export_jobs.php
-        - src/email_ascii_footer.php
         - src/email_inline_image_helpers.php
         - src/account_email_change_helpers.php
         - src/follow_up_task_helpers.php

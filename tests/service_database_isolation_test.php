@@ -14,6 +14,13 @@ function expectServiceDatabaseIsolation(bool $condition, string $message): void
 
 $root = dirname(__DIR__);
 $compose = file_get_contents($root . '/docker-compose.yaml');
+foreach (['monitor', 'migrator'] as $job) {
+    $service = explode("\n\n", explode("\n  file-{$job}:\n", $compose, 2)[1], 2)[0];
+    expectServiceDatabaseIsolation(str_contains($service, "MYSQL_USER: dnrfile{$job}")
+        && str_contains($service, "secrets: [dnr_mysql_file_{$job}_password]")
+        && !preg_match('/app-environment|dnr_mysql_app_password|dnr_2fa|inbound_routing/', $service),
+        "File {$job} must have only its own scoped database identity.");
+}
 $mail = file_get_contents($root . '/docker-compose.mail.yaml');
 $smtp = file_get_contents($root . '/docker-compose.smtp.yaml');
 $smtpCa = file_get_contents($root . '/docker-compose.smtp-ca.yaml');

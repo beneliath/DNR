@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 require_once __DIR__.'/audience_store.php';
 require_once __DIR__.'/email_helpers.php';
-require_once __DIR__.'/email_ascii_footer.php';
 
 /** Names, custom fields and GeoIP labels can themselves contain an email address. */
 function audienceSummaryLabel(mixed $value): string
@@ -205,7 +204,6 @@ function audienceDailySummaryEmail(string $audienceName, int $from, int $until, 
     }
     $lines[] = "\nOpen Audience Analytics\n".$analyticsUrl;
     if ($usesDbip) $lines[] = 'IP Geolocation by DB-IP · https://db-ip.com/';
-    $lines[] = "\n".emailAsciiFooterText();
     $h = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     ob_start();
     require __DIR__.'/templates/audience/daily-summary-email.php';

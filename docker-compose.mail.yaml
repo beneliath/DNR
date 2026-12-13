@@ -4,6 +4,7 @@ services:
       DNR_INBOUND_ADDRESS: ${DNR_INBOUND_ADDRESS:-}
 
   mail-ingest:
+    logging: {driver: local, options: {max-size: "10m", max-file: "5"}}
     healthcheck:
       test: ["CMD", "php", "/opt/dnr/bin/check_worker_health.php", "mail-ingest"]
       interval: 30s

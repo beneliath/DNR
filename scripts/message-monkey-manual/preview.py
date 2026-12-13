@@ -30,7 +30,7 @@ for name in ['db-password', '2fa-key']:
     value = base64.b64encode(secrets.token_bytes(32)).decode() if name == '2fa-key' else secrets.token_hex(32)
     (WORK/name).write_text(value); (WORK/name).chmod(0o444)
 shared = [f'{WORK}:/run/manual:ro', f'{ROOT}/scripts:/opt/dnr/bin:ro', f'{ROOT}/migrations:/opt/dnr/migrations:ro']
-db_env = {name:'/run/manual/db-password' for name in ['MYSQL_PASSWORD_FILE','MYSQL_ROOT_PASSWORD_FILE','MYSQL_BACKUP_PASSWORD_FILE','MYSQL_MAINTENANCE_PASSWORD_FILE','MYSQL_GEOCODER_PASSWORD_FILE','MYSQL_MAIL_INGEST_PASSWORD_FILE','MYSQL_MAIL_DISPATCH_PASSWORD_FILE']}
+db_env = {name:'/run/manual/db-password' for name in ['MYSQL_PASSWORD_FILE','MYSQL_ROOT_PASSWORD_FILE','MYSQL_BACKUP_PASSWORD_FILE','MYSQL_MAINTENANCE_PASSWORD_FILE','MYSQL_FILE_MONITOR_PASSWORD_FILE','MYSQL_FILE_MIGRATOR_PASSWORD_FILE','MYSQL_GEOCODER_PASSWORD_FILE','MYSQL_MAIL_INGEST_PASSWORD_FILE','MYSQL_MAIL_DISPATCH_PASSWORD_FILE']}
 db_env.update(MYSQL_DATABASE='dnr', MYSQL_USER='dnruser')
 web_env = dict(DB_HOST='db',MYSQL_DATABASE='dnr',MYSQL_USER='dnruser',MYSQL_PASSWORD_FILE='/run/manual/db-password',
     DNR_2FA_ENCRYPTION_KEY_FILE='/run/manual/2fa-key',DNR_INBOUND_ROUTING_KEY_FILE='/run/manual/2fa-key',

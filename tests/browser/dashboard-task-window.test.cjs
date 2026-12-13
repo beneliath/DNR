@@ -28,12 +28,15 @@ function panel(count) {
             $booking_inquiries[]=['id'=>$i+1,'title'=>'Sample inquiry '.($i+1),'next_action'=>'Review the proposed dates and confirm venue details with the host coordinator',
                 'next_action_due_date'=>'2026-10-13','priority'=>'normal','stage'=>'new'];
         }
+        $readiness_page=1;$readiness_total=${count}===8?10:${count};
         $page=file_get_contents('src/dashboard.php');
         foreach(['my-work','upcoming-engagements','event-readiness','financial-closeouts','booking-inquiries'] as $id) {
             $start=strpos($page,'<section class="dashboard-panel" id="'.$id.'"');
             $end=strpos($page,'</section>',$start)+strlen('</section>');
+            if($id==='event-readiness')echo '<div class="dashboard-attention-grid">';
             if($id==='booking-inquiries')echo '<details><summary>Booking Pipeline</summary>';
             eval('?>'.substr($page,$start,$end-$start));
+            if($id==='financial-closeouts')echo '</div>';
             if($id==='booking-inquiries')echo '</details>';
         }
     `], { cwd: root, encoding: 'utf8' });
@@ -61,6 +64,18 @@ function panel(count) {
         });
         for (const count of [0, 4, 5, 8]) {
             await page.goto(`http://dashboard.test/dashboard.php?count=${count}`);
+            const checkAttentionPanels = async () => {
+                const [readiness, closeouts] = await page.locator('.dashboard-attention-grid > section').evaluateAll(panels =>
+                    panels.map(panel => [panel.offsetTop, panel.offsetHeight, panel.querySelector('.dashboard-panel-heading').offsetHeight]));
+                assert.deepEqual(readiness, closeouts, 'Both attention panels and their headings line up');
+            };
+            await checkAttentionPanels();
+            if (count === 8) {
+                assert.equal(await page.getByRole('navigation', {name: 'Event Readiness Pages'}).count(), 1);
+                await page.locator('#financial-closeouts .dashboard-panel-heading p').evaluate(p => p.style.minHeight = '120px');
+                await checkAttentionPanels();
+                await page.locator('#financial-closeouts .dashboard-panel-heading p').evaluate(p => p.style.removeProperty('min-height'));
+            }
             const list = page.locator('#my-work .dashboard-task-list');
             if (count === 0) {
                 assert.equal(await page.locator('#my-work .dashboard-empty-state').isVisible(), true);

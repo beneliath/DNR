@@ -62,7 +62,7 @@ function checkPersistentStorageBatch(mysqli $conn, int $limit = 8): array
         $state = persistentStorageHealth();
         $cursor = (string) ($state['cursor'] ?? '');
         $errors = (array) ($state['errors'] ?? []);
-        $rows = $conn->execute_query('SELECT * FROM stored_files WHERE storage_key > ? ORDER BY storage_key LIMIT ?',
+        $rows = $conn->execute_query('SELECT storage_key, filename, content_type, size, checksum FROM stored_files WHERE storage_key > ? ORDER BY storage_key LIMIT ?',
             [$cursor, max(1, min(100, $limit))])->fetch_all(MYSQLI_ASSOC);
         $bytes = 0;
         foreach ($rows as $row) {

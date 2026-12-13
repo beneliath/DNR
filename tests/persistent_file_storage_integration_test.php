@@ -115,6 +115,8 @@ try {
     putenv('DNR_FILE_STORAGE_PATH=' . $originalRoot);
     foreach (glob($newRoot . '/*') as $path) unlink($path);
     @unlink($newRoot . '/.lifecycle.lock');
+    @unlink($newRoot . '/.restore-security.json');
+    @unlink($newRoot . '/.restore-security.lock');
     rmdir($newRoot);
     foreach ([$backup, $encrypted, $decrypted] as $file) if ($file !== null) @unlink($file['path']);
     $reader->close();

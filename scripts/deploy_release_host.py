@@ -222,6 +222,8 @@ def main():
                     members, images['app'], backup_password_file, records, verify_migrations=verify_migrations)
             save('backup-verified')
             run(['git', 'merge', '--ff-only', expected])
+            # After the verified backup, stage only missing per-worker passwords.
+            run(['python3', 'scripts/storage_worker_secrets.py', str(root / 'secrets')])
             if account_configuration is not None:
                 reload_account_operators(root)
                 # Still within the writer pause and the shared deployment lock.
@@ -259,7 +261,12 @@ def main():
                 '-e', 'DNR_PUBLIC_BASE_URL=' + public_url,
                 'maintenance', '/opt/dnr/bin/backfill_short_link_qr.php')
             save('starting')
-            compose('up', '-d', '--no-build', '--wait', '--wait-timeout', '180')
+            compose('up', '-d', '--no-build', '--wait', '--wait-timeout', '600')
+            for service in ('web', 'downloads', 'document-scans', 'receipt-previews', 'document-scanner'):
+                instance = inspect(container(service))
+                if instance['State'].get('Health', {}).get('Status') != 'healthy' or (
+                        service != 'document-scanner' and 'DNR_DOCUMENT_SCANNING=1' not in instance['Config']['Env']):
+                    raise ValueError('Document scanning readiness failed for ' + service)
             for service in application_writers():
                 verify_app_replicas(service, compose('ps', '-aq', service), inspect(images['app'])['Id'], inspect)
             if 'ai-coach-tunnel' in compose('config', '--services').splitlines():

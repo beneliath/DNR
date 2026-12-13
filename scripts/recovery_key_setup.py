@@ -5,6 +5,7 @@ import getpass
 import hashlib
 import hmac
 import os
+import re
 from pathlib import Path
 import secrets
 import subprocess
@@ -17,6 +18,17 @@ from online_recovery_backup import inspect
 def key_fingerprint(password_file):
     # A context-bound identifier for a strong existing backup key, never the key.
     return hmac.new(password_file.read_bytes().rstrip(b'\r\n'), b'MOED recovery-key coverage v1', hashlib.sha256).hexdigest()
+
+
+def verify_key_copy(smb, coverage):
+    remote_key = coverage.get('remote_path', '')
+    if not re.fullmatch(r'recovery-key-[a-f0-9]{24}\.dnrenc', remote_key):
+        raise ValueError('Invalid recovery-key receipt')
+    with tempfile.TemporaryDirectory(prefix='moed-key-check-', dir='/tmp') as temporary:
+        copied_key = Path(temporary) / 'key.dnrenc'
+        smb.run(f'get {remote_key} {copied_key}')
+        if sha(copied_key) != coverage.get('sha256'):
+            raise ValueError('NAS recovery-key copy is missing or changed')
 
 
 def protect_key(password_file, phrase_file, image, smb, directory, remote):

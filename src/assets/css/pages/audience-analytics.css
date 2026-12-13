@@ -30,14 +30,17 @@
 .analytics-horizontal-bars svg{display:block;width:100%;height:18px}.analytics-horizontal-bars rect{fill:#4479bd}.analytics-horizontal-bars rect.negative{fill:#c34659}
 .analytics-ai-tools{display:grid;gap:12px;margin-bottom:24px}.analytics-ai-tools>p{margin:0}.analytics-ai-questions{display:flex;flex-wrap:wrap;gap:10px}.analytics-ai-question{gap:8px;white-space:normal;justify-content:flex-start;text-align:left}.analytics-ai-question svg{width:20px;height:20px;flex:0 0 20px;color:var(--audience-primary)}
 html:has(.analytics-report-layout){scrollbar-gutter:stable}
-.analytics-report-layout{display:grid;grid-template-columns:280px minmax(0,1fr);gap:24px;align-items:start;width:100%;max-width:1904px;margin:0}
+/* The prompt rail is separate from the report. Use the final grid column for the footer at both breakpoints. */
+.analytics-report-layout,.audience-page-body:has(.analytics-report-layout)+.app-footer{display:grid;grid-template-columns:280px minmax(0,1fr);gap:24px;align-items:start}
+.analytics-report-layout{width:100%;max-width:1904px;margin:0}
+.audience-page-body:has(.analytics-report-layout)+.app-footer>p{grid-column:-2/-1;max-width:1600px;margin:0}
 .analytics-report-layout>.analytics-workspace{min-width:0;width:100%;max-width:none;margin:0}
 .analytics-report-prompts{min-width:0}
 .analytics-report-prompts .analytics-ai-tools{margin-bottom:0}
 .analytics-report-prompts .analytics-ai-questions{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 .analytics-report-prompts .analytics-ai-question{width:100%;min-width:0;align-items:flex-start;line-height:1.45}
 .analytics-report-prompts .analytics-ai-question svg{margin-top:2px}
-@media(max-width:1200px){.analytics-report-layout{grid-template-columns:minmax(0,1fr)}.analytics-report-prompts .analytics-ai-questions{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:1200px){.analytics-report-layout,.audience-page-body:has(.analytics-report-layout)+.app-footer{grid-template-columns:minmax(0,1fr)}.analytics-report-prompts .analytics-ai-questions{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){.analytics-report-prompts .analytics-ai-questions{grid-template-columns:minmax(0,1fr)}}
 
 /* Keep the Home title, date range and actions together below the app bar. */
@@ -49,6 +52,7 @@ html:has(.analytics-report-layout){scrollbar-gutter:stable}
 
 
 .analytics-home-heading+.audience-page-body{padding-top:24px}
+.analytics-home-heading~.app-footer>p{max-width:1600px;margin-inline:auto}
 .analytics-home-date-tools{display:grid;gap:8px;width:250px;max-width:100%}
 .audience-content:has(.analytics-dashboard)>.audience-page-body{padding-top:16px}
 
@@ -58,8 +62,8 @@ html:has(.analytics-report-layout){scrollbar-gutter:stable}
 .analytics-home-heading>.analytics-home-date-tools{grid-column:2;grid-row:1}
 .analytics-home-heading>.analytics-home-range-summary{grid-column:2;grid-row:2}
 .analytics-home-heading>.audience-actions{grid-column:2/-1;grid-row:1;justify-self:end}
-.analytics-home-layout{display:grid;grid-template-columns:minmax(160px,1fr) minmax(0,1600px) minmax(160px,1fr);align-items:start}
-.analytics-home-layout>.analytics-workspace{grid-column:2;grid-row:1;margin:0;width:100%}
+.analytics-home-layout,.analytics-home-heading~.app-footer{display:grid;grid-template-columns:minmax(160px,1fr) minmax(0,1600px) minmax(160px,1fr);align-items:start}
+.analytics-home-layout>.analytics-workspace,.analytics-home-heading~.app-footer>p{grid-column:2;grid-row:1;margin:0;width:100%}
 }
 @media(max-width:1000px){
 .analytics-home-heading{grid-template-columns:minmax(0,1fr) auto}

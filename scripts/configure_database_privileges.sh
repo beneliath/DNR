@@ -113,6 +113,19 @@ if [ "${#mail_dispatch_password}" -lt 32 ]; then
     exit 1
 fi
 
+file_monitor_password=${MYSQL_FILE_MONITOR_PASSWORD:-}
+if [ -n "${MYSQL_FILE_MONITOR_PASSWORD_FILE:-}" ]; then file_monitor_password=$(cat "$MYSQL_FILE_MONITOR_PASSWORD_FILE"); fi
+case "$file_monitor_password" in
+    ''|*[!A-Za-z0-9]*) echo "Invalid file_monitor database password" >&2; exit 1 ;;
+esac
+[ "${#file_monitor_password}" -ge 32 ] || { echo "Short file_monitor database password" >&2; exit 1; }
+file_migrator_password=${MYSQL_FILE_MIGRATOR_PASSWORD:-}
+if [ -n "${MYSQL_FILE_MIGRATOR_PASSWORD_FILE:-}" ]; then file_migrator_password=$(cat "$MYSQL_FILE_MIGRATOR_PASSWORD_FILE"); fi
+case "$file_migrator_password" in
+    ''|*[!A-Za-z0-9]*) echo "Invalid file_migrator database password" >&2; exit 1 ;;
+esac
+[ "${#file_migrator_password}" -ge 32 ] || { echo "Short file_migrator database password" >&2; exit 1; }
+
 mysql_admin() {
     if [ -n "${DNR_PRIVILEGE_SQL_FILE:-}" ]; then
         cat > "$DNR_PRIVILEGE_SQL_FILE"
@@ -389,7 +402,7 @@ GRANT SELECT, INSERT, UPDATE ON \`${MYSQL_DATABASE}\`.marketing_flow_runs TO '${
 GRANT SELECT, INSERT, UPDATE ON \`${MYSQL_DATABASE}\`.marketing_flow_steps TO '${mail_dispatch_user}'@'%';
 GRANT SELECT ON \`${MYSQL_DATABASE}\`.marketing_fields TO '${mail_dispatch_user}'@'%';
 GRANT SELECT ON \`${MYSQL_DATABASE}\`.marketing_tags TO '${mail_dispatch_user}'@'%';
-GRANT SELECT (id,audience_id,filters_json) ON \`${MYSQL_DATABASE}\`.marketing_segments TO '${mail_dispatch_user}'@'%';
+GRANT SELECT (id,audience_id,name,filters_json) ON \`${MYSQL_DATABASE}\`.marketing_segments TO '${mail_dispatch_user}'@'%';
 GRANT SELECT, INSERT, DELETE ON \`${MYSQL_DATABASE}\`.marketing_contact_tags TO '${mail_dispatch_user}'@'%';
 GRANT SELECT ON \`${MYSQL_DATABASE}\`.marketing_group_categories TO '${mail_dispatch_user}'@'%';
 GRANT SELECT ON \`${MYSQL_DATABASE}\`.marketing_group_options TO '${mail_dispatch_user}'@'%';
@@ -457,5 +470,18 @@ GRANT SELECT ON \`${MYSQL_DATABASE}\`.account_profile TO '${maintenance_user}'@'
 GRANT SELECT, INSERT, UPDATE, DELETE ON \`${MYSQL_DATABASE}\`.* TO '${maintenance_user}'@'%';
 GRANT EXECUTE ON PROCEDURE \`${MYSQL_DATABASE}\`.prune_security_audit_log TO '${maintenance_user}'@'%';
 GRANT EXECUTE ON PROCEDURE \`${MYSQL_DATABASE}\`.prune_operational_mail_history TO '${maintenance_user}'@'%';
+CREATE USER IF NOT EXISTS 'dnrfilemonitor'@'%' IDENTIFIED BY '$file_monitor_password';
+ALTER USER 'dnrfilemonitor'@'%' IDENTIFIED BY '$file_monitor_password';
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'dnrfilemonitor'@'%';
+GRANT SELECT (storage_key,filename,content_type,size,checksum) ON \`${MYSQL_DATABASE}\`.stored_files TO 'dnrfilemonitor'@'%';
+CREATE USER IF NOT EXISTS 'dnrfilemigrator'@'%' IDENTIFIED BY '$file_migrator_password';
+ALTER USER 'dnrfilemigrator'@'%' IDENTIFIED BY '$file_migrator_password';
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'dnrfilemigrator'@'%';
+GRANT SELECT (storage_key,filename,content_type,size,checksum) ON \`${MYSQL_DATABASE}\`.stored_files TO 'dnrfilemigrator'@'%';
+GRANT INSERT (storage_key,filename,content_type,size,checksum), UPDATE (storage_key) ON \`${MYSQL_DATABASE}\`.stored_files TO 'dnrfilemigrator'@'%';
+GRANT SELECT (presentation_id,speaker_id,pdf,filename,storage_key,size,sha256), UPDATE (storage_key,pdf) ON \`${MYSQL_DATABASE}\`.presentation_notes TO 'dnrfilemigrator'@'%';
+GRANT SELECT (id,profile_picture,profile_picture_thumbnail,profile_picture_key,profile_picture_thumbnail_key,profile_picture_mime,profile_picture_thumbnail_mime), UPDATE (profile_picture,profile_picture_thumbnail,profile_picture_key,profile_picture_thumbnail_key) ON \`${MYSQL_DATABASE}\`.users TO 'dnrfilemigrator'@'%';
+GRANT SELECT (id,contact_photo,contact_photo_thumbnail,contact_photo_key,contact_photo_thumbnail_key,contact_photo_mime,contact_photo_thumbnail_mime), UPDATE (contact_photo,contact_photo_thumbnail,contact_photo_key,contact_photo_thumbnail_key) ON \`${MYSQL_DATABASE}\`.contacts TO 'dnrfilemigrator'@'%';
+GRANT SELECT (id,photo,photo_thumbnail,photo_key,photo_thumbnail_key,photo_mime,photo_thumbnail_mime), UPDATE (photo,photo_thumbnail,photo_key,photo_thumbnail_key) ON \`${MYSQL_DATABASE}\`.speakers TO 'dnrfilemigrator'@'%';
 FLUSH PRIVILEGES;
 SQL

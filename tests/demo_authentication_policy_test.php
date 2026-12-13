@@ -15,6 +15,14 @@ if ($allows($user,$profile,'shalom-in-messiah') || $allows($user,$profile,'test-
 foreach (['TestEditor'=>'editor','TestReviewer'=>'reviewer'] as $name=>$role) {
     $u=array_replace($user,['id'=>4,'username'=>$name,'role'=>$role]);
     $p=$profile;$p['settings']['demo_password_only_user_ids']=[$name=>4];
+    foreach (['admin','editor','reviewer'] as $changedRole) {
+        $changed = array_replace($u, ['username'=>'renamed', 'role'=>$changedRole,'two_factor_enabled'=>1]);
+        if (!DemoAuthenticationPolicy::isRestrictedUser($changed,$p,'test-account','member',true)
+            || DemoAuthenticationPolicy::isRestrictedUser($changed,$p,'other','member',true)
+            || DemoAuthenticationPolicy::isRestrictedUser($changed,$profile,'test-account','member',true)) {
+            throw new RuntimeException('Restrictions must follow the demo identity only within its pinned account.');
+        }
+    }
     if (!$allows($u,$p) || $allows($u,$profile) || $allows(array_replace($u,['role'=>'admin']),$p)
         || $allows(array_replace($u,['is_superadmin'=>1]),$p)
         || $allows(array_replace($u,['two_factor_enabled'=>1]),$p)) throw new RuntimeException('Other demo role exception is not correctly pinned.');
@@ -23,5 +31,5 @@ foreach ([['two_factor_enabled'=>1],['username'=>'Changed'],['role'=>'editor']] 
     if (!DemoAuthenticationPolicy::isRestrictedUser(array_replace($user,$change),$profile,'test-account','member',true)) throw new RuntimeException('Mutable fields must not remove identity restrictions.');
 }
 if (DemoAuthenticationPolicy::isRestrictedUser(['id'=>3],$profile,'test-account','member',true)
-    || DemoAuthenticationPolicy::isRestrictedUser($user,$profile,'test-account','primary',true)) throw new RuntimeException('Restrictions widened beyond TestAdmin.');
+    || DemoAuthenticationPolicy::isRestrictedUser($user,$profile,'test-account','primary',true)) throw new RuntimeException('Restrictions widened beyond pinned demo accounts.');
 echo "PASS: demo exception is pinned by account, deployment mode, user ID, exact username, ordinary Admin role, lifecycle, and MFA state.\n";

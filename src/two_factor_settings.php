@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/two_factor_helpers.php';
+require_once __DIR__ . '/passkey_helpers.php';
 startSecureSession();
 requireAccountSecurityAccess();
 requireLogin();
@@ -74,6 +75,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!verifyAndConsumeTotp($conn, $user, $current_code)) {
                 recordAuthenticationFailure($conn, $user_id, 'two_factor');
                 $error = 'The password or authentication code was not accepted.';
+            } elseif (in_array($action, ['save_passkey', 'remove_passkey'], true)) {
+                $remove = $action === 'remove_passkey';
+                if (finishPasskey($user, $remove ? 'remove' : 'create', $_POST['passkey'] ?? null)) {
+                    logSecurityEvent($conn, $remove ? 'passkey_removed' : 'passkey_registered', $user_id, $user_id);
+                    unset($_SESSION['_passkey']);
+                    header('Location: two_factor_settings.php');
+                    exit;
+                }
+                $error = 'Passkey change failed. Try again with a fresh authenticator code.';
             } elseif ($action === 'regenerate_codes') {
                 $codes = generateRecoveryCodes();
                 $conn->begin_transaction();
@@ -108,6 +118,7 @@ $remaining_codes = !empty($user['two_factor_enabled'])
 <!DOCTYPE html>
 <html lang="en">
 <?php renderPageHead(applicationPageTitle('Account Security'), array (
+  'scripts' => [['path' => 'assets/js/passkey.min.js']],
   'styles' =>
   array (
     0 => 'assets/css/style.min.css',
@@ -166,6 +177,26 @@ $remaining_codes = !empty($user['two_factor_enabled'])
     </section>
 
     <?php if (!$must_change_password && !empty($user['two_factor_enabled'])): ?>
+        <?php if ($key = passkeyOptions($user, 'create')): ?>
+        <section class="security-card">
+            <h2>Passkey or Security Key</h2>
+            <p><?= $key['registered'] ? 'One key is registered. Saving a new key replaces it.' : 'No key is registered.' ?>
+                Use your key after entering your password. Keep your authenticator and recovery codes for lost devices.</p>
+            <form method="post" class="security-form" data-passkey="<?= htmlspecialchars($key['options'], ENT_QUOTES, 'UTF-8') ?>">
+                <?= csrfInput() ?>
+                <input type="hidden" name="passkey">
+                <label for="key-password">Current Password</label>
+                <input type="password" id="key-password" name="password" autocomplete="current-password" required>
+                <label for="key-code">Current Authenticator Code</label>
+                <input id="key-code" name="current_code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" required>
+                <button class="security-button" type="submit" name="action" value="save_passkey" data-passkey-start hidden>Register Key</button>
+                <?php if ($key['registered']): ?>
+                    <button class="security-button" type="submit" name="action" value="remove_passkey">Remove Key</button>
+                <?php endif; ?>
+                <p role="status"></p>
+            </form>
+        </section>
+        <?php endif; ?>
         <section class="security-card">
             <h2>Generate New Recovery Codes</h2>
             <p>This invalidates every existing recovery code.</p>

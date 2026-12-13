@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/two_factor_helpers.php';
+require_once __DIR__ . '/passkey_helpers.php';
 startSecureSession();
 requireTwoFactorSchema($conn);
 header('Cache-Control: no-store, max-age=0');
@@ -26,7 +27,7 @@ setDatabaseAuditContext($conn, (int) $user['id'], (string) $user['username']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireValidCsrfToken();
-    $code = trim($_POST['authentication_code'] ?? '');
+    $code = is_string($_POST['authentication_code'] ?? null) ? trim($_POST['authentication_code']) : '';
     $user = fetchAuthenticationUserById($conn, (int) $pending['user_id']);
 
     if (!$user
@@ -47,11 +48,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             $used_recovery_code = false;
             $is_totp_code = preg_match('/^\s*[0-9]{6}\s*$/', $code) === 1;
-            $verified = $is_totp_code
-                ? verifyAndConsumeTotp($conn, $user, $code)
-                : false;
+            $using_key = isset($_POST['passkey']);
+            $verified = $using_key
+                ? finishPasskey($user, 'get', $_POST['passkey'])
+                : ($is_totp_code && verifyAndConsumeTotp($conn, $user, $code));
 
-            if (!$verified && !$is_totp_code) {
+            if (!$using_key && !$verified && !$is_totp_code) {
                 $used_recovery_code = consumeRecoveryCode($conn, (int) $user['id'], $code);
                 $verified = $used_recovery_code;
             }
@@ -60,7 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 resetAuthenticationFailures($conn, (int) $user['id'], 'two_factor');
                 logSecurityEvent(
                     $conn,
-                    $used_recovery_code ? 'recovery_code_login' : 'two_factor_login',
+                    $used_recovery_code ? 'recovery_code_login' : ($using_key ? 'passkey_login' : 'two_factor_login'),
                     (int) $user['id'],
                     (int) $user['id']
                 );
@@ -94,6 +96,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   ),
   'scripts' =>
   array (
+    1 => ['path' => 'assets/js/passkey.min.js'],
     0 =>
     array (
       'path' => 'assets/js/theme-init.min.js',
@@ -114,6 +117,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <h1>Verification</h1>
         <?php if (isset($error)): ?>
             <?php echo formErrorSummary($error); ?>
+        <?php endif; ?>
+        <?php if ($key = passkeyOptions($user, 'get')): ?>
+            <form method="post" data-passkey="<?= htmlspecialchars($key['options'], ENT_QUOTES, 'UTF-8') ?>">
+                <?= csrfInput() ?>
+                <input type="hidden" name="passkey">
+                <button type="submit" data-passkey-start hidden>Use a Passkey or Security Key</button>
+                <p role="status"></p>
+            </form>
         <?php endif; ?>
         <p class="login-help">Enter the six-digit code from your authenticator app or one unused recovery code.</p>
         <form method="post" action="verify_2fa.php">

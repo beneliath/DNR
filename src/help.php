@@ -202,7 +202,7 @@ $manual_access_summary = match ($manual_role) {
 
                 <section class="manual-subsection">
                     <h3>Read the Page Footer</h3>
-                    <p>The footer identifies the application version and, when available, its build date and source revision. Use that information when reporting a problem. The cat illustration, scripture references, and “Do you see Him?” text are static; the earlier lion dialog and linked definition have been removed.</p>
+                    <p>The footer identifies the application version and, when available, its build date and source revision. Use that information when reporting a problem.</p>
                 </section>
 
                 <section class="manual-subsection">
@@ -1234,7 +1234,7 @@ $manual_access_summary = match ($manual_role) {
     </section>
 </main>
 <?php include 'templates/footer.php'; ?>
-<p class="manual-end" id="manual-end" tabindex="-1">End of User Manual</p>
+<div id="manual-end" tabindex="-1"></div>
 <nav class="manual-page-nav" aria-label="Manual Page Navigation">
     <span>User Manual</span>
     <a href="#manual-top"><span aria-hidden="true">↑</span> Top</a>

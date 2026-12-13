@@ -238,7 +238,7 @@
   body[data-mm-workspace] .inbox-top .audience-logo-wrap{display:none}
   body[data-mm-workspace] .inbox-layout{height:auto;min-height:calc(100dvh - 200px);display:block}
   body[data-mm-workspace] :is(.inbox-main,.inbox-list){height:auto;max-height:none;overflow:visible}
-  body[data-mm-workspace] .inbox-page-body{padding:16px}
+  body[data-mm-workspace] :is(.inbox-page-body,.inbox-main>.app-footer){padding:16px}
   body[data-mm-workspace] .inbox-pane-resizer{display:none}
   body[data-mm-workspace] .inbox-layout.inbox-has-detail>.inbox-list{display:none}
   body[data-mm-workspace] .inbox-layout:not(.inbox-has-detail)>.inbox-main.inbox-content-empty{display:none}
@@ -271,7 +271,7 @@
 
 @media screen and (min-width:600px) and (max-width:860px),screen and (min-width:600px) and (max-width:1024px) and (hover:none) and (pointer:coarse){
   body[data-mm-workspace] .template-gallery:is(.template-list,:not(.template-list)){grid-template-columns:repeat(2,minmax(0,1fr))}
-  body[data-mm-workspace] .audience-page-body{padding-inline:24px}
+  body[data-mm-workspace] :is(.audience-page-body,.audience-content>.app-footer){padding-inline:24px}
 }
 
 /* Unfolded touch displays still use a single Inbox pane. Keep its way back

@@ -12,6 +12,6 @@ try {
             (int) ($options['after'] ?? 0), (int) ($options['limit'] ?? 100), isset($options['apply']));
     echo json_encode($result, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . "\n";
 } catch (Throwable $exception) {
-    fwrite(STDERR, 'Key rotation stopped: ' . $exception->getMessage() . "\n");
+    fwrite(STDERR, 'Key rotation stopped: request ' . applicationRequestId() . "\n");
     exit(1);
 }

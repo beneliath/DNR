@@ -277,21 +277,63 @@ function applicationRequestId(): string
 /** @param array<string, mixed> $context */
 function applicationLog(string $level, string $message, array $context = []): void
 {
+    // Treat messages, provider diagnostics, request paths and context as untrusted.
+    // Stable categories and the local call site identify failures without their payloads.
+    $caller = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 1)[0] ?? [];
     $record = [
         'timestamp' => gmdate('c'),
-        'level' => strtolower($level),
-        'message' => $message,
+        'level' => in_array($level, ['debug','info','notice','warning','error','critical'], true) ? $level : 'error',
+        'event' => match ($message) {
+            'SMTP final acknowledgement' => 'smtp.final_ack',
+            'Unhandled application exception' => 'runtime.exception',
+            'Fatal application error' => 'runtime.fatal',
+            'Database connection failed' => 'database.connect',
+            'Application email accepted by development transport' => 'mail.preview',
+            'SES email request failed' => 'ses.failed',
+            'SES connection verification failed' => 'ses.verification_failed',
+            'File storage maintenance failed' => 'storage.maintenance',
+            'Document scan delayed' => 'scanner.delayed',
+            'Passkey options unavailable' => 'passkey.unavailable',
+            'Audience job worker failed' => 'audience.worker_failed',
+            'Background geocoding failed' => 'geocoding.failed',
+            'Persistent storage migration failed' => 'storage.migration',
+            default => 'application.event',
+        },
+        'source' => basename($caller['file'] ?? 'application') . ':' . ($caller['line'] ?? 0),
         'request_id' => applicationRequestId(),
     ];
-    if (isset($_SERVER['REQUEST_METHOD'])) {
-        $record['method'] = (string) $_SERVER['REQUEST_METHOD'];
+    $method = $_SERVER['REQUEST_METHOD'] ?? '';
+    if (in_array($method, ['GET','POST','HEAD','PUT','PATCH','DELETE','OPTIONS'], true)) {
+        $record['method'] = $method;
     }
-    if (isset($_SERVER['REQUEST_URI'])) {
-        $record['path'] = (string) (parse_url((string) $_SERVER['REQUEST_URI'], PHP_URL_PATH) ?: '/');
+    foreach (['status','status_code','duration_ms','acknowledgement_ms','timeout_seconds','attempt','count'] as $field) {
+        if (is_int($context[$field] ?? null)) {
+            $record[$field] = $context[$field];
+        }
     }
-    foreach ($context as $key => $value) {
-        if (is_scalar($value) || $value === null) {
-            $record[(string) $key] = $value;
+    if (in_array($record['event'], ['ses.failed','ses.verification_failed'], true)) {
+        // Keep the operation and opaque AWS correlation ID, never arbitrary provider text.
+        if (in_array($context['operation'] ?? null, ['GetAccount','GetCallerIdentity','GetEmailIdentity',
+            'GetConfigurationSet','GetConfigurationSetEventDestinations','SendEmail'], true)) {
+            $record['operation'] = $context['operation'];
+        }
+        if (is_int($context['http_status'] ?? null) && $context['http_status'] >= 100 && $context['http_status'] <= 599) {
+            $record['http_status'] = $context['http_status'];
+        }
+        if (is_string($context['region'] ?? null) && preg_match('/\A[a-z]{2}-(?:gov-)?[a-z]{3,12}-[0-9]\z/', $context['region'])) {
+            $record['region'] = $context['region'];
+        }
+        if (is_string($context['aws_request_id'] ?? null)
+            && preg_match('/\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/i', $context['aws_request_id'])) {
+            $record['aws_request_id'] = $context['aws_request_id'];
+        }
+    }
+    if ($record['event'] === 'smtp.final_ack') {
+        if (in_array($context['outcome'] ?? '', ['accepted','rejected','timeout','disconnect','progress_failure','write_failure'], true)) {
+            $record['outcome'] = $context['outcome'];
+        }
+        if (is_string($context['smtp_message_id'] ?? null)) {
+            $record['message_fingerprint'] = substr(hash('sha256', $context['smtp_message_id']), 0, 24);
         }
     }
 
@@ -335,12 +377,7 @@ function registerApplicationErrorHandling(): void
     }
 
     set_exception_handler(static function (Throwable $exception): void {
-        applicationLog('error', 'Unhandled application exception', [
-            'exception' => get_class($exception),
-            'error' => $exception->getMessage(),
-            'file' => $exception->getFile(),
-            'line' => $exception->getLine(),
-        ]);
+        applicationLog('error', 'Unhandled application exception');
         if (PHP_SAPI === 'cli') {
             fwrite(STDERR, "The application encountered an unexpected error.\nRequest ID: " . applicationRequestId() . "\n");
             exit(1);
@@ -361,11 +398,7 @@ function registerApplicationErrorHandling(): void
         ) {
             return;
         }
-        applicationLog('critical', 'Fatal application error', [
-            'error' => (string) $error['message'],
-            'file' => (string) $error['file'],
-            'line' => (int) $error['line'],
-        ]);
+        applicationLog('critical', 'Fatal application error');
     });
 }
 

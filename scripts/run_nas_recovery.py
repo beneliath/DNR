@@ -7,16 +7,14 @@ import json
 import os
 from pathlib import Path
 import signal
-import re
 import shutil
-import tempfile
 import subprocess
 import sys
 import time
 from online_recovery_backup import create_online_backup, inspect, utc_now
-from deployment_backup import query, sha
+from deployment_backup import query
 from recovery_host_files import host_recovery_files
-from recovery_key_setup import key_fingerprint
+from recovery_key_setup import key_fingerprint, verify_key_copy
 from replicate_verified_backup import SMB, replicate, inventory
 from recovery_retention import prune_recorded_replicas
 from recovery_accounts import account_directory, resolve_account, resolve_service
@@ -101,14 +99,7 @@ def main():
             if not coverage.get('decrypted_and_verified') or coverage.get('key_fingerprint') != key_fingerprint(password):
                 raise ValueError('A separately protected recovery copy of the current backup key is required')
             smb = SMB('//192.168.1.18/MOED_Backups', config / 'nas.credentials')
-            remote_key = coverage.get('remote_path', '')
-            if not re.fullmatch(r'recovery-key-[a-f0-9]{24}\.dnrenc', remote_key):
-                raise ValueError('Invalid recovery-key receipt')
-            with tempfile.TemporaryDirectory(prefix='moed-key-check-', dir='/tmp') as temporary:
-                copied_key = Path(temporary) / 'key.dnrenc'
-                smb.run(f'get {remote_key} {copied_key}')
-                if sha(copied_key) != coverage.get('sha256'):
-                    raise ValueError('NAS recovery-key copy is missing or changed')
+            verify_key_copy(smb, coverage)
             # Same lock as release deployments: exclude schema changes while the
             # source snapshot, configuration and release identity are captured.
             with (args.project / '.git/dnr-deploy/deploy.lock').open('a') as deploy_lock:

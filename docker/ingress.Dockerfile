@@ -10,6 +10,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && a2enmod headers proxy proxy_http deflate expires rewrite \
     && a2disconf other-vhosts-access-log \
+    && sed -ri '/^[[:space:]]*CustomLog[[:space:]]/s/^/# /' /etc/apache2/sites-available/*.conf \
     && rm -rf /var/www/html/*
 
 COPY docker/apache-security.conf /etc/apache2/conf-available/zz-dnr-security.conf

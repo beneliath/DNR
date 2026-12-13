@@ -35,6 +35,7 @@ final class AudienceStore
     public function subscriberNotifications(): array { $this->read('notifications'); return []; }
     public function userNotifications(): array { return []; }
     public function one(string $sql, array $params = []): ?array {
+        if (str_contains($sql, 'SELECT settings_json FROM marketing_audiences')) return ['settings_json'=>'{}'];
         if (str_contains($sql, 'marketing_jobs')) { $this->read('imports'); return ['n'=>1]; }
         return null;
     }
@@ -48,13 +49,14 @@ final class AudienceStore
     public function analyticsOverview(array $w, bool $drafts = false, bool $email = true): array {
         $totals = $this->analyticsTotals([]);
         return ['totals'=>$totals,'previous'=>$totals,'includes_samples'=>false,'campaigns'=>[],
-            'daily'=>[],'audience'=>['visible_total'=>100,'subscribed'=>75,'added'=>5],
+            'daily'=>[], 'cohorts'=>[], 'previous_cohorts'=>[],
+            'audience'=>['visible_total'=>100,'subscribed'=>75,'added'=>5,'cleaned'=>0,'unsubscribed'=>0],
             'collections'=>[]];
     }
     public function analyticsHomeMetrics(array $w, bool $drafts = false): array { return []; }
     public function analyticsAudienceHistory(array $w, string $source = '', bool $bySource = true): array {
         $this->read('growth');
-        return ['current'=>[],'previous'=>[]];
+        return ['current'=>[],'previous'=>[],'sources'=>[],'unclassified'=>0];
     }
     public function analyticsTimingEvidence(): array {
         $this->read('timing');

@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/email_helpers.php';
-require_once __DIR__.'/email_ascii_footer.php';
 require_once __DIR__.'/user_time_helpers.php';
 
 /** Keep queued alerts free of conversation content and render the scenery at delivery. */
@@ -15,8 +14,7 @@ function audienceInboxAlertCopy(string $url, bool $sample, string $kind): array
         : ($kind === 'comment' ? 'A team member added an internal note to a conversation.' : 'There is a new message in your Audience Inbox.');
     $text = $intro . "\n\nOpen Inbox: " . $url . "\n\n"
         . ($sample ? 'This is a one-time preview. No customer message content is included.'
-            : 'You enabled email notifications in Inbox. Manage delivery in Inbox > Notifications.')
-        . "\n\n" . emailAsciiFooterText();
+            : 'You enabled email notifications in Inbox. Manage delivery in Inbox > Notifications.');
     return ['subject' => $subject, 'text' => $text, 'intro' => $intro];
 }
 

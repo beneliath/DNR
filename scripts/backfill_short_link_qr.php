@@ -13,6 +13,6 @@ try {
     $created = backfillShortLinkQrImages($conn);
     fwrite(STDOUT, "Stored PNG and SVG images for $created links. Existing images were preserved.\n");
 } catch (Throwable $exception) {
-    fwrite(STDERR, "QR image backfill failed: {$exception->getMessage()}\n");
+    fwrite(STDERR, 'QR image backfill failed: request ' . applicationRequestId() . "\n");
     exit(1);
 }

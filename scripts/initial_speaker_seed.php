@@ -32,6 +32,6 @@ try {
         throw new InvalidArgumentException('Usage: initial_speaker_seed.php export | validate FILE | apply FILE');
     }
 } catch (Throwable $error) {
-    fwrite(STDERR, $error->getMessage() . "\n");
+    fwrite(STDERR, 'Initial speaker setup failed: request ' . applicationRequestId() . "\n");
     exit(1);
 }

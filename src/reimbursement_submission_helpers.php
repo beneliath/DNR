@@ -4,7 +4,6 @@ declare(strict_types=1);
 require_once __DIR__ . '/reimbursement_pdf.php';
 require_once __DIR__ . '/reimbursement_limits.php';
 require_once __DIR__ . '/email_helpers.php';
-require_once __DIR__ . '/email_ascii_footer.php';
 require_once __DIR__ . '/reimbursement_photo_helpers.php';
 require_once __DIR__ . '/shared/csv.php';
 require_once __DIR__ . '/reimbursement_record_helpers.php';
@@ -222,7 +221,6 @@ function reimbursementSubmissionMessage(array $context, bool $forDelivery = fals
         ];
     }
     $body .= "\nAttached: {$filename} (ZIP containing the expense report PDF, CSV, and {$receiptDescription}).\nThe CSV has one row per expense; its receipt filenames match the files in the ZIP receipts/ folder.\n\nThank you,\n{$name}\n";
-    $body .= "\n" . emailAsciiFooterText() . "\n";
     $voided = false;
     ob_start();
     require __DIR__ . '/templates/reimbursement-email.php';

@@ -236,14 +236,19 @@ body[data-mm-brand-scroll-restoring] #audience-content{visibility:hidden}
 body.audience-app:has(>.audience-content>.app-footer){display:flex;flex-direction:column;min-height:100dvh}
 body.audience-app:has(>.audience-content>.app-footer)>.audience-topbar{flex-shrink:0}
 .audience-content:has(>.app-footer){display:flex;flex:1;flex-direction:column}
-.audience-app .app-footer{width:fit-content;max-width:100%;margin:0 auto;padding:24px 32px 32px;color:var(--audience-muted);text-align:center}
+.audience-app .app-footer{width:100%;margin:0;padding:24px 32px 32px;color:var(--audience-muted);text-align:left}
 .audience-app .audience-content>.app-footer,.email-designer .designer-panel>.app-footer{margin-top:auto}
-.audience-app .app-footer p{margin:0;font-size:.78rem;overflow-wrap:anywhere}
+.audience-app .app-footer p{margin:0 auto;font-size:.78rem;overflow-wrap:anywhere}
 .audience-app .app-footer .footer-link{color:inherit;text-decoration:none}
 .audience-app .app-footer .footer-link:hover{text-decoration:underline}
-.audience-app .app-footer .footer-ascii-cat{width:max-content;max-width:100%;margin:2lh auto 0;overflow-x:auto;color:inherit;opacity:.35;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;font-size:clamp(.45rem,1.935vw,.522rem);line-height:1.15;white-space:pre;text-align:left}
-.audience-app .inbox-main>.app-footer{margin-top:32px;padding:24px 0 0}
-@media(max-width:700px){.audience-app .app-footer{padding:18px 12px 28px}}
+/* The footer follows the content column, including views with inset panels. */
+.audience-page-body:has(.audience-import-start)+.app-footer>p{max-width:760px}
+.audience-page-body:has(.delivery-page)+.app-footer>p{max-width:1060px}
+.audience-page-body:has(.campaign-send-layout)+.app-footer>p{max-width:1500px}
+.audience-page-body:has(.campaign-delivery-card)+.app-footer>p{max-width:1400px}
+.audience-page-body:has(.flow-report,.flow-overview-dashboard.is-populated)+.app-footer>p{max-width:1600px}
+@media(max-width:1000px){.audience-app .app-footer{padding-inline:20px}}
+@media(max-width:680px){.audience-app .app-footer{padding:18px 12px 28px}}
 .audience-menu{position:relative;border:1px solid var(--audience-control-border);border-radius:4px}
 .audience-menu summary{list-style:none;padding:7px 13px;cursor:pointer;min-height:33px}
 .audience-menu summary::-webkit-details-marker{display:none}
@@ -1404,7 +1409,7 @@ html.has-js .content-brand-logo-stage img:not([data-artwork-fitted]){visibility:
 .collection-brand-logos img{width:100%;height:64px;object-fit:contain}.collection-image-buttons{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px;align-items:center}.collection-image-buttons label{display:flex;align-items:center;gap:8px;margin:0!important;font-size:calc(14px * var(--audience-font-scale, 1))}.collection-image-buttons input[type=file]{max-width:190px;font-size:calc(12px * var(--audience-font-scale, 1))}
 
 /* Current Forms reference: inset table, compact filters and two-column starters. */
-.collection-workspace{max-width:1552px;margin:0 auto;padding:0 56px}
+.collection-workspace,.audience-page-body:has(.collection-workspace)+.app-footer>p{max-width:1552px;margin:0 auto;padding:0 56px}
 .collection-workspace .collection-filters{gap:6px;margin-bottom:8px;align-items:flex-end}
 .collection-workspace .collection-filters .audience-search{min-width:200px;max-width:260px}
 .collection-workspace .collection-filters .audience-search>input{height:36px}
@@ -1429,8 +1434,8 @@ html.has-js .content-brand-logo-stage img:not([data-artwork-fitted]){visibility:
 .collection-form-choices .collection-art-popup{border-top-color:var(--audience-muted);transform:rotate(-5deg) translateY(8px)}
 .collection-form-choices .collection-art-landing{padding-top:55px}
 .collection-form-choices .collection-art-embedded{transform:rotate(-5deg) translateY(-4px)}
-@media(max-width:1100px){.collection-workspace{padding:0 16px}.collection-form-choices article{padding-right:40%}.collection-form-choices .collection-art{width:36%}}
-@media(max-width:760px){.collection-workspace{padding:0}.collection-form-choices{grid-template-columns:1fr}.collection-form-choices article{min-height:190px;padding-right:43%}.collection-form-choices .collection-art{width:39%}.collection-workspace .collection-filters .audience-search{max-width:none;flex:1 1 100%}}
+@media(max-width:1100px){.collection-workspace,.audience-page-body:has(.collection-workspace)+.app-footer>p{padding:0 16px}.collection-form-choices article{padding-right:40%}.collection-form-choices .collection-art{width:36%}}
+@media(max-width:760px){.collection-workspace,.audience-page-body:has(.collection-workspace)+.app-footer>p{padding:0}.collection-form-choices{grid-template-columns:1fr}.collection-form-choices article{min-height:190px;padding-right:43%}.collection-form-choices .collection-art{width:39%}.collection-workspace .collection-filters .audience-search{max-width:none;flex:1 1 100%}}
 
 /* Survey starters follow the reference's two-column card gallery. */
 .collection-workspace .collection-survey-starters>h2{font-size:calc(20px * var(--audience-font-scale, 1));line-height:24px;font-weight:500;margin:0 0 16px;padding-bottom:16px;border-bottom:1px solid var(--audience-border)}
@@ -1699,7 +1704,7 @@ body.audience-app.subscription-public>main{width:min(880px,100%);max-width:880px
 
 
 /* Tags use a readable list with a consistent row of action icons. */
-.audience-content:has(.audience-tags-card)>.audience-page-body{width:100%;max-width:1184px;margin-inline:auto;box-sizing:border-box}
+.audience-content:has(.audience-tags-card)>:is(.audience-page-body,.app-footer){width:100%;max-width:1184px;margin-inline:auto;box-sizing:border-box}
 .audience-tags-card .audience-definition-controls{margin-bottom:20px;flex-wrap:nowrap}
 .audience-tags-card .audience-definition-search{flex-basis:240px;max-width:360px;margin:0}
 .audience-tags-card .audience-definition-search input{max-width:100%}
@@ -1751,7 +1756,7 @@ html.dark-mode .audience-tag-list td.tag-count-archived>a,html.dark-mode .audien
 
 /* Saved segments keep connection counts, last modification and actions in consistent columns. */
 .audience-definition-tabs{margin-bottom:20px}
-.audience-content:has(.audience-segments-card)>.audience-page-body{width:100%;max-width:1340px;margin-inline:auto;box-sizing:border-box}
+.audience-content:has(.audience-segments-card)>:is(.audience-page-body,.app-footer){width:100%;max-width:1340px;margin-inline:auto;box-sizing:border-box}
 .audience-segments-card .audience-definition-controls{margin-bottom:20px}
 .audience-segment-table{table-layout:fixed}
 .audience-segment-table :is(th,td){box-sizing:border-box;padding:12px 16px}
