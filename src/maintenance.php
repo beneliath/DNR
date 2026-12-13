@@ -19,61 +19,73 @@ $expected = $deploying && isset($notice['expected_back_at']) ? (float) $notice['
 $remaining = $expected === null ? null : max(0, (int) ceil($expected - $now));
 $timeLabel = $expected === null ? null : (new DateTimeImmutable('@' . (int) $expected))
     ->setTimezone(new DateTimeZone('America/Chicago'))->format('g:i A T');
-$illustration = (string) file_get_contents('/opt/dnr/account-assets/maintenance-illustration.svg');
 $forwardedPrefix = $_SERVER['HTTP_X_FORWARDED_PREFIX'] ?? '';
 $assetPrefix = is_string($forwardedPrefix) && preg_match('/\A\/a\/[a-z][a-z0-9-]{2,63}\z/', $forwardedPrefix) === 1
     ? $forwardedPrefix : '';
 $timerVersion = substr(hash_file('sha256', __DIR__ . '/assets/js/maintenance-timer.js'), 0, 12);
-// The standalone ingress can render this page while the application is offline.
-$loadingAssets = is_file(__DIR__.'/assets/js/page-loading.min.js') ? __DIR__.'/assets' : '/opt/dnr/account-assets';
+// Ingress and the maintenance guard have only the static asset bundle. Inline
+// the scene and controls so they never need a request to the offline app.
+$assets = is_file(__DIR__ . '/assets/js/page-loading.min.js') ? __DIR__ . '/assets' : '/opt/dnr/account-assets';
 $maintenanceNonce ??= function_exists('contentSecurityPolicyNonce') ? contentSecurityPolicyNonce() : null;
+$nonceAttribute = isset($maintenanceNonce) ? ' nonce="' . htmlspecialchars($maintenanceNonce, ENT_QUOTES, 'UTF-8') . '"' : '';
 ?>
 <!doctype html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#101a24">
-    <title>Under maintenance</title>
-    <script<?= isset($maintenanceNonce)?' nonce="'.htmlspecialchars($maintenanceNonce,ENT_QUOTES,'UTF-8').'"':'' ?>><?php readfile($loadingAssets.'/js/page-loading.min.js'); ?></script>
+    <title>Temporarily Unavailable</title>
+    <script<?= $nonceAttribute ?>>
+        <?php readfile($assets . '/js/page-loading.min.js'); ?>
+        <?php readfile($assets . '/js/account-context.min.js'); ?>
+        <?php readfile($assets . '/js/theme-init.min.js'); ?>
+    </script>
     <style>
-        <?php readfile($loadingAssets.'/css/page-loading.min.css'); ?>
-        :root { color-scheme: dark; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-        body { min-height: 100vh; margin: 0; display: grid; place-items: center; background: #101a24; color: #f2f6f9; }
-        main { box-sizing: border-box; width: min(100% - 2rem, 38rem); padding: clamp(1.5rem, 5vw, 3rem); background: #1d2b39; border-radius: 1rem; }
-        .maintenance-banner { display: block; width: 100%; }
-        .maintenance-banner svg { display: block; width: 100%; height: auto; border-radius: .5rem; }
-        h1 { margin: 1rem 0; font-size: clamp(1.8rem, 5vw, 2.5rem); line-height: 1.15; }
-        p { line-height: 1.6; }
-        .timer { margin: 1.5rem 0 .25rem; color: #8ed0ff; font-size: clamp(2rem, 8vw, 3.5rem); font-variant-numeric: tabular-nums; font-weight: 750; }
-        .timer-expired { color: #ff6767; animation: timer-flash 1.2s ease-in-out infinite; }
-        @keyframes timer-flash { 50% { opacity: .25; } }
-        @media (prefers-reduced-motion: reduce) { .timer-expired { animation: none; } }
-        .detail { color: #c1cfda; }
+        <?php readfile($assets . '/css/page-loading.min.css'); ?>
+        <?php readfile($assets . '/css/pages/maintenance.min.css'); ?>
     </style>
 </head>
 <body>
+<div class="auth-scene maintenance-art"><?php readfile($assets . '/landscape.svg'); ?></div>
+<button type="button" class="auth-theme-toggle" data-theme-toggle aria-label="Switch to Dark Theme">
+  <svg class="theme-icon-light" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"/></svg>
+  <svg class="theme-icon-dark" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"/></svg>
+</button>
 <main aria-labelledby="heading" data-maintenance-page
       data-status-url="<?= htmlspecialchars($assetPrefix . '/deployment_status.php', ENT_QUOTES, 'UTF-8') ?>"
       data-ready-url="<?= htmlspecialchars($assetPrefix . '/ready.php', ENT_QUOTES, 'UTF-8') ?>"
       data-wait-for-deployment="<?= $deploying || $failed ? 'true' : 'false' ?>">
-    <div class="maintenance-banner" role="img" aria-label="Clock and Workspace Illustration"><?= $illustration ?></div>
+    <div class="maintenance-banner" role="img" aria-label="Clock and Workspace Illustration">
+        <?php readfile($assets . '/maintenance-illustration.svg'); ?>
+    </div>
     <h1 id="heading"><?= $failed ? 'Maintenance Is Taking Longer Than Expected' : 'Temporarily Unavailable' ?></h1>
     <?php if ($deploying): ?>
-        <p>Updates are underway. This page reopens automatically.</p>
+        <p>We’re updating your workspace.</p>
         <?php if ($remaining !== null): ?>
-            <div class="timer<?= $remaining === 0 ? ' timer-expired' : '' ?>" role="timer" aria-label="<?= $remaining === 0 ? 'Estimated Return Time Has Passed' : 'Estimated Time Until Service Returns' ?>" data-maintenance-timer data-remaining-seconds="<?= $remaining ?>"><?= sprintf('%d:%02d:%02d', intdiv($remaining, 3600), intdiv($remaining % 3600, 60), $remaining % 60) ?></div>
-            <p class="detail" data-maintenance-estimate><?= $remaining === 0 ? 'The estimate has passed. Please check back soon.' : 'Estimated Return: ' . htmlspecialchars($timeLabel, ENT_QUOTES, 'UTF-8') ?></p>
-        <?php else: ?>
-            <p class="detail">The estimate has passed. Please check back soon.</p>
+            <div class="estimate">
+                <div class="timer<?= $remaining === 0 ? ' timer-expired' : '' ?>" role="timer"
+                     aria-label="<?= $remaining === 0 ? 'Estimated Return Time Has Passed' : 'Estimated Time Until Service Returns' ?>"
+                     data-maintenance-timer data-remaining-seconds="<?= $remaining ?>"><?= sprintf('%d:%02d:%02d', intdiv($remaining, 3600), intdiv($remaining % 3600, 60), $remaining % 60) ?></div>
+                <p role="status" data-maintenance-estimate><?= $remaining === 0 ? 'The estimate has passed. Please check back soon.' : 'Estimated Return: ' . htmlspecialchars($timeLabel, ENT_QUOTES, 'UTF-8') ?></p>
+            </div>
         <?php endif; ?>
     <?php elseif ($failed): ?>
-        <p>We are restoring service. This page reopens automatically.</p>
+        <p>We’re working to restore service.</p>
     <?php else: ?>
-        <p>Please check back soon. This page reopens automatically.</p>
+        <p>We can’t connect to the service right now.</p>
     <?php endif; ?>
-    <noscript><p class="detail">Enable JavaScript to reopen automatically, or refresh this page to try again.</p></noscript>
+    <p class="recovery">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 5v5h-5M4 19v-5h5M20 10a8.25 8.25 0 0 0-15-3M4 14a8.25 8.25 0 0 0 15 3"/>
+        </svg>
+        This page will reopen automatically.
+    </p>
+    <noscript><p>Refresh this page to check whether service has returned.</p></noscript>
 </main>
+<script<?= $nonceAttribute ?>>
+    <?php readfile($assets . '/js/landscape.min.js'); ?>
+    <?php readfile($assets . '/js/theme.min.js'); ?>
+</script>
 <script defer src="<?= htmlspecialchars($assetPrefix . '/assets/js/maintenance-timer.js?v=' . $timerVersion, ENT_QUOTES, 'UTF-8') ?>"></script>
 </body>
 </html>

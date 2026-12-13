@@ -21,9 +21,13 @@ if (kind === 'css') {
     }
     const directory = 'src/assets/css/pages';
     const pages = (await readdir(directory)).filter(file => file.endsWith('.css') && !file.endsWith('.min.css')).sort();
-    // Audience's shared picker styles must share the versioned CSS URL. An
-    // unversioned @import can remain immutable in an already-open browser.
-    await Promise.all(pages.map(file => build(options(directory, 'css', {name: file.slice(0, -4), ...(file === 'audience.css' ? {bundle: true, external: ['*.svg']} : {})}))));
+    // Bundle shared imports into the versioned stylesheet. The maintenance
+    // responder also needs its full theme without making any asset requests.
+    const bundled = new Set(['audience.css', 'workspace.css', 'maintenance.css']);
+    await Promise.all(pages.map(file => build(options(directory, 'css', {
+        name: file.slice(0, -4),
+        ...(bundled.has(file) ? {bundle: true, external: ['*.svg']} : {}),
+    }))));
     console.log(`Built ${stylesheetAssets.length + pages.length} stylesheets.`);
 } else {
     for (const asset of javascriptAssets) {

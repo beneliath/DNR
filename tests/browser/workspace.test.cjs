@@ -89,6 +89,7 @@ async function exercise(engine, width, theme) {
         assert.equal(await scene.locator('.ridge-flock').isVisible(), theme === 'light');
         await page.emulateMedia({reducedMotion: 'no-preference'});
         await visit('/dashboard.php');
+        assert.equal(await page.locator('.dashboard-heading .ridge-flock').isVisible(), theme === 'light');
         for (const [filter, count] of [['overdue', 1], ['today', 1], ['all', 3]]) {
             await page.locator('[data-focus-tasks="' + filter + '"]').click();
             assert.equal(await page.locator('.dashboard-task-list li:visible').count(), count);
@@ -131,6 +132,7 @@ async function exercise(engine, width, theme) {
         assert.equal(await jump.getByRole('option').count(), 1);
         await page.keyboard.press('Enter');
         await page.waitForURL('**/audience.php?view=home');
+        assert.equal(await page.locator('.audience-overview .ridge-flock').isVisible(), theme === 'light');
         assert.equal(await page.locator('.audience-overview .analytics-audience dd').first().innerText(), '10,000');
         assert.equal(await page.locator('.analytics-metrics meter').first().getAttribute('value'), '98');
         if (mobile) await page.locator('[data-audience-nav-toggle]').click();

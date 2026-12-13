@@ -1,70 +1,6 @@
-/* Shared foundations. Keep the established semantic variables so page-specific
-   dialogs, calendars, record editors and admin tools follow the same theme. */
-:root {
-  --paper: #fff;
-  --canvas: #f5f6fb;
-  --wash: #f8f9fd;
-  --ink: #1c203b;
-  --quiet: #606984;
-  --line: #e1e4f0;
-  --strong-line: #c7ccdf;
-  --iris: #5146ce;
-  --iris-hover: #4034bb;
-  --iris-tint: #eeedff;
-  --action: #5146ce;
-  --action-hover: #3e34b4;
-  --lift: 0 2px 4px #22205805, 0 6px 18px #22205804;
-  --float: 0 16px 50px #15163c20, 0 3px 8px #15163c0c;
-  --rail: linear-gradient(168deg, #222443 0%, #17192f 87%);
-  --rail-text: #dfe1f8;
-  --rail-line: #ffffff21;
-  --rail-active: #5a50d9;
-  --rail-hover: #ffffff13;
-}
-/* Coach keeps the dark navigation palette even when the page is light. */
-html.dark-mode, .coach-panel, .coach-launcher {
-  color-scheme: dark;
-  --paper: #1c2034;
-  --canvas: #121524;
-  --wash: #22273e;
-  --ink: #f2f3ff;
-  --quiet: #b7bed9;
-  --line: #343954;
-  --strong-line: #535977;
-  --iris: #b5aeff;
-  --iris-hover: #d5d1ff;
-  --iris-tint: #34305a;
-  --action: #6458dc;
-  --action-hover: #5548cb;
-  --lift: 0 3px 12px #08081614;
-  --float: 0 18px 42px #07091870;
-  --rail: linear-gradient(168deg, #1b1e38, #111324);
-}
-html:root, html:root.dark-mode, .coach-panel, .coach-launcher {
-  --app-bg: var(--canvas);
-  --surface: var(--paper);
-  --surface-subtle: var(--wash);
-  --surface-hover: var(--iris-tint);
-  --border: var(--line);
-  --border-strong: var(--strong-line);
-  --text: var(--ink);
-  --text-muted: var(--quiet);
-  --text-subtle: var(--quiet);
-  --primary: var(--iris);
-  --primary-hover: var(--iris-hover);
-  --primary-subtle: var(--iris-tint);
-  --control-hover-bg: var(--iris-tint);
-  --control-hover-border: var(--iris);
-  --control-hover-fg: var(--iris-hover);
-  --accent: var(--iris);
-  --accent-subtle: var(--iris-tint);
-  --radius-sm: 9px;
-  --radius-md: 13px;
-  --radius-lg: 18px;
-  --shadow-sm: var(--lift);
-  --shadow-md: var(--float);
-  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--iris) 23%, transparent);
-}
+@import "../workspace-palette.css";
+@import "../landscape.css";
+
 @media screen {
   body:is(.has-app-shell, .fullscreen-center, .dashboard-body) {
     background: var(--canvas);
@@ -292,46 +228,6 @@ html body .jump-dialog .jump-header button { width: 44px; font-size: 1.55rem; cu
 .jump-hints { border-top: 1px solid var(--line); gap: 18px; }
 @media (pointer: coarse) { .jump-hints, .quick-jump kbd { display: none; } }
 
-/* The sign-in page and dashboard headers share one inline illustration. */
-.landscape {
-  --sky-high: #8384eb;
-  --sky-mid: #c4c1fc;
-  --sky-low: #ffc7bc;
-  --sunlight: #ffe7a6;
-  --sun: #fff7db;
-  --ridge-far: #d794b0;
-  --ridge-mid: #a585cc;
-  --ridge-snow: #ffd7cf;
-  --ridge-deep: #776cc0;
-  --ridge-near: #504d9f;
-  --ridge-front: #343677;
-  --ridge-ink: #212450;
-  --bird: #453971;
-  --lights: #ffdd8c;
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-html.dark-mode .landscape {
-  --sky-high: #171936;
-  --sky-mid: #43499e;
-  --sky-low: #916cc8;
-  --sunlight: #ec9eb3;
-  --sun: #fff4db;
-  --ridge-far: #7c65b7;
-  --ridge-mid: #514e9b;
-  --ridge-snow: #a496ed;
-  --ridge-deep: #393974;
-  --ridge-near: #292b5d;
-  --ridge-front: #191e47;
-  --ridge-ink: #10142c;
-  --bird: #f1eaff;
-  --lights: #ffdc83;
-}
-html:not(.dark-mode) .ridge-stars { opacity: .36; }
-html:has(.auth-scene) { scrollbar-gutter: auto; }
 html body.fullscreen-center:has(.sign-in-art) {
   display: grid;
   grid-template-columns: 53% 47%;
@@ -345,77 +241,9 @@ html body.fullscreen-center:has(.sign-in-art) {
 .sign-in-art { position: relative; align-self: stretch; width: 100%; overflow: hidden; }
 /* Verification uses the same landscape as a backdrop for the existing card. */
 body.verification-page { position: relative; isolation: isolate; }
-.verification-art { position: absolute; inset: 0; overflow: hidden; }
 html body.verification-page .login-container { position: relative; box-shadow: 0 20px 65px #10142c47; }
-@media (min-width: 960px) {
-  /* Frame the centered card with the flock on the left and the sun on the right. */
-  .verification-art .ridge-sun { transform: translate(143px, -60px); }
-  .verification-art .ridge-reflection { transform: translateX(143px); }
-  .verification-art { --flight-start: -13s; --glide-start: -6s; }
-}
 @media (max-width: 640px) {
   html body.fullscreen-center.verification-page { padding: 76px 16px; }
-  .verification-page #landscape-motion:not([hidden]) { inset: 12px auto auto 12px; }
-  .verification-art .ridge-flock { translate: 0 -228px; }
-}
-html.dark-mode .auth-scene .ridge-flock,
-html:not(.dark-mode) .auth-scene .ridge-stars,
-#landscape-motion { display: none; }
-
-@media screen and (prefers-reduced-motion: no-preference) {
-  #landscape-motion:not([hidden]) {
-    display: grid;
-    place-items: center;
-    position: absolute;
-    inset: auto auto clamp(12px, 2vw, 24px) clamp(12px, 2vw, 24px);
-    width: 44px;
-    height: 44px;
-    padding: 0 !important;
-    border: 1px solid #ffffff54;
-    border-radius: 50% !important;
-    background: #10142c99;
-    color: white;
-    cursor: pointer;
-  }
-  #landscape-motion:is(:hover, :focus-visible) { background: #10142ce6; }
-  #landscape-motion:focus-visible { outline-color: white !important; }
-  .auth-scene.is-playing .play-icon,
-  .auth-scene:not(.is-playing) .pause-icon { display: none; }
-
-  /* Each cloud layer has a second copy one tile to the left for a continuous pass. */
-  .auth-scene .ridge-clouds { animation: ridge-drift 300s linear infinite; }
-  .auth-scene .ridge-wisps { animation: ridge-drift 195s linear infinite; }
-  .auth-scene .ridge-reflection path { animation: ridge-ripple 4s ease-in-out infinite alternate; }
-  .auth-scene .ridge-reflection path + path { animation-direction: alternate-reverse; animation-duration: 3.1s; }
-
-  /* Start in the valley. The flock wraps only once every bird is outside the viewBox. */
-  .auth-scene .ridge-flock { animation: ridge-flight 52s linear var(--flight-start, -24s) infinite; }
-  .auth-scene .ridge-glide { animation: ridge-rise 52s ease-in-out var(--glide-start, -24s) infinite; }
-  .auth-scene .ridge-glide g:nth-child(2) { --beat: -.4s; }
-  .auth-scene .ridge-glide g:nth-child(3) { --beat: -1.9s; }
-  .auth-scene .ridge-glide g:nth-child(4) { --beat: -2.6s; }
-  .auth-scene .ridge-glide use { animation: ridge-wingbeat 3.6s ease-in-out var(--beat, 0s) infinite; }
-  .auth-scene .ridge-glide use:first-child { --stroke: -39deg; }
-  .auth-scene .ridge-glide use:last-child { --stroke: 39deg; }
-  .auth-scene:not(.is-playing) .landscape * { animation-play-state: paused; }
-}
-@keyframes ridge-flight {
-  from { transform: translateX(-550px); }
-  to { transform: translateX(640px); }
-}
-@keyframes ridge-rise {
-  0%, 100% { transform: translateY(-104px); }
-  44% { transform: translateY(0); }
-  76% { transform: translateY(-132px); }
-}
-@keyframes ridge-wingbeat {
-  0%, 18%, 36%, 100% { transform: none; }
-  9%, 27% { transform: scaleX(.88) skewY(var(--stroke)); }
-}
-@keyframes ridge-drift { to { transform: translateX(1200px); } }
-@keyframes ridge-ripple {
-  from { transform: translateX(-5px); opacity: .68; }
-  to { transform: translateX(5px); opacity: 1; }
 }
 
 html body.fullscreen-center .sign-in-art + .login-container {

@@ -26,6 +26,7 @@ export const javascriptAssets = [
     {name: 'audience-notifications'},
     {name: 'app-shell'},
     {name: 'workspace'},
+    {name: 'landscape'},
     {name: 'deployment-notice'},
     {name: 'admin-unlock'},
     {name: 'admin-unlock-dialog'},
