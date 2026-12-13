@@ -39,7 +39,7 @@ function render(seconds, phase = 'deploying') {
             const browser = await engine.launch({headless: true});
             try {
                 for (const fixture of cases) {
-                    const page = await browser.newPage({viewport});
+                    const page = await browser.newPage({viewport, colorScheme: 'dark', reducedMotion: 'no-preference'});
                     const errors = [], documents = [], requests = [];
                     let phase = fixture.phase, statusCode = 200, backendReady = true, checks = 0;
                     page.on('pageerror', error => errors.push(error.message));
@@ -88,6 +88,28 @@ function render(seconds, phase = 'deploying') {
                     });
                     await page.goto(target);
                     assert.equal(await page.locator('[data-maintenance-page]').count(), 1);
+                    const scene = page.locator('.maintenance-art');
+                    const backdrop = await scene.boundingBox();
+                    const card = await page.locator('main').boundingBox();
+                    assert.equal(backdrop.width, viewport.width);
+                    assert.ok(backdrop.height >= viewport.height);
+                    assert.ok(card.x > 0 && card.x + card.width < viewport.width);
+                    assert.equal(await scene.locator('.ridge-stars').isVisible(), true);
+                    assert.equal(await scene.locator('.ridge-flock').isVisible(), false);
+                    if (fixture.seconds === 80) {
+                        await page.getByRole('button', {name: 'Switch to Light Theme'}).click();
+                        assert.equal(await scene.locator('.ridge-flock').isVisible(), true);
+                        assert.equal(await scene.locator('.ridge-stars').isVisible(), false);
+                        // Pausing the scenery must not stop the countdown or recovery.
+                        await page.getByRole('button', {name: 'Pause Animation'}).click();
+                        await page.getByRole('button', {name: 'Play Animation'}).waitFor();
+                    } else if (fixture.seconds === 600) {
+                        await page.emulateMedia({reducedMotion: 'reduce'});
+                        await page.locator('#landscape-motion[hidden]').waitFor({state: 'attached'});
+                        assert.equal(await scene.evaluate(el => el.getAnimations({subtree: true}).length), 0);
+                    } else {
+                        assert.equal(await page.getByRole('timer').count(), 0);
+                    }
                     const check = async (returning = false) => {
                         const previous = checks;
                         await page.evaluate(() => {

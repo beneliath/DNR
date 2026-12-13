@@ -1,0 +1,67 @@
+/* Shared foundations. Keep the established semantic variables so page-specific
+   dialogs, calendars, record editors and admin tools follow the same theme. */
+:root {
+  --paper: #fff;
+  --canvas: #f5f6fb;
+  --wash: #f8f9fd;
+  --ink: #1c203b;
+  --quiet: #606984;
+  --line: #e1e4f0;
+  --strong-line: #c7ccdf;
+  --iris: #5146ce;
+  --iris-hover: #4034bb;
+  --iris-tint: #eeedff;
+  --action: #5146ce;
+  --action-hover: #3e34b4;
+  --lift: 0 2px 4px #22205805, 0 6px 18px #22205804;
+  --float: 0 16px 50px #15163c20, 0 3px 8px #15163c0c;
+  --rail: linear-gradient(168deg, #222443 0%, #17192f 87%);
+  --rail-text: #dfe1f8;
+  --rail-line: #ffffff21;
+  --rail-active: #5a50d9;
+  --rail-hover: #ffffff13;
+}
+/* Coach keeps the dark navigation palette even when the page is light. */
+html.dark-mode, .coach-panel, .coach-launcher {
+  color-scheme: dark;
+  --paper: #1c2034;
+  --canvas: #121524;
+  --wash: #22273e;
+  --ink: #f2f3ff;
+  --quiet: #b7bed9;
+  --line: #343954;
+  --strong-line: #535977;
+  --iris: #b5aeff;
+  --iris-hover: #d5d1ff;
+  --iris-tint: #34305a;
+  --action: #6458dc;
+  --action-hover: #5548cb;
+  --lift: 0 3px 12px #08081614;
+  --float: 0 18px 42px #07091870;
+  --rail: linear-gradient(168deg, #1b1e38, #111324);
+}
+html:root, html:root.dark-mode, .coach-panel, .coach-launcher {
+  --app-bg: var(--canvas);
+  --surface: var(--paper);
+  --surface-subtle: var(--wash);
+  --surface-hover: var(--iris-tint);
+  --border: var(--line);
+  --border-strong: var(--strong-line);
+  --text: var(--ink);
+  --text-muted: var(--quiet);
+  --text-subtle: var(--quiet);
+  --primary: var(--iris);
+  --primary-hover: var(--iris-hover);
+  --primary-subtle: var(--iris-tint);
+  --control-hover-bg: var(--iris-tint);
+  --control-hover-border: var(--iris);
+  --control-hover-fg: var(--iris-hover);
+  --accent: var(--iris);
+  --accent-subtle: var(--iris-tint);
+  --radius-sm: 9px;
+  --radius-md: 13px;
+  --radius-lg: 18px;
+  --shadow-sm: var(--lift);
+  --shadow-md: var(--float);
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--iris) 23%, transparent);
+}

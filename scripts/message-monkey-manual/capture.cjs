@@ -1,5 +1,6 @@
 /* Native 3x PNG capture from the disposable MessageMonkey guide preview. */
 const fs = require('node:fs');
+const captureWebExample = require('../manual/capture-web-example.cjs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -123,11 +124,7 @@ function totp() {
       if (/Fatal error:|Warning:.*\.php on line|Uncaught .*Error:/.test(body)) throw Error('Application error in rendered page: ' + body.slice(-1300));
       const file = 'screenshots/' + shot.id + '.png';
       await page.screenshot({ path: path.join(output, file), type: 'png', scale: 'device', animations: 'disabled', ...(shot.clip ? { clip: shot.clip } : {}) });
-      if (shot.web_example) {
-        const examplesDir = process.env.DNR_MANUAL_EXAMPLES_DIR || path.join(root, 'src/assets/docs/examples');
-        fs.mkdirSync(examplesDir, { recursive: true });
-        await page.screenshot({ path: path.join(examplesDir, shot.id + '.png'), scale: 'css', animations: 'disabled', ...(shot.clip ? { clip: shot.clip } : {}) });
-      }
+      if (shot.web_example) await captureWebExample(page, shot.id, shot.clip);
       shot.file = file;
       shot.capture = { source: 'Native browser PNG; no resizing or sharpening', device_scale_factor: 3, viewport_css: page.viewportSize(), clip_css: shot.clip || null, theme: shot.theme || 'light', captured_at: new Intl.DateTimeFormat('en-CA', {timeZone:'America/Chicago', year:'numeric', month:'2-digit', day:'2-digit'}).format(new Date()), sha256: crypto.createHash('sha256').update(fs.readFileSync(path.join(output, file))).digest('hex') };
       console.log('Captured ' + shot.id);

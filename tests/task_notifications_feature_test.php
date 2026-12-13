@@ -25,7 +25,8 @@ $defaultMigration = $read('migrations/20260901_default_daily_work_digest.sql');
 $reminderIndexMigration = $read('migrations/20260824_optimize_task_reminders.sql');
 $order = $read('migrations/order.txt');
 $helpers = $read('src/notification_helpers.php');
-$digestTemplate = $read('src/daily_digest_email.php');
+$digestTemplate = $read('src/daily_digest_email.php') . $read('src/templates/report-email-header.php')
+    . $read('src/templates/report-email-footer.php');
 require_once __DIR__ . '/../src/email_ascii_footer.php';
 $digestFooter = renderEmailAsciiFooter();
 $emailHelpers = $read('src/email_helpers.php');

@@ -69,7 +69,8 @@ function processAudienceServiceMail(mysqli $db,int $limit=5,?callable $deliver=n
             if(in_array($job['kind'],['inbox','inbox-alert','inbox-forward'],true)){
                 require_once __DIR__.'/audience_inbox_runtime.php';
                 if($job['kind']!=='inbox-alert'){$candidate='mm-inbox-1-'.(int)($message['inbox_thread_id']??0);if((int)$db->execute_query('SELECT GET_LOCK(?,0) acquired',[$candidate])->fetch_assoc()['acquired']!==1)throw new MailBudgetDeferredException(gmdate('Y-m-d H:i:s',time()+5),'This Inbox conversation is busy.');$inboxLock=$candidate;}
-                audienceInboxServiceReady($db,$job,$message);$message=audienceInboxDeliveryMessage($message);
+                $message=audienceInboxServiceReady($db,$job,$message);
+                $message=audienceInboxDeliveryMessage($message);
             }
             $db->execute_query("UPDATE marketing_service_mail SET delivery_started_at=UTC_TIMESTAMP() WHERE id=? AND claim_token=? AND state='processing' AND delivery_started_at IS NULL",[$job['id'],$claim]);
             if($db->affected_rows!==1)throw new DomainException('The service delivery claim changed.');

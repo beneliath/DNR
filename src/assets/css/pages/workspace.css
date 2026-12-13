@@ -1,70 +1,6 @@
-/* Shared foundations. Keep the established semantic variables so page-specific
-   dialogs, calendars, record editors and admin tools follow the same theme. */
-:root {
-  --paper: #fff;
-  --canvas: #f5f6fb;
-  --wash: #f8f9fd;
-  --ink: #1c203b;
-  --quiet: #606984;
-  --line: #e1e4f0;
-  --strong-line: #c7ccdf;
-  --iris: #5146ce;
-  --iris-hover: #4034bb;
-  --iris-tint: #eeedff;
-  --action: #5146ce;
-  --action-hover: #3e34b4;
-  --lift: 0 2px 4px #22205805, 0 6px 18px #22205804;
-  --float: 0 16px 50px #15163c20, 0 3px 8px #15163c0c;
-  --rail: linear-gradient(168deg, #222443 0%, #17192f 87%);
-  --rail-text: #dfe1f8;
-  --rail-line: #ffffff21;
-  --rail-active: #5a50d9;
-  --rail-hover: #ffffff13;
-}
-/* Coach keeps the dark navigation palette even when the page is light. */
-html.dark-mode, .coach-panel, .coach-launcher {
-  color-scheme: dark;
-  --paper: #1c2034;
-  --canvas: #121524;
-  --wash: #22273e;
-  --ink: #f2f3ff;
-  --quiet: #b7bed9;
-  --line: #343954;
-  --strong-line: #535977;
-  --iris: #b5aeff;
-  --iris-hover: #d5d1ff;
-  --iris-tint: #34305a;
-  --action: #6458dc;
-  --action-hover: #5548cb;
-  --lift: 0 3px 12px #08081614;
-  --float: 0 18px 42px #07091870;
-  --rail: linear-gradient(168deg, #1b1e38, #111324);
-}
-html:root, html:root.dark-mode, .coach-panel, .coach-launcher {
-  --app-bg: var(--canvas);
-  --surface: var(--paper);
-  --surface-subtle: var(--wash);
-  --surface-hover: var(--iris-tint);
-  --border: var(--line);
-  --border-strong: var(--strong-line);
-  --text: var(--ink);
-  --text-muted: var(--quiet);
-  --text-subtle: var(--quiet);
-  --primary: var(--iris);
-  --primary-hover: var(--iris-hover);
-  --primary-subtle: var(--iris-tint);
-  --control-hover-bg: var(--iris-tint);
-  --control-hover-border: var(--iris);
-  --control-hover-fg: var(--iris-hover);
-  --accent: var(--iris);
-  --accent-subtle: var(--iris-tint);
-  --radius-sm: 9px;
-  --radius-md: 13px;
-  --radius-lg: 18px;
-  --shadow-sm: var(--lift);
-  --shadow-md: var(--float);
-  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--iris) 23%, transparent);
-}
+@import "../workspace-palette.css";
+@import "../landscape.css";
+
 @media screen {
   body:is(.has-app-shell, .fullscreen-center, .dashboard-body) {
     background: var(--canvas);
@@ -136,7 +72,7 @@ html:root, html:root.dark-mode, .coach-panel, .coach-launcher {
   /* Legacy dark-mode form rules use this token for labels and textareas. */
   .coach-panel { --dark-text-color: var(--text); }
   html body .app-sidebar .app-brand { margin: 4px 10px 21px; }
-  html body .app-sidebar .app-brand-logo { width: min(100%, 168px); filter: brightness(1.23) saturate(.8); }
+  html body .app-sidebar .app-brand-logo { width: min(100%, 168px); }
   html body .app-sidebar .shell-search {
     display: flex;
     flex: none;
@@ -292,45 +228,6 @@ html body .jump-dialog .jump-header button { width: 44px; font-size: 1.55rem; cu
 .jump-hints { border-top: 1px solid var(--line); gap: 18px; }
 @media (pointer: coarse) { .jump-hints, .quick-jump kbd { display: none; } }
 
-/* One illustration, two palettes, no image request or motion. */
-.landscape {
-  --sky-high: #8384eb;
-  --sky-mid: #c4c1fc;
-  --sky-low: #ffc7bc;
-  --sunlight: #ffe7a6;
-  --sun: #fff7db;
-  --ridge-far: #d794b0;
-  --ridge-mid: #a585cc;
-  --ridge-snow: #ffd7cf;
-  --ridge-deep: #776cc0;
-  --ridge-near: #504d9f;
-  --ridge-front: #343677;
-  --ridge-ink: #212450;
-  --bird: #453971;
-  --lights: #ffdd8c;
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-html.dark-mode .landscape {
-  --sky-high: #171936;
-  --sky-mid: #43499e;
-  --sky-low: #916cc8;
-  --sunlight: #ec9eb3;
-  --sun: #fff4db;
-  --ridge-far: #7c65b7;
-  --ridge-mid: #514e9b;
-  --ridge-snow: #a496ed;
-  --ridge-deep: #393974;
-  --ridge-near: #292b5d;
-  --ridge-front: #191e47;
-  --ridge-ink: #10142c;
-  --bird: #f1eaff;
-  --lights: #ffdc83;
-}
-html:not(.dark-mode) .ridge-stars { opacity: .36; }
 html body.fullscreen-center:has(.sign-in-art) {
   display: grid;
   grid-template-columns: 53% 47%;
@@ -342,6 +239,13 @@ html body.fullscreen-center:has(.sign-in-art) {
   background: var(--paper) !important;
 }
 .sign-in-art { position: relative; align-self: stretch; width: 100%; overflow: hidden; }
+/* Verification uses the same landscape as a backdrop for the existing card. */
+body.verification-page { position: relative; isolation: isolate; }
+html body.verification-page .login-container { position: relative; box-shadow: 0 20px 65px #10142c47; }
+@media (max-width: 640px) {
+  html body.fullscreen-center.verification-page { padding: 76px 16px; }
+}
+
 html body.fullscreen-center .sign-in-art + .login-container {
   width: min(calc(100% - 64px), 400px);
   max-width: none;
@@ -395,6 +299,8 @@ html body .sign-in-password button[data-show-password]:hover { background: var(-
 .login-container .login-secondary-link a { color: var(--iris); }
 html body .sign-in-art + .login-container .auth-assurance { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--quiet); }
 @media (max-width: 760px) {
+  /* Keep the flight path and the lower stars in the shallow landscape crop. */
+  .sign-in-art .landscape { height: calc(100% + 16vw); }
   html body.fullscreen-center:has(.sign-in-art) {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: clamp(124px, 24svh, 260px) auto;
@@ -721,9 +627,33 @@ html body .date-picker-calendar { background: var(--paper) !important; border-ra
   }
 }
 
-/* Both manuals link to a full-size browser example for closer inspection. */
-figure.manual-screenshot { margin: 1rem 0 0; max-width: 100%; }
+/* Keep the two in-app manuals on the same palette. */
+.manual-hero, .manual-intro {
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
+  background:
+    radial-gradient(circle at 92% 12%, color-mix(in srgb, var(--accent) 21%, transparent) 0, transparent 31%),
+    linear-gradient(140deg, color-mix(in srgb, var(--primary-subtle) 86%, var(--surface)) 0%, var(--surface) 52%, color-mix(in srgb, var(--accent-subtle) 74%, var(--surface)) 100%) !important;
+  box-shadow: var(--shadow-md);
+}
+.manual-toc a[data-manual-toc]:is(:hover, :focus-visible) {
+  background: var(--control-hover-bg) !important;
+  color: var(--control-hover-fg);
+  text-decoration: none;
+}
+.manual-toc a[data-manual-toc].is-active {
+  background: var(--iris-tint) !important;
+  color: var(--iris);
+  box-shadow: inset 3px 0 var(--iris);
+  text-decoration: none;
+}
+.manual-toc a[data-manual-toc]:is(:hover, :focus-visible, .is-active) > span:first-child { color: inherit; }
+
+/* Only previews with a full-size link get a zoom cursor and focus ring. */
+figure.manual-screenshot { margin: 1rem 0 0; max-width: min(100%, var(--manual-preview-width, 21rem)); }
 .manual-screenshot a { display: block; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; cursor: zoom-in; }
 .manual-screenshot a:focus-visible { outline: 3px solid var(--iris); outline-offset: 3px; }
 .manual-screenshot img { display: block; width: 100%; height: auto; }
+/* Keep the illustrated dialog distinct from the manual in either app theme. */
+html.dark-mode .manual-screenshot .manual-dialog-dark,
+html:not(.dark-mode) .manual-screenshot .manual-dialog-light { display: none; }
 .manual-screenshot figcaption { margin-top: .45rem; color: var(--quiet); font-size: .85rem; line-height: 1.4; }

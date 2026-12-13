@@ -12,9 +12,11 @@ putenv('DNR_CONFIG_FILE=' . $root . '/deployments/moed/application.yaml');
 putenv('DNR_PUBLIC_BASE_URL=https://moed.example.test');
 putenv('DNR_REQUIRE_HTTPS=1');
 putenv('DNR_TIMEZONE=America/Chicago');
+putenv('DNR_EMAIL_LOGO_URL');
 
 require_once $root . '/src/email_helpers.php';
 require_once $root . '/src/notification_helpers.php';
+require_once $root . '/src/audience_daily_summary.php';
 
 $overdueTask = [
     'id' => 743,
@@ -145,37 +147,51 @@ $message = dailyTaskDigestMessage([
     'username' => 'mjones',
     'role' => 'editor',
 ], $digest, '2026-09-03');
-$productionLogoUrl = dailyTaskDigestHtmlEscape(applicationPublicUrl(
-    applicationBrandEmailLogo(),
-    ['v' => applicationVersion(), 'rev' => 'transparent-1']
-));
-$previewLogoUrl = dailyTaskDigestHtmlEscape(
-    '../src/' . applicationBrandEmailLogo() . '?v=' . rawurlencode(applicationVersion()) . '&rev=transparent-1'
-);
-$previewHtml = str_replace(
-    'src="' . $productionLogoUrl . '"',
-    'src="' . $previewLogoUrl . '"',
-    $message['html_body'],
-    $logoReplacementCount
-);
-if ($logoReplacementCount !== 1) {
-    throw new RuntimeException('Unable to map the digest logo into the local preview.');
-}
-$preview = $previewHtml . "\n";
-$previewPath = $root . '/docs/daily-digest-preview.html';
 
-if (in_array('--check', $argv, true)) {
-    $current = is_file($previewPath) ? file_get_contents($previewPath) : false;
-    if (!is_string($current) || !hash_equals($preview, $current)) {
-        fwrite(STDERR, "Daily Digest preview is stale. Regenerate it with this script.\n");
-        exit(1);
+$until = strtotime('2026-09-03 23:11:00 America/Chicago');
+$summary = audienceDailySummaryEmail('Shalom in Messiah connections', $until - 86400, $until, [
+    'signup' => [[
+        'contact_id' => 101, 'name' => 'Jordan Hayes', 'address' => 'Madison, WI',
+        'tags' => ['News', 'Prayer letter'], 'location' => 'Madison, Wisconsin, United States of America',
+        'time' => 'Sep 3, 2026 · 4:18:09 PM CDT', 'dbip_location' => true,
+    ], [
+        'contact_id' => 102, 'name' => 'Jamie Bennett', 'address' => 'Aurora, IL',
+        'tags' => ['Events'], 'location' => 'Aurora, Illinois, United States of America',
+        'time' => 'Sep 3, 2026 · 9:27:42 AM CDT', 'dbip_location' => true,
+    ]],
+    'pending' => [[
+        'contact_id' => 103, 'name' => 'Alex Carson', 'address' => '',
+        'tags' => ['News'], 'location' => 'Toronto, Ontario, Canada',
+        'time' => 'Sep 3, 2026 · 11:02:54 AM CDT', 'dbip_location' => true,
+    ]],
+    'unsubscribe' => [],
+], [
+    'total' => 12864, 'subscribed' => 10345, 'unsubscribed' => 718,
+    'non_subscribed' => 1801, 'cleaned' => 124, 'archived' => 365,
+]);
+
+$previews = [
+    'daily-digest-preview.html' => $message['html_body'],
+    'daily-audience-summary-preview.html' => $summary['html'],
+];
+foreach ($previews as $file => $html) {
+    // Only artwork is local. Navigation keeps the reserved sample host.
+    $preview = str_replace(applicationPublicUrl('assets/'), '../src/assets/', $html) . "\n";
+    $scene = $file === 'daily-digest-preview.html' ? 'daily-email-landscape-light.png' : 'daily-email-landscape.png';
+    if (!str_contains($preview, '../src/' . applicationBrandEmailLogo())
+        || !str_contains($preview, '../src/assets/' . $scene)) {
+        throw new RuntimeException("Unable to map artwork into {$file}.");
     }
-    echo "Daily Digest preview is current.\n";
-    exit(0);
+    $path = $root . '/docs/' . $file;
+    if (in_array('--check', $argv, true)) {
+        if (!is_file($path) || file_get_contents($path) !== $preview) {
+            fwrite(STDERR, "{$file} is stale. Regenerate it with this script.\n");
+            exit(1);
+        }
+        echo "{$file} is current.\n";
+    } elseif (file_put_contents($path, $preview) === false) {
+        throw new RuntimeException("Unable to write {$path}.");
+    } else {
+        echo "Wrote {$path}.\n";
+    }
 }
-
-if (file_put_contents($previewPath, $preview) === false) {
-    fwrite(STDERR, "Unable to write {$previewPath}.\n");
-    exit(1);
-}
-echo "Wrote {$previewPath}.\n";

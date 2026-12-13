@@ -8,7 +8,9 @@ const root = path.resolve(__dirname, '../..');
 const fixture = (...args) => execFileSync('php', args, {cwd: root, encoding: 'utf8'});
 const pages = {
     '/dashboard.php': fixture('tests/browser/workspace-fixture.php', 'coach'),
+    '/help.php': fixture('tests/browser/workspace-fixture.php', 'manual'),
     '/login.php': fixture('tests/browser/workspace-fixture.php', 'login'),
+    '/verify_2fa.php': fixture('tests/browser/workspace-fixture.php', 'verify'),
     '/viewer.php': fixture('tests/browser/workspace-fixture.php', 'viewer'),
     '/audience.php': fixture('tests/browser/audience-home-fixture.php')
 };
@@ -19,7 +21,7 @@ async function exercise(engine, width, theme) {
     const browser = await engine.launch();
     const mobile = width <= 800;
     try {
-        const page = await browser.newPage({viewport: {width, height: 830}, hasTouch: mobile});
+        const page = await browser.newPage({viewport: {width, height: 830}, hasTouch: mobile, reducedMotion: 'no-preference'});
         const errors = [];
         page.setDefaultTimeout(5000);
         page.on('pageerror', e => errors.push(e.message));
@@ -47,14 +49,56 @@ async function exercise(engine, width, theme) {
             assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, pathname);
             assert.equal(await page.locator('html.dark-mode').count(), theme === 'dark' ? 1 : 0);
         };
+        const expectIrisTint = async locator => {
+            await page.waitForFunction(element => {
+                const style = getComputedStyle(element);
+                const swatch = document.createElement('span');
+                swatch.style.color = style.getPropertyValue('--iris-tint');
+                return style.backgroundColor === swatch.style.color;
+            }, await locator.elementHandle());
+        };
         await visit('/login.php');
+        const scene = page.locator('.auth-scene .landscape');
+        const moving = () => scene.evaluate(svg => svg.getAnimations({subtree: true}).some(a => a.playState === 'running'));
+        assert.equal(await scene.locator('.ridge-flock').isVisible(), theme === 'light');
+        assert.equal(await scene.locator('.ridge-stars').isVisible(), theme === 'dark');
+        assert.equal(await moving(), true);
+        if (theme === 'dark') {
+            const profiles = await scene.locator('.ridge-stars use, .ridge-stars circle').evaluateAll(stars =>
+                stars.map(star => {
+                    const effect = star.getAnimations()[0].effect;
+                    return [effect.getTiming().duration, effect.getKeyframes().map(frame => frame.opacity).join(',')];
+                })
+            );
+            assert.ok(profiles.length > 1);
+            assert.equal(new Set(profiles.map(([duration]) => duration)).size, profiles.length);
+            assert.equal(new Set(profiles.map(([, brightness]) => brightness)).size, profiles.length);
+        }
         await page.locator('#password').fill('fixture');
         for (const type of ['text', 'password']) {
             await page.locator('[data-show-password]').click();
             assert.equal(await page.locator('#password').getAttribute('type'), type);
             assert.equal(await page.locator('#password').inputValue(), 'fixture');
         }
+        await page.getByRole('button', {name: 'Pause Animation'}).click();
+        await visit('/verify_2fa.php');
+        await page.locator('#authentication_code:focus').waitFor();
+        const backdrop = await page.locator('.verification-art').boundingBox();
+        const card = await page.locator('.login-container').boundingBox();
+        assert.equal(backdrop.width, width);
+        assert.ok(backdrop.height >= page.viewportSize().height, JSON.stringify(backdrop));
+        assert.ok(Math.abs(card.x + card.width / 2 - backdrop.width / 2) < 1);
+        assert.ok(Math.abs(card.y + card.height / 2 - backdrop.height / 2) < 1);
+        assert.equal(await moving(), false);
+        await page.getByRole('button', {name: 'Play Animation'}).click();
+        assert.equal(await moving(), true);
+        await page.emulateMedia({reducedMotion: 'reduce'});
+        await page.locator('#landscape-motion[hidden]').waitFor({state: 'attached'});
+        assert.equal(await moving(), false);
+        assert.equal(await scene.locator('.ridge-flock').isVisible(), theme === 'light');
+        await page.emulateMedia({reducedMotion: 'no-preference'});
         await visit('/dashboard.php');
+        assert.equal(await page.locator('.dashboard-heading .ridge-flock').isVisible(), theme === 'light');
         for (const [filter, count] of [['overdue', 1], ['today', 1], ['all', 3]]) {
             await page.locator('[data-focus-tasks="' + filter + '"]').click();
             assert.equal(await page.locator('.dashboard-task-list li:visible').count(), count);
@@ -97,6 +141,12 @@ async function exercise(engine, width, theme) {
         assert.equal(await jump.getByRole('option').count(), 1);
         await page.keyboard.press('Enter');
         await page.waitForURL('**/audience.php?view=home');
+        if (!mobile) {
+            const themeButton = page.locator('.audience-theme-trigger');
+            await themeButton.hover();
+            await expectIrisTint(themeButton);
+        }
+        assert.equal(await page.locator('.audience-overview .ridge-flock').isVisible(), theme === 'light');
         assert.equal(await page.locator('.audience-overview .analytics-audience dd').first().innerText(), '10,000');
         assert.equal(await page.locator('.analytics-metrics meter').first().getAttribute('value'), '98');
         if (mobile) await page.locator('[data-audience-nav-toggle]').click();
@@ -112,6 +162,34 @@ async function exercise(engine, width, theme) {
         await page.keyboard.press('Control+k');
         await search.fill('New Engagement');
         assert.equal(await jump.getByRole('option').count(), 0);
+        if (!mobile) await page.setViewportSize({width: 2224, height: 1100});
+        await visit('/help.php');
+        const example = page.locator('#manual-topic-orientation-quick-jump ~ .manual-screenshot');
+        assert.equal(await example.locator('a').count(), 0, 'Quick Jump is an inline illustration');
+        assert.equal(await example.locator('figcaption').innerText(), 'Quick Jump with Matching Destinations');
+        await example.scrollIntoViewIfNeeded();
+        const image = example.locator('img:visible');
+        const dialogFile = theme === 'dark' ? 'quick-jump.png' : 'quick-jump-dark.png';
+        assert.ok((await image.getAttribute('src')).includes('/' + dialogFile), 'The dialog contrasts with the app theme');
+        assert.equal(await image.getAttribute('alt'), '', 'The caption appears only below the illustration');
+        await page.waitForFunction(img => img.complete && img.naturalWidth > 0, await image.elementHandle());
+        assert.ok(await image.evaluate(img => {
+            return +img.getAttribute('width') === img.naturalWidth && +img.getAttribute('height') === img.naturalHeight;
+        }), 'The manual reserves the exact image proportions while loading');
+        const preview = await image.boundingBox();
+        const instructions = await page.locator('#manual-topic-orientation-quick-jump').boundingBox();
+        assert.ok(preview.width > 0 && preview.width <= 504 && preview.x + preview.width <= page.viewportSize().width);
+        if (!mobile) {
+            assert.equal(preview.width, 504, 'Quick Jump has a larger preview on a wide screen');
+            assert.ok(preview.x >= instructions.x + instructions.width, 'The preview sits beside the instructions');
+            const chapter = page.locator('[data-manual-toc]').nth(1);
+            await chapter.hover();
+            await expectIrisTint(chapter);
+            await expectIrisTint(page.locator('[data-manual-toc].is-active'));
+            await page.locator('.theme-toggle-button').click();
+            assert.ok(!(await image.getAttribute('src')).includes('/' + dialogFile), 'The dialog switches with the theme');
+            assert.equal((await image.boundingBox()).height, preview.height, 'Changing the theme preserves the dialog layout');
+        }
         assert.deepEqual(errors, []);
         return colors;
     } finally {
@@ -125,5 +203,5 @@ async function exercise(engine, width, theme) {
         const light = await exercise(engine, width, 'light');
         assert.deepEqual(light, dark, 'AI Coach keeps the dark palette in light mode');
     }
-    console.log('Workspace navigation, AI Coach, task filters, permission visibility and password controls passed');
+    console.log('Sign-in and verification scenes, password controls, workspace navigation, AI Coach, task filters and permission visibility passed');
 })().catch(error => { console.error(error); process.exitCode = 1; });

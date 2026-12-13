@@ -72,9 +72,9 @@ try{
     }
     $header=new DOMDocument();@$header->loadHTML($quietMessage['html']);
     $logos=$header->getElementsByTagName('img');
-    $expect($logos->length===2&&$logos->item(0)->getAttribute('alt')==='MessageMonkey'
-        &&str_ends_with($logos->item(0)->getAttribute('src'),'/assets/audience-logo-email.png')
-        &&$logos->item(1)->getAttribute('src')===emailBrandLogoUrl(),'The guide artwork appears left of the MOED masthead logo');
+    $expect($logos->length===1&&$logos->item(0)->getAttribute('src')===emailBrandLogoUrl()
+        &&!str_contains($quietMessage['html'],'audience-logo-email.png')
+        &&str_contains($quietMessage['html'],'MessageMonkey'),'The header keeps the MessageMonkey name with only the MOED logo');
     $legacy=$message($quiet);unset($legacy['audience_notice']['window_end']);
     $legacy['audience_notice']['day']=$day;
     $legacyMessage=audienceChangeAlertReady($db,$legacy);

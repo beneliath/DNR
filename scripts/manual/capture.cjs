@@ -4,6 +4,7 @@
  * Captured page HTML, sessions and credentials remain in the ignored work directory.
  */
 const fs=require('node:fs');
+const captureWebExample=require('./capture-web-example.cjs');
 const path=require('node:path');
 const cp=require('node:child_process');
 const crypto=require('node:crypto');
@@ -315,11 +316,7 @@ const targets={
    }
    const file=path.join(output,'screenshots',s.id+'.png');
    const png=await page.screenshot({type:'png',scale:'device',clip,animations:'disabled'});
-   if(s.web_example){
-    const examples=process.env.DNR_MANUAL_EXAMPLES_DIR || path.join(root,'src/assets/docs/examples');
-    fs.mkdirSync(examples,{recursive:true});
-    await page.screenshot({path:path.join(examples,s.id+'.png'),scale:'css',clip,animations:'disabled'});
-   }
+   if(s.web_example)await captureWebExample(page,s.id,clip);
    const capture=captureMetadata(file,png,{device_scale_factor:deviceScaleFactor,viewport:page.viewportSize(),clip,source:'native browser PNG; no resizing or sharpening',...(mapProvider?{map_provider:mapProvider}:{})});
    if(releaseUpload){releaseUpload();releaseUpload=null;}
    fs.writeFileSync(path.join(folder,'captures',s.id+'.txt'),body);fs.writeFileSync(path.join(folder,'captures',s.id+'.html'),await page.content());

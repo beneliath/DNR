@@ -152,7 +152,21 @@ for element in manual.README_ROOT.xpath('.//p|.//pre|.//li[not(p) and not(ul) an
 for section in manual.README_HEADINGS:
     assert section['key'] in report['destinations'],('README bookmark missing',section['title'])
 assert len(pages[0].images)==0, 'The cover logo must remain vector, not a raster image'
-assert sum(operator==b'c' for _,operator in pages[0].get_contents().operations)>100, 'SVG logo vector paths missing'
+# Compare the painted paths with the actual artwork. Curve counts alone also
+# include unrelated cover decorations and miss straight edges in the lettering.
+logo=manual.etree.parse(str(ROOT/'src/assets/dnr-logo.svg')).getroot()
+commands={'M':b'm','L':b'l','C':b'c','Z':b'h'}
+painted=[]
+current_path=[]
+for operands,operator in pages[0].get_contents().operations:
+    if operator==b'n':current_path=[]
+    elif operator in commands.values():current_path.append((operator,tuple(map(float,operands))))
+    elif operator==b'f*':painted.append(current_path)
+assert len(logo)>0, 'Empty logo'
+for element in logo:
+    expected_path=[(commands[op],tuple(map(float,values.split())))
+                   for op,values in re.findall(r'([MLCZ])([^MLCZ]*)',element.get('d'))]
+    assert expected_path in painted, 'Cover does not match the current MOED logo'
 reverse_pages=0
 sparse_pages_checked=0
 figure_dpis=[]

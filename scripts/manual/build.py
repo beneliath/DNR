@@ -150,31 +150,25 @@ def card(title,body,warning=False):
     return t
 
 def draw_vector_logo(canvas,x,y,width):
-    """Draw this repository's M/C/Z SVG paths as native PDF vectors.
-
-    The light logo contains a white background path; leave it out so the page
-    color shows through the background and letter counters. No raster conversion.
-    """
+    """Draw the transparent MOED mark and lettering as native PDF paths."""
     root=etree.parse(str(ROOT/'src/assets/dnr-logo.svg')).getroot()
     vx,vy,vw,vh=map(float,root.get('viewBox').split());scale=width/vw
     canvas.saveState();canvas.translate(x,y+vh*scale);canvas.scale(scale,-scale);canvas.translate(-vx,-vy)
     for element in root:
-        if element.get('fill','').lower()=='#ffffff':continue
         if etree.QName(element).localname!='path':raise ValueError('Unexpected logo element')
         tokens=re.findall(r'[A-Za-z]|[-+]?(?:\d*\.\d+|\d+)(?:[eE][-+]?\d+)?',element.get('d',''))
         path=canvas.beginPath();index=0
         while index<len(tokens):
             command=tokens[index];index+=1
-            count={'M':2,'C':6,'Z':0}.get(command)
+            count={'M':2,'L':2,'C':6,'Z':0}.get(command)
             if count is None:raise ValueError('Unsupported logo path command: '+command)
             values=list(map(float,tokens[index:index+count]));index+=count
             if command=='M':path.moveTo(*values)
+            elif command=='L':path.lineTo(*values)
             elif command=='C':path.curveTo(*values)
             else:path.close()
         canvas.setFillColor(colors.HexColor(element.get('fill')))
-        canvas.setStrokeColor(colors.HexColor(element.get('stroke',element.get('fill'))))
-        canvas.setLineWidth(float(element.get('stroke-width','0')));canvas.setLineJoin(1)
-        canvas.drawPath(path,stroke=1,fill=1,fillMode=0)
+        canvas.drawPath(path,stroke=0,fill=1,fillMode=0)
     canvas.restoreState()
 
 class Cover(Flowable):

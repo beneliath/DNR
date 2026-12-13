@@ -9,11 +9,29 @@ require 'dashboard_helpers.php';
 require 'follow_up_task_helpers.php';
 require 'booking_inquiry_helpers.php';
 
-$login = ($argv[1] ?? '') === 'login';
-$file = $login ? 'login.php' : 'dashboard.php';
+$file = match ($argv[1] ?? '') {
+    'login' => 'login.php',
+    'verify' => 'verify_2fa.php',
+    'manual' => 'help.php',
+    default => 'dashboard.php',
+};
 $_SERVER['PHP_SELF'] = $_SERVER['SCRIPT_NAME'] = '/' . $file;
 $_SESSION = ['_csrf_token' => 'fixture-token'];
-if (!$login) {
+if ($file === 'help.php') {
+    require 'templates/manual-example.php';
+    $_SESSION += ['user_id' => 11, 'username' => 'Jordan Lee', 'role' => 'admin'];
+    $request_reminder_counts = ['dashboard_overdue' => 0, 'dashboard_today' => 0];
+    $manual_role = 'admin';
+    $manual_role_label = 'Admin';
+    $manual_access_summary = 'Administrator access';
+    $manual_can_manage = $manual_is_admin = true;
+    $manual_brand = applicationBrandName();
+    $manual_marker_example = applicationInboundMarkerExample(123);
+    $manual_marker_template = str_replace('123', 'ID', $manual_marker_example);
+    $manual_dashboard_days = applicationWorkflowSetting('dashboard_upcoming_days');
+    $manual_task_days = applicationWorkflowSetting('task_upcoming_days');
+}
+if ($file === 'dashboard.php') {
     $can_manage = ($argv[1] ?? '') !== 'viewer';
     $user_role = $can_manage ? 'admin' : 'viewer';
     $_SESSION += ['user_id' => 11, 'username' => 'Jordan Lee', 'role' => $user_role];

@@ -149,14 +149,24 @@ audienceHttpExpect($reviewer($inboxPath.'&attachment='.$attachment['id'])['statu
 $settings=$ib->inboxSettings();$proof=\Dnr\Security\ApplicationKey::seal(json_encode(['account'=>currentAccountKey(),'version'=>(int)$settings['version'],'issued'=>time()-5,'nonce'=>str_repeat('d',64)],JSON_THROW_ON_ERROR));
 $input=['proof'=>$proof,'email'=>'inbox-person@example.test','message'=>'Hosted form fixture','name'=>'Claimed name'];$contactsBefore=(int)$ib->one('SELECT COUNT(*) n FROM marketing_contacts')['n'];audienceInboxSubmitContact($ib,$settings,$input,'192.0.2.1');audienceInboxSubmitContact($ib,$settings,$input,'192.0.2.1');
 $formThread=$ib->one("SELECT t.* FROM marketing_inbox_threads t JOIN marketing_inbox_messages m ON m.thread_id=t.id WHERE m.body_text='Hosted form fixture'");audienceHttpExpect($formThread&&$formThread['contact_id']===null&&(int)$ib->one('SELECT COUNT(*) n FROM marketing_contacts')['n']===$contactsBefore,'Public form is idempotent and does not grant newsletter consent or identity');
-$priorActorAddress=$ib->one('SELECT email,email_verified_at FROM users WHERE id=?',[$actor]);
+$priorActorAddress=$ib->one('SELECT email,email_verified_at,display_timezone FROM users WHERE id=?',[$actor]);
 try {
 $ib->saveInboxNotificationSettings(0,['email_alerts'=>'1']);$conn->execute_query("UPDATE users SET email='inbox-staff@example.test',email_verified_at=UTC_TIMESTAMP() WHERE id=?",[$actor]);$gatewayStore=new AudienceStore($conn,1,0,'Gateway');$alertThread=$gatewayStore->inboxReceive('direct',0,'alert-sender@example.test','','New alert fixture','Private alert body',hash('sha256','alert-fixture'),true);
 $alerts=queueAudienceInboxAlerts($conn);audienceHttpExpect($alerts>=1,'Opted-in authorized staff can receive a queued notification');$alert=$ib->one("SELECT * FROM marketing_service_mail WHERE kind='inbox-alert' AND actor_id=? ORDER BY id DESC LIMIT 1",[$actor]);$alertMessage=json_decode(\Dnr\Security\ApplicationKey::open($alert['payload_ciphertext']),true)['message'];audienceHttpExpect(!str_contains($alertMessage['text'],'Private alert body')&&str_contains($alertMessage['text'],'view=inbox'),'Email alert has a scoped link without private message content');
+// The same queued alert must follow the user's current preference and the actual retry time.
+$instant = new DateTimeImmutable('2026-12-13T00:00:00Z');
+foreach (['America/Los_Angeles'=>'daily-email-landscape-light.png', 'America/Chicago'=>'daily-email-landscape.png'] as $zone=>$asset) {
+    $conn->execute_query('UPDATE users SET display_timezone=? WHERE id=?', [$zone,$actor]);
+    $prepared = audienceInboxServiceReady($conn, $alert, $alertMessage, $instant);
+    audienceHttpExpect(str_contains($prepared['html'], '/assets/'.$asset.'?') && !str_contains($prepared['html'], 'Private alert body')
+        && $prepared['message_id']===$alertMessage['message_id'], 'Delivery refreshes only the eligible notification for '.$zone);
+}
+$morning = audienceInboxServiceReady($conn, $alert, $alertMessage, $instant->modify('+6 hours'));
+audienceHttpExpect(str_contains($morning['html'], '/assets/daily-email-landscape-light.png?'), 'A retry after local midnight uses daylight');
 $ib->inboxMarkRead($alertThread,true);$denied=false;try{audienceInboxServiceReady($conn,$alert,$alertMessage);}catch(DomainException){$denied=true;}audienceHttpExpect($denied,'Read notifications are checked again before delivery');
 $conn->execute_query('UPDATE marketing_inbox_notifications SET read_at=NULL WHERE id=?',[$alertMessage['inbox_notification_id']]);audienceInboxServiceReady($conn,$alert,$alertMessage);$alertConversation=$ib->inboxThread($alertThread);$ib->inboxThreadOperation($alertThread,(int)$alertConversation['version'],'trash');$denied=false;try{audienceInboxServiceReady($conn,$alert,$alertMessage);}catch(DomainException){$denied=true;}audienceHttpExpect($denied,'Trash blocks an unread email alert at worker dispatch');audienceHttpExpect(!array_filter($ib->inboxNotifications(),static fn($n)=>(int)$n['thread_id']===$alertThread),'Trash removes the conversation from active notification lists');
 } finally {
-    $conn->execute_query('UPDATE users SET email=?,email_verified_at=? WHERE id=?',[$priorActorAddress['email'],$priorActorAddress['email_verified_at'],$actor]);
+    $conn->execute_query('UPDATE users SET email=?,email_verified_at=?,display_timezone=? WHERE id=?',[$priorActorAddress['email'],$priorActorAddress['email_verified_at'],$priorActorAddress['display_timezone'],$actor]);
 }
 // A provider event is accepted only for the frozen account, region, correlation and destination.
 $conn->execute_query("UPDATE marketing_service_mail SET delivery_started_at=UTC_TIMESTAMP(),state='uncertain',ses_correlation=?,provider_account_id=?,provider_region=?,recipient_hash=? WHERE id=?",[str_repeat('a',64),$ib->sesSettings()['aws_account_id'],$ib->sesSettings()['region'],hash('sha256','inbox-person@example.test'),$job['id']]);

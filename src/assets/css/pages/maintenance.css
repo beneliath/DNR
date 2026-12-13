@@ -1,0 +1,125 @@
+@import "../workspace-palette.css";
+@import "../landscape.css";
+
+/* All artwork and styles ship with the offline responder. */
+* { box-sizing: border-box; }
+:root {
+  font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color-scheme: light;
+  background: var(--canvas);
+  color: var(--ink);
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  position: relative;
+  isolation: isolate;
+  padding: 36px 16px;
+  -webkit-font-smoothing: antialiased;
+}
+main {
+  position: relative;
+  width: min(100%, 30rem);
+  padding: clamp(24px, 4vw, 40px);
+  text-align: center;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 20px 65px #10142c47;
+}
+.maintenance-banner svg { display: block; width: 96px; margin: 0 auto 20px; }
+h1 {
+  margin: 0;
+  font-size: clamp(1.625rem, 4vw, 2rem);
+  font-weight: 740;
+  line-height: 1.15;
+  letter-spacing: -.04em;
+  text-wrap: balance;
+}
+p { margin: 12px 0 0; color: var(--quiet); line-height: 1.5; text-wrap: pretty; }
+.estimate {
+  margin-top: 26px;
+  padding: 18px 12px;
+  border-radius: var(--radius-md);
+  background: var(--iris-tint);
+}
+.timer {
+  color: var(--iris);
+  font-size: clamp(2.25rem, 9vw, 3rem);
+  font-weight: 710;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.035em;
+  line-height: 1.1;
+}
+.estimate p { margin-top: 6px; font-size: .9rem; color: var(--ink); }
+.estimate:has(.timer-expired) { background: #292641; }
+.timer-expired { color: #ff6767; }
+.timer-expired + p { color: #f2f3ff; }
+@media (prefers-reduced-motion: no-preference) {
+  .timer-expired { animation: timer-flash 1.6s ease-in-out infinite; }
+  @keyframes timer-flash { 50% { opacity: .72; } }
+}
+.recovery { display: none; }
+.has-js .recovery {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 26px;
+  padding-top: 21px;
+  border-top: 1px solid var(--line);
+  font-size: .875rem;
+  text-wrap: balance;
+}
+.recovery svg { color: var(--iris); flex: none; }
+.auth-theme-toggle { display: none; }
+.has-js .auth-theme-toggle {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  width: 44px;
+  height: 44px;
+  cursor: pointer;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  box-shadow: var(--lift);
+}
+.auth-theme-toggle:hover { background: var(--iris-tint); }
+.auth-theme-toggle svg {
+  width: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+html:not(.dark-mode) .theme-icon-dark, html.dark-mode .theme-icon-light { display: none; }
+button:focus-visible { outline: 3px solid var(--iris); outline-offset: 3px; }
+@media (max-width: 640px) {
+  body { padding-block: 76px; }
+  .has-js .auth-theme-toggle { top: 12px; right: 12px; }
+  .maintenance-banner svg { width: 82px; margin-bottom: 16px; }
+  .has-js .recovery { margin-top: 22px; padding-top: 18px; }
+}
+/* Keep the sun above the card when the sides of the valley are cropped. */
+@media (orientation: portrait) and (min-height: 760px) {
+  .maintenance-art .ridge-sun { transform: translateY(-218px); }
+  .maintenance-art .ridge-reflection { transform: none; }
+  .maintenance-art .ridge-flock { translate: -36px -228px; }
+}
+@media (max-height: 520px) and (min-width: 641px) {
+  body { padding-block: 12px; }
+  main { padding-block: 18px; }
+  .maintenance-banner svg { width: 56px; margin-bottom: 8px; }
+  p { margin-top: 6px; }
+  .estimate { margin-top: 12px; padding: 10px; }
+  .timer { font-size: 2rem; }
+  .has-js .recovery { margin-top: 12px; padding-top: 10px; }
+}

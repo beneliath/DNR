@@ -37,6 +37,9 @@
     --inbox-nav-active: var(--iris-tint);
   }
   body.audience-app .audience-topbar {
+    --audience-action-hover-bg: var(--control-hover-bg);
+    --audience-action-hover-color: var(--control-hover-fg);
+    --audience-accent: var(--iris);
     background: var(--paper);
     color: var(--ink);
     box-shadow: var(--lift);
@@ -46,6 +49,11 @@
     background: var(--wash);
     color: var(--quiet);
     border-radius: 12px;
+  }
+  body.audience-app .audience-topbar :is(.audience-global-search,.audience-mobile-menu-button):is(:hover,:focus-visible) {
+    border-color: var(--control-hover-border);
+    background: var(--control-hover-bg);
+    color: var(--control-hover-fg);
   }
   body.audience-app #audience-sidebar {
     --audience-secondary: var(--rail-text);

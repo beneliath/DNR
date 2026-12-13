@@ -1,5 +1,5 @@
 {
-  "version": "2.12.14",
+  "version": "2.12.15",
   "edition_date": "December 12, 2026",
   "pages": 207,
   "screenshots": 127,
@@ -508,10 +508,10 @@
     "readme-section-21": 188,
     "readme-section-22": 188,
     "readme-section-23": 188,
-    "readme-section-24": 188,
+    "readme-section-24": 189,
     "readme-section-25": 189,
     "readme-section-26": 189,
-    "readme-section-27": 189,
+    "readme-section-27": 190,
     "readme-section-28": 191,
     "readme-section-29": 192,
     "readme-section-30": 194,
@@ -550,7 +550,7 @@
     "__total__": 207
   },
   "outline_entries": 414,
-  "edition_scope": "Application release 2.12.14",
+  "edition_scope": "Application release 2.12.15",
   "sources": [
     "src/bulk_delete.php",
     "src/bulk_delete_helpers.php",
@@ -1173,8 +1173,8 @@
   },
   "readme_appendix": {
     "source": "README.md",
-    "sha256": "abd7ea22b05d72d0a5afd3748cb56e80634025022cf5c4d3e7b327c379175bd9",
-    "bytes": 124104,
+    "sha256": "f09516b914a87e1a84922031aa41ed805cb8cc38c7ab75b00153fd8fa0fe5810",
+    "bytes": 124694,
     "start_page": 179,
     "sections": 62,
     "attachment": "README.md"
