@@ -6,6 +6,15 @@
     <linearGradient id="ridge-water" x2=".18" y2="1">
       <stop stop-color="var(--sunlight)"/><stop offset=".32" stop-color="var(--sky-low)"/><stop offset=".73" stop-color="var(--sky-mid)"/><stop offset="1" stop-color="var(--ridge-near)"/>
     </linearGradient>
+    <linearGradient id="ridge-glint">
+      <stop stop-color="#d8d6ff" stop-opacity=".18"/><stop offset=".32" stop-color="#fff9ed"/>
+      <stop offset=".58" stop-color="#fff"/><stop offset="1" stop-color="#e2ddff" stop-opacity=".2"/>
+    </linearGradient>
+    <!-- Each crest breaks up into short, slightly offset slivers. -->
+    <path id="crest-a" d="M-59 0l13-1-6 2zM-39 1l23-1-13 2zM-10 0l16-1-7 2zM9 2l24-1-16 2zM38 0h15l-8 1z"/>
+    <path id="crest-b" d="M-53 2l7-1-3 2zM-40 0h16l-9 1zM-21 2l12-1-6 2zM-5 0l30-1-15 3zM33 2l18-1-11 2z"/>
+    <path id="crest-c" d="M-67 1l29-1-19 2zM-27 2l19-2-9 3zM-4 0h8l-3 1zM12 1l17-1-7 2zM36 0l29 1-17 1z"/>
+    <path id="crest-d" d="M-48 0h13l-8 1zM-31 1l25-2-13 3zM-1 1l9-1-5 2zM14 0h14l-7 2zM34 2l12-1-8 2z"/>
     <radialGradient id="ridge-halo">
       <stop stop-color="var(--sunlight)"/><stop offset="1" stop-color="var(--sunlight)" stop-opacity="0"/>
     </radialGradient>
@@ -89,6 +98,10 @@
     <g class="ridge-clouds" opacity=".68"><use href="#ridge-cloud-bank"/><use href="#ridge-cloud-bank" x="-1200"/></g>
     <g class="ridge-wisps" opacity=".5"><use href="#ridge-wisps"/><use href="#ridge-wisps" x="-1200"/></g>
   </g>
+  <path fill="var(--ridge-far)" d="M0 366l80-23 85 35 81-22 42 21 62-29 74 46 46-14 62 35 39-21 30 18 48-31 26 9 64-53 26 18 45-8 77 45 113-33v182H0Z"/>
+  <path fill="var(--ridge-mid)" d="M0 332l70 20 124-65 27 22 16-2 54 51 23-6 39 35 34-6 79 62 52 15 41 26 97-51 36-12 22-23 29-3 86-78 28 13 15 28 37 9 91-46v215H0Z"/>
+  <path fill="var(--ridge-snow)" d="m194 287 27 22 16-2 54 51 23-6 39 35-41-17-25 3-47-39 10 24-37-36-11 1 11 30-23-36-33 12Zm635 30-86 78-29 3-22 23 35-15 23 3 34-23-10 21 33-43 9-1-1 14 15-41 26 15-10-19Z"/>
+  <path fill="var(--ridge-deep)" opacity=".72" d="m0 366 87-9 79 30 36-3 82 44 32-4 134 37 55 30 126 17 100-61 80-23 69-37 120-31v188H0Z"/>
   <g class="ridge-flock" fill="var(--bird)">
     <g class="ridge-glide">
       <g transform="translate(433 350) rotate(8) scale(.87)"><use href="#ridge-wing-left"/><use href="#ridge-wing-right"/></g>
@@ -97,16 +110,36 @@
       <g transform="translate(386 329) scale(.5)"><use href="#ridge-wing-left"/><use href="#ridge-wing-right"/></g>
     </g>
   </g>
-  <path fill="var(--ridge-far)" d="M0 366l80-23 85 35 81-22 42 21 62-29 74 46 46-14 62 35 39-21 30 18 48-31 26 9 64-53 26 18 45-8 77 45 113-33v182H0Z"/>
-  <path fill="var(--ridge-mid)" d="M0 332l70 20 124-65 27 22 16-2 54 51 23-6 39 35 34-6 79 62 52 15 41 26 97-51 36-12 22-23 29-3 86-78 28 13 15 28 37 9 91-46v215H0Z"/>
-  <path fill="var(--ridge-snow)" d="m194 287 27 22 16-2 54 51 23-6 39 35-41-17-25 3-47-39 10 24-37-36-11 1 11 30-23-36-33 12Zm635 30-86 78-29 3-22 23 35-15 23 3 34-23-10 21 33-43 9-1-1 14 15-41 26 15-10-19Z"/>
-  <path fill="var(--ridge-deep)" opacity=".72" d="m0 366 87-9 79 30 36-3 82 44 32-4 134 37 55 30 126 17 100-61 80-23 69-37 120-31v188H0Z"/>
   <path fill="url(#ridge-water)" d="M0 510h1000v390H0z"/>
   <g class="ridge-reflection" fill="var(--sun)" opacity=".87">
     <path d="M521 511h139l-37 5 56 2-142 4 30-6ZM522 538h99l-14 6ZM569 558l106-3-80 6ZM514 589l146-6-73 8ZM544 626h80l-43 4Z"/>
     <path d="M529 529l134-3-57 7ZM548 547l128-3-69 7ZM538 569h116l-87 4ZM556 603l111-4-73 9Z"/>
+    <!-- The reflection spreads out and softens in the foreground. -->
+    <g class="ridge-shimmer" fill="url(#ridge-glint)" display="none">
+      <g transform="translate(599 512) scale(.7 .75)">
+        <use href="#crest-a"/><use href="#crest-c" x="-27" y="3"/>
+        <use href="#crest-d" x="14" y="6"/><use href="#crest-b" x="-9" y="9"/>
+        <use href="#crest-c" x="23" y="12"/><use href="#crest-a" x="-21" y="15"/>
+        <use href="#crest-b" x="3" y="18"/><use href="#crest-d" x="-42" y="22"/>
+        <use href="#crest-c" x="18" y="26"/><use href="#crest-a" x="-17" y="30"/>
+      </g>
+      <g transform="translate(599 537)">
+        <use href="#crest-b" x="20"/><use href="#crest-d" x="-15" y="4"/>
+        <use href="#crest-c" x="-35" y="8"/><use href="#crest-b" x="33" y="10"/>
+        <use href="#crest-a" x="-3" y="15"/><use href="#crest-d" x="-24" y="19"/>
+        <use href="#crest-a" x="43" y="24"/><use href="#crest-c" x="-12" y="28"/>
+        <use href="#crest-d" x="8" y="34"/><use href="#crest-b" x="-30" y="41"/>
+      </g>
+      <g transform="translate(598 585) scale(1.35 1.24)" opacity=".73">
+        <use href="#crest-b" x="13"/><use href="#crest-c" x="-38" y="6"/>
+        <use href="#crest-d" x="9" y="13"/><use href="#crest-a" x="31" y="19"/>
+        <use href="#crest-c" x="-16" y="27"/><use href="#crest-d" x="-30" y="36"/>
+        <use href="#crest-b" x="19" y="45"/><use href="#crest-a" x="-15" y="56" opacity=".6"/>
+        <use href="#crest-c" x="4" y="69" opacity=".45"/><use href="#crest-b" x="-26" y="84" opacity=".25"/>
+      </g>
+    </g>
   </g>
-  <path fill="var(--ridge-mid)" opacity=".62" d="m415 552 114 1-62 3Zm233 24 208-5-66 7Zm-366 18 231-3-124 6Zm124 28 122-4-46 6Zm209 27 217-4-124 8Zm-234 41 222-6-62 6Z"/>
+  <path class="ridge-water-shadows" fill="var(--ridge-mid)" opacity=".62" d="m415 552 114 1-62 3Zm233 24 208-5-66 7Zm-366 18 231-3-124 6Zm124 28 122-4-46 6Zm209 27 217-4-124 8Zm-234 41 222-6-62 6Z"/>
   <g color="var(--ridge-near)">
     <use href="#ridge-grove" transform="translate(661 508) scale(.28)"/><use href="#ridge-grove" transform="translate(684 506) scale(.4)"/>
     <use href="#ridge-house" x="711" y="504"/><use href="#ridge-house" x="727" y="501"/><use href="#ridge-house" x="776" y="492"/>

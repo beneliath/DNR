@@ -36,7 +36,7 @@
             [
                 "navigation",
                 "Navigation, Search, and Display",
-                "<p>The sidebar opens Campaigns, Automations, Forms, Audience, Content, Analytics, and the AI tools available to your role. Related pages appear beneath the active area; <strong>Groups</strong> follows <strong>Segments</strong> under Audience. The sidebar control minimizes navigation; on a small screen, use the menu button to open it.</p>\n<p>Use <strong>Search MessageMonkey</strong> in the top bar to find available pages, connections, campaigns, flows, and help. Use each page’s search box for that list. Theme controls in the account tools switch between light and dark display.</p>\n<p>Return here through <strong>User Manual</strong>. Search this guide with words such as “import”, “unsubscribe”, or “schedule”. Press <kbd>/</kbd> to focus the manual search, <kbd>Enter</kbd> to open the first matching topic, and <kbd>Escape</kbd> in the search field to clear it.</p>"
+                "<p>The sidebar opens Campaigns, Automations, Forms, Audience, Content, Analytics, and the AI tools available to your role. Related pages appear beneath the active area; <strong>Groups</strong> follows <strong>Segments</strong> under Audience. The sidebar control minimizes navigation; on a small screen, use the menu button to open it.</p>\n<p>Use <strong>Search MessageMonkey</strong> in the top bar to find available pages, connections, campaigns, flows, and help. Use each page’s search box for that list.</p>\n<p>Use the sun or moon button in the top bar to switch themes. On <strong>Home</strong>, birds cross the valley in light mode and moonlight shimmers on the lake in dark mode. To keep the scene still, turn on reduced motion in your device settings.</p>\n<p>Return here through <strong>User Manual</strong>. Search this guide with words such as “import”, “unsubscribe”, or “schedule”. Press <kbd>/</kbd> to focus the manual search, <kbd>Enter</kbd> to open the first matching topic, and <kbd>Escape</kbd> in the search field to clear it.</p>"
             ],
             [
                 "lists-actions",
@@ -64,7 +64,7 @@
             [
                 "subscriber-notifications",
                 "Subscriber Notifications and Daily Summary",
-                "<p>Administrators can open <strong>Audience → Settings → Subscriber Notifications</strong> and choose which events appear in the notification bell or go to verified staff email addresses. Leave an email field blank to disable its alerts.</p>\n<p>The <strong>Daily Summary</strong> is queued even on days with no changes. Individual alerts start with new activity after settings are saved. Imported activity snapshots are excluded. The sending queue and provider limits can delay delivery past the reporting cutoff.</p>\n<p>Read the <strong>Daily Audience Summary</strong> in two parts. Subscriptions, pending sign-ups and unsubscribes describe activity in the Chicago reporting window. The audience totals show the current snapshot. <strong>Total Connections</strong> adds Subscribed, Unsubscribed and Non-Subscribed. Pending sign-ups are excluded. <strong>Total Cleaned</strong> and <strong>Total Archived</strong> appear separately.</p>"
+                "<p>Administrators can open <strong>Audience → Settings → Subscriber Notifications</strong> and choose which events appear in the notification bell or go to verified staff email addresses. Leave an email field blank to disable its alerts.</p>\n<p>The <strong>Daily Summary</strong> is queued even on days with no changes. Individual alerts start with new activity after settings are saved. Imported activity snapshots are excluded. The sending queue and provider limits can delay delivery past the reporting cutoff.</p>\n<p>The <strong>Daily Audience Summary</strong> always shows the night scene. Use the reporting window below the activity counts to check which day the email covers.</p>\n<p>Read the <strong>Daily Audience Summary</strong> in two parts. Subscriptions, pending sign-ups and unsubscribes describe activity in the Chicago reporting window. The audience totals show the current snapshot. <strong>Total Connections</strong> adds Subscribed, Unsubscribed and Non-Subscribed. Pending sign-ups are excluded. <strong>Total Cleaned</strong> and <strong>Total Archived</strong> appear separately.</p>"
             ],
             [
                 "audience-settings",
@@ -453,6 +453,11 @@
                 "inbox-setup",
                 "Access and Receiving Sources",
                 "<p>Editors and administrators open <strong>Audience → Inbox</strong>. Use its navigation to review To do, Done, all conversations, Trash, drafts, and the available source or label filters.</p>\n<p>An unrestricted administrator manages receiving sources. Follow the Sources setup and routing verification instructions, including an external test message when requested. Preparing a receiving address does not itself send that test. If replies are missing, verify the receiving route and filters before assuming the conversation was deleted.</p>"
+            ],
+            [
+                "inbox-notifications",
+                "Choose Your Inbox Notifications",
+                "<p>Open <strong>Audience → Inbox → Notifications</strong>. Select <strong>Email Notifications</strong> for new conversations and internal comments, confirm your verified profile address, then choose <strong>Save Preferences</strong>. This changes only your alerts. Open the conversation in Inbox to read the message.</p>\n<p>The email shows daylight before 6 p.m. and the night scene from 6 p.m. until midnight. MessageMonkey checks <strong>My Profile → Display Timezone</strong> when it sends the email. If you leave it unset, the scene follows MOED’s default time zone. Choose UTC to use UTC instead. Switching the app theme does not change these emails.</p>"
             ],
             [
                 "inbox-reply",

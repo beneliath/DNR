@@ -366,8 +366,6 @@ def corrected_root(ch):
         value=text_of(para)
         if value.startswith('The footer identifies the application version'):
             para.text='The copyright line identifies the application version and, when available, its build date and source revision. Use that information when reporting a problem.'
-        elif value.startswith('The digest footer retains a static cat'):
-            para.text='To adjust Daily Digest delivery, open My Profile and find Notification Preferences. Dashboard and record links in the message remain available.'
     return root
 
 # Features added after the original sidebar guide's chapter text.

@@ -587,12 +587,12 @@ MessageMonkey Inbox alerts use daylight before 6 p.m. and the night scene from 6
 midnight in the recipient’s **Display Timezone**. The worker checks the preference at delivery.
 With no selection, the scenery follows the application time zone (Chicago for MOED).
 
-The email PNG uses a transparent background with a thin white outline around the artwork,
-so clients that force dark message backgrounds do not leave a white rectangle behind the logo.
-Its original colors and dimensions are preserved, and compositing it onto the white masthead
-reproduces the light-mode artwork exactly. Keep the outline when replacing this asset: the small
-dark lettering needs it for contrast. The email logo URL includes an artwork revision to refresh
-cached images independently of the application version.
+The MOED mountain forms the M. Keep the lighter OED lettering beside it and use the mountain
+alone for the favicon. The sidebar uses pale lettering in both themes, with an orange sun in
+light mode and a white moon in dark mode. Email mastheads use the daylight logo on white.
+Run `node scripts/render_moed_logo.cjs` to regenerate the SVGs and transparent 2× email PNG,
+then rebuild the email previews, the MOED guide and its AI Coach index, and the asset manifest.
+When publishing new artwork, update `emailBrandLogoQuery()` so email clients fetch the new logo.
 
 Administrators with fresh elevation can also manage any user’s digest enablement, delivery time,
 and delivery days from **Users → Edit User**.

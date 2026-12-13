@@ -9,7 +9,7 @@
       "Open View Comprehensive User Guide for the illustrated PDF."
     ],
     "file": "screenshots/manual.png",
-    "captured_at": "2026-12-12",
+    "captured_at": "2026-12-13",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
       "device_scale_factor": 4.53125,
@@ -29,7 +29,7 @@
         5800,
         4531
       ],
-      "sha256": "784da9799e11dc9907dbc161ae7253491bb33d3929e8537bf7cad5d9a2cdef8a"
+      "sha256": "00b42b0f46c3ddd023fb5bc1229fa5f63d8cf81ffb5e4ed6de57a6453fa4e078"
     }
   },
   {
@@ -72,13 +72,13 @@
     "title": "Dark theme",
     "route": "dashboard.php",
     "steps": [
-      "Select Dark Theme in the sidebar to use the dark palette.",
+      "Select Dark Theme in the sidebar. The orange sun in the mountain M turns into a white moon. Look for ripples of moonlight on the lake.",
       "Select Light Theme to return. The preference is remembered by this browser."
     ],
     "action": "dark",
     "shell": true,
     "file": "screenshots/dark.png",
-    "captured_at": "2026-12-12",
+    "captured_at": "2026-12-13",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
       "device_scale_factor": 4.53125,
@@ -98,7 +98,7 @@
         5800,
         4531
       ],
-      "sha256": "a37e952564525d163c3fc1c8140c1671bbcf6ff4633774e6cea96124a0a899a6"
+      "sha256": "768b4b00d15a7a28b96d5be46af38274572d570941bc88ba414d3c69f48fda88"
     }
   },
   {
@@ -114,7 +114,7 @@
     "action": "mobile",
     "shell": true,
     "file": "screenshots/mobile.png",
-    "captured_at": "2026-12-12",
+    "captured_at": "2026-12-13",
     "capture": {
       "device_scale_factor": 4.53125,
       "viewport": {
@@ -133,7 +133,7 @@
         1767,
         3824
       ],
-      "sha256": "360d4dc49ae0a3f8424ba4586f6636cb989b594b1371d00589cd68b3718dbdcf"
+      "sha256": "4ee4334512baa041f7ad402febeac3da1c66551b3370a0041023c9fc8442fbfc"
     },
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "focus": ".coach-navigation-entry"
@@ -186,11 +186,11 @@
     "title": "Dashboard work and task timing",
     "route": "dashboard.php",
     "steps": [
-      "Check your work counts at the top. The coins beside Financial Closeouts mark a count of engagements awaiting reports. Select a nonzero count to see the list.",
+      "Check the work counts below the greeting. The coins beside Financial Closeouts mark a count of engagements awaiting reports. Select a nonzero count to see the list.",
       "Use the date tiles in Upcoming Engagements to find a visit. Check its full date range before opening the engagement."
     ],
     "file": "screenshots/dashboard.png",
-    "captured_at": "2026-12-12",
+    "captured_at": "2026-12-13",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
       "device_scale_factor": 4.53125,
@@ -210,7 +210,7 @@
         4577,
         3852
       ],
-      "sha256": "da3363ae8d7287cd8a408160780251c93a7b9b6f212431f5383e04a362d2a711"
+      "sha256": "fe87392c9844af0cc5320cd2b8585087dc9bb41ccc8af8d185d1faeec1cee86f"
     }
   },
   {
@@ -3030,7 +3030,7 @@
         1767,
         3824
       ],
-      "sha256": "19ca071e8f367beba5676b4abf8746136baefb739728140c041f36038fd6882a"
+      "sha256": "95a6f5223f79cb812a5f47f16293b77d62372d85db73e067b1069d976f575baa"
     }
   },
   {
@@ -3102,7 +3102,7 @@
         5800,
         4531
       ],
-      "sha256": "fa8e6c65cb952a1d118f91dc7cb36f08c7f877465a588fbe3a88490947767662"
+      "sha256": "769dd02975111c2113251b10b77cb7108c023f037a1b65d46f5925dd57bbd224"
     },
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
   },

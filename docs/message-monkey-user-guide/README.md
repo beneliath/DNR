@@ -1,5 +1,16 @@
 # MessageMonkey Comprehensive User Guide
 
+## December 13, 2026 · Home and Inbox notifications
+
+The guide illustrates Home and both manual themes. It explains how to
+reduce motion and where to change personal Inbox notifications. The Inbox
+chapter covers the 6 p.m. transition in the recipient’s display time zone.
+The Daily Audience Summary uses a night scene throughout the day.
+
+The PDF uses the MessageMonkey logo on its cover. The illustrated Home
+example in the app and its print counterpart show the same fictional data.
+Refresh both when changing this example.
+
 ## December 12, 2026 · Redesigned workspace
 
 The manual and guide cover Quick Jump, current audience totals versus

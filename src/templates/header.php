@@ -90,6 +90,9 @@ $profile_picture_version = (int) ($_SESSION['profile_picture_version'] ?? 0);
 $shell_brand_label = applicationBrandLabel();
 $shell_logo_light = applicationBrandLogo('light');
 $shell_logo_dark = applicationBrandLogo('dark');
+// The rail stays dark. Only the built-in logo has a separate daytime sun for it.
+$shell_sidebar_day = $shell_logo_dark === 'assets/dnr-logo-dark.svg' ? 'assets/dnr-logo-sidebar.svg' : $shell_logo_dark;
+$shell_sidebar_day_url = htmlspecialchars(assetUrl($shell_sidebar_day), ENT_QUOTES, 'UTF-8');
 $nav_preference_user = (accountsEnabled() ? currentAccountKey() . ':' : '') . (string) ($_SESSION['user_id'] ?? $username);
 $nav_preference_cookie = 'dnr_sidebar_' . substr(hash('sha256', $nav_preference_user), 0, 12);
 $nav_saved_state = [];
@@ -150,7 +153,7 @@ if (!empty($_SESSION['user_id'])) {
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
         </button>
         <a href="dashboard.php" class="mobile-brand" aria-label="<?php echo htmlspecialchars($shell_brand_label . ' Home', ENT_QUOTES, 'UTF-8'); ?>">
-            <img class="mobile-brand-logo" src="<?php echo htmlspecialchars(assetUrl($shell_logo_light . '?rev=mobile-crop-1'), ENT_QUOTES, 'UTF-8'); ?>" data-theme-logo data-light-src="<?php echo htmlspecialchars(assetUrl($shell_logo_light . '?rev=mobile-crop-1'), ENT_QUOTES, 'UTF-8'); ?>" data-dark-src="<?php echo htmlspecialchars(assetUrl($shell_logo_dark . '?rev=mobile-dark-1'), ENT_QUOTES, 'UTF-8'); ?>" alt="" width="180" height="31">
+            <img class="mobile-brand-logo" src="<?php echo htmlspecialchars(assetUrl($shell_logo_light . '?rev=mobile-crop-1'), ENT_QUOTES, 'UTF-8'); ?>" data-theme-logo data-light-src="<?php echo htmlspecialchars(assetUrl($shell_logo_light . '?rev=mobile-crop-1'), ENT_QUOTES, 'UTF-8'); ?>" data-dark-src="<?php echo htmlspecialchars(assetUrl($shell_logo_dark . '?rev=mobile-dark-1'), ENT_QUOTES, 'UTF-8'); ?>" alt="" width="160" height="37">
         </a>
         <a href="search.php" class="mobile-search-link" aria-label="Search All Records">Search</a>
         <button type="button" class="mobile-theme-button" data-theme-toggle aria-label="Switch to Dark Theme">
@@ -168,7 +171,9 @@ if (!empty($_SESSION['user_id'])) {
     <div class="app-sidebar" id="app-sidebar" aria-label="Application Navigation" data-nav-preference-user="<?php echo htmlspecialchars($nav_preference_user, ENT_QUOTES, 'UTF-8'); ?>" data-nav-preference-cookie="<?php echo htmlspecialchars($nav_preference_cookie, ENT_QUOTES, 'UTF-8'); ?>">
         <button type="button" class="sidebar-close-button button-secondary" data-nav-close>Close Navigation</button>
         <a class="app-brand" href="dashboard.php" aria-label="<?php echo htmlspecialchars($shell_brand_label . ' Home', ENT_QUOTES, 'UTF-8'); ?>">
-            <img class="app-brand-logo" src="<?php echo htmlspecialchars(assetUrl($shell_logo_dark . '?rev=sidebar-dark-1'), ENT_QUOTES, 'UTF-8'); ?>" alt="" width="228" height="39">
+            <img class="app-brand-logo" src="<?= $shell_sidebar_day_url ?>" data-theme-logo
+                 data-light-src="<?= $shell_sidebar_day_url ?>" data-dark-src="<?= htmlspecialchars(assetUrl($shell_logo_dark), ENT_QUOTES, 'UTF-8') ?>"
+                 alt="" width="168" height="39">
         </a>
 
         <form class="shell-search" action="search.php" method="get" role="search" aria-label="Search All Records">

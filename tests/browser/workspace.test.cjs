@@ -60,6 +60,10 @@ async function exercise(engine, width, theme) {
         await visit('/login.php');
         const scene = page.locator('.auth-scene .landscape');
         const moving = () => scene.evaluate(svg => svg.getAnimations({subtree: true}).some(a => a.playState === 'running'));
+        const shimmering = () => page.locator('.ridge-shimmer use').evaluateAll(crests =>
+            crests.length >= 20 && crests.every(crest => crest.getAnimations().some(a => a.playState === 'running'))
+        );
+        assert.equal(await shimmering(), theme === 'dark');
         assert.equal(await scene.locator('.ridge-flock').isVisible(), theme === 'light');
         assert.equal(await scene.locator('.ridge-stars').isVisible(), theme === 'dark');
         assert.equal(await moving(), true);
@@ -90,15 +94,39 @@ async function exercise(engine, width, theme) {
         assert.ok(Math.abs(card.x + card.width / 2 - backdrop.width / 2) < 1);
         assert.ok(Math.abs(card.y + card.height / 2 - backdrop.height / 2) < 1);
         assert.equal(await moving(), false);
+        assert.equal(await shimmering(), false);
         await page.getByRole('button', {name: 'Play Animation'}).click();
         assert.equal(await moving(), true);
+        assert.equal(await shimmering(), theme === 'dark');
         await page.emulateMedia({reducedMotion: 'reduce'});
         await page.locator('#landscape-motion[hidden]').waitFor({state: 'attached'});
         assert.equal(await moving(), false);
+        assert.equal(await shimmering(), false);
         assert.equal(await scene.locator('.ridge-flock').isVisible(), theme === 'light');
         await page.emulateMedia({reducedMotion: 'no-preference'});
         await visit('/dashboard.php');
         assert.equal(await page.locator('.dashboard-heading .ridge-flock').isVisible(), theme === 'light');
+        assert.equal(await shimmering(), theme === 'dark');
+        if (theme === 'dark') {
+            assert.equal(await page.locator('.ridge-reflection > path:visible, .ridge-shimmer rect:visible').count(), 0);
+            assert.equal(await page.locator('.ridge-shimmer').evaluate(group =>
+                group.getAnimations({subtree:true}).every(a => a.effect.getKeyframes().some(frame => Number(frame.opacity) === 0))
+            ), true, 'Every moonlit crest fades completely away');
+        } else {
+            const turns = await page.locator('.ridge-flock').evaluate(flock => {
+                const flight = flock.getAnimations()[0];
+                const {duration, delay} = flight.effect.getTiming();
+                const frame = flock.ownerSVGElement.getBoundingClientRect();
+                flight.pause();
+                return [0, .5, 1, 1.5, 2].map(position => {
+                    // Sample a full round trip beyond the initial negative delay.
+                    flight.currentTime = delay + duration * (2 + position);
+                    const birds = flock.getBoundingClientRect();
+                    return birds.right < frame.left ? 'left' : birds.left > frame.right ? 'right' : 'in view';
+                });
+            });
+            assert.deepEqual(turns, ['left', 'in view', 'right', 'in view', 'left']);
+        }
         for (const [filter, count] of [['overdue', 1], ['today', 1], ['all', 3]]) {
             await page.locator('[data-focus-tasks="' + filter + '"]').click();
             assert.equal(await page.locator('.dashboard-task-list li:visible').count(), count);
@@ -107,6 +135,15 @@ async function exercise(engine, width, theme) {
         const jump = page.locator('.jump-dialog');
         const search = jump.getByRole('combobox');
         if (mobile) await page.locator('[data-nav-toggle]').click();
+        assert.ok((await page.locator('.app-brand-logo').getAttribute('src')).includes(
+            theme === 'light' ? 'dnr-logo-sidebar.svg' : 'dnr-logo-dark.svg'
+        ));
+        const offset = await page.locator('.app-brand-logo').evaluate(img => {
+            const rail = img.closest('.app-sidebar').getBoundingClientRect();
+            const logo = img.getBoundingClientRect();
+            return Math.abs((logo.left + logo.right - rail.left - rail.right) / 2);
+        });
+        assert.ok(offset <= 1, 'MOED should be centered in the navigation sidebar');
         const monkey = page.locator('.app-sidebar a[href="audience.php?view=home"]');
         assert.equal(await monkey.locator('img, svg').count(), 1);
         assert.equal(await monkey.locator('svg.message-monkey-nav-icon').isVisible(), true);

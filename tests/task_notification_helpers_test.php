@@ -171,7 +171,7 @@ expectTaskNotificationHelper(
             $message['html_body'],
             'src="https://moed.example.test/assets/dnr-logo-email.png?v='
         )
-        && str_contains($message['html_body'], 'alt="MOED מוֹעֵד" width="227" height="39"')
+        && str_contains($message['html_body'], 'alt="MOED מוֹעֵד" width="178" height="41"')
         && !str_contains(
             $message['html_body'],
             '<div style="color:#0f766e;font-size:20px;font-weight:800;line-height:1.1;letter-spacing:-0.02em;">MOED</div>'

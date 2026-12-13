@@ -42,7 +42,7 @@ function audienceInboxAlertEmail(
         'url' => $url,
         'action' => 'Open Inbox',
         'brand' => applicationBrandLabel(),
-        'logo' => applicationPublicUrl('assets/dnr-logo-email.svg', ['v' => applicationVersion(), 'rev' => 'transparent-1']),
+        'logo' => applicationPublicUrl('assets/dnr-logo-email.svg', emailBrandLogoQuery()),
     ];
     $footerAction = 'Open Inbox';
     $footerNote = $sample ? 'This is a one-time preview email. No customer message content is included.'

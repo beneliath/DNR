@@ -2414,7 +2414,7 @@
       ]
     },
     "login.php": {
-      "sha256": "effe5adaedf45dffa81ef62acfe8c2732056c6c3fc31f8f93440da83155645d1",
+      "sha256": "014ba12848922e667a847a8dd063aa677349b3723b7f8a9a6783f128dabdb297",
       "controls": [
         {
           "kind": "h1",
@@ -4482,7 +4482,7 @@
       ]
     },
     "verify_2fa.php": {
-      "sha256": "841fc3aa7657ac7dd9428fdd2592472e82f2a2ea312b07957a1533b41d35f585",
+      "sha256": "8376171c48e382f0870c3614f1144fb31fe585a8c06b6254d5136fc5afa59b08",
       "controls": [
         {
           "kind": "h1",
