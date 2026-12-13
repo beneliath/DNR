@@ -145,6 +145,8 @@ return [
     "assets/css/style.css" => "2e53882126f2",
     "assets/css/style.min.css" => "faf6a56188a7",
     "assets/css/workspace-palette.css" => "4300af4d0bff",
+    "assets/daily-email-landscape-light.png" => "2d0e9b99805f",
+    "assets/daily-email-landscape.png" => "08cb8f17b54d",
     "assets/data/interaction-place-coordinates.json" => "a31cf61c5143",
     "assets/data/stats-world.json" => "62e8eb1b0219",
     "assets/dnr-logo-dark.svg" => "ccc37a706f9d",

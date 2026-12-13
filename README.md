@@ -578,8 +578,14 @@ alternative is included for clients that do not render HTML. Digests use a separ
 `notification_outbox` so account-token delivery remains isolated; messages are discarded if the
 recipient opts out, changes their email, becomes inactive, no longer has a verified address, or
 removes the queued day from their schedule. Sent and terminal payloads are erased.
-`php scripts/generate_daily_digest_preview.php` refreshes the deterministic sample at
-`docs/daily-digest-preview.html` through the production renderer.
+`php scripts/generate_daily_digest_preview.php` renders both `docs/daily-digest-preview.html`
+and `docs/daily-audience-summary-preview.html` using sample data and the production templates.
+After changing the shared landscape artwork, run `node scripts/render_daily_email_landscape.cjs`
+and `npm run build:manifest` to refresh the static email banners. The Daily Digest and
+reimbursement emails use the daylight scene. The Daily Audience Summary uses the night scene.
+MessageMonkey Inbox alerts use daylight before 6 p.m. and the night scene from 6 p.m. until
+midnight in the recipient’s **Display Timezone**. The worker checks the preference at delivery.
+With no selection, the scenery follows the application time zone (Chicago for MOED).
 
 The email PNG uses a transparent background with a thin white outline around the artwork,
 so clients that force dark message backgrounds do not leave a white rectangle behind the logo.

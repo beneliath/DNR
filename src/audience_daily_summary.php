@@ -163,10 +163,6 @@ function audienceDailySummaryEmail(string $audienceName, int $from, int $until, 
     $audienceName = audienceSummaryLabel($audienceName) ?: 'Audience';
     $analyticsUrl = applicationPublicUrl('audience.php', ['view'=>'analytics', 'section'=>'audience']);
     $brandLogoUrl = emailBrandLogoUrl();
-    // Local previews can use the hosted MOED artwork while record links stay on localhost.
-    // The transparent PNG is the email version of the Comprehensive User Guide's logo.
-    $monkeyLogoUrl = preg_replace('~/assets/dnr-logo-email\.(?:png|svg)(?:[?#].*)?$~D', '/assets/audience-logo-email.png', $brandLogoUrl, 1, $matched);
-    if (!$matched) $monkeyLogoUrl = applicationPublicUrl('assets/audience-logo-email.png');
     $counts = [];
     foreach (['signup'=>'subscription', 'pending'=>'pending sign-up', 'unsubscribe'=>'unsubscribe'] as $kind => $noun) {
         $n = count($groups[$kind]);

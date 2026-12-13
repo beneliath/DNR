@@ -4,7 +4,7 @@ declare(strict_types=1);
 if (PHP_SAPI !== 'cli') exit('CLI only.');
 $root = dirname(__DIR__);
 putenv('DNR_CONFIG_FILE=' . $root . '/deployments/moed/application.yaml');
-putenv('DNR_PUBLIC_BASE_URL=http://localhost:8080');
+putenv('DNR_PUBLIC_BASE_URL=https://moed.example.test');
 require_once $root . '/src/reimbursement_helpers.php';
 require_once $root . '/src/reimbursement_void_message.php';
 $context = [
@@ -16,8 +16,8 @@ $context = [
 $message = reimbursementVoidMessage($context,
     'One expense was entered incorrectly and needs to be corrected before resubmission.',
     'Alex Comstock', 'December 1, 2026 at 2:30 PM CST', false);
-$logo = $root . '/src/' . ltrim(applicationBrandEmailLogo(), '/');
-$html = str_replace(applicationPublicUrl(applicationBrandEmailLogo()), 'data:' . mime_content_type($logo) . ';base64,' . base64_encode(file_get_contents($logo)), $message['html_body']);
+require_once __DIR__ . '/reimbursement_preview_artwork.php';
+$html = reimbursementPreviewArtwork($message['html_body']);
 $destination = $argv[1] ?? $root . '/output/reimbursement-void/sample-email.html';
 if (!is_dir(dirname($destination))) mkdir(dirname($destination), 0755, true);
 file_put_contents($destination, $html);

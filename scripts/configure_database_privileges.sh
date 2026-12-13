@@ -408,7 +408,7 @@ GRANT SELECT ON \`${MYSQL_DATABASE}\`.stored_files TO '${mail_dispatch_user}'@'%
 GRANT SELECT (
     id, username, first_name, email, email_verified_at, role,
     auth_version, account_status, task_digest_enabled,
-    task_digest_time, task_digest_days
+    task_digest_time, task_digest_days, display_timezone
 ) ON \`${MYSQL_DATABASE}\`.users TO '${mail_dispatch_user}'@'%';
 GRANT SELECT (
     id, title, status, priority, due_date, waiting_on, assigned_to, is_archived,
