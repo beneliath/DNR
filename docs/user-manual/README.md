@@ -1,5 +1,17 @@
 # MOED comprehensive PDF manual
 
+## December 12, 2026 · Redesigned workspace
+
+The in-app manual and PDF now cover Quick Jump, the password reveal control,
+My Tasks date filters, Financial Closeouts, upcoming visit dates and form
+shortcuts. The fictional dashboard examples include work due today and a
+visit in the next 30 days. Set those dates in the disposable preview before
+recapturing the dashboard. Figures marked `web_example` in `screenshots.json`
+also produce a CSS-pixel PNG for the online manual under
+`src/assets/docs/examples/`. Capture those examples before the manual itself.
+The PDF uses the native print image. Specialized figures retained from earlier
+previews keep their original capture dates.
+
 The PDF follows the 14 chapters and light-theme palette of `src/help.php`, with
 actual application screenshots, numbered walkthroughs, PDF bookmarks, a clickable
 contents page, related-chapter links, an alphabetical topic finder, and page

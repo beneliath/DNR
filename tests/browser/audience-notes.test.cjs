@@ -24,6 +24,9 @@ const root = path.resolve(__dirname, '../..');
             await page.goto('http://notes.test/audience.php?view=notes&per_page=10');
             const notes = page.locator('.audience-notes');
             const nav = page.getByRole('navigation', {name: 'Connection Notes Pages'});
+            const label = notes.locator('.notes-compact-title');
+            assert.equal(await label.isVisible(), false);
+            assert.equal(await page.getByRole('heading', {name: 'Connection Notes'}).isVisible(), true);
             const firstNote = notes.locator('article').first();
             assert.equal(await notes.locator('article').count(), 10);
             assert.equal(await firstNote.getAttribute('data-note-id'), '27');
@@ -33,6 +36,35 @@ const root = path.resolve(__dirname, '../..');
             assert.equal(await notes.locator('article').last().evaluate(element => getComputedStyle(element).borderBottomWidth), '0px', 'Pagination owns the bottom separator');
             assert.equal(await nav.evaluate(element => getComputedStyle(element).borderTopWidth), '1px');
             assert.equal(await firstNote.locator('a').getAttribute('href'), 'audience.php?view=contact&id=1&tab=notes');
+            await page.evaluate(() => window.scrollTo(0, 650));
+            await page.waitForFunction(() => window.scrollY > 500);
+            const position = await page.evaluate(() => {
+                const header = document.querySelector('.audience-page-heading');
+                const stack = getComputedStyle(header).position === 'sticky'
+                    ? header : document.querySelector('.audience-topbar');
+                return Math.round(document.querySelector('.audience-notes .mm-search-row').getBoundingClientRect().top
+                    - stack.getBoundingClientRect().bottom);
+            });
+            assert.ok(Math.abs(position) <= 1, 'Search should stay immediately below the visible navigation');
+            const bar = notes.locator('.mm-search-row');
+            await page.waitForSelector('.mm-search-row.is-pinned');
+            assert.equal(await label.isVisible(), width === 1440);
+            if (width === 1440) {
+                const centers = await bar.locator('.notes-compact-title, input[type=search], button, label[for], select, .mm-clear-all')
+                    .evaluateAll(elements => elements.map(e => { const r = e.getBoundingClientRect(); return r.y + r.height / 2; }));
+                assert.ok(Math.max(...centers) - Math.min(...centers) < 2, 'All Notes controls share one line');
+            }
+            const box = await bar.boundingBox();
+            const clip = {x: Math.ceil(box.x) + 5, y: Math.floor(box.y) - 2,
+                width: Math.floor(box.width) - 10, height: Math.ceil(box.height) + 5};
+            const list = notes.locator('.audience-notes-list');
+            const paint = () => page.screenshot({clip, animations: 'disabled'});
+            const normal = await paint();
+            await list.evaluate(el => el.style.visibility = 'hidden');
+            assert.ok(normal.equals(await paint()), 'List text must not bleed through the toolbar edges');
+            await list.evaluate(el => el.style.visibility = '');
+            await page.evaluate(() => window.scrollTo(0, 0));
+            await page.waitForSelector('.mm-search-row.is-pinned', {state: 'detached'});
             if (process.env.DNR_REVIEW_OUTPUT) {
                 fs.mkdirSync(process.env.DNR_REVIEW_OUTPUT, {recursive: true});
                 await page.screenshot({path: path.join(process.env.DNR_REVIEW_OUTPUT, `notes-${width}${dark ? '-dark' : ''}.png`)});

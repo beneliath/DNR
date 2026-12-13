@@ -13,6 +13,14 @@ return [
 <p>A MessageMonkey connection is an audience record with an email status, tags, and profile fields. Do not assume that editing an audience record also updates an organization or contact elsewhere in MOED.</p>
 <p>Start at <strong>Home</strong> for a snapshot of activity. For a first campaign, review your connections, prepare your content, and check delivery setup before sending.</p>
 HTML],
+            ['home-numbers', 'Read the Home Overview', <<<'HTML'
+<p>Start with the reporting dates at the top of <strong>Home</strong>. In <strong>Audience</strong>, Total Connections and Email Subscribers show current counts. Only <strong>Active Connections Added in This Period</strong> uses the selected dates. Changing the range will not reconstruct your audience on a past date.</p>
+<p>Use <strong>View Connections</strong> to see the people behind the totals. For campaign results, check the reporting period and the bot indicator in <strong>Email Snapshot</strong>. Open <strong>Email Dashboard</strong> to investigate a change in delivery, opens or clicks.</p>
+HTML],
+            ['quick-jump', 'Go Directly to a Page with Quick Jump', <<<'HTML'
+<ol><li>Choose <strong>Quick Jump</strong> in the sidebar. On a phone, open the menu first. From outside a text field or editor, you can also press <kbd>Command + K</kbd> on Mac or <kbd>Ctrl + K</kbd> on Windows.</li><li>Type a page name such as <strong>Campaigns</strong>. Results reflect the destinations available to your role.</li><li>Choose a result or use the arrow keys and press <kbd>Enter</kbd>. Press <kbd>Esc</kbd> to stay on the current page.</li></ol>
+<p>For a particular person or campaign, use <strong>Search MessageMonkey</strong> in the top bar.</p>
+HTML],
             ['navigation', 'Navigation, Search, and Display', <<<'HTML'
 <p>The sidebar opens Campaigns, Automations, Forms, Audience, Content, Analytics, and the AI tools available to your role. Related pages appear beneath the active area; <strong>Groups</strong> follows <strong>Segments</strong> under Audience. The sidebar control minimizes navigation; on a small screen, use the menu button to open it.</p>
 <p>Use <strong>Search MessageMonkey</strong> in the top bar to find available pages, connections, campaigns, flows, and help. Use each page’s search box for that list. Theme controls in the account tools switch between light and dark display.</p>
@@ -45,6 +53,7 @@ HTML],
             ['subscriber-notifications', 'Subscriber Notifications and Daily Summary', <<<'HTML'
 <p>Administrators can open <strong>Audience → Settings → Subscriber Notifications</strong> and choose which events appear in the notification bell or go to verified staff email addresses. Leave an email field blank to disable its alerts.</p>
 <p>The <strong>Daily Summary</strong> is queued even on days with no changes. Individual alerts start with new activity after settings are saved. Imported activity snapshots are excluded. The sending queue and provider limits can delay delivery past the reporting cutoff.</p>
+<p>Read the <strong>Daily Audience Summary</strong> in two parts. Subscriptions, pending sign-ups and unsubscribes describe activity in the Chicago reporting window. The audience totals show the current snapshot. <strong>Total Connections</strong> adds Subscribed, Unsubscribed and Non-Subscribed. Pending sign-ups are excluded. <strong>Total Cleaned</strong> and <strong>Total Archived</strong> appear separately.</p>
 HTML],
             ['audience-settings', 'Audience Settings and Bounce Cleaning', <<<'HTML'
 <p>Admins and SuperAdmins can open <strong>Audience → Settings</strong> to edit the audience name, default sender, optional subject, permission reminder, and mailing address in <strong>Audience Name and Defaults</strong>. The <strong>Cleaning and Notifications</strong> pane sits beside it on desktop and below it on smaller screens. <strong>Save Audience Defaults</strong> saves both panes together.</p>
@@ -76,6 +85,10 @@ HTML],
 <p>If Subsplash manages this audience, make donation changes in Subsplash. The following manual-entry controls are unavailable, including while scheduled sync is paused. Distinct Subsplash donation IDs can have matching dates and amounts.</p>
 <ol><li>Editors and administrators can choose <strong>Add Donation</strong>, or <strong>Edit Donation</strong> on an existing row.</li><li>Enter the <strong>Donation Date and Time</strong>, or choose <strong>Use Current Time</strong>. Use <code>YYYY-MM-DD</code> or <code>MM/DD/YYYY</code>, with an optional time and UTC offset. Without an offset, the time zone shown below the field applies; a date alone means midnight in that zone.</li><li>Enter a positive <strong>Donation Amount (USD)</strong> with no more than two decimal places. Record completed donations, then choose <strong>Save Donation</strong>.</li><li>Review the saved row, running totals, and All-Time Giving card. A matching date, time, and amount can appear only once for the same connection.</li></ol>
 <p>Reviewers can read giving history. Permanent <strong>Delete Donation</strong> requires an administrator, <strong>Admin Unlock</strong>, and confirmation. Deletion removes the gift from the history and totals and can change giving-based segment membership. If a donation changed since you opened it, reload the current record before editing or deleting it.</p>
+HTML],
+            ['connection-notes', 'Find Notes Across Connections', <<<'HTML'
+<ol><li>Open <strong>Audience → Notes</strong>. The list includes notes from active and archived connections.</li><li>In <strong>Search Notes</strong>, enter a phrase, name, email address or note author. Select <strong>Search</strong>. Use <strong>Sort By</strong> to read the oldest or newest entries first.</li><li>Choose a name to open that connection’s Notes tab. The <strong>Archived</strong> label identifies a connection outside the active audience.</li></ol>
+<p>As you scroll, the search controls stay within reach when screen height allows. Wide screens bring the title and controls together in one row. Choose <strong>Clear All</strong> to restore the full list with the newest notes first.</p>
 HTML],
             ['subscription-status', 'Subscription Status, Archive, and Delete', <<<'HTML'
 <p>A connection's email status describes its permission or ability to receive campaign email. Having an audience record, tag, or group membership does not by itself give permission to send.</p>
@@ -129,6 +142,10 @@ HTML],
         'summary'=>'Choose the right way to organize connections and target a message.',
         'links'=>[['Tags', ['view'=>'tags']], ['Groups', ['view'=>'groups']], ['Fields and Merge Tags', ['view'=>'fields']], ['Segments', ['view'=>'segments']]],
         'topics'=>[
+            ['list-context', 'Switch Between Active and Archived Lists', <<<'HTML'
+<p>On <strong>Tags</strong>, <strong>Segments</strong> and <strong>Groups</strong>, choose <strong>Active</strong> or <strong>Archived</strong> beside the page title. The highlighted choice tells you which list you are viewing. The number beside it counts items in that list.</p>
+<p>For example, <strong>Archived</strong> beside the Tags title shows archived tags. The Archived count in a tag’s row opens archived connections with that tag. Switching lists leaves your records unchanged.</p>
+HTML],
             ['tags', 'Tags: Internal Labels', <<<'HTML'
 <p>Use <strong>Audience → Tags</strong> to create internal labels. Select a tag’s <strong>Active</strong> or <strong>Archived</strong> count to open that filtered connection list. Sort by <strong>Tag Name</strong>, <strong>Active</strong>, <strong>Archived</strong>, or <strong>Created</strong>. Apply tags from a profile, the connection list, or an import. Removing a tag from a connection changes only that assignment.</p>
 <p>Archived tags retain existing assignments and saved filters but cannot be assigned anew until restored. Find them in <strong>Archived</strong>.</p>
@@ -277,6 +294,7 @@ HTML],
 <p>For a hosted form or landing page, open the published link in a tall desktop window and on a phone. The public page background fills the browser window even when the content is short. In the editor, use the field list to choose and reorder fields. <strong>More actions</strong> offers pause, duplicate, and archive controls. A public Address field begins with <strong>Address Line 1</strong>, followed by its other address inputs; it does not add a separate Address heading above them.</p>
 HTML],
             ['survey-results', 'Create Surveys and Review Results', <<<'HTML'
+<p>On <strong>Surveys</strong> and <strong>Preferences</strong>, use the <strong>Active</strong> and <strong>Archived</strong> counts in the title bar to switch lists. The highlighted count identifies the current list. Changing lists keeps your search and returns to the first page.</p>
 <p>Open <strong>Audience → Surveys</strong>, choose a starting point, and edit the questions and answer choices. Preview the complete survey before publishing and sharing its public link. Check whether the questions collect the information you actually need.</p>
 <p>Forms and Surveys place the <strong>Results</strong> action before <strong>Edit</strong>. Open Results to inspect the available submissions, counts, and charts. Apply the report filters and date range before interpreting totals. Export controls require the appropriate role.</p>
 <p>A form visit, a submission, and a confirmed signup are different events. Use the metric label and the resource’s settings to understand what a result represents.</p>

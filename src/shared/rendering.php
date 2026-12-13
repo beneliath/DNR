@@ -97,6 +97,17 @@ function renderPageHead($title, array $options = []) {
         renderScript('assets/js/user-time.min.js', false);
         renderScript('assets/js/form-drafts.min.js', false);
     }
+    // Style the application itself. Public forms and authored messages have their own themes.
+    $marketingApp = $audienceWorkspace && (in_array('assets/js/audience.min.js', $scripts, true)
+        || in_array('assets/js/audience-home.min.js', $scripts, true)
+        || in_array('assets/js/audience-analytics.min.js', $scripts, true));
+    if ($marketingApp || (!$audienceWorkspace && preg_grep('~^assets/css/modern\.min\.css(?:\?|$)~', $styles))) {
+        $styles[] = 'assets/css/pages/workspace.min.css';
+        if ($marketingApp) {
+            $styles[] = 'assets/css/pages/workspace-marketing.min.css';
+        }
+        $scripts[] = 'assets/js/workspace.min.js';
+    }
     foreach ($styles as $style) {
         echo '    <link rel="stylesheet" href="'
             . htmlspecialchars(assetUrl((string) $style), ENT_QUOTES, 'UTF-8') . '">' . PHP_EOL;

@@ -5,6 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/bootstrap.php';
 startSecureSession();
 requireLogin();
+require_once __DIR__ . '/templates/manual-example.php';
 
 $manual_role = (string) ($_SESSION['role'] ?? 'reviewer');
 $manual_role_label = ucfirst($manual_role);
@@ -93,7 +94,7 @@ $manual_access_summary = match ($manual_role) {
         </aside>
 
         <section class="manual-content" data-manual-content>
-            <section class="manual-chapter" id="orientation" data-manual-section data-keywords="start navigation sidebar fixed logo profile scroll mobile theme light dark action icons archive delete keyboard getting around pagination records per page list size remember search sort footer version ai coach chatbot conversation walkthrough helpful feedback needs work enter stop answer comprehensive manual">
+            <section class="manual-chapter" id="orientation" data-manual-section data-keywords="start quick jump command ctrl keyboard shortcut form sections show password navigation sidebar fixed logo profile scroll mobile theme light dark action icons archive delete keyboard getting around pagination records per page list size remember search sort footer version ai coach chatbot conversation walkthrough helpful feedback needs work enter stop answer comprehensive manual">
                 <header class="manual-chapter-heading">
                     <span>Chapter 01</span>
                     <h2>Getting Oriented</h2>
@@ -108,6 +109,13 @@ $manual_access_summary = match ($manual_role) {
                     </div>
                 </article>
 
+                <section class="manual-subsection">
+                    <h3 id="manual-topic-orientation-quick-jump">Open a Page with Quick Jump</h3>
+                    <p>Choose <strong>Quick Jump</strong> above your profile or press <kbd>Command + K</kbd> on a Mac or <kbd>Ctrl + K</kbd> on Windows. If you are typing in a field, leave the field first. On a phone, open the navigation menu and tap <strong>Quick Jump</strong>.</p>
+                    <p>Type <strong>calendar</strong> or <strong>MessageMonkey</strong>. Select a result, or use the arrow keys and press <kbd>Enter</kbd>. Press <kbd>Esc</kbd> to cancel. Results include the pages available to your role, even in collapsed sidebar groups. To find a person or event by name, use <strong>Search Records</strong> instead.</p>
+                    <?php renderManualExample('quick-jump', 'Quick Jump with Matching Destinations'); ?>
+                </section>
+
                 <section class="manual-card-grid manual-card-grid-three">
                     <article class="manual-card">
                         <span class="manual-card-number">1</span>
@@ -117,7 +125,8 @@ $manual_access_summary = match ($manual_role) {
                     </article>
                     <article class="manual-card">
                         <span class="manual-card-number">2</span>
-                        <h3>Switch the Theme</h3>
+                        <h3>Sign In and Switch the Theme</h3>
+                        <p>On the sign-in screen, use the theme button in the top corner. To check a password in private, select the eye in the password field. Select it again to hide the text before signing in. Complete the usual verification step.</p>
                         <p>Select <strong>Dark Theme</strong> or <strong>Light Theme</strong> near the bottom of the sidebar. <?php echo htmlspecialchars($manual_brand, ENT_QUOTES, 'UTF-8'); ?> remembers the choice in this browser.</p>
                     </article>
                     <article class="manual-card">
@@ -209,6 +218,11 @@ $manual_access_summary = match ($manual_role) {
                     <p class="manual-note"><strong>Archive first.</strong> Archiving is reversible and keeps history. Permanent deletion is limited to administrators, requires freshly confirmed administrator access, and cannot be undone.</p>
                     <p>In a task's related-record search or the Inbox engagement search, <strong>Enter</strong> runs the search without saving the task or filing the message. Choose the intended result, then use the explicit Save action. Enter on a focused button activates that button.</p>
                 </section>
+                <section class="manual-subsection">
+                    <h3 id="manual-topic-orientation-form-sections">Move Between Form Sections</h3>
+                    <p>On longer forms, look below the page title for section buttons. For example, open <strong>New Engagement</strong> and select <strong>Event Location</strong> to go straight to the address fields. Selecting a section moves focus within the same form. Use the form’s save action when your changes are ready.</p>
+                    <?php renderManualExample('new-engagement-toolbar', 'New Engagement Section Shortcuts'); ?>
+                </section>
             <section class="manual-subsection"><h3 id="manual-topic-orientation-collapse-sidebar-sections">Collapse Sidebar Sections</h3><p>Select a sidebar section heading to collapse or expand its links. The app remembers your choice. Expand Work to reach Reimbursements; administrators find Expense Settings under Administration. If a link seems missing, check the collapsed headings and scroll the menu. The account controls remain at the bottom.</p></section><section class="manual-subsection"><h3 id="manual-topic-orientation-save-and-return">Save and Return with Confidence</h3><p>Some forms keep a draft in this browser as you type. If you return before saving, use <strong>Restore Draft</strong> to bring it back or <strong>Discard Draft</strong> to start fresh. A browser draft is not a saved record, and selected files must be chosen again. On shared computers, discard drafts you no longer need.</p><p>If someone changed the record while your form was open, compare a fresh view before saving again. Follow the message on screen; do not repeatedly submit an old form. Use the page’s Back or Cancel link to return to the list or record you came from.</p></section>
 </section>
 
@@ -259,7 +273,7 @@ $manual_access_summary = match ($manual_role) {
                 </section>
             </section>
 
-            <section class="manual-chapter" id="dashboard" data-manual-section data-keywords="dashboard today greeting summary cards upcoming engagements my work overdue needs attention readiness financial closeouts mail review due date pulsing blinking cascade orange hover reduced motion">
+            <section class="manual-chapter" id="dashboard" data-manual-section data-keywords="dashboard my tasks due today overdue filter date tiles greeting summary cards upcoming engagements my work overdue needs attention readiness financial closeouts mail review due date pulsing blinking cascade orange hover reduced motion">
                 <header class="manual-chapter-heading">
                     <span>Chapter 03</span>
                     <h2>Daily Dashboard</h2>
@@ -271,13 +285,13 @@ $manual_access_summary = match ($manual_role) {
                         <span class="manual-kicker">Scan</span>
                         <h3>Daily Summary</h3>
                         <p>The compact top cards distinguish all active work from your own active and overdue work. The Dashboard loads its workload and readiness summaries efficiently as records grow. Shared counts link to the booking pipeline, financial closeouts, and—when available to your role—inbound mail awaiting review.</p>
-                        <p>Purple marks <strong>Mail For Review</strong> and the mail-review alert. The <strong>Financial Closeouts</strong> panel uses gold to distinguish unfinished financial reports.</p>
+                        <p>Select <strong>Mail for Review</strong> to open messages awaiting review. The coins beside <strong>Financial Closeouts</strong> mark the number of engagements awaiting final reports. Select a nonzero count to jump to the list.</p>
                     </article>
                     <article class="manual-card">
                         <span class="manual-kicker">Act</span>
                         <h3>Primary Panels</h3>
-                        <p><strong>My Work</strong> leads with assigned tasks by urgency and due date, alongside <strong>Upcoming Engagements</strong>. Open the <strong>Booking pipeline</strong> disclosure below Needs Attention for inquiry next actions and pipeline health.</p>
-                        <p>My Work and Inquiry Next Actions show a short due date with a second line such as <strong>1 day overdue</strong>, <strong>Due today</strong>, <strong>Due tomorrow</strong>, or <strong>Upcoming</strong> for later dates. Items more than 3 days overdue pulse red in a repeating cascade to draw your attention. For inquiries, this is based on the next-action due date.</p>
+                        <p><strong>My Tasks</strong> leads with assigned tasks by urgency and due date, alongside <strong>Upcoming Engagements</strong>. Open the <strong>Booking pipeline</strong> disclosure below Needs Attention for inquiry next actions and pipeline health.</p>
+                        <p>My Tasks and Inquiry Next Actions show a short due date with a second line such as <strong>1 day overdue</strong>, <strong>Due today</strong>, <strong>Due tomorrow</strong>, or <strong>Upcoming</strong> for later dates. Items more than 3 days overdue pulse red in a repeating cascade to draw your attention. For inquiries, this is based on the next-action due date.</p>
                     </article>
                     <article class="manual-card">
                         <span class="manual-kicker">Prepare</span>
@@ -289,6 +303,12 @@ $manual_access_summary = match ($manual_role) {
                         <h3>Financial Closeouts</h3>
                         <p>Ended events remain here until actual giving, lodging, travel, and book-table receipts are finalized. The age indicator shows how many days the report has been waiting.</p>
                     </article>
+                </section>
+                <section class="manual-subsection">
+                    <h3 id="manual-topic-dashboard-filter-tasks">Focus on Tasks Due Today</h3>
+                    <p>Check the date above your greeting. Under <strong>My Tasks</strong>, select <strong>Due Today</strong> for work due on that date or <strong>Overdue</strong> for earlier deadlines. The count shows how many displayed tasks match. Select <strong>All</strong> to restore the panel, or <strong>Open Tasks</strong> for the full list. Changing this filter leaves assignments, due dates and summary totals unchanged.</p>
+                    <p>In <strong>Upcoming Engagements</strong>, scan the month and day tiles for start dates. Check the full date range beside the organization for multiday events. Open the title to review the event and any missing details.</p>
+                    <?php renderManualExample('task-focus', 'My Tasks Filtered by Due Date'); ?>
                 </section>
                 <p class="manual-open-area"><a href="dashboard.php">Open the Dashboard <span aria-hidden="true">→</span></a></p>
             <section class="manual-subsection"><h3 id="manual-topic-dashboard-follow-dashboard-date-windows">Follow Dashboard Date Windows</h3><p>Dashboard links to inquiries and upcoming engagements carry the relevant view or date window into the destination list. Review the destination filters before interpreting its counts. On Engagements, change the start/end date filters or clear them to see a broader period.</p></section><section class="manual-subsection"><h3 id="manual-topic-dashboard-read-task-timing">Read Task Timing and Financial Follow-Up</h3><p>In <strong>My Tasks</strong>, use the due date and urgency label to decide what needs attention first. The timing bar gives context for the deadline; open the task for the full details. In <strong>Financial Closeouts</strong>, <strong>since event</strong> tells you how long ago the event ended. It is different from a task’s due date. Open the event’s closeout to review what remains.</p></section>
@@ -597,7 +617,7 @@ $manual_access_summary = match ($manual_role) {
                     <h3>Due Dates and Overdue Pulses</h3>
                     <p>The due date appears as a short date, such as <strong>Sep 4</strong>, with a second line showing the number of days overdue, <strong>Due today</strong>, <strong>Due tomorrow</strong>, or <strong>Upcoming</strong> for later dates. Days are counted by calendar date in the application’s time zone. Priority and workflow status appear separately.</p>
                     <p>Active tasks <strong>more than 3 days overdue</strong>—starting at 4 days overdue—have a pulsing red row background. When several items qualify, the pulse moves down the list in a repeating cascade, with each pulse overlapping the next. Tasks 1–3 days overdue keep a steady red highlight; tasks due today have a blue highlight. Completed and canceled tasks do not pulse.</p>
-                    <p>The same attention cues appear in the Dashboard’s <strong>My Work</strong> and <strong>Inquiry Next Actions</strong> lists. An active inquiry qualifies when its <strong>next-action due date</strong> is more than 3 days overdue.</p>
+                    <p>The same attention cues appear in the Dashboard’s <strong>My Tasks</strong> and <strong>Inquiry Next Actions</strong> lists. An active inquiry qualifies when its <strong>next-action due date</strong> is more than 3 days overdue.</p>
                     <p>Hovering over a row, or moving keyboard focus to a control within it, shows an <strong>orange highlight</strong> over the pulse so you can clearly follow the item you are using. The pulse becomes visible again when the pointer and focus leave the row. If your device or browser prefers <strong>reduced motion</strong>, overdue items use a steady stronger red highlight instead of blinking.</p>
                 </section>
 

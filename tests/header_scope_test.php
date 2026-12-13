@@ -72,11 +72,9 @@ expectHeaderScope($current_page === 2, 'The shared header must not overwrite a p
 expectHeaderScope($shell_current_page === 'contacts.php', 'The header should retain its own active-page state.');
 expectHeaderScope(
     substr_count($header_markup, 'class="app-brand-logo"') === 1
-        && str_contains($header_markup, 'src="assets/dnr-logo.svg?rev=sidebar-crop-1&amp;v=test"')
-        && str_contains($header_markup, 'data-theme-logo')
-        && str_contains($header_markup, 'data-dark-src="assets/dnr-logo-dark.svg?rev=sidebar-dark-1&amp;v=test"')
+        && str_contains($header_markup, 'class="app-brand-logo" src="assets/dnr-logo-dark.svg?rev=sidebar-dark-1&amp;v=test"')
         && str_contains($header_markup, 'width="228" height="39"'),
-    'The desktop sidebar should render one logo element with versioned light- and dark-theme sources.'
+    'The dark desktop navigation should use the versioned dark-background logo in either theme.'
 );
 expectHeaderScope(
     str_contains($header_markup, 'data-nav-preference-cookie="dnr_sidebar_')

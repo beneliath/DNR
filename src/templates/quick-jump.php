@@ -1,0 +1,4 @@
+<button class="quick-jump" type="button" data-jump-open aria-label="Quick Jump" aria-haspopup="dialog" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9H6a3 3 0 1 1 3-3v12a3 3 0 1 1-3-3h12a3 3 0 1 1-3 3V6a3 3 0 1 1 3 3Z"/></svg>
+    <span>Quick Jump</span> <kbd>Ctrl K</kbd>
+</button>

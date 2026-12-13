@@ -1,5 +1,16 @@
 # MessageMonkey Comprehensive User Guide
 
+## December 12, 2026 · Redesigned workspace
+
+The manual and guide cover Quick Jump, current audience totals versus
+period activity, the Email Snapshot, Connection Notes and the Daily Audience
+Summary. Figures marked `web_example` in `screenshots.json` also produce
+browser-size examples under `src/assets/docs/examples/`. Capture Home,
+Quick Jump and Notes before capturing the manual. The print guide embeds
+the separate native 3× figures. Retained examples keep their original dates.
+
+## Earlier editions
+
 The December 9, 2026 update documents Admin/Superadmin access, separate connection and schedule status, live download progress with estimates for each step, incremental donation downloads with a daily full refresh, and batched donor downloads that fill empty mailing address and phone fields. Skipped donations are informational. The two refreshed Subsplash figures use fictional credentials and simulated verification/progress; no external API was contacted by the preview.
 
 The December 3, 2026 edition documents MessageMonkey in MOED 2.12.1. It adds

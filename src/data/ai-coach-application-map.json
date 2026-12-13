@@ -1148,7 +1148,7 @@
       ]
     },
     "dashboard.php": {
-      "sha256": "ba93f8befc18d09c24c785aca1bf4022a1823cdd91f69631ec6e1718624d3987",
+      "sha256": "b06216b2cd37188f70aa3e262586b05fbe01b15cafab20d3bae5975717bcfe04",
       "controls": [
         {
           "kind": "h1",
@@ -1170,27 +1170,27 @@
         },
         {
           "kind": "a",
-          "label": "\u2261 All Active Tasks"
+          "label": "All Active Tasks"
         },
         {
           "kind": "a",
-          "label": "\u2713 My Active Tasks"
+          "label": "My Active Tasks"
         },
         {
           "kind": "a",
-          "label": "! My Overdue Tasks"
+          "label": "My Overdue Tasks"
         },
         {
           "kind": "a",
-          "label": "\u2197 Booking Inquiries"
+          "label": "Booking Inquiries"
         },
         {
           "kind": "a",
-          "label": "$ Financial Closeouts"
+          "label": "Financial Closeouts"
         },
         {
           "kind": "a",
-          "label": "@ Mail for Review"
+          "label": "Mail for Review"
         },
         {
           "kind": "h2",
@@ -1200,6 +1200,18 @@
         {
           "kind": "a",
           "label": "Open Tasks"
+        },
+        {
+          "kind": "button",
+          "label": "All"
+        },
+        {
+          "kind": "button",
+          "label": "Due Today"
+        },
+        {
+          "kind": "button",
+          "label": "Overdue"
         },
         {
           "kind": "h2",
@@ -2402,7 +2414,7 @@
       ]
     },
     "login.php": {
-      "sha256": "64b4b9d40715c6054cc199e6b79e08cba7456d121ab0826ad99fc960662d4be1",
+      "sha256": "0d745e57430c40e3abe3c53f8f6df7dad577dcd801ed68bed6a7ff57841b57d8",
       "controls": [
         {
           "kind": "h1",

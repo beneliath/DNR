@@ -1,0 +1,521 @@
+/* The marketing workspace has its own navigation, editor and reporting tools.
+   Reuse the app palette without reaching into authored HTML or email previews. */
+@media screen {
+  html body.audience-app {
+    --audience-surface: var(--paper);
+    --audience-canvas: var(--canvas);
+    --audience-text: var(--ink);
+    --audience-muted: var(--quiet);
+    --audience-secondary: var(--quiet);
+    --audience-link: var(--iris);
+    --audience-primary: var(--action);
+    --audience-primary-hover: var(--action-hover);
+    --audience-primary-text: white;
+    --audience-control-border: var(--strong-line);
+    --audience-input-border: var(--strong-line);
+    --audience-border: var(--line);
+    --audience-heading-bg: var(--wash);
+    --audience-nav-selected: var(--iris-tint);
+    --audience-hover: var(--iris-tint);
+    --audience-row-hover: var(--wash);
+    --audience-selected: var(--iris-tint);
+    --audience-placeholder: var(--quiet);
+    --audience-pill: var(--iris-tint);
+    --mm-page-title-size: clamp(1.65rem, 2.4vw, 2.12rem);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  html body.audience-app.audience-inbox-app {
+    --inbox-panel: var(--wash);
+    --inbox-sidebar: var(--canvas);
+    --inbox-ink: var(--ink);
+    --inbox-muted: var(--quiet);
+    --inbox-line: var(--line);
+    --inbox-surface: var(--paper);
+    --inbox-accent: var(--iris);
+    --inbox-tint: var(--iris-tint);
+    --inbox-nav-active: var(--iris-tint);
+  }
+  body.audience-app .audience-topbar {
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: var(--lift);
+    border-color: var(--line);
+  }
+  body.audience-app .audience-topbar :is(.audience-global-search,.audience-global-search button) {
+    background: var(--wash);
+    color: var(--quiet);
+    border-radius: 12px;
+  }
+  body.audience-app #audience-sidebar {
+    --audience-secondary: var(--rail-text);
+    --audience-text: var(--rail-text);
+    --audience-hover: var(--rail-hover);
+    --audience-control-border: var(--rail-line);
+    --audience-nav-selected: var(--rail-active);
+    --audience-action-hover-color: white;
+    --audience-border: var(--rail-line);
+    font-size: .92rem;
+    gap: 9px;
+  }
+  #audience-sidebar :is(.audience-nav-item,.audience-subnav > a,.audience-return,.audience-create,.audience-sidebar-toggle) {
+    color: var(--rail-text);
+    font-size: .91rem;
+    font-weight: 520;
+    border-radius: 10px;
+    box-shadow: none;
+  }
+  #audience-sidebar :is(.audience-nav-item,.audience-create,.audience-return) { min-height: 44px; gap: 12px; }
+  #audience-sidebar .audience-subnav > a { font-size: .86rem; }
+  #audience-sidebar .audience-subnav { background: transparent; }
+  body.audience-sidebar-collapsed #audience-sidebar .audience-subnav { background: #222443; border-color: var(--rail-line); }
+  #audience-sidebar :is(.audience-nav-item,.audience-subnav>a,.audience-return,.audience-sidebar-toggle):is(:hover,:focus-visible) {
+    background: var(--rail-hover);
+    color: white;
+  }
+  #audience-sidebar :is(.audience-nav-item.selected, .audience-subnav > [aria-current]) {
+    color: white;
+    font-weight: 630;
+    background: var(--rail-active);
+    box-shadow: none;
+  }
+  body:not(.audience-sidebar-collapsed) #audience-sidebar .audience-nav-item.selected:has(+.audience-subnav>[aria-current]) {
+    background: transparent;
+    color: white;
+  }
+  html body #audience-sidebar .audience-create {
+    justify-content: center;
+    background: #e8e6ff;
+    color: #322989;
+    border-color: transparent;
+    font-weight: 670;
+    margin-bottom: 8px;
+  }
+  html body #audience-sidebar .audience-create:hover { background: white; }
+  #audience-sidebar .audience-sidebar-toggle { background: transparent; border-color: var(--rail-line); }
+  #audience-sidebar .quick-jump:not([hidden]) { margin-top: auto; }
+  #audience-sidebar .audience-sidebar-footer { margin-top: 0; }
+  body.audience-sidebar-collapsed #audience-sidebar .quick-jump :is(span,kbd) { display: none; }
+  body.audience-sidebar-collapsed #audience-sidebar .quick-jump { justify-content: center; }
+  body.audience-app .audience-content > .audience-page-heading {
+    background-color: var(--canvas);
+    border-color: var(--line);
+  }
+  html body.audience-app .audience-page-heading h1 { color: var(--ink); font-weight: 730; letter-spacing: -.045em; line-height: 1.2; }
+  body.audience-app :is(.audience-page-heading,.analytics-card,.audience-content,.inbox-top,dialog,.inbox-list-heading) :is(h2,h3) {
+    letter-spacing: -.028em;
+  }
+  html body.audience-app :is(.audience-button,button,a,summary).primary {
+    --audience-primary: var(--action);
+    --audience-primary-hover: var(--action-hover);
+    --audience-primary-text: white;
+    border-radius: 10px;
+  }
+  body.audience-app :is(.audience-button,.mm-search-row button,.audience-actions button,.audience-topbar button,.analytics-filters button,.audience-controls button,.inbox-top button,.designer-toolbar button,.audience-pagination a,.inbox-toolbar button) {
+    border-radius: 10px;
+  }
+  body.audience-app :is(.audience-actions,.audience-controls,.audience-form,.inbox-top,.analytics-filters,.mm-search-row,.audience-page-heading,dialog) :is(select,textarea,input[type="search"],input[type="text"],input[type="email"]) {
+    border-radius: 10px;
+  }
+  body.audience-app :is(.audience-table,.audience-list,.audience-table-wrap,.audience-contacts-table,.audience-card,.analytics-card,.campaign-card,.audience-empty,.audience-panel,.audience-notes-list,.audience-settings-panel,.analytics-quick-actions a) {
+    background-color: var(--paper);
+    border-color: var(--line);
+    border-radius: 15px;
+    box-shadow: var(--lift);
+  }
+  body.audience-app :is(.audience-table,.audience-table-wrap,.audience-list,.campaign-list) th {
+    background-color: var(--wash);
+    color: var(--quiet);
+    font-weight: 620;
+  }
+  /* Keep the current list and its counts with the title, separate from row actions. */
+  body[data-mm-workspace] .audience-page-heading:has(> div > :is(.audience-definition-tabs,.audience-lifecycle-tabs)) {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+  body[data-mm-workspace] .audience-page-heading > div:has(> :is(.audience-definition-tabs,.audience-lifecycle-tabs)) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 24px;
+    max-width: 100%;
+  }
+  /* Center the visible letters, including the descenders in Tags, Segments, Groups and Surveys.
+     Subscriber Preferences already centers on its cap height. */
+  body[data-mm-workspace] .audience-page-heading.audience-definition-heading h1,
+  body[data-mm-workspace] .audience-content:has([data-collection-view="surveys"]) .audience-page-heading h1 {
+    margin: 0;
+    line-height: 1;
+    padding-block-end: .2em;
+  }
+  body[data-mm-workspace] .audience-page-heading :is(.audience-definition-tabs,.audience-lifecycle-tabs) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  body[data-mm-workspace] .audience-page-heading :is(.audience-definition-tabs,.audience-lifecycle-tabs) > a {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 12px;
+    margin: 0;
+    min-height: 40px;
+    font-size: .9rem;
+    font-weight: 600;
+    line-height: 1.5;
+    color: var(--quiet);
+    border: 0;
+    border-radius: 10px;
+    white-space: nowrap;
+  }
+  body[data-mm-workspace] .audience-page-heading .list-count-badge {
+    line-height: 1.4;
+    min-height: 1.65em;
+    padding-block: 0;
+  }
+  body[data-mm-workspace] .audience-page-heading :is(.audience-definition-tabs,.audience-lifecycle-tabs) > a:is([aria-current],:hover) {
+    color: var(--iris);
+    background: var(--iris-tint);
+  }
+  @media (pointer: coarse) {
+    body[data-mm-workspace] .audience-page-heading :is(.audience-definition-tabs,.audience-lifecycle-tabs) > a { min-height: 44px; }
+  }
+  /* Keep the Tags and Segments controls in the heading when they fit, or flush below it. */
+  body.audience-app .definition-list-bar {
+    --list-top: calc(var(--audience-shell-offset,0px) + var(--audience-topbar-height,68px));
+    position: sticky;
+    top: calc(var(--list-top) + var(--list-heading,0px));
+    z-index: 3;
+    padding-block: 8px;
+    margin-block: -8px 12px;
+    row-gap: 8px;
+  }
+  body.audience-app .definition-list-bar.is-pinned::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -2px calc(-1 * var(--list-gutter)) -4px;
+    background: var(--canvas);
+    border-bottom: 1px solid var(--line);
+    pointer-events: none;
+  }
+  body.audience-app .definition-list-bar.in-title {
+    top: calc(var(--list-top) + var(--list-inset));
+    margin-inline: var(--list-start) var(--list-end);
+    flex-wrap: nowrap;
+  }
+  body.audience-app .definition-list-bar.in-title::before { inset: 0; border: 0; }
+  body.audience-app .definition-list-bar :is(.audience-definition-search,.definition-selection,.audience-check) { margin: 0; }
+  body.audience-app .definition-list-bar .audience-check { min-height: 44px; padding: 0; }
+  body.audience-app .definition-list-bar .audience-definition-toolbar { padding: 0; }
+  @media (min-width: 1181px) {
+    body.audience-app .definition-list-bar:has([data-definition-actions]:not([hidden])) { flex-wrap: wrap; }
+    body.audience-app .definition-list-bar .audience-definition-toolbar:has([data-definition-actions]:not([hidden])) {
+      flex-basis: 100%;
+      order: 1;
+    }
+  }
+  @media (max-width: 1180px) {
+    body.audience-app .definition-list-bar {
+      display: grid;
+      grid-template-columns: minmax(0,1fr) auto;
+      gap: 6px 12px;
+    }
+    body.audience-app .definition-list-bar :is(.audience-definition-search,.audience-definition-toolbar) {
+      grid-column: 1 / -1;
+      max-width: none;
+    }
+    body.audience-app .definition-list-bar .audience-definition-sort { width: 100%; margin: 0; }
+    body.audience-app .definition-list-bar .audience-definition-sort select { flex: 1; min-width: 0; max-width: none; }
+    body.audience-app .definition-list-bar .mm-clear-all { justify-self: end; }
+  }
+  @media (min-width: 600px) and (max-width: 1180px) {
+    body.audience-app .definition-list-bar:has([data-definition-actions][hidden]) :is(.audience-definition-search,.audience-definition-toolbar) { grid-column: auto; }
+  }
+  @media (max-width: 680px) {
+    body[data-mm-workspace] .audience-page-heading > div:has(> :is(.audience-definition-tabs,.audience-lifecycle-tabs)) { column-gap: 10px; }
+    body[data-mm-workspace] .audience-page-heading:has(> div > :is(.audience-definition-tabs,.audience-lifecycle-tabs)) { padding-block: 10px; row-gap: 6px; }
+    body.audience-app .definition-list-bar .definition-selection:has([data-definition-actions]:not([hidden])) {
+      display: grid;
+      grid-template-columns: repeat(6,minmax(0,1fr));
+      gap: 6px 12px;
+      width: 100%;
+    }
+    body.audience-app .definition-list-bar [data-definition-actions]:not([hidden]) { display: contents; }
+    body.audience-app .definition-list-bar .audience-check { grid-column: span 4; gap: 8px; }
+    body.audience-app .definition-list-bar [data-definition-count] { grid-column: span 2; text-align: right; }
+    body.audience-app .definition-list-bar [data-definition-actions] button { grid-column: span 3; padding-inline: 6px; }
+  }
+  @media (max-height: 680px) {
+    body.audience-app #audience-content:has(.definition-list-bar) .audience-page-heading { position: static; }
+  }
+  body.audience-app .audience-notes-list .audience-note { padding: 20px 24px; }
+  body.audience-app .audience-notes { container: notes / inline-size; }
+  body.audience-app .notes-compact-title { display: none; }
+  @container notes (min-width: 56rem) {
+    body.audience-app .audience-notes .mm-search-row.is-pinned { flex-wrap: nowrap; }
+    body.audience-app .audience-notes .is-pinned .notes-compact-title {
+      display: block;
+      flex: none;
+      color: var(--ink);
+      font-size: clamp(1.25rem, 2.2cqi, 1.65rem);
+      font-weight: 730;
+      letter-spacing: -.04em;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+  }
+  body.audience-app .audience-notes > .audience-help { margin: 0 0 6px; }
+  body.audience-app .audience-notes .mm-search-row {
+    background-color: var(--canvas);
+    position: sticky;
+    top: calc(var(--audience-topbar-height,68px) + var(--audience-shell-offset,0px));
+    z-index: 3;
+    padding-block: 10px;
+    margin-block: 0;
+    border-bottom: 1px solid var(--line);
+    /* Keep list text clear of both edges, including at fractional zoom. */
+    box-shadow: 0 -4px 0 var(--canvas), 0 5px 0 var(--canvas);
+  }
+  body.audience-app #audience-content:has(.audience-notes) .audience-page-heading { position: static; padding-block: 16px; min-height: 0; border-bottom: none; }
+  body.audience-app .audience-content:has(.audience-notes) .audience-page-heading + * { padding-top: 0; }
+  html body.audience-app .analytics-home-heading .analytics-home-range-summary,
+  html body.audience-app .analytics-card .analytics-bot-info summary { color: var(--iris); }
+  html body.audience-app .analytics-workspace .audience-overview > header a { margin-left: 0; color: var(--iris); font-weight: 600; }
+  html body.audience-app .analytics-home-layout .analytics-workspace { gap: 20px; min-width: 0; }
+  html body.audience-app .analytics-home-layout .analytics-card { border-radius: 18px; padding: clamp(18px,2vw,28px); }
+  html body.audience-app .analytics-home-layout .analytics-card > header h2 { font-size: 1.16rem; font-weight: 680; }
+  html body.audience-app .analytics-workspace .analytics-card.audience-overview > header { justify-content: flex-start; gap: 18px; flex-wrap: wrap; }
+  .analytics-workspace .audience-overview .landscape { width: 50%; mask-image: linear-gradient(90deg, transparent 14%, black 60%); }
+  html body.audience-app .analytics-workspace .audience-overview .analytics-audience {
+    display: flex;
+    align-items: start;
+    gap: clamp(20px,3.4vw,70px);
+    margin: 12px 0;
+    padding: 0;
+    flex-wrap: wrap;
+  }
+  html body.audience-app .analytics-workspace .audience-overview .analytics-audience > div {
+    display: flex;
+    flex-direction: column-reverse;
+    padding: 0;
+    max-width: 180px;
+    gap: 4px;
+    border: 0;
+    background: transparent;
+  }
+  html body.audience-app .analytics-workspace .audience-overview .analytics-audience dd {
+    font-size: clamp(1.65rem,2.6vw,2.35rem);
+    font-weight: 720;
+    letter-spacing: -.045em;
+    color: var(--ink);
+    line-height: 1.1;
+    margin: 0;
+  }
+  html body.audience-app .analytics-workspace .audience-overview .analytics-audience dt { font-size: .84rem; font-weight: 540; }
+  html body.audience-app .analytics-workspace .audience-overview :is(dt,.analytics-explanation) { color: var(--ink); }
+  .audience-overview .analytics-explanation { max-width: 59%; }
+  html body.audience-app .analytics-home-grid { grid-template-columns: minmax(0,1fr); }
+  html body.audience-app .analytics-workspace .analytics-card .analytics-metrics > div {
+    padding: 15px;
+    border-radius: 13px;
+    background: var(--wash);
+    border: 1px solid var(--line);
+    min-width: 0;
+  }
+  .analytics-workspace .analytics-metrics meter {
+    display: block;
+    appearance: none;
+    width: 100%;
+    height: 5px;
+    margin: 10px 0;
+    border: 0;
+    border-radius: 8px;
+    background: var(--line);
+    --bar: var(--iris);
+  }
+  .analytics-metrics > div:nth-child(2) meter { --bar: #18a68d; }
+  .analytics-metrics > div:nth-child(4) meter { --bar: #4783e4; }
+  .analytics-metrics > div:nth-child(5) meter { --bar: #9565d4; }
+  .analytics-metrics > div:nth-child(6) meter { --bar: #d65975; }
+  .analytics-metrics meter::-webkit-meter-bar { border: 0; background: transparent; height: 5px; }
+  .analytics-metrics meter::-webkit-meter-optimum-value { background: var(--bar); border-radius: 8px; }
+  .analytics-metrics meter::-moz-meter-bar { background: var(--bar); border-radius: 8px; }
+  .analytics-home-layout .analytics-metrics { gap: 10px; }
+  .analytics-home-layout .analytics-metrics dd { letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+  @media (max-width: 1180px) {
+    .analytics-workspace .audience-overview .landscape { width: 44%; mask-image: linear-gradient(90deg,transparent 15%,black 80%); }
+    .audience-overview .analytics-explanation { max-width: 73%; }
+    html body.audience-app .analytics-workspace .audience-overview .analytics-audience { gap: 16px; }
+  }
+  @media (max-width: 730px) {
+    html body.audience-app .analytics-workspace .audience-overview > header a { background: var(--paper); padding: 6px 10px; border-radius: 8px; }
+    html body.audience-app .analytics-workspace .audience-overview .analytics-audience { display: grid; grid-template-columns: 1fr 1fr; }
+    .analytics-workspace .audience-overview .landscape { width: 65%; height: 118px; mask-image: linear-gradient(90deg,transparent 28%,black), linear-gradient(0deg,transparent,black 98%); mask-composite: intersect; }
+    .audience-overview .analytics-explanation { max-width: none; }
+    html body.audience-app .analytics-workspace .audience-overview .analytics-audience > div:last-child { grid-column: 1/-1; max-width: none; }
+    html body.audience-app .analytics-home-layout .analytics-card { padding: 15px; }
+    html body.audience-app .analytics-workspace .analytics-card .analytics-metrics > div { padding: 12px; }
+  }
+}
+@media screen {
+  /* Keep the inbox reader and designer stage separate from their tool areas. */
+  body.audience-inbox-app .inbox-sidebar {
+    --inbox-sidebar: #1b1e37;
+    --inbox-line: var(--rail-line);
+    --inbox-muted: #b9bedb;
+    --inbox-ink: var(--rail-text);
+    --inbox-tint: var(--rail-hover);
+    --inbox-nav-active: var(--rail-active);
+    --inbox-accent: #dddafe;
+    color: var(--rail-text);
+    background: var(--rail);
+  }
+  body.audience-inbox-app .inbox-sidebar :is(.inbox-folders, .inbox-nav-group, .inbox-bottom-nav) a { color: var(--rail-text); border-radius: 10px; }
+  body.audience-inbox-app .inbox-sidebar a[aria-current="page"] { background: var(--rail-active); color: white; box-shadow: none; }
+  body.audience-inbox-app .inbox-sidebar .inbox-compose { background: #e8e6ff; color: #322989; border: none; border-radius: 11px; }
+  body.audience-inbox-app .inbox-sidebar .inbox-compose:hover { background: #fff; }
+  body.audience-inbox-app .inbox-onboarding .inbox-empty-icon { border: 0; background: var(--iris-tint); color: var(--iris); border-radius: 20px; }
+  body.audience-app.email-designer .designer-stage {
+    background-color: var(--canvas);
+    background-image: radial-gradient(circle, var(--line) 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+  .email-designer .designer-topbar { box-shadow: var(--lift); background: var(--paper); }
+  .email-designer .designer-inspector .designer-rail { gap: 6px; background: var(--wash); }
+  .email-designer .designer-inspector .designer-rail button { border-radius: 10px; color: var(--quiet); border: 1px solid transparent; background: transparent; }
+  .email-designer .designer-inspector .designer-rail button:is([aria-selected="true"],[aria-pressed="true"],.active,.selected,:hover) {
+    background: var(--iris-tint);
+    color: var(--iris);
+    border-color: var(--iris);
+  }
+  .email-designer .designer-inspector :is(.designer-block-grid button,.designer-subtabs button:hover) { border-radius: 12px; box-shadow: var(--lift); }
+  .email-designer .designer-inspector .designer-block-grid button:is(:hover,:focus-visible) { background: var(--iris-tint); color: var(--iris); border-color: var(--iris); }
+  .email-designer .designer-inspector h2 { color: var(--ink); letter-spacing: -.025em; font-weight: 680; }
+  .audience-app .audience-content :is(.campaign-checklist-item,.template-card,.audience-note,.analytics-chart,.audience-definition-card,.flow-template-card) {
+    border-color: var(--line);
+  }
+  body.audience-app :is(.template-card,.campaign-checklist,.flow-template-card,.collection-share-card,.analytics-chart,.audience-table-scroll) {
+    border-radius: 14px;
+  }
+  body.audience-app :is(.audience-table-tools,.mm-pagination) { background: var(--paper); border-color: var(--line); }
+  body.audience-app .audience-table-tools { border-radius: 14px 14px 0 0; }
+  body.audience-app .audience-table-tools + .audience-table-scroll { border-radius: 0; }
+  body.audience-app .audience-table-scroll + .mm-pagination { border-radius: 0 0 14px 14px; }
+  body.audience-app :is(.audience-table-tools,.mm-pagination,.mm-search-row,.audience-actions) :is(button,summary,a.audience-button) { border-radius: 10px; }
+  body.audience-app .audience-topbar .audience-brand { font-weight: 650; letter-spacing: -.015em; }
+  body.audience-app .audience-page-heading.analytics-home-heading { padding-block: 18px; }
+  @media (max-width: 680px) {
+    body.audience-app .audience-page-heading.analytics-home-heading { gap: 10px; padding-block: 14px; }
+    body.audience-app #audience-content .audience-notes-list .audience-note { padding: 16px; }
+  }
+  @media (max-height: 560px) {
+    body.audience-app .audience-notes .mm-search-row { position: static; }
+  }
+}
+@media screen {
+  /* Reserve room for real results at laptop heights. Keep each filter in
+     the existing form so URL parameters and browser history keep working. */
+  body.audience-app .campaign-list-heading + .audience-page-body { padding-top: 12px; }
+  body.audience-app .audience-page-body .campaign-archive-tabs { margin-bottom: 14px; }
+  body.audience-app .campaign-list-toolbar {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 16px;
+    gap: 12px;
+    margin-bottom: 18px;
+    box-shadow: var(--lift);
+  }
+  body.audience-app .campaign-list-toolbar :is(.campaign-filters,.campaign-filter-row) { gap: 10px 14px; }
+  body.audience-app .campaign-table-scroll { border-radius: 15px; background: var(--paper); }
+  body.audience-app .campaign-list-table thead th { background: var(--wash); }
+  body.audience-app :is(.mm-filter-group,.audience-connections-controls) .mm-filter-choice[aria-pressed="true"] {
+    background: var(--iris-tint);
+    color: var(--iris);
+    border-color: transparent;
+  }
+  body.audience-app .audience-counts .audience-count-pill {
+    color: var(--ink);
+    background: var(--paper);
+    border-radius: 12px;
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  body.audience-app .audience-counts .audience-count-pill:is(.is-selected,:hover,:focus-visible) {
+    background: var(--iris-tint);
+    box-shadow: inset 0 0 0 1px var(--iris);
+  }
+  body.audience-app .audience-counts .audience-count-pill strong { font-variant-numeric: tabular-nums; }
+  body.audience-app .audience-counts .audience-count-other [data-audience-count="archived"] { margin-inline-start: 0; }
+  @media (min-width: 1025px) {
+    body.audience-app .audience-counts p { gap: 14px 20px; font-size: .85rem; }
+    body.audience-app :is(.audience-count-equation,.audience-count-other) { gap: 14px; }
+    body.audience-app .audience-count-term { gap: 9px; }
+    body.audience-app .audience-counts .audience-count-pill { padding: 8px 10px; }
+  }
+  @media (max-width: 680px) {
+    body.audience-app .campaign-list-toolbar { padding: 12px; }
+    body.audience-app .audience-content .campaign-list-toolbar .campaign-search { min-width: 0; }
+  }
+}
+/* With the drawer layout the title scrolls away, leaving only the top bar.
+   Give the tablet enough space to show reporting controls on one line. */
+@media screen and (max-width: 860px), screen and (max-width: 1024px) and (hover: none) and (pointer: coarse) {
+  body[data-mm-workspace] .audience-notes .mm-search-row {
+    top: calc(var(--audience-shell-offset,0px) + var(--audience-topbar-height,60px));
+  }
+  @media (max-width: 680px) {
+    body[data-mm-workspace] .audience-notes .mm-search-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px;
+    }
+    .audience-notes .mm-search-row .audience-definition-search { grid-column: 1 / -1; width: 100%; margin: 0; gap: 8px; }
+    .audience-notes .mm-search-row .audience-definition-sort { margin: 0; width: 100%; }
+    .audience-notes .mm-search-row .audience-definition-sort select { width: 100%; min-width: 0; }
+    .audience-notes .mm-search-row .audience-definition-sort label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .audience-notes .mm-search-row .mm-clear-all { white-space: nowrap; }
+  }
+  body[data-mm-workspace] .analytics-home-heading + .audience-page-body { padding-top: 12px; }
+  body[data-mm-workspace] .analytics-home-heading .analytics-home-range-summary {
+    margin: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  @media (min-width: 380px) {
+    body[data-mm-workspace] .audience-page-heading.analytics-home-heading {
+      display: grid;
+      grid-template-columns: minmax(0,1fr) auto;
+      align-items: center;
+      gap: 8px;
+    }
+    body[data-mm-workspace] .analytics-home-heading > .analytics-home-date-tools { grid-area: 1 / 2; }
+    body[data-mm-workspace] .analytics-home-heading > .analytics-home-range-summary { grid-area: 2 / 1 / auto / -1; width: 100%; }
+    body[data-mm-workspace] .analytics-home-heading > .audience-actions { grid-area: 3 / 1 / auto / -1; }
+  }
+  @media (min-width: 740px) {
+    body[data-mm-workspace] .audience-page-heading.analytics-home-heading {
+      grid-template-columns: minmax(0,1fr) 250px auto;
+      gap: 8px 16px;
+      padding-inline: 24px;
+    }
+    body[data-mm-workspace] .analytics-home-heading > .audience-actions { grid-area: 1 / 3; width: auto; }
+    body[data-mm-workspace] .analytics-home-heading > .audience-actions > :is(a,button) { flex: none; }
+    body[data-mm-workspace] .analytics-home-layout .analytics-metrics { grid-template-columns: repeat(3,minmax(0,1fr)); }
+    body[data-mm-workspace] .analytics-home-layout .analytics-card[aria-labelledby="snapshot-heading"] > header {
+      display: grid;
+      grid-template-columns: auto minmax(0,1fr) auto;
+      align-items: center;
+    }
+  }
+}

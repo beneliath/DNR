@@ -32,7 +32,7 @@ const noticeFixtures=Object.fromEntries(['sent','sent-notice','plain-notice'].ma
    assert.equal(await stages.nth(0).getAttribute('aria-label'),'To: Incomplete');
    const row=page.locator('.campaign-checklist-item > summary').first();
    await row.hover();
-   assert.equal(await row.evaluate(node=>getComputedStyle(node).backgroundColor),'rgb(250, 251, 252)');
+   assert.equal(await row.evaluate(node=>getComputedStyle(node).backgroundColor),'rgb(248, 249, 253)');
    await row.click();
    const include=page.locator('[data-recipient-picker]').nth(0),exclude=page.locator('[data-recipient-picker]').nth(1);
    assert.equal(await include.locator('summary').innerText(),'testSegment');
