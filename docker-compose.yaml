@@ -71,7 +71,11 @@ x-bounded-logging: &bounded-logging
 services:
   document-scanner:
     logging: *bounded-logging
-    image: clamav/clamav:stable_base@sha256:7769870154c74ce31b0047dd8771e81f7c4269278bc005782e9e419e4922c73d
+    image: ${DNR_SCANNER_IMAGE:-dnr-scanner:local}
+    build:
+      context: .
+      dockerfile: docker/document-scanner.Dockerfile
+      platforms: [linux/amd64]
     platform: linux/amd64
     profiles: [scanning]
     restart: unless-stopped

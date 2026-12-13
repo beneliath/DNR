@@ -49,7 +49,7 @@ RUN dnr_saved_apt_mark="$(apt-mark showmanual)" \
         | cut -d: -f1 \
         | sort -u \
         | xargs -r apt-mark manual \
-    && apt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=false \
+    && apt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=false linux-libc-dev \
     && rm -rf /var/lib/apt/lists/*
 
 # The optional coach tunnel uses this same qualified release image.

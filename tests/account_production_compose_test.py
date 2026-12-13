@@ -24,7 +24,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--local-docker',action='store_true',required=True);parser.parse_args()
     config=json.loads((ROOT/'deploy/account-production.example.json').read_text())
-    config.update(commit='a'*40,images={k:'ghcr.io/example/'+k+'@sha256:'+'b'*64 for k in ['app','database','ingress']})
+    config.update(commit='a'*40,images={k:'ghcr.io/example/'+k+'@sha256:'+'b'*64 for k in ['app','database','ingress','scanner']})
     with tempfile.TemporaryDirectory(prefix='account-compose-contract-') as temporary:
         root=Path(temporary)
         map_key=root/'amazon-map-key';map_key.write_text('v1.public.synthetic')
@@ -94,6 +94,7 @@ def main():
         assert frozen['services']['account-control']['extra_hosts']==['moed.beneliath.com=172.29.255.2']
         assert frozen['services']['web']['environment']['DNR_ACCOUNT_CONTROL_PROXY']=='http://account-control:8080'
         assert frozen['services']['web']['image']==config['images']['app']
+        assert complete['services']['document-scanner']['image']==config['images']['scanner']
         assert frozen['services']['web']['environment']['DNR_MAP_PROVIDER']=='amazon'
         assert frozen['secrets']['dnr_map_amazon_api_key']['file']==str(map_key)
         for name,service in frozen['services'].items():
@@ -139,6 +140,7 @@ def main():
         staged=release.stage_runtime(ROOT,directory,previous,qualified,'2026-11-24T00:00:00Z')
         production.verify_frozen_configuration(directory,staged)
         assert {'document-scans','document-scanner'}.issubset(production.validate_active_services(staged))
+        assert staged['services']['document-scanner']['image']==qualified['images']['scanner']
         for name in ('web','downloads','document-scans','receipt-previews'):
             assert staged['services'][name]['environment']['DNR_DOCUMENT_SCANNING']=='1'
         for role in ('monitor','migrator'):

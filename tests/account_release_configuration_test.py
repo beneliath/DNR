@@ -62,7 +62,7 @@ class AccountReleaseConfigurationTest(unittest.TestCase):
             docker.chmod(0o700)
             directory=root/'var/deployment/account-production'
             config=json.loads((ROOT/'deploy/account-production.example.json').read_text())
-            config.update(commit='a'*40,images={k:'ghcr.io/example/'+k+'@sha256:'+'b'*64 for k in ['app','database','ingress']})
+            config.update(commit='a'*40,images={k:'ghcr.io/example/'+k+'@sha256:'+'b'*64 for k in ['app','database','ingress','scanner']})
             account_production.prepare_primary(config,directory)
             token=root/'token';token.write_text('synthetic');zone=root/'zone';zone.write_text('synthetic')
             env={**os.environ,'PATH':str(root/'bin')+os.pathsep+os.environ['PATH'],

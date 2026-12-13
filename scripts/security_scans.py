@@ -2,11 +2,13 @@
 """Scan tracked files, immutable release candidates or exact deployed Docker image IDs."""
 import argparse
 import datetime
+import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
+import tarfile
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -64,16 +66,38 @@ def deployed_images(project):
 
 def release_images():
     images = {(ROOT / 'release' / (kind + '.digest')).read_text().strip(): [kind]
-              for kind in ('app', 'ingress', 'bridge', 'database')}
-    scanner = output('docker', 'compose', '--env-file', '/dev/null', '-f', 'docker-compose.yaml',
-                     '--profile', 'scanning', 'config', '--images', 'document-scanner')
-    if not DIGEST.fullmatch(scanner):
-        raise ValueError('Document scanner requires an immutable digest')
-    subprocess.run(['docker', 'pull', '--platform', 'linux/amd64', scanner], check=True)
-    images[scanner] = ['document-scanner']
+              for kind in ('app', 'ingress', 'bridge', 'database', 'scanner')}
     if len(images) != 5:
         raise ValueError('Incomplete release image inventory')
     return images
+
+
+def bind_release_reviews(reviews, image, metadata, os_info, commit, version):
+    """Resolve a reviewed package list to this build's immutable ID and repository digest."""
+    labels = metadata['Config'].get('Labels') or {}
+    if (labels.get('org.opencontainers.image.revision') != commit or
+            labels.get('org.opencontainers.image.version') != version or
+            metadata.get('Architecture') != 'amd64'):
+        return
+    for review in reviews:
+        repo = review['repository']
+        recipe = ROOT / review['dockerfile']
+        if (review['version'] != version or
+                review['os'] != f"{os_info.get('Family')} {os_info.get('Name')}" or
+                not DIGEST.fullmatch(review['reviewed_image']) or
+                not review['reviewed_image'].startswith(repo + '@') or
+                hashlib.sha256(recipe.read_bytes()).hexdigest() != review['dockerfile_sha256']):
+            continue
+        for ref in metadata.get('RepoDigests') or []:
+            if not (ref.startswith(repo + '@') and DIGEST.fullmatch(ref)
+                    and image in (ref, metadata['Id'])):
+                continue
+            for row in review['findings']:
+                for package in row['packages']:
+                    yield dict(image=image, digest=ref, image_id=metadata['Id'], commit=commit,
+                               reviewed_image=review['reviewed_image'], id=row['id'], package=package,
+                               version=row['version'], severity=row['severity'],
+                               owner=review['owner'], review_by=review['review_by'])
 
 
 def advisory_failures(report, image, assignments, today):
@@ -86,16 +110,31 @@ def advisory_failures(report, image, assignments, today):
                 yield (*key, 'upgrade required')
                 continue
             assignment = assignments.get((image, *key))
-            if not assignment or not assignment.get('owner', '').strip() or (
-                    datetime.date.fromisoformat(assignment['review_by']) < today):
+            if (not assignment or assignment.get('severity', finding['Severity']) != finding['Severity']
+                    or not assignment.get('owner', '').strip()
+                    or datetime.date.fromisoformat(assignment['review_by']) < today):
                 yield (*key, 'owner and current review date required')
+
+
+def verify_scanned_image(archive, metadata, report):
+    # Docker may use an OCI index as its image ID. Trivy identifies the config
+    # of the selected platform. Verify that config and every filesystem layer.
+    with tarfile.open(archive) as saved:
+        manifest, = json.load(saved.extractfile('manifest.json'))
+        digest = 'sha256:' + hashlib.sha256(saved.extractfile(manifest['Config']).read()).hexdigest()
+    if digest != report['Metadata']['ImageID'] or metadata['RootFS']['Layers'] != report['Metadata']['DiffIDs']:
+        raise ValueError('Scanned content does not match the selected image')
 
 
 def scan_images(inventory, directory):
     directory.mkdir(parents=True, exist_ok=True)
     (directory / 'inventory.json').write_text(json.dumps(inventory, indent=2) + '\n')
     entries = json.loads((ROOT / 'operations/image-advisories.json').read_text())
+    reviews = json.loads((ROOT / 'operations/release-image-reviews.json').read_text())
+    commit = output('git', 'rev-parse', 'HEAD')
+    version = (ROOT / 'VERSION').read_text().strip()
     assignments = {(e['image'], e['id'], e['package'], e['version']): e for e in entries}
+    bound = []
     today = datetime.datetime.now(datetime.timezone.utc).date()
     failed = False
     with tempfile.TemporaryDirectory(prefix='moed-scan-') as folder:
@@ -112,10 +151,16 @@ def scan_images(inventory, directory):
                     subprocess.run(['docker', 'run', '--rm', '-v', folder + ':/scan:ro', SCANNER, 'image',
                         '--input', '/scan/image.tar', '--scanners', 'vuln', '--format', fmt], stdout=stream, check=True)
             report = json.loads((directory / (name + '.vulnerabilities.json')).read_text())
+            metadata = json.loads(output('docker', 'image', 'inspect', image))[0]
+            verify_scanned_image(archive, metadata, report)
+            for entry in bind_release_reviews(reviews, image, metadata, report['Metadata'].get('OS') or {}, commit, version):
+                assignments[(image, entry['id'], entry['package'], entry['version'])] = entry
+                bound.append(entry)
             for failure in advisory_failures(report, image, assignments, today):
                 failed = True
                 print(name, *failure)
             archive.unlink()
+    (directory / 'image-advisories.json').write_text(json.dumps(bound, indent=2) + '\n')
     if failed:
         raise ValueError('Image security review required')
 

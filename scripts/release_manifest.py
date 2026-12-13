@@ -28,7 +28,7 @@ def validate(manifest, root=ROOT, expected=None):
     if manifest.get('migrations') != migration_manifest(root):
         raise ValueError('Release migration checksums differ from checkout')
     images = manifest.get('images', {})
-    if set(images) != {'app', 'ingress', 'bridge', 'database'} or not all(DIGEST.fullmatch(v) for v in images.values()):
+    if set(images) != {'app', 'ingress', 'bridge', 'database', 'scanner'} or not all(DIGEST.fullmatch(v) for v in images.values()):
         raise ValueError('Every release image must use a qualified GHCR digest')
     if not re.fullmatch(r'[0-9a-f]{64}', manifest.get('plugin_sha256', '')):
         raise ValueError('Missing plugin artifact checksum')

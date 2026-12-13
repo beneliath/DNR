@@ -65,6 +65,41 @@ class SecurityHardeningTests(unittest.TestCase):
         finding.update(Severity='CRITICAL', FixedVersion='2')
         self.assertTrue(failures({key:entry}))
 
+    def test_release_review_is_bound_to_one_qualified_image_and_package(self):
+        repo = 'ghcr.io/example/app'
+        digest = repo + '@sha256:' + 'b' * 64
+        image_id = 'sha256:' + 'a' * 64
+        commit = 'c' * 40
+        labels = {'org.opencontainers.image.version':'2.12.17',
+                  'org.opencontainers.image.revision':commit}
+        metadata = dict(Architecture='amd64', Id=image_id, RepoDigests=[digest], Config={'Labels':labels})
+        recipe = security_scans.ROOT / 'Dockerfile'
+        entry = dict(repository=repo, version='2.12.17', os='debian 13.8', dockerfile='Dockerfile',
+                     dockerfile_sha256=hashlib.sha256(recipe.read_bytes()).hexdigest(),
+                     reviewed_image=repo+'@sha256:'+'d'*64, owner='reviewer', review_by='2026-12-20',
+                     findings=[dict(id='advisory', severity='HIGH', packages=['example'], version='1')])
+        def bind(image=digest, review=entry, revision=commit, release='2.12.17', distro='13.8'):
+            return list(security_scans.bind_release_reviews([review], image, metadata,
+                        dict(Family='debian', Name=distro), revision, release))
+        self.assertEqual(bind()[0]['image'], digest)
+        self.assertEqual(bind(image_id)[0]['digest'], digest)
+        self.assertFalse(bind(repo + '@sha256:' + 'e'*64))
+        self.assertFalse(bind(review=dict(entry, repository='ghcr.io/example/other')))
+        self.assertFalse(bind(review=dict(entry, dockerfile_sha256='0'*64)))
+        self.assertFalse(bind(distro='13.9'))
+        self.assertFalse(bind(revision='e'*40))
+        self.assertFalse(bind(release='2.12.18'))
+        assignments = {(digest,'advisory','example','1'):bind()[0]}
+        finding = dict(VulnerabilityID='advisory', PkgName='example', InstalledVersion='1', Severity='HIGH')
+        def failures(day=20, **changes):
+            report = {'Results':[{'Vulnerabilities':[dict(finding, **changes)]}]}
+            return list(security_scans.advisory_failures(report, digest, assignments, datetime.date(2026,12,day)))
+        self.assertFalse(failures())
+        for changes in [dict(Severity='CRITICAL'), dict(PkgName='other'), dict(InstalledVersion='2'),
+                        dict(VulnerabilityID='new'), dict(FixedVersion='2'), dict(day=21)]:
+            with self.subTest(changes=changes):
+                self.assertTrue(failures(**changes))
+
     def test_recovery_budgets_are_independent(self):
         start = datetime.datetime(2026,12,13,12,tzinfo=datetime.timezone.utc)
         def within(age, elapsed):

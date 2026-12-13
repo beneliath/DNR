@@ -157,7 +157,14 @@ function smtpFakeRelayRun($server, string $scenario): array
         if (in_array($scenario, ['post-data-failure', 'final-timeout', 'partial-ack', 'progress-failure'], true)) {
             smtpFakeRelayEnvelope($first, false);
             $result['messages']++;
-            if (in_array($scenario, ['final-timeout', 'progress-failure'], true)) sleep(2);
+            if (in_array($scenario, ['final-timeout', 'progress-failure'], true)) {
+                // Only the client may end this wait. A fixed relay delay can turn
+                // the client's own timeout into a disconnect on a busy runner.
+                stream_set_timeout($first, 8);
+                if (fread($first, 1) !== '' || !feof($first)) {
+                    throw new RuntimeException('Expected the client to close after ' . $scenario);
+                }
+            }
             if ($scenario === 'partial-ack') fwrite($first, '250 queued');
             fclose($first);
             $unexpected = @stream_socket_accept($server, 2);
@@ -382,7 +389,7 @@ foreach (['final-timeout'=>'timeout', 'post-data-failure'=>'disconnect', 'partia
     expectSmtpSessionProtocol(str_contains($failed['log'], '"outcome":"' . $diagnostic . '"')
         && str_contains($failed['log'], substr(hash('sha256', '<stable-delivery-id@dnr.invalid>'), 0, 24))
         && !str_contains($failed['log'], 'stable-delivery-id@')
-        && preg_match('/"acknowledgement_ms":\d+/', $failed['log']), 'Ambiguity records its exact cause, stable ID and timing.');
+        && preg_match('/"acknowledgement_ms":\d+/', $failed['log']), 'Ambiguity records its exact cause, stable ID and timing: ' . $scenario);
     if ($diagnostic !== 'progress_failure') expectSmtpSessionProtocol($failed['client_transport'] === $diagnostic, 'The transport cause survives exception wrapping.');
 }
 

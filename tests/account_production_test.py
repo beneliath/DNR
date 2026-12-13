@@ -14,7 +14,7 @@ import account_production as production
 def config():
     value=json.loads((production.ROOT/'deploy/account-production.example.json').read_text())
     value['commit']='a'*40
-    value['images']={k:'ghcr.io/example/'+k+'@sha256:'+'b'*64 for k in ['app','database','ingress']}
+    value['images']={k:'ghcr.io/example/'+k+'@sha256:'+'b'*64 for k in ['app','database','ingress','scanner']}
     return value
 
 
@@ -70,7 +70,7 @@ class ProductionAccountTest(unittest.TestCase):
 
     def test_failed_identity_probe_cannot_mark_ready(self):
         members=[{'Config':{'Image':config()['images'][kind]},'State':{'Running':True}}
-                 for kind in ['app','database','ingress']]
+                 for kind in ['app','database','ingress','scanner']]
         with patch.object(production,'inspect',side_effect=members), \
              patch.object(production,'control',side_effect=RuntimeError('identity mismatch')) as control:
             with self.assertRaises(RuntimeError):production.ready_probe(config(),'test-account')
@@ -155,7 +155,7 @@ class ProductionAccountTest(unittest.TestCase):
                           'x-moed-active-services':['document-scanner','document-scans','web','ingress'], 'x-moed-frozen-configuration':{}}
                 for service in ('web','document-scans'):
                     document['services'].setdefault(service,{}).setdefault('environment',{})['DNR_DOCUMENT_SCANNING']='1'
-                document['services']['document-scanner']={}
+                document['services']['document-scanner']={'image':value['images']['scanner']}
                 runtime=directory/'runtime.compose.json';runtime.write_text(json.dumps(document))
                 metadata={'mode':'production','project':'moed-account-test-account','commit':'1'*40 if stale else value['commit'],
                           'runtime_sha256':production.sha(runtime)}
@@ -222,7 +222,7 @@ class ProductionAccountTest(unittest.TestCase):
                 document['services']['web']['environment']={'DNR_PUBLIC_BASE_URL':value['origin']+'/a/test-account'}
                 for service in ('web','document-scans'):
                     document['services'].setdefault(service,{}).setdefault('environment',{})['DNR_DOCUMENT_SCANNING']='1'
-                document['services']['document-scanner']={}
+                document['services']['document-scanner']={'image':value['images']['scanner']}
                 runtime=directory/'runtime.compose.json';runtime.write_text(json.dumps(document))
                 original=runtime.read_bytes()
                 commit='1'*40 if stale else value['commit']
@@ -254,12 +254,12 @@ class ProductionAccountTest(unittest.TestCase):
     def test_activation_checks_running_images_and_authenticated_release(self):
         value=config()
         members=[{'Config':{'Image':value['images'][k]},'State':{'Running':True}}
-                 for k in ['app','database','ingress']]
+                 for k in ['app','database','ingress','scanner']]
         with patch.object(production,'inspect',side_effect=members),patch.object(production,'control') as control:
             production.ready_probe(value,'test-account')
             self.assertEqual(control.call_args.args, (value['primary_web'],'probe','test-account',
                              value['origin']+'/a/test-account',value['commit']))
-        for kind in range(3):
+        for kind in range(len(members)):
             for failure in ['image','stopped']:
                 with self.subTest(kind=kind,failure=failure):
                     changed=copy.deepcopy(members)
