@@ -72,7 +72,7 @@
   /* Legacy dark-mode form rules use this token for labels and textareas. */
   .coach-panel { --dark-text-color: var(--text); }
   html body .app-sidebar .app-brand { margin: 4px 10px 21px; }
-  html body .app-sidebar .app-brand-logo { width: min(100%, 168px); filter: brightness(1.23) saturate(.8); }
+  html body .app-sidebar .app-brand-logo { width: min(100%, 168px); }
   html body .app-sidebar .shell-search {
     display: flex;
     flex: none;

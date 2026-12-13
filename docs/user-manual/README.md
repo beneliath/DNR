@@ -20,7 +20,7 @@ navigation. Text remains searchable and selectable.
 Reference text, the topic finder, and the README use two columns. Walkthrough
 screenshots span the columns for legibility, with their numbered instructions in
 two columns underneath. The cover draws the paths from `src/assets/dnr-logo.svg`
-as native PDF vectors and omits the light asset's white background path.
+as native PDF vectors on a transparent background.
 Screenshots retain the original browser pixels; optional `crop` bounds in
 `screenshots.json` frame complete rows and form sections inside the PDF without
 resampling the source. The builder embeds only the included pixels using lossless

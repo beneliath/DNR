@@ -17,13 +17,43 @@ $favicon = file_get_contents($favicon_path);
 
 expectFavicon(is_string($favicon), 'the favicon SVG should exist.');
 expectFavicon(
-    str_contains($favicon, 'viewBox="50 30 330 330"')
-        && str_contains($favicon, 'fill="#081e3a"')
-        && str_contains($favicon, 'fill="#b38e47"')
-        && !str_contains($favicon, '<rect')
-        && !str_contains($favicon, 'fill="#151a23"'),
-    'the favicon should use the reverse-field MOED palette on a transparent canvas.'
+    str_contains($favicon, 'viewBox="0 -11 120 120"')
+        && str_contains($favicon, 'prefers-color-scheme: dark')
+        && !str_contains($favicon, '<rect'),
+    'the MOED icon should have a square transparent canvas and adapt to the browser theme.'
 );
+
+$assets = __DIR__ . '/../src/assets/';
+$logo = file_get_contents($assets . 'dnr-logo.svg');
+expectFavicon(
+    file_get_contents($assets . 'dnr-logo-email.svg') === $logo,
+    'the email masthead should use the same artwork as the light theme.'
+);
+
+function logoPaths(string $svg): array
+{
+    $document = new DOMDocument();
+    expectFavicon($document->loadXML($svg), 'the artwork should be valid SVG.');
+    $paths = [];
+    foreach ($document->getElementsByTagName('path') as $path) {
+        $paths[] = [$path->getAttribute('class'), $path->getAttribute('d'), $path->getAttribute('fill')];
+    }
+    return $paths;
+}
+
+$icon = logoPaths($favicon);
+$light = logoPaths($logo);
+$dark = logoPaths(file_get_contents($assets . 'dnr-logo-dark.svg'));
+expectFavicon(count($icon) === 4, 'the icon should contain the sun, both ridges, and the horizon.');
+expectFavicon($icon === array_slice($light, 0, 4), 'the icon should match the light logo.');
+expectFavicon(array_column($light, 1) === array_column($dark, 1), 'switching themes should preserve all logo paths.');
+foreach ($icon as $index => [$name]) {
+    expectFavicon(
+        preg_match('/\.' . $name . '\s*\{\s*fill:\s*(#[a-f0-9]+)/', $favicon, $match) === 1
+            && $dark[$index][2] === $match[1],
+        "the icon should match the {$name} path on the dark logo."
+    );
+}
 
 ob_start();
 renderPageHead('Dashboard - MOED', ['styles' => []]);
