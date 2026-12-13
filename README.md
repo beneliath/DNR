@@ -47,6 +47,8 @@ To set up the project on your local machine, follow these steps:
    openssl rand -hex 32 > secrets/mysql_app_password
    openssl rand -hex 32 > secrets/mysql_backup_password
    openssl rand -hex 32 > secrets/mysql_maintenance_password
+   openssl rand -hex 32 > secrets/mysql_file_monitor_password
+   openssl rand -hex 32 > secrets/mysql_file_migrator_password
    openssl rand -hex 32 > secrets/mysql_geocoder_password
    openssl rand -hex 32 > secrets/mysql_mail_ingest_password
    openssl rand -hex 32 > secrets/mysql_mail_dispatch_password
@@ -55,6 +57,8 @@ To set up the project on your local machine, follow these steps:
    openssl rand -hex 32 > secrets/deployment_backup_password
    : > secrets/backup_password
    chmod 600 secrets/*
+   # Only the individual files are mounted in unprivileged storage workers.
+   chmod 444 secrets/mysql_file_monitor_password secrets/mysql_file_migrator_password
    ```
 
    Store protected offline copies of `dnr_2fa_encryption_key` and `deployment_backup_password` separately from database backups. Do not rotate these keys casually: enrolled factors and encrypted deployment archives depend on them. The separate empty `backup_password` file is populated only for a one-shot browser-format restore and is removed afterward.
@@ -1013,12 +1017,14 @@ Configure these values as needed:
 
 #### Networking, HTTPS, and sessions
 
+See [security rollout and verification](docs/security-hardening.md) before upgrading existing installations. It covers the two new storage credentials, production scanner capacity, session limits, passkeys and recovery drills.
+
 - `PORT`: published HTTP port; defaults to `8080`.
 - `DNR_BIND_ADDRESS`: address on which Docker publishes the HTTP port; defaults to `127.0.0.1`.
 - `DNR_DEV_BIND_ADDRESS` and `DNR_DEV_ALLOW_REMOTE_HTTP`: separate development-mode publish controls. Development ignores `DNR_BIND_ADDRESS`, binds to `127.0.0.1` by default, and refuses a non-loopback address unless the plaintext remote-access opt-in is exactly `1`.
 - `DNR_PUBLIC_BASE_URL`: externally visible HTTPS origin used to construct calendar, invitation, verification, recovery, and task-digest links.
 - `DNR_REQUIRE_HTTPS`: rejects non-HTTPS requests in production; defaults to `1`. The development Compose override sets it to `0` for loopback-only HTTP.
-- `DNR_SESSION_IDLE_SECONDS`, `DNR_SESSION_ABSOLUTE_SECONDS`, and `DNR_SESSION_ROTATION_SECONDS`: authenticated-session idle lifetime, absolute lifetime, and identifier-rotation interval. Defaults are 12 hours, 24 hours, and 15 minutes.
+- `DNR_SESSION_IDLE_SECONDS`, `DNR_SESSION_ABSOLUTE_SECONDS`, and `DNR_SESSION_ROTATION_SECONDS`: authenticated-session idle lifetime, absolute lifetime, and identifier-rotation interval. Defaults are 1 hour, 24 hours, and 15 minutes.
 - `DNR_TRUSTED_PROXY_IPS`: comma-separated reverse-proxy IP addresses or CIDR networks whose `X-Forwarded-For` hops DNR may trust; defaults to Docker Desktop's published-port proxy at `192.168.65.1`. DNR walks the forwarding chain from the nearest hop outward, skips only configured proxies, and uses the first untrusted address so a client-controlled leftmost value cannot override audit or throttling attribution. Other deployments can set an explicit proxy address or use `docker-gateway` to resolve the container's default route dynamically. If the published port is reachable beyond the reverse proxy, restrict it with a firewall and ensure the proxy replaces client-supplied forwarding headers, including `X-Forwarded-Proto`.
 - `DNR_BACKEND_SUBNET` and `DNR_INGRESS_PROXY_IP`: private backend network and fixed address of the localhost ingress proxy. The defaults are `172.30.255.0/24` and `172.30.255.254`. Override both together if that subnet conflicts with another Docker network. Only the fixed proxy address is added to the application's trusted proxy list; the web container remains on the internal backend without an outbound route.
 - `DNR_TRUSTED_CLOUDFLARE_PROXY_IPS`: comma-separated IP addresses or CIDR networks used by the trusted Cloudflare tunnel hop in `X-Forwarded-For`; defaults to this deployment's `172.18.0.0/24` private proxy network so container address changes do not break client-IP detection. On that route DNR records Cloudflare's `CF-Connecting-IP` value instead of the tunnel container address.

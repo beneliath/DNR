@@ -58,20 +58,40 @@ function documentScannerReply($socket): string
     return trim($reply);
 }
 
-/** Fail closed on stale signatures, incomplete scans, timeouts and unknown responses. */
-function scanDocumentStream($input, int $size): bool
+function documentSignatureAge(): int
 {
-    if ($size < 1 || $size > 500*1024*1024) throw new RuntimeException('Document exceeds scan capacity.');
     $versionSocket = openDocumentScanner();
     try {
         documentScannerWrite($versionSocket,"zVERSION\0");
         $version = explode('/',documentScannerReply($versionSocket));
-        if (count($version)!==3) throw new RuntimeException('Scanner signature status is unavailable.');
+        if (count($version)!==3 || !ctype_digit($version[1]) || trim($version[2]) === '') throw new RuntimeException('Scanner signature status is unavailable.');
         try { $signatureDate = new DateTimeImmutable($version[2],new DateTimeZone('UTC')); }
         catch (Throwable $e) { throw new RuntimeException('Scanner signature date is invalid.'); }
         $age = time()-$signatureDate->getTimestamp();
         if ($age < -3600 || $age > 72*3600) throw new RuntimeException('Scanner signatures need updating.');
+        return $age;
     } finally { fclose($versionSocket); }
+}
+
+/** Run from the worker, the only application service on the scanner network. */
+function requireDocumentScannerReady(mysqli $conn): void
+{
+    if (!documentScanningEnabled()) throw new RuntimeException('Scanning is disabled.');
+    documentSignatureAge();
+    $conn->query("SET time_zone = '+00:00'");
+    $stale = $conn->query("SELECT
+        EXISTS (SELECT 1 FROM document_scan_jobs WHERE state IN ('queued','scanning')
+            AND created_at < UTC_TIMESTAMP() - INTERVAL 15 MINUTE)
+        OR EXISTS (SELECT 1 FROM reimbursement_receipts WHERE scan_state = 'unscanned'
+            OR (scan_state IN ('queued','scanning') AND created_at < UTC_TIMESTAMP() - INTERVAL 15 MINUTE))")->fetch_row();
+    if ((int) $stale[0]) throw new RuntimeException('Document scan backlog needs attention.');
+}
+
+/** Fail closed on stale signatures, incomplete scans, timeouts and unknown responses. */
+function scanDocumentStream($input, int $size): bool
+{
+    if ($size < 1 || $size > 500*1024*1024) throw new RuntimeException('Document exceeds scan capacity.');
+    documentSignatureAge();
     $socket = openDocumentScanner(); $sent=0; $deadline=microtime(true)+120;
     try {
         documentScannerWrite($socket,"zINSTREAM\0");

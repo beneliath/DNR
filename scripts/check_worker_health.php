@@ -13,6 +13,16 @@ if (!is_array($state) || (!$smtpWaiting && (int) ($state['successful_at'] ?? 0) 
     fwrite(STDERR, "Worker has not completed a successful pass recently.\n");
     exit(1);
 }
+if ($worker === 'document-scans') {
+    try {
+        require '/var/www/html/config.php';
+        require_once '/var/www/html/document_scanning_helpers.php';
+        requireDocumentScannerReady($conn);
+    } catch (Throwable) {
+        fwrite(STDERR, "Document scanner, signatures or queue need attention.\n");
+        exit(1);
+    }
+}
 if($worker==='audience-jobs'){
     try{
         require '/var/www/html/config.php';

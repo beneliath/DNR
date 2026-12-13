@@ -152,7 +152,10 @@ class ProductionAccountTest(unittest.TestCase):
             with self.subTest(stale=stale), tempfile.TemporaryDirectory() as folder:
                 root=Path(folder);directory=root/'var/accounts/test-account';directory.mkdir(parents=True)
                 document={'services':{s:{'image':value['images'][k]} for k,s in [('app','web'),('database','db'),('ingress','ingress')]},
-                          'x-moed-active-services':['web','ingress'], 'x-moed-frozen-configuration':{}}
+                          'x-moed-active-services':['document-scanner','document-scans','web','ingress'], 'x-moed-frozen-configuration':{}}
+                for service in ('web','document-scans'):
+                    document['services'].setdefault(service,{}).setdefault('environment',{})['DNR_DOCUMENT_SCANNING']='1'
+                document['services']['document-scanner']={}
                 runtime=directory/'runtime.compose.json';runtime.write_text(json.dumps(document))
                 metadata={'mode':'production','project':'moed-account-test-account','commit':'1'*40 if stale else value['commit'],
                           'runtime_sha256':production.sha(runtime)}
@@ -215,8 +218,11 @@ class ProductionAccountTest(unittest.TestCase):
             with self.subTest(checksum_saved=checksum_saved,stale=stale), tempfile.TemporaryDirectory() as folder:
                 root=Path(folder);directory=root/'var/accounts/test-account';directory.mkdir(parents=True)
                 document={'services':{s:{'image':value['images'][k]} for k,s in [('app','web'),('database','db'),('ingress','ingress'),('database','migrator')]},
-                          'x-moed-active-services':['web','ingress'],'x-moed-frozen-configuration':{}}
+                          'x-moed-active-services':['document-scanner','document-scans','web','ingress'],'x-moed-frozen-configuration':{}}
                 document['services']['web']['environment']={'DNR_PUBLIC_BASE_URL':value['origin']+'/a/test-account'}
+                for service in ('web','document-scans'):
+                    document['services'].setdefault(service,{}).setdefault('environment',{})['DNR_DOCUMENT_SCANNING']='1'
+                document['services']['document-scanner']={}
                 runtime=directory/'runtime.compose.json';runtime.write_text(json.dumps(document))
                 original=runtime.read_bytes()
                 commit='1'*40 if stale else value['commit']

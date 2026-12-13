@@ -5,6 +5,7 @@ require_once __DIR__ . '/../vendor/autoload.php';
 require_once __DIR__ . '/../src/functions.php';
 require_once __DIR__ . '/../src/reimbursement_submission_helpers.php';
 require_once __DIR__ . '/../src/reimbursement_email_helpers.php';
+require_once __DIR__ . '/../src/reimbursement_void_message.php';
 
 $root = sys_get_temp_dir() . '/dnr-receipt-package-' . bin2hex(random_bytes(8));
 if (!mkdir($root, 0700)) throw new RuntimeException('Unable to create test storage.');
@@ -123,6 +124,12 @@ try {
         $context['setup']['bookkeeper_email'] = 'bookkeeper@example.test';
         $context['setup']['reviewer_email'] = '';
         $message = reimbursementSubmissionMessage($context, true);
+        $void = reimbursementVoidMessage($context, 'Correction', 'Example User', '2026-12-13');
+        foreach ([$message, $void] as $notice) {
+            if (preg_match('/ASCII Art Cat|\(_Y_\.\)|Do you see Him\?/', $notice['body'] . $notice['html_body'])) {
+                throw new RuntimeException('Reimbursement emails must omit the dashboard artwork and caption.');
+            }
+        }
         foreach ([$message, reimbursementSubmissionMessage($context)] as $rendered) {
             $document = \Dom\HTMLDocument::createFromString($rendered['html_body'], LIBXML_NOERROR);
             $expenses = $document->querySelector('table.reimbursement-email-expenses');

@@ -27,8 +27,6 @@ $order = $read('migrations/order.txt');
 $helpers = $read('src/notification_helpers.php');
 $digestTemplate = $read('src/daily_digest_email.php') . $read('src/templates/report-email-header.php')
     . $read('src/templates/report-email-footer.php');
-require_once __DIR__ . '/../src/email_ascii_footer.php';
-$digestFooter = renderEmailAsciiFooter();
 $emailHelpers = $read('src/email_helpers.php');
 $worker = $read('scripts/process_email_outbox.php');
 $profile = $read('src/profile.php');
@@ -118,11 +116,7 @@ expectTaskNotificationsFeature(
         && str_contains($digestTemplate, '#d92d20')
         && str_contains($digestTemplate, '#e4f2ff')
         && str_contains($digestTemplate, '#2563eb')
-        && str_contains($digestTemplate, 'renderEmailAsciiFooter()')
-        && str_contains($digestFooter, 'aria-label="ASCII Art Cat"')
-        && str_contains(preg_replace('/<\/?a\b[^>]*>/', '', $digestFooter), 'Genesis 49:9,10 ... Revelation 5:5<br>Do you see Him?')
-        && str_contains($digestFooter, 'text-align:left;white-space:pre')
-        && str_contains($digestFooter, 'opacity:0.35')
+        && str_contains($digestTemplate, 'report-email-footer.php')
         && str_contains($digestTemplate, "dailyTaskDigestHtmlUrl('edit_task.php'")
         && str_contains($digestTemplate, "dailyTaskDigestHtmlUrl('view_engagement.php'")
         && str_contains($emailHelpers, 'Content-Type: multipart/alternative; boundary=')

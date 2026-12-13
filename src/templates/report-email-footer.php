@@ -13,7 +13,6 @@
                 <p style="margin:14px auto 0;color:#606984;font-size:12px;line-height:1.6"><?= $h($footerNote) ?></p>
             <?php endif; ?>
         </td></tr>
-        <tr><td align="center" style="padding:30px 8px 2px"><?= renderEmailAsciiFooter() ?></td></tr>
     </table>
     <!--[if mso]></td></tr></table><![endif]-->
 </td></tr>

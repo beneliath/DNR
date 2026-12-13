@@ -48,7 +48,7 @@ expectSecurityRuntime(
     'passwords shorter than twelve characters should be rejected.'
 );
 expectSecurityRuntime(
-    PasswordPolicy::validationError(str_repeat('a', 72)) === null
+    PasswordPolicy::validationError(str_repeat('a', 71) . 'b') === null
         && str_contains(
             (string) PasswordPolicy::validationError(str_repeat('a', 73)),
             '72 UTF-8 bytes or fewer'
@@ -64,6 +64,11 @@ expectSecurityRuntime(
     'invalid UTF-8 password input should be rejected.'
 );
 
+foreach (['Password123456', str_repeat(' ', 12), str_repeat('a', 72), "prefix-prefix-\0"] as $blocked) {
+    expectSecurityRuntime(PasswordPolicy::validationError($blocked) !== null, 'Block weak new credentials.');
+}
+$old = 'Password123456';
+expectSecurityRuntime(PasswordPolicy::verify($old, password_hash($old, PASSWORD_DEFAULT)), 'Existing logins still work.');
 $hash = PasswordPolicy::hash($validPassword);
 expectSecurityRuntime(
     PasswordPolicy::verify($validPassword, $hash)

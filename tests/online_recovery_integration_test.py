@@ -27,12 +27,12 @@ class OnlineRecoveryTests(unittest.TestCase):
         query(db, 'CREATE TABLE dnr.recovery_test_counter (id INT PRIMARY KEY, counter INT NOT NULL) ENGINE=InnoDB')
         query(db, 'INSERT INTO dnr.recovery_test_counter VALUES (1,0)')
         subprocess.run(['docker', 'exec', '-i', '-u', 'www-data', web, 'php'], input='''<?php
-require '/var/www/html/bootstrap.php';
-require '/var/www/html/persistent_file_helpers.php';
+require_once '/var/www/html/bootstrap.php';
+require_once '/var/www/html/persistent_file_helpers.php';
 storePersistentFile($conn, str_repeat('recovery fixture', 100), 'recovery-test.txt', 'text/plain');
 // Exercise MessageMonkey relationships, frozen exports, and encrypted responses
 // as part of the same account snapshot and replacement-host decryption check.
-require '/var/www/html/audience_store.php';
+require_once '/var/www/html/audience_store.php';
 $store = new AudienceStore($conn, 1, 1, 'Recovery fixture');
 $tag = $store->saveTag('Recovery tag', 0, 0);
 $contact = $store->savePerson(['email'=>'recovery@example.test', 'first_name'=>'Recovery',
@@ -106,6 +106,8 @@ $store->write('INSERT INTO marketing_collection_responses(audience_id,resource_i
                 self.assertTrue(result['record_pages_verified'])
                 self.assertTrue(result['database_matches'])
                 self.assertTrue(result['outbound_network_blocked'])
+                self.assertTrue(result['session_invalidated'])
+                self.assertTrue(result['mail_held_pending_reconciliation'])
                 report = os.getenv('DNR_RECOVERY_DRILL_REPORT')
                 if report:
                     Path(report).write_text(json.dumps(result,indent=2)+'\n')

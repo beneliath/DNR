@@ -5,6 +5,7 @@ import {fileURLToPath} from 'node:url';
 // Fast fixture checks complement release-workflows.test.cjs, which needs the
 // disposable application image and is run by integration_environment.py.
 const standard = [
+    'passkey', 'session-activity',
     'audience-campaign-checklist', 'audience-campaign-review', 'audience-campaign-send-preview', 'audience-recipient-preview',
     'audience-collection-focus', 'audience-survey-preview', 'audience-collection-embedded', 'calendar-day-popover', 'date-picker',
     'initial-layout', 'mobile-shell', 'sticky-banners', 'form-ux', 'dropdown-scroll', 'tooltip-dismissal', 'edit-engagement', 'new-engagement-location', 'inquiry-draft', 'directory-draft',

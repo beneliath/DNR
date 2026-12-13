@@ -1,0 +1,4 @@
+# Install in the deployment operator's user crontab, after a successful manual run.
+# Times use the server clock. The restore avoids the four-hour backup window.
+17 3 * * * cd /home/dgilmore/moed && /usr/bin/flock -n /home/dgilmore/.local/state/moed-backup/scan.lock /usr/bin/python3 scripts/security_scans.py deployed >/dev/null 2>&1 || /usr/bin/logger -p user.err -t moed-security "Deployed image review failed"
+41 0 * * 0 cd /home/dgilmore/moed && /usr/bin/python3 scripts/verify_nas_recovery.py --report "/home/dgilmore/.local/state/moed-backup/drill-$(date -u +\%Y\%m\%dT\%H\%M\%SZ).json" >/dev/null 2>&1 || /usr/bin/logger -p user.err -t moed-security "Recovery verification failed"

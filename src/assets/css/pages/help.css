@@ -269,7 +269,7 @@ html.dark-mode body.user-manual-page .manual-callout-body {
 [id^="manual-topic-"]:focus,
 #manual-top:focus,
 #manual-title:focus,
-.manual-end:focus {
+#manual-end:focus {
   outline: none;
 }
 
@@ -319,13 +319,6 @@ body.user-manual-page {
 .manual-page-nav a:focus-visible {
   border-color: var(--primary);
   box-shadow: var(--focus-ring);
-}
-
-.manual-end {
-  margin: 12px 24px;
-  color: var(--text-muted);
-  font-size: .75rem;
-  text-align: center;
 }
 
 @media (max-width: 860px) {
@@ -1439,7 +1432,6 @@ kbd {
   .app-shell-header,
   .app-footer,
   .manual-page-nav,
-  .manual-end,
   .manual-search,
   .manual-quick-links,
   .manual-toc,

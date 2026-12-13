@@ -31,7 +31,7 @@ expectBuildContextObservability(
     'only database-backup requests should receive the extended reverse-proxy timeout.'
 );
 
-foreach (['mattermost-plugin', 'output', 'operations-view-colon.png', 'tests'] as $excludedPath) {
+foreach (['var/', '.worktrees/', '.env.*', 'mattermost-plugin', 'output', 'operations-view-colon.png', 'tests'] as $excludedPath) {
     expectBuildContextObservability(
         preg_match('/^' . preg_quote($excludedPath, '/') . '$/m', $dockerignore) === 1,
         "{$excludedPath} should not be sent to application-image builds."
@@ -48,7 +48,7 @@ expectBuildContextObservability(
     is_string($apache)
         && str_contains($apache, 'duration_us=%D')
         && str_contains($apache, 'request_id=\"%{X-Request-ID}o\"')
-        && str_contains($apache, '%m %U %H')
+        && str_contains($apache, '%m %H') && !str_contains($apache, '%U') && !str_contains($apache, 'User-Agent}i')
         && !str_contains($apache, '%q'),
     'access logs should include latency and correlation without logging query strings.'
 );
@@ -60,4 +60,26 @@ expectBuildContextObservability(
     'the production image should purge extension build dependencies after retaining runtime libraries.'
 );
 
+require_once $root . '/src/application_runtime.php';
+$path = tempnam(sys_get_temp_dir(), 'moed-log-');
+$old = ini_set('error_log', $path);
+try {
+    $sentinel = 'sentinel-token-1245@example.invalid';
+    $_SERVER['REQUEST_URI'] = '/private/' . $sentinel . '?token=' . $sentinel;
+    $_SERVER['REQUEST_METHOD'] = 'POST';
+    applicationLog('error', $sentinel, ['request_id'=>$sentinel, 'error'=>$sentinel, 'status'=>503]);
+    applicationLog('warning', 'SMTP final acknowledgement', ['outcome'=>'accepted','smtp_message_id'=>$sentinel]);
+    applicationLog('error', 'SES connection verification failed', ['operation'=>$sentinel, 'aws_request_id'=>$sentinel,
+        'region'=>$sentinel, 'http_status'=>503, 'exception'=>$sentinel]);
+    $lines = file_get_contents($path);
+    expectBuildContextObservability(!str_contains($lines, $sentinel)
+        && substr_count($lines, applicationRequestId()) === 3
+        && str_contains($lines, 'smtp.final_ack') && str_contains($lines, '"status":503'),
+        'Application and worker logs retain correlation and suppress raw diagnostics.');
+    expectBuildContextObservability(str_contains(file_get_contents($root.'/docker-compose.yaml'),
+        'max-size: "10m", max-file: "5"'), 'Bound container logs.');
+} finally {
+    ini_set('error_log', $old);
+    unlink($path);
+}
 echo "Build-context and observability tests passed.\n";

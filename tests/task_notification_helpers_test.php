@@ -196,15 +196,13 @@ expectTaskNotificationHelper(
             $message['html_body'],
             'https://moed.example.test/inbound_mail.php?status=review'
         )
-        && str_contains($message['html_body'], 'aria-label="ASCII Art Cat"')
-        && str_contains(strip_tags($message['html_body'], '<br>'), 'Genesis 49:9,10 ... Revelation 5:5<br>Do you see Him?')
+        && !str_contains($message['html_body'], 'aria-label="ASCII Art Cat"')
+        && !str_contains($message['html_body'] . $message['body'], '(_Y_.)')
+        && !str_contains($message['html_body'] . $message['body'], 'Do you see Him?')
         && !str_contains($message['html_body'], 'appointment, appointed time')
         && !str_contains($message['html_body'], 'lang="he"')
         && !str_contains($message['html_body'], 'blueletterbible.org')
         && !str_contains(substr($message['html_body'], strpos($message['html_body'], 'This is your scheduled')), '<a ')
-        && str_contains($message['html_body'], 'display:inline-block')
-        && str_contains($message['html_body'], 'text-align:left;white-space:pre')
-        && substr_count($message['html_body'], 'opacity:0.35;filter:alpha(opacity=35);') === 2
         && str_contains($message['html_body'], 'Call &lt;the&gt; host &amp; confirm')
         && !str_contains($message['html_body'], 'Call <the> host & confirm'),
     'the HTML alternative should mirror the light Dashboard, link its records, escape data, and preserve the exact due-date highlights.'

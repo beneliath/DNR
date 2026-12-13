@@ -277,6 +277,12 @@ expectUserManual(
 );
 
 expectUserManual(
+    str_contains($manual, 'href="#manual-end"') && str_contains($manual, 'id="manual-end"')
+        && !str_contains($manual, 'End of User Manual'),
+    'Bottom should retain its scroll target without an extra closing label.'
+);
+
+expectUserManual(
     preg_match(
         '/@media \(forced-colors: active\)\s*\{\s*\.manual-search-control:focus-within\s*\{[^}]*outline:\s*2px solid Highlight;[^}]*outline-offset:\s*2px;/s',
         $styles

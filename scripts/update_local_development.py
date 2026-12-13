@@ -149,7 +149,15 @@ def grant_fingerprint(account):
     users = [env.get(name, default) for name,default in [('MYSQL_USER','dnruser'),('MYSQL_BACKUP_USER','dnrbackup'),
         ('MYSQL_MAINTENANCE_USER','dnrmaintenance'),('MYSQL_GEOCODER_USER','dnrgeocoder'),
         ('MYSQL_MAIL_INGEST_USER','dnrmailingest'),('MYSQL_MAIL_DISPATCH_USER','dnrmaildispatch')]]
+    # Refuse a partial grant upgrade before stopping any running service.
+    if not all(env.get(name) for name in ('MYSQL_FILE_MONITOR_PASSWORD_FILE', 'MYSQL_FILE_MIGRATOR_PASSWORD_FILE')):
+        raise ValueError('Stage the storage worker secrets and recreate the local database service before updating grants')
     grants = []
+    for user in ('dnrfilemonitor', 'dnrfilemigrator'):
+        if query(account['db']['Id'], "SELECT COUNT(*) FROM mysql.user WHERE User='"+user+"' AND Host='%'") == '1':
+            users.append(user)
+        else:
+            grants.append('missing:' + user)
     for user in users:
         if not re.fullmatch(r'[A-Za-z0-9_]+',user): raise ValueError('Invalid database role name')
         grants.extend(query(account['db']['Id'], "SHOW GRANTS FOR '"+user+"'@'%'").splitlines())

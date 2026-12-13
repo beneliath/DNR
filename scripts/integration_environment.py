@@ -1,5 +1,6 @@
 """Own a fresh, labelled Compose project; never infer a test target from cwd/.env."""
 import base64
+import http.client
 import ipaddress
 import json
 import os
@@ -39,6 +40,8 @@ def verify_inbox_forward_smtp(compose, env, values):
         """require '/var/www/html/bootstrap.php'; applicationDatabaseConnection()->query("UPDATE marketing_delivery_policy SET hourly_budget=1000,daily_budget=1000,blocked_until=NULL WHERE audience_id=1");"""],
         cwd=ROOT, env=env, check=True)
     subprocess.run(compose + ['run','--rm','--no-deps','--entrypoint','sh',
+        # Only this in-container 127.0.0.1 relay exercises production routing.
+        '-e','DNR_OUTBOUND_EMAIL_POLICY_REQUIRED=0',
         '-e','DNR_INTEGRATION_TARGET=disposable','-e','MYSQL_USER=dnrmaildispatch',
         '-e','MYSQL_PASSWORD_FILE=/run/secrets/test_dispatch_password',
         '-v',values['DNR_MYSQL_MAIL_DISPATCH_PASSWORD_FILE']+':/run/secrets/test_dispatch_password:ro',
@@ -125,7 +128,7 @@ def main():
         values = {'PORT': '0', 'DNR_PUBLIC_BASE_URL': 'https://message-monkey.example.test',
                   'DNR_PRIMARY_PUBLIC_URL': 'https://message-monkey.example.test', 'DNR_REQUIRE_HTTPS': '0',
                   'DNR_INBOUND_ADDRESS': 'inbox@receiving.example.test'}
-        for name in ('ROOT', 'APP', 'BACKUP', 'MAINTENANCE', 'GEOCODER', 'MAIL_INGEST', 'MAIL_DISPATCH'):
+        for name in ('ROOT', 'APP', 'BACKUP', 'MAINTENANCE', 'FILE_MONITOR', 'FILE_MIGRATOR', 'GEOCODER', 'MAIL_INGEST', 'MAIL_DISPATCH'):
             path = folder / ('mysql_' + name.lower())
             path.write_text(secrets.token_hex(32)); path.chmod(0o444)
             values['DNR_MYSQL_' + name + '_PASSWORD_FILE'] = str(path)
@@ -136,7 +139,8 @@ def main():
         networks = subprocess.check_output(['docker', 'network', 'ls', '-q'], text=True).split()
         existing = json.loads(subprocess.check_output(['docker', 'network', 'inspect', *networks])) if networks else []
         test_networks = allocate_test_networks(existing)
-        values.update(DNR_BACKEND_SUBNET=str(test_networks['backend']),
+        values.update(DNR_BACKEND_IP_RANGE=str(next(test_networks['backend'].subnets())),
+                      DNR_BACKEND_SUBNET=str(test_networks['backend']),
                       DNR_INGRESS_PROXY_IP=str(test_networks['backend'].network_address + 254))
         owned_images = []
         build_services = []
@@ -153,7 +157,7 @@ def main():
         envfile.write_text(''.join(k + '=' + v + '\n' for k, v in values.items()))
         services = ('web', 'downloads', 'document-scans', 'document-scanner', 'audience-jobs', 'data-maintenance', 'file-monitor', 'file-migrator', 'backup', 'ingress', 'geocoder', 'maintenance', 'key-rotation', 'db', 'migrator', 'mail-ingest', 'ai-coach-worker')
         override = {'services': {s: {'labels': {LABEL: token}} for s in services},
-                    'volumes': {v: {'labels': {LABEL: token}} for v in ('app_sessions', 'uploaded_files', 'audience_exports', 'backup_jobs', 'backup_restore_work', 'db_data', 'db_keyring', 'db_socket', 'scanner_signatures')},
+                    'volumes': {v: {'labels': {LABEL: token}} for v in ('app_sessions', 'passkeys', 'uploaded_files', 'audience_exports', 'backup_jobs', 'backup_restore_work', 'db_data', 'db_keyring', 'db_socket', 'scanner_signatures')},
                     'networks': {name: {'labels': {LABEL: token}, 'ipam': {'config': [test_bridge_config(name, subnet)]}}
                                  for name, subnet in test_networks.items()}}
         if os.environ.get('DNR_TEST_DATABASE_TMPFS') == '1':
@@ -162,8 +166,6 @@ def main():
                 {'type': 'tmpfs', 'target': '/var/lib/mysql', 'tmpfs': {'size': 2 * 1024**3}},
                 {'type': 'tmpfs', 'target': '/var/lib/mysql-keyring', 'tmpfs': {'size': 1024**2}},
             ]
-        if scanning_only:
-            override['services']['document-scans']['volumes'] = [{'type': 'volume', 'source': 'uploaded_files', 'target': '/var/lib/dnr/files', 'read_only': False}]
         # MySQL images declare volumes even when used only as a migration CLI.
         override['services']['migrator']['tmpfs'] = ['/var/lib/mysql', '/var/lib/mysql-keyring']
         override['services']['web']['environment'] = {'DNR_AI_COACH_ENABLED': '1', 'DNR_AI_COACH_URL': 'http://127.0.0.1:9', 'DNR_AI_COACH_ASYNC': '1'}
@@ -196,7 +198,24 @@ def main():
             subprocess.run(compose + ['up', '-d', '--no-build', '--wait', 'web', 'backup', 'ingress'], cwd=ROOT, env=env, check=True)
             verify(project, token)
             print('Verified isolated integration project: ' + project, flush=True)
+            if scanning_only or recovery_only:
+                for service in ('file-monitor', 'file-migrator'):
+                    subprocess.run(compose + ['run', '--rm', '--no-deps', '--entrypoint', 'php',
+                        '-e', 'DNR_INTEGRATION_TARGET=disposable',
+                        '-v', str(ROOT/'tests/storage_worker_privileges_test.php')+':/tmp/privileges.php:ro',
+                        service, '/tmp/privileges.php'], cwd=ROOT, env=env, check=True)
             if sys.argv[1:] in (['backups'], ['backups-http']):
+                subprocess.run(compose + ['run', '--rm', '--no-deps', '--entrypoint', 'php',
+                    '-e', 'DNR_INTEGRATION_TARGET=disposable',
+                    '-v', values['DNR_MYSQL_MAIL_DISPATCH_PASSWORD_FILE']+':/run/secrets/test_dispatch_password:ro',
+                    'web', '-d', 'disable_functions=exec,passthru,shell_exec,system,popen',
+                    '/opt/dnr/tests/outbound_email_policy_integration_test.php'], cwd=ROOT, env=env, check=True)
+                subprocess.run(compose + ['run', '--rm', '--no-deps', '--entrypoint', 'php',
+                    '-e', 'DNR_INTEGRATION_TARGET=disposable', '-e', 'DNR_INBOUND_PRIVILEGE_TEST=1',
+                    '-e', 'DNR_TEST_SOURCE_DIR=/var/www/html', '-e', 'MYSQL_USER=dnrmailingest',
+                    '-e', 'MYSQL_PASSWORD_FILE=/run/secrets/test_ingest_password',
+                    '-v', values['DNR_MYSQL_MAIL_INGEST_PASSWORD_FILE']+':/run/secrets/test_ingest_password:ro',
+                    'web', '/opt/dnr/tests/inbound_email_privileges_test.php'], cwd=ROOT, env=env, check=True)
                 subprocess.run(compose + ['exec', '-T', '-u', 'www-data',
                     '-e', 'DNR_INTEGRATION_TEST=1', '-e', 'DNR_INTEGRATION_TARGET=disposable',
                     '-e', 'DNR_TEST_SOURCE_DIR=/var/www/html', '-e', 'DNR_TEST_BASE_URL=http://ingress',
@@ -329,6 +348,8 @@ def main():
                         '-e', 'DNR_TEST_SOURCE_DIR=/var/www/html', '-e', 'MYSQL_USER=dnrmaildispatch',
                         '-e', 'MYSQL_PASSWORD_FILE=/run/secrets/setup_test_mail_password',
                         '-v', values['DNR_MYSQL_MAIL_DISPATCH_PASSWORD_FILE']+':/run/secrets/setup_test_mail_password:ro',
+                        # Synthetic production recipient fixtures with an injected fake SES client.
+                        '-e', 'DNR_OUTBOUND_EMAIL_POLICY_REQUIRED=0',
                         'web', '/opt/dnr/tests/audience_subscription_notice_worker.php'], cwd=ROOT, env=env, check=True)
                 return
             if sys.argv[1:] in (['audience'], ['audience-ses']):
@@ -350,6 +371,8 @@ def main():
                         '-e', 'DNR_INTEGRATION_TEST=1', '-e', 'DNR_INTEGRATION_TARGET=disposable',
                         '-e', 'MYSQL_USER=dnrmaildispatch', '-e', 'MYSQL_PASSWORD_FILE=/run/secrets/test_dispatch_password',
                         '-v', values['DNR_MYSQL_MAIL_DISPATCH_PASSWORD_FILE']+':/run/secrets/test_dispatch_password:ro',
+                        # Synthetic production recipient fixtures with an injected fake SES client.
+                        '-e', 'DNR_OUTBOUND_EMAIL_POLICY_REQUIRED=0',
                         'web', '/opt/dnr/tests/audience_delivery_worker_privileges_test.php'], cwd=ROOT, env=env, check=True)
                     return
                 subprocess.run(compose + ['run', '--rm', '--no-deps', '--entrypoint', 'php',
@@ -422,9 +445,44 @@ def main():
                 return
             if scanning_only:
                 subprocess.run(compose + ['up', '-d', '--no-build', '--wait', '--wait-timeout', '600', 'document-scanner'], cwd=ROOT, env=env, check=True)
-                subprocess.run(compose + ['run', '--rm', '--no-deps', '--entrypoint', 'php',
+                # Only the fixture that creates uploads needs a writable mount.
+                writer = folder / 'scanner-fixture.json'
+                writer.write_text(json.dumps({'services': {'document-scans': {'volumes': [
+                    {'type':'volume', 'source':'uploaded_files', 'target':'/var/lib/dnr/files', 'read_only':False}
+                ]}}}))
+                subprocess.run(compose + ['-f', str(writer), 'run', '--rm', '--no-deps', '--entrypoint', 'php',
                     '-e', 'DNR_INTEGRATION_TEST=1', '-e', 'DNR_INTEGRATION_TARGET=disposable',
                     'document-scans', '/opt/dnr/tests/document_scan_integration_test.php'], cwd=ROOT, env=env, check=True)
+                # Exercise normal read-only worker startup while the static proxy is stopped.
+                def dc(*args):
+                    return subprocess.check_output(compose + list(args), cwd=ROOT, env=env, text=True).strip()
+                dc('stop', 'ingress')
+                dc('up', '-d', '--no-build', '--no-deps', '--wait', '--wait-timeout', '240', 'document-scans')
+                backend = json.loads(subprocess.check_output(['docker', 'network', 'inspect', project + '_backend']))[0]
+                pool = ipaddress.ip_network(values['DNR_BACKEND_IP_RANGE'])
+                if backend['IPAM']['Config'][0].get('IPRange') != str(pool) or any(
+                        ipaddress.ip_interface(c['IPv4Address']).ip not in pool for c in backend['Containers'].values()):
+                    raise ValueError('Stopped ingress reservation is not protected')
+                dc('up', '-d', '--no-build', '--no-deps', '--wait', 'ingress')
+                address = dc('port', 'ingress', '80')
+                if not address.startswith('127.0.0.1:'):
+                    raise ValueError('Expected loopback ingress')
+                marker = 'private-marker-' + secrets.token_hex(8)
+                request_id = None
+                for url in ('/login.php?token=' + marker, '/login.php/' + marker):
+                    client = http.client.HTTPConnection(address, timeout=10)
+                    try:
+                        client.request('GET', url, headers={'Referer':'https://example.test/' + marker})
+                        response = client.getresponse()
+                        response.read()
+                        request_id = request_id or response.getheader('X-Request-ID')
+                    finally:
+                        client.close()
+                for service in ('ingress', 'web'):
+                    logs = dc('logs', '--no-color', service)
+                    if marker in logs or not request_id or request_id not in logs:
+                        raise ValueError('Log redaction or request correlation failed for ' + service)
+                print('Verified scanner health, stopped ingress reservation, web and ingress log privacy.')
                 return
             if recovery_only:
                 db = subprocess.check_output(compose + ['ps', '-q', 'db'], cwd=ROOT, env=env, text=True).strip()

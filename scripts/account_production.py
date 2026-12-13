@@ -28,7 +28,7 @@ from account_ingress_security import configuration as ingress_security_configura
 from account_map_configuration import primary_amazon_map, with_amazon_map
 
 ACTIVE_SERVICES = ['web', 'downloads', 'backup', 'ingress', 'geocoder', 'mail-dispatch',
-                   'receipt-previews', 'file-monitor', 'audience-jobs', 'data-maintenance', 'account-control']
+                   'receipt-previews', 'document-scanner', 'document-scans', 'file-monitor', 'audience-jobs', 'data-maintenance', 'account-control']
 
 PRIMARY_DIRECTORY = Path('var/deployment/account-production')
 
@@ -125,7 +125,7 @@ def labels(config, key, primary=False):
 def account_environment(config, key, primary=False):
     return {'DNR_ACCOUNTS_ENABLED':'1', 'DNR_ACCOUNT_GATEWAY_ENABLED':'1', 'DNR_ACCOUNT_MAIL_ENABLED':'1',
             'DNR_ACCOUNT_MODE':'primary' if primary else 'member', 'DNR_ACCOUNT_KEY':key,
-            'DNR_REQUIRE_HTTPS':'1', 'DNR_PUBLIC_BASE_URL':config['origin']+'/a/'+key,
+            'DNR_REQUIRE_HTTPS':'1', 'DNR_DOCUMENT_SCANNING':'1', 'DNR_PUBLIC_BASE_URL':config['origin']+'/a/'+key,
             'DNR_PRIMARY_PUBLIC_URL':config['origin']+'/a/'+config['primary_key'],
             'DNR_PRIMARY_INTERNAL_URL':config['origin']+'/a/'+config['primary_key'],
             'DNR_GATEWAY_INTERNAL_URL':config['origin'], 'DNR_INBOUND_ADDRESS':config['smtp']['from'],
@@ -307,6 +307,8 @@ def require_current_runtime(config, directory, metadata):
     document = json.loads((directory/'runtime.compose.json').read_text())
     images = {kind:document['services'][service]['image']
               for kind,service in [('app','web'),('database','db'),('ingress','ingress')]}
+    if document['services']['web'].get('environment', {}).get('DNR_DOCUMENT_SCANNING') != '1':
+        raise ValueError('Requalify the Account with document scanning before activation')
     if metadata.get('commit') != config['commit'] or images != config['images']:
         raise ValueError('Account requires a backed-up upgrade to the current qualified release before activation')
 
@@ -317,6 +319,10 @@ def validate_active_services(document):
             or any(not isinstance(s,str) or s not in document['services'] for s in active) \
             or set(active) & {'db','migrator','file-migrator','maintenance','key-rotation'}:
         raise ValueError('Saved active Account service list is invalid')
+    if document['services']['web'].get('environment', {}).get('DNR_DOCUMENT_SCANNING') == '1':
+        if not {'document-scanner','document-scans'}.issubset(active) or (
+                document['services']['document-scans']['environment'].get('DNR_DOCUMENT_SCANNING') != '1'):
+            raise ValueError('Account scanner and queue worker must run together')
     return active
 
 
@@ -509,11 +515,13 @@ def prepare_member_runtime(config,key,account,directory,state):
     values.update({'DNR_APP_IMAGE':config['images']['app'], 'DNR_DATABASE_IMAGE':config['images']['database'],
                    'DNR_INGRESS_IMAGE':config['images']['ingress'], 'DNR_CONFIG_FILE_HOST':str(directory/'application.yaml'),
                    'DNR_BACKEND_SUBNET':state['networks']['backend'], 'DNR_MAIL_TRANSPORT':'smtp',
+                   'DNR_OUTBOUND_EMAIL_POLICY_REQUIRED':'0',
                    'DNR_SMTP_PASSWORD_SECRET_FILE':config['smtp_password_file']})
     for name in ['host','port','encryption','username']: values['DNR_SMTP_'+name.upper()]=str(config['smtp'][name])
+    values['DNR_BACKEND_IP_RANGE']=str(next(ipaddress.ip_network(values['DNR_BACKEND_SUBNET']).subnets()))
     values['DNR_INGRESS_PROXY_IP']=str(ipaddress.ip_network(values['DNR_BACKEND_SUBNET']).network_address+254)
     values['DNR_TRUSTED_PROXY_IPS']+=','+values['DNR_INGRESS_PROXY_IP']
-    for role in ['ROOT','APP','BACKUP','MAINTENANCE','GEOCODER','MAIL_INGEST','MAIL_DISPATCH']:
+    for role in ['ROOT','APP','BACKUP','MAINTENANCE', 'FILE_MONITOR', 'FILE_MIGRATOR','GEOCODER','MAIL_INGEST','MAIL_DISPATCH']:
         path=directory/('mysql_'+role.lower())
         if not path.exists(): private_file(path,secrets.token_hex(32))
         path.chmod(0o444); values['DNR_MYSQL_'+role+'_PASSWORD_FILE']=str(path)

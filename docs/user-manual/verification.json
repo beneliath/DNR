@@ -8,10 +8,10 @@
   "external_pdf_actions": 0,
   "readme_appendix": {
     "sections": 62,
-    "text_fragments_verified": 1336,
-    "attachment_bytes": 124729,
+    "text_fragments_verified": 1338,
+    "attachment_bytes": 125242,
     "attachment_matches_current_source": true,
-    "sha256": "faa9c9e6eba3111fdb252464052f68e3cece94658a4e26e9b4ad102e5f22747e"
+    "sha256": "1be2c8b22a7eac727f717bf66688dd816b82ca070e45fbfdb86d7bb2457446e8"
   },
   "format": {
     "reference_text": "two columns",
@@ -28,7 +28,7 @@
     "screenshot_footer_policy": "Copyright line only; decorative footer artwork and text omitted"
   },
   "release": {
-    "version": "2.12.16",
+    "version": "2.12.17",
     "edition_date": "December 13, 2026",
     "cover_and_metadata": "verified"
   },

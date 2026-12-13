@@ -70,7 +70,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['reimbursement_request_message'] = 'Delivery action recorded. Expenses remain locked. No payment state was changed.';
             header('Location: reimbursement_request.php?id='.$id,true,303); exit();
         } catch (InvalidArgumentException $e) { $error=$e->getMessage(); }
-        catch (Throwable $e) { error_log('Reimbursement delivery action failed: ' . $e->getMessage()); $error='Unable to complete this action. Nothing was changed. Please try again.'; }
+        catch (Throwable $e) { applicationLog('error', 'Reimbursement delivery action failed'); $error='Unable to complete this action. Nothing was changed. Please try again.'; }
     } else {
     if ($action !== 'delete' && !$isOwner) { http_response_code(403); exit('Only the request owner can change it.'); }
     if ($action !== 'delete' && ($request['status'] !== 'draft' || (int) $request['is_archived'])) { http_response_code(409); exit('Restore an archived draft before changing it. Submitted requests cannot be changed.'); }

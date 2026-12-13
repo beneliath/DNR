@@ -368,19 +368,29 @@ expectHeaderScope(
     preg_match('/\.footer-link\s*\{[^}]*text-decoration:\s*none;/s', $modern_styles) === 1,
     'Footer links should not be underlined.'
 );
+$originalScript = $_SERVER['SCRIPT_NAME'];
+foreach (['/dashboard.php', '/a/example/dashboard.php', '/contacts.php', '/a/example/audience.php', '/help.php'] as $script) {
+    $_SERVER['SCRIPT_NAME'] = $script;
+    ob_start();
+    include __DIR__ . '/../src/templates/app-footer.php';
+    $footer = ob_get_clean();
+    $dashboard = basename($script) === 'dashboard.php';
+    expectHeaderScope(str_contains($footer, '&copy;') && str_contains($footer, 'class="footer-link"'), "Keep footer metadata on $script.");
+    foreach (['class="footer-ascii-cat"', 'aria-label="ASCII Art Cat"', '(_Y_.)', 'Genesis 49:9,10 ... Revelation 5:5', 'Do you see Him?'] as $marker) {
+        expectHeaderScope(substr_count($footer, $marker) === (int) $dashboard, "Only the MOED dashboard displays artwork and its caption ($script).");
+    }
+    if ($dashboard) {
+        expectHeaderScope(str_contains($footer, "  (il),-''  (li),'  ((!.-'\n\nGenesis 49:9,10 ... Revelation 5:5"), 'Keep the blank line before the caption.');
+    }
+}
+$_SERVER['SCRIPT_NAME'] = $originalScript;
+$dashboard_styles = file_get_contents(__DIR__ . '/../src/assets/css/pages/dashboard.css');
 expectHeaderScope(
-    str_contains($footer_source, 'class="footer-ascii-cat"')
-        && str_contains($footer_source, 'aria-label="ASCII Art Cat"')
-        && str_contains(preg_replace('/<\/?(?:a|button)\b[^>]*>/', '', $footer_source), "  (il),-''  (li),'  ((!.-'\n\nGenesis 49:9,10 ... Revelation 5:5")
-        && str_contains($footer_source, 'Do you see Him?'),
-    'The shared footer should leave one blank line between the ASCII cat and the Genesis/Revelation line.'
-);
-expectHeaderScope(
-    preg_match('/\.app-footer \.footer-ascii-cat\s*\{[^}]*margin:\s*2lh 0 0;/s', $modern_styles) === 1
-        && preg_match('/\.app-footer \.footer-ascii-cat\s*\{[^}]*font-family:\s*ui-monospace/s', $modern_styles) === 1
-        && preg_match('/\.app-footer \.footer-ascii-cat\s*\{[^}]*font-size:\s*clamp\(0\.45rem, 1\.935vw, 0\.522rem\);/s', $modern_styles) === 1
-        && preg_match('/\.app-footer \.footer-ascii-cat\s*\{[^}]*opacity:\s*0\.35;/s', $modern_styles) === 1
-        && preg_match('/\.app-footer \.footer-ascii-cat\s*\{[^}]*white-space:\s*pre;/s', $modern_styles) === 1,
+    preg_match('/\.app-footer \.footer-ascii-cat\s*\{[^}]*margin:\s*2lh 0 0;/s', $dashboard_styles) === 1
+        && preg_match('/\.app-footer \.footer-ascii-cat\s*\{[^}]*font-family:\s*ui-monospace/s', $dashboard_styles) === 1
+        && preg_match('/\.app-footer \.footer-ascii-cat\s*\{[^}]*font-size:\s*clamp\(0\.45rem, 1\.935vw, 0\.522rem\);/s', $dashboard_styles) === 1
+        && preg_match('/\.app-footer \.footer-ascii-cat\s*\{[^}]*opacity:\s*0\.35;/s', $dashboard_styles) === 1
+        && preg_match('/\.app-footer \.footer-ascii-cat\s*\{[^}]*white-space:\s*pre;/s', $dashboard_styles) === 1,
     'The ASCII cat should sit two lines below the copyright notice in a small, 35%-opacity, space-preserving monospace font.'
 );
 expectHeaderScope(

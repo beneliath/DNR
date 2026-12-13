@@ -46,7 +46,13 @@ $light = logoPaths($logo);
 $dark = logoPaths(file_get_contents($assets . 'dnr-logo-dark.svg'));
 $sidebar = logoPaths(file_get_contents($assets . 'dnr-logo-sidebar.svg'));
 expectFavicon($dark[0][2] === '#ffffff' && $sidebar[0][2] === '#ffca6b', 'the sidebar should switch from an orange sun to a white moon.');
-expectFavicon(array_slice($sidebar, 1) === array_slice($dark, 1), 'only the dot color should change on the sidebar.');
+expectFavicon($light[3][2] === $light[0][2] && $sidebar[3][2] === $sidebar[0][2],
+    'the light theme horizon should match the sun on both backgrounds.');
+expectFavicon($dark[3][2] === '#f3f3ff', 'the dark theme should retain its pale horizon.');
+expectFavicon(array_column($sidebar, 1) === array_column($dark, 1)
+    && array_slice($sidebar, 1, 2) === array_slice($dark, 1, 2)
+    && array_slice($sidebar, 4) === array_slice($dark, 4),
+    'only the sun and horizon colors should change on the sidebar.');
 expectFavicon(count($icon) === 4, 'the icon should contain the sun, both ridges, and the horizon.');
 expectFavicon($icon === array_slice($light, 0, 4), 'the icon should match the light logo.');
 expectFavicon(count($light) === count($icon) + 3, 'the mountain should be the M, followed by only O, E, and D.');

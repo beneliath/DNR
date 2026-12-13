@@ -1351,21 +1351,6 @@ html body .container > .profile-form {
   text-decoration: none;
 }
 
-.app-footer .footer-ascii-cat {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-  font-size: clamp(0.45rem, 1.935vw, 0.522rem);
-}
-
-.app-footer .footer-ascii-cat {
-  max-width: 100%;
-  margin: 2lh 0 0;
-  overflow-x: auto;
-  color: inherit;
-  opacity: 0.35;
-  line-height: 1.15;
-  white-space: pre;
-}
-
 .page-heading {
   display: flex !important;
   align-items: flex-start !important;

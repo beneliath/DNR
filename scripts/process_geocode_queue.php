@@ -106,7 +106,7 @@ do {
             $pass_succeeded = false;
             $attempts = (int) $job['attempts'] + 1;
             $delay_minutes = min(1440, 2 ** min(10, $attempts));
-            $error = substr($exception->getMessage(), 0, 255);
+            $error = 'Geocoding failed. Request ' . applicationRequestId();
             $next_status = $attempts >= $maximum_attempts ? 'failed' : 'retry';
             $retry_recorded = false;
             $retry_record_error = null;
@@ -129,7 +129,7 @@ do {
                 $retry->close();
             } catch (Throwable $retry_exception) {
             $pass_succeeded = false;
-                $retry_record_error = substr($retry_exception->getMessage(), 0, 255);
+                $retry_record_error = 'retry_failed';
             }
             applicationLog('error', 'Background geocoding failed', [
                 'error' => $error,

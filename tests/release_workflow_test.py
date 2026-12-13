@@ -401,7 +401,7 @@ class DeploymentBackupGate(unittest.TestCase):
                     if args[-1].endswith(':migrations/order.txt'): return '001.sql'
                     return '2026-09-05T15:51:40+02:00'
                 if args[:2]==['docker','inspect']:
-                    return json.dumps([dict(Id='image-id',Image='image-id',Config={'Env':[], 'Image':'mysql:8.4@sha256:'+'e'*64,'Labels':{'org.opencontainers.image.revision':expected}},State={'Health':{'Status':'healthy'}})])
+                    return json.dumps([dict(Id='image-id',Image='image-id',Config={'Env':['DNR_DOCUMENT_SCANNING=1'], 'Image':'mysql:8.4@sha256:'+'e'*64,'Labels':{'org.opencontainers.image.revision':expected}},State={'Health':{'Status':'healthy'}})])
                 if args[:2] == ['docker', 'exec'] and args[-1] == '/opt/dnr/VERSION': return '1.11.7'
                 if args[0] == 'curl':
                     return json.dumps({'status': 'ready' if args[-1].endswith('/ready.php') else 'ok', 'version': '1.11.7'})

@@ -7,9 +7,9 @@ if (getenv('DNR_RESTORE_DRILL') !== 'isolated') {
 }
 $phase = 'bootstrap';
 try {
-require '/var/www/html/bootstrap.php';
-require '/var/www/html/two_factor_helpers.php';
-require '/var/www/html/key_rotation_helpers.php';
+require_once '/var/www/html/bootstrap.php';
+require_once '/var/www/html/two_factor_helpers.php';
+require_once '/var/www/html/key_rotation_helpers.php';
 
 foreach (APPLICATION_ENCRYPTED_COLUMNS as $table => $column) {
     $phase = 'encrypted_records:'.$table;
@@ -66,7 +66,24 @@ try {
         $phase = 'record_page:'.$path;
         if ($request($path)['status'] !== 200) throw new RuntimeException('A replacement record page is unavailable.');
     }
-    echo json_encode(['encryption_verified'=>true,'administrator_password_and_mfa_verified'=>true,'record_pages_verified'=>true,'message_monkey_page_verified'=>true],JSON_THROW_ON_ERROR)."\n";
+    $phase = 'restore_controls';
+    $previous = accountRestoreGeneration();
+    $generation = prepareAccountRestoreSecurity()['generation'];
+    $stale = $request('dashboard.php');
+    if ($previous === $generation || !in_array($stale['status'], [302, 303], true)
+        || !str_contains($stale['headers'], 'login.php')) throw new RuntimeException('A pre-restore session survived.');
+    try {
+        requireAccountOutboundMailAllowed();
+        throw new RuntimeException('Recovery mail hold was not enforced.');
+    } catch (MailBudgetDeferredException) {
+        // No transport is opened. The drill deliberately leaves the hold in place.
+    }
+    try {
+        releaseAccountRestoreMailHold($generation, '');
+        throw new RuntimeException('Unreconciled mail was released.');
+    } catch (InvalidArgumentException) {}
+    if (!accountOutboundMailHeld()) throw new RuntimeException('Recovery mail hold disappeared.');
+    echo json_encode(['session_invalidated'=>true,'mail_held_pending_reconciliation'=>true,'encryption_verified'=>true,'administrator_password_and_mfa_verified'=>true,'record_pages_verified'=>true,'message_monkey_page_verified'=>true],JSON_THROW_ON_ERROR)."\n";
 } finally {
     unlink($cookie);
     $conn->execute_query('DELETE FROM users WHERE id=?',[$userId]);

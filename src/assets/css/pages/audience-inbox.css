@@ -269,9 +269,15 @@ html.dark-mode .inbox-main .inbox-purge-button { color: #fda29b; }
 .inbox-onboarding p { color: var(--inbox-muted); font-size: var(--inbox-font-body); margin: 0 0 24px; }
 .inbox-empty-icon { display: flex; align-items: center; justify-content: center; width: 58px; height: 58px; border: 1px solid var(--inbox-line); border-radius: 16px; background: var(--inbox-surface); color: var(--inbox-accent); margin: 0 auto 24px; }
 .inbox-empty-icon .inbox-icon { width: 26px; height: 26px; }
-.inbox-main>.app-footer { margin-top: auto!important; padding: 12px 24px 18px!important; flex-shrink: 0; }
-.inbox-main>.app-footer .footer-ascii-cat { display: none; }
+.audience-inbox-app .inbox-main>.app-footer { margin-top: auto; padding: 12px 0 18px; flex-shrink: 0; }
 .inbox-main>.app-footer p { font-size: var(--inbox-font-caption); }
+.inbox-page-body:has(.inbox-conversation-content,.inbox-draft-content)+.app-footer>p {
+    max-width: 1100px;
+    padding-inline: 32px;
+}
+@media(max-width:1200px) {
+    .inbox-page-body:has(.inbox-conversation-content)+.app-footer>p { padding-inline: 24px; }
+}
 /* Settings and full compose retain room for their forms. */
 .inbox-layout.inbox-has-panel { grid-template-columns: 240px minmax(0,1fr); }
 .inbox-has-panel .inbox-main { --inbox-panel-padding: 32px; padding: var(--inbox-panel-padding) clamp(24px,5vw,96px); }
@@ -350,6 +356,7 @@ html.dark-mode .inbox-main .inbox-purge-button { color: #fda29b; }
     .inbox-has-detail .inbox-return { display: block; }
     .inbox-conversation-heading { position: static; padding: 0 20px; }
     .inbox-conversation-content { padding: 20px 16px 28px; }
+    .inbox-page-body:has(.inbox-conversation-content)+.app-footer>p { padding-inline: 16px; }
     .inbox-main .inbox-subject-row h1 { flex-basis: 100%; margin-bottom: 2px; }
     .inbox-subject-row { flex-wrap: wrap; padding-bottom: 16px; gap: 8px; }
     .inbox-person-row { flex-wrap: wrap; }
@@ -368,6 +375,7 @@ html.dark-mode .inbox-main .inbox-purge-button { color: #fda29b; }
     .inbox-internal-composer>summary span { display: none; }
     .inbox-has-panel .inbox-main { --inbox-panel-padding: 24px; padding: var(--inbox-panel-padding) 20px; }
     .inbox-draft-content { padding: 18px 20px 24px; }
+    .inbox-page-body:has(.inbox-draft-content)+.app-footer>p { padding-inline: 20px; }
     .inbox-manage-list li { align-items: flex-start; flex-wrap: wrap; }
     .inbox-source-card { padding: 18px; }
     .inbox-sources-form .inbox-source-card { padding: 20px; gap: 16px; }

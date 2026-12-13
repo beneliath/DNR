@@ -9,6 +9,7 @@ putenv('DNR_PUBLIC_BASE_URL=https://example.test/a/shalom-in-messiah');
 $email=audienceInboxAlertEmail($url,true,'inbound','America/Chicago',new DateTimeImmutable('2026-12-13T00:00:00Z'));
 $expect(str_starts_with($email['subject'],'[Sample]'),'Samples are clearly labeled');
 $expect(str_contains($email['text'],$url)&&str_contains($email['html'],'Open Inbox'),'Both alternatives contain an Inbox destination');
+$expect(!preg_match('/ASCII Art Cat|\(_Y_\.\)|Do you see Him\?/',$email['html'].$email['text']),'Inbox alerts exclude dashboard artwork and its caption');
 $expect(str_contains($email['html'],'#f5f6fb')&&str_contains($email['html'],'#5146ce'),'Alert uses the digest palette');
 $expect(str_contains($email['html'],'view=inbox&amp;thread=42'),'HTML URLs are escaped');
 $images=audienceInboxAlertInlineImages($email['inline_images']);

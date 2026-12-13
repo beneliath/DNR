@@ -250,6 +250,7 @@ function requireLogin() {
     if (!$user
         || $user['account_status'] !== 'active'
         || (int) $user['auth_version'] !== (int) $_SESSION['auth_version']
+        || (isset($_SESSION['authenticated_role']) && $_SESSION['authenticated_role'] !== $user['role'])
         || ((!demoPasswordOnlyAuthenticationAllowed($user) || empty($_SESSION['_demo_password_only_auth']))
             && (empty($user['two_factor_enabled']) || empty($_SESSION['two_factor_verified_at'])))
     ) {
@@ -345,6 +346,7 @@ function beginPendingAuthentication(array $user) {
         $_SESSION['_admin_elevated_at'], $_SESSION['_admin_elevation_expires_at'], $_SESSION['_platform_admin_elevation']
     );
 
+    unset($_SESSION['_passkey']);
     $_SESSION['_pending_auth'] = [
         'user_id' => (int) $user['id'],
         'username' => (string) $user['username'],
@@ -447,6 +449,7 @@ function clearPasswordRecovery() {
 }
 
 function completeAuthentication(mysqli $conn, array $user, $two_factor_verified = false) {
+    unset($_SESSION['_passkey']);
     if (($user['account_status'] ?? 'active') !== 'active') {
         throw new RuntimeException('Inactive accounts cannot complete authentication.');
     }
@@ -510,6 +513,7 @@ function completeAuthentication(mysqli $conn, array $user, $two_factor_verified 
     $_SESSION['authenticated_role'] = (string) $user['role'];
     $_SESSION['auth_version'] = (int) $user['auth_version'];
     $_SESSION['auth_complete'] = true;
+    $_SESSION['_session_started_at'] = $_SESSION['_session_last_seen_at'] = $_SESSION['_session_rotated_at'] = time();
     $_SESSION['_restore_generation'] = $restoreGeneration;
     if (accountsEnabled()) {
         $_SESSION['_account_key'] = currentAccountKey();

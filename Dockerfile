@@ -68,7 +68,7 @@ RUN a2enconf zz-dnr-security zz-dnr-capacity zz-dnr-short-links \
 COPY --from=dependencies /app/vendor/ /opt/dnr/vendor/
 COPY VERSION /opt/dnr/VERSION
 RUN install -d -m 0755 /opt/dnr/bin /opt/dnr/backup-public /opt/dnr/geoip \
-    && install -d -o www-data -g www-data -m 0700 /var/lib/dnr/files /var/lib/dnr/backups /var/lib/dnr/backup-work /var/lib/dnr/audience-exports
+    && install -d -o www-data -g www-data -m 0700 /var/lib/dnr/passkeys /var/lib/dnr/files /var/lib/dnr/backups /var/lib/dnr/backup-work /var/lib/dnr/audience-exports
 COPY --from=audience-geoip --chmod=0444 /tmp/dbip-city-lite.mmdb /opt/dnr/geoip/dbip-city-lite.mmdb
 COPY docker/dbip-city-NOTICE /opt/dnr/geoip/NOTICE
 COPY --chmod=0644 scripts/compile_device_detector_yaml.php /opt/dnr/bin/compile_device_detector_yaml.php

@@ -125,6 +125,7 @@ final class DeploymentConfig
             self::merge(self::DEFAULTS, $configured),
             $environment
         );
+        self::sessionLimits($environment);
         self::validateData($resolved);
         return new self($resolved);
     }
@@ -224,6 +225,25 @@ final class DeploymentConfig
             }
         }
         return $data;
+    }
+
+    /**
+     * @param array<string, mixed>|null $environment
+     * @return array{idle:int,absolute:int,rotation:int}
+     */
+    public static function sessionLimits(?array $environment = null): array
+    {
+        $read = static function (string $key, int $default) use ($environment): int {
+            $raw = self::environmentRaw($key, $environment);
+            if ($raw === '') return $default;
+            $seconds = filter_var($raw, FILTER_VALIDATE_INT, ['options'=>['min_range'=>300,'max_range'=>86400]]);
+            if ($seconds === false) throw new RuntimeException('Invalid session timeout configuration.');
+            return $seconds;
+        };
+        $idle = $read('DNR_SESSION_IDLE_SECONDS', 3600);
+        $absolute = $read('DNR_SESSION_ABSOLUTE_SECONDS', 86400);
+        if ($idle > $absolute) throw new RuntimeException('Session idle limit exceeds absolute lifetime.');
+        return ['idle'=>$idle, 'absolute'=>$absolute, 'rotation'=>$read('DNR_SESSION_ROTATION_SECONDS', 900)];
     }
 
     /** @param array<string, mixed> $data */

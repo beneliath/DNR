@@ -88,6 +88,23 @@ try {
     session_id($elevated); startSecureSession();
     expectSessionRotation(!isLoggedIn() && session_id() !== $logoutSession, 'logout cannot be undone through an alias');
     session_destroy();
+
+    foreach ([[900, 240, true], [4000, 3600, false], [86400, 1, false], [600, -300, false]] as [$age, $idle, $expected]) {
+        session_id(''); session_start();
+        $session = session_id();
+        $last = time() - $idle;
+        $_SESSION = ['user_id'=>123, 'auth_version'=>1, 'auth_complete'=>true,
+            '_session_started_at'=>time() - $age, '_session_rotated_at'=>time(), '_session_last_seen_at'=>$last];
+        session_write_close();
+        session_id($session); startSecureSession();
+        expectSessionRotation(isLoggedIn() === $expected, 'idle and absolute expiry are independent');
+        if ($expected) expectSessionRotation($_SESSION['_session_last_seen_at'] === $last, 'poll did not renew idle time');
+        session_destroy();
+    }
+    try {
+        \Dnr\Config\DeploymentConfig::sessionLimits(['DNR_SESSION_IDLE_SECONDS'=>'4000','DNR_SESSION_ABSOLUTE_SECONDS'=>'3000']);
+        throw new LogicException('Inconsistent timeouts accepted.');
+    } catch (RuntimeException) {}
 } finally {
     if (session_status() === PHP_SESSION_ACTIVE) session_destroy();
     foreach (glob($directory . '/*') ?: [] as $path) unlink($path);

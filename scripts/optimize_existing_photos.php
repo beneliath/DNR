@@ -215,6 +215,6 @@ try {
     }
     fwrite(STDOUT, json_encode($result, JSON_THROW_ON_ERROR) . "\n");
 } catch (Throwable $exception) {
-    fwrite(STDERR, "Existing photo optimization failed: {$exception->getMessage()}\n");
+    fwrite(STDERR, 'Existing photo optimization failed: request ' . applicationRequestId() . "\n");
     exit(1);
 }

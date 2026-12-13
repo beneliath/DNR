@@ -40,7 +40,7 @@ try {
     }
     echo json_encode(['account' => currentAccountKey()] + $state, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . "\n";
 } catch (Throwable $error) {
-    fwrite(STDERR, $error->getMessage() . "\n");
+    fwrite(STDERR, 'Restore security action failed: request ' . applicationRequestId() . "\n");
     exit(1);
 } finally {
     if ($locked) $conn->query("SELECT RELEASE_LOCK('dnr_database_restore')");

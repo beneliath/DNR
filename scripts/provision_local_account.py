@@ -15,8 +15,7 @@ import subprocess
 import time
 
 ROOT = Path(__file__).resolve().parent.parent
-SERVICES = ('web', 'downloads', 'receipt-previews', 'document-scans', 'file-monitor',
-            'file-migrator', 'ai-coach-worker', 'audience-jobs', 'data-maintenance', 'geocoder',
+SERVICES = ('web', 'downloads', 'receipt-previews', 'document-scans', 'ai-coach-worker', 'audience-jobs', 'data-maintenance', 'geocoder',
             'mail-dispatch', 'backup', 'maintenance', 'key-rotation')
 
 
@@ -134,8 +133,9 @@ def provision(args, key):
               'DNR_CONFIG_FILE_HOST': str(directory/'application.yaml'),
               'DNR_BACKEND_SUBNET': state['networks']['backend']}
     import ipaddress
+    values['DNR_BACKEND_IP_RANGE'] = str(next(ipaddress.ip_network(values['DNR_BACKEND_SUBNET']).subnets()))
     values['DNR_INGRESS_PROXY_IP'] = str(ipaddress.ip_network(values['DNR_BACKEND_SUBNET']).network_address + 254)
-    for role in ('ROOT', 'APP', 'BACKUP', 'MAINTENANCE', 'GEOCODER', 'MAIL_INGEST', 'MAIL_DISPATCH'):
+    for role in ('ROOT', 'APP', 'BACKUP', 'MAINTENANCE', 'FILE_MONITOR', 'FILE_MIGRATOR', 'GEOCODER', 'MAIL_INGEST', 'MAIL_DISPATCH'):
         path = directory/('mysql_' + role.lower())
         if not path.exists(): private_file(path, secrets.token_hex(32))
         path.chmod(0o444)
@@ -174,7 +174,10 @@ def provision(args, key):
     override['networks']['platform'] = {'external': True, 'name': platform_network}
     override['services']['ingress'] = {'networks': {'platform': {'aliases': ['moed-member-' + key]}}}
     for name, subnet in state['networks'].items():
-        override['networks'][name] = {'ipam': {'config': [{'subnet': subnet}]}}
+        allocation = {'subnet': subnet}
+        if name == 'backend':
+            allocation['ip_range'] = values['DNR_BACKEND_IP_RANGE']
+        override['networks'][name] = {'ipam': {'config': [allocation]}}
     if os.environ.get('GITHUB_ACTIONS') == 'true' and os.environ.get('DNR_ACCOUNT_CI_LIMITS') == '1':
         for service in ['web','downloads','backup','geocoder','mail-dispatch']:
             override['services'].setdefault(service, {}).update(mem_limit='512m', cpus=1)
