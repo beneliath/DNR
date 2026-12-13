@@ -40,8 +40,14 @@ $suffix='functional-'.bin2hex(random_bytes(5));
 $password=bin2hex(random_bytes(16));
 $conn->execute_query("INSERT INTO users(username,password,role) VALUES (?,?,'editor')",[$suffix,password_hash($password,PASSWORD_DEFAULT)]);
 $uid=(int)$conn->insert_id;
-$login=$request('login.php'); $login=$request('login.php',['csrf_token'=>workflowHidden($login['body'],'csrf_token'),'username'=>$suffix,'password'=>$password]);
-$login=finishIntegrationTestEnrollment($request,$login); workflowExpect($login['status']===302,'Editor login');
+$signIn = static function () use ($request, $suffix, $password): void {
+    $form = $request('login.php');
+    $login = $request('login.php', ['csrf_token'=>workflowHidden($form['body'], 'csrf_token'),
+        'username'=>$suffix, 'password'=>$password]);
+    $login = finishIntegrationTestEnrollment($request, $login);
+    workflowExpect($login['status'] === 302, 'Workflow login');
+};
+$signIn();
 $_SESSION['user_id']=$uid;
 $data=normalizeBookingInquiryInput($conn,['title'=>$suffix,'event_type'=>'conference','source'=>'other','priority'=>'normal','owner_user_id'=>$uid,'next_action'=>'Call host','next_action_due_date'=>applicationBusinessDate()]);
 $id=createBookingInquiry($conn,$data,$uid,$suffix);
@@ -135,6 +141,11 @@ workflowExpect(str_contains($blocked['body'],'Review possible existing records')
 $before=(int)$conn->execute_query('SELECT COUNT(*) AS total FROM organizations WHERE organization_name=?',[$suffix])->fetch_assoc()['total'];
 workflowExpect($before===1,'Duplicate warning creates no record');
 $conn->execute_query("UPDATE users SET role='reviewer' WHERE id=?",[$uid]);
+$stale = $request('task_bulk.php', ['csrf_token'=>workflowHidden($queue['body'], 'csrf_token'), 'action'=>'review']);
+workflowExpect($stale['status'] === 302 && str_contains($stale['headers'], 'Location: login.php'), 'Role change requires a fresh login');
+$signIn();
+$queue = $request('tasks.php');
+workflowExpect($queue['status'] === 200, 'Reviewer can read tasks after reauthentication');
 workflowExpect($request('task_bulk.php',['csrf_token'=>workflowHidden($queue['body'],'csrf_token'),'action'=>'review'])['status']===403,'Reviewer cannot bulk update');
 @unlink($cookies);
 echo "Functional workflow integration tests passed.\n";

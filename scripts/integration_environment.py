@@ -53,22 +53,25 @@ php /opt/dnr/tests/audience_inbox_forward_worker.php < /tmp/forward-receipts
 wait "$relay"'''],cwd=ROOT,env=env,check=True)
 
 
-def allocate_test_networks(existing):
+def allocate_test_networks(existing, *, include_backup=False):
     """Pin every test bridge; Docker's automatic pools can overlap the real LAN."""
     used = [ipaddress.ip_network(config['Subnet'])
             for network in existing for config in (network.get('IPAM', {}).get('Config') or [])
             if config.get('Subnet')]
+    names = ('backend', 'ingress', 'egress', 'default', 'scanning')
+    if include_backup:
+        names += ('backup_backend',)
     selected = {}
     start = secrets.randbelow(256)
     for offset in range(256):
         candidate = ipaddress.ip_network(f'10.252.{(start + offset) % 256}.0/24')
         if any(candidate.overlaps(network) for network in used):
             continue
-        selected[('backend', 'ingress', 'egress', 'default', 'scanning')[len(selected)]] = candidate
+        selected[names[len(selected)]] = candidate
         used.append(candidate)
-        if len(selected) == 5:
+        if len(selected) == len(names):
             return selected
-    raise ValueError('Unable to allocate five non-overlapping test networks in 10.252.0.0/16')
+    raise ValueError(f'Unable to allocate {len(names)} non-overlapping test networks in 10.252.0.0/16')
 
 
 def test_bridge_config(name, subnet):
@@ -138,8 +141,15 @@ def main():
             values[name] = str(path)
         networks = subprocess.check_output(['docker', 'network', 'ls', '-q'], text=True).split()
         existing = json.loads(subprocess.check_output(['docker', 'network', 'inspect', *networks])) if networks else []
-        test_networks = allocate_test_networks(existing)
-        values.update(DNR_BACKEND_IP_RANGE=str(next(test_networks['backend'].subnets())),
+        test_networks = allocate_test_networks(existing, include_backup=not sys.argv[1:])
+        # Nested restore projects have their own subnet, pool and reserved ingress.
+        # Keep their bridge out of the parent project's Compose overlay.
+        if 'backup_backend' in test_networks:
+            backup = test_networks.pop('backup_backend')
+            env.update(DNR_BACKUP_TEST_SUBNET=str(backup),
+                       DNR_BACKUP_TEST_IP_RANGE=test_bridge_config('backend', backup)['ip_range'],
+                       DNR_BACKUP_TEST_PROXY_IP=str(backup.network_address + 254))
+        values.update(DNR_BACKEND_IP_RANGE=test_bridge_config('backend', test_networks['backend'])['ip_range'],
                       DNR_BACKEND_SUBNET=str(test_networks['backend']),
                       DNR_INGRESS_PROXY_IP=str(test_networks['backend'].network_address + 254))
         owned_images = []

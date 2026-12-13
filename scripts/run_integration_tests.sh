@@ -43,11 +43,10 @@ compose() {
 }
 
 isolated_project=
-isolated_backend_subnet=
-isolated_ingress_proxy_ip=
 compose_isolated() {
-    DNR_BACKEND_SUBNET="$isolated_backend_subnet" \
-    DNR_INGRESS_PROXY_IP="$isolated_ingress_proxy_ip" \
+    DNR_BACKEND_SUBNET="${DNR_BACKUP_TEST_SUBNET:?}" \
+    DNR_BACKEND_IP_RANGE="${DNR_BACKUP_TEST_IP_RANGE:?}" \
+    DNR_INGRESS_PROXY_IP="${DNR_BACKUP_TEST_PROXY_IP:?}" \
         docker compose --env-file "$DNR_INTEGRATION_ENV_FILE" -p "$isolated_project" \
             -f docker-compose.yaml -f docker-compose.dev.yaml "$@"
 }
@@ -73,8 +72,9 @@ run_integration_suite() {
     test_file=$1
     test_name=$(basename "$test_file")
     echo "Running ${test_name}"
-    if [ "$test_name" = 'audience_job_worker_integration_test.php' ]; then
-        # This isolated regression kills a child worker mid-transaction.
+    if [ "$test_name" = 'audience_job_worker_integration_test.php' ] \
+        || [ "$test_name" = 'outbound_email_policy_integration_test.php' ]; then
+        # Only the disposable driver can launch the worker or loopback SMTP fixture.
         compose exec -T -u www-data -e DNR_INTEGRATION_TEST=1 -e DNR_INTEGRATION_TARGET=disposable \
             -e DNR_TEST_SOURCE_DIR=/var/www/html web php \
             -d disable_functions=exec,passthru,shell_exec,system,popen "/opt/dnr/${test_file}" </dev/null
@@ -89,8 +89,10 @@ run_integration_suite() {
         if [ "$status" -eq 0 ]; then
             compose exec -T -u www-data -e DNR_INTEGRATION_TEST=1 -e DNR_INTEGRATION_TARGET=disposable \
                 web php /opt/dnr/tests/audience_ses_alert_admin_fixture.php </dev/null
+            # Match the audience-ses suite: synthetic production recipients, injected fake SES client.
             compose run --rm --no-deps --entrypoint php \
                 -e DNR_INTEGRATION_TEST=1 -e DNR_INTEGRATION_TARGET=disposable \
+                -e DNR_OUTBOUND_EMAIL_POLICY_REQUIRED=0 \
                 -e MYSQL_USER=dnrmaildispatch -e MYSQL_PASSWORD_FILE=/run/secrets/test_dispatch_password \
                 -v "${DNR_MYSQL_MAIL_DISPATCH_PASSWORD_FILE:?Disposable dispatch password required}:/run/secrets/test_dispatch_password:ro" \
                 web /opt/dnr/tests/audience_delivery_worker_privileges_test.php </dev/null
@@ -209,10 +211,7 @@ run_integration_suite() {
     if [ "$test_name" = 'database_backup_integration_test.php' ] \
         || [ "$test_name" = 'file_storage_maintenance_integration_test.php' ] \
         || [ "$test_name" = 'persistent_file_storage_integration_test.php' ]; then
-        isolated_octet=$((($$ % 200) + 20))
         isolated_project="dnr-backup-test-$(date +%s)-$$"
-        isolated_backend_subnet="10.253.${isolated_octet}.0/24"
-        isolated_ingress_proxy_ip="10.253.${isolated_octet}.254"
         trap cleanup_isolated_backup EXIT HUP INT TERM
 
         compose_isolated up -d --wait db </dev/null
