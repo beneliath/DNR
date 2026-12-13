@@ -9,11 +9,14 @@ require 'dashboard_helpers.php';
 require 'follow_up_task_helpers.php';
 require 'booking_inquiry_helpers.php';
 
-$login = ($argv[1] ?? '') === 'login';
-$file = $login ? 'login.php' : 'dashboard.php';
+$file = match ($argv[1] ?? '') {
+    'login' => 'login.php',
+    'verify' => 'verify_2fa.php',
+    default => 'dashboard.php',
+};
 $_SERVER['PHP_SELF'] = $_SERVER['SCRIPT_NAME'] = '/' . $file;
 $_SESSION = ['_csrf_token' => 'fixture-token'];
-if (!$login) {
+if ($file === 'dashboard.php') {
     $can_manage = ($argv[1] ?? '') !== 'viewer';
     $user_role = $can_manage ? 'admin' : 'viewer';
     $_SESSION += ['user_id' => 11, 'username' => 'Jordan Lee', 'role' => $user_role];

@@ -9,6 +9,7 @@ const fixture = (...args) => execFileSync('php', args, {cwd: root, encoding: 'ut
 const pages = {
     '/dashboard.php': fixture('tests/browser/workspace-fixture.php', 'coach'),
     '/login.php': fixture('tests/browser/workspace-fixture.php', 'login'),
+    '/verify_2fa.php': fixture('tests/browser/workspace-fixture.php', 'verify'),
     '/viewer.php': fixture('tests/browser/workspace-fixture.php', 'viewer'),
     '/audience.php': fixture('tests/browser/audience-home-fixture.php')
 };
@@ -19,7 +20,7 @@ async function exercise(engine, width, theme) {
     const browser = await engine.launch();
     const mobile = width <= 800;
     try {
-        const page = await browser.newPage({viewport: {width, height: 830}, hasTouch: mobile});
+        const page = await browser.newPage({viewport: {width, height: 830}, hasTouch: mobile, reducedMotion: 'no-preference'});
         const errors = [];
         page.setDefaultTimeout(5000);
         page.on('pageerror', e => errors.push(e.message));
@@ -48,12 +49,45 @@ async function exercise(engine, width, theme) {
             assert.equal(await page.locator('html.dark-mode').count(), theme === 'dark' ? 1 : 0);
         };
         await visit('/login.php');
+        const scene = page.locator('.auth-scene .landscape');
+        const moving = () => scene.evaluate(svg => svg.getAnimations({subtree: true}).some(a => a.playState === 'running'));
+        assert.equal(await scene.locator('.ridge-flock').isVisible(), theme === 'light');
+        assert.equal(await scene.locator('.ridge-stars').isVisible(), theme === 'dark');
+        assert.equal(await moving(), true);
+        if (theme === 'dark') {
+            const profiles = await scene.locator('.ridge-stars use, .ridge-stars circle').evaluateAll(stars =>
+                stars.map(star => {
+                    const effect = star.getAnimations()[0].effect;
+                    return [effect.getTiming().duration, effect.getKeyframes().map(frame => frame.opacity).join(',')];
+                })
+            );
+            assert.ok(profiles.length > 1);
+            assert.equal(new Set(profiles.map(([duration]) => duration)).size, profiles.length);
+            assert.equal(new Set(profiles.map(([, brightness]) => brightness)).size, profiles.length);
+        }
         await page.locator('#password').fill('fixture');
         for (const type of ['text', 'password']) {
             await page.locator('[data-show-password]').click();
             assert.equal(await page.locator('#password').getAttribute('type'), type);
             assert.equal(await page.locator('#password').inputValue(), 'fixture');
         }
+        await page.getByRole('button', {name: 'Pause Animation'}).click();
+        await visit('/verify_2fa.php');
+        await page.locator('#authentication_code:focus').waitFor();
+        const backdrop = await page.locator('.verification-art').boundingBox();
+        const card = await page.locator('.login-container').boundingBox();
+        assert.equal(backdrop.width, width);
+        assert.ok(backdrop.height >= page.viewportSize().height, JSON.stringify(backdrop));
+        assert.ok(Math.abs(card.x + card.width / 2 - backdrop.width / 2) < 1);
+        assert.ok(Math.abs(card.y + card.height / 2 - backdrop.height / 2) < 1);
+        assert.equal(await moving(), false);
+        await page.getByRole('button', {name: 'Play Animation'}).click();
+        assert.equal(await moving(), true);
+        await page.emulateMedia({reducedMotion: 'reduce'});
+        await page.locator('#landscape-motion[hidden]').waitFor({state: 'attached'});
+        assert.equal(await moving(), false);
+        assert.equal(await scene.locator('.ridge-flock').isVisible(), theme === 'light');
+        await page.emulateMedia({reducedMotion: 'no-preference'});
         await visit('/dashboard.php');
         for (const [filter, count] of [['overdue', 1], ['today', 1], ['all', 3]]) {
             await page.locator('[data-focus-tasks="' + filter + '"]').click();
@@ -125,5 +159,5 @@ async function exercise(engine, width, theme) {
         const light = await exercise(engine, width, 'light');
         assert.deepEqual(light, dark, 'AI Coach keeps the dark palette in light mode');
     }
-    console.log('Workspace navigation, AI Coach, task filters, permission visibility and password controls passed');
+    console.log('Sign-in and verification scenes, password controls, workspace navigation, AI Coach, task filters and permission visibility passed');
 })().catch(error => { console.error(error); process.exitCode = 1; });
