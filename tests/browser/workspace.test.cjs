@@ -174,6 +174,8 @@ async function exercise(engine, width, theme) {
         } else {
             await page.keyboard.press('Control+k');
         }
+        assert.ok(await search.evaluate(input => parseFloat(getComputedStyle(input).paddingInlineStart) >= 10),
+            'Quick Jump leaves space between its text and the focus ring');
         await search.fill('MessageMonkey');
         assert.equal(await jump.getByRole('option').count(), 1);
         await page.keyboard.press('Enter');

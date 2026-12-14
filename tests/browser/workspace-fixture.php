@@ -17,6 +17,10 @@ $file = match ($argv[1] ?? '') {
 };
 $_SERVER['PHP_SELF'] = $_SERVER['SCRIPT_NAME'] = '/' . $file;
 $_SESSION = ['_csrf_token' => 'fixture-token'];
+if ($file === 'verify_2fa.php') {
+    require_once 'passkey_helpers.php';
+    $user = ['role' => 'editor', 'two_factor_enabled' => true];
+}
 if ($file === 'help.php') {
     require 'templates/manual-example.php';
     $_SESSION += ['user_id' => 11, 'username' => 'Jordan Lee', 'role' => 'admin'];

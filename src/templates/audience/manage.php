@@ -136,6 +136,18 @@ $listTotal=count($items);$listPage=min($listPage,max(1,(int)ceil($listTotal/$lis
     <?php foreach(['EMAIL'=>'Email Address','FNAME'=>'First Name','LNAME'=>'Last Name']as$key=>$label): ?><tr><td><?= $label ?></td><td><?= $key==='EMAIL'?'Email':'Text' ?></td><td><code>*|<?= $key ?>|*</code></td><td>—</td><td>Built-in field</td></tr><?php endforeach; ?>
     <?php foreach($visibleItems as$field): ?><tr><td><?= $h($field['label']) ?></td><td><?= $h(AUDIENCE_FIELD_TYPES[$field['field_type']]) ?></td><td><code>*|<?= $h($field['merge_tag']) ?>|*</code></td><td><?= $h($field['default_value'])?:'—' ?></td><td><?php if($canManage): ?><div class="audience-actions audience-field-actions" role="group" aria-label="<?= $h($field['label']) ?> Actions"><button type="button" class="action-icon-button" data-field-edit="<?= $h(json_encode($field,JSON_THROW_ON_ERROR)) ?>" aria-label="Edit <?= $h($field['label']) ?>" data-tooltip="Edit"><?= actionIconSvg('edit') ?></button><?php if($canDelete): ?><form method="post" data-audience-protected-form data-admin-unlock-required data-confirm="Delete this field and all stored values? This cannot be undone."><?= $csrf ?><?php audienceInputs($baseForm+['action'=>'delete_field','id'=>$field['id'],'version'=>$field['version']]); ?><button type="submit" class="action-icon-button" data-admin-unlock-required aria-label="Delete <?= $h($field['label']) ?>" data-tooltip="Delete"><?= actionIconSvg('delete') ?></button></form><?php endif; ?></div><?php endif; ?></td></tr><?php endforeach; ?></tbody></table></div></div>
 <?php endif; ?>
-<?php if($view!=='settings')audiencePagination(['total'=>$listTotal,'page'=>$listPage,'size'=>$listSize,'page_key'=>'list_page','size_key'=>'list_size','label'=>ucfirst($view).' pages','params'=>array_replace($baseForm,['view'=>$view,'definition_status'=>$definitionStatus,'list_search'=>$listSearch],isset($tagSort)?['tag_sort'=>$tagSort]:[]),'url'=>$url]); ?>
+<?php if ($view !== 'settings') {
+    $listParams = array_replace($baseForm, ['view' => $view]);
+    if (in_array($view, ['tags', 'groups'], true)) {
+        $listParams['definition_status'] = $definitionStatus;
+        $listParams['list_search'] = $listSearch;
+    }
+    if ($view === 'tags') $listParams['tag_sort'] = $tagSort;
+    audiencePagination([
+        'total' => $listTotal, 'page' => $listPage, 'size' => $listSize,
+        'page_key' => 'list_page', 'size_key' => 'list_size',
+        'label' => ucfirst($view).' pages', 'params' => $listParams, 'url' => $url,
+    ]);
+} ?>
 
 <datalist id="tag-search-options"><?= audienceSearchOptions(array_column($tags,'name')) ?></datalist>

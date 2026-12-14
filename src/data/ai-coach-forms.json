@@ -12,7 +12,7 @@
       "entry": "Engagements → + New Engagement",
       "condition": "Choose Organization inside this form, not on Organization Details. After selecting an organization, Use Organization Address copies its saved physical address into the editable Event Location fields.",
       "source_files": {
-        "index.php": "f195fe0692dc254e97ead8ac2031589bf6e22a01aae88f33b7cd16213dbf213e",
+        "index.php": "2c0d90b4fd12c67a24614d47cc6247ac4d7879cf4bad11c93f8605ab55483472",
         "assets/js/date-picker.mjs": "f2eb49279a81ba810499b12deea80c3ddfe15d342dc8bd651c76275636a0f4c2",
         "app/Service/EngagementWrite.php": "2936e68d516f8813ffc748fe4e2d1cc59628595615887989640facdca4d0b8c3",
         "templates/engagement_schedule_form.php": "f0a208d62467235885eff933b86493bf33ba5bd9c123cefa33eba3644ca37520"
@@ -66,7 +66,7 @@
       "source_files": {
         "view_engagement.php": "f0c9ba0f9a89e1b976cf915cf6372846d20e2c42ef31922f5042457553667aef",
         "templates/presentation_form.php": "00cf4f3a8a4270da20bd5efa0f149b672e3b2d17620a1876fc38f0cc859f63d8",
-        "edit_engagement.php": "592de54aabc9d467691316ae4fac1b713f935a04e63b408102561e2e800deddb",
+        "edit_engagement.php": "e2258d696bb413c0f719adef6aac277969c2c627a82b835d21f2e14a5a40f40c",
         "presentation_helpers.php": "1bb33a515379eee4c105f5a7721e9919c5393b3d5706c36749b7853a08c88592",
         "assets/js/presentation-form.js": "0cf6003ad351cabb4c334a2358f6eaff5717584fea8757b7f10b6dbfbc631dcf",
         "app/Service/EngagementWrite.php": "2936e68d516f8813ffc748fe4e2d1cc59628595615887989640facdca4d0b8c3",
@@ -233,7 +233,7 @@
       "condition": "Edit the event Start and End, keeping presentations within the date range. Do not create another event to change its dates.",
       "source_files": {
         "view_engagement.php": "f0c9ba0f9a89e1b976cf915cf6372846d20e2c42ef31922f5042457553667aef",
-        "edit_engagement.php": "592de54aabc9d467691316ae4fac1b713f935a04e63b408102561e2e800deddb",
+        "edit_engagement.php": "e2258d696bb413c0f719adef6aac277969c2c627a82b835d21f2e14a5a40f40c",
         "assets/js/date-picker.mjs": "f2eb49279a81ba810499b12deea80c3ddfe15d342dc8bd651c76275636a0f4c2",
         "app/Service/EngagementWrite.php": "2936e68d516f8813ffc748fe4e2d1cc59628595615887989640facdca4d0b8c3",
         "templates/engagement_schedule_form.php": "f0a208d62467235885eff933b86493bf33ba5bd9c123cefa33eba3644ca37520"
@@ -545,7 +545,7 @@
       "condition": "Only administrators can permanently delete a saved presentation, after fresh administrator confirmation. Editors may archive instead. Archive/Delete do not save unrelated edits. Remove on an unsaved block and file-removal checkboxes are separate actions. Confirm only the intended presentation; the coach must not select a Delete button among multiple blocks.",
       "source_files": {
         "view_engagement.php": "f0c9ba0f9a89e1b976cf915cf6372846d20e2c42ef31922f5042457553667aef",
-        "edit_engagement.php": "592de54aabc9d467691316ae4fac1b713f935a04e63b408102561e2e800deddb",
+        "edit_engagement.php": "e2258d696bb413c0f719adef6aac277969c2c627a82b835d21f2e14a5a40f40c",
         "templates/presentation_form.php": "00cf4f3a8a4270da20bd5efa0f149b672e3b2d17620a1876fc38f0cc859f63d8",
         "templates/footer.php": "1d217a244076e5ab635b2c4e87e417dc7a0cf202068c063b7302b7117a8df706",
         "assets/js/footer.js": "54ecc19b9767f221be009cfc8daeb6a88c2f93712942c7b882357f34369dc5ad",

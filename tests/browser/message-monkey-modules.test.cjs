@@ -68,7 +68,7 @@ const root = path.resolve(__dirname, '../..');
                 await definition.locator('[data-segment-edit]').click();
                 await builder.waitFor({state: 'visible'});
                 await builder.locator('[data-segment-preview]').click();
-                await builder.getByRole('heading', {name: '1 matching connections'}).waitFor();
+                await builder.getByRole('heading', {name: '1 matching connection', exact: true}).waitFor();
                 assert.match(await builder.getByRole('link', {name: 'fixture@example.test'}).getAttribute('href'), /view=contact&id=17/);
                 assert.equal(previews.length, 1);
                 assert.match(previews[0], /preview_segment/);

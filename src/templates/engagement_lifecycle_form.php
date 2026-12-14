@@ -41,7 +41,7 @@
     <div class="lifecycle-dependent-field" data-reschedule-fields<?php echo in_array($selected_lifecycle_status, ['postponed', 'canceled'], true) ? '' : ' hidden'; ?>>
         <label for="rescheduled_to_engagement_id">Rescheduled Event</label>
         <select name="rescheduled_to_engagement_id" id="rescheduled_to_engagement_id">
-            <option value="">No Replacement Event Linked</option>
+            <option value="">No Replacement Event</option>
             <?php foreach ($reschedule_candidates as $reschedule_candidate): ?>
                 <?php $reschedule_candidate_id = (int) $reschedule_candidate['id']; ?>
                 <option value="<?php echo $reschedule_candidate_id; ?>"<?php echo $selected_rescheduled_to_engagement_id === $reschedule_candidate_id ? ' selected' : ''; ?>><?php echo htmlspecialchars(engagementReferenceLabel($reschedule_candidate) . ' · ' . engagementLifecycleLabel($reschedule_candidate['lifecycle_status']), ENT_QUOTES, 'UTF-8'); ?></option>

@@ -75,9 +75,8 @@ foreach (['speaker_notes' => 'notes'] as $pdf_type => $query_type) {
         return (string) ob_get_clean();
     };
     $pdf_markup = $render_pdf_upload($pdf_type);
-    $document = new DOMDocument();
-    $document->loadHTML($pdf_markup);
-    $xpath = new DOMXPath($document);
+    $document = Dom\HTMLDocument::createFromString('<!doctype html>' . $pdf_markup, Dom\HTML_NO_DEFAULT_NS);
+    $xpath = new Dom\XPath($document);
     expectPresentationAssetFeature(
         $xpath->query('//input[@type="file" and @name="presentations[7][' . $pdf_type . ']"]')->length === 1
             && $xpath->query('//input[@type="file"]')->length === 1

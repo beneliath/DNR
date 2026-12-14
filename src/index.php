@@ -321,7 +321,7 @@ try {
         <h2>Event Details</h2>
 <div class="organization-container">
     <label for="organization_id">Organization</label>
-    <input type="search" placeholder="Find an Organization…" aria-label="Find an Organization for Organization" data-relationship-search-input>
+    <input type="search" placeholder="Find an Organization" aria-label="Find an Organization" data-relationship-search-input>
     <select name="organization_id" id="organization_id" data-organization-search required>
         <option value="" disabled<?php echo $selected_engagement_organization_id < 1 ? ' selected' : ''; ?>>Select an Organization</option>
         <?php foreach ($engagement_organization_options as $organization_option): ?>

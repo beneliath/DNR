@@ -99,7 +99,7 @@
   body[data-mm-workspace] .audience-table-tools{display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:0;margin:12px 0;background:transparent}
   body[data-mm-workspace] .audience-table-tools>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}
   body[data-mm-workspace] .mm-mobile-list-tools{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin:0 0 12px}
-  body[data-mm-workspace] .mm-mobile-list-tools>label{display:flex;align-items:center;gap:8px;min-width:0;flex:1;font-size:13px;justify-content:flex-end;margin:0}
+  body[data-mm-workspace] .mm-mobile-list-tools>label{display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 13rem;font-size:13px;justify-content:flex-end;margin:0}
   body[data-mm-workspace] .mm-mobile-list-tools select{width:auto;max-width:190px;min-height:44px}
   body[data-mm-workspace] table[data-mm-card-table]{display:block;table-layout:auto;width:100%;min-width:0;border:0;background:transparent}
   body[data-mm-workspace] [data-mm-card-table]>caption:not(.sr-only){display:block;width:100%}
@@ -238,6 +238,9 @@
   body[data-mm-workspace] .inbox-top .audience-logo-wrap{display:none}
   body[data-mm-workspace] .inbox-layout{height:auto;min-height:calc(100dvh - 200px);display:block}
   body[data-mm-workspace] :is(.inbox-main,.inbox-list){height:auto;max-height:none;overflow:visible}
+  body[data-mm-workspace] .inbox-list > .mm-pagination{padding-inline:20px}
+  body[data-mm-workspace] .inbox-unread-filter{min-height:44px}
+  body[data-mm-workspace] .inbox-list-heading .inbox-icon-button{width:44px;height:44px}
   body[data-mm-workspace] :is(.inbox-page-body,.inbox-main>.app-footer){padding:16px}
   body[data-mm-workspace] .inbox-pane-resizer{display:none}
   body[data-mm-workspace] .inbox-layout.inbox-has-detail>.inbox-list{display:none}

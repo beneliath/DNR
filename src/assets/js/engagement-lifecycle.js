@@ -49,7 +49,7 @@
         const fragment = document.createDocumentFragment();
         const empty = document.createElement('option');
         empty.value = '';
-        empty.textContent = 'No Replacement Event Linked';
+        empty.textContent = 'No Replacement Event';
         fragment.appendChild(empty);
         engagements.forEach(function (engagement) {
             const option = document.createElement('option');

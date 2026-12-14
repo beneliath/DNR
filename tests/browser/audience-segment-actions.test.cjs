@@ -50,7 +50,9 @@ const {chromium}=require(process.env.DNR_PLAYWRIGHT_MODULE||'playwright');const 
   assert.match(await page.locator('th.segment-modified').textContent(),/^Last Modified\s/);
   assert.equal(await page.locator('.segment-created').count(),0);
   assert.equal(await page.locator('td.segment-archived').first().evaluate(n=>getComputedStyle(n).textAlign),'right');
-  assert.equal(await page.locator('td.segment-archived a').first().evaluate(n=>getComputedStyle(n).color),dark?'rgb(115, 123, 133)':'rgb(168, 173, 178)');
+  assert.equal(await page.locator('td.segment-archived a').first().evaluate(n=>getComputedStyle(n).color),
+   await page.locator('td.segment-modified').first().evaluate(n=>getComputedStyle(n).color),
+   'Archived counts use the same readable secondary color as the modification date');
   for(const column of ['segment-count','segment-archived'])assert.equal(await page.locator(`th.${column} a`).evaluate(n=>getComputedStyle(n).flexDirection),'row-reverse');
   for(const [column,archivedFlag] of [['segment-count','0'],['segment-archived','1']]){
    const countLink=page.locator(`td.${column} a`).first();
