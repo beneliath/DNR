@@ -1,0 +1,13 @@
+{
+  "capture_dpi": 460,
+  "palette": {
+    "iris": "#5146ce",
+    "iris_hover": "#4034bb",
+    "iris_tint": "#eeedff",
+    "ink": "#1c203b",
+    "quiet": "#606984",
+    "line": "#e1e4f0",
+    "strong_line": "#c7ccdf",
+    "canvas": "#f5f6fb"
+  }
+}

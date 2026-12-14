@@ -478,6 +478,46 @@ dialog .primary{margin-top:16px}
 .subsplash-safeguards>p{margin:0 0 14px}
 .subsplash-safeguards .audience-help{margin-top:12px}
 .subsplash-backup-note{display:grid;gap:4px;padding:12px 14px;border:1px solid var(--audience-border);border-left:3px solid var(--audience-primary);border-radius:6px;background:var(--audience-row-hover);margin-bottom:16px}
+.subsplash-donations{--amount-color:#ad4b08;margin:20px 0 0;padding-top:16px;border-top:1px solid var(--audience-border);container-type:inline-size;font-variant-numeric:tabular-nums}
+.dark-mode .subsplash-donations{--amount-color:#ffc16d}
+.audience-subsplash.subsplash-overview{grid-template-columns:minmax(0,1fr);max-width:1000px}
+.subsplash-overview .subsplash-donations{margin:0;padding:0;border:0}
+.subsplash-donations figcaption{display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;flex-wrap:wrap}
+.subsplash-donations [data-donations-total]{color:var(--audience-link);font-weight:600}
+.subsplash-donation-meta{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;color:var(--audience-muted);font-size:.92em;line-height:1.5;margin:4px 0 18px}
+.subsplash-donation-legend{display:flex;gap:14px;font-size:.95em}
+.subsplash-donation-legend span{display:flex;align-items:center;gap:6px}
+.subsplash-donation-legend span::before{content:"";width:9px;height:10px;background:var(--audience-primary);border-radius:2px}
+.subsplash-donation-legend span:last-child::before{width:16px;height:3px;background:var(--amount-color)}
+.subsplash-donation-chart{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;color:var(--audience-muted);font-size:.83em}
+.subsplash-donation-scale{display:flex;flex-direction:column;justify-content:space-between;text-align:right;line-height:0}
+.subsplash-donation-scale.amount-scale{color:var(--amount-color);text-align:left}
+.subsplash-donation-plot{position:relative;height:132px}
+.subsplash-donation-plot svg{display:block;width:100%;height:100%;fill:var(--audience-primary);overflow:visible}
+.subsplash-donation-plot line{stroke:var(--audience-border);vector-effect:non-scaling-stroke}
+.subsplash-donation-plot polyline{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;pointer-events:none}
+.subsplash-donation-plot .amount-halo{stroke:var(--audience-surface);stroke-width:4px}
+.subsplash-donation-plot .amount-line{stroke:var(--amount-color);stroke-width:2px}
+.subsplash-donation-plot .interval-marker{fill:currentColor;opacity:.25}
+.subsplash-donation-plot:has(input:not([hidden])){cursor:crosshair;touch-action:pan-y pinch-zoom}
+.subsplash-donation-plot input[type=range]{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;pointer-events:none}
+.subsplash-donation-plot:has(:focus-visible){outline:2px solid var(--audience-link);outline-offset:4px}
+.subsplash-donation-plot [data-donations-empty]{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--audience-surface);padding:4px 10px;width:max-content;max-width:90%;text-align:center;font-size:1.1em}
+.subsplash-donation-times{grid-column:2;display:grid;grid-template-columns:repeat(8,1fr);white-space:pre;line-height:1.35}
+.subsplash-donation-times span{grid-column:span 2;text-align:center}
+.subsplash-donation-times span:first-child,.subsplash-donation-times span:last-child{grid-column:span 1;text-align:left}
+.subsplash-donation-times span:last-child{text-align:right}
+@container (max-width:580px){
+    .subsplash-donation-legend{flex-basis:100%}
+}
+@container (max-width:440px){
+    .subsplash-donation-meta [data-donations-detail]{min-height:3em}
+    .subsplash-donation-chart{column-gap:6px}
+    .subsplash-donation-plot .amount-halo{stroke-width:2.75px}
+    .subsplash-donation-plot .amount-line{stroke-width:1.5px}
+    .subsplash-donation-times span:nth-child(even){display:none}
+    .subsplash-donation-times span:nth-child(3){grid-column:span 6}
+}
 .subsplash-explanation{border-top:1px solid var(--audience-border);padding:14px 0 0;margin-top:16px}
 .subsplash-explanation summary{font-weight:600;cursor:pointer}
 .subsplash-explanation p{color:var(--audience-muted);margin:10px 0 0}

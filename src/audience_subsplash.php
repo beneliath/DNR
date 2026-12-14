@@ -22,8 +22,48 @@ function subsplashSettings(AudienceStore $store): array
         FROM marketing_subsplash_settings s JOIN marketing_subsplash_state p USING (audience_id) WHERE s.audience_id=?', [$store->audienceId]);
 }
 
+/** Today and the preceding 89 calendar days, from oldest to newest.
+ * @return list<int>
+ */
+function subsplashDonationDayStarts(int $until, DateTimeZone $zone): array
+{
+    $today = (new DateTimeImmutable('@'.$until))->setTimezone($zone);
+    $starts = [];
+    for ($ago = 89; $ago >= 0; --$ago) {
+        $starts[] = $today->modify("-$ago days")->setTime(0, 0)->getTimestamp();
+    }
+    return $starts;
+}
+
+/** @return array{days:list<int>,bins:list<int>,cents:list<int>,until:int,total_label:string} */
+function subsplashDonationChart(AudienceStore $store, int $until, DateTimeZone $zone): array
+{
+    $days = subsplashDonationDayStarts($until, $zone);
+    $bins = array_fill(0, count($days), 0);
+    // INTERVAL counts the local midnights reached since the first day. Compare
+    // the UTC gift timestamp to actual boundaries, including 23- and 25-hour days.
+    $midnights = array_slice($days, 1);
+    $marks = implode(',', array_fill(0, count($midnights), '?'));
+    $rows = $store->all("SELECT INTERVAL(TIMESTAMPDIFF(SECOND, '1970-01-01', d.donated_at), $marks) AS bucket,
+            COUNT(*) AS gifts, SUM(d.amount * 100) AS cents
+        FROM marketing_donations d JOIN marketing_contacts c ON c.id=d.contact_id
+        WHERE c.audience_id=? AND c.deleted_at IS NULL AND d.source='Subsplash' AND d.subsplash_id IS NOT NULL
+        AND d.donated_at>=? AND d.donated_at<? GROUP BY bucket",
+        [...$midnights, $store->audienceId, gmdate('Y-m-d H:i:s', $days[0]), gmdate('Y-m-d H:i:s', $until)]);
+    $dailyCents = array_fill(0, count($days), 0);
+    foreach ($rows as $row) {
+        $bins[(int)$row['bucket']] = (int)$row['gifts'];
+        $dailyCents[(int)$row['bucket']] = (int)$row['cents'];
+    }
+    $count = array_sum($bins);
+    $cents = array_sum($dailyCents);
+    $label = sprintf('%s %s totaling $%s.%02d', number_format($count), $count === 1 ? 'donation' : 'donations',
+        number_format(intdiv($cents, 100)), $cents % 100);
+    return ['days'=>$days, 'bins'=>$bins, 'cents'=>$dailyCents, 'until'=>$until, 'total_label'=>$label];
+}
+
 /** Safe live progress: counts and status only, with no credentials or donor details. */
-function subsplashProgress(AudienceStore $store): array
+function subsplashProgress(AudienceStore $store, string $chartRevision = ''): array
 {
     $state = $store->one("SELECT s.enabled,p.phase,p.run_key,p.expected_total,p.first_total,p.last_error,p.last_success_at,p.last_test_at,p.next_run_at,p.managed,p.stats_json,
         (SELECT COUNT(*) FROM marketing_subsplash_gifts g WHERE g.audience_id=p.audience_id AND g.run_key=p.run_key) gifts,
@@ -40,7 +80,13 @@ function subsplashProgress(AudienceStore $store): array
     $counts = isset($stats['downloaded']) ? sprintf('History checked: %s donations · %s included · %s excluded.',
         ...array_map(static fn($key) => number_format((int)($stats[$key] ?? 0)), ['downloaded','included','excluded'])) : '';
     if (($stats['mode'] ?? '') === 'incremental') $counts = 'Last incremental sync: '.number_format((int)$stats['fetched']).' changed donations downloaded. '.$counts;
+    // Avoid a history query on every five-second progress poll. A publication refreshes the chart immediately.
+    $until = time();
+    $zone = userDisplayTimezone();
+    $revision = intdiv($until, 60).'-'.$state['last_success_at'].'-'.$zone->getName();
+    $donations = $revision === $chartRevision ? null : subsplashDonationChart($store, $until, $zone) + ['revision'=>$revision];
     return [
+        'donations'=>$donations,
         'phase'=>$phase, 'generation'=>$state['run_key'], 'active'=>$active, 'downloading'=>$downloading,
         'poll_ms'=>$active ? 5000 : (($enabled || $phase === 'test') ? 30000 : 0),
         'step'=>match($phase) {'donations'=>'Step 1 of 3 · Donations','hidden'=>'Step 1 of 3 · Hidden donations','profiles'=>'Step 2 of 3 · Donor profiles','publish'=>'Step 3 of 3 · Validating and publishing',default=>''},

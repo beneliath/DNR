@@ -1,3 +1,10 @@
+<?php if (!$canDelete): ?>
+<div class="audience-subsplash subsplash-overview" data-subsplash-initial="<?= $h(json_encode($progress, JSON_THROW_ON_ERROR)) ?>">
+    <section class="audience-panel" aria-labelledby="subsplash-donations-title">
+        <?php require __DIR__.'/subsplash-donations.php'; ?>
+    </section>
+</div>
+<?php return; endif; ?>
 <div class="audience-subsplash" data-subsplash-status-url="<?= $h($url(['view'=>'subsplash','status'=>'1'])) ?>" data-subsplash-initial="<?= $h(json_encode($progress, JSON_THROW_ON_ERROR)) ?>">
 <section class="audience-panel subsplash-connection" aria-labelledby="subsplash-connection-title">
     <h2 id="subsplash-connection-title">Connect Subsplash Giving</h2>
@@ -71,11 +78,7 @@
         <p class="audience-help">Enabling the first sync requires Admin Unlock.</p>
     </div>
     <?php endif; ?>
-    <details class="subsplash-explanation"><summary>How Donations Are Counted</summary>
-        <p>The first sync downloads the full history, including hidden gifts. Later runs download new or changed donations and refresh donor profiles in batches. A full history refresh runs daily to catch removed records. Giving uses positive USD amounts after fees for paid and batched gifts. Pending, failed, disputed, deleted, fully or partially refunded gifts are excluded. Paid gifts with refunds are also excluded. No currency conversion is performed.</p>
-        <?php if ($settings['managed']): ?><p>Subsplash manages giving history while the schedule is paused, too. Make financial corrections in Subsplash; donation entry and donation imports are disabled.</p><?php endif; ?>
-    </details>
-    <details class="subsplash-explanation"><summary>How Donors Are Matched</summary><p>The first match uses email; later runs use the Subsplash profile ID. Donors sharing an email share that connection. Missing emails and unavailable donor profiles are listed in Skipped Donation Details. If the source information is incorrect, correct it in Subsplash and sync again.</p></details>
+    <?php require __DIR__.'/subsplash-donations.php'; ?>
 </section>
 <details class="audience-panel subsplash-issues"<?= $issues?'':' hidden' ?>><summary>Skipped Donation Details <span data-subsplash-skipped-count>(<?= number_format($progress['skipped']) ?>)</span></summary>
     <p>These donations are part of the excluded total. No action is required in MessageMonkey. If the donor or donation information is incorrect, correct it in Subsplash and sync again.</p>

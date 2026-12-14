@@ -161,14 +161,12 @@ try {
         throw new LogicException('Exporter accepted non-admin credentials');
     } catch (RuntimeException $expected) {}
     $editorPage = $clients['editor']('two_factor_settings.php');
-    mfaExpect(str_contains($editorPage['body'], 'name="session-limits"'), 'Authenticated pages include the session warning');
-    $activity = ['csrf_token'=>mfaCsrf($editorPage), 'activity'=>'1'];
-    $timer = $clients['editor']('session_activity.php', $activity);
-    $limits = json_decode($timer['body'], true, 4, JSON_THROW_ON_ERROR);
-    mfaExpect($timer['status'] === 200 && $limits['remaining'] > 0 && $limits['remaining'] <= $limits['maximum'], 'Activity respects both limits');
-    mfaExpect($clients['editor']('session_activity.php', ['activity'=>'1'])['status'] === 400, 'Activity requires CSRF validation');
+    mfaExpect($editorPage['status'] === 200 && !str_contains($editorPage['body'], 'name="session-limits"')
+        && !str_contains($editorPage['body'], 'session-activity.min.js'), 'Authenticated pages omit the session warning');
+    mfaExpect($clients['editor']('two_factor_settings.php', ['action'=>'change_password'])['status'] === 400, 'Settings require CSRF validation');
     $conn->execute_query("UPDATE users SET role='reviewer' WHERE id=?", [$ids['editor']]);
-    mfaExpect(mfaLocation($clients['editor']('session_activity.php', $activity), 'login.php'), 'Role change expires the prior session');
+    mfaExpect(mfaLocation($clients['editor']('two_factor_settings.php', null, ['Sec-Fetch-Dest: empty', 'Sec-Fetch-Mode: cors']),
+        'login.php'), 'Role change expires the prior session even on background requests');
     $conn->query('UPDATE users SET auth_version=auth_version+1 WHERE id=' . $ids['admin']);
     mfaExpect($admin($downloadPath)['status'] !== 200, 'Revoking the administrator session revokes existing download access');
     // Administrative factor reset invalidates the session and requires enrollment again.

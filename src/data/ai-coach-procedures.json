@@ -1351,8 +1351,8 @@
         "shared/http-security.php": "30f910e9e7114ec9751842e16a99752f1329b89db5bee1e2463381bcf3c0d702",
         "shared/phones.php": "1b1368312feec968715b994fef9994949c626e4f8205e8701519a3aa61978c93",
         "shared/records.php": "feeca9aaac38cfd803a987ea7f1f8e58c4546fd4e0a649b11f24f8a12d31df8d",
-        "shared/rendering.php": "9f271f6e1a77003720bafc859a1d4c9928a564fb72d179071c7ebe7654f68f0c",
-        "shared/sessions.php": "3804038b179c9aac6edce6f1e18b47e905957b8130db4985bf9bf2c2b7e047f6",
+        "shared/rendering.php": "7c2c84d76174aed5210b3888cadc1b8c5a1aee8c589ed6cda0b3151881292b63",
+        "shared/sessions.php": "6489e871ea5ad7368cc347b808afc3953da55adc7b9c86b71158c02fa7f73bb8",
         "shared/validation.php": "e963190190c2037a0f4f0b9b13c518adf8eeef9f67960b75f0ef3a86a559b1aa",
         "restore_security_helpers.php": "3237f9df32d0f624922bbb6332993b240bb3fa68b4f1855c815665070067dcc6",
         "app/Service/EngagementWrite.php": "2936e68d516f8813ffc748fe4e2d1cc59628595615887989640facdca4d0b8c3"
@@ -1397,8 +1397,8 @@
         "shared/http-security.php": "30f910e9e7114ec9751842e16a99752f1329b89db5bee1e2463381bcf3c0d702",
         "shared/phones.php": "1b1368312feec968715b994fef9994949c626e4f8205e8701519a3aa61978c93",
         "shared/records.php": "feeca9aaac38cfd803a987ea7f1f8e58c4546fd4e0a649b11f24f8a12d31df8d",
-        "shared/rendering.php": "9f271f6e1a77003720bafc859a1d4c9928a564fb72d179071c7ebe7654f68f0c",
-        "shared/sessions.php": "3804038b179c9aac6edce6f1e18b47e905957b8130db4985bf9bf2c2b7e047f6",
+        "shared/rendering.php": "7c2c84d76174aed5210b3888cadc1b8c5a1aee8c589ed6cda0b3151881292b63",
+        "shared/sessions.php": "6489e871ea5ad7368cc347b808afc3953da55adc7b9c86b71158c02fa7f73bb8",
         "shared/validation.php": "e963190190c2037a0f4f0b9b13c518adf8eeef9f67960b75f0ef3a86a559b1aa",
         "restore_security_helpers.php": "3237f9df32d0f624922bbb6332993b240bb3fa68b4f1855c815665070067dcc6",
         "app/Service/EngagementWrite.php": "2936e68d516f8813ffc748fe4e2d1cc59628595615887989640facdca4d0b8c3"

@@ -4,7 +4,11 @@ require_once __DIR__.'/audience_subsplash.php';
 
 function renderAudienceSubsplash(AudienceStore $store, array $audience, string $message, bool $canManage, bool $canDelete, string $displayName, int $actor): void
 {
-    if (!$canDelete || isRestrictedDemoSession() || !accountSecurityAccessAllowed()) { http_response_code(403); exit('Subsplash settings require an administrator on a non-demo account.'); }
+    $live = ($_GET['status'] ?? '') === '1';
+    if (!audienceCanViewSubsplash($canManage) || (!$canDelete && ($live || !in_array($_SERVER['REQUEST_METHOD'], ['GET','HEAD'], true)))) {
+        http_response_code(403);
+        exit('Forbidden.');
+    }
     if (!subsplashInstalled($store->db)) { http_response_code(503); header('Retry-After: 60'); exit('Subsplash sync is being installed. Please try again shortly.'); }
     header('Cache-Control: no-store');
     $view = 'subsplash'; $pageTitle = 'Subsplash Sync'; $error = '';
@@ -14,6 +18,18 @@ function renderAudienceSubsplash(AudienceStore $store, array $audience, string $
     $themeKey = currentAccountKey().':'.$actor.':'.$audienceId;
     $catalog = $tags = $groups = $fields = []; $rules = ['match'=>'all','rules'=>[]];
     $filters = audienceListFilters([]); $segment = $job = null;
+    $workspacePageTitle = applicationPageTitle($pageTitle);
+    $workspaceHeadOptions = ['styles'=>['assets/css/pages/audience.min.css'],'scripts'=>['assets/js/audience.min.js','assets/js/audience-subsplash.min.js']];
+    $workspaceBodyTemplate = 'workspace';
+    if (!$canDelete) {
+        // Editors receive only published aggregates. Do not load settings, progress or skipped records.
+        $message = '';
+        $csrf = csrfInput();
+        $progress = ['donations'=>subsplashDonationChart($store, time(), userDisplayTimezone())];
+        releaseApplicationSessionLock();
+        require __DIR__ . '/templates/audience/page.php';
+        return;
+    }
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             if (!validateCsrfToken($_POST['csrf_token'] ?? null)) throw new InvalidArgumentException('Invalid or expired request token. Reload the page.');
@@ -48,13 +64,13 @@ function renderAudienceSubsplash(AudienceStore $store, array $audience, string $
         !empty($settings['last_test_at']) => ['success', 'Connection verified', 'Giving and People read access confirmed.'.(!$settings['enabled'] && !$settings['managed'] ? ' Complete the first-sync steps below to enable scheduled sync.' : '')],
         default => ['', 'Connection not tested', 'Credentials are saved. Choose Test Connection to verify Giving and People read access.'],
     };
-    $progress = subsplashProgress($store);
+    $progress = subsplashProgress($store, $live && is_string($_GET['chart'] ?? null) ? $_GET['chart'] : '');
     $issues = $store->all("SELECT g.remote_id,COALESCE(NULLIF(g.reason,''),NULLIF(p.reason,''),'The donor could not be assigned.') reason
         FROM marketing_subsplash_gifts g JOIN marketing_subsplash_state s ON s.audience_id=g.audience_id AND s.run_key=g.run_key
         LEFT JOIN marketing_subsplash_profiles p ON p.audience_id=g.audience_id AND p.remote_id=g.profile_id AND p.run_key=g.run_key
         WHERE g.audience_id=? AND s.phase='idle' AND s.last_error='' AND s.last_success_at IS NOT NULL
         AND (g.reason<>'' OR (g.amount>0 AND (p.contact_id IS NULL OR p.reason<>''))) ORDER BY g.id LIMIT 25", [$audienceId]);
-    if (($_GET['status'] ?? '') === '1') {
+    if ($live) {
         releaseApplicationSessionLock();
         header('Content-Type: application/json; charset=UTF-8');
         if ($_SERVER['REQUEST_METHOD'] !== 'HEAD') echo json_encode(['progress'=>$progress,'connection'=>$connectionResult,'issues'=>$issues], JSON_THROW_ON_ERROR);
@@ -67,8 +83,5 @@ function renderAudienceSubsplash(AudienceStore $store, array $audience, string $
     $backupReceipt = audienceJson((string)($settings['backup_json'] ?? '{}'));
     $csrf = csrfInput(); releaseApplicationSessionLock();
 
-    $workspacePageTitle = applicationPageTitle($pageTitle);
-    $workspaceHeadOptions = ['styles'=>['assets/css/pages/audience.min.css'],'scripts'=>['assets/js/audience.min.js','assets/js/audience-subsplash.min.js']];
-    $workspaceBodyTemplate = 'workspace';
     require __DIR__ . '/templates/audience/page.php';
 }

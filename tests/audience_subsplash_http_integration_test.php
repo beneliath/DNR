@@ -18,10 +18,27 @@ try{
     }
     $path='audience.php?view=subsplash';$admin=$clients['admin'];$page=$admin($path);
     $expect($page['status']===200 && str_contains($page['body'],'Connect Subsplash Giving'),'Administrator settings page renders.');
+    $expect(str_contains($page['body'],'Donations in the Last 90 Days') && str_contains($page['body'],'Donations by Calendar Day'),
+        'The sync panel explains the donation chart window and interval.');
     $expect(!preg_match('/(?:Warning|Deprecated|Fatal error):/',$page['body']),'No PHP rendering warnings.');
     $expect(str_contains($page['body'],'Connection not configured'),'The connection state is explicit before credentials are saved.');
     $expect(str_contains(strtolower($page['headers']),'cache-control: no-store'),'Settings are not cached.');
-    foreach(['editor','reviewer'] as $role){$expect($clients[$role]($path)['status']===403,'Settings are administrator-only.');$p=$clients[$role]('audience.php');$expect(!str_contains($p['body'],'>Subsplash Sync</a>'),'Restricted navigation is hidden.');$expect($clients[$role]('audience.php?view=contacts',['csrf_token'=>$csrf($p),'action'=>'subsplash_save'])['status']===403,'An action on another view cannot bypass authorization.');}
+    $editor=$clients['editor']; $overview=$editor($path);
+    $expect($overview['status']===200 && str_contains($overview['body'],'Donations in the Last 90 Days')
+        && str_contains($overview['body'],'How Donations Are Counted') && str_contains($overview['body'],'How Donors Are Matched'),
+        'Editors can see the chart and both explanations.');
+    $expect($clients['reviewer']($path)['status']===403,'Reviewers cannot access the donation chart.');
+    foreach(['editor','reviewer'] as $role){
+        $p=$clients[$role]('audience.php');
+        $expect(str_contains($p['body'],'>Subsplash Sync</a>')===($role==='editor'),'Sidebar matches chart access.');
+        $search=$clients[$role]('audience.php?api=workspace_search&q=Subsplash');
+        $expect(str_contains($search['body'],'Subsplash Sync')===($role==='editor'),'Search matches chart access.');
+        foreach(['subsplash_save','subsplash_sync','subsplash_test'] as $action) {
+            $body=['csrf_token'=>$csrf($p),'action'=>$action];
+            $expect($clients[$role]($path,$body)['status']===403,'Only administrators may submit '.$action.'.');
+            $expect($clients[$role]('audience.php?view=contacts',$body)['status']===403,'Changing views cannot bypass authorization.');
+        }
+    }
     $secret=bin2hex(random_bytes(32));$state=$db->query('SELECT version FROM marketing_subsplash_settings WHERE audience_id=1')->fetch_assoc();
     $post=['action'=>'subsplash_save','csrf_token'=>$csrf($page),'version'=>$state['version'],'org_key'=>'TEST0001','client_id'=>'00000000-0000-4000-8000-000000000099','client_secret'=>$secret,'interval_minutes'=>60];
     $expect($admin($path,array_replace($post,['csrf_token'=>'invalid']))['status']===400,'CSRF required.');
@@ -78,6 +95,12 @@ try{
     $expect($response['status']===200 && str_contains(strtolower($response['headers']),'application/json') && str_contains(strtolower($response['headers']),'cache-control: no-store'),'Live progress is JSON and cannot be cached.');
     $expect(!str_contains($response['body'],$replacement) && !str_contains($response['body'],'credential_ciphertext') && !str_contains($response['body'],'client_id') && !str_contains($response['body'],'backup_json'),'Live status exposes neither credentials nor backup metadata.');
     $expect(!$live['progress']['active'] && !$live['progress']['downloading'],'A retry wait does not animate as an active download.');
+    $chart=$live['progress']['donations'];
+    $expect($chart['bins']===array_fill(0,90,0) && count($chart['days'])===90 && $chart['total_label']==='0 donations totaling $0.00' && is_int($chart['until']),
+        'Live status includes 90 empty calendar days before the first sync.');
+    $cachedPath=$statusPath.'&chart='.rawurlencode($chart['revision']);
+    $cached=json_decode($admin($cachedPath)['body'],true,32,JSON_THROW_ON_ERROR)['progress']['donations'];
+    $expect($cached===null || $cached['revision']!==$chart['revision'],'A poll can reuse the chart until the minute or last successful sync changes.');
     $issuesVisible=static function(array $response):bool{$document=new DOMDocument();@$document->loadHTML($response['body']);$xpath=new DOMXPath($document);return $xpath->query('//*[contains(concat(" ",normalize-space(@class)," ")," subsplash-issues ") and not(@hidden)]')->length>0;};
     $run=bin2hex(random_bytes(16));$profileId='00000000-0000-4000-8000-000000000101';$giftId='00000000-0000-4000-8000-000000000102';
     $db->execute_query('INSERT INTO marketing_subsplash_profiles (audience_id,remote_id,run_key) VALUES (1,?,?)',[$profileId,$run]);
@@ -87,6 +110,7 @@ try{
         $page=$admin($path);
         $expect(!$issuesVisible($page) && !str_contains($page['body'],$giftId),'Pending donor matches are not reported as failures during '.$phase.'.');
         $live=json_decode($admin($statusPath)['body'],true,32,JSON_THROW_ON_ERROR);
+        $expect(array_sum($live['progress']['donations']['bins'])===0,'A staged donation never appears before publication.');
         $expect($live['progress']['active'] && $live['issues']===[],'Live progress reports the active phase without premature donor failures.');
         if($phase==='profiles')$expect($live['progress']['done']===0 && $live['progress']['total']===1,'Profile progress counts only downloaded or resolved profiles in this run.');
         if($phase==='publish')$expect(!$live['progress']['downloading'] && $live['progress']['total']===null,'Final validation does not pretend to have a download percentage.');
@@ -102,6 +126,15 @@ try{
     $expect(str_contains($page['body'],'from the last completed sync.'),'Issue records are labelled as results from a completed sync.');
     $expect(str_contains($page['body'],'No action is required in MessageMonkey.') && !str_contains($page['body'],'Needing Attention'),'Skipped donations are informational, not a required action queue.');
     $live=json_decode($admin($statusPath)['body'],true,32,JSON_THROW_ON_ERROR);
+    $overview=$editor($path);
+    foreach(['data-subsplash-status-url','Connect Subsplash Giving','Connection &amp; Sync Status','client_secret','TEST0001',
+        'subsplash_save','subsplash_test','subsplash_sync','subsplash-issues',$giftId] as $private) {
+        $expect(!str_contains($overview['body'],$private),'The editor response omits sync details and controls.');
+    }
+    preg_match('/data-subsplash-initial="([^"]+)"/',$overview['body'],$match);
+    $initial=json_decode(html_entity_decode($match[1]),true,32,JSON_THROW_ON_ERROR);
+    $expect(array_keys($initial)===['donations'] && array_keys($initial['donations'])===['days','bins','cents','until','total_label'],
+        'Editors receive only published donation chart data.');
     $expect(!$live['progress']['active'] && count($live['issues'])===1,'Completion stops the active indicator and makes final skipped details available.');
     $db->query("UPDATE marketing_subsplash_state SET last_error='The donation download will retry.' WHERE audience_id=1");
     $expect(!$issuesVisible($admin($path)),'Failed downloads do not present unfinished donor matching as final results.');

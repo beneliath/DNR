@@ -653,7 +653,6 @@ figure.manual-screenshot { margin: 1rem 0 0; max-width: min(100%, var(--manual-p
 .manual-screenshot a { display: block; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; cursor: zoom-in; }
 .manual-screenshot a:focus-visible { outline: 3px solid var(--iris); outline-offset: 3px; }
 .manual-screenshot img { display: block; width: 100%; height: auto; }
-/* Keep the illustrated dialog distinct from the manual in either app theme. */
-html.dark-mode .manual-screenshot .manual-dialog-dark,
-html:not(.dark-mode) .manual-screenshot .manual-dialog-light { display: none; }
+/* Keep the outline aligned with the inline dialog's 19px corners as it scales. */
+.manual-screenshot > img { border-radius: 3.45% / 8.26%; outline: 1px solid var(--quiet); }
 .manual-screenshot figcaption { margin-top: .45rem; color: var(--quiet); font-size: .85rem; line-height: 1.4; }

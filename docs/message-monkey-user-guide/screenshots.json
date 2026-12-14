@@ -11,15 +11,20 @@
     "file": "screenshots/home.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-13",
-      "sha256": "9a946aca82bd2ef7a6f31ace1e48f126d1b38e312877cac2aac50d429017d8c0"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "88830f7660a438dca856ede5183f7a3d0f3d8188a1bd71b142d623de3217c6e9"
     },
     "web_example": true
   },
@@ -48,15 +53,20 @@
     ],
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "dark",
-      "captured_at": "2026-12-13",
-      "sha256": "65b1dba5953c0c3f956f0989e91638e4db4521f3fe4030d69a4ab4c1910bfd29"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "d62b51b94b6fda0332fac563e4d55173234d603360f7fd3896c33ef081625c2e"
     }
   },
   {
@@ -72,15 +82,20 @@
     "file": "screenshots/manual.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-13",
-      "sha256": "101328231e0ac2eba2118341624a525735d602ccb7a868460984f3f7c3362c36"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "676d62937e88382e22411927f0973d87541d688462f05082a05e31093ae5245a"
     }
   },
   {
@@ -97,15 +112,20 @@
     "file": "screenshots/dark.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "dark",
-      "captured_at": "2026-12-12",
-      "sha256": "475bc885160f989fa6386666b69e757cfdeb18dcb93c4026bc61b5de7afa8dcb"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "7fc6acb640402affcc38ae1c9f5507fe015d3d2203e1e4474d7008f11be97547"
     }
   },
   {
@@ -125,15 +145,20 @@
     "file": "screenshots/mobile.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 430,
         "height": 844
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "1d391dfbf8da479009afae029e52ee8162b99ee6aed856ca90ad94b1c2ed8654"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        2060,
+        4044
+      ],
+      "sha256": "c17ff359ca947189ec34063beaec32a4d665a35066e11f128a71ffdb069961c4"
     }
   },
   {
@@ -150,15 +175,20 @@
     "file": "screenshots/manual-dark.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "dark",
-      "captured_at": "2026-12-13",
-      "sha256": "510566c2dcdab055cb39f2aafe96d0782aa32c647cdedab70b90d58cb7f520ae"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "d049b1b94785664527eb6cc46789aef96f80e780c707ea23837063ff497df763"
     }
   },
   {
@@ -186,7 +216,7 @@
     "file": "screenshots/roles.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
@@ -198,8 +228,13 @@
         "height": 850
       },
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "e0a54a4eba88370b6857af6989b3c5728859ccf261a90c348c9e69a65665af71"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        4935,
+        4073
+      ],
+      "sha256": "e508f097e96e2ab1179d60dd95c86bc1bdf5269fc4ece930d992da2104699fba"
     }
   },
   {
@@ -215,21 +250,26 @@
     "file": "screenshots/connections.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "44e2518672ee28ffc14c30c29323138d47ab94e6492b679ebb11def04c25c066"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "8e5a5bf07e855f16f9fbd201da77451c70ad94bb00ea5256c0908f22b251ddd5"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -245,21 +285,26 @@
     "file": "screenshots/profile.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "08fcd17543bed5addee06a0d812e11ca30dcab8c987280799c039c05ebf7e061"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "df97bf93aa833ea39ce7dcfd6fd06a7f2c07774f7943136c5e2efc016aa54e63"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -275,15 +320,20 @@
     "web_example": true,
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "58dc49d20c659d912cfc0bff4acf71fc9a5346041616736e1757b249dfb56651"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "deaba0121a28e8f0b82f12e1812669594ffef9822090fd2c67f2f530962d3148"
     }
   },
   {
@@ -307,7 +357,7 @@
     },
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
@@ -319,8 +369,13 @@
         "height": 594
       },
       "theme": "dark",
-      "captured_at": "2026-12-12",
-      "sha256": "1b1ba40a2eed50d309d321d01c0249c3092715b8e9c16b057539f2e01bdae529"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        4983,
+        2846
+      ],
+      "sha256": "dd97943d80a56ec0d6fe78e05ddee395f8c794307a649b7e49a08d3aee20b48c"
     }
   },
   {
@@ -342,7 +397,7 @@
     "file": "screenshots/giving-history.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1600,
         "height": 1000
@@ -354,8 +409,13 @@
         "height": 800
       },
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "10a0d4d69299b922e946927f5dbb68ebdec5fa91b3d9c69c4893f2d3a79f9e83"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6517,
+        3833
+      ],
+      "sha256": "4ed59a7f44ed3833dead591403db4ec8769601e3f88a8b777d1feccec382ff52"
     },
     "viewport": {
       "width": 1600,
@@ -375,30 +435,35 @@
     "file": "screenshots/subsplash-settings.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1700,
-        "height": 1160
+        "height": 1360
       },
       "clip_css": {
         "x": 256,
-        "y": 185,
+        "y": 194,
         "width": 1428,
-        "height": 850
+        "height": 1100
       },
       "theme": "light",
-      "captured_at": "2026-12-09",
-      "sha256": "3ac1d7f161601ca180ba2d24d6146c11375721ee106644a8253e1a5b85e18cc2"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6842,
+        5271
+      ],
+      "sha256": "c339b86dd9bd6c78b439135749e16643cfdb1da8a62e3887a368f8c8073bbf93"
     },
     "viewport": {
       "width": 1700,
-      "height": 1160
+      "height": 1360
     },
     "clip": {
       "x": 256,
-      "y": 185,
+      "y": 194,
       "width": 1428,
-      "height": 850
+      "height": 1100
     }
   },
   {
@@ -409,25 +474,30 @@
     "steps": [
       "This fictional example shows a verified connection with donor profiles downloading. The progress bar reports completed profiles and the total for the current step.",
       "Status updates automatically. After enough progress is observed, an approximate time remaining for that step appears. Refresh Status also updates without clearing unsaved settings.",
-      "Later runs download changed donations and refresh donor profiles in batches; a daily full refresh catches removals. Skipped Donation Details is informational, with no required action in MessageMonkey."
+      "The bars show how many donations were made each day. The line tracks daily totals after fees in USD. Hover, tap or use the arrow keys to see exact figures. Editors can view the chart and both explanations."
     ],
     "file": "screenshots/subsplash-status.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1700,
         "height": 1360
       },
       "clip_css": {
         "x": 970,
-        "y": 185,
+        "y": 194,
         "width": 714,
-        "height": 850
+        "height": 926
       },
       "theme": "dark",
-      "captured_at": "2026-12-09",
-      "sha256": "b1506e311c4e6333dd9c1abadee84bce0963386d3c40c43278bfd355ce003049"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        3421,
+        4437
+      ],
+      "sha256": "64c748b46f67a41bbbf8c89fef58716fe74e143f49de1ea2a34801eff8061b6d"
     },
     "viewport": {
       "width": 1700,
@@ -435,9 +505,9 @@
     },
     "clip": {
       "x": 970,
-      "y": 185,
+      "y": 194,
       "width": 714,
-      "height": 850
+      "height": 926
     },
     "theme": "dark"
   },
@@ -466,7 +536,7 @@
     "file": "screenshots/donation-editor.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
@@ -478,8 +548,13 @@
         "height": 480
       },
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "bb53609155543231ac07148f2e28f3e3e249a302f6ec5e802fa9471d54fba530"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        2587,
+        2300
+      ],
+      "sha256": "6504f1af68960aab89616ad5f90e62e2458a686175c8f253d7f26c77a449d39d"
     }
   },
   {
@@ -495,7 +570,7 @@
     "file": "screenshots/pending-form-tags.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1430
@@ -507,8 +582,13 @@
         "height": 1300
       },
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "c5a4fc876dd13f53b3908aaab6b26fb77c0c41034a02abbee4f5cba109167d17"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        4648,
+        6229
+      ],
+      "sha256": "691535a1cf1b07ba249582aa754b41b92edf3bcd1a1f872781e80eaf5381cc33"
     },
     "viewport": {
       "width": 1280,
@@ -534,21 +614,26 @@
     "file": "screenshots/import.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "426c5b51f58df63484f9fdb5681a399d789ed4702b872a5bb6b81f4067c2fb42"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "bf049f27c5d02e07d66557e9de603c27c5f939d5eadadf30c13bf4683afc2798"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -581,7 +666,7 @@
     "file": "screenshots/import-create-tag.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
@@ -593,8 +678,13 @@
         "height": 356
       },
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "4ead437368417578091440ddcc9ce4636d48d531391e50561ef1c760c9d2c172"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        2587,
+        1706
+      ],
+      "sha256": "5cf203b17cc83dc4bb1f61d9bd750e4307d20d610d08c06940d924fcb2701b14"
     }
   },
   {
@@ -610,21 +700,26 @@
     "file": "screenshots/import-map.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "d4eec7b443d6c4e7d7d1e706724a14ce1472c5ed5edfc295985ef4f10cb79d46"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "a5e37563a8ddac4dae5bf970a17107ed8e801b1c96706b553e5de5d1fdc36383"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -647,7 +742,7 @@
     "file": "screenshots/import-donations.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
@@ -659,8 +754,13 @@
         "height": 820
       },
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "72558472bc6e23de2fe8aed3fbe8e137b7e38416f362404c80cb9cb0992581df"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        4983,
+        3929
+      ],
+      "sha256": "6f6636c1c70d9ac9a730fc7b8286d428770a478f6dc2249dc4c3ab75ac4c0b43"
     }
   },
   {
@@ -683,7 +783,7 @@
     "file": "screenshots/donation-import-settings.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
@@ -695,8 +795,13 @@
         "height": 820
       },
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "465611e8fe95fc349751e46df9590a4bb0ca6389bb7b108f11c0dfbf31b1800c"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        4983,
+        3929
+      ],
+      "sha256": "8be558bbb667a93332683c6edd242a980a08f71a967cf1227f01a6c0531ed851"
     }
   },
   {
@@ -712,21 +817,26 @@
     "file": "screenshots/import-job.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "713e280759f7f731bdaa50b8e0afdf7f703e89311ba419ec09929fa7c4e0634e"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "7af916fbcb076a7ad4c08aee2f649eb118bea5b8e37097e43c98ec827ff4acbf"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -742,21 +852,26 @@
     "file": "screenshots/export-history.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "5416bf3a4074d1b9eef9d0e18ec76fff939b987d33b3b82b5cd6b3cf674fb136"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "4d04fab6b5a6e2b940d7a6e1ceeb6b7e096f0840460dc8f336bf4f0f8f94bdd9"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -772,7 +887,7 @@
     "file": "screenshots/tags.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1600,
         "height": 1000
@@ -784,8 +899,13 @@
         "height": 695
       },
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "c541dd43181327280dd9191659aae372aa9588a15ded47ddd4462a52c530c6de"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6555,
+        3330
+      ],
+      "sha256": "320a34b0cee863d1928fb910a7b4b00316339feccace64c5a791a7b3c9b20204"
     },
     "viewport": {
       "width": 1600,
@@ -800,8 +920,8 @@
     "crop": [
       0,
       0,
-      4104,
-      1920
+      6555,
+      3067
     ]
   },
   {
@@ -817,21 +937,26 @@
     "file": "screenshots/groups.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "1f36be3e64e3a387d51ff441fb5391a40b669ed2b53656b9c21b9aff26d4b050"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "96fa308af1b0258e0cc2edaf62f115f581710b3f933673aa3b4c1b6390e7ac77"
     },
     "crop": [
-      696,
-      204,
-      3144,
-      2400
+      1112,
+      326,
+      5021,
+      3833
     ]
   },
   {
@@ -847,21 +972,26 @@
     "file": "screenshots/fields.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "255712eb0bd3540d4642fca802182e4714906b15fc52e65a6696e5a2636bc373"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "d58192e33a7883cd5c1ae4145a266bd3e03c0747c10ee8c0e76f2c3eb5103a9d"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -878,7 +1008,7 @@
     "file": "screenshots/segments.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1600,
         "height": 1100
@@ -890,8 +1020,13 @@
         "height": 507
       },
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "52b08df491309722cd8b4832c11c3dc77ac8a12f354036812c89e3fb39b3c8e8"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6517,
+        2429
+      ],
+      "sha256": "d628d5a3e583dba5fb9ebade6d09309b3efc5856fbcd9fbf10a9d4f7db32ed68"
     },
     "viewport": {
       "width": 1600,
@@ -930,7 +1065,7 @@
     "file": "screenshots/giving-segments.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1100,
         "height": 900
@@ -942,8 +1077,13 @@
         "height": 704
       },
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "149b54e7ba7b42238794aa3a26c5d92c819d80d89b51a0cec1a92086810256c0"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        5194,
+        3373
+      ],
+      "sha256": "533f9fbccf0abb9138ddfe99d001c9e54bbc047abba06292d0f900df50c60780"
     },
     "viewport": {
       "width": 1100,
@@ -963,7 +1103,7 @@
     "file": "screenshots/campaigns.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 2000,
         "height": 1100
@@ -975,8 +1115,13 @@
         "height": 752
       },
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "c3f8d5914d15f74c02af8e56bff3232a0d91528eb803d44549eea204a6662444"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        8433,
+        3603
+      ],
+      "sha256": "cc024880bf8632b6ef634ea9fece07e8134c1df276b12e2f346627bffd33d247"
     },
     "viewport": {
       "width": 2000,
@@ -1002,21 +1147,26 @@
     "file": "screenshots/checklist.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "05939245e0b9c10fca24d81abfb766e2dab317a7c739dc41398dc18040c3a780"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "7629461ea24c3456e0bc6930397001bd084737efdacfad411c92474c4dd9642c"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -1032,21 +1182,26 @@
     "file": "screenshots/plain-text.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "5e228424bd0cf43e2684d5f56587327129fdfde65f5874627eb91788e3543f9d"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "a70be4decd197c13fb30064944bb1a54ac973e523b9408752ef2a96c0c242a49"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -1062,21 +1217,26 @@
     "file": "screenshots/plan.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "ad3b505649b7ef5975d4340016d2c49c9426af5a4674e3dc9b25bef5dcc2df52"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "945d3c3b73f9e55c5382d608d8f3fae8d4603bb96abdee579f19a1c574366cb9"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -1092,21 +1252,26 @@
     "file": "screenshots/templates.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "1115cce6717feaa70081dd527aca0326a6056e48360d424a4d29e3b9995ab6e2"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "b3d2b136cfa264ec48af471c2fedd742a33205285790ebb78b8c4e939316d227"
     },
     "crop": [
-      720,
-      216,
-      3120,
-      2784
+      1150,
+      345,
+      4983,
+      4447
     ]
   },
   {
@@ -1122,15 +1287,20 @@
     "file": "screenshots/designer.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "c8ff172b6b8eddca6677ba7e2d7a8535baf4614884b46cf44428b8c7b5a72fbe"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "3de74f5977bfb83a945b9f3a714bf752a57e34454f79cb96fddb8b78e7bc8738"
     },
     "actions": []
   },
@@ -1147,21 +1317,26 @@
     "file": "screenshots/review.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "92aa97a26bbeb6cae51ad5372beefc3cadbb2d6e22eaec502a31a7f82c174e9f"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "49f079e2d47f6b9dc456270a72a9b8ef2e13f757b2e71f911940bb18479075c3"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -1187,15 +1362,20 @@
     "file": "screenshots/email-preview.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "24496f994e8b02b33c8af859389dd9b1399e896f4285a77d4aea1043e6e54d95"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "24b37453f2d93122bcc36252fdb41d203aa4060a2cfe8ef97bd785ffbe9e0eb6"
     }
   },
   {
@@ -1225,15 +1405,20 @@
     "file": "screenshots/email-mobile.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "2b490e6265632dd2c3f570e6139e5cb4040f93d3d3d1d5b4d864c2e778cc44cf"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "2bd8ea48cbbffa7a69f8e5eeb25a38c3d99b6fd301634649c44f1897216a6f49"
     }
   },
   {
@@ -1249,21 +1434,26 @@
     "file": "screenshots/content.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "e9f628bc5464257fadf7371804987f6d1bec6d2b673d5a5ca694f11d8ae776ee"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "3b8b9f656f76845c7a48017a52108e51cdb78767aaf24f1b953570c6b51f6d00"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -1279,21 +1469,26 @@
     "file": "screenshots/brand.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-13",
-      "sha256": "d969ab691f429948c0ac52f4691790c236c2be0fd5ef9488dd36678483e746fd"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "ef4b460fa9173140c302264f36c57977b449bda5c87955d747c96476753e07f7"
     },
     "crop": [
-      720,
-      204,
-      3120,
-      1776
+      1150,
+      326,
+      4983,
+      2836
     ]
   },
   {
@@ -1309,21 +1504,26 @@
     "file": "screenshots/send-checks.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "abaecf33fe71531965cc878f6f7337ebb57aaaa1dc508f8a8c3f412407311449"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "7f4149a36846dca17a14d07b4f812799c81ac82b4a8c4d02061717d7f85d505e"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -1339,21 +1539,26 @@
     "file": "screenshots/delivery.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "fdf492104367c949583905c494f022cbefb2859975af5495e79a44385c0fc991"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "892ed09856322caa55def85457615c34d15827eabb8a9725e6048630d3b5758d"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -1377,10 +1582,10 @@
       }
     ],
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ],
     "steps": [
       "Open Send time in the campaign checklist and choose Schedule or Send now.",
@@ -1390,15 +1595,20 @@
     "file": "screenshots/schedule.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "4a3b642aaf35dbf6c30c489c97bc338e0abfe2d91f5e9504639f9b7764b611b9"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "a20a3d13a6290ecf7d674151b4814b3cca88b84695542f3a6945ce6a986f7bae"
     }
   },
   {
@@ -1414,21 +1624,26 @@
     "file": "screenshots/automations.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "6d41baf912b637ef076736e9e2ce599b24ee8522839e16046477953b195c67d9"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "b850fff46da085cfdec2b936ffd3ba0f924bb1eacc11a0cc22d91572001b79cc"
     },
     "crop": [
-      720,
-      216,
-      3120,
-      2670
+      1150,
+      345,
+      4983,
+      4265
     ]
   },
   {
@@ -1444,21 +1659,26 @@
     "file": "screenshots/flow-templates.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "9b547d5034239af85901c84f9c32e5a51b0c9e9bb93fe8fe6a8d4208098c7581"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "4ec34ff6e3367fdb3c8ffceb6e05ca0d2b841f9d2f38d604fac360e9aa73ef15"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -1474,21 +1694,26 @@
     "file": "screenshots/flow.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "36fccb02b79aaa776b355a9e96368cc2f8cf07ca6d191c95adc873640fc958cc"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "69b98fa272c4eb55c5abec7a4fe2d79c4d33a8fce745b8808316525f8ab34a39"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -1504,21 +1729,26 @@
     "file": "screenshots/flow-results.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "c73ea8d59944893e4e249f14c62d3e61b09fb2f9b9f0e34207d5ec4eafa39b43"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "d6a9eaa17d2b8146f7248f86d0f90f21341651562f3d83d828a9960b09d5fccc"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -1534,21 +1764,26 @@
     "file": "screenshots/forms.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "9784f8786b50378e4efc1f6bb1d8e6c52a3c74339d8701cf7aa4a5b2343761dd"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "39563302c4369789b1e9fc7b88e3de4d42129f86d31a7c8d8c23ddec78ca0c17"
     },
     "crop": [
-      720,
-      180,
-      3120,
-      2670
+      1150,
+      288,
+      4983,
+      4264
     ]
   },
   {
@@ -1564,15 +1799,20 @@
     "file": "screenshots/form-editor.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "796dd5254ae623b263cb694d6030d8cf8ed81bd260b9ab9049e6bf580eded87f"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "0d697cba816e6752146065ad69bb0b35864ccb1133158f47ff9e38e0fe95f570"
     }
   },
   {
@@ -1588,15 +1828,20 @@
     "file": "screenshots/embedded.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "33e3092bd83905018daf3b15088ff11a4f75a7f7ef2447f51cdba708dc62fb8f"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "0fe58093080028df77bc02cb7a93af235e1774f4d28943b727996144b543345b"
     }
   },
   {
@@ -1612,15 +1857,20 @@
     "file": "screenshots/popup.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "6e4ba26173783e44a90edf035a54a93810217b29e3ec238f9053d2fb720b4fab"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "1e64d2f2f9d16cd503e5fc07255a2d5e74e2bc9665acea1668d34952d819842a"
     }
   },
   {
@@ -1636,15 +1886,20 @@
     "file": "screenshots/landing.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "8042504eb5bbddf0d0ef0cbdff50d65cfd1ad22aaec4cf9895f63d141458f70f"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "c89362eab8820435ae942ba06cbcfd7228902481cface236588efc58df9dea79"
     }
   },
   {
@@ -1663,15 +1918,20 @@
     "file": "screenshots/public-signup-background.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 850
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "584e6e292deef4c4ceafe74c21738fa6e0ef3254c3d0d27eb1af9eb69d2683a7"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4073
+      ],
+      "sha256": "2c943fca02de834bec4f712c00ad73c3cd3ce1764eed6371f8b0cebc3f06e972"
     }
   },
   {
@@ -1687,21 +1947,26 @@
     "file": "screenshots/surveys.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "f364cae4755ec50b7ee73dd75bfcfa13a332926dc18c0c47f7edb60e42d56558"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "a961ee637f783fdcebaeef4b06e59a70948d39c536bb2705b8c3203897b1dfaa"
     },
     "crop": [
-      696,
-      204,
-      3144,
-      2400
+      1112,
+      326,
+      5021,
+      3833
     ]
   },
   {
@@ -1717,15 +1982,20 @@
     "file": "screenshots/survey-editor.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "7a0ea71f1b9ecf5a3d9c69ec727738e10b3191a0140924f26bcaab84a0e81ec1"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "d8c7501b9db72d1650e23eba2dfaf9482bd4fd20846e03ab1a718b3082e3958b"
     }
   },
   {
@@ -1741,21 +2011,26 @@
     "file": "screenshots/preferences.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "c92dfea7974b0470ef480492f1e0724d60ede4690831b521c5061e5dea0d3405"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "bd8e790c275825e65c740441ed5f3a805e743eea38085231ad48e373cef6327d"
     },
     "crop": [
-      696,
-      204,
-      3144,
-      2400
+      1112,
+      326,
+      5021,
+      3833
     ]
   },
   {
@@ -1771,21 +2046,26 @@
     "file": "screenshots/form-results.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "ef6a37bbe76d079d270814829e93993349627506e3b12ec39f18dfd015fba72a"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "3e4a794699dc331dd3450ee407aa877338dc78ded022a1ce7cdfbaa99a02524e"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -1801,21 +2081,26 @@
     "file": "screenshots/inbox.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "db7745d95ecc7bf22d1501f503a54f88f63227e5a2950ec5172ff4678b50cd6a"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "9abd20f016ecb2fb6eb1345a2f7855121765bf0335aa49dc7c33365c3658f45c"
     },
     "crop": [
       0,
       0,
-      3840,
-      2760
+      6133,
+      4408
     ]
   },
   {
@@ -1837,7 +2122,7 @@
     "file": "screenshots/inbox-notifications.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
@@ -1849,8 +2134,13 @@
         "height": 680
       },
       "theme": "light",
-      "captured_at": "2026-12-13",
-      "sha256": "e305307e376f3b7b2332acc7fe20cf4b60d8edc412f0d1abacbe46ec538efb87"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        3258
+      ],
+      "sha256": "ab0c263641b021af77e74aa41e53a88e12de6fd8c422853fb7e24d1c5cb0548f"
     }
   },
   {
@@ -1866,21 +2156,26 @@
     "file": "screenshots/conversation.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "d08d530e8311ed581724778a9c10b5d2f5235d3c2b644944e3020142134bc0bc"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "c0e39891d3989975b1663299af807ea20bfb0c9ebb7b2605cb218fffbc1239e4"
     },
     "crop": [
       0,
       0,
-      3840,
-      2760
+      6133,
+      4408
     ]
   },
   {
@@ -1896,21 +2191,26 @@
     "file": "screenshots/compose.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "b4c29bd2c7ac652ba7818503de7c6ad53ce3a6b2179acc910afc0145d77c1a37"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "d3aaa0bc7f1c47aec50898a97827c2b521036e179550ab25c55df5b7d36f882e"
     },
     "crop": [
       0,
       0,
-      3840,
-      2760
+      6133,
+      4408
     ]
   },
   {
@@ -1926,21 +2226,26 @@
     "file": "screenshots/inbox-templates.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "3e37164b210a43038f79c53c9fbd7fd8191c1f33c002b2b78303cc8c5ed729eb"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "007521d8f9892199831f7f9a974be048ec768274f5fa98410819987a577022cc"
     },
     "crop": [
       0,
       0,
-      3840,
-      2760
+      6133,
+      4408
     ]
   },
   {
@@ -1956,21 +2261,26 @@
     "file": "screenshots/inbox-sources.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "1dc377c2c211f44c19ea9a3033bcddaef1c65d91cc0c5cc0f6d896c01fe44c59"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "67b874d327abdf34310db7c880878a8b2f464a44533257b5bd8e3d61e35c7997"
     },
     "crop": [
       0,
       0,
-      3840,
-      2760
+      6133,
+      4408
     ]
   },
   {
@@ -1986,21 +2296,26 @@
     "file": "screenshots/analytics.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "cbd2fb7c3970adff59746e6adb266635767073082009f61914a36cb824938f3c"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "9229a73b1c2561df1e7993a96d317d0764f6c3e6fbb41b52f1159eb7144f9bd5"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -2016,21 +2331,26 @@
     "file": "screenshots/custom-reports.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "848fac4d8b02c49aeaf7beb214e741b3eed4cd5e6099f816b53ad358c7914e6d"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "72372c138fef7ca24977cf2578d8d4a9a0470ca2662220ab440af8b5f8550a20"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -2044,23 +2364,28 @@
       "Check the private or shared setting before distributing a signed-in report link."
     ],
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ],
     "file": "screenshots/report-builder.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "9f16c13c4178660bf414a8270086c96acce5d6d3d3b0affe43ebd251fa41b78d"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "ca467635918baaaa649c727c593b009e1f866e37bd3cdc80402037c672914487"
     }
   },
   {
@@ -2076,21 +2401,26 @@
     "file": "screenshots/audience-analytics.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "8777cd3406c4fcd3fe000e6879c6bf8339a49219bfa6e654d63dd1d5db54cd95"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "164bbfe2f7495ef8cd58333ba68a29772b5c2d80f11d1837922a4478cc174191"
     },
     "crop": [
-      720,
-      180,
-      3120,
-      2670
+      1150,
+      288,
+      4983,
+      4264
     ]
   },
   {
@@ -2107,15 +2437,20 @@
     "file": "screenshots/subscriber-notifications.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1600,
         "height": 1100
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "9742006aa3bc6dc87f36e8a95d6442f4caab0105927ed66c1db280f2fbd7ccf6"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        7667,
+        5271
+      ],
+      "sha256": "e1399c8a9bbb7b92f50631cce3069197a4d2ce331c5d6a0da55440f8fa733242"
     },
     "focus_offset_css": 175,
     "viewport": {
@@ -2123,10 +2458,10 @@
       "height": 1100
     },
     "crop": [
-      2832,
-      495,
-      1836,
-      2036
+      4523,
+      791,
+      2933,
+      3252
     ]
   },
   {
@@ -2142,21 +2477,26 @@
     "file": "screenshots/writing-ai.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "ae1b6645d49ed882f3908606cfbab1c1af36986f491b3cce3d55b1c46a278691"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "99524d3bcec597cea919c1f451d6fa0189f02292bd68eb4302a48fb1639bb419"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -2172,21 +2512,26 @@
     "file": "screenshots/analytics-ai.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "91f8eca49612a6185a5329e1a99518832eff781cdb8637e90219c9a9cfb77288"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "11c14ae1b6447a83a5fda20d2d6819b45286863aada21238a3425122c1fa30f7"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -2212,10 +2557,10 @@
       }
     ],
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ],
     "steps": [
       "Provide the source text and the specific change you need.",
@@ -2225,15 +2570,20 @@
     "file": "screenshots/writing-actions.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "9308a9a75c7aecee5584c3c3f8b2019c7bfbfe9d49215f06f06fa9624a731993"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "8a83381eabf76d323b8b453969f8f737dda1c5c0420d409fb67aef86083da8c8"
     }
   },
   {
@@ -2256,21 +2606,26 @@
     "file": "screenshots/manual-search.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-13",
-      "sha256": "02296708921ee69fa35672ed3cc08db40517b1cd779e2b081ae221b9126fe367"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "2a844249069780c1aa6b9a0477c85cc36729d73a0dac58a6c24648ef46a8e1bd"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -2279,10 +2634,10 @@
     "title": "Review interactions by country",
     "route": "audience.php?view=analytics&section=locations",
     "crop": [
-      1650,
-      336,
-      2190,
-      2400
+      2635,
+      537,
+      3498,
+      3833
     ],
     "steps": [
       "Choose a report period and open Interaction Locations. Pins and table rows group recorded activity by country.",
@@ -2294,19 +2649,20 @@
     "file": "screenshots/interaction-locations.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "f4ff4377055e7fd99d22a4f14836ae2247545d2afeb6789ee03d6e415795edb2",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "7f347f87f9aee3e00dde83691953b71886b0095f5211916293c86a3e7cb5551e"
     }
   },
   {
@@ -2315,10 +2671,10 @@
     "title": "Review a scheduled campaign before send time",
     "route": "audience.php?view=campaign&id=2",
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ],
     "steps": [
       "Confirm the scheduled campaign, send time and displayed timezone. The countdown shows time remaining.",
@@ -2328,19 +2684,20 @@
     "file": "screenshots/scheduled-campaign.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "6a963f43a29df95df90f01e243091cae833e380279d5279ef6f50d7d46cbf0e4",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "23a7cb3a1592d6e5b8a8855a3571d54ad276c202d71767b3ebebe51589bf7740"
     }
   },
   {
@@ -2362,15 +2719,20 @@
     "file": "screenshots/form-image-alignment.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "098aff52fe038818cd5015aa6056ea9ac7113d98d527538b5719fcacbed53e95"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "bd5d7ac1733c139140ef2c05d9291e51e82ae5083c45ec722f9ff63afdf75b46"
     }
   },
   {
@@ -2392,15 +2754,20 @@
     "file": "screenshots/inbox-forward.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "9a55482d62e3ba53bdfff2ae486b72d2a20c7a50f5adbec0dd536dd0a562612b"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "befe41f4f9725a02ed3056db89d8e46528485d185c0f76d1a40fa0a5dc44d41c"
     }
   },
   {
@@ -2410,10 +2777,10 @@
     "route": "audience.php?view=contact&id=1",
     "focus": "#person-interaction-locations",
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ],
     "steps": [
       "Open the connection profile and find Interaction Locations.",
@@ -2423,19 +2790,20 @@
     "file": "screenshots/profile-interaction-locations.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "51d43a2428fba8ade27ff4617893e0eb76c3a6db5fee4e09eb454f9d3d8162ed",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "5f0df768a756dc79c0d5ca639a4bb6acb32e810d2711dcff17cac28b15e4afa7"
     }
   },
   {
@@ -2451,15 +2819,20 @@
     "file": "screenshots/audience-defaults.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1600,
         "height": 1100
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "627b9bccf6f82dca135e91b166e241c99dc7ae0f9ff0563fe45bf8a9afadc5a8"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        7667,
+        5271
+      ],
+      "sha256": "9cd9f4917371458ef057c6352992c46d1b1f2d71347f8e6ae85805cf90dddbe8"
     },
     "viewport": {
       "width": 1600,
@@ -2480,15 +2853,20 @@
     "file": "screenshots/audience-bounce-cleaning.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1600,
         "height": 1100
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-12",
-      "sha256": "422c3fb2b37c0a0b12538e001c34636d973f402ff8ffa04e485cb62803eb5156"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        7667,
+        5271
+      ],
+      "sha256": "a05e4751def7a37b7849d1de30b26cee3b843795e47b7d7f2c57656e46b3c7b0"
     },
     "focus_offset_css": 175,
     "viewport": {
@@ -2496,10 +2874,10 @@
       "height": 1100
     },
     "crop": [
-      2832,
-      494,
-      1836,
-      1232
+      4523,
+      789,
+      2933,
+      1968
     ]
   }
 ]

@@ -18,6 +18,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import BaseDocTemplate, PageTemplate, Frame, Paragraph, Spacer, PageBreak, Table, TableStyle, Image, KeepTogether, CondPageBreak, Flowable, Preformatted, NextPageTemplate, FrameBreak, FrameSplitter
 from pypdf import PdfReader, PdfWriter
+from guide_quality import compress_large_figures
 
 # Binary Flate streams avoid ASCII85's extra size for high-resolution captures.
 rl_config.useA85=False
@@ -30,8 +31,13 @@ M=42
 CW=W-2*M
 GUTTER=24
 COL=(CW-GUTTER)/2
-TEAL=colors.HexColor('#0f766e'); INK=colors.HexColor('#172033'); MUTED=colors.HexColor('#667085')
-BORDER=colors.HexColor('#dfe4ec'); PALE=colors.HexColor('#e7f6f3'); BLUE=colors.HexColor('#2457d6')
+SETTINGS=json.loads((ROOT/'scripts/manual/guide-settings.json').read_text())
+CAPTURE_DPI=SETTINGS['capture_dpi']
+PALETTE=SETTINGS['palette']
+IRIS_HEX=PALETTE['iris']; LINK_HEX=PALETTE['iris_hover']
+INK_HEX=PALETTE['ink']; MUTED_HEX=PALETTE['quiet']
+IRIS=colors.HexColor(IRIS_HEX); INK=colors.HexColor(INK_HEX); MUTED=colors.HexColor(MUTED_HEX)
+BORDER=colors.HexColor(PALETTE['line']); PALE=colors.HexColor(PALETTE['iris_tint'])
 FONTDIR=Path('/System/Library/Fonts/Supplemental')
 for name,file in [('Body','Arial.ttf'),('Bold','Arial Bold.ttf'),('Italic','Arial Italic.ttf')]:
     if (FONTDIR/file).exists():pdfmetrics.registerFont(TTFont(name,str(FONTDIR/file)))
@@ -43,13 +49,13 @@ STYLE={
  'caption':ParagraphStyle('caption',fontName='Body',fontSize=7.5,leading=10,textColor=MUTED,spaceAfter=9),
  'h2':ParagraphStyle('h2',fontName='Bold',fontSize=22,leading=26,textColor=INK,spaceAfter=13,keepWithNext=True),
  'h3':ParagraphStyle('h3',fontName='Bold',fontSize=14,leading=18,textColor=INK,spaceBefore=12,spaceAfter=7,keepWithNext=True),
- 'h4':ParagraphStyle('h4',fontName='Bold',fontSize=10.5,leading=14,textColor=TEAL,spaceBefore=10,spaceAfter=5,keepWithNext=True),
- 'kicker':ParagraphStyle('kicker',fontName='Bold',fontSize=8,leading=11,textColor=TEAL,spaceAfter=10,tracking=1.4,keepWithNext=True),
+ 'h4':ParagraphStyle('h4',fontName='Bold',fontSize=10.5,leading=14,textColor=IRIS,spaceBefore=10,spaceAfter=5,keepWithNext=True),
+ 'kicker':ParagraphStyle('kicker',fontName='Bold',fontSize=8,leading=11,textColor=IRIS,spaceAfter=10,tracking=1.4,keepWithNext=True),
  'intro':ParagraphStyle('intro',fontName='Body',fontSize=11,leading=16,textColor=MUTED,spaceAfter=16),
  'step':ParagraphStyle('step',fontName='Body',fontSize=9.2,leading=13,textColor=INK,leftIndent=24,firstLineIndent=-24,spaceAfter=7),
  'cell':ParagraphStyle('cell',fontName='Body',fontSize=7.8,leading=10.5,textColor=INK),
  'toc':ParagraphStyle('toc',fontName='Body',fontSize=11,leading=16,textColor=INK,spaceAfter=0),
- 'code':ParagraphStyle('code',fontName='Courier',fontSize=7,leading=9.5,textColor=INK,backColor=colors.HexColor('#f6f7fb'),borderPadding=7,leftIndent=8,rightIndent=8,spaceBefore=7,spaceAfter=14),
+ 'code':ParagraphStyle('code',fontName='Courier',fontSize=7,leading=9.5,textColor=INK,backColor=colors.HexColor(PALETTE['canvas']),borderPadding=7,leftIndent=8,rightIndent=8,spaceBefore=7,spaceAfter=14),
 }
 STYLE['table_cell']=ParagraphStyle('table-cell',parent=STYLE['body'],fontSize=9,leading=12,spaceAfter=0)
 for style in STYLE.values():
@@ -64,8 +70,10 @@ REVERSE['code'].backColor=colors.black
 
 CHAPTERS=json.loads((DATA/'online-chapters.json').read_text())
 SHOTS=json.loads((DATA/'screenshots.json').read_text())
+for shot in SHOTS:
+    if shot.get('error') or shot['capture'].get('dpi') != CAPTURE_DPI:
+        raise ValueError(f"Recapture {shot['id']} at {CAPTURE_DPI} DPI before building.")
 VERSION=(ROOT/'VERSION').read_text().strip()
-CAPTURE_DPI=435
 CAPTURE_DATE=date.fromisoformat(max(shot['captured_at'] for shot in SHOTS))
 EDITION_DATE=f'{CAPTURE_DATE:%B} {CAPTURE_DATE.day}, {CAPTURE_DATE.year}'
 README_BYTES=(ROOT/'README.md').read_bytes()
@@ -116,12 +124,12 @@ def inline(e):
         if c.tag in ('strong','b'):value+='<b>'+inner+'</b>'
         elif c.tag in ('em','i'):value+='<i>'+inner+'</i>'
         elif c.tag=='br':value+='<br/>'
-        elif c.tag in ('code','kbd'):value+='<font color="#0f766e">'+inner+'</font>'
+        elif c.tag in ('code','kbd'):value+=f'<font color="{IRIS_HEX}">'+inner+'</font>'
         elif c.tag=='a':
             href=c.get('href',''); key=None
             if href.startswith('#'):key=CH_IDS.get(href[1:])
             elif href.split('?')[0] in ROUTE_CH:key='chapter-'+str(ROUTE_CH[href.split('?')[0]])
-            value+=f'<link href="#{key}" color="#2457d6">{inner}</link>' if key else inner
+            value+=f'<link href="#{key}" color="{LINK_HEX}">{inner}</link>' if key else inner
         else:value+=inner
         value+=esc(c.tail or '')
     return value
@@ -146,7 +154,7 @@ def heading(s,key,level=1,style='h3',chapter=None,reverse=False):
 def card(title,body,warning=False):
     cells=[p(esc(title),'h4')]+[p(esc(s)) for s in body]
     t=Table([[cells]],colWidths=[COL],hAlign='LEFT')
-    t.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,-1),colors.HexColor('#fff3d8') if warning else PALE),('BOX',(0,0),(-1,-1),.5,BORDER),('LINEBEFORE',(0,0),(0,0),3,TEAL),('LEFTPADDING',(0,0),(-1,-1),15),('RIGHTPADDING',(0,0),(-1,-1),15),('TOPPADDING',(0,0),(-1,-1),5),('BOTTOMPADDING',(0,0),(-1,-1),7)]))
+    t.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,-1),colors.HexColor('#fff3d8') if warning else PALE),('BOX',(0,0),(-1,-1),.5,BORDER),('LINEBEFORE',(0,0),(0,0),3,IRIS),('LEFTPADDING',(0,0),(-1,-1),15),('RIGHTPADDING',(0,0),(-1,-1),15),('TOPPADDING',(0,0),(-1,-1),5),('BOTTOMPADDING',(0,0),(-1,-1),7)]))
     return t
 
 def draw_vector_logo(canvas,x,y,width):
@@ -174,21 +182,21 @@ def draw_vector_logo(canvas,x,y,width):
 class Cover(Flowable):
     def __init__(self):super().__init__();self.width=CW;self.height=685
     def draw(self):
-        c=self.canv;c.saveState();c.setFillColor(colors.HexColor('#f6f7fb'));c.roundRect(0,0,CW,self.height,20,stroke=0,fill=1)
+        c=self.canv;c.saveState();c.setFillColor(colors.HexColor(PALETTE['canvas']));c.roundRect(0,0,CW,self.height,20,stroke=0,fill=1)
         c.setFillColor(PALE);c.circle(CW-32,self.height-64,126,stroke=0,fill=1)
-        c.setStrokeColor(colors.HexColor('#b4d7d2'));c.setLineWidth(.8);c.circle(CW-68,self.height-14,92,stroke=1,fill=0)
+        c.setStrokeColor(colors.HexColor(PALETTE['strong_line']));c.setLineWidth(.8);c.circle(CW-68,self.height-14,92,stroke=1,fill=0)
         draw_vector_logo(c,30,592,205)
-        c.setFillColor(TEAL);c.setFont('Bold',9);c.drawString(30,548,'MOED REFERENCE GUIDE')
+        c.setFillColor(IRIS);c.setFont('Bold',9);c.drawString(30,548,'MOED REFERENCE GUIDE')
         c.setFillColor(INK);c.setFont('Bold',39)
         for y,s in [(493,'Comprehensive'),(445,'User Manual')]:c.drawString(30,y,s)
         obj=p('Plan engagements. Keep relationship history.<br/>Coordinate follow-up. Manage communication.<br/>Protect and recover shared records.','intro');obj.wrap(CW-65,120);obj.drawOn(c,30,346)
         c.setFillColor(colors.white);c.roundRect(30,193,CW-60,119,12,stroke=0,fill=1)
-        c.setFillColor(TEAL);c.setFont('Bold',8);c.drawString(47,287,'ONE CONNECTED WORKFLOW')
+        c.setFillColor(IRIS);c.setFont('Bold',8);c.drawString(47,287,'ONE CONNECTED WORKFLOW')
         for y,s in [(264,'Inquiry  >  Engagement  >  Presentations'),(242,'People  >  Chron and email  >  Follow-up'),(220,'Financial closeout  >  Relationship history')]:c.setFillColor(INK);c.setFont('Body',11);c.drawString(47,y,s)
         c.setFillColor(MUTED);c.setFont('Body',9);c.drawString(30,143,f'Application version {VERSION}  |  {EDITION_DATE}')
         c.drawString(30,124,'Comprehensive Guide for this application release')
         c.drawString(30,106,'Reviewer, editor, and administrator reference')
-        c.setFillColor(TEAL);c.setFont('Bold',10);c.drawString(30,68,'Open contents  >');c.linkRect('', 'contents',(30,58,166,84),relative=1,thickness=0)
+        c.setFillColor(IRIS);c.setFont('Bold',10);c.drawString(30,68,'Open contents  >');c.linkRect('', 'contents',(30,58,166,84),relative=1,thickness=0)
         c.setFont('Body',8);c.setFillColor(MUTED);c.drawString(30,35,'Clickable chapters, topic finder, bookmarks, and related-topic navigation')
         c.restoreState()
 
@@ -221,7 +229,7 @@ class ManualDoc(BaseDocTemplate):
         self.page_chapters[doc.page]=self.current_ch
         if doc.page==1:return
         reverse=self.pageTemplate.id.startswith('readme')
-        accent=colors.white if reverse else TEAL;muted=colors.white if reverse else MUTED
+        accent=colors.white if reverse else IRIS;muted=colors.white if reverse else MUTED
         c.saveState();c.setStrokeColor(colors.HexColor('#555555') if reverse else BORDER);c.setLineWidth(.5);c.line(M,H-33,W-M,H-33);c.line(M,32,W-M,32)
         if len(self.pageTemplate.frames)==2:
             top=max(frame._y1+frame._height for frame in self.pageTemplate.frames)
@@ -309,8 +317,8 @@ def nodes(e,ch):
                     if previous is not None:
                         previous.tail=(previous.tail or '').rstrip()+' '
                 content=inline(piece)
-                out.append(p(f'<font color="#0f766e"><b>{n:02}</b></font>   '+content,'step'))
-            else:out.append(p('<font color="#0f766e"><b>•</b></font>   '+inline(li),'step'))
+                out.append(p(f'<font color="{IRIS_HEX}"><b>{n:02}</b></font>   '+content,'step'))
+            else:out.append(p(f'<font color="{IRIS_HEX}"><b>•</b></font>   '+inline(li),'step'))
         return out
     if e.tag=='table':return table_from(e)
     if e.tag=='dl':
@@ -417,7 +425,7 @@ SUPPLEMENTS[12].append(('Delete inactive users individually or in a group',[
 def related(ch,known):
     links=[]
     for n in RELATED[ch]:
-        key='chapter-'+str(n);page=known.get(key,'...');links.append(f'<link href="#{key}" color="#2457d6">{esc(SHORT[n-1])} (p. {page})</link>')
+        key='chapter-'+str(n);page=known.get(key,'...');links.append(f'<link href="#{key}" color="{LINK_HEX}">{esc(SHORT[n-1])} (p. {page})</link>')
     return p('<b>Related chapters:</b> '+'  /  '.join(links),'small')
 
 SUPPLEMENTS[12].append(('Backups include uploaded files',[
@@ -471,7 +479,7 @@ class ScreenshotRegion(Flowable):
 def screenshot_page(s,number,known):
     ch=s['chapter'];out=[NextPageTemplate('wide'),PageBreak(),p(f'CHAPTER {ch:02}  /  ILLUSTRATED WALKTHROUGH','kicker'),heading(s['title'],'shot-'+s['id'],1,'h3')]
     split=(len(s['steps'])+1)//2;columns=[[],[]]
-    for n,step in enumerate(s['steps'],1):columns[0 if n<=split else 1].append(p(f'<font color="#0f766e"><b>{n:02}</b></font>   '+esc(step),'step'))
+    for n,step in enumerate(s['steps'],1):columns[0 if n<=split else 1].append(p(f'<font color="{IRIS_HEX}"><b>{n:02}</b></font>   '+esc(step),'step'))
     if s.get('note'):columns[1].append(p('<b>Screenshot context:</b> '+esc(s['note']),'small'))
     columns[1].append(related(ch,known))
     instructions=Table([[columns[0],'',columns[1]]],colWidths=[COL,GUTTER,COL],hAlign='LEFT')
@@ -497,7 +505,7 @@ def readme_inline(e):
         elif child.tag=='a':
             value+=inner
             href=child.get('href','')
-            if href and href!=child.text_content():value+=' <font color="#667085">('+esc(href)+')</font>'
+            if href and href!=child.text_content():value+=f' <font color="{MUTED_HEX}">('+esc(href)+')</font>'
         else:value+=inner
         value+=esc(child.tail or '')
     return value
@@ -512,7 +520,7 @@ def readme_nodes(e):
         out=[]
         for number,li in enumerate(e.findall('./li'),int(e.get('start','1'))):
             marker=f'{number:02}' if e.tag=='ol' else '•'
-            prefix=f'<font color="#0f766e"><b>{marker}</b></font>   '
+            prefix=f'<font color="{IRIS_HEX}"><b>{marker}</b></font>   '
             block_tags={'p','ul','ol','pre','blockquote'}
             if not any(c.tag in block_tags for c in li):out.append(rp(prefix+readme_inline(li),'step'))
             else:
@@ -583,12 +591,12 @@ def story(known):
     out=[Cover(),NextPageTemplate('wide'),PageBreak(),heading('Contents','contents',0,'h2',0),p('Select a chapter or use the PDF bookmarks panel. Printed page numbers are the same as the page numbers in your PDF reader.','intro')]
     contents=[[],[]]
     for n,c in enumerate(CHAPTERS,1):
-        key='chapter-'+str(n);row=[[p(f'<font color="#0f766e"><b>{n:02}</b></font>','toc'),p(f'<link href="#{key}" color="#172033">{esc(c["title"])}</link>','toc'),p(f'<link href="#{key}" color="#0f766e">{known.get(key,"...")}</link>','toc')]]
+        key='chapter-'+str(n);row=[[p(f'<font color="{IRIS_HEX}"><b>{n:02}</b></font>','toc'),p(f'<link href="#{key}" color="{INK_HEX}">{esc(c["title"])}</link>','toc'),p(f'<link href="#{key}" color="{IRIS_HEX}">{known.get(key,"...")}</link>','toc')]]
         t=Table(row,colWidths=[28,COL-60,32]);t.setStyle(TableStyle([('VALIGN',(0,0),(-1,-1),'TOP'),('LINEBELOW',(0,0),(-1,-1),.4,BORDER),('TOPPADDING',(0,0),(-1,-1),10),('BOTTOMPADDING',(0,0),(-1,-1),10)]));contents[0 if n<=7 else 1].append(t)
     toc=Table([[contents[0],'',contents[1]]],colWidths=[COL,GUTTER,COL]);toc.setStyle(TableStyle([('VALIGN',(0,0),(-1,-1),'TOP'),('LEFTPADDING',(0,0),(-1,-1),0),('RIGHTPADDING',(0,0),(-1,-1),0)]));out.append(toc)
-    out.extend([Spacer(1,16),p(f'<link href="#topics" color="#2457d6"><b>Alphabetical topic finder</b> - p. {known.get("topics","...")}</link>')])
-    out.append(p(f'<link href="#appendix-readme" color="#2457d6"><b>Appendix A: complete current README.md</b> - p. {known.get("appendix-readme","...")}</link>'))
-    out.extend([NextPageTemplate('columns'),PageBreak(),heading('How to use this manual','how-to-use',0,'h2',0),p('Start with your task, then use the illustrated walkthroughs','intro'),card('Navigate in four ways',['Use the clickable contents for chapters; use the bookmarks panel for sections and screenshots; follow Related chapters links for connected work; or use the alphabetical topic finder. Every page has Contents, Topic finder, Previous, Next, and Chapter start links.']),Spacer(1,16),card('Choose your starting point',['Start your day: Daily dashboard and Work queue. Plan an event: Booking pipeline, then Engagements. Send or file correspondence: Chron and email. Submit expenses: Reimbursements. Look up a person: People and organizations.','Read the short chapter guidance first, then follow the matching screenshot walkthrough. Administrator-only actions are labeled. The technical repository README is separated in Appendix A for operators.']),p('Scope and edition','h3'),p(f'This manual describes the MOED browser application at application version {VERSION}, updated on {EDITION_DATE}. This edition refreshes the everyday workflows through version {VERSION}: task filtering and bulk updates, event planning and retained history, presentation Archive and Delete controls, scoped QR statistics resets, map filter changes, reimbursement selection, PDF/CSV packages, optional receipt photo reduction and size review, email cards, the engagement toolbar and venue address confirmation, highlighted draft recovery, email template drafts and the single-pane editor, side-by-side standard task panes, direct links from Work Queue to engagement tasks, and administrator unlock dialogs, navigation review badges, aligned action icons, and Account-based reimbursement naming. It retains ai coach conversations, interactive walkthroughs, answer feedback, administrator request review, and verified guidance improvements. It also documents chunked PowerPoint and PDF uploads, visible progress, retries, and the 500 MB PowerPoint limit and the exact entry points for event creation and presentation uploads. ai coach is available only when enabled for the installation. Existing account, deletion, and record-management guidance is retained. It covers reviewer, editor, and administrator workflows and the configured Mattermost integration. Deployment-specific settings may change names, reminder windows, available integrations, or branding.'),p('The 14 chapters follow the sidebar User Manual. Each begins with the reference guidance and continues with illustrated walkthroughs. Section and figure headings also appear as PDF bookmarks.'),p('Screenshots and example records','h3'),p('Screenshots were captured from an isolated local preview using native 435 DPI PNG images without resizing or sharpening. The PDF preserves at least 435 effective DPI for each image, and each figure records its capture date. Cedar Grove Community, Jordan Parker, Alex Morgan, Example Conference, Avery Host, Casey Speaker, and their events and inquiries are fictional training examples. A few existing preview records and the preview account name may appear in directory or account views. No production messages were sent and no invitations were submitted.'),p('The previews have no connected Mattermost service. Mail is disabled or uses a local development log; no email was queued during screenshot capture. Those capabilities are documented from the application guide and source; screenshots label the configuration limitation. Empty financial/statistics views represent a new training record, not a claim that the feature is unavailable.'),p('Screenshots show selected viewports and form sections. Scroll in the application to continue longer forms. Zoom into the PDF for fine control labels. Most screenshots use the light theme; dark theme and mobile navigation are illustrated separately.'),p('Meaning of access labels','h3'),p('<b>Reviewer:</b> read records, export, inspect statistics, and manage the personal account.<br/><b>Editor:</b> additionally create, edit, archive/restore, manage work, and correspond.<br/><b>Administrator:</b> additionally govern users, audit, backups, and permanent deletion.'),related(1,known)])
+    out.extend([Spacer(1,16),p(f'<link href="#topics" color="{LINK_HEX}"><b>Alphabetical topic finder</b> - p. {known.get("topics","...")}</link>')])
+    out.append(p(f'<link href="#appendix-readme" color="{LINK_HEX}"><b>Appendix A: complete current README.md</b> - p. {known.get("appendix-readme","...")}</link>'))
+    out.extend([NextPageTemplate('columns'),PageBreak(),heading('How to use this manual','how-to-use',0,'h2',0),p('Start with your task, then use the illustrated walkthroughs','intro'),card('Navigate in four ways',['Use the clickable contents for chapters; use the bookmarks panel for sections and screenshots; follow Related chapters links for connected work; or use the alphabetical topic finder. Every page has Contents, Topic finder, Previous, Next, and Chapter start links.']),Spacer(1,16),card('Choose your starting point',['Start your day: Daily dashboard and Work queue. Plan an event: Booking pipeline, then Engagements. Send or file correspondence: Chron and email. Submit expenses: Reimbursements. Look up a person: People and organizations.','Read the short chapter guidance first, then follow the matching screenshot walkthrough. Administrator-only actions are labeled. The technical repository README is separated in Appendix A for operators.']),p('Scope and edition','h3'),p(f'This manual describes the MOED browser application at application version {VERSION}, updated on {EDITION_DATE}. This edition refreshes the everyday workflows through version {VERSION}: task filtering and bulk updates, event planning and retained history, presentation Archive and Delete controls, scoped QR statistics resets, map filter changes, reimbursement selection, PDF/CSV packages, optional receipt photo reduction and size review, email cards, the engagement toolbar and venue address confirmation, highlighted draft recovery, email template drafts and the single-pane editor, side-by-side standard task panes, direct links from Work Queue to engagement tasks, and administrator unlock dialogs, navigation review badges, aligned action icons, and Account-based reimbursement naming. It retains ai coach conversations, interactive walkthroughs, answer feedback, administrator request review, and verified guidance improvements. It also documents chunked PowerPoint and PDF uploads, visible progress, retries, and the 500 MB PowerPoint limit and the exact entry points for event creation and presentation uploads. ai coach is available only when enabled for the installation. Existing account, deletion, and record-management guidance is retained. It covers reviewer, editor, and administrator workflows and the configured Mattermost integration. Deployment-specific settings may change names, reminder windows, available integrations, or branding.'),p('The 14 chapters follow the sidebar User Manual. Each begins with the reference guidance and continues with illustrated walkthroughs. Section and figure headings also appear as PDF bookmarks.'),p('Screenshots and example records','h3'),p(f'Screenshots were captured from an isolated local preview using native {CAPTURE_DPI} DPI PNG images without resizing or sharpening. The PDF preserves at least {CAPTURE_DPI} effective DPI for each image, and each figure records its capture date. Cedar Grove Community, Jordan Parker, Alex Morgan, Example Conference, Avery Host, Casey Speaker, and their events and inquiries are fictional training examples. A few existing preview records and the preview account name may appear in directory or account views. No production messages were sent and no invitations were submitted.'),p('The previews have no connected Mattermost service. Mail is disabled or uses a local development log; no email was queued during screenshot capture. Those capabilities are documented from the application guide and source; screenshots label the configuration limitation. Empty financial/statistics views represent a new training record, not a claim that the feature is unavailable.'),p('Screenshots show selected viewports and form sections. Scroll in the application to continue longer forms. Zoom into the PDF for fine control labels. Most screenshots use the light theme; dark theme and mobile navigation are illustrated separately.'),p('Meaning of access labels','h3'),p('<b>Reviewer:</b> read records, export, inspect statistics, and manage the personal account.<br/><b>Editor:</b> additionally create, edit, archive/restore, manage work, and correspond.<br/><b>Administrator:</b> additionally govern users, audit, backups, and permanent deletion.'),related(1,known)])
     figure=0
     for ch,c in enumerate(CHAPTERS,1):
         root=corrected_root(ch)
@@ -607,8 +615,8 @@ def story(known):
     out.extend([NextPageTemplate('columns'),PageBreak(),heading('Topic finder','topics',0,'h2',0),p('Select a topic to open the relevant procedure. Use the PDF bookmarks for the full section and screenshot outline.','intro')])
     for title,key in sorted(TOPICS,key=lambda x:x[0].lower()):
         if known and key not in known:raise RuntimeError('Unknown topic target '+key)
-        out.append(p(f'<link href="#{key}" color="#2457d6">{esc(title)}</link> <font color="#667085">- p. {known.get(key,"...")}</font>','small'))
-    out.extend([Spacer(1,14),heading('Edition and source notes','edition-notes',0,'h3'),p(f'Application version: MOED / DNR {VERSION}. Guide updated: {EDITION_DATE}. This edition covers the redesigned workspace, including Quick Jump, date filters in My Tasks, the financial closeout count, upcoming visit dates and navigation within forms. The examples use fictional records in an isolated preview. New screenshots are native 435 DPI captures. Some specialized workflows use earlier examples, so the surrounding navigation can look different. The source records the capture date for each figure. The receipt illustration comes from a generated sample report.'),p('The PDF follows the sidebar guide, including private-calendar content options, birthdays, recovery-email verification, account editing, and network diagnostics. The PDF adds illustrated walkthroughs and operational details, omitting decorative application footers and their associated lines. Infrastructure-only procedures are referenced at the point where a deployment operator is required.'),p('Document build and screenshots: scripts/manual/ and docs/user-manual/. Rebuild with the included instructions when the application changes. Navigation is internal to this PDF; links do not depend on the sample preview being available.'),p('<link href="#contents" color="#2457d6">Return to contents</link>')])
+        out.append(p(f'<link href="#{key}" color="{LINK_HEX}">{esc(title)}</link> <font color="{MUTED_HEX}">- p. {known.get(key,"...")}</font>','small'))
+    out.extend([Spacer(1,14),heading('Edition and source notes','edition-notes',0,'h3'),p(f'Application version: MOED / DNR {VERSION}. Guide updated: {EDITION_DATE}. This edition covers the redesigned workspace, including Quick Jump, date filters in My Tasks, the financial closeout count, upcoming visit dates and navigation within forms. The examples use fictional records in an isolated preview. Screenshots use the current workspace and were captured at {CAPTURE_DPI} DPI. The source records the capture date for each figure. The receipt illustration comes from a generated sample report.'),p('The PDF follows the sidebar guide, including private-calendar content options, birthdays, recovery-email verification, account editing, and network diagnostics. The PDF adds illustrated walkthroughs and operational details, omitting decorative application footers and their associated lines. Infrastructure-only procedures are referenced at the point where a deployment operator is required.'),p('Document build and screenshots: scripts/manual/ and docs/user-manual/. Rebuild with the included instructions when the application changes. Navigation is internal to this PDF; links do not depend on the sample preview being available.'),p(f'<link href="#contents" color="{LINK_HEX}">Return to contents</link>')])
     out+=readme_appendix(known)
     return out
 
@@ -622,6 +630,7 @@ def main():
         known=current
     else:raise RuntimeError('Page numbering did not stabilize')
     writer=PdfWriter(clone_from=tmp)
+    compress_large_figures(writer)
     writer.add_attachment('README.md',README_BYTES)
     with OUT.open('wb') as stream:writer.write(stream)
     reader=PdfReader(OUT)
