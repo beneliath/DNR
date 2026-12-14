@@ -226,7 +226,8 @@ export function initializeSegmentBuilder(config, show, currentFiltersReady, filt
         try {
             const data = new FormData($('#segment-form')); data.set('action', 'preview_segment'); data.set('rules', JSON.stringify(segmentTree()));
             const result = await request(config.url, {method: 'POST', body: data}), panel = $('[data-segment-results]');
-            panel.replaceChildren(el('h3', {}, `${Number(result.count).toLocaleString()} matching connections`));
+            const count = Number(result.count);
+            panel.replaceChildren(el('h3', {}, `${count.toLocaleString()} matching ${count === 1 ? 'connection' : 'connections'}`));
             if (result.people.length) {
                 const list = el('ul'); for (const person of result.people) { const item = el('li'); item.append(el('a', {href: audienceUrl({view: 'contact', id: Number(person.id)})}, person.email)); list.append(item); } panel.append(list);
             } else panel.append(el('p', {}, 'No connections currently match these conditions.'));

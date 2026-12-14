@@ -19,9 +19,19 @@ html[data-engagement-restoring] .edit-engagement-page {
     line-height: 1.5;
 }
 
+.edit-engagement-page .organization-container {
+    margin-bottom: 18px;
+}
+
+.edit-engagement-page .organization-container > label {
+    flex-basis: 100%;
+    margin: 0;
+}
+
 .edit-engagement-page .organization-container > :is(input, select) {
-    flex: 1 1 0;
+    flex: 1 1 12rem;
     min-width: 0;
+    margin: 0;
 }
 
 .edit-engagement-page .organization-container > [data-relationship-search-status] {

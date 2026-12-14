@@ -217,7 +217,7 @@ html body .jump-dialog .jump-header :is(input, button) {
   min-height: 44px;
   font-size: 1.05rem;
 }
-html body .jump-dialog .jump-header input { flex: 1; min-width: 0; outline: none; }
+html body .jump-dialog .jump-header input { flex: 1; min-width: 0; padding-inline-start: 12px; outline: none; }
 .jump-header:focus-within { border-color: var(--iris); }
 html body .jump-dialog .jump-header button { width: 44px; font-size: 1.55rem; cursor: pointer; }
 #jump-results { max-height: min(47dvh, 380px); overflow: auto; padding: 8px; }

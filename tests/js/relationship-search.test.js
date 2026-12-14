@@ -7,7 +7,7 @@ function harness(kind = 'organization', prerendered = false) {
     class Element {
         constructor(text = '', value = '') { this.textContent = text; this.value = value; this.listeners = {}; }
         addEventListener(event, callback) { this.listeners[event] = callback; }
-        setAttribute() {}
+        setAttribute(name, value) { this[name] = value; }
         cloneNode() { return new Element(this.textContent, this.value); }
     }
     const chosen = new Element('Saved ' + kind, '999');
@@ -46,7 +46,7 @@ function harness(kind = 'organization', prerendered = false) {
         fetch(url, options) { return new Promise((resolve, reject) => pending.push({url, options, resolve, reject})); },
     });
     return {
-        select, pending, status,
+        select, pending, status, input,
         prepareDraft(value, enabled = true) {
             const requests = [];
             documentListeners['form-draft-restore']({target: {querySelectorAll: () => [select],
@@ -113,7 +113,8 @@ test('contact lookup keeps a selected contact and displays bounded results with 
     assert.equal(h.select.value, '999');
     assert.deepEqual(h.select.children.map(o=>o.value), ['', '999', '2']);
     assert.match(h.select.children[2].textContent, /Taylor Smith · taylor@example\.test · Host/);
-    assert.match(h.status.textContent, /1 matching contacts/);
+    assert.equal(h.input['aria-label'], 'Find a Contact for Existing Contact');
+    assert.equal(h.status.textContent, '1 matching contact.');
 });
 
 test('server-rendered search controls are reused and remain functional', async () => {
@@ -123,7 +124,8 @@ test('server-rendered search controls are reused and remain functional', async (
     await request;
     assert.equal(h.select.value, '999');
     assert.deepEqual(h.select.children.map(o=>o.value), ['', '999', '2']);
-    assert.match(h.status.textContent, /1 matching organizations/);
+    assert.equal(h.input['aria-label'], 'Find an Organization for Primary Organization');
+    assert.equal(h.status.textContent, '1 matching organization.');
 });
 
 test('a search field in a separate layout row binds without moving or duplicating controls', async () => {
@@ -133,5 +135,5 @@ test('a search field in a separate layout row binds without moving or duplicatin
     await request;
     assert.equal(h.select.value, '999');
     assert.deepEqual(h.select.children.map(o=>o.value), ['', '999', '2']);
-    assert.match(h.status.textContent, /1 matching organizations/);
+    assert.equal(h.status.textContent, '1 matching organization.');
 });

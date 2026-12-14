@@ -37,16 +37,16 @@
 .inbox-sidebar, .inbox-list, .inbox-main { min-width: 0; min-height: 0; }
 .inbox-sidebar { padding: 24px 14px 16px; border-right: 1px solid var(--inbox-line); display: flex; flex-direction: column; gap: 24px; overflow: auto; background: var(--inbox-sidebar); }
 .inbox-sidebar a { color: inherit; text-decoration: none; }
-.inbox-compose { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 42px; padding: 10px 12px; border: 1px solid var(--inbox-accent); border-radius: 7px; font-weight: 650; font-size: var(--inbox-font-body); white-space: nowrap; color: #fff!important; background: var(--inbox-accent); }
+.inbox-sidebar .inbox-compose { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 42px; padding: 10px 12px; border: 1px solid var(--inbox-accent); border-radius: 7px; font-weight: 650; font-size: var(--inbox-font-body); white-space: nowrap; color: #fff; background: var(--inbox-accent); }
 .inbox-compose:hover { filter: brightness(.92); }
 .inbox-sidebar nav { display: grid; gap: 3px; }
 .inbox-sidebar nav a { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 6px; line-height: 1.4; font-size: var(--inbox-font-body); }
 .inbox-sidebar nav a>span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .inbox-sidebar nav a>.inbox-icon { width: 17px; height: 17px; color: var(--inbox-muted); }
 .inbox-sidebar nav small { font-size: var(--inbox-font-caption); color: var(--inbox-muted); font-variant-numeric: tabular-nums; }
-.inbox-sidebar nav a:hover { background: var(--inbox-panel); }
+.inbox-sidebar nav a:hover { background: var(--inbox-tint); }
 .inbox-sidebar nav a[aria-current] { background: var(--inbox-nav-active); color: var(--inbox-accent); font-weight: 700; box-shadow: inset 3px 0 0 var(--inbox-accent); }
-.inbox-sidebar nav a[aria-current] .inbox-icon, .inbox-sidebar nav a[aria-current] small { color: var(--inbox-accent); }
+.inbox-sidebar nav a[aria-current] .inbox-icon, .inbox-sidebar nav a[aria-current] small { color: inherit; }
 .inbox-sidebar .inbox-folders a { font-size: var(--inbox-font-body); }
 .inbox-nav-heading { display: flex; align-items: center; justify-content: space-between; padding: 0 11px; margin-bottom: 9px; }
 .inbox-nav-heading h2 { margin: 0; font-size: var(--inbox-font-caption); text-transform: none; letter-spacing: 1.2px; color: var(--inbox-muted); font-weight: 650; }
@@ -415,7 +415,7 @@ html.dark-mode .inbox-sort-form option {
     background-color: var(--inbox-panel);
     color: var(--inbox-ink);
 }
-html.dark-mode .inbox-compose { color: #122b2b!important; }
+html.dark-mode .inbox-compose { color: #122b2b; }
 html.dark-mode .inbox-main button, html.dark-mode .inbox-main .button { border-color: var(--inbox-line); }
 html.dark-mode .inbox-avatar { background: #354b4b; color: #bfd4d2; }
 html.dark-mode .inbox-avatar-contact { background: #423a50; color: #d4c1e8; }
@@ -503,10 +503,13 @@ html.dark-mode .inbox-message-comment { border-color: #665e3d; }
 .inbox-unread-filter[aria-pressed="true"] .inbox-filter-state { color: var(--inbox-accent); }
 
 /* Explicit Inbox searches keep the field and its actions together. */
-.audience-app .inbox-search-manual{flex-wrap:wrap;gap:8px;padding:0;border:0;background:transparent}
+.audience-app .inbox-search-manual{container: inbox-search / inline-size;flex-wrap:wrap;gap:8px;padding:0;border:0;background:transparent}
 .inbox-search-manual .inbox-search-field{display:flex;align-items:center;gap:8px;flex:1 1 140px;min-width:0;min-height:44px;padding:0 10px;border:1px solid var(--inbox-line);border-radius:7px;background:var(--inbox-panel)}
 .inbox-search-manual .inbox-search-field:focus-within{outline:2px solid var(--audience-primary);outline-offset:2px}
 .inbox-search-manual .inbox-search-field :is(input,kbd){font-size:inherit}
+@container inbox-search (max-width: 26em) {
+    .inbox-search-manual .inbox-search-field { flex-basis: 100%; }
+}
 .audience-app .inbox-search-manual>[data-mm-search-text]{min-height:44px;padding:8px 12px;border:1px solid var(--inbox-line);border-radius:6px;background:var(--inbox-surface);color:var(--inbox-ink);font:inherit}
 
 .inbox-list > .mm-pagination { flex:none; display:flex; flex-wrap:wrap; gap:8px; margin-top:0; padding:10px; justify-content:space-between; }

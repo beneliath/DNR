@@ -22,8 +22,10 @@
             ? select.nextElementSibling : null;
         const input = existingInput || document.createElement('input');
         input.type = 'search';
-        input.placeholder = kind === 'contact' ? 'Find a contact…' : 'Find an Organization…';
-        input.setAttribute('aria-label', 'Find a ' + kind.charAt(0).toUpperCase() + kind.slice(1) + ' for ' + (select.labels?.[0]?.textContent || 'This Field'));
+        const prompt = kind === 'contact' ? 'Find a Contact' : 'Find an Organization';
+        const field = select.labels?.[0]?.textContent.trim();
+        input.placeholder = prompt;
+        input.setAttribute('aria-label', field && field.toLowerCase() !== kind ? `${prompt} for ${field}` : prompt);
         input.setAttribute('data-relationship-search-input', '');
         const status = existingStatus || document.createElement('p');
         status.className = 'field-help';
@@ -48,7 +50,7 @@
                 const result = await response.json();
                 if (revision !== current || !select.isConnected) return;
                 const chosen = select.selectedOptions[0]?.cloneNode(true);
-                const blank = select.querySelector('option[value=""]')?.cloneNode(true) || new Option('Choose a ' + kind, '');
+                const blank = select.querySelector('option[value=""]')?.cloneNode(true) || new Option(kind === 'contact' ? 'Choose a Contact' : 'Choose an Organization', '');
                 const options = [blank];
                 if (chosen && chosen.value) options.push(chosen);
                 for (const row of result.results) {
@@ -58,7 +60,8 @@
                 const value = select.value;
                 select.replaceChildren(...options);
                 select.value = value;
-                status.textContent = result.has_more ? 'Showing 25 matches. Keep typing to narrow the results.' : `${result.results.length} matching ${kind === 'contact' ? 'contacts' : 'organizations'}.`;
+                const count = result.results.length;
+                status.textContent = result.has_more ? 'Showing 25 matches. Keep typing to narrow the results.' : `${count} matching ${kind}${count === 1 ? '' : 's'}.`;
             } catch (error) {
                 if (error.name !== 'AbortError' && revision === current) status.textContent = 'Search is unavailable. Your current selection is unchanged; try again.';
             }

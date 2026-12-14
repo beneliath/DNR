@@ -113,12 +113,14 @@ const visualDifference = (page, a, b) => page.evaluate(async ({a,b}) => {
             }
             await page.setViewportSize({width:390,height:844});
             current='contacts'; await visit('http://mobile-workspace.test/audience.php'); await settle(page);
+            assert.equal(await page.locator('.audience-matching-count').innerText(),'1 matching connection');
             const row=page.locator('[data-mm-card-row]').first();
             assert.equal(await row.locator('[data-mm-cell=detail]').first().isVisible(),false);
             await row.locator('.mm-mobile-details-toggle').tap();
             assert.equal(await row.locator('[data-mm-cell=detail]').first().isVisible(),true,'Details exposes original record fields');
             await page.locator('.mm-mobile-select-page').click();
             assert.equal(await page.locator('[data-person-select]').first().isChecked(),true,'mobile select page uses existing bulk selection');
+            assert.equal(await page.locator('[data-selection-count]').innerText(),'1 connection selected');
             await page.locator('.mm-mobile-select-page').click();
             assert.equal(await page.locator('[data-person-select]').first().isChecked(),false);
             await page.locator('.mm-mobile-filter-toggle').click();
@@ -176,6 +178,13 @@ const visualDifference = (page, a, b) => page.evaluate(async ({a,b}) => {
             assert.equal(await page.locator('.flow-inspector').isVisible(),true);
 
             current='inbox';await visit('http://mobile-workspace.test/audience.php');await settle(page);
+            assert.ok(await page.locator('#inbox-search').evaluate(input=>{
+                const context=document.createElement('canvas').getContext('2d');
+                context.font=getComputedStyle(input).font;
+                return input.clientWidth >= context.measureText(input.placeholder).width;
+            }),'Inbox search has room for its full placeholder beside the shortcut');
+            assert.ok(await page.locator('.inbox-list > .mm-pagination').evaluate(nav=>
+                parseFloat(getComputedStyle(nav).paddingInlineStart)>=16),'Inbox pagination stays inset from the screen edge');
             await page.locator('[data-mm-menu-open]').tap();
             assert.equal(await page.locator('#mm-mobile-menu').getByRole('link',{name:'Campaigns',exact:true}).isVisible(),true,'Inbox keeps access to the workspace destinations');
             await page.keyboard.press('Escape');

@@ -386,6 +386,10 @@ foreach (['final-timeout'=>'timeout', 'post-data-failure'=>'disconnect', 'partia
     $failed = runSmtpSessionScenario($scenario);
     expectSmtpSessionProtocol($failed['child_status'] === 0 && $failed['client_type'] === SmtpUncertainDeliveryException::class
         && $failed['messages'] === 1 && $failed['connections'] === 1, 'An ambiguous final acknowledgement must never replay: ' . $scenario);
+    if ($scenario === 'final-timeout') {
+        expectSmtpSessionProtocol($failed['progress_calls'] >= 1 && $failed['progress_calls'] <= 3,
+            'A one-second acknowledgement wait must not spin on sub-millisecond reads. Progress calls: ' . $failed['progress_calls']);
+    }
     expectSmtpSessionProtocol(str_contains($failed['log'], '"outcome":"' . $diagnostic . '"')
         && str_contains($failed['log'], substr(hash('sha256', '<stable-delivery-id@dnr.invalid>'), 0, 24))
         && !str_contains($failed['log'], 'stable-delivery-id@')

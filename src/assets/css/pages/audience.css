@@ -1717,8 +1717,7 @@ body.audience-app.subscription-public>main{width:min(880px,100%);max-width:880px
 .audience-tag-list .tag-count{width:112px;text-align:right;font-variant-numeric:tabular-nums}
 .audience-tag-list .tag-created,.audience-segment-table .segment-modified{width:128px;white-space:normal;overflow-wrap:anywhere;line-height:1.4;color:var(--audience-muted);font-size:calc(14px * var(--audience-font-scale,1))}
 .audience-tag-list .tag-created{width:136px;padding-inline-start:32px}
-.audience-tag-list td.tag-count-archived>a,.audience-segment-table td.segment-archived>a{color:#a8adb2}
-html.dark-mode .audience-tag-list td.tag-count-archived>a,html.dark-mode .audience-segment-table td.segment-archived>a{color:#737b85}
+.audience-tag-list td.tag-count-archived>a,.audience-segment-table td.segment-archived>a{color:var(--audience-muted)}
 .audience-tag-list .tag-actions{width:auto;padding-inline:12px;text-align:right}
 .audience-tag-list tr.definition-selected{background:var(--audience-notice)}
 .audience-tag-actions{display:flex;align-items:center;justify-content:flex-end;gap:var(--audience-action-gap,16px)}

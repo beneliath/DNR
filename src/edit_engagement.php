@@ -539,7 +539,7 @@ $submitted_chron_versions = is_array($_POST['chron_entry_versions'] ?? null)
                 <h2>Event Details</h2>
                 <div class="organization-container">
                     <label for="organization_id">Organization</label>
-                    <input type="search" placeholder="Find an Organization…" aria-label="Find an Organization for Organization" data-relationship-search-input>
+                    <input type="search" placeholder="Find an Organization" aria-label="Find an Organization" data-relationship-search-input>
                     <select name="organization_id" id="organization_id" data-organization-search required>
                         <?php foreach ($engagement_organization_options as $organization_option): ?>
                             <option value="<?php echo (int) $organization_option['id']; ?>"<?php echo (int) $organization_option['id'] === $selected_engagement_organization_id ? ' selected' : ''; ?><?php echo !empty($organization_option['is_deleted']) ? ' disabled' : ''; ?>><?php echo htmlspecialchars((string) $organization_option['organization_name'], ENT_QUOTES, 'UTF-8'); ?></option>

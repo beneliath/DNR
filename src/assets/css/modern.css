@@ -1202,7 +1202,7 @@ html body .container > .profile-form {
 .profile-notification-day-options input:checked + span {
   border-color: var(--primary);
   background: var(--primary);
-  color: #ffffff;
+  color: var(--primary-button-fg);
 }
 
 .profile-notification-day-options input:focus-visible + span {
@@ -7402,7 +7402,7 @@ html body .unified-list-filter > button { min-height: 42px; }
   column-gap: 12px;
   width: min(28rem, 100%);
 }
-.directory-filter-row > .list-search-form:has(> .directory-clear-filters) > input[type="search"]:placeholder-shown {
+.directory-filter-row > :is(.directory-search-control, .list-search-form:has(> .directory-clear-filters)) > input[type="search"]:placeholder-shown {
   padding-inline-end: 12px;
 }
 .directory-filter-row .directory-clear-filters {
@@ -7449,7 +7449,7 @@ html body .unified-list-filter > button { min-height: 42px; }
 .search-result-group li span { color: var(--text-muted); font-size: .9rem; }
 .search-pagination { display: flex; align-items: center; gap: 18px; margin: 20px 0; }
 @media (max-width: 760px) {
-    .mobile-record-table.sortable-table thead { position: static; display: block; width: auto; height: auto; overflow: visible; clip-path: none; margin-bottom: 14px; }
+    .mobile-record-table.sortable-table thead { position: static; display: block; width: auto; height: auto; overflow: visible; clip-path: none; padding: 6px 24px; margin-bottom: 2px; }
     .mobile-record-table.sortable-table thead tr { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; border: 0; border-radius: 0; overflow: visible; background: transparent !important; box-shadow: none; }
     .mobile-record-table.sortable-table thead th { padding: 0 !important; border: 0 !important; background: transparent !important; }
     .mobile-record-table.sortable-table thead th:not([aria-sort]) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

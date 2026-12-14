@@ -182,6 +182,15 @@ async function verifyForm(page, width) {
     const draftPanel = page.locator('.form-draft-panel');
 
     assert.equal(await page.locator('[data-lifecycle-badge]').count(), 0);
+    assert.ok(await page.locator('#confirmation_status, .organization-container input[type="search"]').evaluateAll(fields => {
+        const context = document.createElement('canvas').getContext('2d');
+        return fields.length === 2 && fields.every(field => {
+            const style = getComputedStyle(field);
+            context.font = style.font;
+            const text = field.placeholder || field.selectedOptions[0].text;
+            return context.measureText(text).width <= field.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        });
+    }), 'The default confirmation status and organization search prompt fit without clipping');
     assert.equal(await draftPanel.getAttribute('open'), null);
     assert.equal(await page.getByRole('button', {name: 'Save Draft', exact: true}).isVisible(), false);
     const searchStatus = page.locator('[data-relationship-search-status]');
@@ -386,6 +395,19 @@ async function verifyForm(page, width) {
             await verifyOrganizationAddress(page);
             await verifyDelayedDraftDependencies(page, 'https://engagement.test/edit_engagement.php?draft');
             await verifyDelayedDraftDependencies(page, 'https://engagement.test/index.php');
+            if (width === 390) {
+                await page.setViewportSize({width: 320, height: 568});
+                for (const form of ['edit_engagement.php', 'index.php']) {
+                    await page.goto('https://engagement.test/' + form);
+                    await page.locator('#lifecycle_status').selectOption('canceled');
+                    const organization = page.locator('#organization_id');
+                    await organization.scrollIntoViewIfNeeded();
+                    assert.ok(await organization.evaluate(field => {
+                        const box = field.getBoundingClientRect();
+                        return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === field;
+                    }), 'Expanded lifecycle fields leave the organization selector reachable on short phones');
+                }
+            }
             await page.close();
         }
         console.log('Edit Engagement desktop and mobile browser checks passed.');

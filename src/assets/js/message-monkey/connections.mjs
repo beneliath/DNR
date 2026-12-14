@@ -345,7 +345,7 @@ export function initializeConnectionsWorkspace(config, show) {
     const updateSelection = () => {
         const ids = selectedBoxes.filter(input => input.checked).map(input => input.value);
         const active = allMatching || ids.length > 0;
-        const label = allMatching ? 'All matching connections selected' : `${ids.length} connections selected`;
+        const label = allMatching ? 'All matching connections selected' : `${ids.length} ${ids.length === 1 ? 'connection' : 'connections'} selected`;
         const toolbar = $('[data-bulk-toolbar]'); if (toolbar) toolbar.hidden = !active;
         if ($('[data-selection-count]')) $('[data-selection-count]').textContent = label;
         if ($('[data-bulk-summary]')) $('[data-bulk-summary]').textContent = label;

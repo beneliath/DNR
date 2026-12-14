@@ -995,6 +995,7 @@ html body .inquiry-tab-list button[aria-selected="true"] { border-bottom-color: 
     }
     .inquiry-filter-controls {
         display: grid;
+        width: 100%;
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
     .inquiry-filter-controls label {
