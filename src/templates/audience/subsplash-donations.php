@@ -11,7 +11,7 @@
             <div class="subsplash-donation-scale" aria-hidden="true"></div>
             <div class="subsplash-donation-plot">
                 <svg preserveAspectRatio="none" aria-hidden="true"></svg>
-                <input type="range" min="0" aria-label="Donations by calendar day">
+                <input type="range" min="0" aria-label="Donations by Calendar Day">
                 <span data-donations-empty hidden></span>
             </div>
             <div class="subsplash-donation-scale amount-scale" aria-hidden="true"></div>

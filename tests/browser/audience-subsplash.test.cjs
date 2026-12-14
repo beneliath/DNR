@@ -57,7 +57,7 @@ const root = path.resolve(__dirname, '../..');
             assert.equal(await bars.nth(1).getAttribute('height'), '0');
             assert.ok(Number(await bars.nth(45).getAttribute('height')) > Number(await bars.last().getAttribute('height')));
             assert.equal(await page.locator('#subsplash-client').inputValue(), 'unsaved');
-            const cursor = chart.getByRole('slider', {name:'Donations by calendar day'});
+            const cursor = chart.getByRole('slider', {name:'Donations by Calendar Day'});
             const box = await cursor.boundingBox();
             await page.mouse.move(box.x + box.width * 45.5 / bins.length, box.y + box.height / 2);
             assert.match(await chart.locator('[data-donations-detail]').textContent(), /Oct 31.*7 donations totaling \$122,196\.51$/);

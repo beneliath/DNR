@@ -18,7 +18,7 @@ try{
     }
     $path='audience.php?view=subsplash';$admin=$clients['admin'];$page=$admin($path);
     $expect($page['status']===200 && str_contains($page['body'],'Connect Subsplash Giving'),'Administrator settings page renders.');
-    $expect(str_contains($page['body'],'Donations in the Last 90 Days') && str_contains($page['body'],'Donations by calendar day'),
+    $expect(str_contains($page['body'],'Donations in the Last 90 Days') && str_contains($page['body'],'Donations by Calendar Day'),
         'The sync panel explains the donation chart window and interval.');
     $expect(!preg_match('/(?:Warning|Deprecated|Fatal error):/',$page['body']),'No PHP rendering warnings.');
     $expect(str_contains($page['body'],'Connection not configured'),'The connection state is explicit before credentials are saved.');
