@@ -599,12 +599,13 @@ function smtpReadResponse($stream, array $accepted_codes, ?int $timeoutSeconds =
     try {
         while (true) {
             if ($deadline !== null) {
-                $remaining = ($deadline - hrtime(true)) / 1_000_000_000;
-                if ($remaining <= 0) throw new SmtpResponseException(0, null, 'timeout');
+                $remainingNs = $deadline - hrtime(true);
+                if ($remainingNs <= 0) throw new SmtpResponseException(0, null, 'timeout');
                 // A fixed overall deadline prevents partial replies from extending the wait.
-                // Short reads let a worker renew its claim while the provider finishes DATA.
-                $slice = min(1.0, $remaining);
-                stream_set_timeout($stream, (int) $slice, (int) (($slice - (int) $slice) * 1_000_000));
+                // Poll in whole milliseconds so the last fraction cannot become a
+                // zero-time read. Keep the worker's claim renewal interval at one second.
+                $sliceMs = min(1000, (int) ceil($remainingNs / 1_000_000));
+                stream_set_timeout($stream, intdiv($sliceMs, 1000), ($sliceMs % 1000) * 1000);
                 if ($progress !== null) $progress();
             }
             $part = fgets($stream, 4096);
