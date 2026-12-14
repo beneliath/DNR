@@ -31,6 +31,42 @@ $s->saveDonation($ids[0],['amount'=>'999.00','donated_at'=>'2026-01-01']);
 $original=$s->all('SELECT * FROM marketing_donations WHERE contact_id=?',[$ids[0]]);
 $s->write('INSERT INTO marketing_audiences (name,settings_json) VALUES (?,?)',['Isolation '.$suffix,'{}']);$otherId=(int)$db->insert_id;
 $other=new AudienceStore($db,$otherId,0,'Isolation');$otherPerson=$other->savePerson(['email'=>"other-$suffix@example.invalid",'email_status'=>'non-subscribed']);$other->saveDonation($otherPerson,['amount'=>'5.00','donated_at'=>'2026-01-01']);
+$zone = new DateTimeZone('America/Chicago');
+$until = strtotime('2026-12-14 21:30:00 UTC');
+subsplashExpect(subsplashDonationChart($s,strtotime('2026-01-02 UTC'),$zone)['bins']===array_fill(0,90,0),
+    'Manual gifts do not populate the Subsplash chart.');
+$db->begin_transaction();
+try {
+    $s->write('UPDATE marketing_contacts SET deleted_at=UTC_TIMESTAMP() WHERE id=?',[$ids[1]]);
+    foreach ([
+        // First midnight, both occurrences of 1:30 AM on Nov 1, and the next local midnight.
+        [$ids[0],'2026-09-16 04:59:59.999999'], [$ids[0],'2026-09-16 05:00:00'],
+        [$ids[0],'2026-11-01 04:59:59.999999'], [$ids[0],'2026-11-01 05:00:00'],
+        [$ids[0],'2026-11-01 06:30:00'], [$ids[0],'2026-11-01 07:30:00'],
+        [$ids[0],'2026-11-02 05:59:59.999999'], [$ids[0],'2026-11-02 06:00:00'],
+        [$ids[0],'2026-12-14 05:59:59.999999'], [$ids[0],'2026-12-14 06:00:00'],
+        [$ids[0],'2026-12-14 21:29:59.999999'], [$ids[0],'2026-12-14 21:30:00'],
+        [$otherPerson,'2026-12-14 11:59:00'], [$ids[1],'2026-12-14 11:59:00'],
+        // Spring forward moves the next local midnight one hour earlier in UTC.
+        [$ids[0],'2026-03-08 05:59:59.999999'], [$ids[0],'2026-03-08 06:00:00'],
+        [$ids[0],'2026-03-09 04:59:59.999999'], [$ids[0],'2026-03-09 05:00:00'],
+    ] as $i=>[$contact,$when]) {
+        $s->write("INSERT INTO marketing_donations (contact_id,donated_at,amount,source,actor_label,subsplash_id)
+            VALUES (?,?,12345.67,'Subsplash','Subsplash Sync',?)",[$contact,$when,subsplashFixtureId(200+$i)]);
+    }
+    $chart = subsplashDonationChart($s,$until,$zone);
+    subsplashExpect(count($chart['bins'])===90 && array_filter($chart['bins'])===[0=>1,45=>1,46=>4,47=>1,88=>1,89=>2],
+        'Calendar days include the repeated hour and stop at today so far, excluding other audiences and deleted contacts.');
+    subsplashExpect(array_filter($chart['cents'])===[0=>1234567,45=>1234567,46=>4938268,47=>1234567,88=>1234567,89=>2469134],
+        'Each day includes its own net USD cents, including the repeated hour.');
+    subsplashExpect($chart['total_label']==='10 donations totaling $123,456.70','The USD total uses the exact gifts in the daily bins.');
+    subsplashExpect(subsplashDonationChart($s,strtotime('2026-09-16 05:00 UTC'),$zone)['total_label']==='1 donation totaling $12,345.67',
+        'One donation uses the singular label and two decimal places.');
+    subsplashExpect($chart['days'][47]-$chart['days'][46]===25*3600,'Fall back is one 25-hour day.');
+    $spring = subsplashDonationChart($s,strtotime('2026-03-09 08:00 UTC'),$zone);
+    subsplashExpect($spring['days'][89]-$spring['days'][88]===23*3600 && array_filter($spring['bins'])===[87=>1,88=>2,89=>1],
+        'Spring forward is one 23-hour day ending at the next local midnight.');
+} finally { $db->rollback(); }
 $backup=['account_key'=>currentAccountKey(),'sha256'=>hash('sha256','disposable-backup'),'expires_at'=>time()+3600];
 $input['version']=$stored['version'];$input['client_secret']='';$input['enabled']=1;$input['replace_history']='1';subsplashSaveSettings($s,$input,$backup);
 $fail=false;$pauseDuringRequest=false;$requests=[];$unexpectedProfile=false;
@@ -81,6 +117,8 @@ $recordedDetails=$newPerson['custom'];$profiles[subsplashFixtureId(6)]['phone_nu
 $profiles[subsplashFixtureId(1)]['phone']='2535550123';
 $total=(int)$s->one('SELECT COUNT(*) n FROM marketing_donations d JOIN marketing_contacts c ON c.id=d.contact_id WHERE c.audience_id=?',[$s->audienceId])['n'];
 subsplashExpect($total===89,'Distinct source IDs with identical date/amount are retained; missing-email and pending gifts excluded.');
+subsplashExpect(array_filter(subsplashDonationChart($s,strtotime('2026-11-02 06:00:00 UTC'),$zone)['bins'])===[88=>89],
+    'The chart counts each included donation once at the provider time, regardless of the date of the sync.');
 $requests=[];subsplashQueue($s,false);$finish();subsplashExpect((int)$s->one('SELECT COUNT(*) n FROM marketing_donations d JOIN marketing_contacts c ON c.id=d.contact_id WHERE c.audience_id=?',[$s->audienceId])['n']===$total,'An empty incremental download preserves all prior gifts.');
 $stats=audienceJson(subsplashSettings($s)['stats_json']);
 subsplashExpect($stats['mode']==='incremental' && $stats['fetched']===0 && $stats['downloaded']===104,'Later runs request only changed donations and retain the full published snapshot.');

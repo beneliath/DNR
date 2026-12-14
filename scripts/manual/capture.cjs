@@ -1,4 +1,4 @@
-/* Capture guide figures as native 435 DPI PNGs from a disposable preview.
+/* Capture guide figures as native 460 DPI PNGs from a disposable preview.
  * Preserve editorial titles and instructions from screenshots.json. Business-changing
  * POSTs are blocked; only authentication and selection-review requests are allowed.
  * Captured page HTML, sessions and credentials remain in the ignored work directory.
@@ -8,7 +8,7 @@ const captureWebExample=require('./capture-web-example.cjs');
 const path=require('node:path');
 const cp=require('node:child_process');
 const crypto=require('node:crypto');
-const {crc32}=require('node:zlib');
+const {captureDpi,deviceScaleFactor,captureMetadata}=require('./capture-png.cjs');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root=path.resolve(__dirname,'../..');
 const folder=process.env.DNR_MANUAL_WORK_DIR || path.join(root,'tmp/pdfs/manual-capture');
@@ -26,30 +26,8 @@ const expectedMapProvider=process.env.DNR_MANUAL_MAP_PROVIDER;
 if(expectedMapProvider&&!['amazon','openstreetmap'].includes(expectedMapProvider))throw Error('Unknown guide map provider.');
 const desktopWidth=Number(process.env.DNR_MANUAL_VIEWPORT_WIDTH || 1280);
 if(!Number.isInteger(desktopWidth)||desktopWidth<1280||desktopWidth>2560)throw Error('Desktop capture width must be between 1280 and 2560 CSS pixels.');
-const captureDpi=435;
-const deviceScaleFactor=captureDpi/96;
 const capturedAt=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 fs.mkdirSync(path.join(folder,'captures'),{recursive:true});
-function captureMetadata(file, png, details) {
- const density=Buffer.alloc(21);
- density.writeUInt32BE(9,0);
- density.write('pHYs',4,'ascii');
- density.writeUInt32BE(Math.round(captureDpi/0.0254),8);
- density.writeUInt32BE(Math.round(captureDpi/0.0254),12);
- density[16]=1;
- density.writeUInt32BE(crc32(density.subarray(4,17)),17);
- // Add physical density without decoding or recompressing any screenshot pixels.
- const chunks=[png.subarray(0,33),density];
- for(let offset=33;offset<png.length;){
-  const end=offset+12+png.readUInt32BE(offset);
-  if(png.toString('ascii',offset+4,offset+8)!=='pHYs')chunks.push(png.subarray(offset,end));
-  offset=end;
- }
- const tagged=Buffer.concat(chunks);
- fs.writeFileSync(file,tagged);
- return {...details,dpi:captureDpi,native_pixels:[png.readUInt32BE(16),png.readUInt32BE(20)],
-  sha256:crypto.createHash('sha256').update(tagged).digest('hex')};
-}
 function code(step){let bits='';for(const ch of credentials.totp_secret.toUpperCase().replace(/=+$/,''))bits+='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(ch).toString(2).padStart(5,'0');const key=Buffer.from(bits.match(/.{8}/g).map(b=>parseInt(b,2)));const counter=Buffer.alloc(8);counter.writeBigUInt64BE(BigInt(step));const h=crypto.createHmac('sha1',key).update(counter).digest();return ((h.readUInt32BE(h[19]&15)&0x7fffffff)%1000000).toString().padStart(6,'0');}
 function route(s){
  let u=new URL(s.route,base+'/');const file=u.pathname.slice(1);
@@ -316,7 +294,7 @@ const targets={
    }
    const file=path.join(output,'screenshots',s.id+'.png');
    const png=await page.screenshot({type:'png',scale:'device',clip,animations:'disabled'});
-   if(s.web_example)await captureWebExample(page,s.id,clip);
+   if(s.web_example)await captureWebExample(page,s.id,png);
    const capture=captureMetadata(file,png,{device_scale_factor:deviceScaleFactor,viewport:page.viewportSize(),clip,source:'native browser PNG; no resizing or sharpening',...(mapProvider?{map_provider:mapProvider}:{})});
    if(releaseUpload){releaseUpload();releaseUpload=null;}
    fs.writeFileSync(path.join(folder,'captures',s.id+'.txt'),body);fs.writeFileSync(path.join(folder,'captures',s.id+'.html'),await page.content());

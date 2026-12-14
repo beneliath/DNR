@@ -4,7 +4,8 @@
 Requires ReportLab, lxml, Pillow, and pypdf. Screenshots remain native lossless PNGs.
 """
 from __future__ import annotations
-import hashlib, html, json, re
+import hashlib, html, json, re, sys
+from pypdf import PdfWriter
 from datetime import date
 from pathlib import Path
 from functools import lru_cache
@@ -18,15 +19,25 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import BaseDocTemplate, PageTemplate, Frame, Paragraph, Spacer, PageBreak, Table, TableStyle, Image, Flowable, KeepTogether
 
 ROOT=Path(__file__).resolve().parents[2]
+sys.path.insert(0,str(ROOT/'scripts/manual'))
+from guide_quality import compress_large_figures
 DATA=ROOT/'docs/message-monkey-user-guide'
 OUT=ROOT/'output/pdf/message-monkey-comprehensive-user-guide.pdf'
 W,H=612,792
 M=42; CW=W-2*M
-INK=colors.HexColor('#202b2c'); TEAL=colors.HexColor('#007d8a'); PALE=colors.HexColor('#eaf6f5')
-MUTED=colors.HexColor('#59676c'); BORDER=colors.HexColor('#d6e1e4'); ORANGE=colors.HexColor('#d96b00')
+SETTINGS=json.loads((ROOT/'scripts/manual/guide-settings.json').read_text())
+CAPTURE_DPI=SETTINGS['capture_dpi']
+PALETTE=SETTINGS['palette']
+IRIS_HEX=PALETTE['iris']; LINK_HEX=PALETTE['iris_hover']
+INK_HEX=PALETTE['ink']; MUTED_HEX=PALETTE['quiet']
+IRIS=colors.HexColor(IRIS_HEX); INK=colors.HexColor(INK_HEX); MUTED=colors.HexColor(MUTED_HEX)
+BORDER=colors.HexColor(PALETTE['line']); PALE=colors.HexColor(PALETTE['iris_tint'])
 VERSION=(ROOT/'VERSION').read_text().strip()
 CHAPTERS=json.loads((DATA/'chapters.json').read_text())
 SHOTS=json.loads((DATA/'screenshots.json').read_text())
+for shot in SHOTS:
+    if shot.get('error') or shot['capture'].get('dpi') != CAPTURE_DPI:
+        raise ValueError(f"Recapture {shot['id']} at {CAPTURE_DPI} DPI before building.")
 CAPTURE_DATE=date.fromisoformat(max(shot['capture']['captured_at'] for shot in SHOTS))
 EDITION=f'{CAPTURE_DATE:%B} {CAPTURE_DATE.day}, {CAPTURE_DATE.year}'
 rl_config.useA85=False
@@ -39,9 +50,9 @@ S={
  'body':ParagraphStyle('body',fontName='Guide',fontSize=10,leading=14.5,textColor=INK,spaceAfter=9),
  'intro':ParagraphStyle('intro',fontName='Guide',fontSize=11.5,leading=16,textColor=MUTED,spaceAfter=12),
  'h1':ParagraphStyle('h1',fontName='GuideBold',fontSize=25,leading=29,textColor=INK,spaceAfter=12,keepWithNext=True),
- 'h2':ParagraphStyle('h2',fontName='GuideBold',fontSize=13,leading=17,textColor=TEAL,spaceBefore=11,spaceAfter=7,keepWithNext=True),
+ 'h2':ParagraphStyle('h2',fontName='GuideBold',fontSize=13,leading=17,textColor=IRIS,spaceBefore=11,spaceAfter=7,keepWithNext=True),
  'figure':ParagraphStyle('figure',fontName='GuideBold',fontSize=20,leading=24,textColor=INK,spaceAfter=11,keepWithNext=True),
- 'kicker':ParagraphStyle('kicker',fontName='GuideBold',fontSize=8.5,leading=11,textColor=TEAL,spaceAfter=8,keepWithNext=True),
+ 'kicker':ParagraphStyle('kicker',fontName='GuideBold',fontSize=8.5,leading=11,textColor=IRIS,spaceAfter=8,keepWithNext=True),
  'small':ParagraphStyle('small',fontName='Guide',fontSize=8.2,leading=11,textColor=MUTED,spaceAfter=8),
  'caption':ParagraphStyle('caption',fontName='Guide',fontSize=8,leading=10.5,textColor=MUTED,spaceBefore=6,spaceAfter=10),
  'step':ParagraphStyle('step',fontName='Guide',fontSize=9.6,leading=13.5,textColor=INK,leftIndent=21,firstLineIndent=-21,spaceAfter=8),
@@ -79,8 +90,8 @@ def inline(e):
         if child.tag in ['strong','b']:s+='<b>'+part+'</b>'
         elif child.tag in ['em','i']:s+='<i>'+part+'</i>'
         elif child.tag=='br':s+='<br/>'
-        elif child.tag in ['kbd','code']:s+='<font color="#007d8a">'+part+'</font>'
-        elif child.tag=='a' and child.get('href','').startswith('https://'):s+='<a href="'+html.escape(child.get('href'),quote=True)+'" color="#007d8a">'+part+'</a>'
+        elif child.tag in ['kbd','code']:s+=f'<font color="{IRIS_HEX}">'+part+'</font>'
+        elif child.tag=='a' and child.get('href','').startswith('https://'):s+='<a href="'+html.escape(child.get('href'),quote=True)+f'" color="{IRIS_HEX}">'+part+'</a>'
         else:s+=part
         s+=esc(child.tail or '')
     return s
@@ -155,16 +166,16 @@ class Workflow(Flowable):
         c=self.canv;gap=15;w=(CW-gap*2)/3
         for i,(title,sub) in enumerate(self.items):
             x=i*(w+gap);c.setFillColor(PALE);c.roundRect(x,9,w,62,8,stroke=0,fill=1)
-            c.setFillColor(TEAL);c.circle(x+17,51,9,stroke=0,fill=1);c.setFillColor(colors.white);c.setFont('GuideBold',8);c.drawCentredString(x+17,48,str(i+1))
+            c.setFillColor(IRIS);c.circle(x+17,51,9,stroke=0,fill=1);c.setFillColor(colors.white);c.setFont('GuideBold',8);c.drawCentredString(x+17,48,str(i+1))
             c.setFillColor(INK);c.setFont('GuideBold',11);c.drawString(x+33,47,title)
             c.setFillColor(MUTED);c.setFont('Guide',8.2);c.drawString(x+11,25,sub)
             if i<2:
-                c.setStrokeColor(TEAL);c.setLineWidth(1.4);ax=x+w+4;c.line(ax,40,ax+7,40);c.line(ax+4,43,ax+7,40);c.line(ax+4,37,ax+7,40)
+                c.setStrokeColor(IRIS);c.setLineWidth(1.4);ax=x+w+4;c.line(ax,40,ax+7,40);c.line(ax+4,43,ax+7,40);c.line(ax+4,37,ax+7,40)
 class ActionLegend(Flowable):
     def __init__(self):super().__init__();self.width=CW;self.height=75
     def draw(self):
         c=self.canv
-        for i,(title,colour) in enumerate([('Edit','#007d8a'),('Results','#215fe8'),('Done','#07814e'),('Archive','#7440d8'),('Protected','#d96b00')]):
+        for i,(title,colour) in enumerate([('Edit',IRIS_HEX),('Results','#215fe8'),('Done','#07814e'),('Archive','#7440d8'),('Protected','#d96b00')]):
             x=i*105+18;y=38;c.saveState();c.setStrokeColor(colors.HexColor(colour));c.setLineWidth(1.7);c.setLineCap(1);c.setLineJoin(1)
             if i==0:c.line(x,y,x+13,y+13);c.line(x+13,y+13,x+17,y+9);c.line(x+17,y+9,x+4,y-4);c.line(x+4,y-4,x,y);c.line(x+7,y-4,x+19,y-4)
             elif i==1:
@@ -179,19 +190,19 @@ class Cover(Flowable):
     def __init__(self):super().__init__();self.width=CW;self.height=684
     def draw(self):
         c=self.canv;c.setFillColor(PALE);c.roundRect(0,0,CW,684,20,stroke=0,fill=1)
-        c.setFillColor(colors.HexColor('#cfe8e6'));c.circle(CW-76,599,63,stroke=0,fill=1);draw_logo(c,CW-128,548,105)
-        c.setFillColor(TEAL);c.setFont('GuideBold',10);c.drawString(30,631,'MOED / MESSAGEMONKEY')
+        c.setFillColor(colors.HexColor(PALETTE['strong_line']));c.circle(CW-76,599,63,stroke=0,fill=1);draw_logo(c,CW-128,548,105)
+        c.setFillColor(IRIS);c.setFont('GuideBold',10);c.drawString(30,631,'MOED / MESSAGEMONKEY')
         c.setFillColor(INK);c.setFont('GuideBold',32);c.drawString(30,526,'Comprehensive')
         c.setFont('GuideBold',44);c.drawString(30,473,'User Guide')
         v=p('Build your audience.<br/>Create thoughtful messages.<br/>Understand what happens next.','intro');v.wrap(400,100);v.drawOn(c,30,379)
         c.setFillColor(colors.white);c.roundRect(30,206,CW-60,126,12,stroke=0,fill=1)
-        c.setFillColor(TEAL);c.setFont('GuideBold',8.5);c.drawString(47,308,'A PRACTICAL REFERENCE FOR THE WHOLE WORKSPACE')
+        c.setFillColor(IRIS);c.setFont('GuideBold',8.5);c.drawString(47,308,'A PRACTICAL REFERENCE FOR THE WHOLE WORKSPACE')
         c.setFillColor(INK);c.setFont('Guide',11)
         for y,t in [(283,'Connections  /  Campaigns  /  Email design'),(260,'Automations  /  Forms and surveys  /  Inbox'),(237,'Analytics  /  AI assistance  /  Troubleshooting')]:c.drawString(47,y,t)
         c.setFillColor(MUTED);c.setFont('Guide',9);c.drawString(30,165,f'Version {VERSION}  |  {EDITION}')
         c.drawString(30,146,f'14 chapters  |  {len(SHOTS)} illustrated walkthroughs')
         c.drawString(30,127,'For reviewers, editors, and administrators')
-        c.setFillColor(TEAL);c.setFont('GuideBold',11);c.drawString(30,74,'Open the contents  >');c.linkRect('','contents',(30,65,180,90),relative=1,thickness=0)
+        c.setFillColor(IRIS);c.setFont('GuideBold',11);c.drawString(30,74,'Open the contents  >');c.linkRect('','contents',(30,65,180,90),relative=1,thickness=0)
         c.setFillColor(MUTED);c.setFont('Guide',8);c.drawString(30,34,'Searchable text / Clickable chapters / Topic finder / Native high-resolution figures')
 
 class Guide(BaseDocTemplate):
@@ -213,26 +224,26 @@ class Guide(BaseDocTemplate):
         self.page_chapters[doc.page]=self.current_ch
         if doc.page==1:return
         c.saveState();c.setStrokeColor(BORDER);c.setLineWidth(.5);c.line(M,H-34,W-M,H-34);c.line(M,32,W-M,32)
-        c.setFillColor(TEAL);c.setFont('GuideBold',8);c.drawString(M,H-24,'MessageMonkey')
+        c.setFillColor(IRIS);c.setFont('GuideBold',8);c.drawString(M,H-24,'MessageMonkey')
         c.setFillColor(MUTED);c.setFont('Guide',7.3)
         label=CHAPTERS[self.current_ch-1]['title'] if self.current_ch else 'Comprehensive User Guide'
         c.drawString(M+76,H-24,label)
-        c.setFillColor(TEAL);c.drawRightString(W-M,H-24,'Contents  |  Topic finder')
+        c.setFillColor(IRIS);c.drawRightString(W-M,H-24,'Contents  |  Topic finder')
         c.linkRect('','contents',(W-M-91,H-30,W-M-55,H-16),thickness=0);c.linkRect('','topics',(W-M-50,H-30,W-M,H-16),thickness=0)
         c.drawString(M,20,'< Previous');c.linkRect('','page-'+str(doc.page-1),(M,13,M+48,29),thickness=0)
         if self.current_ch:
             c.drawString(M+67,20,'Chapter start');c.linkRect('','chapter-'+str(self.current_ch),(M+67,13,M+119,29),thickness=0)
         total=self.known.get('__total__',0);c.setFillColor(MUTED);c.drawCentredString(W/2,20,f'{doc.page} / {total or "..."}')
         if doc.page<total:
-            c.setFillColor(TEAL);c.drawRightString(W-M,20,'Next >');c.linkRect('','page-'+str(doc.page+1),(W-M-30,13,W-M,29),thickness=0)
+            c.setFillColor(IRIS);c.drawRightString(W-M,20,'Next >');c.linkRect('','page-'+str(doc.page+1),(W-M-30,13,W-M,29),thickness=0)
         c.restoreState()
     def afterDocument(self):self.locations['__total__']=self.page;self.canv.showOutline()
 
 def page_ref(key,known):return str(known.get(key,'-'))
-def link(label,key):return f'<link href="#{key}" color="#007d8a">{esc(label)}</link>'
+def link(label,key):return f'<link href="#{key}" color="{IRIS_HEX}">{esc(label)}</link>'
 def toc_row(label,key,known,description=None):
     first=link(label,key)
-    if description:first+='<br/><font size="8" color="#59676c">'+esc(description)+'</font>'
+    if description:first+=f'<br/><font size="8" color="{MUTED_HEX}">'+esc(description)+'</font>'
     return [p(first,'toc'),p(link(page_ref(key,known),key),'toc')]
 def navigation_table(rows,compact=False):
     padding=4 if compact else 8
@@ -247,7 +258,7 @@ def figure(s,n):
         import io
         buf=io.BytesIO();im.save(buf,format='PNG');buf.seek(0);source=buf
     else:source=str(file)
-    width=min(CW,iw*72/300);height=width*ih/iw
+    width=min(CW,iw*72/CAPTURE_DPI);height=width*ih/iw
     if height>397:width*=397/height;height=397
     s['embedded']={'width_pixels':iw,'height_pixels':ih,'width_points':round(width,3),'height_points':round(height,3),'effective_dpi':round(iw*72/width,2)}
     img=Image(source,width=width,height=height,hAlign='CENTER')
@@ -269,7 +280,7 @@ def story(known):
         ('Match the task to your access','Reviewer, Editor, and Administrator controls differ. Demo restrictions, role preview, security requirements, and Admin Unlock may further limit actions. The screenshots use an administrator in an isolated preview; your account may show fewer controls.'),
         ('Distinguish save, publish, and send','Save preserves a draft. Publish makes a supported resource available to visitors. Sending or activating an automation can contact people. Read the final confirmation, recipients, timing, and result for the action you are taking.'),
         ('Use the online guide for quick lookup','Open User Manual beneath Write with AI in the MessageMonkey sidebar. The online guide provides task search and role-aware links to the application. This PDF adds illustrated walkthroughs and offline navigation.'),
-        ('About this edition',f'This guide covers the redesigned MessageMonkey workspace based on version {VERSION}, updated {EDITION}. It explains Quick Jump, audience totals, Email Snapshot, Connection Notes and the Daily Audience Summary. Examples use fictional records in isolated previews. A few specialized workflows retain earlier images with different navigation. The guide source records each capture date. Screenshots are native 3x PNGs embedded without lossy compression or pixel resizing. Each displayed screenshot meets a minimum of 300 effective DPI. PDF text and diagrams remain searchable or vector-based.')]:
+        ('About this edition',f'This guide covers the redesigned MessageMonkey workspace based on version {VERSION}, updated {EDITION}. It explains Quick Jump, audience totals, Email Snapshot, Connection Notes and the Daily Audience Summary. Examples use fictional records in isolated previews. The guide source records each capture date. Screenshots are native {CAPTURE_DPI} DPI PNGs embedded without lossy compression or pixel resizing. Each displayed screenshot meets a minimum of {CAPTURE_DPI} effective DPI. PDF text and diagrams remain searchable or vector-based.')]:
         out.extend([p(esc(title),'h2'),p(esc(body))])
     out.extend([PageBreak(),heading('Quick reference','quick-reference',chapter=0),p('Three distinctions prevent many common mistakes.','intro')])
     for title,body in [
@@ -296,14 +307,19 @@ def story(known):
     return out
 
 OUT.parent.mkdir(parents=True,exist_ok=True)
+layout=ROOT/'tmp/pdfs/message-monkey-layout.pdf'
+layout.parent.mkdir(parents=True,exist_ok=True)
 known={}
 for pass_number in range(4):
-    doc=Guide(OUT,known);doc.build(story(known))
+    doc=Guide(layout,known);doc.build(story(known))
     doc.locations['__total__']=doc.page
     if doc.locations==known:break
     known=doc.locations
 else:raise RuntimeError('PDF page references did not converge')
-report={'title':'MessageMonkey Comprehensive User Guide','version':VERSION,'edition':EDITION,'pages':doc.page,'chapters':len(CHAPTERS),'figures':len(SHOTS),'destinations':doc.locations,'page_chapters':doc.page_chapters,'minimum_effective_dpi':min(s['embedded']['effective_dpi'] for s in SHOTS),'figures_detail':{s['id']:s['embedded'] for s in SHOTS},'pdf_sha256':hashlib.sha256(OUT.read_bytes()).hexdigest(),'shared_content_sha256':hashlib.sha256((ROOT/'src/templates/audience/manual-content.php').read_bytes()).hexdigest()}
+writer=PdfWriter(clone_from=layout)
+compress_large_figures(writer)
+writer.write(OUT)
+report={'title':'MessageMonkey Comprehensive User Guide','version':VERSION,'edition':EDITION,'pages':doc.page,'chapters':len(CHAPTERS),'figures':len(SHOTS),'destinations':doc.locations,'page_chapters':doc.page_chapters,'source_capture_dpi':CAPTURE_DPI,'minimum_effective_dpi':min(s['embedded']['effective_dpi'] for s in SHOTS),'figures_detail':{s['id']:s['embedded'] for s in SHOTS},'pdf_sha256':hashlib.sha256(OUT.read_bytes()).hexdigest(),'shared_content_sha256':hashlib.sha256((ROOT/'src/templates/audience/manual-content.php').read_bytes()).hexdigest()}
 (DATA/'build-report.json').write_text(json.dumps(report,indent=2)+'\n')
 print(json.dumps({k:report[k] for k in ['pages','chapters','figures','minimum_effective_dpi']}))
 print(OUT)

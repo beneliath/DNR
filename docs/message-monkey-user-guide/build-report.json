@@ -1,7 +1,7 @@
 {
   "title": "MessageMonkey Comprehensive User Guide",
-  "version": "2.12.17",
-  "edition": "December 13, 2026",
+  "version": "2.12.20",
+  "edition": "December 14, 2026",
   "pages": 113,
   "chapters": 14,
   "figures": 78,
@@ -353,555 +353,556 @@
     "112": 0,
     "113": 0
   },
-  "minimum_effective_dpi": 300.0,
+  "source_capture_dpi": 460,
+  "minimum_effective_dpi": 460.0,
   "figures_detail": {
     "home": {
-      "width_pixels": 3840,
-      "height_pixels": 3000,
-      "width_points": 508.16,
+      "width_pixels": 6133,
+      "height_pixels": 4792,
+      "width_points": 508.097,
       "height_points": 397,
-      "effective_dpi": 544.08
+      "effective_dpi": 869.08
     },
     "message-jump": {
-      "width_pixels": 3840,
-      "height_pixels": 3000,
-      "width_points": 508.16,
+      "width_pixels": 6133,
+      "height_pixels": 4792,
+      "width_points": 508.097,
       "height_points": 397,
-      "effective_dpi": 544.08
+      "effective_dpi": 869.08
     },
     "manual": {
-      "width_pixels": 3840,
-      "height_pixels": 3000,
-      "width_points": 508.16,
+      "width_pixels": 6133,
+      "height_pixels": 4792,
+      "width_points": 508.097,
       "height_points": 397,
-      "effective_dpi": 544.08
+      "effective_dpi": 869.08
     },
     "dark": {
-      "width_pixels": 3840,
-      "height_pixels": 3000,
-      "width_points": 508.16,
+      "width_pixels": 6133,
+      "height_pixels": 4792,
+      "width_points": 508.097,
       "height_points": 397,
-      "effective_dpi": 544.08
+      "effective_dpi": 869.08
     },
     "mobile": {
-      "width_pixels": 1290,
-      "height_pixels": 2532,
-      "width_points": 202.263,
+      "width_pixels": 2060,
+      "height_pixels": 4044,
+      "width_points": 202.23,
       "height_points": 397,
-      "effective_dpi": 459.2
+      "effective_dpi": 733.42
     },
     "manual-dark": {
-      "width_pixels": 3840,
-      "height_pixels": 3000,
-      "width_points": 508.16,
+      "width_pixels": 6133,
+      "height_pixels": 4792,
+      "width_points": 508.097,
       "height_points": 397,
-      "effective_dpi": 544.08
+      "effective_dpi": 869.08
     },
     "roles": {
-      "width_pixels": 3090,
-      "height_pixels": 2550,
-      "width_points": 481.071,
+      "width_pixels": 4935,
+      "height_pixels": 4073,
+      "width_points": 481.02,
       "height_points": 397,
-      "effective_dpi": 462.47
+      "effective_dpi": 738.68
     },
     "connections": {
-      "width_pixels": 3120,
-      "height_pixels": 2400,
-      "width_points": 516.1,
+      "width_pixels": 4983,
+      "height_pixels": 3833,
+      "width_points": 516.11,
       "height_points": 397,
-      "effective_dpi": 435.26
+      "effective_dpi": 695.15
     },
     "profile": {
-      "width_pixels": 3120,
-      "height_pixels": 2400,
-      "width_points": 516.1,
+      "width_pixels": 4983,
+      "height_pixels": 3833,
+      "width_points": 516.11,
       "height_points": 397,
-      "effective_dpi": 435.26
+      "effective_dpi": 695.15
     },
     "connection-notes": {
-      "width_pixels": 3840,
-      "height_pixels": 3000,
-      "width_points": 508.16,
+      "width_pixels": 6133,
+      "height_pixels": 4792,
+      "width_points": 508.097,
       "height_points": 397,
-      "effective_dpi": 544.08
+      "effective_dpi": 869.08
     },
     "connection-notes-pinned": {
-      "width_pixels": 3120,
-      "height_pixels": 1782,
+      "width_pixels": 4983,
+      "height_pixels": 2846,
       "width_points": 528,
-      "height_points": 301.569,
-      "effective_dpi": 425.45
+      "height_points": 301.563,
+      "effective_dpi": 679.5
     },
     "giving-history": {
-      "width_pixels": 4080,
-      "height_pixels": 2400,
+      "width_pixels": 6517,
+      "height_pixels": 3833,
       "width_points": 528,
-      "height_points": 310.588,
-      "effective_dpi": 556.36
+      "height_points": 310.545,
+      "effective_dpi": 888.68
     },
     "subsplash-settings": {
-      "width_pixels": 4284,
-      "height_pixels": 2550,
-      "width_points": 528,
-      "height_points": 314.286,
-      "effective_dpi": 584.18
+      "width_pixels": 6842,
+      "height_pixels": 5271,
+      "width_points": 515.324,
+      "height_points": 397,
+      "effective_dpi": 955.95
     },
     "subsplash-status": {
-      "width_pixels": 2142,
-      "height_pixels": 2550,
-      "width_points": 333.48,
+      "width_pixels": 3421,
+      "height_pixels": 4437,
+      "width_points": 306.094,
       "height_points": 397,
-      "effective_dpi": 462.47
+      "effective_dpi": 804.7
     },
     "donation-editor": {
-      "width_pixels": 1620,
-      "height_pixels": 1440,
-      "width_points": 388.8,
-      "height_points": 345.6,
-      "effective_dpi": 300.0
+      "width_pixels": 2587,
+      "height_pixels": 2300,
+      "width_points": 404.922,
+      "height_points": 360.0,
+      "effective_dpi": 460.0
     },
     "pending-form-tags": {
-      "width_pixels": 2910,
-      "height_pixels": 3900,
-      "width_points": 296.223,
+      "width_pixels": 4648,
+      "height_pixels": 6229,
+      "width_points": 296.236,
       "height_points": 397,
-      "effective_dpi": 707.3
+      "effective_dpi": 1129.69
     },
     "import": {
-      "width_pixels": 3120,
-      "height_pixels": 2400,
-      "width_points": 516.1,
+      "width_pixels": 4983,
+      "height_pixels": 3833,
+      "width_points": 516.11,
       "height_points": 397,
-      "effective_dpi": 435.26
+      "effective_dpi": 695.15
     },
     "import-create-tag": {
-      "width_pixels": 1620,
-      "height_pixels": 1068,
-      "width_points": 388.8,
-      "height_points": 256.32,
-      "effective_dpi": 300.0
+      "width_pixels": 2587,
+      "height_pixels": 1706,
+      "width_points": 404.922,
+      "height_points": 267.026,
+      "effective_dpi": 460.0
     },
     "import-map": {
-      "width_pixels": 3120,
-      "height_pixels": 2400,
-      "width_points": 516.1,
+      "width_pixels": 4983,
+      "height_pixels": 3833,
+      "width_points": 516.11,
       "height_points": 397,
-      "effective_dpi": 435.26
+      "effective_dpi": 695.15
     },
     "import-donations": {
-      "width_pixels": 3120,
-      "height_pixels": 2460,
-      "width_points": 503.512,
+      "width_pixels": 4983,
+      "height_pixels": 3929,
+      "width_points": 503.5,
       "height_points": 397,
-      "effective_dpi": 446.15
+      "effective_dpi": 712.56
     },
     "donation-import-settings": {
-      "width_pixels": 3120,
-      "height_pixels": 2460,
-      "width_points": 503.512,
+      "width_pixels": 4983,
+      "height_pixels": 3929,
+      "width_points": 503.5,
       "height_points": 397,
-      "effective_dpi": 446.15
+      "effective_dpi": 712.56
     },
     "import-job": {
-      "width_pixels": 3120,
-      "height_pixels": 2400,
-      "width_points": 516.1,
+      "width_pixels": 4983,
+      "height_pixels": 3833,
+      "width_points": 516.11,
       "height_points": 397,
-      "effective_dpi": 435.26
+      "effective_dpi": 695.15
     },
     "export-history": {
-      "width_pixels": 3120,
-      "height_pixels": 2400,
-      "width_points": 516.1,
+      "width_pixels": 4983,
+      "height_pixels": 3833,
+      "width_points": 516.11,
       "height_points": 397,
-      "effective_dpi": 435.26
+      "effective_dpi": 695.15
     },
     "tags": {
-      "width_pixels": 4104,
-      "height_pixels": 1920,
+      "width_pixels": 6555,
+      "height_pixels": 3067,
       "width_points": 528,
-      "height_points": 247.018,
-      "effective_dpi": 559.64
+      "height_points": 247.044,
+      "effective_dpi": 893.86
     },
     "groups": {
-      "width_pixels": 3144,
-      "height_pixels": 2400,
-      "width_points": 520.07,
+      "width_pixels": 5021,
+      "height_pixels": 3833,
+      "width_points": 520.046,
       "height_points": 397,
-      "effective_dpi": 435.26
+      "effective_dpi": 695.15
     },
     "fields": {
-      "width_pixels": 3120,
-      "height_pixels": 2400,
-      "width_points": 516.1,
+      "width_pixels": 4983,
+      "height_pixels": 3833,
+      "width_points": 516.11,
       "height_points": 397,
-      "effective_dpi": 435.26
+      "effective_dpi": 695.15
     },
     "segments": {
-      "width_pixels": 4080,
-      "height_pixels": 1521,
+      "width_pixels": 6517,
+      "height_pixels": 2429,
       "width_points": 528,
-      "height_points": 196.835,
-      "effective_dpi": 556.36
+      "height_points": 196.795,
+      "effective_dpi": 888.68
     },
     "giving-segments": {
-      "width_pixels": 3252,
-      "height_pixels": 2112,
+      "width_pixels": 5194,
+      "height_pixels": 3373,
       "width_points": 528,
-      "height_points": 342.908,
-      "effective_dpi": 443.45
+      "height_points": 342.885,
+      "effective_dpi": 708.27
     },
     "campaigns": {
-      "width_pixels": 5280,
-      "height_pixels": 2256,
+      "width_pixels": 8433,
+      "height_pixels": 3603,
       "width_points": 528,
-      "height_points": 225.6,
-      "effective_dpi": 720.0
+      "height_points": 225.588,
+      "effective_dpi": 1149.95
     },
     "checklist": {
-      "width_pixels": 3120,
-      "height_pixels": 2400,
-      "width_points": 516.1,
+      "width_pixels": 4983,
+      "height_pixels": 3833,
+      "width_points": 516.11,
       "height_points": 397,
-      "effective_dpi": 435.26
+      "effective_dpi": 695.15
     },
     "plain-text": {
-      "width_pixels": 3120,
-      "height_pixels": 2400,
-      "width_points": 516.1,
+      "width_pixels": 4983,
+      "height_pixels": 3833,
+      "width_points": 516.11,
       "height_points": 397,
-      "effective_dpi": 435.26
+      "effective_dpi": 695.15
     },
     "plan": {
-      "width_pixels": 3120,
-      "height_pixels": 2400,
-      "width_points": 516.1,
+      "width_pixels": 4983,
+      "height_pixels": 3833,
+      "width_points": 516.11,
       "height_points": 397,
-      "effective_dpi": 435.26
+      "effective_dpi": 695.15
     },
     "templates": {
-      "width_pixels": 3120,
-      "height_pixels": 2784,
-      "width_points": 444.914,
+      "width_pixels": 4983,
+      "height_pixels": 4447,
+      "width_points": 444.851,
       "height_points": 397,
-      "effective_dpi": 504.91
+      "effective_dpi": 806.51
     },
     "designer": {
-      "width_pixels": 3840,
-      "height_pixels": 3000,
-      "width_points": 508.16,
+      "width_pixels": 6133,
+      "height_pixels": 4792,
+      "width_points": 508.097,
       "height_points": 397,
-      "effective_dpi": 544.08
+      "effective_dpi": 869.08
     },
     "review": {
-      "width_pixels": 3120,
-      "height_pixels": 2400,
-      "width_points": 516.1,
+      "width_pixels": 4983,
+      "height_pixels": 3833,
+      "width_points": 516.11,
       "height_points": 397,
-      "effective_dpi": 435.26
+      "effective_dpi": 695.15
     },
     "email-preview": {
-      "width_pixels": 3840,
-      "height_pixels": 3000,
-      "width_points": 508.16,
+      "width_pixels": 6133,
+      "height_pixels": 4792,
+      "width_points": 508.097,
       "height_points": 397,
-      "effective_dpi": 544.08
+      "effective_dpi": 869.08
     },
     "email-mobile": {
-      "width_pixels": 3840,
-      "height_pixels": 3000,
-      "width_points": 508.16,
+      "width_pixels": 6133,
+      "height_pixels": 4792,
+      "width_points": 508.097,
       "height_points": 397,
-      "effective_dpi": 544.08
+      "effective_dpi": 869.08
     },
     "content": {
-      "width_pixels": 3120,
-      "height_pixels": 2400,
-      "width_points": 516.1,
+      "width_pixels": 4983,
+      "height_pixels": 3833,
+      "width_points": 516.11,
       "height_points": 397,
-      "effective_dpi": 435.26
+      "effective_dpi": 695.15
     },
     "brand": {
-      "width_pixels": 3120,
-      "height_pixels": 1776,
+      "width_pixels": 4983,
+      "height_pixels": 2836,
       "width_points": 528,
-      "height_points": 300.554,
-      "effective_dpi": 425.45
+      "height_points": 300.503,
+      "effective_dpi": 679.5
     },
     "send-checks": {
-      "width_pixels": 3120,
-      "height_pixels": 2400,
-      "width_points": 516.1,
+      "width_pixels": 4983,
+      "height_pixels": 3833,
+      "width_points": 516.11,
       "height_points": 397,
-      "effective_dpi": 435.26
+      "effective_dpi": 695.15
     },
     "delivery": {
-      "width_pixels": 3120,
-      "height_pixels": 2400,
-      "width_points": 516.1,
+      "width_pixels": 4983,
+      "height_pixels": 3833,
+      "width_points": 516.11,
       "height_points": 397,
-      "effective_dpi": 435.26
+      "effective_dpi": 695.15
     },
     "schedule": {
-      "width_pixels": 3120,
-      "height_pixels": 2400,
-      "width_points": 516.1,
+      "width_pixels": 4983,
+      "height_pixels": 3833,
+      "width_points": 516.11,
       "height_points": 397,
-      "effective_dpi": 435.26
+      "effective_dpi": 695.15
     },
     "automations": {
-      "width_pixels": 3120,
-      "height_pixels": 2670,
-      "width_points": 463.91,
+      "width_pixels": 4983,
+      "height_pixels": 4265,
+      "width_points": 463.834,
       "height_points": 397,
-      "effective_dpi": 484.23
+      "effective_dpi": 773.5
     },
     "flow-templates": {
-      "width_pixels": 3120,
-      "height_pixels": 2400,
-      "width_points": 516.1,
+      "width_pixels": 4983,
+      "height_pixels": 3833,
+      "width_points": 516.11,
       "height_points": 397,
-      "effective_dpi": 435.26
+      "effective_dpi": 695.15
     },
     "flow": {
-      "width_pixels": 3120,
-      "height_pixels": 2400,
-      "width_points": 516.1,
+      "width_pixels": 4983,
+      "height_pixels": 3833,
+      "width_points": 516.11,
       "height_points": 397,
-      "effective_dpi": 435.26
+      "effective_dpi": 695.15
     },
     "flow-results": {
-      "width_pixels": 3120,
-      "height_pixels": 2400,
-      "width_points": 516.1,
+      "width_pixels": 4983,
+      "height_pixels": 3833,
+      "width_points": 516.11,
       "height_points": 397,
-      "effective_dpi": 435.26
+      "effective_dpi": 695.15
     },
     "forms": {
-      "width_pixels": 3120,
-      "height_pixels": 2670,
-      "width_points": 463.91,
+      "width_pixels": 4983,
+      "height_pixels": 4264,
+      "width_points": 463.943,
       "height_points": 397,
-      "effective_dpi": 484.23
+      "effective_dpi": 773.32
     },
     "form-editor": {
-      "width_pixels": 3840,
-      "height_pixels": 3000,
-      "width_points": 508.16,
+      "width_pixels": 6133,
+      "height_pixels": 4792,
+      "width_points": 508.097,
       "height_points": 397,
-      "effective_dpi": 544.08
+      "effective_dpi": 869.08
     },
     "embedded": {
-      "width_pixels": 3840,
-      "height_pixels": 3000,
-      "width_points": 508.16,
+      "width_pixels": 6133,
+      "height_pixels": 4792,
+      "width_points": 508.097,
       "height_points": 397,
-      "effective_dpi": 544.08
+      "effective_dpi": 869.08
     },
     "popup": {
-      "width_pixels": 3840,
-      "height_pixels": 3000,
-      "width_points": 508.16,
+      "width_pixels": 6133,
+      "height_pixels": 4792,
+      "width_points": 508.097,
       "height_points": 397,
-      "effective_dpi": 544.08
+      "effective_dpi": 869.08
     },
     "landing": {
-      "width_pixels": 3840,
-      "height_pixels": 3000,
-      "width_points": 508.16,
+      "width_pixels": 6133,
+      "height_pixels": 4792,
+      "width_points": 508.097,
       "height_points": 397,
-      "effective_dpi": 544.08
+      "effective_dpi": 869.08
     },
     "public-signup-background": {
-      "width_pixels": 3840,
-      "height_pixels": 2550,
+      "width_pixels": 6133,
+      "height_pixels": 4073,
       "width_points": 528,
-      "height_points": 350.625,
-      "effective_dpi": 523.64
+      "height_points": 350.651,
+      "effective_dpi": 836.32
     },
     "surveys": {
-      "width_pixels": 3144,
-      "height_pixels": 2400,
-      "width_points": 520.07,
+      "width_pixels": 5021,
+      "height_pixels": 3833,
+      "width_points": 520.046,
       "height_points": 397,
-      "effective_dpi": 435.26
+      "effective_dpi": 695.15
     },
     "survey-editor": {
-      "width_pixels": 3840,
-      "height_pixels": 3000,
-      "width_points": 508.16,
+      "width_pixels": 6133,
+      "height_pixels": 4792,
+      "width_points": 508.097,
       "height_points": 397,
-      "effective_dpi": 544.08
+      "effective_dpi": 869.08
     },
     "preferences": {
-      "width_pixels": 3144,
-      "height_pixels": 2400,
-      "width_points": 520.07,
+      "width_pixels": 5021,
+      "height_pixels": 3833,
+      "width_points": 520.046,
       "height_points": 397,
-      "effective_dpi": 435.26
+      "effective_dpi": 695.15
     },
     "form-results": {
-      "width_pixels": 3120,
-      "height_pixels": 2400,
-      "width_points": 516.1,
+      "width_pixels": 4983,
+      "height_pixels": 3833,
+      "width_points": 516.11,
       "height_points": 397,
-      "effective_dpi": 435.26
+      "effective_dpi": 695.15
     },
     "inbox": {
-      "width_pixels": 3840,
-      "height_pixels": 2760,
+      "width_pixels": 6133,
+      "height_pixels": 4408,
       "width_points": 528,
-      "height_points": 379.5,
-      "effective_dpi": 523.64
+      "height_points": 379.492,
+      "effective_dpi": 836.32
     },
     "inbox-notifications": {
-      "width_pixels": 3840,
-      "height_pixels": 2040,
+      "width_pixels": 6133,
+      "height_pixels": 3258,
       "width_points": 528,
-      "height_points": 280.5,
-      "effective_dpi": 523.64
+      "height_points": 280.487,
+      "effective_dpi": 836.32
     },
     "conversation": {
-      "width_pixels": 3840,
-      "height_pixels": 2760,
+      "width_pixels": 6133,
+      "height_pixels": 4408,
       "width_points": 528,
-      "height_points": 379.5,
-      "effective_dpi": 523.64
+      "height_points": 379.492,
+      "effective_dpi": 836.32
     },
     "compose": {
-      "width_pixels": 3840,
-      "height_pixels": 2760,
+      "width_pixels": 6133,
+      "height_pixels": 4408,
       "width_points": 528,
-      "height_points": 379.5,
-      "effective_dpi": 523.64
+      "height_points": 379.492,
+      "effective_dpi": 836.32
     },
     "inbox-templates": {
-      "width_pixels": 3840,
-      "height_pixels": 2760,
+      "width_pixels": 6133,
+      "height_pixels": 4408,
       "width_points": 528,
-      "height_points": 379.5,
-      "effective_dpi": 523.64
+      "height_points": 379.492,
+      "effective_dpi": 836.32
     },
     "inbox-sources": {
-      "width_pixels": 3840,
-      "height_pixels": 2760,
+      "width_pixels": 6133,
+      "height_pixels": 4408,
       "width_points": 528,
-      "height_points": 379.5,
-      "effective_dpi": 523.64
+      "height_points": 379.492,
+      "effective_dpi": 836.32
     },
     "analytics": {
-      "width_pixels": 3120,
-      "height_pixels": 2400,
-      "width_points": 516.1,
+      "width_pixels": 4983,
+      "height_pixels": 3833,
+      "width_points": 516.11,
       "height_points": 397,
-      "effective_dpi": 435.26
+      "effective_dpi": 695.15
     },
     "custom-reports": {
-      "width_pixels": 3120,
-      "height_pixels": 2400,
-      "width_points": 516.1,
+      "width_pixels": 4983,
+      "height_pixels": 3833,
+      "width_points": 516.11,
       "height_points": 397,
-      "effective_dpi": 435.26
+      "effective_dpi": 695.15
     },
     "report-builder": {
-      "width_pixels": 3120,
-      "height_pixels": 2400,
-      "width_points": 516.1,
+      "width_pixels": 4983,
+      "height_pixels": 3833,
+      "width_points": 516.11,
       "height_points": 397,
-      "effective_dpi": 435.26
+      "effective_dpi": 695.15
     },
     "audience-analytics": {
-      "width_pixels": 3120,
-      "height_pixels": 2670,
-      "width_points": 463.91,
+      "width_pixels": 4983,
+      "height_pixels": 4264,
+      "width_points": 463.943,
       "height_points": 397,
-      "effective_dpi": 484.23
+      "effective_dpi": 773.32
     },
     "subscriber-notifications": {
-      "width_pixels": 1836,
-      "height_pixels": 2036,
-      "width_points": 358.002,
+      "width_pixels": 2933,
+      "height_pixels": 3252,
+      "width_points": 358.057,
       "height_points": 397,
-      "effective_dpi": 369.25
+      "effective_dpi": 589.78
     },
     "writing-ai": {
-      "width_pixels": 3120,
-      "height_pixels": 2400,
-      "width_points": 516.1,
+      "width_pixels": 4983,
+      "height_pixels": 3833,
+      "width_points": 516.11,
       "height_points": 397,
-      "effective_dpi": 435.26
+      "effective_dpi": 695.15
     },
     "analytics-ai": {
-      "width_pixels": 3120,
-      "height_pixels": 2400,
-      "width_points": 516.1,
+      "width_pixels": 4983,
+      "height_pixels": 3833,
+      "width_points": 516.11,
       "height_points": 397,
-      "effective_dpi": 435.26
+      "effective_dpi": 695.15
     },
     "writing-actions": {
-      "width_pixels": 3120,
-      "height_pixels": 2400,
-      "width_points": 516.1,
+      "width_pixels": 4983,
+      "height_pixels": 3833,
+      "width_points": 516.11,
       "height_points": 397,
-      "effective_dpi": 435.26
+      "effective_dpi": 695.15
     },
     "manual-search": {
-      "width_pixels": 3120,
-      "height_pixels": 2400,
-      "width_points": 516.1,
+      "width_pixels": 4983,
+      "height_pixels": 3833,
+      "width_points": 516.11,
       "height_points": 397,
-      "effective_dpi": 435.26
+      "effective_dpi": 695.15
     },
     "interaction-locations": {
-      "width_pixels": 2190,
-      "height_pixels": 2400,
-      "width_points": 362.263,
+      "width_pixels": 3498,
+      "height_pixels": 3833,
+      "width_points": 362.303,
       "height_points": 397,
-      "effective_dpi": 435.26
+      "effective_dpi": 695.15
     },
     "scheduled-campaign": {
-      "width_pixels": 3120,
-      "height_pixels": 2400,
-      "width_points": 516.1,
+      "width_pixels": 4983,
+      "height_pixels": 3833,
+      "width_points": 516.11,
       "height_points": 397,
-      "effective_dpi": 435.26
+      "effective_dpi": 695.15
     },
     "form-image-alignment": {
-      "width_pixels": 3840,
-      "height_pixels": 3000,
-      "width_points": 508.16,
+      "width_pixels": 6133,
+      "height_pixels": 4792,
+      "width_points": 508.097,
       "height_points": 397,
-      "effective_dpi": 544.08
+      "effective_dpi": 869.08
     },
     "inbox-forward": {
-      "width_pixels": 3840,
-      "height_pixels": 3000,
-      "width_points": 508.16,
+      "width_pixels": 6133,
+      "height_pixels": 4792,
+      "width_points": 508.097,
       "height_points": 397,
-      "effective_dpi": 544.08
+      "effective_dpi": 869.08
     },
     "profile-interaction-locations": {
-      "width_pixels": 3120,
-      "height_pixels": 2400,
-      "width_points": 516.1,
+      "width_pixels": 4983,
+      "height_pixels": 3833,
+      "width_points": 516.11,
       "height_points": 397,
-      "effective_dpi": 435.26
+      "effective_dpi": 695.15
     },
     "audience-defaults": {
-      "width_pixels": 4800,
-      "height_pixels": 3300,
+      "width_pixels": 7667,
+      "height_pixels": 5271,
       "width_points": 528,
-      "height_points": 363.0,
-      "effective_dpi": 654.55
+      "height_points": 362.996,
+      "effective_dpi": 1045.5
     },
     "audience-bounce-cleaning": {
-      "width_pixels": 1836,
-      "height_pixels": 1232,
-      "width_points": 440.64,
-      "height_points": 295.68,
-      "effective_dpi": 300.0
+      "width_pixels": 2933,
+      "height_pixels": 1968,
+      "width_points": 459.078,
+      "height_points": 308.035,
+      "effective_dpi": 460.0
     }
   },
-  "pdf_sha256": "403c5b59cfb66ae96304c7f2d81063906e3d69173e9306bbf897139c250798c5",
-  "shared_content_sha256": "3293e7af51eb81bce7c76f68e9673781665bb15eafa4fdb0bcd4db0b16d3b5cc"
+  "pdf_sha256": "a242c42ea1f2a2f15c0cd5dd5047f604d6c3f281e58e25196b33a0a1542ffb8d",
+  "shared_content_sha256": "77f153170d3b0e799f4ca89b0fa1139b43cc9456a4cf7c9a25570ac216dfe5b3"
 }

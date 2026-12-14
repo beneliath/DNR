@@ -28,7 +28,6 @@ export const javascriptAssets = [
     {name: 'workspace'},
     {name: 'landscape'},
     {name: 'deployment-notice'},
-    {name: 'session-activity'},
     {name: 'passkey'},
     {name: 'admin-unlock'},
     {name: 'admin-unlock-dialog'},

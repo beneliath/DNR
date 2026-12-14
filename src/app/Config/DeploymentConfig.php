@@ -233,17 +233,18 @@ final class DeploymentConfig
      */
     public static function sessionLimits(?array $environment = null): array
     {
-        $read = static function (string $key, int $default) use ($environment): int {
+        $read = static function (string $key, int $default, int $maximum) use ($environment): int {
             $raw = self::environmentRaw($key, $environment);
-            if ($raw === '') return $default;
-            $seconds = filter_var($raw, FILTER_VALIDATE_INT, ['options'=>['min_range'=>300,'max_range'=>86400]]);
+            if ($raw === '' || ($default === 0 && $raw === '0')) return $default;
+            $seconds = filter_var($raw, FILTER_VALIDATE_INT, ['options'=>['min_range'=>300,'max_range'=>$maximum]]);
             if ($seconds === false) throw new RuntimeException('Invalid session timeout configuration.');
             return $seconds;
         };
-        $idle = $read('DNR_SESSION_IDLE_SECONDS', 3600);
-        $absolute = $read('DNR_SESSION_ABSOLUTE_SECONDS', 86400);
-        if ($idle > $absolute) throw new RuntimeException('Session idle limit exceeds absolute lifetime.');
-        return ['idle'=>$idle, 'absolute'=>$absolute, 'rotation'=>$read('DNR_SESSION_ROTATION_SECONDS', 900)];
+        $idle = $read('DNR_SESSION_IDLE_SECONDS', 108000, 108000);
+        // Zero leaves the session on a rolling idle window, without a fixed sign-in deadline.
+        $absolute = $read('DNR_SESSION_ABSOLUTE_SECONDS', 0, PHP_INT_MAX);
+        if ($absolute > 0 && $idle > $absolute) throw new RuntimeException('Session idle limit exceeds absolute lifetime.');
+        return ['idle'=>$idle, 'absolute'=>$absolute, 'rotation'=>$read('DNR_SESSION_ROTATION_SECONDS', 900, 86400)];
     }
 
     /** @param array<string, mixed> $data */

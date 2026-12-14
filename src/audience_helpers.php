@@ -4,6 +4,11 @@ require_once __DIR__.'/user_time_helpers.php';
 require_once __DIR__.'/audience_pagination.php';
 require_once __DIR__.'/shared/csv.php';
 
+function audienceCanViewSubsplash(bool $canManage): bool
+{
+    return $canManage && accountSecurityAccessAllowed() && !isRestrictedDemoSession();
+}
+
 final class AudienceRateLimitException extends InvalidArgumentException
 {
     public function __construct(public readonly string $publicMessageKey,string $message)

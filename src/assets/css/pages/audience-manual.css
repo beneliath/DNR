@@ -107,6 +107,7 @@ html.dark-mode .audience-manual .manual-search-match{background:#6a5417;color:#f
 .manual-topic:has(.manual-steps){flex-grow:2}
 .manual-topic:where(:has(.manual-screenshot)){flex:1 1 max(19rem,40%)}
 .manual-topic .manual-screenshot{margin-inline:auto}
+#manual-quick-jump + .manual-topic-body .manual-screenshot a{border-color:var(--quiet);border-radius:3.45% / 8.37%}
 .manual-topic .manual-screenshot figcaption{margin-bottom:0}
 .manual-topic-wide,.manual-topic:has(.manual-table-wrap){flex-basis:100%}
 .manual-topic h3{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-size:1.05rem;font-weight:700;letter-spacing:-.02em;line-height:1.3}

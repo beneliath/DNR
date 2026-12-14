@@ -1,6 +1,6 @@
 {
-  "version": "2.12.17",
-  "edition_date": "December 13, 2026",
+  "version": "2.12.20",
+  "edition_date": "December 14, 2026",
   "pages": 207,
   "screenshots": 127,
   "chapters": 14,
@@ -550,7 +550,7 @@
     "__total__": 207
   },
   "outline_entries": 414,
-  "edition_scope": "Application release 2.12.17",
+  "edition_scope": "Application release 2.12.20",
   "sources": [
     "src/bulk_delete.php",
     "src/bulk_delete_helpers.php",
@@ -1161,9 +1161,9 @@
   "screenshot_quality": {
     "embedding": "lossless Flate compression at original cropped pixel dimensions",
     "native_png_processing": "no sharpening or resampling",
-    "source_capture_dpi": 435,
-    "minimum_effective_dpi": 435,
-    "future_capture_device_scale_factor": 4.53125
+    "source_capture_dpi": 460,
+    "minimum_effective_dpi": 460,
+    "future_capture_device_scale_factor": 4.791666666666667
   },
   "footer_adjusted_figures": [],
   "cover_logo": {
@@ -1173,8 +1173,8 @@
   },
   "readme_appendix": {
     "source": "README.md",
-    "sha256": "1be2c8b22a7eac727f717bf66688dd816b82ca070e45fbfdb86d7bb2457446e8",
-    "bytes": 125242,
+    "sha256": "9eaee433c5f3051791e46e887aab3e2dbcaada8eff0fd8f0588fa7cb078a2bd3",
+    "bytes": 125280,
     "start_page": 179,
     "sections": 62,
     "attachment": "README.md"

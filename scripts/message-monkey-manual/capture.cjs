@@ -1,5 +1,6 @@
-/* Native 3x PNG capture from the disposable MessageMonkey guide preview. */
+/* Native 460 DPI PNG capture from the disposable MessageMonkey guide preview. */
 const fs = require('node:fs');
+const {deviceScaleFactor, captureMetadata} = require('../manual/capture-png.cjs');
 const captureWebExample = require('../manual/capture-web-example.cjs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -44,7 +45,7 @@ function totp() {
 (async () => {
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROMIUM_EXECUTABLE ? { executablePath: process.env.CHROMIUM_EXECUTABLE } : {}), ...(process.env.DNR_MANUAL_SOFTWARE_WEBGL === '1' ? {args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl','--ignore-gpu-blocklist']} : {}) });
   const session = path.join(work, 'session.json');
-  const context = await browser.newContext({ ...(fs.existsSync(session) ? { storageState: session } : {}), viewport: { width: 1280, height: 1000 }, deviceScaleFactor: 3, reducedMotion: 'reduce' });
+  const context = await browser.newContext({ ...(fs.existsSync(session) ? { storageState: session } : {}), viewport: { width: 1280, height: 1000 }, deviceScaleFactor, reducedMotion: 'reduce' });
   await context.route('**/*', route => {
     const request = route.request(), url = new URL(request.url());
     const publicMapTile = request.method() === 'GET' && url.origin === 'https://tile.openstreetmap.org' && /^\/\d+\/\d+\/\d+\.png$/.test(url.pathname);
@@ -123,10 +124,14 @@ function totp() {
       if (pageErrors.length) throw Error('Browser error: ' + pageErrors.join('; '));
       if (/Fatal error:|Warning:.*\.php on line|Uncaught .*Error:/.test(body)) throw Error('Application error in rendered page: ' + body.slice(-1300));
       const file = 'screenshots/' + shot.id + '.png';
-      await page.screenshot({ path: path.join(output, file), type: 'png', scale: 'device', animations: 'disabled', ...(shot.clip ? { clip: shot.clip } : {}) });
-      if (shot.web_example) await captureWebExample(page, shot.id, shot.clip);
+      const png = await page.screenshot({ type: 'png', scale: 'device', animations: 'disabled', ...(shot.clip ? { clip: shot.clip } : {}) });
+      if (shot.web_example) await captureWebExample(page, shot.id, png);
       shot.file = file;
-      shot.capture = { source: 'Native browser PNG; no resizing or sharpening', device_scale_factor: 3, viewport_css: page.viewportSize(), clip_css: shot.clip || null, theme: shot.theme || 'light', captured_at: new Intl.DateTimeFormat('en-CA', {timeZone:'America/Chicago', year:'numeric', month:'2-digit', day:'2-digit'}).format(new Date()), sha256: crypto.createHash('sha256').update(fs.readFileSync(path.join(output, file))).digest('hex') };
+      shot.capture = captureMetadata(path.join(output, file), png, {
+        source: 'Native browser PNG; no resizing or sharpening', device_scale_factor: deviceScaleFactor,
+        viewport_css: page.viewportSize(), clip_css: shot.clip || null, theme: shot.theme || 'light',
+        captured_at: new Intl.DateTimeFormat('en-CA', {timeZone:'America/Chicago', year:'numeric', month:'2-digit', day:'2-digit'}).format(new Date())
+      });
       console.log('Captured ' + shot.id);
     } catch (error) {
       fs.writeFileSync(path.join(work, 'states', shot.id + '-failed.txt'), await page.locator('body').innerText().catch(() => ''));

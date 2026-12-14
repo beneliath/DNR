@@ -207,9 +207,14 @@ async function exercise(engine, width, theme) {
         assert.equal(await example.locator('a').count(), 0, 'Quick Jump is an inline illustration');
         assert.equal(await example.locator('figcaption').innerText(), 'Quick Jump with Matching Destinations');
         await example.scrollIntoViewIfNeeded();
-        const image = example.locator('img:visible');
-        const dialogFile = theme === 'dark' ? 'quick-jump.png' : 'quick-jump-dark.png';
-        assert.ok((await image.getAttribute('src')).includes('/' + dialogFile), 'The dialog contrasts with the app theme');
+        const image = example.locator('img');
+        assert.equal(await image.count(), 1, 'Quick Jump uses one illustration in both themes');
+        const dialogUrl = await image.getAttribute('src');
+        assert.ok(dialogUrl.includes('/quick-jump.png'), 'The manual uses the light Quick Jump capture');
+        assert.ok(await image.evaluate(img => {
+            const style = getComputedStyle(img);
+            return style.outlineStyle === 'solid' && parseFloat(style.outlineWidth) >= 1 && parseFloat(style.borderTopLeftRadius) > 0;
+        }), 'A rounded outline separates the dialog from the manual background');
         assert.equal(await image.getAttribute('alt'), '', 'The caption appears only below the illustration');
         await page.waitForFunction(img => img.complete && img.naturalWidth > 0, await image.elementHandle());
         assert.ok(await image.evaluate(img => {
@@ -226,7 +231,8 @@ async function exercise(engine, width, theme) {
             await expectIrisTint(chapter);
             await expectIrisTint(page.locator('[data-manual-toc].is-active'));
             await page.locator('.theme-toggle-button').click();
-            assert.ok(!(await image.getAttribute('src')).includes('/' + dialogFile), 'The dialog switches with the theme');
+            assert.equal(await page.locator('html.dark-mode').count(), theme === 'light' ? 1 : 0);
+            assert.equal(await image.getAttribute('src'), dialogUrl, 'Changing the theme keeps the light illustration');
             assert.equal((await image.boundingBox()).height, preview.height, 'Changing the theme preserves the dialog layout');
         }
         assert.deepEqual(errors, []);

@@ -7,3 +7,5 @@ For MOED development, releases, account provisioning, and demo-data refreshes, r
 For every database schema or migration change, also read [.cursor/rules/test-account-baseline-refresh.mdc](.cursor/rules/test-account-baseline-refresh.mdc). Update Test Account refresh compatibility and dependency cleanup in the same work, and qualify an isolated approved-baseline restore against the target/deployed schema before its next nightly run.
 
 For a requested Test Account data refresh, read and follow [.cursor/rules/test-account-baseline-refresh.mdc](.cursor/rules/test-account-baseline-refresh.mdc). Restore the approved baseline with dates remapped to three months before and nine months after the then-current Chicago date, preserving demo logins and access controls.
+
+Capture all help documentation screenshots at **460 dpi** using [the shared guide settings](scripts/manual/guide-settings.json). Use native browser pixels for both online examples and PDF figures. Preserve at least 460 effective dpi when placing screenshots in a PDF and run the corresponding manual verifier.

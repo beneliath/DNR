@@ -7,13 +7,15 @@ from subprocess import run
 from tempfile import TemporaryDirectory
 from pypdf import PdfReader
 from PIL import Image
+from guide_quality import DPI, check_capture
 
 ROOT=Path(__file__).resolve().parents[2]
 pdf_path=ROOT/'output/pdf/moed-comprehensive-user-manual.pdf'
 reader=PdfReader(pdf_path)
 report=json.loads((ROOT/'docs/user-manual/build-report.json').read_text())
 shots=json.loads((ROOT/'docs/user-manual/screenshots.json').read_text())
-capture_dpi=report['screenshot_quality']['source_capture_dpi']
+assert report['screenshot_quality']['source_capture_dpi'] == DPI
+assert report['screenshot_quality']['minimum_effective_dpi'] == DPI
 pages=reader.pages
 page_ids={p.indirect_reference.idnum:n for n,p in enumerate(pages)}
 assert len(pages)==report['pages']
@@ -55,14 +57,8 @@ with TemporaryDirectory(prefix='manual-pixels-',dir=ROOT/'tmp/pdfs') as image_di
         images=pages[index].images
         assert len(images)==1,('Expected one screenshot',shot['id'])
         source_path=ROOT/'docs/user-manual'/shot['file']
-        capture=shot['capture']
-        assert capture['dpi']==capture_dpi,('Unexpected capture DPI',shot['id'],capture['dpi'])
-        assert capture['sha256']==hashlib.sha256(source_path.read_bytes()).hexdigest(),('Screenshot source changed',shot['id'])
         with Image.open(source_path) as source:
-            assert source.format=='PNG',('Screenshot is not a native PNG',shot['id'])
-            assert source.size==tuple(capture['native_pixels']),('Capture dimensions changed',shot['id'])
-            density=source.info.get('dpi',())
-            assert len(density)==2 and all(abs(value-capture_dpi)<.01 for value in density),('Incorrect PNG density',shot['id'],density)
+            check_capture(shot, source, source_path)
             expected=source.convert('RGB')
             if 'crop' in shot:
                 x,y,w,h=shot['crop'];expected=expected.crop((x,y,x+w,y+h))
@@ -175,7 +171,7 @@ with pdfplumber.open(pdf_path) as document:
         if number in figure_pages:
             for image in page.images:
                 dpi=min(image['srcsize'][0]*72/(image['x1']-image['x0']),image['srcsize'][1]*72/(image['y1']-image['y0']))
-                assert dpi>=report['screenshot_quality']['minimum_effective_dpi']-.01,('Screenshot below minimum effective DPI',figure_pages[number]['id'],dpi)
+                assert dpi>=DPI-.01,('Screenshot below minimum effective DPI',figure_pages[number]['id'],dpi)
                 figure_dpis.append(dpi)
         layout=report['page_layouts'][str(number)]
         if layout in ('columns','mixed','readme-columns','readme-mixed','readme-wide'):
@@ -206,7 +202,7 @@ result['format'].update({'full_width_reference_blocks':len(report['full_width_bl
 result['format'].update({'sparse_reference_pages_checked':sparse_pages_checked,'stray_continuation_pages':0,'paragraph_widows_and_orphans':'disabled','screenshot_footer_policy':report['screenshot_footer_policy']})
 result['release']={'version':manual.VERSION,'edition_date':manual.EDITION_DATE,'cover_and_metadata':'verified'}
 result['screenshot_quality']={'native_png_figures':len(shots),'lossless_embedded_figures':len(figure_dpis),
-    'source_capture_dpi':capture_dpi,'minimum_effective_dpi':round(min(figure_dpis),2),'source_pixels':'identical to included capture pixels',
+    'source_capture_dpi':DPI,'minimum_effective_dpi':round(min(figure_dpis),2),'source_pixels':'identical to included capture pixels',
     'resampling':False,'sharpening':False}
 (ROOT/'docs/user-manual/verification.json').write_text(json.dumps(result,indent=2)+'\n')
 print(json.dumps(result,indent=2))

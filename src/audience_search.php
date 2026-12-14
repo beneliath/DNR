@@ -35,7 +35,7 @@ function audienceSearchCatalog(bool $canManage,bool $canAccessDelivery=false,boo
             $pages[]=['title'=>$title,'description'=>'MessageMonkey workspace','href'=>'audience.php?view='.$view,'icon'=>'page'];
         }
     }
-    if($canAccessSubsplash)$pages[]=['title'=>'Subsplash Sync','description'=>'Configure scheduled giving sync','href'=>'audience.php?view=subsplash','icon'=>'page'];
+    if($canAccessSubsplash)$pages[]=['title'=>'Subsplash Sync','description'=>'View daily donations from Subsplash','href'=>'audience.php?view=subsplash','icon'=>'page'];
     if($canAccessDelivery)$pages[]=['title'=>'Email Delivery','description'=>'MessageMonkey workspace','href'=>'audience.php?view=delivery','icon'=>'page'];
     $actions=$canManage?[
         ['title'=>'Add a Connection','description'=>'Add one person to your audience.','href'=>'audience.php?view=contact','icon'=>'action'],

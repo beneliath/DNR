@@ -29,15 +29,129 @@
 
   if (typeof module !== 'undefined' && module.exports) module.exports = {createEstimator};
   if (typeof document === 'undefined') return;
-  const root = document.querySelector('[data-subsplash-status-url]');
+  const root = document.querySelector('[data-subsplash-initial]');
   if (!root) return;
   const find = selector => root.querySelector(selector);
   const text = (selector, value) => { const node = find(selector); if (node && node.textContent !== value) node.textContent = value; };
   let state = JSON.parse(root.dataset.subsplashInitial), timer, request, stopped = false, issueKey = '';
   let estimate = createEstimator();
+  let chartRevision = '';
+
+  function createDonationChart() {
+    const plot = find('.subsplash-donation-plot');
+    const svg = plot.querySelector('svg'), cursor = plot.querySelector('input');
+    const detail = find('[data-donations-detail]'), empty = find('[data-donations-empty]');
+    const timeZone = window.DnrUserTime.timeZone;
+    const date = new Intl.DateTimeFormat('en-US', {timeZone, month:'short', day:'numeric'});
+    const fullDate = new Intl.DateTimeFormat('en-US', {timeZone, weekday:'short', month:'short', day:'numeric', year:'numeric'});
+    const usd = new Intl.NumberFormat('en-US', {style:'currency', currency:'USD'});
+    const axisUsd = new Intl.NumberFormat('en-US', {style:'currency', currency:'USD', minimumFractionDigits:0, maximumFractionDigits:2});
+    // Both axes use the same grid. Round up to whole gifts or whole cents.
+    function tickStep(peak, intervals) {
+      const target = Math.max(1, peak / intervals);
+      const magnitude = 10 ** Math.floor(Math.log10(target));
+      const multiple = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find(n => magnitude * n >= target);
+      return Math.ceil(magnitude * multiple);
+    }
+    const label = value => {
+      const span = document.createElement('span');
+      span.textContent = value;
+      return span;
+    };
+    function shape(tag, attributes) {
+      const node = document.createElementNS(svg.namespaceURI, tag);
+      for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+      return node;
+    }
+    const marker = shape('rect', {class:'interval-marker', width:10, height:100});
+    let bins, days, cents, summary;
+    function inspect(show) {
+      const index = cursor.valueAsNumber;
+      const count = bins[index];
+      const value = fullDate.format(days[index] * 1000) + ' · ' +
+        count.toLocaleString('en-US') + (count === 1 ? ' donation' : ' donations') +
+        (index === bins.length - 1 ? ' so far' : '') + ' totaling ' + usd.format(cents[index] / 100);
+      cursor.setAttribute('aria-valuetext', value);
+      marker.setAttribute('x', index * 10);
+      marker.toggleAttribute('hidden', !show);
+      detail.textContent = show ? value : summary;
+    }
+    cursor.addEventListener('input', () => inspect(true));
+    cursor.addEventListener('focus', () => inspect(true));
+    cursor.addEventListener('blur', () => inspect(false));
+    // Native slider thumbs shorten the track. Map the full plot width to the bars.
+    function inspectPointer(event) {
+      if (cursor.hidden) return;
+      const bounds = plot.getBoundingClientRect();
+      cursor.value = Math.floor((event.clientX - bounds.left) / bounds.width * bins.length);
+      inspect(true);
+    }
+    plot.addEventListener('pointerdown', event => {
+      if (cursor.hidden || event.button !== 0) return;
+      event.preventDefault();
+      cursor.focus({preventScroll:true});
+      plot.setPointerCapture(event.pointerId);
+      inspectPointer(event);
+    });
+    plot.addEventListener('pointermove', inspectPointer);
+    plot.addEventListener('pointerleave', () => inspect(document.activeElement === cursor));
+
+    return (data, managed) => {
+      if (!data) return;
+      const firstRender = !bins;
+      ({bins, days, cents} = data);
+      cursor.max = bins.length - 1;
+      if (firstRender) cursor.value = cursor.max;
+      const width = bins.length * 10;
+      svg.setAttribute('viewBox', '0 0 ' + width + ' 100');
+      const total = bins.reduce((sum, n) => sum + n, 0);
+      text('[data-donations-total]', data.total_label);
+      summary = 'Daily totals · Today through ' + window.DnrUserTime.format(data.until * 1000, {hour:'numeric', minute:'2-digit'});
+      empty.hidden = total > 0;
+      empty.textContent = managed === false ? 'Waiting for the first successful sync' : 'No synced donations in this period';
+      cursor.hidden = !total;
+      find('.subsplash-donation-legend').hidden = !total;
+      const peak = Math.max(1, ...bins);
+      const step = tickStep(peak, 4);
+      const intervals = Math.ceil(peak / step);
+      const amountStep = tickStep(Math.max(...cents), intervals);
+      const ticks = Array.from({length: intervals + 1}, (_, i) => intervals - i);
+      const y = tick => 100 * (1 - tick / intervals);
+      find('.subsplash-donation-scale').replaceChildren(...ticks.map(n => label((n * step).toLocaleString('en-US'))));
+      const amountScale = find('.amount-scale');
+      amountScale.hidden = !total;
+      amountScale.replaceChildren(...ticks.map(n => label(axisUsd.format(n * amountStep / 100))));
+      find('.subsplash-donation-times').replaceChildren(...[0, 1, 2, 3, 4].map(tick => {
+        const index = Math.round(tick * (days.length - 1) / 4);
+        return label(date.format(days[index] * 1000));
+      }));
+      svg.replaceChildren(
+        ...ticks.map(n => shape('line', {x1:0, x2:width, y1:y(n), y2:y(n)})),
+        marker,
+        ...bins.map((count, i) => {
+          const height = count ? Math.max(1, 100 - y(count / step)) : 0;
+          return shape('rect', {x:i * 10 + 1, y:100 - height, width:8, height, rx:1});
+        })
+      );
+      if (total) {
+        // Center each daily amount on its bar, including zero-gift days.
+        const points = cents.map((value, i) => (i * 10 + 5) + ',' + y(value / amountStep)).join(' ');
+        svg.append(shape('polyline', {class:'amount-halo', points}), shape('polyline', {class:'amount-line', points}));
+      }
+      inspect(total > 0 && (document.activeElement === cursor || plot.matches(':hover')));
+      find('.subsplash-donation-chart').hidden = false;
+      chartRevision = data.revision;
+    };
+  }
+  const renderDonations = createDonationChart();
+  if (!root.dataset.subsplashStatusUrl) {
+    renderDonations(state.donations);
+    return;
+  }
 
   function render(progress, connection, issues) {
     state = progress;
+    renderDonations(progress.donations, progress.managed);
     text('[data-subsplash-activity]', progress.activity);
     find('.subsplash-download-spinner').hidden = !progress.downloading;
     find('.subsplash-progress').hidden = !progress.active || progress.phase === 'test';
@@ -86,14 +200,16 @@
     clearTimeout(timer);
     if (!stopped && !document.hidden && delay > 0) timer = setTimeout(poll, delay);
   }
-  async function poll() {
+  async function poll(force = false) {
     if (request || document.hidden || stopped) return;
     clearTimeout(timer);
     const controller = new AbortController(); request = controller;
     const timeout = setTimeout(() => controller.abort(), 15000);
     let delay = state.poll_ms;
     try {
-      const response = await fetch(root.dataset.subsplashStatusUrl, {credentials:'same-origin', cache:'no-store', signal:controller.signal, headers:{Accept:'application/json'}});
+      const url = new URL(root.dataset.subsplashStatusUrl, location.href);
+      if (!force && chartRevision) url.searchParams.set('chart', chartRevision);
+      const response = await fetch(url, {credentials:'same-origin', cache:'no-store', signal:controller.signal, headers:{Accept:'application/json'}});
       if (response.status === 401 || response.status === 403 || response.redirected) stopped = true;
       if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) throw new Error('Status unavailable');
       const data = await response.json();
@@ -122,6 +238,6 @@
   window.addEventListener('pageshow', event => { if (event.persisted) { stopped = false; schedule(1); } });
   find('.subsplash-actions a').addEventListener('click', event => {
     if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || stopped) return;
-    event.preventDefault(); poll();
+    event.preventDefault(); poll(true);
   });
 })();

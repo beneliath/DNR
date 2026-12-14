@@ -99,7 +99,16 @@ def refresh_worker_contracts(document, canonical):
                 raise ValueError('Account outbound network is missing')
             service.setdefault('networks', {}).setdefault('egress', {})
         environment = service.setdefault('environment', {})
-        for key, value in template.get('environment', {}).items():
+        defaults = template.get('environment', {})
+        # Frozen Compose files contain the old defaults as explicit values.
+        # Upgrade the pair together so a custom policy stays intact.
+        idle, absolute = 'DNR_SESSION_IDLE_SECONDS', 'DNR_SESSION_ABSOLUTE_SECONDS'
+        if (idle in defaults and absolute in defaults
+                and environment.get(idle) in (None, '3600', '43200')
+                and environment.get(absolute) in (None, '86400')):
+            environment[idle] = defaults[idle]
+            environment[absolute] = defaults[absolute]
+        for key, value in defaults.items():
             if not key.startswith(('DNR_DATABASE_BACKUP_', 'DNR_AUDIENCE_EXPORT_')):
                 continue
             if key not in environment or key == 'DNR_DATABASE_BACKUP_TEMP_PATH' or (
@@ -157,8 +166,6 @@ def secure_account_services(document, canonical, directory):
             env = service.get('environment', {})
             if 'DNR_DOCUMENT_SCANNING' in env or name in ('web','downloads','document-scans','receipt-previews'):
                 env['DNR_DOCUMENT_SCANNING'] = '1'
-            if env.get('DNR_SESSION_IDLE_SECONDS') == '43200':
-                env['DNR_SESSION_IDLE_SECONDS'] = '3600'
 
 
 def stage_runtime(root, directory, document, release, timestamp):

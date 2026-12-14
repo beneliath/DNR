@@ -1,0 +1,33 @@
+<?php
+declare(strict_types=1);
+require __DIR__.'/../../src/functions.php';
+require __DIR__.'/../../src/audience_store.php';
+require_once __DIR__.'/../../src/audience_subsplash.php';
+$_SESSION=['user_id'=>11,'username'=>'Subsplash Fixture','role'=>'admin','_csrf_token'=>'fixture-token','display_timezone'=>'America/Chicago'];
+$h=static fn($value)=>htmlspecialchars((string)$value,ENT_QUOTES,'UTF-8');
+$url=static fn(array $params=[])=>'audience.php?'.http_build_query($params);
+$view='subsplash';$pageTitle='Subsplash Sync';$displayName='Subsplash Fixture';$actor=11;$audienceId=1;
+$themeKey='subsplash-fixture';$canManage=$canDelete=true;$message=$error='';$csrf=csrfInput();
+$catalog=$tags=$groups=$fields=$issues=[];$rules=['match'=>'all','rules'=>[]];$filters=audienceListFilters([]);$segment=$job=null;
+$secretSaved=true;$secretMask='●●●●●●●●';
+$settings=['org_key'=>'TEST0001','client_id'=>'fixture','enabled'=>false,'managed'=>true,'version'=>1,'interval_minutes'=>15];
+$connectionResult=['success','Connection verified','Giving and People read access confirmed.'];
+$until=strtotime('2026-12-14 21:30:00 UTC');
+$progress=['active'=>false,'managed'=>true,'enabled'=>false,'downloading'=>false,'phase'=>'idle','step'=>'','done'=>0,'total'=>null,
+    'poll_ms'=>0,'activity'=>'No sync running','schedule'=>'Schedule paused','verified_at'=>'Dec 13, 2026, 8:15 AM CST',
+    'last_success'=>'Dec 14, 2026, 3:30 PM CST','next_run'=>'Not scheduled','error'=>'','skipped'=>0,
+    'counts'=>'Last incremental sync: 3 changed donations downloaded. History checked: 10,202 donations · 9,524 included · 678 excluded.',
+    'donations'=>['until'=>$until,'revision'=>'initial','total_label'=>'0 donations totaling $0.00','days'=>subsplashDonationDayStarts($until,userDisplayTimezone()),'bins'=>array_fill(0,90,0),'cents'=>array_fill(0,90,0)]];
+if (($argv[1] ?? '') === 'editor') {
+    $_SESSION['role']='editor';
+    $canDelete=false;
+    $progress=['donations'=>$progress['donations']];
+    unset($progress['donations']['revision']);
+    $progress['donations']['bins'][89]=4;
+    $progress['donations']['cents'][89]=123457;
+    $progress['donations']['total_label']='4 donations totaling $1,234.57';
+}
+echo '<!doctype html><html lang="en">';
+renderPageHead($pageTitle,['styles'=>['assets/css/pages/audience.min.css'],'scripts'=>['assets/js/audience.min.js','assets/js/audience-subsplash.min.js']]);
+require __DIR__.'/../../src/templates/audience/workspace.php';
+echo '</html>';

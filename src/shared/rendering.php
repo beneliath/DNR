@@ -78,11 +78,6 @@ function renderPageHead($title, array $options = []) {
     echo '<head>' . PHP_EOL;
     echo '    <meta charset="UTF-8">' . PHP_EOL;
     echo '    <meta name="viewport" content="width=device-width, initial-scale=1">' . PHP_EOL;
-    if (!empty($_SESSION['auth_complete']) && isset($_SESSION['_session_started_at'], $_SESSION['_session_last_seen_at'], $_SESSION['_csrf_token'])) {
-        $settings = applicationSessionRemaining() + ['csrf'=>$_SESSION['_csrf_token']];
-        echo '<meta name="session-limits" content="' . htmlspecialchars(json_encode($settings, JSON_THROW_ON_ERROR), ENT_QUOTES, 'UTF-8') . '">' . PHP_EOL;
-        $scripts[] = 'assets/js/session-activity.min.js';
-    }
     echo '    <meta name="user-timezone" content="'.htmlspecialchars(userDisplayTimezoneName(),ENT_QUOTES,'UTF-8').'">' . PHP_EOL;
     echo '    <title>' . htmlspecialchars($full_title, ENT_QUOTES, 'UTF-8') . '</title>' . PHP_EOL;
     if ($audienceWorkspace) {

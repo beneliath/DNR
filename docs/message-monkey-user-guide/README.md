@@ -1,5 +1,19 @@
 # MessageMonkey Comprehensive User Guide
 
+## December 14, 2026 · Violet theme and 460 dpi captures
+
+All 78 figures and the three online examples were recaptured at 460 dpi.
+The cover, headings, workflow diagrams and navigation use the violet workspace
+palette. The online Quick Jump example stays light in either theme. The
+Subsplash chapter explains the 90-day donation count and amount chart
+and what Editors can see.
+
+Use [the shared settings](../../scripts/manual/guide-settings.json) for all
+future documentation captures. The verifier checks the online examples
+as well as every printed figure. Capture the map in a separate browser
+session with software WebGL if the large campaign viewport exceeds the
+graphics renderer's limits.
+
 ## December 13, 2026 · Home and Inbox notifications
 
 The guide illustrates Home and both manual themes. It explains how to
@@ -16,9 +30,9 @@ Refresh both when changing this example.
 The manual and guide cover Quick Jump, current audience totals versus
 period activity, the Email Snapshot, Connection Notes and the Daily Audience
 Summary. Figures marked `web_example` in `screenshots.json` also produce
-browser-size examples under `src/assets/docs/examples/`. Capture Home,
+native-resolution examples under `src/assets/docs/examples/`. Capture Home,
 Quick Jump and Notes before capturing the manual. The print guide embeds
-the separate native 3× figures. Retained examples keep their original dates.
+the separate print figures at their original resolution.
 
 ## Earlier editions
 
@@ -79,7 +93,7 @@ fictional data in a separate local preview.
 - `src/templates/audience/manual.php`: PDF launch link in the online manual.
 - `chapters.json`: exported trusted text from `src/templates/audience/manual-content.php`.
 - `screenshots.json`: figure descriptions, instructions, actual preview routes, native capture metadata, hashes, and optional lossless pixel crops.
-- `screenshots/`: original native 3x PNG captures, never enlarged, sharpened, or recompressed as JPEG.
+- `screenshots/`: original native 460 dpi PNG captures, never enlarged, sharpened, or recompressed as JPEG.
 - `build-report.json`, `verification.json`, `ui-verification.json`: page destinations, image dimensions and DPI, navigation checks, and browser checks.
 - `scripts/message-monkey-manual/`: preview preparation, fictional account/data setup, capture, build, and verification tools.
 
@@ -111,11 +125,11 @@ For the October screenshot captures, the project is `dnr-mm-guide-20261031`, the
 7. Export `src/templates/audience/manual-content.php` as JSON to `chapters.json` using PHP in the preview. Keep its stable chapter and topic identifiers.
 8. Run `capture.cjs` with `PLAYWRIGHT_MODULE` pointing to the installed Playwright package and `CHROMIUM_EXECUTABLE` pointing to its matching Chromium headless shell. `DNR_MANUAL_ONLY` can select comma-separated figure IDs for targeted recapture.
 
-The browser context sets `deviceScaleFactor: 3` and PNG `scale: device`. Most desktop captures are 3840x3000 native pixels from a 1280x1000 CSS viewport. Mobile and clipped captures record their actual dimensions. External network requests and business-changing POSTs are blocked; authentication, read-only previews, and local fictional Inbox read/presence updates are allowed. Raw HTML, session state, and credentials remain in ignored `tmp/pdfs/`.
+The browser uses `deviceScaleFactor: 460 / 96` and PNG `scale: device`. A 1280 × 1000 CSS viewport yields approximately 6133 × 4792 native pixels. Mobile and clipped captures record their actual dimensions. External network requests and business-changing POSTs are blocked; authentication, read-only previews, and local fictional Inbox read/presence updates are allowed. Raw HTML, session state, and credentials remain in ignored `tmp/pdfs/`.
 
 ## Build and verify
 
-Use the Codex bundled Python runtime with ReportLab, Pillow, lxml, pypdf, and pdfplumber. The builder embeds the macOS Arial font family and the source SVG logo; it does not require network access. It copies the captured PNG pixels losslessly into PDF Flate streams, using optional crops only to improve page composition. The effective-DPI floor is 300.
+Use the Codex bundled Python runtime with ReportLab, Pillow, lxml, pypdf, and pdfplumber. The builder embeds the macOS Arial font family and the source SVG logo; it does not require network access. It copies the captured PNG pixels losslessly into PDF Flate streams, using optional crops only to improve page composition. Each figure must retain at least 460 effective dpi. Install Poppler for pixel verification and page proofs.
 
 ```sh
 python3 scripts/message-monkey-manual/build.py
@@ -125,7 +139,7 @@ pdftoppm -r 100 -png output/pdf/message-monkey-comprehensive-user-guide.pdf tmp/
 
 Review every rendered page and inspect representative pages at full resolution. Use a full matching Chromium build for WebGL map captures. Set `DNR_MANUAL_SOFTWARE_WEBGL=1` when a software renderer is required; the capture refuses to accept a failed map. `DNR_MANUAL_WORK_DIR` and `DNR_MANUAL_OUTPUT_DIR` support staging captures before installation. Public OpenStreetMap tile GETs are allowed for the real map; other external requests remain blocked.
 
-`verify.py` checks internal destinations, all bookmarks, page totals, chapter/topic coverage, text and image bounds, one-page walkthroughs, native 3x dimensions, capture hashes, and exact embedded/source pixel equality. It rejects lossy screenshot compression and resampling. Rebuild after any source or capture changes; the printed contents and navigation converge across build passes.
+`verify.py` checks internal destinations, all bookmarks, page totals, chapter/topic coverage, text and image bounds, one-page walkthroughs, 460 dpi density, native pixel dimensions, capture hashes, and exact embedded/source pixel equality. It rejects lossy screenshot compression and resampling. Rebuild after any source or capture changes; the printed contents and navigation converge across build passes.
 
 After verification, copy the final PDF to `src/assets/docs/`, rebuild the asset manifest, and run `verify-ui.cjs` against the still-running disposable preview. It checks the PDF response and byte identity, the online link in light/dark mode at desktop/mobile widths, and email-editor rendering and block selection. Run the focused PHP manual renderer test and the designer model checks when those sources change.
 

@@ -1,5 +1,19 @@
 # MOED comprehensive PDF manual
 
+## December 14, 2026 · Violet theme and 460 dpi captures
+
+All 127 figures and the three online examples were recaptured at 460 dpi.
+The guide uses the workspace violet palette. Quick Jump stays light in
+both online themes. The preview used the built-in OpenStreetMap option.
+The role preview and network walkthroughs use a fictional SuperAdmin
+on an isolated primary account.
+
+The [shared guide settings](../../scripts/manual/guide-settings.json) apply
+to all future help captures. Both manual verifiers compare browser dimensions,
+PNG density, source checksums and the actual pixels in each embedded figure.
+They also check the online examples. PNG prediction compresses large figures
+without changing any pixels.
+
 ## December 13, 2026 · Themes and notifications
 
 The guide shows the mountain M on the cover, sign-in screen, Dashboard,
@@ -20,7 +34,7 @@ My Tasks date filters, Financial Closeouts, upcoming visit dates and form
 shortcuts. The fictional dashboard examples include work due today and a
 visit in the next 30 days. Set those dates in the disposable preview before
 recapturing the dashboard. Figures marked `web_example` in `screenshots.json`
-also produce a CSS-pixel PNG for the online manual under
+also produce a native-resolution PNG for the online manual under
 `src/assets/docs/examples/`. Capture those examples before the manual itself.
 The PDF uses the native print image. Specialized figures retained from earlier
 previews keep their original capture dates.
@@ -307,7 +321,7 @@ first argument. These scripts are CLI-only and never send mail.
 
 For an individual manual capture, sign in and use the viewport and crop
 described in `screenshots.json`. Capture lossless PNGs at
-435 DPI using 4.53125 device pixels per CSS pixel.
+460 DPI using exactly `460 / 96` device pixels per CSS pixel.
 Crop and omitted-region coordinates refer to source image pixels, so update them
 when replacing a capture at a different resolution. Check the actual image format
 instead of relying on its extension. Export each
@@ -315,7 +329,7 @@ instead of relying on its extension. Export each
 `online-chapters.json`. Do not capture entered passwords or authentication codes.
 
 The CLI capture utility waits for fonts and captures lossless PNGs at a native
-435 DPI using the recorded CSS viewports. It can be run with
+460 DPI using the recorded CSS viewports. It can be run with
 `node scripts/manual/capture.cjs`, supplying:
 
 - `PLAYWRIGHT_MODULE`: installed Playwright module path, if not on Node's path.
