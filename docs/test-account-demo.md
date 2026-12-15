@@ -114,7 +114,7 @@ Analytics groups these interactions by country. Historical sends,
 deliveries, opens, clicks and bounces are explicitly simulated; no mail was
 sent. All sample addresses use `example.invalid`.
 
-Giving History contains **37 completed fictional gifts totaling $7,295.00 across
+The donor-care examples contain **37 completed fictional gifts totaling $7,295.00 across
 21 donors**: six manual entries and 31 processed import entries. Histories show
 consistent, increasing, decreasing, first-time, major and lapsed giving, plus
 donors who are non-subscribed, pending, unsubscribed, cleaned or archived. Giving
@@ -139,7 +139,21 @@ until a tester runs it. Only these completed/draft jobs are restored, with no
 queued or processing jobs. Four shared reports cover email, audience growth,
 forms and automations. Giving is explored through profile histories, totals,
 segments and exports; the application does not have a separate giving report
-dataset. Subsplash setup/sync stays unavailable under Test Account's shared policy.
+dataset. Subsplash setup and synchronization remain disabled in Test Account.
+
+**Audience → Subsplash Sync** shows Editors and Admins 90 Chicago calendar days
+of simulated donations. The daily refresh runs `scripts/test_account_subsplash_samples.php`
+after the donor-care examples. It adds fictional gifts with varied amounts,
+busier Sundays, monthly peaks and occasional quiet days. Only early gifts
+appear for the current day. The next refresh fills in that day and drops the
+oldest day. Previously completed days keep the same counts and amounts.
+
+These gifts belong to one additional archived, non-subscribed connection,
+**Anonymous Subsplash Gifts**. This keeps the 24 original sample connections,
+their giving histories and active segment memberships intact. The chart reads
+the normal donations table. The fixture creates no sync jobs, credentials,
+remote profiles, notifications or deliveries. Each rehearsal checks the app's
+90 daily counts and amounts before the refresh can replace live data.
 
 Each reset restores the original immutable baseline and then regenerates these
 examples using that day's Chicago anchor. Campaign history, form activity, inbox

@@ -22,6 +22,31 @@ from install_test_account_refresh_schedule import scheduled_crontab,BEGIN,END
 
 
 class BaselineRefreshTest(unittest.TestCase):
+    def test_subsplash_chart_rolls_forward_by_chicago_date(self):
+        script=str(ROOT/'scripts/test_account_subsplash_samples.php')
+        def plan(day):
+            return json.loads(subprocess.check_output(['php',script,'--as-of='+day.isoformat()]))
+
+        for date in ['2026-03-08','2026-11-01','2026-12-14','2026-12-23','2026-12-31','2028-02-29']:
+            with self.subTest(date=date):
+                day=datetime.date.fromisoformat(date)
+                current=plan(day)
+                following=plan(day+datetime.timedelta(days=1))
+                self.assertEqual((current['account'],current['anchor']),('test-account',date))
+                self.assertEqual(len(current['bins']),90)
+                self.assertEqual(len(current['cents']),90)
+                self.assertEqual(sum(current['bins']),current['donations'])
+                self.assertEqual(sum(current['cents']),current['total_cents'])
+                self.assertEqual([n>0 for n in current['bins']],[n>0 for n in current['cents']])
+                self.assertTrue(85<=current['active_days']<90)
+                self.assertGreaterEqual(current['peak'],25)
+                self.assertLessEqual(current['today'],4)
+                for key in ['bins','cents']:
+                    self.assertEqual(current[key][1:-1],following[key][:-2])
+                    self.assertLessEqual(current[key][-1],following[key][-2])
+        self.assertEqual(plan(datetime.date(2026,12,23))['today'],0)
+        self.assertNotEqual(subprocess.run(['php',script,'--as-of=2028-02-30'],capture_output=True).returncode,0)
+
     def test_subsplash_configuration_is_preserved_and_runtime_state_is_cleared(self):
         self.assertIn('marketing_subsplash_settings', PRESERVE)
         for table in ['marketing_subsplash_state','marketing_subsplash_profiles','marketing_subsplash_gifts']:

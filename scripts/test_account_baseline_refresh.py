@@ -83,7 +83,7 @@ def month_shift(anchor,months):
 
 def code_hash():
  digest=hashlib.sha256()
- for name in ['test_account_baseline_refresh.py','test_account_baseline_remap.php','test_account_set_owner.php','test_account_task_samples.php','test_account_source_fingerprint.php','test_account_message_monkey_samples.php','test_account_workflow_scenarios.php','install_test_account_refresh_schedule.py']:
+ for name in ['test_account_baseline_refresh.py','test_account_baseline_remap.php','test_account_set_owner.php','test_account_task_samples.php','test_account_source_fingerprint.php','test_account_message_monkey_samples.php','test_account_workflow_scenarios.php','test_account_subsplash_samples.php','install_test_account_refresh_schedule.py']:
   digest.update(name.encode());digest.update((OPS/name).read_bytes())
  return digest.hexdigest()
 
@@ -284,10 +284,12 @@ def message_monkey_settings_import_sql(db):
          "'$.analytics_reports',"+reports+",'$.brand.logo',"+logo+",'$.brand.secondary_logo',"+secondary+")"
          ",version=version+1 WHERE id=1;\n").encode()
 
-def validate_message_monkey(db,anchor):
- expected={'marketing_contacts':24,'marketing_campaigns':9,'marketing_collection_resources':6,
+def validate_message_monkey(db,anchor,chart):
+ require(chart['account']==KEY and chart['anchor']==anchor.isoformat() and chart['active_days']>=85
+         and chart['donations']>0 and chart['total_cents']>0,'Invalid Subsplash sample window')
+ expected={'marketing_contacts':25,'marketing_campaigns':9,'marketing_collection_resources':6,
            'marketing_flows':3,'marketing_inbox_threads':6,'marketing_campaign_touchpoints':13,
-           'marketing_design_library':6,'marketing_donations':37,'marketing_jobs':2,'marketing_segments':13}
+           'marketing_design_library':6,'marketing_donations':37+chart['donations'],'marketing_jobs':2,'marketing_segments':13}
  for table,count in expected.items():
   require(int(query(db,'SELECT COUNT(*) FROM dnr.'+table))==count,'Wrong MessageMonkey sample count: '+table)
  for table,condition in {
@@ -322,11 +324,18 @@ def validate_message_monkey(db,anchor):
              " AND created_at>='"+recent+" 00:00:00' AND created_at<'"+(anchor+datetime.timedelta(days=1)).isoformat()+" 00:00:00'"+
              " AND "+city+" IN ('Tel Aviv','Nazareth','Paris','Berlin','Rome','Sydney','Melbourne','Tokyo','Osaka') ORDER BY 1")
  require(added=='\n'.join(['AU|Melbourne','AU|Sydney','DE|Berlin','FR|Paris','IL|Nazareth','IL|Tel Aviv','IT|Rome','JP|Osaka','JP|Tokyo']),'Recent regional interaction locations missing')
- require(query(db,"SELECT COUNT(*) FROM dnr.marketing_contacts c WHERE c.audience_id=1 AND c.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM dnr.marketing_contact_events e WHERE e.contact_id=c.id AND "+location_where+" AND JSON_CONTAINS_PATH(e.details_json,'all','$.interaction_location.ip_address','$.interaction_location.country_code'))")=='0','Demo connection without a sample location')
- require(query(db,'SELECT CAST(SUM(amount)*100 AS UNSIGNED),COUNT(DISTINCT contact_id) FROM dnr.marketing_donations')=='729500\t21','Giving ledger total or donor count mismatch')
- require(query(db,"SELECT source,COUNT(*) FROM dnr.marketing_donations GROUP BY source ORDER BY source")=='Import\t31\nManual Entry\t6','Giving sources mismatch')
+ require(query(db,"SELECT COUNT(*) FROM dnr.marketing_contacts c WHERE c.audience_id=1 AND c.deleted_at IS NULL AND c.source='Test Account sample' AND EXISTS (SELECT 1 FROM dnr.marketing_contact_events e WHERE e.contact_id=c.id AND "+location_where+" AND JSON_CONTAINS_PATH(e.details_json,'all','$.interaction_location.ip_address','$.interaction_location.country_code'))")=='24','Demo connection without a sample location')
+ # Keep the original donor-care examples separate from anonymous chart activity.
+ require(query(db,"SELECT CAST(SUM(amount)*100 AS UNSIGNED),COUNT(DISTINCT contact_id) FROM dnr.marketing_donations WHERE subsplash_id IS NULL")=='729500\t21','Giving ledger total or donor count mismatch')
+ require(query(db,"SELECT source,COUNT(*) FROM dnr.marketing_donations WHERE subsplash_id IS NULL GROUP BY source ORDER BY source")=='Import\t31\nManual Entry\t6','Giving sources mismatch')
+ totals=query(db,"""SELECT COUNT(*),COUNT(DISTINCT d.subsplash_id),CAST(SUM(d.amount)*100 AS UNSIGNED)
+  FROM dnr.marketing_donations d JOIN dnr.marketing_contacts c ON c.id=d.contact_id
+  WHERE c.audience_id=1 AND c.email='subsplash-gifts@example.invalid' AND c.source='Test Account chart'
+  AND c.is_archived=1 AND c.email_status='non-subscribed' AND c.deleted_at IS NULL
+  AND d.source='Subsplash' AND d.subsplash_id IS NOT NULL""")
+ require(totals=='\t'.join(map(str,[chart['donations'],chart['donations'],chart['total_cents']])),'Subsplash sample count, contact or total mismatch')
  require(query(db,"SELECT COUNT(*) FROM (SELECT contact_id,donated_at,amount FROM dnr.marketing_donations GROUP BY contact_id,donated_at,amount HAVING COUNT(*)>1) duplicates")=='0','Duplicate giving records')
- require(query(db,"SELECT COUNT(*) FROM dnr.marketing_donations WHERE donated_at<'"+(anchor-datetime.timedelta(days=80)).isoformat()+"' OR donated_at>='"+(anchor+datetime.timedelta(days=1)).isoformat()+"'")=='0','Giving dates were not refreshed')
+ require(query(db,"SELECT COUNT(*) FROM dnr.marketing_donations WHERE subsplash_id IS NULL AND (donated_at<'"+(anchor-datetime.timedelta(days=80)).isoformat()+"' OR donated_at>='"+(anchor+datetime.timedelta(days=1)).isoformat()+"')")=='0','Giving dates were not refreshed')
  require(query(db,"SELECT state,COUNT(*) FROM dnr.marketing_jobs WHERE job_type='import' GROUP BY state ORDER BY CAST(state AS CHAR)")=='complete\t1\ndraft\t1','Only completed/draft demonstration imports may be restored')
  require(query(db,"SELECT processed,updated,skipped,errors FROM dnr.marketing_jobs WHERE state='complete'")=='34\t31\t2\t1','Giving import duplicate/status/error outcomes mismatch')
  # Test the earliest instant of the Chicago anchor day, so an early/nightly
@@ -337,7 +346,7 @@ def validate_message_monkey(db,anchor):
  require(query(db,"SELECT COUNT(*) FROM dnr.marketing_contacts m JOIN dnr.contacts c ON c.contact_email=m.email WHERE c.is_deleted=0")=='7','Shared fictional MOED/MessageMonkey identities mismatch')
  require(query(db,"SELECT email_status FROM dnr.marketing_contacts WHERE first_name='Finley'")=='non-subscribed','Imported giving changed email permission')
  require(query(db,"SELECT email_status FROM dnr.marketing_contacts WHERE first_name='Kendall'")=='unsubscribed','Giving changed an opt-out')
- return dict(expected,outgoing_jobs=0,ses_unconfigured=True,saved_reports=4,brand_logos=2,interaction_locations=41,giving_total_cents=729500,linked_moed_contacts=7)
+ return dict(expected,outgoing_jobs=0,ses_unconfigured=True,saved_reports=4,brand_logos=2,interaction_locations=41,giving_total_cents=729500+chart['total_cents'],subsplash=chart,linked_moed_contacts=7)
 
 def check_baseline_presentation_requirement(db):
  # The approved engagements predate the checkbox. Their full-row import carries
@@ -519,9 +528,10 @@ def stage_approved_baseline(source_db,image,database_image,member_directory,base
    assert len(samples['added_task_ids'])==6 and ownership['users_and_settings_unchanged']
    message_monkey=run_staged((OPS/'test_account_message_monkey_samples.php').read_text(),['--apply','--as-of='+anchor.isoformat()])
    message_monkey['workflows']=run_staged((OPS/'test_account_workflow_scenarios.php').read_text(),['--apply','--as-of='+anchor.isoformat()])
+   message_monkey['subsplash']=run_staged((OPS/'test_account_subsplash_samples.php').read_text(),['--apply','--as-of='+anchor.isoformat()])
    # Rehearse the exact saved-report transfer, including MySQL JSON typing.
    execute(staged,message_monkey_settings_import_sql(staged).decode())
-   message_monkey_validation=validate_message_monkey(staged,anchor)
+   message_monkey_validation=validate_message_monkey(staged,anchor,message_monkey['subsplash'])
    assert protected_before==table_state(staged,PRESERVE),'Protected staging tables changed'
    for t,n in before_counts.items():
     if t in MESSAGE_MONKEY_TABLES:continue
@@ -618,7 +628,7 @@ def refresh(args):
     assert protected_before==table_state(DB,PRESERVE),'Protected live tables changed'
     require(query(DB,MIGRATIONS_SQL)==current_ledger and query(DB,SCHEMA_COLUMNS_SQL)==current_columns,'Refresh changed the live schema or migration ledger')
     owners=validate(DB,anchor)
-    validate_message_monkey(DB,anchor)
+    validate_message_monkey(DB,anchor,message_monkey['subsplash'])
     require(table_state(DB,MESSAGE_MONKEY_TABLES)==marketing_state,'MessageMonkey staged/live data mismatch')
     live_check=subprocess.check_output(['docker','exec','-i',WEB,'php','/dev/stdin'],input=CONSISTENCY_SOURCE.encode())
     assert sum(json.loads(live_check).values())==0
