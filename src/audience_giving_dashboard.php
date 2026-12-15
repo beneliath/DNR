@@ -1,0 +1,191 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__.'/audience_subsplash.php';
+require_once __DIR__.'/audience_giving_rules.php';
+require_once __DIR__.'/shared/addresses.php';
+
+function givingWindow(array $input, DateTimeImmutable $now): array
+{
+    $today = $now->setTime(0,0);
+    $range = audienceText($input,'range',12) ?: '90';
+    $compare = audienceText($input,'compare',12) ?: 'previous';
+    if (!in_array($compare,['previous','year'],true)) throw new InvalidArgumentException('Choose a comparison period.');
+    $end = $today;
+    if ($range === 'custom') {
+        $tz = ['timezone'=>$today->getTimezone()->getName()];
+        $start = audienceGivingRuleDay(audienceText($input,'start',10),$tz);
+        $end = audienceGivingRuleDay(audienceText($input,'end',10),$tz);
+        if ($start > $end || $end > $today || $start->diff($end)->days > 365) throw new InvalidArgumentException('Select up to 366 days ending today or earlier.');
+    } else $start = match ($range) {
+        'mtd'=>$today->modify('first day of this month'), 'ytd'=>$today->modify('first day of January this year'),
+        '30','90','365'=>$today->modify('-'.((int)$range-1).' days'),
+        default=>throw new InvalidArgumentException('Choose a giving period.'),
+    };
+    $days = $start->diff($end)->days + 1;
+    $priorYear = static fn(DateTimeImmutable $d) => $d->format('m-d')==='02-29' ? $d->modify('-1 day -1 year') : $d->modify('-1 year');
+    $from = $compare==='year' ? $priorYear($start) : $start->modify("-$days days");
+    $to = $compare==='year' ? $priorYear($end) : $start->modify('-1 day');
+    if ($to >= $start) $to = $start->modify('-1 day');
+    return compact('start','end','from','to','range','compare','days','today','now');
+}
+
+/** Return a readable cadence and expected payments/year for supported, unambiguous RRULEs. */
+function givingCadence(string $rrule): array
+{
+    // A provider schedule may have a separate iCalendar start line.
+    $lines = preg_split('/\R/',strtoupper(trim($rrule)));
+    if (count($lines)===2 && str_starts_with($lines[0],'DTSTART')) array_shift($lines);
+    if (count($lines)!==1) return ['Other',null];
+    $parts = [];
+    foreach (explode(';',preg_replace('/^RRULE:/','',$lines[0])) as $pair) {
+        $part = explode('=',$pair,2);
+        if (count($part)!==2 || isset($parts[$part[0]])) return ['Other',null];
+        $parts[$part[0]] = $part[1];
+    }
+    $freq = $parts['FREQ'] ?? '';
+    $interval = $parts['INTERVAL'] ?? '1';
+    $rates = ['DAILY'=>365,'WEEKLY'=>52,'MONTHLY'=>12,'YEARLY'=>1];
+    if (!isset($rates[$freq]) || !ctype_digit($interval) || (int)$interval<1
+        || array_diff(array_keys($parts),['FREQ','INTERVAL','BYMONTHDAY','BYDAY','BYMONTH','WKST'])) return ['Other',null];
+    $unit = ['DAILY'=>'day','WEEKLY'=>'week','MONTHLY'=>'month','YEARLY'=>'year'][$freq];
+    $label = (int)$interval===1 ? ucfirst(strtolower($freq)) : "Every $interval ".$unit.'s';
+    $times = 1;
+    if (isset($parts['BYMONTHDAY'])) {
+        if ($freq!=='MONTHLY' || !preg_match('/^(?:[1-9]|[12]\d|3[01]|-1)(?:,(?:[1-9]|[12]\d|3[01]|-1))*$/D',$parts['BYMONTHDAY'])) return ['Other',null];
+        $times = count(array_unique(explode(',',$parts['BYMONTHDAY'])));
+    }
+    if (isset($parts['BYDAY'])) {
+        if ($freq!=='WEEKLY' || !preg_match('/^(MO|TU|WE|TH|FR|SA|SU)(,(MO|TU|WE|TH|FR|SA|SU))*$/D',$parts['BYDAY'])) return ['Other',null];
+        $times = count(array_unique(explode(',',$parts['BYDAY'])));
+    }
+    if (isset($parts['BYMONTH'])) return ['Other',null];
+    if ($times>1) $label = $times===2 && $freq==='MONTHLY' && $interval==='1' ? 'Twice monthly' : "$label × $times";
+    return [$label,$rates[$freq]*$times/(int)$interval];
+}
+
+function givingFundNames(AudienceStore $store): array
+{
+    $names = [];
+    foreach ($store->all("SELECT f.remote_id,f.label,p.label parent FROM marketing_giving_funds f
+        LEFT JOIN marketing_giving_funds p ON p.audience_id=f.audience_id AND p.run_key=f.run_key AND p.remote_id=f.parent_id
+        WHERE f.audience_id=? AND f.published=1",[$store->audienceId]) as $fund) {
+        $names[$fund['remote_id']] = ($fund['parent'] ? $fund['parent'].' › ' : '').$fund['label'];
+    }
+    return $names;
+}
+
+function givingFundList(?string $json, array $names): string
+{
+    $parts = $json ? audienceJson($json) : [];
+    $labels = [];
+    foreach ($parts as $id=>$amount) $labels[] = ($names[$id] ?? 'Unknown fund').(count($parts)>1 ? ' '.givingUsd($amount) : '');
+    return implode(', ',$labels) ?: '—';
+}
+
+function givingSchedules(AudienceStore $store, ?int $contact = null): array
+{
+    $rows = $store->all("SELECT r.status,r.amount_cents,r.cadence,r.started_at,r.next_at,r.designations,r.previous_cents,r.changed_at,
+        c.id contact_id,COALESCE(NULLIF(TRIM(CONCAT(c.first_name,' ',c.last_name)),''),c.email) donor
+        FROM marketing_giving_schedules r LEFT JOIN marketing_contacts c ON c.id=r.contact_id AND c.audience_id=r.audience_id
+        WHERE r.audience_id=? AND r.published=1 AND r.fresh=1 AND c.deleted_at IS NULL".
+        ($contact ? ' AND r.contact_id=?' : '')." ORDER BY r.status,r.next_at,r.remote_id",$contact ? [$store->audienceId,$contact] : [$store->audienceId]);
+    $forecast = 0; $active = $unknown = 0;
+    foreach ($rows as &$row) {
+        [$row['frequency'],$rate] = givingCadence($row['cadence']);
+        $row['annual'] = $rate === null || $row['amount_cents'] === null ? null : (int)round($row['amount_cents']*$rate);
+        if ($row['status']!=='active') continue;
+        ++$active;
+        if ($row['annual'] === null) ++$unknown;
+        else $forecast += $row['annual'];
+    }
+    $state = $store->one('SELECT stats_json FROM marketing_subsplash_state WHERE audience_id=?',[$store->audienceId]);
+    $available = $rows || !empty(audienceJson($state['stats_json'] ?? '{}')['schedules']);
+    return compact('available','active','forecast','unknown','rows');
+}
+
+function givingDashboard(AudienceStore $store, array $w): array
+{
+    $details = audienceGivingAnalyticsInstalled($store->db);
+    $funds = $details ? givingFundNames($store) : [];
+    $schedules = $details ? givingSchedules($store) : ['available'=>false,'rows'=>[]];
+    $zone = $w['today']->getTimezone();
+    [$start,$end,$from,$to,$month,$year,$now] = array_map('audienceGivingRuleInstant',[
+        $w['start'],$w['end']->modify('+1 day'),$w['from'],$w['to']->modify('+1 day'),
+        $w['today']->modify('first day of this month'),$w['today']->modify('first day of January this year'),$w['now']->modify('+1 second')]);
+    $end = min($end,$now);
+    $summary = $store->one("SELECT COALESCE(SUM(IF(d.donated_at>=?,d.amount,0)),0)*100 mtd,
+        COALESCE(SUM(d.amount),0)*100 ytd FROM marketing_donations d JOIN marketing_contacts c ON c.id=d.contact_id
+        WHERE c.audience_id=? AND c.deleted_at IS NULL AND d.donated_at>=? AND d.donated_at<?",[$month,$store->audienceId,$year,$now]);
+    $fields = array_column(array_filter($store->fields(),static fn($f)=>$f['field_type']==='address'),'id');
+    $donors = []; $cohorts = array_fill_keys(['all','first','returning','retained','lapsed'],[]);
+    $net = $count = $previous = $priorCount = $priorDonors = $gross = $fees = $known = 0;
+    $groups = ['Gift Type'=>[],'Donor History'=>[],'Funds and Sub-Funds'=>[],'Donor Region'=>[],
+        'Day of Week'=>array_fill_keys(['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],0),
+        'Hour of Day'=>array_fill_keys(array_map(static fn($n)=>sprintf('%02d:00',$n),range(0,23)),0),
+        'Net Gift Size'=>array_fill_keys(['Under $25','$25–49','$50–99','$100–249','$250–499','$500–999','$1,000+'],0)];
+    $timeline = [];
+    $step = $w['days']>120 ? 'Y-m' : 'Y-m-d';
+    for ($day=$w['start'];$day<=$w['end'];$day=$day->modify('+1 day')) $timeline[$day->format($step)] = [0,0];
+    $increase = static function (array &$map,string $label,int $value=1): void { $map[$label] = ($map[$label] ?? 0)+$value; };
+    // First-ever gift uses all history. Retention uses only the two selected windows.
+    $result = $store->db->execute_query("SELECT c.id,c.first_name,c.last_name,c.email,c.custom_json,c.is_archived,
+        MIN(d.donated_at) first_at, SUM(d.donated_at>=?) gifts, SUM(IF(d.donated_at>=?,d.amount,0))*100 net,
+        SUM(d.donated_at>=? AND d.donated_at<?) prior_count, SUM(IF(d.donated_at>=? AND d.donated_at<?,d.amount,0))*100 prior_net
+        FROM marketing_contacts c JOIN marketing_donations d ON d.contact_id=c.id WHERE c.audience_id=? AND c.deleted_at IS NULL
+        AND d.donated_at<? GROUP BY c.id HAVING gifts>0 OR prior_count>0 ORDER BY net DESC,c.id",
+        [$start,$start,$from,$to,$from,$to,$store->audienceId,$end]);
+    foreach ($result as $row) {
+        $id = (int)$row['id']; $current = (int)$row['gifts']; $prior = (int)$row['prior_count'];
+        $net += (int)$row['net']; $count += $current;
+        $previous += (int)$row['prior_net']; $priorCount += $prior;
+        if ($prior) ++$priorDonors;
+        if ($current) {
+            $cohorts['all'][] = $id;
+            $kind = $row['first_at'] >= $start ? 'first' : 'returning';
+            $cohorts[$kind][] = $id;
+            $increase($groups['Donor History'],$kind==='first'?'First-time':'Returning');
+            if ($prior) $cohorts['retained'][] = $id;
+            $custom = audienceJson($row['custom_json'] ?? '{}');
+            $region = '';
+            foreach ($fields as $field) {
+                $parts = audienceAddressParts($custom[$field] ?? '');
+                $country = trim($parts['country']);
+                $region = normalizeAddressRegion($country ?: 'US',$parts['region']) ?? trim($parts['region']);
+                if ($region==='') $region = $country;
+                if ($region !== '') break;
+            }
+            $increase($groups['Donor Region'],$region ?: 'Unknown');
+        } else $cohorts['lapsed'][] = $id;
+        $donors[$id] = ['name'=>trim($row['first_name'].' '.$row['last_name']) ?: $row['email'],
+            'archived'=>$row['is_archived'],'gifts'=>$current,'net'=>(int)$row['net'],'prior'=>(int)$row['prior_net']];
+    }
+    $result->free();
+    $columns = $details ? ',d.gross_cents,d.fee_cents,d.frequency,d.designations' : '';
+    $gifts = $store->db->execute_query("SELECT d.donated_at,CAST(d.amount*100 AS UNSIGNED) cents $columns
+        FROM marketing_donations d JOIN marketing_contacts c ON c.id=d.contact_id
+        WHERE c.audience_id=? AND c.deleted_at IS NULL AND d.donated_at>=? AND d.donated_at<?",[$store->audienceId,$start,$end]);
+    foreach ($gifts as $gift) {
+        $at = (new DateTimeImmutable($gift['donated_at'],new DateTimeZone('UTC')))->setTimezone($zone);
+        $cents = (int)$gift['cents'];
+        $key = $at->format($step);
+        ++$timeline[$key][0]; $timeline[$key][1]+=$cents;
+        ++$groups['Day of Week'][$at->format('D')];
+        ++$groups['Hour of Day'][$at->format('H:00')];
+        $bucket = match(true) {
+            $cents<2500=>'Under $25',$cents<5000=>'$25–49',$cents<10000=>'$50–99',$cents<25000=>'$100–249',
+            $cents<50000=>'$250–499',$cents<100000=>'$500–999',default=>'$1,000+',
+        };
+        ++$groups['Net Gift Size'][$bucket];
+        $increase($groups['Gift Type'],match($gift['frequency']??null){'recurring'=>'Recurring','one_time'=>'One-time',default=>'Unspecified'},$cents);
+        if (!isset($gift['gross_cents'],$gift['fee_cents'])) continue;
+        ++$known; $gross+=(int)$gift['gross_cents']; $fees+=(int)$gift['fee_cents'];
+        $parts = isset($gift['designations']) ? audienceJson($gift['designations']) : [];
+        if (!$parts) $increase($groups['Funds and Sub-Funds'],'Unallocated',(int)$gift['gross_cents']);
+        foreach ($parts as $fund=>$amount) $increase($groups['Funds and Sub-Funds'],$funds[$fund] ?? 'Unknown fund',$amount);
+    }
+    arsort($groups['Donor Region']); arsort($groups['Funds and Sub-Funds']);
+    $retention = $priorDonors ? round(count($cohorts['retained'])*100/$priorDonors,1) : null;
+    return compact('summary','net','count','previous','priorCount','priorDonors','retention','cohorts','donors','timeline',
+        'groups','gross','fees','known','funds','schedules');
+}

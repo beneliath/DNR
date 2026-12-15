@@ -4057,7 +4057,7 @@
       ]
     },
     "short_links.php": {
-      "sha256": "b530da6adc7db0f18cefa22300ef712222c3a8de4d5f39e62f1fdbfc0738d4c0",
+      "sha256": "ead24b944093931a592bd3936d9fcfe58031937d9964398ca990a35c9e5bc523",
       "controls": [
         {
           "kind": "a",
@@ -4077,6 +4077,11 @@
         {
           "kind": "a",
           "label": "Back to Presentation"
+        },
+        {
+          "kind": "a",
+          "label": "Giving Response",
+          "id": "giving-response"
         },
         {
           "kind": "a",
@@ -4639,7 +4644,7 @@
       ]
     },
     "view_engagement.php": {
-      "sha256": "f0c9ba0f9a89e1b976cf915cf6372846d20e2c42ef31922f5042457553667aef",
+      "sha256": "5c42fd0055698a1dd9148cd7671421c3ea2f51e5c1d93c28adc11d41db64323c",
       "controls": [
         {
           "kind": "a",

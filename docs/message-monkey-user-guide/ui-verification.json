@@ -38,6 +38,7 @@
     }
   ],
   "pdf_download": "200 application/pdf; identical to output",
+  "giving_dashboard": "apply reminders, reduced motion, comparison, percentage breakdowns and collapsible summaries",
   "email_editor": "renders blocks and footer; block selection works",
   "browser_errors": []
 }

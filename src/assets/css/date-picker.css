@@ -10,7 +10,7 @@
   --picker-hover-text: var(--audience-action-hover-color, #0f766e);
   --picker-shadow: var(--audience-dialog-shadow, #0003);
 }
-.date-picker-calendar { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+.date-picker-calendar { font-family: var(--workspace-font, "Helvetica Neue", Helvetica, Arial, sans-serif); }
 :is(html.dark-mode, [data-dark-date-picker]) :is(.date-picker-field, .date-picker-calendar) {
   --picker-text: var(--audience-text, #f3f6fb);
   --picker-muted: var(--audience-muted, #b5becc);
@@ -50,7 +50,7 @@
 html body .date-picker-header select {
   box-sizing: border-box; min-width: 0; height: 34px; min-height: 34px; margin: 0; padding: 5px 7px;
   border: 1px solid var(--picker-border) !important; border-radius: 4px !important;
-  background-color: var(--picker-surface) !important; color: var(--picker-text) !important; font: 13px/1.5 "Helvetica Neue", Helvetica, Arial, sans-serif;
+  background-color: var(--picker-surface) !important; color: var(--picker-text) !important; font: 13px/1.5 var(--workspace-font, "Helvetica Neue", Helvetica, Arial, sans-serif);
 }
 .date-picker-header select[aria-label=Month] { flex: 1; }
 .date-picker-header select[aria-label=Year] { width: 76px; }

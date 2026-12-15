@@ -26,7 +26,7 @@ if (kind === 'css') {
     const bundled = new Set(['audience.css', 'workspace.css', 'maintenance.css']);
     await Promise.all(pages.map(file => build(options(directory, 'css', {
         name: file.slice(0, -4),
-        ...(bundled.has(file) ? {bundle: true, external: ['*.svg']} : {}),
+        ...(bundled.has(file) ? {bundle: true, external: ['*.svg', '*.woff2']} : {}),
     }))));
     console.log(`Built ${stylesheetAssets.length + pages.length} stylesheets.`);
 } else {

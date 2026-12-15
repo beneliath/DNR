@@ -114,6 +114,15 @@ foreach (array_merge(array_values($asset_pairs), $bundled_assets, ['assets/favic
         $runtime_asset . ' should have a build-time fingerprint.'
     );
 }
+$workspace = file_get_contents(__DIR__ . '/../src/assets/css/pages/workspace.min.css');
+foreach (['inter-variable-4.1.woff2', 'inter-variable-italic-4.1.woff2'] as $font) {
+    expectMinifiedAsset(
+        isset($manifest['assets/fonts/' . $font])
+            && str_contains($workspace, '../../fonts/' . $font)
+            && file_get_contents(__DIR__ . '/../src/assets/fonts/' . $font, false, null, 0, 4) === 'wOF2',
+        'The workspace should load the local variable face ' . $font . '.'
+    );
+}
 $functions = readModuleSource(__DIR__ . '/../src/functions.php');
 expectMinifiedAsset(
     is_string($functions)

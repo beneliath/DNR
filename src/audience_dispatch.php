@@ -114,6 +114,7 @@ function audienceDispatchMessage(array $snapshot,array $context,string $token,st
     $html=null;
     if($snapshot['type']==='plain-text')$text=audienceDesignMerge((string)$draft['text'],$context,false);
     else{
+        audienceGivingLinks($draft['design']);
         $html=$renderDesign?$renderDesign($draft['design'],$context,$variantKey):audienceDesignHtml($draft['design'],$context);
         if(function_exists('audienceCollectionMerge'))$html=audienceCollectionMerge($html,$snapshot,$token,true);
         if (isset($draft['design']['plainText'])) {
@@ -234,6 +235,7 @@ trait AudienceDispatch
         }
         if(($draft['send_time']['delivery']??'')==='timewarp')audienceRecipientDue($draft['send_time'],$draft['send_time']['timezone']);
         if(empty($draft['subject'])||empty($draft['from_email'])||empty($draft['from_name'])||($row['campaign_type']==='plain-text'?empty($draft['text']):empty($draft['design'])))throw new InvalidArgumentException('Complete To, From, Subject, Send time and Content before sending.');
+        if (!empty($draft['design'])) audienceGivingLinks($draft['design']);
         audienceDispatchDue($draft['send_time']??[]);
         $settings=audienceJson($audience['settings_json']);$ready=$this->sendingReadiness($draft['from_email'],$settings);
         if(!$ready['ready'])throw new InvalidArgumentException(implode(' ',$ready['reasons']));

@@ -147,9 +147,37 @@ class LocalDevelopmentUpdateTests(unittest.TestCase):
         self.assertEqual(receipt['stage'],'failed')
         self.assertFalse(receipt['writers_paused'])
 
+    def test_legacy_worker_files_are_local_and_never_rotated(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(update,'ROOT',Path(tmp).resolve()), \
+             patch.object(update,'local_source_web',return_value=True), patch.object(update,'query',return_value='0') as query:
+            for backup in ['secrets/mysql_backup_password','var/accounts/sample/mysql_backup']:
+                source=update.ROOT/backup
+                source.parent.mkdir(parents=True)
+                account={'key':'sample','web':{},'db':{'Id':'db','Config':{'Env':['MYSQL_BACKUP_PASSWORD_FILE=/backup']},
+                         'Mounts':[{'Type':'bind','Source':str(source),'Destination':'/backup'}]}}
+                paths=list(update.local_worker_files(account).values())
+                self.assertEqual(len(paths),2)
+                self.assertTrue(all(path.parent==source.parent and not path.exists() for path in paths))
+                query.return_value='1'
+                with self.assertRaisesRegex(ValueError,'Restore existing'):
+                    update.local_worker_files(account,stage=True)
+                self.assertFalse(any(path.exists() for path in paths))
+                query.return_value='0'
+                update.local_worker_files(account,stage=True)
+                contents=[path.read_bytes() for path in paths]
+                self.assertNotEqual(*contents)
+                self.assertTrue(all(path.stat().st_mode & 0o777 == 0o600 for path in paths))
+                update.local_worker_files(account,stage=True)
+                self.assertEqual(contents,[path.read_bytes() for path in paths])
+                account['db']['Config']['Env'].append('MYSQL_FILE_MONITOR_PASSWORD_FILE=/monitor')
+                with self.assertRaisesRegex(ValueError,'Incomplete'):
+                    update.local_worker_files(account,stage=True)
+
     def test_migration_streams_current_scripts_instead_of_individual_file_mounts(self):
         with patch.object(update,'run') as command:
-            update.migrate_database({'db':{'Id':'owned-db'}})
+            update.migrate_database({'db':{'Id':'owned-db','Config':{'Env':[
+                'MYSQL_FILE_MONITOR_PASSWORD_FILE=/run/secrets/file_monitor',
+                'MYSQL_FILE_MIGRATOR_PASSWORD_FILE=/run/secrets/file_migrator']}}})
         calls=command.call_args_list
         self.assertEqual(len(calls),3)
         self.assertEqual(calls[0].kwargs['input'],(update.ROOT/'scripts/configure_database_privileges.sh').read_text())

@@ -23,6 +23,24 @@ try{
     $expect(!preg_match('/(?:Warning|Deprecated|Fatal error):/',$page['body']),'No PHP rendering warnings.');
     $expect(str_contains($page['body'],'Connection not configured'),'The connection state is explicit before credentials are saved.');
     $expect(str_contains(strtolower($page['headers']),'cache-control: no-store'),'Settings are not cached.');
+    $dashboard='audience.php?view=analytics&section=giving';
+    foreach (['admin','editor','reviewer'] as $role) {
+        $report=$clients[$role]($dashboard);
+        $expect($report['status']===($role==='reviewer'?403:200),'Giving Dashboard permission for '.$role);
+        if ($role!=='reviewer') $expect(str_contains($report['body'],'Giving Dashboard') && str_contains($report['body'],'Donor Retention')
+            && str_contains($report['body'],'id="giving-donor-list" hidden')
+            && str_contains($report['body'],'id="giving-schedule-list" hidden')
+            && !preg_match('/(?:Warning|Deprecated|Fatal error):/',$report['body'])
+            && !str_contains($report['body'],'API Activity'),'Giving dashboard renders without admin operations.');
+        $search=$clients[$role]('audience.php?api=workspace_search&q=Giving');
+        $expect(str_contains($search['body'],'Giving Dashboard')===($role!=='reviewer'),'Dashboard search permission for '.$role);
+        $export=$clients[$role]($path.'&download=skipped');
+        $expect($export['status']===($role==='admin'?200:403),'Skipped CSV access for '.$role);
+    }
+    $expanded=$clients['editor']($dashboard.'&cohort=first&schedule_page=1');
+    $expect(str_contains($expanded['body'],'id="giving-donor-list">')
+        && str_contains($expanded['body'],'id="giving-schedule-list">'),'Linked lists open with their summary cards.');
+    $expect(str_contains($page['body'],'API Activity'),'Admin monitor is present.');
     $editor=$clients['editor']; $overview=$editor($path);
     $expect($overview['status']===200 && str_contains($overview['body'],'Donations in the Last 90 Days')
         && str_contains($overview['body'],'How Donations Are Counted') && str_contains($overview['body'],'How Donors Are Matched'),
@@ -126,16 +144,23 @@ try{
     $expect(str_contains($page['body'],'from the last completed sync.'),'Issue records are labelled as results from a completed sync.');
     $expect(str_contains($page['body'],'No action is required in MessageMonkey.') && !str_contains($page['body'],'Needing Attention'),'Skipped donations are informational, not a required action queue.');
     $live=json_decode($admin($statusPath)['body'],true,32,JSON_THROW_ON_ERROR);
+    $db->query("UPDATE marketing_subsplash_state SET stats_json=JSON_OBJECT('added',37,'profiles',43,'funds',false,'schedules',false) WHERE audience_id=1");
     $overview=$editor($path);
+    $expect(str_contains($overview['body'],'API Activity') && str_contains($overview['body'],'Last Completed Sync')
+        && str_contains($overview['body'],'New Donations</dt><dd>37</dd>')
+        && str_contains($overview['body'],'Profiles Refreshed</dt><dd>43</dd>'),'Editors can read aggregate request and sync results.');
     foreach(['data-subsplash-status-url','Connect Subsplash Giving','Connection &amp; Sync Status','client_secret','TEST0001',
-        'subsplash_save','subsplash_test','subsplash_sync','subsplash-issues',$giftId] as $private) {
+        'subsplash_save','subsplash_test','subsplash_sync','subsplash-issues','Check Subsplash read permissions','The donor has no valid email address.','Export CSV',$giftId] as $private) {
         $expect(!str_contains($overview['body'],$private),'The editor response omits sync details and controls.');
     }
     preg_match('/data-subsplash-initial="([^"]+)"/',$overview['body'],$match);
     $initial=json_decode(html_entity_decode($match[1]),true,32,JSON_THROW_ON_ERROR);
     $expect(array_keys($initial)===['donations'] && array_keys($initial['donations'])===['days','bins','cents','until','total_label'],
-        'Editors receive only published donation chart data.');
+        'The Editor chart payload contains only published donation data.');
     $expect(!$live['progress']['active'] && count($live['issues'])===1,'Completion stops the active indicator and makes final skipped details available.');
+    $csv=$admin($path.'&download=skipped&issue_search=valid');
+    $expect(str_contains($csv['body'],$giftId) && str_contains($csv['headers'],'text/csv'),'Skipped CSV exports matching rows.');
+    $expect(!str_contains($admin($path.'&issue_search=no-match-here')['body'],$giftId),'Skipped search is applied server-side.');
     $db->query("UPDATE marketing_subsplash_state SET last_error='The donation download will retry.' WHERE audience_id=1");
     $expect(!$issuesVisible($admin($path)),'Failed downloads do not present unfinished donor matching as final results.');
     echo "$checks Subsplash HTTP authorization, settings, CSRF and credential checks passed.\n";

@@ -33,6 +33,18 @@ expectShortLink(shortLinkVisitDimensions(array_replace($server, ['HTTP_USER_AGEN
 putenv('DNR_TRUSTED_PROXY_IPS=10.0.0.1'); putenv('DNR_TRUSTED_CLOUDFLARE_PROXY_IPS=10.1.0.0/24');
 expectShortLink(shortLinkCountry(array_replace($server, ['REMOTE_ADDR'=>'10.0.0.1','HTTP_X_FORWARDED_FOR'=>'203.0.113.10, 10.1.0.2'])) === 'US', 'Trusted Cloudflare country');
 expectShortLink(shortLinkCountry(array_replace($server, ['REMOTE_ADDR'=>'10.0.0.1','HTTP_X_FORWARDED_FOR'=>'10.1.0.2, 203.0.113.20'])) === 'ZZ', 'Untrusted intervening proxy cannot inject country');
+$cityLookup = static fn(string $path, string $ip): array => [
+    'country'=>['iso_code'=>'US'], 'subdivisions'=>[['names'=>['en'=>'Texas']]],
+    'city'=>['names'=>['en'=>'Dallas']], 'location'=>['latitude'=>32.78, 'longitude'=>-96.79],
+];
+$visit = array_replace($server, ['REMOTE_ADDR'=>'8.8.8.8', 'HTTP_CF_IPCOUNTRY'=>'CA', 'HTTP_CF_IPCITY'=>'Fake']);
+expectShortLink(shortLinkVisitLocation($visit, $cityLookup) === ['country'=>'US','region'=>'Texas','city'=>'Dallas'],
+    'All QR destinations use only the verified address and return just a coarse place');
+expectShortLink(shortLinkVisitLocation($server,$cityLookup)===['country'=>'ZZ','region'=>'','city'=>''],
+    'Unmapped or non-public addresses do not acquire a location');
+$edge = array_replace($visit,['REMOTE_ADDR'=>'10.1.0.2', 'HTTP_CF_CONNECTING_IP'=>'8.8.8.8']);
+expectShortLink(shortLinkVisitLocation($edge,$cityLookup)===['country'=>'CA','region'=>'','city'=>''],
+    'Country mismatch never attaches the city estimate to the wrong country');
 $url = shortLinkUrl('0123456789abcdef');
 $png = shortLinkQr($url, 'png'); $svg = shortLinkQr($url, 'svg');
 expectShortLink(str_starts_with($png, "\x89PNG\r\n\x1a\n") && str_contains($svg, '<svg'), 'Both QR download formats');

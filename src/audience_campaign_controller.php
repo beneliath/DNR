@@ -286,6 +286,11 @@ if($campaign&&$dispatchInstalled){
                 }
             }
             if($runtimeInstalled)$deliveryReport=$store->deliveryReport((int)$delivery['id']);
+            if ($runtimeInstalled && $canManage && audienceGivingAnalyticsInstalled($store->db) && empty($delivery['flow_run_id'])) {
+                require_once __DIR__.'/audience_campaign_giving.php';
+                $givingDays=audienceResponseDays($_GET);
+                $givingResponse=audienceCampaignGiving($store,(int)$delivery['id'],$deliverySnapshot,$givingDays);
+            }
             $deliveryCounts=$store->campaignDeliveryCounts((int)$delivery['id']);
             $deliveryReviewedCount=(int)$store->one("SELECT COUNT(*) n FROM marketing_campaign_recipients WHERE audience_id=? AND delivery_id=? AND state='uncertain' AND uncertainty_reviewed_at IS NOT NULL",[$audienceId,$delivery['id']])['n'];
             if($canDelete)$deliveryUncertainReviewIds=array_map('intval',array_column($store->all("SELECT id FROM marketing_campaign_recipients WHERE audience_id=? AND delivery_id=? AND state='uncertain' AND uncertainty_reviewed_at IS NULL ORDER BY id LIMIT 10000",[$audienceId,$delivery['id']]),'id'));

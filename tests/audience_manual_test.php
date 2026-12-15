@@ -29,13 +29,17 @@ foreach(['reviewer','editor','admin'] as $role){
     manualExpect($xpath->query('//*[contains(@class,"is-current-role")]')->length===1,'Role cards highlight the current role');
     manualExpect($xpath->query('//ol[contains(@class,"manual-steps")]')->length>=8,'Procedures use accessible numbered step trails');
     foreach(['assets/css/pages/audience-manual.min.css','assets/js/user-manual.min.js'] as $asset)manualExpect(str_contains($html,$asset),'Production manual assets are included');
-    foreach (['home', 'message-jump', 'connection-notes'] as $example) {
+    foreach (['home', 'message-jump', 'connection-notes', 'subsplash-activity', 'giving-dashboard', 'donate-block', 'campaign-giving', 'giving-trigger'] as $example) {
         $images = $xpath->query('//figure[@class="manual-screenshot"]/a[@target="_blank"]/img[contains(@src,"/' . $example . '.png") and @alt!="" and @loading="lazy"]');
         manualExpect($images->length === 1 && is_file(__DIR__ . "/../src/assets/docs/examples/$example.png"), "Illustrated $example topic for $role");
     }
     $pdfLink=$xpath->query('//a[contains(@href,"assets/docs/message-monkey-comprehensive-user-guide.pdf")]');
     manualExpect($pdfLink->length===1&&$pdfLink->item(0)->getAttribute('target')==='_blank','Every role can open the comprehensive PDF guide in a new tab');
     $guideLinks=$xpath->query('//*[contains(concat(" ",normalize-space(@class)," ")," manual-screen-links ")]//a');
+    foreach (['Giving Dashboard','Subsplash Sync'] as $pageName) {
+        $visible=$xpath->query('//nav[contains(@class,"manual-screen-links")]/a[contains(.,"'.$pageName.'")]')->length;
+        manualExpect($visible===($role==='reviewer'?0:1), "$pageName manual link follows role access");
+    }
     $views=[];foreach($guideLinks as $link){parse_str(parse_url($link->getAttribute('href'),PHP_URL_QUERY),$params);$views[]=$params['view'];}
     manualExpect(in_array('inbox',$views,true)===($role!=='reviewer'),'Inbox links follow role access');
     manualExpect(in_array('import',$views,true)===($role!=='reviewer'),'Import links follow role access');

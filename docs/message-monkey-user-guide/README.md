@@ -1,8 +1,21 @@
 # MessageMonkey Comprehensive User Guide
 
-## December 14, 2026 · Violet theme and 460 dpi captures
+## December 15, 2026 · Giving reports and automation
 
-All 78 figures and the three online examples were recaptured at 460 dpi.
+The 124-page guide includes 87 figures and eight online examples at 460 dpi.
+Chapters 6, 8 and 9 illustrate the Donate block, campaign Giving Response
+and a net gift trigger on a draft flow. Chapter 12 explains how to read a
+chart interval and distinguishes presentation visits from campaign clicks.
+The new examples use the locally bundled Inter font in the interface.
+The illustrated email keeps the type chosen in its design.
+
+### Giving Dashboard and API Activity
+
+Chapter 3 explains the API Activity chart, the last completed sync and the
+difference between Editor and administrator access. Chapter 4 covers recurring
+giving filters. Chapter 12 walks through the Giving Dashboard, partial gross
+and fee totals, period comparisons, donor retention and schedules. Its breakdowns
+show shares of net giving, distinct donors, gross fund allocations and gift counts.
 The cover, headings, workflow diagrams and navigation use the violet workspace
 palette. The online Quick Jump example stays light in either theme. The
 Subsplash chapter explains the 90-day donation count and amount chart
@@ -54,8 +67,7 @@ This edition also covers scheduled Subsplash Giving sync, with two new native
 3x figures showing the final equal-height settings panes and the status panel.
 The walkthrough explains obtaining read-only API credentials, secure UI setup,
 backup verification before initial replacement, donor matching, and preservation
-of email permissions. All information flows from Subsplash into MessageMonkey;
-the integration never changes business records in Subsplash. The settings and
+of email permissions. MessageMonkey reads Subsplash records without changing them. The settings and
 manual screenshots are refreshed after the final typography and layout changes.
 
 The earlier December 3, 2026 edition documents MessageMonkey in MOED 2.11.63. It adds
@@ -120,8 +132,27 @@ For the October screenshot captures, the project is `dnr-mm-guide-20261031`, the
    imports completed $75 and $200 gifts, skips a duplicate and a pending gift,
    and leaves a separate draft import and saved giving segment for capture.
    The verified example total is $400. Use the returned contact, job, and
-   segment IDs when setting capture routes. The tag dialog figure shows an
-   unsaved proposed tag; it does not submit a browser write.
+   segment IDs when setting capture routes.
+   Run the same guide seed with `--giving-dashboard` after `--giving-examples`.
+   It adds fictional gifts, mailing regions, funds, recurring schedules and
+   hourly API measurements without connecting to Subsplash. Capture the new
+   panels with `DNR_MANUAL_ONLY=giving-history,subsplash-activity,giving-dashboard,giving-donors,giving-recurring,giving-breakdowns`.
+   The original contact keeps the three gifts totaling $400.
+
+   For the shared Giving Response example, also run `scripts/manual/seed.php`
+   and `scripts/manual/augment.php` once in the disposable guide account.
+   Save their respective outputs as the MOED fixture and extra JSON files.
+   Run the MessageMonkey guide seed once with `--giving-response` after the
+   dashboard examples. This uses the fictional presentation and a completed
+   sample campaign. It records a $25 gift in overlapping response columns.
+   Save the returned JSON in the ignored work directory and point
+   `DNR_MANUAL_RESPONSE_JSON` at that file for both capture scripts.
+   Capture `donate-block,campaign-giving,giving-trigger,giving-hover` in this
+   guide. The flow remains a draft. No sync, delivery or activation is needed.
+
+
+   The tag dialog figure shows an unsaved proposed tag. Capture the dialog
+   before submitting the form.
 7. Export `src/templates/audience/manual-content.php` as JSON to `chapters.json` using PHP in the preview. Keep its stable chapter and topic identifiers.
 8. Run `capture.cjs` with `PLAYWRIGHT_MODULE` pointing to the installed Playwright package and `CHROMIUM_EXECUTABLE` pointing to its matching Chromium headless shell. `DNR_MANUAL_ONLY` can select comma-separated figure IDs for targeted recapture.
 

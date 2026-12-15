@@ -27,6 +27,8 @@ if (in_array($argv[1] ?? '', ['editor','test-editor'], true)) $_SESSION['role']=
 $canDelete=hasRole(['admin']);
 $canConfigureSubsplash=audienceCanConfigureSubsplash($canDelete);
 if (!$canConfigureSubsplash) {
+    $api=['hours'=>array_fill(0,24,2),'start'=>$until-23*3600,'last'=>null,'stats'=>['added'=>7],
+        'requests'=>48,'failed'=>0,'limited'=>0,'retried'=>0,'duration'=>9600];
     $progress=['donations'=>$progress['donations']];
     unset($settings);
     unset($progress['donations']['revision']);

@@ -5,6 +5,7 @@ import datetime
 import fcntl
 import hashlib
 import io
+import os
 import json
 from pathlib import Path
 import re
@@ -144,14 +145,46 @@ def discover(primary_project):
     return sorted(accounts,key=lambda a:(a['project']!=primary_project,a['project']))
 
 
+def local_worker_files(account, *, stage=False):
+    """Supply both worker roles to the canonical grant script on pre-worker dev stacks."""
+    db = account['db']
+    env = environment(db)
+    keys = ['MYSQL_FILE_MONITOR_PASSWORD_FILE','MYSQL_FILE_MIGRATOR_PASSWORD_FILE']
+    if all(env.get(k) for k in keys):
+        return {}
+    if any(env.get(k) for k in keys) or not local_source_web(account['web']):
+        raise ValueError('Incomplete storage worker mounts')
+    # Do not rotate an existing role or infer a secret directory from a project name.
+    source = next((host_path(m['Source']) for m in db['Mounts'] if m['Type']=='bind'
+                   and m['Destination']==env.get('MYSQL_BACKUP_PASSWORD_FILE')), None)
+    if source == ROOT/'secrets/mysql_backup_password':
+        paths = [source.with_name('mysql_file_'+kind+'_password') for kind in ('monitor','migrator')]
+    elif source == ROOT/'var/accounts'/account['key']/'mysql_backup':
+        paths = [source.with_name('mysql_file_'+kind) for kind in ('monitor','migrator')]
+    else:
+        raise ValueError('Cannot locate account-owned worker secrets')
+    if not all(p.is_file() for p in paths) and query(db['Id'],
+            "SELECT COUNT(*) FROM mysql.user WHERE User IN ('dnrfilemonitor','dnrfilemigrator')") != '0':
+        raise ValueError('Restore existing worker secrets before synchronizing grants')
+    for path in paths:
+        if path.is_symlink():
+            raise ValueError('Untrusted worker secret path')
+        if stage and not path.exists():
+            with os.fdopen(os.open(path, os.O_CREAT | os.O_WRONLY | os.O_EXCL, 0o600),'w') as stream:
+                stream.write(secrets.token_hex(32))
+        if path.exists() and not re.fullmatch('[A-Za-z0-9]{32,128}',path.read_text().strip()):
+            raise ValueError('Invalid worker secret')
+    return dict(zip(keys,paths))
+
+
 def grant_fingerprint(account):
     env = environment(account['db'])
     users = [env.get(name, default) for name,default in [('MYSQL_USER','dnruser'),('MYSQL_BACKUP_USER','dnrbackup'),
         ('MYSQL_MAINTENANCE_USER','dnrmaintenance'),('MYSQL_GEOCODER_USER','dnrgeocoder'),
         ('MYSQL_MAIL_INGEST_USER','dnrmailingest'),('MYSQL_MAIL_DISPATCH_USER','dnrmaildispatch')]]
-    # Refuse a partial grant upgrade before stopping any running service.
-    if not all(env.get(name) for name in ('MYSQL_FILE_MONITOR_PASSWORD_FILE', 'MYSQL_FILE_MIGRATOR_PASSWORD_FILE')):
-        raise ValueError('Stage the storage worker secrets and recreate the local database service before updating grants')
+    # Older local containers predate the worker mounts. Validate both inputs
+    # before pausing writers, even when only application grants have changed.
+    local_worker_files(account)
     grants = []
     for user in ('dnrfilemonitor', 'dnrfilemigrator'):
         if query(account['db']['Id'], "SELECT COUNT(*) FROM mysql.user WHERE User='"+user+"' AND Host='%'") == '1':
@@ -191,6 +224,10 @@ def qualify_restore(container, account, expected):
             args.extend(['-e',name+'='+target])
         elif name.endswith('_USER') or name in ('MYSQL_USER','MYSQL_DATABASE'):
             args.extend(['-e',name+'='+value])
+    for name,source in local_worker_files(account,stage=True).items():
+        target='/tmp/local-update-'+name.lower()
+        run(['docker','cp',str(source),container+':'+target],stdout=subprocess.DEVNULL)
+        args.extend(['-e',name+'='+target])
     # Native backups contain the application schema, not mysql.user. Normal
     # fresh installs get this user from the image entrypoint before grants run.
     initialize_user = '''set -eu
@@ -223,13 +260,20 @@ def migrate_database(account):
     grant_path='/tmp/dnr-local-update-'+secrets.token_hex(8)+'.sh'
     run(['docker','exec','-i',container,'sh','-c','umask 077; cat > "$1"','local-update',grant_path],
         input=(ROOT/'scripts/configure_database_privileges.sh').read_text(),text=True)
+    temporary = [grant_path]
     try:
-        run(['docker','exec','-i','-e','DNR_PRIVILEGE_SCRIPT='+grant_path,
+        args = []
+        for name,source in local_worker_files(account,stage=True).items():
+            target=grant_path+'-'+name.lower()
+            temporary.append(target)
+            run(['docker','exec','-i',container,'sh','-c','umask 077; cat > "$1"','local-update',target],input=source.read_bytes())
+            args.extend(['-e',name+'='+target])
+        run(['docker','exec','-i',*args,'-e','DNR_PRIVILEGE_SCRIPT='+grant_path,
              '-e','DNR_MIGRATION_DIRECTORY=/opt/dnr/migrations',
              '-e','DNR_MIGRATION_ORDER_FILE=/opt/dnr/migrations/order.txt',container,'sh'],
             input=(ROOT/'scripts/migrate.sh').read_text(),text=True)
     finally:
-        run(['docker','exec',container,'rm','-f',grant_path],stdout=subprocess.DEVNULL)
+        run(['docker','exec',container,'rm','-f',*temporary],stdout=subprocess.DEVNULL)
 
 
 def can_snapshot_online(account):

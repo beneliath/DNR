@@ -111,6 +111,7 @@ function audienceRuleCatalog(array $fields, array $tags, array $groups,array $ca
         'largest' => ['Largest Gift (USD)', 'giving_money'],
         'change' => ['Giving Changes', 'giving_change', 'required'],
         'history' => ['Giving History', 'giving_history'],
+        'schedule' => ['Recurring Giving', 'giving_schedule'],
     ] as $key => $definition) $catalog['giving:'.$key] = ['label'=>$definition[0], 'kind'=>$definition[1], 'section'=>'Giving', 'giving_period'=>$definition[2] ?? null, 'default_timezone'=>userDisplayTimezoneName()];
     return $catalog;
 }
@@ -123,6 +124,10 @@ function audienceRuleOperators(string $kind): array
         'giving_money' => ['gt'=>'is greater than', 'gte'=>'is at least', 'lt'=>'is less than', 'lte'=>'is at most', 'is'=>'is', 'is_not'=>'is not'],
         'giving_count' => ['is'=>'is', 'gte'=>'is at least', 'gt'=>'is greater than', 'lt'=>'is less than', 'lte'=>'is at most', 'is_not'=>'is not'],
         'giving_change' => ['increased'=>'has increased', 'decreased'=>'has decreased', 'unchanged'=>'has stayed the same'],
+        'giving_schedule' => ['active'=>'has an active schedule','new'=>'started an active schedule in the last 30 days',
+            'paused'=>'has a paused schedule','canceled'=>'has a canceled schedule','failed'=>'has a failed payment on the latest attempt',
+            'increased'=>'increased a scheduled amount in the last 30 days','decreased'=>'decreased a scheduled amount in the last 30 days',
+            'long_term'=>'has been active for at least one year','repeat'=>'gave at least twice without an active schedule'],
         'giving_history' => ['ever'=>'has recorded gifts', 'never'=>'has no recorded gifts'],
         'membership' => ['any' => 'is any of', 'all' => 'is all of', 'none' => 'is none of', 'empty' => 'is blank', 'not_empty' => 'is not blank'],
         'event' => ['ever' => 'has happened', 'never' => 'has not happened', 'last_days' => 'happened in the last (days)', 'before' => 'happened before', 'after' => 'happened after'],

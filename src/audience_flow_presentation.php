@@ -7,6 +7,7 @@ function audienceFlowIconPaths(): array
 {
     return [
         'trigger'=>'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-2 5 6 4-6 4Z',
+        'task'=>'M6 4h12v17H6ZM9 4V2h6v2M9 12l2 2 5-5',
         'email'=>'M3 5h18v14H3ZM3 6l9 7 9-7',
         'delay'=>'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 4v6l4 2',
         'wait'=>'M6 3h12M6 21h12M7 3v5l10 8v5M17 3v5L7 16v5',

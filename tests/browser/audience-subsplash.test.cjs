@@ -13,6 +13,7 @@ const root = path.resolve(__dirname, '../..');
         const page = role === 'editor' ? editorHtml : execFileSync('php', ['tests/browser/audience-subsplash-fixture.php', role], {cwd:root, encoding:'utf8'});
         assert.match(page, /view=subsplash" aria-current="page">Subsplash Sync<\/a>/, role);
         assert.match(page, /subsplash-overview/, role);
+        assert.match(page, /API Activity[\s\S]*Last Completed Sync/, role);
         assert.doesNotMatch(page, /data-subsplash-status-url|subsplash-settings-form|Connection verified|TEST0001/, role);
     }
     const browser = await chromium.launch();
@@ -82,6 +83,8 @@ const root = path.resolve(__dirname, '../..');
             const overview = page.locator('.subsplash-overview');
             await overview.getByText('4 donations totaling $1,234.57').waitFor({timeout:5000});
             assert.equal(await overview.locator('details').count(), 2);
+            assert.ok(await overview.getByRole('heading', {name:'API Activity'}).isVisible());
+            assert.equal(await overview.locator('.subsplash-api svg g').count(), 24);
             assert.ok(await overview.locator('.amount-line').isVisible());
             assert.equal(await page.locator('[data-subsplash-status-url], .subsplash-issues, #subsplash-settings-form, .subsplash-monitor').count(), 0);
             const track = await overview.getByRole('slider').boundingBox();

@@ -18,13 +18,13 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-14",
+      "captured_at": "2026-12-15",
       "dpi": 460,
       "native_pixels": [
         6133,
         4792
       ],
-      "sha256": "88830f7660a438dca856ede5183f7a3d0f3d8188a1bd71b142d623de3217c6e9"
+      "sha256": "20d11e4377506b691fe4ae374ff2a8dfa15b3df208c194018c029a9069d83cca"
     },
     "web_example": true
   },
@@ -60,13 +60,13 @@
       },
       "clip_css": null,
       "theme": "dark",
-      "captured_at": "2026-12-14",
+      "captured_at": "2026-12-15",
       "dpi": 460,
       "native_pixels": [
         6133,
         4792
       ],
-      "sha256": "d62b51b94b6fda0332fac563e4d55173234d603360f7fd3896c33ef081625c2e"
+      "sha256": "1aea15ecdefb6c5eb59e656113b285c7ac7b3569cb4ac5f474cbf7edef9d2058"
     }
   },
   {
@@ -89,13 +89,13 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-14",
+      "captured_at": "2026-12-15",
       "dpi": 460,
       "native_pixels": [
         6133,
         4792
       ],
-      "sha256": "676d62937e88382e22411927f0973d87541d688462f05082a05e31093ae5245a"
+      "sha256": "ad6c4d597953d02978a974bf0a633512c277b429c7b927c93d314dbde8a5d67b"
     }
   },
   {
@@ -182,13 +182,13 @@
       },
       "clip_css": null,
       "theme": "dark",
-      "captured_at": "2026-12-14",
+      "captured_at": "2026-12-15",
       "dpi": 460,
       "native_pixels": [
         6133,
         4792
       ],
-      "sha256": "d049b1b94785664527eb6cc46789aef96f80e780c707ea23837063ff497df763"
+      "sha256": "2e6b37b079ab2f60754c64208c85c243648a8cf42f44c6b1523133cd1dc681de"
     }
   },
   {
@@ -327,13 +327,13 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-14",
+      "captured_at": "2026-12-15",
       "dpi": 460,
       "native_pixels": [
         6133,
         4792
       ],
-      "sha256": "deaba0121a28e8f0b82f12e1812669594ffef9822090fd2c67f2f530962d3148"
+      "sha256": "938fa2eec7bb9755d232ab2ed5b18bf2c66ab69e5d3fa7e38b7ac098ba2fb0f1"
     }
   },
   {
@@ -386,40 +386,40 @@
     "steps": [
       "Open the Giving tab or View Giving History from a connection profile.",
       "Read each completed gift, its source, and its running total. This example has three gifts totaling $400.",
-      "Change Date and Time sorting or use the page controls as needed. Running totals still follow chronological order; dates use your profile time zone."
+      "Sort by Date and Time. Running totals always follow chronological order. A dash under Gross or Fees means those details were unavailable for that gift."
     ],
     "clip": {
-      "x": 240,
-      "y": 68,
-      "width": 1360,
-      "height": 800
+      "x": 652,
+      "y": 220,
+      "width": 1510,
+      "height": 555
     },
     "file": "screenshots/giving-history.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
       "device_scale_factor": 4.791666666666667,
       "viewport_css": {
-        "width": 1600,
-        "height": 1000
+        "width": 2200,
+        "height": 950
       },
       "clip_css": {
-        "x": 240,
-        "y": 68,
-        "width": 1360,
-        "height": 800
+        "x": 652,
+        "y": 220,
+        "width": 1510,
+        "height": 555
       },
       "theme": "light",
-      "captured_at": "2026-12-14",
+      "captured_at": "2026-12-15",
       "dpi": 460,
       "native_pixels": [
-        6517,
-        3833
+        7235,
+        2659
       ],
-      "sha256": "4ed59a7f44ed3833dead591403db4ec8769601e3f88a8b777d1feccec382ff52"
+      "sha256": "202806efab7b316921f81b5d07bd5aa9eb9fb817fa623534f7b322d5202c4dba"
     },
     "viewport": {
-      "width": 1600,
-      "height": 1000
+      "width": 2200,
+      "height": 950
     }
   },
   {
@@ -447,13 +447,13 @@
         "height": 1100
       },
       "theme": "light",
-      "captured_at": "2026-12-14",
+      "captured_at": "2026-12-15",
       "dpi": 460,
       "native_pixels": [
         6842,
         5271
       ],
-      "sha256": "c339b86dd9bd6c78b439135749e16643cfdb1da8a62e3887a368f8c8073bbf93"
+      "sha256": "6bac56e655a5ea8f0d28a6fb9cb434885159f83aae6aa348c5cb975d4d24e970"
     },
     "viewport": {
       "width": 1700,
@@ -474,7 +474,7 @@
     "steps": [
       "This fictional example shows a verified connection with donor profiles downloading. The progress bar reports completed profiles and the total for the current step.",
       "Status updates automatically. After enough progress is observed, an approximate time remaining for that step appears. Refresh Status also updates without clearing unsaved settings.",
-      "The bars show how many donations were made each day. The line tracks daily totals after fees in USD. Hover, tap or use the arrow keys to see exact figures. Editors can view the chart and both explanations."
+      "The bars count donations by day. The orange line tracks net USD. Hover, tap or use the arrow keys for exact figures. Editors can see the chart, its explanations and API Activity."
     ],
     "file": "screenshots/subsplash-status.png",
     "capture": {
@@ -491,13 +491,13 @@
         "height": 926
       },
       "theme": "dark",
-      "captured_at": "2026-12-14",
+      "captured_at": "2026-12-15",
       "dpi": 460,
       "native_pixels": [
         3421,
         4437
       ],
-      "sha256": "64c748b46f67a41bbbf8c89fef58716fe74e143f49de1ea2a34801eff8061b6d"
+      "sha256": "39f5e5d39ede9d3e8968df0734eb7d835ef0f688b36e9c842fb368cee4b39eac"
     },
     "viewport": {
       "width": 1700,
@@ -510,6 +510,54 @@
       "height": 926
     },
     "theme": "dark"
+  },
+  {
+    "id": "subsplash-activity",
+    "chapter": 3,
+    "title": "Check Subsplash API activity",
+    "route": "audience.php?view=subsplash",
+    "steps": [
+      "Open Audience → Subsplash Sync as an Editor or administrator. Scroll to API Activity. Each bar counts requests during one hour, including authentication.",
+      "Compare failures, rate limits and retries with the last successful request. A single request can retrieve multiple donations. An hour without requests can be normal between scheduled runs.",
+      "Use Last Completed Sync to see what changed. Only administrators outside the Test Account can review individual skipped gifts or export the matching rows."
+    ],
+    "viewport": {
+      "width": 1570,
+      "height": 910
+    },
+    "clip": {
+      "x": 260,
+      "y": 281,
+      "width": 1290,
+      "height": 534
+    },
+    "focus": ".subsplash-api",
+    "focus_offset_css": 0,
+    "web_example": true,
+    "file": "screenshots/subsplash-activity.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1570,
+        "height": 910
+      },
+      "clip_css": {
+        "x": 260,
+        "y": 281,
+        "width": 1290,
+        "height": 534
+      },
+      "theme": "light",
+      "captured_at": "2026-12-15",
+      "dpi": 460,
+      "native_pixels": [
+        6181,
+        2559
+      ],
+      "sha256": "b8a42407040ac890915d8a5ffe2011ee745f542b3b58de14b808051bb87fe6b9"
+    },
+    "frame_focus": true
   },
   {
     "id": "donation-editor",
@@ -1047,7 +1095,7 @@
     "steps": [
       "Create or edit a segment and choose a measure from Giving. This rule requires at least $100 given in the latest 30 days.",
       "Choose the comparison, amount, and giving period. Calendar ranges include both dates and retain the selected time zone.",
-      "Review the matching connections and save a descriptive name. Giving Changes compares equal consecutive periods; consent and delivery rules still apply."
+      "For a schedule-based segment, choose Recurring Giving and a status or change. Review the matching connections before saving. Their email permissions still apply."
     ],
     "clip": {
       "x": 8,
@@ -1077,13 +1125,13 @@
         "height": 704
       },
       "theme": "light",
-      "captured_at": "2026-12-14",
+      "captured_at": "2026-12-15",
       "dpi": 460,
       "native_pixels": [
         5194,
         3373
       ],
-      "sha256": "533f9fbccf0abb9138ddfe99d001c9e54bbc047abba06292d0f900df50c60780"
+      "sha256": "4aa3d57c83a2d7b0b07da6e20fa1dd8c4239a7d2c8a1b9a6041ed8abc9ef3bd4"
     },
     "viewport": {
       "width": 1100,
@@ -1294,15 +1342,71 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-14",
+      "captured_at": "2026-12-15",
       "dpi": 460,
       "native_pixels": [
         6133,
         4792
       ],
-      "sha256": "3de74f5977bfb83a945b9f3a714bf752a57e34454f79cb96fddb8b78e7bc8738"
+      "sha256": "865e5d9bd49aab25be8b9626aaaa497cff772e59ad1a833ba88043cedde3c61d"
     },
     "actions": []
+  },
+  {
+    "id": "donate-block",
+    "chapter": 6,
+    "title": "Add a Donate button to an email",
+    "route": "audience.php?view=designer&kind=campaign&id=1",
+    "steps": [
+      "In Blocks, select Donate. Select the button in the email to edit its text and destination.",
+      "Choose Create a Custom Giving Link to set the fund, suggested amount and frequency in Subsplash. Paste the resulting HTTPS address in Subsplash Giving Link.",
+      "Choose Save & Close, save the design and preview the link. Enable click tracking in the campaign settings if you want to report on Donate clicks."
+    ],
+    "viewport": {
+      "width": 1430,
+      "height": 1080
+    },
+    "actions": [
+      {
+        "op": "click",
+        "selector": "[aria-label=\"Add Donate Block\"]"
+      },
+      {
+        "op": "fill",
+        "selector": "#designer-tools input[type=url]",
+        "value": "https://example.org/give"
+      }
+    ],
+    "clip": {
+      "x": 0,
+      "y": 0,
+      "width": 1430,
+      "height": 1065
+    },
+    "web_example": true,
+    "file": "screenshots/donate-block.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1430,
+        "height": 1080
+      },
+      "clip_css": {
+        "x": 0,
+        "y": 0,
+        "width": 1430,
+        "height": 1065
+      },
+      "theme": "light",
+      "captured_at": "2026-12-15",
+      "dpi": 460,
+      "native_pixels": [
+        6852,
+        5103
+      ],
+      "sha256": "ca1531d3c5da0a8a8041e4fa59743fb748c5fa063eafd967a9e07955f8368707"
+    }
   },
   {
     "id": "review",
@@ -1562,6 +1666,54 @@
     ]
   },
   {
+    "id": "campaign-giving",
+    "chapter": 8,
+    "title": "Compare giving after delivery and clicks",
+    "route": "audience.php?view=campaign-delivery&id=5",
+    "steps": [
+      "On Campaigns, open View Report for a sent campaign. Find Giving Response and choose the Attribution Window. Select Apply to update the report.",
+      "Read the columns separately. One donation can follow both delivery and a click. Adding the columns would count it twice.",
+      "Use the comparison to explore timing. A gift that follows a message does not prove the email prompted it."
+    ],
+    "viewport": {
+      "width": 1430,
+      "height": 1080
+    },
+    "focus": "#giving-response",
+    "frame_focus": true,
+    "focus_offset_css": 100,
+    "web_example": true,
+    "file": "screenshots/campaign-giving.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1430,
+        "height": 1080
+      },
+      "clip_css": {
+        "x": 260,
+        "y": 284,
+        "width": 1150,
+        "height": 655
+      },
+      "theme": "light",
+      "captured_at": "2026-12-15",
+      "dpi": 460,
+      "native_pixels": [
+        5510,
+        3139
+      ],
+      "sha256": "7f92525a9c773389424d81c91897d7f3eb2d9b40a873f9281c39e27eaf14911d"
+    },
+    "clip": {
+      "x": 260,
+      "y": 284,
+      "width": 1150,
+      "height": 655
+    }
+  },
+  {
     "id": "schedule",
     "chapter": 8,
     "title": "Set the campaign delivery time",
@@ -1631,13 +1783,13 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-14",
+      "captured_at": "2026-12-15",
       "dpi": 460,
       "native_pixels": [
         6133,
         4792
       ],
-      "sha256": "b850fff46da085cfdec2b936ffd3ba0f924bb1eacc11a0cc22d91572001b79cc"
+      "sha256": "0a0f389c3430400ae50a77fbe0a2a534d6804552171dd7fc08fc313da6ab490e"
     },
     "crop": [
       1150,
@@ -1701,13 +1853,13 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-14",
+      "captured_at": "2026-12-15",
       "dpi": 460,
       "native_pixels": [
         6133,
         4792
       ],
-      "sha256": "69b98fa272c4eb55c5abec7a4fe2d79c4d33a8fce745b8808316525f8ab34a39"
+      "sha256": "7b29292cf8a978a7bcfcade2a3640802cc8118da8e9977f59333cfb33908785b"
     },
     "crop": [
       1150,
@@ -1715,6 +1867,63 @@
       4983,
       3833
     ]
+  },
+  {
+    "id": "giving-trigger",
+    "chapter": 9,
+    "title": "Set a giving trigger on a draft flow",
+    "route": "audience.php?view=flow&id=1",
+    "steps": [
+      "Open a draft in Automations and select its Starting Point. Choose Donation Above an Amount.",
+      "For Net Gift Over (USD), enter 100. A net gift of $100 does not qualify. A gift of $100.01 does.",
+      "Save the draft to review the audience and repeat rules. Only activate it when you are ready for new qualifying gifts to start the flow."
+    ],
+    "viewport": {
+      "width": 1430,
+      "height": 1080
+    },
+    "actions": [
+      {
+        "op": "select",
+        "selector": ".flow-trigger-fields select >> nth=0",
+        "value": "gift_large"
+      },
+      {
+        "op": "fill",
+        "selector": ".flow-trigger-fields input >> nth=0",
+        "value": "100"
+      }
+    ],
+    "clip": {
+      "x": 247,
+      "y": 766,
+      "width": 519,
+      "height": 299
+    },
+    "web_example": true,
+    "file": "screenshots/giving-trigger.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1430,
+        "height": 1080
+      },
+      "clip_css": {
+        "x": 247,
+        "y": 766,
+        "width": 519,
+        "height": 299
+      },
+      "theme": "light",
+      "captured_at": "2026-12-15",
+      "dpi": 460,
+      "native_pixels": [
+        2487,
+        1433
+      ],
+      "sha256": "16e690baab3dea2c3c52a772d850de473151aa42577e95a95a0ac6561816ba40"
+    }
   },
   {
     "id": "flow-results",
@@ -2303,13 +2512,13 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-14",
+      "captured_at": "2026-12-15",
       "dpi": 460,
       "native_pixels": [
         6133,
         4792
       ],
-      "sha256": "9229a73b1c2561df1e7993a96d317d0764f6c3e6fbb41b52f1159eb7144f9bd5"
+      "sha256": "09f0cf7b04c170a25043b2a1f83055abf28af9a051ea618a24d978f44f554e06"
     },
     "crop": [
       1150,
@@ -2317,6 +2526,240 @@
       4983,
       3833
     ]
+  },
+  {
+    "id": "giving-dashboard",
+    "chapter": 12,
+    "title": "Compare giving across two periods",
+    "route": "audience.php?view=analytics&section=giving",
+    "steps": [
+      "Open Analytics → Giving Dashboard. Choose a period and comparison. For a specific date range, choose Custom Dates and set both dates. Select Apply when its outline appears.",
+      "Read the violet bars for donation counts and the orange line for net amounts. The previous period appears beneath the corresponding totals.",
+      "Check how many gifts have fee details. Partial indicates that gross giving and processing fees cover fewer gifts than net giving."
+    ],
+    "viewport": {
+      "width": 1570,
+      "height": 1120
+    },
+    "clip": {
+      "x": 260,
+      "y": 198,
+      "width": 1290,
+      "height": 890
+    },
+    "web_example": true,
+    "file": "screenshots/giving-dashboard.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1570,
+        "height": 1120
+      },
+      "clip_css": {
+        "x": 260,
+        "y": 198,
+        "width": 1290,
+        "height": 890
+      },
+      "theme": "light",
+      "captured_at": "2026-12-15",
+      "dpi": 460,
+      "native_pixels": [
+        6181,
+        4265
+      ],
+      "sha256": "6065a8e0ef705845e6010dd34ba82e8cbc1d4d5aa20eac683c4dfcf94790be9c"
+    }
+  },
+  {
+    "id": "giving-hover",
+    "chapter": 12,
+    "title": "Read one interval on Giving Over Time",
+    "route": "audience.php?view=analytics&section=giving",
+    "steps": [
+      "Point anywhere in a time interval, or tap it, to see the date, gift count and net giving together above the plotted values.",
+      "With the keyboard, tab to the chart and use the arrow keys to move between intervals. Press Escape to dismiss the detail."
+    ],
+    "viewport": {
+      "width": 1430,
+      "height": 1080
+    },
+    "actions": [
+      {
+        "op": "hover",
+        "selector": ".giving-hit >> nth=39"
+      }
+    ],
+    "clip": {
+      "x": 266,
+      "y": 700,
+      "width": 1145,
+      "height": 370
+    },
+    "file": "screenshots/giving-hover.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1430,
+        "height": 1080
+      },
+      "clip_css": {
+        "x": 266,
+        "y": 700,
+        "width": 1145,
+        "height": 370
+      },
+      "theme": "light",
+      "captured_at": "2026-12-15",
+      "dpi": 460,
+      "native_pixels": [
+        5486,
+        1773
+      ],
+      "sha256": "c09f7b2b14b5638eb2b7094067a54a7e08c999d1583add9894a9c82ae57e716e"
+    }
+  },
+  {
+    "id": "giving-donors",
+    "chapter": 12,
+    "title": "Find first-time and returning donors",
+    "route": "audience.php?view=analytics&section=giving&cohort=first",
+    "steps": [
+      "The Donor Retention cards stay visible when the list is closed. Select First-Time Donors to open the list of people who made their first recorded gift in the selected period.",
+      "Retained Donors gave in both periods. Lapsed Donors gave in the comparison period only. The retention percentage uses all donors in the comparison period as its denominator.",
+      "Choose a connection to see its history. To reuse the group, choose Open in Connections to Save as a Segment and review the matching filters."
+    ],
+    "viewport": {
+      "width": 1570,
+      "height": 1040
+    },
+    "clip": {
+      "x": 260,
+      "y": 168,
+      "width": 1290,
+      "height": 800
+    },
+    "focus": "#giving-donors",
+    "focus_offset_css": 180,
+    "file": "screenshots/giving-donors.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1570,
+        "height": 1040
+      },
+      "clip_css": {
+        "x": 260,
+        "y": 168,
+        "width": 1290,
+        "height": 800
+      },
+      "theme": "light",
+      "captured_at": "2026-12-15",
+      "dpi": 460,
+      "native_pixels": [
+        6181,
+        3833
+      ],
+      "sha256": "5210d04991769b1b4e5934209253ba96d5e4892382530a62f82c6b47e55b8dbe"
+    }
+  },
+  {
+    "id": "giving-recurring",
+    "chapter": 12,
+    "title": "Review recurring gifts and projections",
+    "route": "audience.php?view=analytics&section=giving&schedule_page=1",
+    "steps": [
+      "Expand Recurring Gifts to see each current schedule. Check its status, amount, frequency, fund, start date and next gift.",
+      "Only active schedules with a known amount and frequency contribute to the monthly and annual estimates. These amounts are before fees. Actual receipts may differ.",
+      "Open the connection to compare its recorded gifts with the schedule. To find similar schedules later, use the Recurring Giving rules in Connections."
+    ],
+    "viewport": {
+      "width": 1850,
+      "height": 1100
+    },
+    "clip": {
+      "x": 260,
+      "y": 167,
+      "width": 1570,
+      "height": 834
+    },
+    "focus": "#giving-recurring",
+    "focus_offset_css": 180,
+    "file": "screenshots/giving-recurring.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1850,
+        "height": 1100
+      },
+      "clip_css": {
+        "x": 260,
+        "y": 167,
+        "width": 1570,
+        "height": 834
+      },
+      "theme": "light",
+      "captured_at": "2026-12-15",
+      "dpi": 460,
+      "native_pixels": [
+        7523,
+        3996
+      ],
+      "sha256": "a3755e6bf7c772cccf294c46a83d04b9f012174220902bedc43ff968e84d42f7"
+    },
+    "frame_focus": true
+  },
+  {
+    "id": "giving-breakdowns",
+    "chapter": 12,
+    "title": "Read the giving breakdowns",
+    "route": "audience.php?view=analytics&section=giving",
+    "steps": [
+      "Read the orange percentages beside each value. Gift Type shows shares of net giving. Donor History shows each group’s share of distinct donors in the period.",
+      "Funds and Sub-Funds shows shares of gross giving. A split donation contributes only its designated amount to each fund. Partial means some gifts lack gross or fee details.",
+      "Net Gift Size shows each range’s share of the number of gifts. Compare counts by weekday and hour, or scroll through Donor Region to see where donors live."
+    ],
+    "viewport": {
+      "width": 1850,
+      "height": 910
+    },
+    "clip": {
+      "x": 260,
+      "y": 327,
+      "width": 1570,
+      "height": 488
+    },
+    "focus": ".giving-breakdowns",
+    "focus_offset_css": 0,
+    "file": "screenshots/giving-breakdowns.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1850,
+        "height": 910
+      },
+      "clip_css": {
+        "x": 260,
+        "y": 327,
+        "width": 1570,
+        "height": 488
+      },
+      "theme": "light",
+      "captured_at": "2026-12-15",
+      "dpi": 460,
+      "native_pixels": [
+        7523,
+        2338
+      ],
+      "sha256": "507f54082bc3d1a66825686e8cd03306ce552dacee17900369a0ec926c3da1e2"
+    },
+    "frame_focus": true
   },
   {
     "id": "custom-reports",
@@ -2613,13 +3056,13 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-14",
+      "captured_at": "2026-12-15",
       "dpi": 460,
       "native_pixels": [
         6133,
         4792
       ],
-      "sha256": "2a844249069780c1aa6b9a0477c85cc36729d73a0dac58a6c24648ef46a8e1bd"
+      "sha256": "d4419e3068f39328f85549f069b91b5c87e76390f337741b0e44e275a36b9e88"
     },
     "crop": [
       1150,

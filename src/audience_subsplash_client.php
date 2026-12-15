@@ -10,9 +10,25 @@ final class SubsplashException extends RuntimeException
 /** Read-only resource client. Credentials never enter URLs, logs, or exception messages. */
 final class SubsplashClient
 {
-    public function __construct(private readonly string $clientId, public array $credentials, private readonly mixed $transport = null) {}
+    public function __construct(private readonly string $clientId, public array $credentials, private readonly mixed $transport = null, private readonly mixed $observe = null) {}
 
     private function request(string $url, ?string $body, array $headers): array
+    {
+        $start = hrtime(true);
+        try {
+            $response = $this->send($url, $body, $headers);
+            return $response;
+        } finally {
+            if ($this->observe !== null) {
+                ($this->observe)(basename(parse_url($url, PHP_URL_PATH)), (int)($response['status'] ?? 0),
+                    (int)round((hrtime(true) - $start) / 1000000), $this->retry);
+            }
+        }
+    }
+
+    private bool $retry = false;
+
+    private function send(string $url, ?string $body, array $headers): array
     {
         if ($this->transport !== null) return ($this->transport)($url, $body, $headers);
         $curl = curl_init($url); $data = ''; $retry = 300;
@@ -44,8 +60,9 @@ final class SubsplashClient
 
     public function get(string $path, array $query): array
     {
-        if (!in_array($path, ['/donations/v1/donations', '/people/v1/profiles'], true)) throw new LogicException('Unsupported Subsplash resource.');
+        if (!in_array($path, ['/donations/v1/donations', '/people/v1/profiles', '/donations/v1/recurring-donations', '/payments/v1/funds'], true)) throw new LogicException('Unsupported Subsplash resource.');
         for ($attempt = 0; $attempt < 2; ++$attempt) {
+            $this->retry = $attempt > 0;
             if (empty($this->credentials['token']) || ($this->credentials['expires_at'] ?? 0) <= time() + 30) {
                 $token = $this->decode($this->request('https://api.subsplash.com/tokens/v1/token', http_build_query([
                     'grant_type'=>'client_credentials', 'client_id'=>$this->clientId, 'client_secret'=>$this->credentials['secret'],
@@ -133,5 +150,30 @@ function subsplashGift(array $row, string $org): array
     try { $gift['donated_at'] = audienceDonationTimestamp($date, '', 'UTC'); }
     catch (InvalidArgumentException) { throw new SubsplashException('Subsplash returned an invalid donation timestamp.'); }
     $gift['amount'] = intdiv($net, 100).'.'.str_pad((string)($net % 100), 2, '0', STR_PAD_LEFT);
+    $gift['gross_cents'] = $money['value'];
+    $gift['fee_cents'] = $fee['value'];
+    $gift['frequency'] = in_array($row['frequency'] ?? '', ['one_time','recurring'], true) ? $row['frequency'] : null;
+    // A donor may have multiple independent recurring plans, including ones for the same amount.
+    $gift['recurring_id'] = $gift['frequency'] === 'recurring' && isset($embedded['recurring']['id'])
+        ? subsplashUuid($embedded['recurring']['id']) : null;
+    $gift['designations'] = subsplashDesignations($row, $money['value']);
     return $gift;
+}
+
+/** Preserve actual split allocations. Never attribute the entire gift to each fund. */
+function subsplashDesignations(array $row, ?int $expected = null): ?string
+{
+    $parts = $row['designations'] ?? [];
+    if (!is_array($parts) || !array_is_list($parts) || !$parts) return null;
+    $result = [];
+    foreach ($parts as $part) {
+        $amount = $part['amount'] ?? null;
+        if (($amount['currency'] ?? null) !== 'USD' || !is_int($amount['value'] ?? null)
+            || $amount['value'] < 0 || $amount['value'] > 999999999999) return null;
+        try { $id = subsplashUuid($part['fund'] ?? null); }
+        catch (SubsplashException) { return null; }
+        $result[$id] = ($result[$id] ?? 0) + $amount['value'];
+    }
+    if ($expected !== null && array_sum($result) !== $expected) return null;
+    return json_encode($result, JSON_THROW_ON_ERROR);
 }

@@ -1,6 +1,19 @@
 <?php
 declare(strict_types=1);
 
+const AUDIENCE_RESPONSE_WINDOWS = [1=>'24 Hours',3=>'3 Days',7=>'7 Days',14=>'14 Days',30=>'30 Days'];
+
+function audienceResponseDays(array $input): int
+{
+    $days = \Dnr\Http\RequestInput::positiveInt($input, 'giving_days');
+    return isset(AUDIENCE_RESPONSE_WINDOWS[$days]) ? $days : 7;
+}
+
+function givingUsd(?int $cents): string
+{
+    return $cents === null ? '—' : '$'.number_format(intdiv($cents,100)).'.'.sprintf('%02d',$cents%100);
+}
+
 /** Keep imported money exact, including formatted dollar amounts. */
 function audienceDonationAmount(string $value): string
 {

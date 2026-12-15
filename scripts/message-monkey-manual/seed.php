@@ -7,6 +7,53 @@ $db=applicationDatabaseConnection();$user=$db->query("SELECT id FROM users WHERE
 if(!$user)throw new RuntimeException('Create the guide account first.');
 $_SESSION=['user_id'=>(int)$user['id'],'role'=>'admin','username'=>'avery.guide'];
 $s=new AudienceStore($db,1,(int)$user['id'],'Guide example');
+if (($argv[1] ?? '') === '--giving-response') {
+    // Both guides use the same disposable account. Only touch its named fictional examples.
+    require_once '/var/www/html/short_link_helpers.php';
+    require_once '/var/www/html/audience_design.php';
+    $s->transaction(function () use ($s, $db): void {
+        $presentation=$s->one("SELECT p.id,p.speaker_id FROM presentations p JOIN engagements e ON e.id=p.engagement_id
+            JOIN organizations o ON o.id=e.organization_id WHERE o.organization_name='Cedar Grove Community - Manual Example'
+            AND p.topic_title='Building Lasting Connections' AND p.presentation_date='2026-09-12'");
+        $delivery=$s->one("SELECT * FROM marketing_campaign_deliveries WHERE audience_id=1 AND state='completed' ORDER BY id LIMIT 1");
+        $snapshot=$delivery ? audienceJson(\Dnr\Security\ApplicationKey::open($delivery['snapshot_ciphertext'])) : [];
+        if (!$presentation || ($snapshot['sample_dataset']??'')!=='stage7-local' ||
+            $s->one("SELECT id FROM marketing_donations WHERE actor_label='Guide response example'")) {
+            throw new RuntimeException('Seed the fictional campaign and presentation once before creating the response examples.');
+        }
+        $url='https://example.org/give';
+        $s->write('UPDATE speakers SET donation_url=? WHERE id=?',[$url,$presentation['speaker_id']]);
+        ensurePresentationShortLinks($db,(int)$presentation['id']);
+        $link=$s->one("SELECT id FROM short_links WHERE presentation_id=? AND link_type='donation'",[$presentation['id']]);
+        foreach ([['Chicago','Illinois',6],['Evanston','Illinois',3],['Oak Park','Illinois',2],['Madison','Wisconsin',1]] as $i=>[$city,$region,$count]) {
+            $s->write("INSERT INTO short_link_stats(link_id,visit_hour,browser,os,country,referrer,region,city,visits)
+                VALUES (?,?,'Sample QR visit','Sample','US','',?,?,?)",[$link['id'],'2026-09-12 '.(15+$i%2).':00:00',$region,$city,$count]);
+        }
+        $gift=static function(int $contact,string $time,int $amount,?string $schedule=null) use ($s):void {
+            $s->write("INSERT INTO marketing_donations(contact_id,donated_at,amount,source,actor_label,frequency,recurring_id)
+                VALUES (?,?,?,'Subsplash','Guide response example',?,?)",[$contact,$time,$amount,$schedule?'recurring':'one_time',$schedule]);
+        };
+        $people=array_column($s->all("SELECT id FROM marketing_contacts WHERE audience_id=1 AND is_archived=0 AND deleted_at IS NULL AND first_name<>'' ORDER BY id LIMIT 4"),'id');
+        $plan='f0050000-0000-4000-8000-000000000001';
+        $gift($people[1],'2026-08-12 15:30:00',50,$plan);
+        $gift($people[1],'2026-09-12 15:30:00',50,$plan);
+        $gift($people[2],'2026-09-12 15:41:00',25);
+        $gift($people[3],'2026-09-12 16:28:00',75,'f0050000-0000-4000-8000-000000000002');
+        $snapshot['draft']['design']=audienceDesign(['schema'=>1,'rows'=>[['columns'=>[[['type'=>'button','donate'=>true,'text'=>'Donate','url'=>$url]]]]]]);
+        $snapshot['draft']['tracking']=['clicks'=>true];
+        $s->write('UPDATE marketing_campaign_deliveries SET snapshot_ciphertext=? WHERE id=?',
+            [\Dnr\Security\ApplicationKey::seal(json_encode($snapshot,JSON_THROW_ON_ERROR)),$delivery['id']]);
+        $recipients=$s->all("SELECT id,contact_id,accepted_at FROM marketing_campaign_recipients WHERE delivery_id=? AND state='accepted' ORDER BY id LIMIT 4",[$delivery['id']]);
+        foreach ([0=>50,1=>25,3=>100] as $i=>$amount) {
+            $recipient=$recipients[$i];
+            if ($i<2) $s->write("UPDATE marketing_message_events SET details_json=JSON_SET(details_json,'$.link_hash',?,'$.link_label','Donate')
+                WHERE recipient_id=? AND event_type='click'",[hash('sha256',$url),$recipient['id']]);
+            $gift($recipient['contact_id'],gmdate('Y-m-d H:i:s',strtotime($recipient['accepted_at'].' UTC')+3600*($i+1)),$amount);
+        }
+        echo json_encode(['donate'=>(int)$link['id'],'campaign'=>(int)$delivery['campaign_id']],JSON_THROW_ON_ERROR),PHP_EOL;
+    });
+    exit;
+}
 if (($argv[1] ?? '') === '--giving-examples') {
     if ($s->one('SELECT id FROM marketing_donations LIMIT 1')) {
         throw new RuntimeException('Start with a fresh guide preview without donation examples.');
@@ -38,6 +85,79 @@ if (($argv[1] ?? '') === '--giving-examples') {
     }
     echo json_encode(['contact_id'=>$personId, 'completed_import_id'=>$completed,
         'draft_import_id'=>$draft, 'segment_id'=>$segment, 'external_messages_sent'=>0], JSON_THROW_ON_ERROR), PHP_EOL;
+    exit;
+}
+if (($argv[1] ?? '') === '--giving-dashboard') {
+    require_once '/var/www/html/audience_subsplash.php';
+    $s->transaction(function () use ($s): void {
+        $people = array_column($s->all('SELECT id FROM marketing_contacts WHERE audience_id=1 AND is_archived=0
+            AND deleted_at IS NULL ORDER BY id LIMIT 41 OFFSET 1'), 'id');
+        if (count($people) < 41 || $s->one('SELECT remote_id FROM marketing_giving_funds LIMIT 1')
+            || $s->one('SELECT id FROM marketing_subsplash_requests LIMIT 1')) {
+            throw new RuntimeException('Use a freshly seeded disposable guide preview.');
+        }
+        $s->write("INSERT INTO marketing_fields (audience_id,label,merge_tag,field_type,default_value,options_json)
+            VALUES (1,'Guide Mailing Address','GUIDE_ADDRESS','address','','[]')");
+        $address = (int)$s->db->insert_id;
+        $regions = ['IL','IL','IL','IL','WI','WI','WI','CA','CA','NY','OH','TX'];
+        foreach ($people as $i=>$personId) {
+            $example = "100 Sample Lane\n\nExample City\n".$regions[$i%count($regions)]."\n\nUS";
+            $s->write('UPDATE marketing_contacts SET custom_json=JSON_SET(COALESCE(custom_json,JSON_OBJECT()),?,?) WHERE audience_id=1 AND id=?',
+                ['$."'.$address.'"',$example,$personId]);
+        }
+        $run = str_repeat('a', 32);
+        $funds = [];
+        foreach (['Community Fund', 'Outreach', 'Food Pantry', 'Education'] as $n=>$name) {
+            $funds[] = sprintf('f0010000-0000-4000-8000-%012d', $n);
+            $s->write('INSERT INTO marketing_giving_funds (audience_id,run_key,remote_id,label,parent_id,published)
+                VALUES (1,?,?,?,?,1)', [$run,$funds[$n],$name,$n===2 ? $funds[1] : null]);
+        }
+        $today = new DateTimeImmutable('today', new DateTimeZone('America/Chicago'));
+        $utc = new DateTimeZone('UTC');
+        $date = static fn($day) => $day->setTimezone($utc)->format('Y-m-d H:i:s');
+        $gift = 0;
+        // Keep the original $400 example intact. Include new, lapsed and returning donors.
+        for ($ago=179; $ago>=1; --$ago) {
+            $day = $today->modify("-$ago days");
+            $count = ($day->format('w')==='0' ? 8 : 1) + $ago*31%5;
+            for ($i=0; $i<$count; ++$i) {
+                $n = ($ago*7+$i*3)%36;
+                if ($ago>=90 && $n>=31) $n+=5;
+                $gross = [2500,5000,7500,10000,12500,25000,50000][($ago*11+$i*5)%7];
+                $fee = (int)round($gross*.029)+30;
+                $parts = $i===2 ? [$funds[0]=>$gross-1000,$funds[2]=>1000] : [$funds[$n%4]=>$gross];
+                $s->write("INSERT INTO marketing_donations
+                    (contact_id,donated_at,amount,source,actor_label,subsplash_id,gross_cents,fee_cents,frequency,designations)
+                    VALUES (?,?,?,'Subsplash','Guide example',?,?,?,?,?)",
+                    [$people[$n],$date($day->setTime(8+($i*5+$ago)%13,15)),number_format(($gross-$fee)/100,2,'.',''),
+                    sprintf('f0020000-0000-4000-8000-%012d',++$gift),$gross,$fee,$n<8?'recurring':'one_time',
+                    json_encode($parts,JSON_THROW_ON_ERROR)]);
+            }
+        }
+        foreach (['active','active','active','active','active','paused','failed','canceled'] as $n=>$status) {
+            $amount = ($n+1)*2500;
+            $s->write('INSERT INTO marketing_giving_schedules
+                (audience_id,run_key,remote_id,contact_id,status,amount_cents,cadence,started_at,next_at,designations,published)
+                VALUES (1,?,?,?,?,?,?,?,?,?,1)', [$run,sprintf('f0030000-0000-4000-8000-%012d',$n),$people[$n],$status,
+                $amount,['FREQ=MONTHLY','FREQ=WEEKLY','FREQ=WEEKLY;INTERVAL=2'][$n%3],
+                $date($today->modify('-'.(23+31*$n).' days')),$status==='active'?$date($today->modify('+'.($n+1).' days')):null,
+                json_encode([$funds[$n%4]=>$amount],JSON_THROW_ON_ERROR)]);
+        }
+        // Simulate completed requests for the guide. Never configure credentials or enable a worker.
+        for ($hour=0; $hour<24; ++$hour) {
+            for ($i=0; $i<3+($hour*7)%11; ++$i) {
+                $s->write("INSERT INTO marketing_subsplash_requests
+                    (audience_id,requested_at,resource,status_code,duration_ms,retry) VALUES (1,?,'donations',?,?,?)",
+                    [gmdate('Y-m-d H:i:s',time()-3600*$hour),$hour===8 && $i===0 ? 429 : 200,
+                        180+13*$i,$hour===8 && $i===1?1:0]);
+            }
+        }
+        subsplashSettings($s);
+        $s->write('UPDATE marketing_subsplash_state SET run_key=?,last_success_at=UTC_TIMESTAMP(),stats_json=? WHERE audience_id=1',
+            [$run,json_encode(['mode'=>'incremental','fetched'=>5,'downloaded'=>$gift+3,'included'=>$gift,'excluded'=>3,
+                'needs_attention'=>0,'added'=>4,'updated'=>1,'profiles'=>count($people),'funds'=>true,'schedules'=>true],JSON_THROW_ON_ERROR)]);
+    });
+    echo "Fictional dashboard and API activity ready. No external requests made.\n";
     exit;
 }
 if (($argv[1] ?? '') === '--signup-examples') {

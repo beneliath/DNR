@@ -38,7 +38,11 @@ function route(s){
  if(s.id==='reimbursement-delivery')u.searchParams.set('id',x.submitted);
  if(s.id.startsWith('reimbursement-photo-')&&x.photo_request)u.searchParams.set('id',x.photo_request);
  if(s.id==='reimbursement-detail')u.searchParams.set('id',(x.expenses || [])[1]);
- if(file==='short_links.php'){u.search='';u.searchParams.set(s.id==='link-controls'?'id':'presentation_id',s.id==='link-controls'?x.link:x.presentation);}
+ if(s.id==='presentation-giving'&&process.env.DNR_MANUAL_RESPONSE_JSON){
+  const {donate}=JSON.parse(fs.readFileSync(process.env.DNR_MANUAL_RESPONSE_JSON));
+  u.searchParams.set('id',donate);
+ }
+ if(file==='short_links.php'&&s.id!=='presentation-giving'){u.search='';u.searchParams.set(s.id==='link-controls'?'id':'presentation_id',s.id==='link-controls'?x.link:x.presentation);}
  if(file==='reset_presentation_stats.php'){u.searchParams.set('presentation_id',x.presentation);if(s.id==='presentation-link-reset')u.searchParams.set('link_id',x.link);}
  if(file==='restore_presentations.php')u.searchParams.set('engagement_id',f.event);
  if(file==='add_task.php')u.searchParams.set('duplicate_from',f.task);
@@ -208,9 +212,9 @@ const targets={
    }
    if(['qr-selection','presentation-exports'].includes(s.id)){
     const presentation=page.locator('#presentation-'+x.presentation);
-    await presentation.getByText('Export Presentation',{exact:true}).click();
+    if(s.id==='presentation-exports')await presentation.getByText('Export Presentation',{exact:true}).click();
     if(s.id==='qr-selection'){
-     await presentation.getByRole('link',{name:'View QR Codes PDF',exact:true}).click();
+     await presentation.getByRole('link',{name:'Download Selected QR Codes',exact:true}).click();
      const dialog=page.getByRole('dialog',{name:'Select QR Codes'});
      await dialog.getByRole('button',{name:'Clear Selection',exact:true}).click();
      for(const label of ['Speaker Notes','PPT Slidedeck']){
@@ -221,7 +225,7 @@ const targets={
    }
    if(s.id==='presentation-ppt-qr'){
     const presentation=page.locator('#presentation-'+x.presentation);
-    await presentation.getByText('Files and QR Codes',{exact:true}).click();
+    await presentation.locator('.presentation-resources[open]').waitFor();
     await presentation.getByRole('button',{name:'Copy PPT Slidedeck QR Code',exact:true}).evaluate(e=>e.closest('.presentation-view-qr-grid').scrollIntoView({block:'start'}));
    }
    // The completed-task figure is read-only; prepare a completed fictional task beforehand.
@@ -291,6 +295,23 @@ const targets={
     const last=rows.filter(bottom=>bottom>clip.y&&bottom<=clip.y+clip.height).pop();
     if(last&&rows.some(bottom=>bottom>clip.y+clip.height))clip.height=Math.floor(last-clip.y);
     else if(!last&&rows[0]>clip.y&&rows[0]<=page.viewportSize().height)clip.height=Math.ceil(rows[0]-clip.y);
+   }
+   if(s.id==='presentations'){
+    const code=await page.locator('#presentation-'+x.presentation+' .presentation-qr-display').first().boundingBox();
+    clip.height=Math.min(height,Math.ceil(code.y+code.height+8));
+   }
+   if(s.id==='presentation-giving'||s.id==='donate-qr'){
+    const report=s.id==='presentation-giving';
+    const panel=page.locator(report?'.qr-giving':'#presentation-'+x.presentation+' .presentation-qr-display:has(.presentation-qr-giving)').first();
+    await panel.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));
+    clip=await panel.evaluate((e,report)=>{
+     const box=e.getBoundingClientRect();
+     let first=e;
+     while(!report&&first.previousElementSibling&&Math.abs(first.previousElementSibling.getBoundingClientRect().top-box.top)<2)first=first.previousElementSibling;
+     const left=first.getBoundingClientRect().left;
+     return {x:Math.floor(left)-8,y:Math.floor(box.top)-8,width:Math.ceil(box.right-left)+16,height:Math.ceil(box.height)+16};
+    },report);
+    if(clip.x<0||clip.y<0||clip.x+clip.width>width||clip.y+clip.height>height)throw Error('Complete presentation panel must fit in the viewport.');
    }
    const file=path.join(output,'screenshots',s.id+'.png');
    const png=await page.screenshot({type:'png',scale:'device',clip,animations:'disabled'});

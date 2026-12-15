@@ -8,6 +8,41 @@ requireLogin();
 if (!hasRole(['admin', 'editor', 'reviewer'])) { http_response_code(403); exit; }
 $conn = applicationDatabaseConnection();
 $canEdit = hasRole(['admin', 'editor']);
+if (isset($_GET['giving_hours'])) {
+    if (!$canEdit) { http_response_code(403); exit('Forbidden.'); }
+    if (!in_array($_SERVER['REQUEST_METHOD'], ['GET', 'HEAD'], true)) { http_response_code(405); exit; }
+    $linkId = \Dnr\Http\RequestInput::positiveInt($_GET, 'id');
+    $givingHours = \Dnr\Http\RequestInput::positiveInt($_GET, 'giving_hours');
+    if (!$linkId || !$givingHours || $givingHours > 48) {
+        http_response_code(400);
+        exit('Select a Donate link and an attribution window of 1 to 48 hours.');
+    }
+    header('Cache-Control: no-store');
+    generateCsrfToken();
+    releaseApplicationSessionLock();
+    require_once __DIR__ . '/audience_giving.php';
+    require_once __DIR__ . '/calendar_helpers.php';
+    $presentation = $conn->execute_query("SELECT p.id, p.topic_title, p.presentation_date, p.presentation_time,
+        e.id AS engagement_id, e.event_title, e.is_deleted, s.name AS speaker_name
+        FROM short_links l JOIN presentations p ON p.id=l.presentation_id
+            AND p.speaker_id=l.speaker_id AND p.engagement_id=l.engagement_id
+        JOIN engagements e ON e.id=p.engagement_id JOIN speakers s ON s.id=p.speaker_id
+        WHERE l.id=? AND l.link_type='donation'", [$linkId])->fetch_assoc();
+    if (!$presentation) { http_response_code(404); exit('Presentation Donate link not found.'); }
+    $presentationStart = calendarPresentationStart($presentation);
+    $giving = null;
+    if ($presentationStart) {
+        // Keep totals and both lists on the same snapshot during a sync.
+        $conn->begin_transaction(MYSQLI_TRANS_START_READ_ONLY);
+        try {
+            $giving = shortLinkGivingContext($conn, $linkId, $presentationStart, $givingHours, $_GET);
+        } finally {
+            $conn->commit();
+        }
+    }
+    require __DIR__ . '/templates/presentation_giving.php';
+    return;
+}
 $error = '';
 $message = '';
 $filters = [];
@@ -78,7 +113,7 @@ $linkCount = (int) $conn->query("SELECT COUNT(*) AS total FROM short_links l WHE
 $links = [];
 if ($showPresentationLinks) {
     $stmt = $conn->prepare("SELECT l.*, q.encoded_url AS qr_url, q.png AS qr_png,
-    s.name AS speaker_name, p.topic_title, p.speaker_id AS current_speaker_id,
+    s.name AS speaker_name, p.topic_title, p.speaker_id AS current_speaker_id, p.engagement_id AS current_engagement_id,
     e.event_title, (SELECT COALESCE(SUM(v.visits), 0) FROM short_link_report_stats v
         WHERE v.link_id = l.id AND v.visit_hour >= ? AND v.visit_hour < ?) AS visits,
     EXISTS(SELECT 1 FROM presentation_notes n WHERE n.presentation_id = l.presentation_id AND n.speaker_id = l.speaker_id AND (n.storage_key IS NOT NULL OR n.pdf IS NOT NULL)) AS has_notes,
@@ -155,6 +190,11 @@ if ($activeLink !== null) {
         <?php if ($presentationContext !== null): ?>
             <a class="button-secondary" href="view_engagement.php?id=<?php echo (int) $presentationContext['engagement_id']; ?>#presentation-<?php echo (int) $presentationContext['id']; ?>">Back to Presentation</a>
         <?php elseif ($activeLink !== null): ?>
+            <?php if ($canEdit && $activeLink['link_type'] === 'donation'
+                && (int) $activeLink['speaker_id'] === (int) $activeLink['current_speaker_id']
+                && (int) $activeLink['engagement_id'] === (int) $activeLink['current_engagement_id']): ?>
+                <a class="button-secondary" id="giving-response" href="short_links.php?id=<?= (int) $activeLink['id'] ?>&amp;giving_hours=<?= SHORT_LINK_GIVING_DEFAULT_HOURS ?>">Giving Response</a>
+            <?php endif; ?>
             <a class="button-secondary" href="short_links.php?<?php echo $h(http_build_query(['presentation_id' => (int) $activeLink['presentation_id'], 'from' => $from, 'to' => $to])); ?>">Combined Presentation Statistics</a>
         <?php endif; ?>
     </div>

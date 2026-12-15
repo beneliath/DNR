@@ -1,7 +1,11 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/audience_subsplash_client.php';
+require_once __DIR__.'/audience_subsplash_details.php';
 use Dnr\Security\ApplicationKey;
+
+// Version 2 keeps the recurring relationship, so older snapshots need one full read.
+const SUBSPLASH_SNAPSHOT_VERSION = 2;
 
 function subsplashInstalled(mysqli $db): bool
 {
@@ -89,9 +93,9 @@ function subsplashProgress(AudienceStore $store, string $chartRevision = ''): ar
         'donations'=>$donations,
         'phase'=>$phase, 'generation'=>$state['run_key'], 'active'=>$active, 'downloading'=>$downloading,
         'poll_ms'=>$active ? 5000 : (($enabled || $phase === 'test') ? 30000 : 0),
-        'step'=>match($phase) {'donations'=>'Step 1 of 3 · Donations','hidden'=>'Step 1 of 3 · Hidden donations','profiles'=>'Step 2 of 3 · Donor profiles','publish'=>'Step 3 of 3 · Validating and publishing',default=>''},
+        'step'=>match($phase) {'donations'=>'Step 1 of 3 · Donations','hidden'=>'Step 1 of 3 · Hidden donations','funds','schedules'=>'Step 2 of 3 · Giving details','profiles'=>'Step 2 of 3 · Donor profiles','publish'=>'Step 3 of 3 · Validating and publishing',default=>''},
         'done'=>$downloading ? $done : 0, 'total'=>$downloading ? $total : null,
-        'activity'=>match($phase) {'test'=>'Connection test only','donations','hidden'=>'Downloading donations','profiles'=>'Downloading donor profiles','publish'=>'Validating and publishing',default=>$state['last_error'] ? 'Retry scheduled' : ($state['last_success_at'] ? 'No sync running' : 'Not started')},
+        'activity'=>match($phase) {'test'=>'Connection test only','donations','hidden'=>'Downloading donations','funds'=>'Downloading funds','schedules'=>'Downloading recurring gifts','profiles'=>'Downloading donor profiles','publish'=>'Validating and publishing',default=>$state['last_error'] ? 'Retry scheduled' : ($state['last_success_at'] ? 'No sync running' : 'Not started')},
         'verified_at'=>$state['last_test_at'] ? formatUserTimestamp($state['last_test_at']) : 'Not yet verified',
         'last_success'=>$state['last_success_at'] ? formatUserTimestamp($state['last_success_at']) : 'Not synced',
         'next_run'=>$state['next_run_at'] ? formatUserTimestamp($state['next_run_at']) : 'Not scheduled',
@@ -277,8 +281,8 @@ function subsplashPrepareProfileDownload(AudienceStore $store, array $settings, 
         if ($count !== (int)$stats['downloaded']) throw new SubsplashException('The previous sync snapshot is unavailable. A full refresh is required.');
         // A changed/refunded/deleted gift replaces the old row by remote ID. All
         // unchanged gifts remain available for the same atomic publication path.
-        $store->write('INSERT INTO marketing_subsplash_gifts (audience_id,run_key,remote_id,profile_id,donated_at,amount,source_status,reason)
-            SELECT old.audience_id,?,old.remote_id,old.profile_id,old.donated_at,old.amount,old.source_status,old.reason
+        $store->write('INSERT INTO marketing_subsplash_gifts (audience_id,run_key,remote_id,profile_id,donated_at,amount,source_status,reason,gross_cents,fee_cents,frequency,designations,recurring_id)
+            SELECT old.audience_id,?,old.remote_id,old.profile_id,old.donated_at,old.amount,old.source_status,old.reason,old.gross_cents,old.fee_cents,old.frequency,old.designations,old.recurring_id
             FROM marketing_subsplash_gifts old LEFT JOIN marketing_subsplash_gifts changed
                 ON changed.audience_id=old.audience_id AND changed.remote_id=old.remote_id AND changed.run_key=?
             WHERE old.audience_id=? AND old.run_key=? AND changed.id IS NULL', [$settings['run_key'],$settings['run_key'],$store->audienceId,$baseline]);
@@ -290,7 +294,7 @@ function subsplashPrepareProfileDownload(AudienceStore $store, array $settings, 
     $store->write("UPDATE marketing_subsplash_profiles p SET p.run_key=?,p.profile_ciphertext=NULL,p.reason=''
         WHERE p.audience_id=? AND EXISTS (SELECT 1 FROM marketing_subsplash_gifts g WHERE g.audience_id=p.audience_id AND g.profile_id=p.remote_id AND g.run_key=?)", [$settings['run_key'],$store->audienceId,$settings['run_key']]);
     $stats['active_run']['fetched'] = $fetched;
-    $store->write("UPDATE marketing_subsplash_state SET expected_total=?,phase='profiles',stats_json=? WHERE audience_id=?", [$count,json_encode($stats,JSON_THROW_ON_ERROR),$store->audienceId]);
+    $store->write("UPDATE marketing_subsplash_state SET expected_total=?,phase='funds',page_number=1,stats_json=? WHERE audience_id=?", [$count,json_encode($stats,JSON_THROW_ON_ERROR),$store->audienceId]);
 }
 
 /** Called with settings/state locked. All financial replacement commits together. */
@@ -320,22 +324,45 @@ function subsplashPublish(AudienceStore $store, array $state): void
     $removed = "c.audience_id=? AND (c.deleted_at IS NOT NULL OR p.id IS NULL)";
     $store->write("UPDATE $existing SET c.version=c.version+1 WHERE $removed", [$run,$store->audienceId]);
     $store->write("DELETE d FROM $existing WHERE $removed", [$run,$store->audienceId]);
+    $difference = "c.audience_id=? AND p.id IS NOT NULL AND (d.amount<>g.amount OR d.donated_at<>g.donated_at
+        OR NOT (d.gross_cents<=>g.gross_cents AND d.fee_cents<=>g.fee_cents AND d.frequency<=>g.frequency AND d.designations<=>g.designations AND d.recurring_id<=>g.recurring_id))";
+    $updated = $store->one("SELECT COUNT(*) n FROM $existing WHERE $difference", [$run,$store->audienceId]);
     $store->write("UPDATE $existing SET c.version=c.version+1, d.version=d.version+1,
-            d.amount=g.amount, d.donated_at=g.donated_at
-        WHERE c.audience_id=? AND p.id IS NOT NULL AND (d.amount<>g.amount OR d.donated_at<>g.donated_at)", [$run,$store->audienceId]);
+            d.amount=g.amount, d.donated_at=g.donated_at,d.gross_cents=g.gross_cents,d.fee_cents=g.fee_cents,
+            d.frequency=g.frequency,d.designations=g.designations,d.recurring_id=g.recurring_id WHERE $difference", [$run,$store->audienceId]);
     $new = $eligible." AND NOT EXISTS (SELECT 1 FROM marketing_donations d WHERE d.contact_id=c.id AND d.subsplash_id=g.remote_id)";
     $store->write("UPDATE marketing_contacts target JOIN (SELECT DISTINCT c.id $new) added ON added.id=target.id
         SET target.version=target.version+1", [$store->audienceId,$run]);
-    $store->write("INSERT INTO marketing_donations (contact_id,donated_at,amount,source,actor_label,subsplash_id)
-        SELECT c.id,g.donated_at,g.amount,'Subsplash','Subsplash Sync',g.remote_id $new", [$store->audienceId,$run]);
+    $store->write("INSERT INTO marketing_donations (contact_id,donated_at,amount,source,actor_label,subsplash_id,gross_cents,fee_cents,frequency,designations,recurring_id)
+        SELECT c.id,g.donated_at,g.amount,'Subsplash','Subsplash Sync',g.remote_id,g.gross_cents,g.fee_cents,g.frequency,g.designations,g.recurring_id $new", [$store->audienceId,$run]);
+    $added = $store->db->affected_rows;
     $unassigned = (int)$store->one("SELECT COUNT(*) n FROM marketing_subsplash_gifts g LEFT JOIN marketing_subsplash_profiles p ON p.audience_id=g.audience_id AND p.remote_id=g.profile_id AND p.run_key=g.run_key
         WHERE g.audience_id=? AND g.run_key=? AND (g.reason<>'' OR (g.amount>0 AND (p.contact_id IS NULL OR p.reason<>'')))", [$store->audienceId,$run])['n'];
     $previousStats = audienceJson((string)($state['stats_json'] ?? '{}'));
     $active = $previousStats['active_run'] ?? ['mode'=>'full','fetched'=>$count];
+    $refreshed = $store->one('SELECT COUNT(*) n FROM marketing_subsplash_profiles WHERE audience_id=? AND run_key=?', [$store->audienceId,$run]);
+    $checkpoint=$previousStats['checkpoint']??[];
+    $after=null;
+    if ($state['managed'] && !empty($checkpoint['run']) && !empty($checkpoint['watermark'])) {
+        $after=$store->one("SELECT MIN(JSON_UNQUOTE(JSON_EXTRACT(cursor_json,'$.giving_after.at'))) since_at
+            FROM marketing_flows WHERE audience_id=? AND state='running' AND deleted_at IS NULL",[$store->audienceId])['since_at'];
+    }
+    // Publish events only for genuinely new gifts. Never replay the baseline, refunds, edits or reassigned gifts.
+    if ($added && $after) {
+        $store->write("INSERT INTO marketing_contact_events(contact_id,actor_label,actor_type,event_type,details_json)
+            SELECT d.contact_id,'Subsplash Sync','system','donation_added',JSON_OBJECT('donation_id',d.id)
+            FROM marketing_donations d JOIN marketing_contacts c ON c.id=d.contact_id
+            WHERE c.audience_id=? AND d.source='Subsplash' AND d.created_at>=? AND d.donated_at>? AND d.donated_at<=UTC_TIMESTAMP(6)
+            AND NOT EXISTS (SELECT 1 FROM marketing_subsplash_gifts old WHERE old.audience_id=c.audience_id AND old.run_key=? AND old.remote_id=d.subsplash_id)
+            ORDER BY d.donated_at,d.id",[$store->audienceId,$state['started_at'],$after,$checkpoint['run']]);
+    }
+    subsplashPublishGiving($store,$run,$active,$state['started_at'],$after);
     // The checkpoint advances only in the same transaction as published history.
     $stats = json_encode(['downloaded'=>$count,'included'=>$posted,'excluded'=>$count-$posted,'needs_attention'=>$unassigned,
+        'added'=>$added,'updated'=>(int)$updated['n'],'profiles'=>(int)$refreshed['n'],
+        'funds'=>$active['funds'] ?? false,'schedules'=>$active['schedules'] ?? false,
         'mode'=>$active['mode'],'fetched'=>$active['fetched'],
-        'checkpoint'=>['version'=>1,'run'=>$run,'watermark'=>$state['started_at'],
+        'checkpoint'=>['version'=>SUBSPLASH_SNAPSHOT_VERSION,'run'=>$run,'watermark'=>$state['started_at'],
             'full_at'=>$active['mode']==='full'?$state['started_at']:$active['full_at']]], JSON_THROW_ON_ERROR);
     $store->write("UPDATE marketing_subsplash_state SET managed=1,phase='idle',last_success_at=UTC_TIMESTAMP(),last_error='',failures=0,stats_json=?,
         next_run_at=DATE_ADD(UTC_TIMESTAMP(),INTERVAL (SELECT interval_minutes FROM marketing_subsplash_settings WHERE audience_id=?) MINUTE) WHERE audience_id=?", [$stats,$store->audienceId,$store->audienceId]);

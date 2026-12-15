@@ -7,11 +7,11 @@ use Dnr\Security\ApplicationKey;
 /** One bounded request per tick; no transaction spans an HTTP request. */
 function processSubsplashSync(mysqli $db, mixed $transport = null): int
 {
-    if (!accountSecurityAccessAllowed() || !subsplashInstalled($db)) return 0;
+    if (!accountSecurityAccessAllowed() || !subsplashInstalled($db) || !audienceGivingAnalyticsInstalled($db)) return 0;
     if ((int)$db->query("SELECT GET_LOCK('marketing_subsplash_sync',0)")->fetch_row()[0] !== 1) return 0;
     $settings = null; $store = null;
     try {
-        $settings = $db->query("SELECT s.*,p.phase,p.run_key,p.page_number,p.expected_total,p.first_total,p.started_at,p.managed,p.backup_json,p.stats_json
+        $settings = $db->query("SELECT s.*,p.phase,p.failures,p.run_key,p.page_number,p.expected_total,p.first_total,p.started_at,p.managed,p.backup_json,p.stats_json
             FROM marketing_subsplash_settings s JOIN marketing_subsplash_state p USING (audience_id)
             WHERE (s.enabled=1 OR p.phase='test') AND p.next_run_at<=UTC_TIMESTAMP() ORDER BY p.next_run_at LIMIT 1")->fetch_assoc();
         if (!$settings) return 0;
@@ -23,7 +23,9 @@ function processSubsplashSync(mysqli $db, mixed $transport = null): int
                 if (!$state) return;
                 $stats = audienceJson((string)($state['stats_json'] ?? '{}'));
                 $checkpoint = $stats['checkpoint'] ?? [];
-                $incremental = $state['managed'] && ($checkpoint['version'] ?? null) === 1
+                // A legacy snapshot can lack fees, allocations or recurring IDs. Backfill it
+                // at the next authorized sync, without starting a paused schedule.
+                $incremental = $state['managed'] && ($checkpoint['version'] ?? null) === SUBSPLASH_SNAPSHOT_VERSION
                     && preg_match('/^[a-f0-9]{32}$/D', (string)($checkpoint['run'] ?? ''))
                     && isset($checkpoint['watermark'],$checkpoint['full_at'])
                     && strtotime($checkpoint['watermark'].' UTC') !== false
@@ -31,8 +33,9 @@ function processSubsplashSync(mysqli $db, mixed $transport = null): int
                     && strtotime($checkpoint['full_at'].' UTC') <= time()-60
                     && strtotime($checkpoint['full_at'].' UTC') > time()-86400;
                 if ($incremental) {
-                    $baselineCount = (int)$store->one('SELECT COUNT(*) n FROM marketing_subsplash_gifts WHERE audience_id=? AND run_key=?', [$store->audienceId,$checkpoint['run']])['n'];
-                    $incremental = $baselineCount === (int)($stats['downloaded'] ?? -1);
+                    $baseline = $store->one('SELECT COUNT(*) n,COUNT(IF(amount>0 AND gross_cents IS NULL,1,NULL)) legacy
+                        FROM marketing_subsplash_gifts WHERE audience_id=? AND run_key=?', [$store->audienceId,$checkpoint['run']]);
+                    $incremental = !(int)$baseline['legacy'] && (int)$baseline['n'] === (int)($stats['downloaded'] ?? -1);
                 }
                 $stats['active_run'] = ['mode'=>$incremental?'incremental':'full','baseline'=>$incremental?$checkpoint['run']:null,
                     'since'=>$incremental?gmdate('Y-m-d H:i:s',strtotime($checkpoint['watermark'].' UTC')-120):null,
@@ -42,6 +45,7 @@ function processSubsplashSync(mysqli $db, mixed $transport = null): int
                 $settings['page_number'] = 1; $settings['expected_total'] = null; $settings['first_total'] = 0;
                 $settings['started_at'] = gmdate('Y-m-d H:i:s', time()-60);
                 $store->write("UPDATE marketing_subsplash_state SET phase='donations',run_key=?,page_number=1,expected_total=NULL,first_total=0,started_at=?,stats_json=? WHERE audience_id=?", [$settings['run_key'],$settings['started_at'],$settings['stats_json'],$store->audienceId]);
+                foreach (['funds','schedules'] as $kind) $store->write("DELETE FROM marketing_giving_$kind WHERE audience_id=? AND published=0",[$store->audienceId]);
                 // Keep the last published snapshot until the replacement commits.
                 $store->write('DELETE FROM marketing_subsplash_gifts WHERE audience_id=? AND (? IS NULL OR run_key<>?)', [$store->audienceId,$checkpoint['run']??null,$checkpoint['run']??null]);
             });
@@ -54,10 +58,21 @@ function processSubsplashSync(mysqli $db, mixed $transport = null): int
             return 1;
         }
         $credentials = json_decode(ApplicationKey::open($settings['credential_ciphertext']),true,16,JSON_THROW_ON_ERROR);
-        $client = new SubsplashClient($settings['client_id'],$credentials,$transport);
+        $retrying = (int)$settings['failures'] > 0;
+        $client = new SubsplashClient($settings['client_id'],$credentials,$transport,
+            static function (string $resource,int $status,int $duration,bool $retry) use ($store,&$retrying): void {
+                $store->write('INSERT INTO marketing_subsplash_requests (audience_id,requested_at,resource,status_code,duration_ms,retry) VALUES (?,UTC_TIMESTAMP(),?,?,?,?)',
+                    [$store->audienceId,$resource,$status,$duration,(int)($retry || $retrying)]);
+                $retrying = false;
+                $store->write('DELETE FROM marketing_subsplash_requests WHERE audience_id=? AND requested_at<UTC_TIMESTAMP()-INTERVAL 30 DAY LIMIT 500',[$store->audienceId]);
+            });
         $profiles = null; $testProfile = false;
         $query = ['filter[org_key]'=>$settings['org_key'],'page[size]'=>100,'page[number]'=>1];
         $path = '/donations/v1/donations';
+        if (in_array($settings['phase'],['funds','schedules'],true)) {
+            subsplashReadDetails($store,$settings,$client,$query);
+            return 1;
+        }
         if ($settings['phase'] === 'profiles') {
             $profiles = $store->all("SELECT p.* FROM marketing_subsplash_profiles p WHERE p.audience_id=? AND p.run_key=? AND p.profile_ciphertext IS NULL AND p.reason='' ORDER BY p.id LIMIT 100", [$store->audienceId,$settings['run_key']]);
             if (!$profiles) {
@@ -128,8 +143,8 @@ function processSubsplashSync(mysqli $db, mixed $transport = null): int
                 foreach ($rows as $row) {
                     $gift = subsplashGift($row,$settings['org_key']);
                     if ($store->one('SELECT id FROM marketing_subsplash_gifts WHERE audience_id=? AND run_key=? AND remote_id=?', [$store->audienceId,$settings['run_key'],$gift['id']])) throw new SubsplashException('Subsplash returned a repeated page. Existing history is unchanged.');
-                    $store->write('INSERT INTO marketing_subsplash_gifts (audience_id,run_key,remote_id,profile_id,donated_at,amount,source_status,reason) VALUES (?,?,?,?,?,?,?,?)',
-                        [$store->audienceId,$settings['run_key'],$gift['id'],$gift['profile_id'],$gift['donated_at'],$gift['amount'],$gift['status'],$gift['reason']]);
+                    $store->write('INSERT INTO marketing_subsplash_gifts (audience_id,run_key,remote_id,profile_id,donated_at,amount,source_status,reason,gross_cents,fee_cents,frequency,designations,recurring_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                        [$store->audienceId,$settings['run_key'],$gift['id'],$gift['profile_id'],$gift['donated_at'],$gift['amount'],$gift['status'],$gift['reason'],$gift['gross_cents']??null,$gift['fee_cents']??null,$gift['frequency']??null,$gift['designations']??null,$gift['recurring_id']??null]);
                     if ($gift['profile_id'] !== null) {
                         $store->write('INSERT INTO marketing_subsplash_profiles (audience_id,remote_id,run_key) VALUES (?,?,?) ON DUPLICATE KEY UPDATE
                             profile_ciphertext=IF(run_key=VALUES(run_key),profile_ciphertext,NULL),reason=IF(run_key=VALUES(run_key),reason,\'\'),run_key=VALUES(run_key)', [$store->audienceId,$gift['profile_id'],$settings['run_key']]);

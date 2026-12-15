@@ -215,11 +215,19 @@ $result = $s->transaction(function() use ($s,$plan,$gifts,$day,$at,$anchor,$j,$m
         $s->campaignTarget($draft);
         if ($campaign['campaign_type']==='regular') $draft['design']=audienceDesign(['schema'=>1,'rows'=>[
             ['columns'=>[[['type'=>'heading','text'=>$subject],['type'=>'text','text'=>$draft['text']]]]],
-            ['columns'=>[[['type'=>'button','text'=>'Read the teaching resources','url'=>'https://example.org/teaching-resources']]]],
+            ['columns'=>[[in_array($i,[1,6],true)
+                ? ['type'=>'button','text'=>'Support the teaching fund','donate'=>true,'url'=>'https://example.invalid/give/teaching']
+                : ['type'=>'button','text'=>'Read the teaching resources','url'=>'https://example.org/teaching-resources']]]],
         ]]);
         $s->write('UPDATE marketing_campaigns SET name=?,draft_json=? WHERE id=?',[$name,$j($draft),$campaign['id']]);
         if (isset($draft['design'])) $s->write("UPDATE marketing_design_revisions SET design_json=? WHERE owner_type='campaign' AND owner_id=?",[$j($draft['design']),$campaign['id']]);
         foreach ($s->all('SELECT id,snapshot_ciphertext FROM marketing_campaign_deliveries WHERE campaign_id=?',[$campaign['id']]) as $delivery) {
+            if ($i===1) {
+                $s->write("UPDATE marketing_message_events e JOIN marketing_campaign_recipients r ON r.id=e.recipient_id AND r.audience_id=e.audience_id
+                    SET e.details_json=JSON_SET(e.details_json,'$.link_hash',?,'$.link_label','example.invalid/give/teaching')
+                    WHERE r.audience_id=? AND r.delivery_id=? AND e.event_type='click'",
+                    [hash('sha256','https://example.invalid/give/teaching'),$s->audienceId,$delivery['id']]);
+            }
             $snapshot=audienceJson(Dnr\Security\ApplicationKey::open($delivery['snapshot_ciphertext'])); $snapshot['draft']=$draft;
             $s->write('UPDATE marketing_campaign_deliveries SET snapshot_ciphertext=? WHERE id=?',[Dnr\Security\ApplicationKey::seal($j($snapshot)),$delivery['id']]);
         }
@@ -252,6 +260,14 @@ $result = $s->transaction(function() use ($s,$plan,$gifts,$day,$at,$anchor,$j,$m
         $s->write('UPDATE marketing_flows SET name=?,draft_json=? WHERE id=?',[[ 'Welcome a new partner after signup','Archive opted-out or undeliverable addresses','After a host tag — partner or guest follow-up'][$i],$j($doc),$flow['id']]);
         $s->write('UPDATE marketing_flow_revisions SET document_json=? WHERE flow_id=?',[$j($doc),$flow['id']]);
     }
+
+    // A draft has no published revision, enrollment or pending work.
+    $followUp=audienceFlowDefault('donor-large');
+    $followUp['nodes'][0]['assignee']=$s->actorId;
+    $followUp=audienceFlowDocument($followUp);
+    if ($errors=$s->flowValidate($followUp)) throw new RuntimeException(implode('; ',$errors));
+    $s->write("INSERT INTO marketing_flows (audience_id,name,state,draft_json,cursor_json,paused_nodes_json,created_at,updated_at)
+        VALUES (?,?,'draft',?,JSON_OBJECT(),JSON_ARRAY(),?,?)",[$s->audienceId,'Personal follow-up after a large gift',$j($followUp),$at(-2),$at(-2)]);
 
     $threads=$s->all('SELECT * FROM marketing_inbox_threads ORDER BY id');
     $conversations=[
