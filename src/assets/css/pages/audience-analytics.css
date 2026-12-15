@@ -203,6 +203,8 @@ html:has(.analytics-report-layout){scrollbar-gutter:stable}
 .analytics-workspace :is(.analytics-inline-controls,.analytics-report-settings,.analytics-builder-controls) :is(select,input,textarea){font-size:var(--analytics-text-size)}
 
 .giving-dashboard{container-type:inline-size;min-width:0;grid-template-columns:minmax(0,1fr)}
+/* Leave room for the pinned dashboard title and a gap above the first row. */
+#giving-summary{scroll-margin-top:calc(var(--audience-shell-offset) + var(--audience-topbar-height,68px) + var(--analytics-heading-height,88px) + 16px)}
 .giving-dashboard .analytics-card{min-width:0}
 .giving-cards,.giving-breakdowns{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
 .giving-breakdowns{grid-template-columns:repeat(12,minmax(0,1fr));align-items:stretch}
@@ -225,7 +227,6 @@ html:has(.analytics-report-layout){scrollbar-gutter:stable}
 .giving-plot polyline{stroke:var(--amount-color)}
 .giving-plot .amount-halo{stroke:var(--audience-surface);stroke-width:4.5px}
 .giving-key:first-of-type{margin-bottom:26px}
-.giving-key .is-covered{visibility:hidden}
 .giving-key:first-of-type span:first-child{color:var(--audience-link)}
 .giving-key:first-of-type span:last-child{color:var(--amount-color)}
 .giving-trend{position:relative;cursor:crosshair;touch-action:pan-y pinch-zoom}
@@ -235,9 +236,8 @@ html:has(.analytics-report-layout){scrollbar-gutter:stable}
 .giving-inspect{position:absolute;inset:0;z-index:1;pointer-events:none}
 .giving-inspect::before{content:"";position:absolute;left:var(--bin-x);top:var(--bin-line);transform:translate(-50%,-50%);width:11px;height:11px;border-radius:50%;background:var(--amount-color);border:2px solid var(--audience-surface)}
 .giving-tooltip{
-  --half:min(9.5em,50%);
-  position:absolute;top:calc(var(--bin-top) - 13px);left:clamp(var(--half),var(--bin-x),100% - var(--half));
-  transform:translate(-50%,-100%);width:calc(2 * var(--half));box-sizing:border-box;
+  position:absolute;bottom:calc(100% + 26px);inset-inline:0;margin-inline:auto;
+  width:min(19em,100%);box-sizing:border-box;
   display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 16px;
   padding:7px 10px;border-radius:10px;border:1px solid var(--audience-link);
   color:var(--audience-text);background:var(--audience-surface);box-shadow:0 4px 16px #0003;
@@ -249,6 +249,12 @@ html:has(.analytics-report-layout){scrollbar-gutter:stable}
 .giving-tooltip [data-giving-net]{color:var(--amount-color)}
 .giving-tooltip span::before{content:"";background:currentColor;border-radius:2px;width:7px;height:11px}
 .giving-tooltip [data-giving-net]::before{width:14px;height:3px}
+/* On narrow cards the readout shares the legend's space without moving the plot. */
+@container(max-width:800px){
+  .giving-key:first-of-type{min-height:60px;margin-bottom:12px}
+  .giving-key:has(+ .giving-trend .giving-inspect:not([hidden])){visibility:hidden}
+  .giving-tooltip{bottom:calc(100% + 12px)}
+}
 .giving-bars{display:grid;gap:9px;max-height:210px;overflow:auto;scrollbar-width:thin;padding-right:5px}
 .giving-bars>div{display:grid;min-height:22px;line-height:1.35;grid-template-columns:minmax(68px,1.2fr) 2fr auto;align-items:center;gap:12px;font-size:14px;overflow-wrap:anywhere}
 .giving-bars progress{appearance:none;width:100%;min-width:0;height:7px;border:0;border-radius:4px;overflow:hidden;background:var(--audience-border);accent-color:#7466da}

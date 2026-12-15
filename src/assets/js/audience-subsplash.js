@@ -143,6 +143,57 @@
       chartRevision = data.revision;
     };
   }
+  function wireApiChart() {
+    const plot = find('.subsplash-api-plot');
+    if (!plot) return;
+    const bins = plot.querySelectorAll('g[data-hour]');
+    const cursor = plot.querySelector('input');
+    const tip = plot.querySelector('.subsplash-api-tip');
+    let active;
+    function show() {
+      const index = cursor.valueAsNumber;
+      const bin = bins[index];
+      if (bin === active) return;
+      active?.classList.remove('is-active');
+      active = bin;
+      bin.classList.add('is-active');
+      const {hour, count, issues} = bin.dataset;
+      tip.querySelector('strong').textContent = hour;
+      tip.querySelector('span').textContent = count;
+      tip.querySelector('small').textContent = issues;
+      cursor.setAttribute('aria-valuetext', [hour, count, issues].filter(Boolean).join(', '));
+      tip.hidden = false;
+    }
+    function hide() {
+      active?.classList.remove('is-active');
+      active = null;
+      tip.hidden = true;
+    }
+    function inspect(event) {
+      const box = plot.getBoundingClientRect();
+      cursor.value = Math.floor((event.clientX - box.left) * bins.length / box.width);
+      show();
+    }
+    plot.addEventListener('pointerenter', inspect);
+    plot.addEventListener('pointermove', inspect);
+    plot.addEventListener('pointerdown', event => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      inspect(event);
+      cursor.focus({preventScroll:true});
+    });
+    plot.addEventListener('pointerleave', event => { if (event.pointerType !== 'touch') hide(); });
+    plot.addEventListener('pointercancel', hide);
+    cursor.addEventListener('input', show);
+    cursor.addEventListener('focus', show);
+    cursor.addEventListener('blur', hide);
+    cursor.hidden = false;
+    return hide;
+  }
+  // Compare the server markup before the slider and tooltip change the DOM.
+  let apiMarkup = find('.subsplash-api')?.outerHTML;
+  let hideApiTip = wireApiChart();
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') hideApiTip?.(); });
   const renderDonations = createDonationChart();
   if (!root.dataset.subsplashStatusUrl) {
     renderDonations(state.donations);
@@ -219,7 +270,13 @@
         for (const selector of ['.subsplash-api', '.mm-pagination']) {
           const current = find(selector);
           const updated = fragment.querySelector(selector);
-          if (updated && current && !current.contains(document.activeElement) && !current.isEqualNode(updated)) current.replaceWith(updated);
+          if (!updated || !current || current.contains(document.activeElement)) continue;
+          if (selector === '.subsplash-api') {
+            if (current.querySelector('.subsplash-api-tip:not([hidden])') || updated.outerHTML === apiMarkup) continue;
+            apiMarkup = updated.outerHTML;
+            current.replaceWith(updated);
+            hideApiTip = wireApiChart();
+          } else if (!current.isEqualNode(updated)) current.replaceWith(updated);
         }
         find('.subsplash-issues').hidden = !data.show_issues;
       }

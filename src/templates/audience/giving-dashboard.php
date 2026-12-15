@@ -27,7 +27,7 @@ $cards = [
 ?>
 <div class="analytics-workspace giving-dashboard">
 <section class="analytics-card">
-    <form method="get" class="analytics-filters" data-giving-filters>
+    <form method="get" action="audience.php#giving-summary" class="analytics-filters" data-giving-filters>
         <?php audienceInputs(['view'=>'analytics','section'=>'giving']); ?>
         <label>Period<select name="range"><?php foreach ($rangeNames as $key=>$name): ?><option value="<?= $key ?>"<?= $w['range']===(string)$key?' selected':'' ?>><?= $name ?></option><?php endforeach; ?></select></label>
         <?php foreach (['start'=>'Custom Start','end'=>'Custom End'] as $field=>$caption): ?>
@@ -38,7 +38,7 @@ $cards = [
     </form>
     <p class="audience-help"><?= $fmtDay($w['start']) ?> – <?= $fmtDay($w['end']) ?> compared with <?= $fmtDay($w['from']) ?> – <?= $fmtDay($w['to']) ?> · <?= $h($w['today']->getTimezone()->getName()) ?></p>
 </section>
-<div class="giving-cards">
+<div class="giving-cards"<?php if (empty($error)): ?> id="giving-summary"<?php endif; ?>>
     <?php foreach ($cards as [$label,$value,$note]): ?>
     <section class="analytics-card"><h2><?= $label ?></h2><strong><?= $h($value) ?></strong><small><?= $h($note) ?></small></section>
     <?php endforeach; ?>

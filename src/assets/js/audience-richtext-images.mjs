@@ -8,11 +8,15 @@ export function normalizeRichImage(image) {
   if(['left','right'].includes(side)){image.setAttribute('align',side);image.style.cssFloat=side;image.style.margin=side==='left'?'0 12px 12px 0':'0 0 12px 12px';}
 }
 
-export function mountRichImageTools({host,rich,makeElement:el,makeButton:button,edit,history,sync,signal}) {
+export function mountRichImageTools({host,rich,makeElement:el,makeButton:button,edit,history,sync,links,signal}) {
   const surface=el('div',undefined,'designer-rich-surface');rich.replaceWith(surface);surface.append(rich);
   const controls=el('div',undefined,'designer-rich-image-tools');controls.setAttribute('role','group');controls.setAttribute('aria-label','Image Layout');controls.hidden=true;surface.before(controls);
   const widthLabel=el('label','Width (px)'),width=el('input');width.type='number';width.min='1';width.max='2400';width.step='1';width.setAttribute('aria-label','Image Width (Px)');widthLabel.append(width);controls.append(widthLabel);
   let selected=null,dragged=null,resizing=null;
+  const linkRow=el('div',undefined,'designer-rich-image-link');
+  const destination=el('bdi'),linkButton=button('Add Image Link',()=>{if(valid())links.editImage(selected);});
+  destination.dir='ltr';
+  linkRow.append(linkButton,destination);
   const outline=el('div',undefined,'designer-rich-image-outline'),handle=button('',()=>{});handle.className='designer-rich-image-resize';handle.setAttribute('aria-label','Resize Image');handle.title='Drag to resize. Arrow keys adjust width.';outline.hidden=true;outline.append(handle);surface.append(outline);
   const caret=el('div',undefined,'designer-rich-image-caret');caret.hidden=true;surface.append(caret);
   const buttons=[];
@@ -26,9 +30,13 @@ export function mountRichImageTools({host,rich,makeElement:el,makeButton:button,
   const refresh=()=>{
     if(!valid()){position();return;}
     controls.hidden=false;if(document.activeElement!==width)width.value=String(selected.getAttribute('width')||Math.round(selected.getBoundingClientRect().width));
+    const url=selected.closest('a[href]')?.getAttribute('href');
+    linkButton.textContent=url?'Edit Image Link':'Add Image Link';
+    destination.textContent=url||'';
+    links.reflectSelection();
     const side=selected.getAttribute('align')||selected.style.float||'none';buttons.forEach(([control,value])=>control.setAttribute('aria-pressed',String(side===value)));position();
   };
-  const choose=image=>{selected=image;refresh();};
+  const choose=image=>{selected=image;refresh();if(!image)links.reflectSelection();};
   const setWidth=value=>{const n=Math.max(1,Math.min(2400,Math.round(value)));selected.width=n;selected.style.width=n+'px';selected.style.height='auto';selected.removeAttribute('height');};
   const applyWidth=()=>{if(valid()&&width.validity.valid&&Number(width.value)>0){const value=Number(width.value);if(Number(selected.getAttribute('width'))!==value)edit(()=>setWidth(value),{focus:false});refresh();}};
   width.addEventListener('input',applyWidth,{signal});width.addEventListener('change',applyWidth,{signal});
@@ -36,11 +44,14 @@ export function mountRichImageTools({host,rich,makeElement:el,makeButton:button,
     const control=button(label,()=>{if(!valid())return;edit(()=>{if(!selected.hasAttribute('width'))setWidth(Math.round(selected.getBoundingClientRect().width));selected.removeAttribute('align');selected.style.cssFloat=value;normalizeRichImage(selected);},{focus:false});refresh();});
     control.setAttribute('aria-label',label==='Inline'?'Image Inline Without Wrapping':label+' Image');control.onmousedown=e=>e.preventDefault();buttons.push([control,value]);controls.append(control);
   }
-  controls.append(el('small','Drag the image to move it. Drag its corner to resize.'));
+  controls.append(linkRow,el('small','Drag the image to move it. Drag its corner to resize.'));
   rich.addEventListener('click',event=>{const image=event.target.closest('img');choose(image&&rich.contains(image)?image:null);},{signal});
+  rich.addEventListener('keydown',event=>{
+    if(valid()&&!event.ctrlKey&&!event.metaKey&&(event.key.length===1||/^(Arrow|Home|End|Enter|Backspace|Delete)/.test(event.key)))choose(null);
+  },{signal});
   rich.addEventListener('load',()=>refresh(),{capture:true,signal});
   rich.addEventListener('scroll',position,{signal});surface.addEventListener('scroll',position,{signal});window.addEventListener('resize',position,{signal});
-  const observer=new MutationObserver(()=>{if(!resizing)refresh();});observer.observe(rich,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});signal.addEventListener('abort',()=>observer.disconnect(),{once:true});
+  const observer=new MutationObserver(()=>{if(!resizing)refresh();});observer.observe(rich,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','href']});signal.addEventListener('abort',()=>observer.disconnect(),{once:true});
 
   handle.addEventListener('pointerdown',event=>{
     if(!valid())return;event.preventDefault();event.stopPropagation();history();
@@ -84,5 +95,5 @@ export function mountRichImageTools({host,rich,makeElement:el,makeButton:button,
   },{signal});
   rich.addEventListener('dragend',()=>{dragged=null;caret.hidden=true;},{signal});
   rich.addEventListener('dragleave',event=>{if(!rich.contains(event.relatedTarget))caret.hidden=true;},{signal});
-  return {select:choose};
+  return {select:choose,selected:()=>valid()?selected:null};
 }

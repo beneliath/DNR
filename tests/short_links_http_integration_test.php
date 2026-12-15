@@ -117,6 +117,17 @@ try{
   expectLinkHttp($giving['min_visits']===0 && $giving['max_visits']===5 && $giving['gifts']===0,'Partial hours bound uncertain visits, with exact gift timestamps');
   expectLinkHttp(!$giving['donations'] && array_sum(array_column($giving['locations'],'min_visits'))===0 &&
       array_sum(array_column($giving['locations'],'max_visits'))===5,'Partial-hour locations share the visit bounds');
+  // 22:15 is included, 23:15 is excluded. Minute zero is distinct from the old hourly total.
+  foreach ([['22',14],['22',15],['23',0],['23',14],['23',15]] as [$hour,$minute]) {
+   $conn->execute_query("INSERT INTO short_link_stats(link_id,visit_hour,visit_minute,browser,os,country,referrer,region,city)
+       VALUES (?,?,?,'Chrome','Linux','US','','Texas','Dallas')",[$donate,"2018-05-01 $hour:00:00",$minute]);
+  }
+  $giving=shortLinkGivingContext($conn,$donate,$start->modify('+15 minutes'),1,[]);
+  expectLinkHttp($giving['min_visits']===3 && $giving['max_visits']===8 && $giving['places']===2 &&
+      (int)$giving['locations'][0]['min_visits']===3 && (int)$giving['locations'][0]['max_visits']===6,
+      'Only in-window minute visits count alongside older hourly totals');
+  $giving=shortLinkGivingContext($conn,$donate,$start->modify('+74 minutes'),1,[]);
+  expectLinkHttp($giving['min_visits']===2 && $giving['max_visits']===8,'A later start uses the same minute counts');
   $giving=shortLinkGivingContext($conn,$donate,$start->modify('+16 hours'),1,[]);
   expectLinkHttp(!$giving['locations'] && count($giving['donations'])===1 && (int)$giving['donations'][0]['contact_id']===$giver,'Account-wide giving is context even without visits');
   $dst=new DateTimeImmutable('2025-03-09 01:15:00',new DateTimeZone('America/Chicago'));
@@ -324,6 +335,8 @@ try{
    FROM short_link_stats WHERE link_id=? AND visit_hour=?",[$knownReferrer,$missingId,$seed['visit_hour']])->fetch_assoc();
  expectLinkHttp((int)$cappedStats['buckets']===513&&(int)$cappedStats['total']===515&&(int)$cappedStats['overflow']===2&&(int)$cappedStats['known']===2,
    'A link hour retains 512 detailed buckets and one overflow bucket while counting all visits');
+ expectLinkHttp((int)$conn->execute_query('SELECT SUM(visits) FROM short_link_stats WHERE link_id=? AND visit_minute>=0',
+     [$missingId])->fetch_row()[0]===4,'Normal and overflow visits retain their minute');
  // Different cities can share every other dimension. A one-row batch must retire only its own bucket.
  require_once $source.'/data_maintenance_helpers.php';
  foreach(['Dallas'=>3,'Houston'=>2] as $city=>$visits) {
@@ -335,6 +348,15 @@ try{
   $archived=$conn->execute_query("SELECT SUM(visits),SUM(city<>'') FROM short_link_report_stats
       WHERE link_id=? AND visit_hour='2001-01-01 00:00:00'",[$donate])->fetch_row();
   expectLinkHttp((int)$archived[0]===5 && (int)$archived[1]===$remaining,'Archiving removes places without losing counts');
+ }
+ foreach([14,15] as $minute) {
+  $conn->execute_query("INSERT INTO short_link_stats(link_id,visit_hour,visit_minute,browser,os,country,referrer,visits)
+      VALUES (?,'2001-01-02 09:00:00',?,'Chrome','Linux','US','',2)",[$donate,$minute]);
+ }
+ foreach([1,0] as $remaining) {
+  expectLinkHttp(archiveShortLinkStatistics($conn,1)===1,'Archive a single minute');
+  $old=shortLinkGivingContext($conn,$donate,new DateTimeImmutable('2001-01-02 09:15:00 UTC'),1);
+  expectLinkHttp($old['min_visits']===2 && $old['max_visits']===2,'Archive preserves exact minute boundaries');
  }
 }finally{
  $conn->query("DELETE FROM engagements WHERE id=$event");$conn->query("DELETE FROM organizations WHERE id=$org");foreach($userIds as$uid)$conn->query("DELETE FROM users WHERE id=$uid");

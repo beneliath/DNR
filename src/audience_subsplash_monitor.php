@@ -5,22 +5,26 @@ function subsplashApiActivity(AudienceStore $store, ?array $settings = null): ar
 {
     $end = intdiv(time(),3600)*3600;
     $start = $end - 23*3600;
-    $hours = array_fill(0,24,0);
     $status = ['requests'=>0,'failed'=>0,'limited'=>0,'retried'=>0,'duration'=>0];
+    $hourly = array_fill(0,24,$status);
     $rows = $store->all("SELECT TIMESTAMPDIFF(HOUR,?,requested_at) bucket,COUNT(*) requests,
         SUM(status_code<>200) failed,SUM(status_code=429) limited,SUM(retry) retried,SUM(duration_ms) duration
         FROM marketing_subsplash_requests WHERE audience_id=? AND requested_at>=? AND requested_at<? GROUP BY bucket",
         [gmdate('Y-m-d H:i:s',$start),$store->audienceId,gmdate('Y-m-d H:i:s',$start),gmdate('Y-m-d H:i:s',$end+3600)]);
     foreach ($rows as $row) {
-        $hours[(int)$row['bucket']] = (int)$row['requests'];
-        foreach ($status as $key=>$value) $status[$key] += (int)$row[$key];
+        $bucket = (int)$row['bucket'];
+        foreach ($status as $key=>$value) {
+            $hourly[$bucket][$key] = (int)$row[$key];
+            $status[$key] += $hourly[$bucket][$key];
+        }
     }
     $last = $store->one("SELECT MAX(requested_at) success FROM marketing_subsplash_requests WHERE audience_id=? AND status_code=200",[$store->audienceId])['success'];
     $state = $settings ?? $store->one('SELECT stats_json FROM marketing_subsplash_state WHERE audience_id=?',[$store->audienceId]);
     $keys = ['added','updated','profiles','excluded','needs_attention'];
     if ($settings !== null) array_push($keys,'funds','schedules');
     $stats = array_intersect_key(audienceJson($state['stats_json'] ?? '{}'),array_flip($keys));
-    return compact('hours','start','last','stats') + $status;
+    $hours = array_column($hourly,'requests');
+    return compact('hours','hourly','start','last','stats') + $status;
 }
 
 function subsplashIssuePage(AudienceStore $store, array $input, bool $export): array

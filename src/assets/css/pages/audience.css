@@ -2010,7 +2010,30 @@ html .audience-app .audience-actions:has(>.action-icon-button,>form>.action-icon
 .person-giving-total span { font-size: .85rem; font-weight: 400; color: var(--audience-muted); }
 
 .subsplash-api,.audience-subsplash .subsplash-issues{grid-column:1/-1;min-width:0}
+.subsplash-api{container-type:inline-size}
+.subsplash-api-last{max-width:calc(50% - 165px)}
 .subsplash-api svg{color:var(--audience-primary);width:100%;height:100px;display:block}
+.subsplash-api-plot{position:relative;cursor:crosshair;touch-action:pan-y pinch-zoom}
+.subsplash-api-plot input[type=range]{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none;margin:0;padding:0}
+.subsplash-api-plot:has(:focus-visible){outline:2px solid var(--audience-link);outline-offset:4px}
+.subsplash-api-plot .is-active rect:first-child{opacity:.25}
+.subsplash-api-tip{
+    position:absolute;z-index:1;pointer-events:none;
+    bottom:calc(100% + 12px);inset-inline:0;margin-inline:auto;
+    display:flex;flex-direction:column;justify-content:center;
+    width:min(21em,100%);min-height:80px;box-sizing:border-box;
+    padding:8px 10px;border-radius:10px;border:1px solid var(--audience-link);
+    color:var(--audience-text);background:var(--audience-surface);box-shadow:0 4px 16px #0003;
+    text-align:center;font-size:14px;line-height:1.45;font-variant-numeric:tabular-nums;
+}
+.subsplash-api-tip span{display:block;color:var(--audience-link);font-weight:600}
+.subsplash-api-tip small{font-size:13px;color:var(--audience-muted)}
+.subsplash-api-tip small:empty{display:none}
+/* Keep the plot stationary while the hourly details take the timestamp's place. */
+@container (max-width:720px){
+    .subsplash-api-last{max-width:none;min-height:80px;display:flex;align-items:center;margin:12px 0}
+    .subsplash-api-last:has(+ .subsplash-api-plot .subsplash-api-tip:not([hidden])){visibility:hidden}
+}
 .subsplash-api-range{display:flex;justify-content:space-between;font-size:13px;color:var(--audience-muted)}
 .subsplash-api dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));gap:14px;margin:20px 0}
 .subsplash-api dt{color:var(--audience-muted);font-size:14px}

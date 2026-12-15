@@ -335,7 +335,9 @@ function recordShortLinkVisit(mysqli $conn, int $linkId, array $server, bool $st
     try {
         $dimensions = shortLinkVisitDimensions($server);
         if ($dimensions === null) return;
-        $hour = gmdate('Y-m-d H:00:00');
+        $now = time();
+        $hour = gmdate('Y-m-d H:00:00', $now);
+        $minute = (int) gmdate('i', $now);
         $params = [$linkId, $hour, $dimensions['browser'], $dimensions['os'],
             $dimensions['country'], $dimensions['referrer'], $dimensions['region'], $dimensions['city']];
         // START TRANSACTION would commit any transaction already held by the caller.
@@ -346,15 +348,18 @@ function recordShortLinkVisit(mysqli $conn, int $linkId, array $server, bool $st
         // Serialize new dimension rows for this link. Referer is supplied by the client.
         $link = $conn->execute_query('SELECT id FROM short_links WHERE id=? FOR UPDATE', [$linkId])->fetch_row();
         if ($link) {
-            $conn->execute_query('UPDATE short_link_stats SET visits=visits+1
-                WHERE link_id=? AND visit_hour=? AND browser=? AND os=? AND country=? AND referrer=? AND region=? AND city=?', $params);
+            $match = 'link_id=? AND visit_hour=? AND browser=? AND os=? AND country=? AND referrer=? AND region=? AND city=?';
+            $conn->execute_query("UPDATE short_link_stats SET visits=visits+1 WHERE $match AND visit_minute=?", [...$params, $minute]);
             if ($conn->affected_rows === 0) {
+                // Repeated minutes of an existing dimension do not consume the hourly dimension budget.
                 $atCapacity = $conn->execute_query('SELECT 1 FROM short_link_stats
-                    WHERE link_id=? AND visit_hour=? LIMIT 1 OFFSET ?',
+                    WHERE link_id=? AND visit_hour=? GROUP BY browser, os, country, referrer, region, city LIMIT 1 OFFSET ?',
                     [$linkId, $hour, SHORT_LINK_HOURLY_DIMENSION_LIMIT - 1])->fetch_row();
-                if ($atCapacity) $params = [$linkId, $hour, 'Unclassified', 'Unclassified', 'ZZ', '', '', ''];
-                $conn->execute_query('INSERT INTO short_link_stats (link_id, visit_hour, browser, os, country, referrer, region, city)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE visits=visits+1', $params);
+                if ($atCapacity && !$conn->execute_query("SELECT 1 FROM short_link_stats WHERE $match LIMIT 1", $params)->fetch_row()) {
+                    $params = [$linkId, $hour, 'Unclassified', 'Unclassified', 'ZZ', '', '', ''];
+                }
+                $conn->execute_query('INSERT INTO short_link_stats (link_id, visit_hour, browser, os, country, referrer, region, city, visit_minute)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE visits=visits+1', [...$params, $minute]);
             }
         }
         if ($ownsTransaction) $conn->commit();
@@ -530,8 +535,8 @@ function shortLinkStatsDates(string $from, string $to): array
 
 /**
  * The schedule is in the account timezone. Add elapsed hours so DST changes
- * cannot shorten or extend the report. Gifts have exact timestamps, while a
- * visit in an hour straddling a boundary can only contribute to an upper bound.
+ * cannot shorten or extend the report. Only legacy hourly rows can straddle a
+ * boundary. Both the summary and the location list use the same cutoff.
  */
 function shortLinkGivingContext(mysqli $conn, int $linkId, DateTimeImmutable $start, int $hours, ?array $detail = null): array
 {
@@ -545,11 +550,14 @@ function shortLinkGivingContext(mysqli $conn, int $linkId, DateTimeImmutable $st
     $hourUtc = gmdate('Y-m-d H:00:00', $start->getTimestamp());
     $nowUtc = $now->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s.u');
     $visitTotals = 'COALESCE(SUM(visits), 0) AS max_visits,
-        COALESCE(SUM(CASE WHEN visit_hour >= ? AND DATE_ADD(visit_hour, INTERVAL 1 HOUR) <= ?
+        COALESCE(SUM(CASE WHEN visit_minute >= 0 OR (visit_hour >= ? AND DATE_ADD(visit_hour, INTERVAL 1 HOUR) <= ?)
             THEN visits ELSE 0 END), 0) AS min_visits';
     $visitsFrom = 'FROM short_link_report_stats WHERE link_id = ? AND visit_hour >= ? AND visit_hour < ?
-        AND visit_hour <= ?';
-    $visitParams = [$fromUtc, $untilUtc, $linkId, $hourUtc, $untilUtc, $nowUtc];
+        AND visit_hour <= ? AND (visit_minute = -1 OR (
+            DATE_ADD(visit_hour, INTERVAL visit_minute MINUTE) >= ? AND
+            DATE_ADD(visit_hour, INTERVAL visit_minute MINUTE) < ? AND
+            DATE_ADD(visit_hour, INTERVAL visit_minute MINUTE) <= ?))';
+    $visitParams = [$fromUtc, $untilUtc, $linkId, $hourUtc, $untilUtc, $nowUtc, $fromUtc, $untilUtc, $nowUtc];
     $giftsFrom = 'FROM marketing_donations d JOIN marketing_contacts c ON c.id = d.contact_id
         WHERE c.audience_id = 1 AND c.deleted_at IS NULL
             AND d.donated_at >= ? AND d.donated_at < ? AND d.donated_at <= ?';
@@ -575,7 +583,7 @@ function shortLinkGivingContext(mysqli $conn, int $linkId, DateTimeImmutable $st
             $giftsFrom
         ) giving", [...$visitParams, ...$giftParams]
     )->fetch_assoc();
-    $report = ['end' => $end, 'status' => $end > $now ? 'in_progress' : 'complete'] + array_map('intval', $row);
+    $report = ['end' => $end, 'as_of' => $now, 'status' => $end > $now ? 'in_progress' : 'complete'] + array_map('intval', $row);
     if ($detail === null) return $report;
     $report['hide_repeats'] = $hideRepeats;
 

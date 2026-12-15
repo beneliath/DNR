@@ -1,14 +1,26 @@
 <?php if (!empty($api)): $stats=$api['stats']; $peak=max(1,...$api['hours']); ?>
 <section class="audience-panel subsplash-api" aria-labelledby="api-title">
     <div class="section-title"><h2 id="api-title">API Activity</h2><span>Last 24 hourly intervals</span></div>
-    <p>Last successful request · <?= $api['last']?$h(formatUserTimestamp($api['last'])):'None recorded' ?></p>
+    <p class="subsplash-api-last">Last successful request · <?= $api['last']?$h(formatUserTimestamp($api['last'])):'None recorded' ?></p>
+    <div class="subsplash-api-plot">
     <svg role="img" viewBox="0 0 720 84" preserveAspectRatio="none" aria-label="Hourly Subsplash Requests Including Authentication">
-        <?php foreach ($api['hours'] as $i=>$value): $bar=78*$value/$peak; ?>
-        <g><title><?= $h(formatUserTimestamp(gmdate('Y-m-d H:i:s',$api['start']+$i*3600),'M j, g A T')) ?> · <?= $value ?> requests</title>
+        <?php foreach ($api['hours'] as $i=>$value):
+            $bar=78*$value/$peak;
+            $hour=$api['hourly'][$i];
+            $label=formatUserTimestamp(gmdate('Y-m-d H:i:s',$api['start']+$i*3600),'D, M j, g A T');
+            $count=number_format($value).($value===1?' request':' requests');
+            if ($value) $count.=' · '.number_format($hour['duration']/$value).' ms avg';
+            $issueLabel=$value ? number_format($hour['failed']).' failed · '.number_format($hour['limited']).' rate limited · '.
+                number_format($hour['retried']).($hour['retried']===1?' retry':' retries') : '';
+        ?>
+        <g data-hour="<?= $h($label) ?>" data-count="<?= $h($count) ?>" data-issues="<?= $h($issueLabel) ?>">
             <rect x="<?= $i*30+2 ?>" width="26" y="0" height="80" fill="currentColor" opacity=".08"/>
             <rect x="<?= $i*30+2 ?>" width="26" y="<?= 80-$bar ?>" height="<?= $bar ?>" fill="currentColor" rx="2"/></g>
         <?php endforeach; ?>
     </svg>
+    <input type="range" min="0" max="23" value="23" aria-label="API Requests by Hour" hidden>
+    <div class="subsplash-api-tip" aria-hidden="true" hidden><strong></strong><span></span><small></small></div>
+    </div>
     <div class="subsplash-api-range"><span><?= $h(formatUserTimestamp(gmdate('Y-m-d H:i:s',$api['start']),'M j, g A T')) ?></span><span>Now</span></div>
     <dl>
         <?php foreach (['requests'=>'Requests','failed'=>'Failed Requests','limited'=>'Rate Limited','retried'=>'Retries'] as $key=>$name): ?>

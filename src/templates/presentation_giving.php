@@ -1,9 +1,12 @@
 <?php
 $h = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
-$visitCount = static function (array $row): string {
+$visitCount = static function (array $row, bool $summary = false): string {
     $min = (int) $row['min_visits'];
     $max = (int) $row['max_visits'];
-    return number_format($min) . ($min === $max ? '' : '–' . number_format($max));
+    if ($min === $max) return number_format($min);
+    $possible = number_format($max - $min);
+    if ($summary) return number_format($min) . ' confirmed<small>' . $possible . ' more may fall inside the window</small>';
+    return $min ? number_format($min) . ' confirmed<small>' . $possible . ' more possible</small>' : $possible . ' possible';
 };
 $engagementId = (int) $presentation['engagement_id'];
 $presentationUrl = 'view_engagement.php?id=' . $engagementId . '#presentation-' . (int) $presentation['id'];
@@ -62,16 +65,16 @@ $editUrl = 'edit_engagement.php?' . http_build_query(['id' => $engagementId, 're
             <p>Visits and account giving will appear once the presentation starts.</p>
         <?php else: ?>
             <?php if ($giving['status'] === 'in_progress'): ?>
-                <p>The window is still open. Totals include activity recorded so far.</p>
+                <p>The window is still open. Totals include activity through <?= $h($giving['as_of']->format('M j, Y, g:i A T')) ?>.</p>
             <?php endif; ?>
             <dl class="qr-giving-metrics">
-                <div><dt>Donate Link Visits</dt><dd><?= $visitCount($giving) ?></dd></div>
+                <div><dt>Donate Link Visits</dt><dd><?= $visitCount($giving, true) ?></dd></div>
                 <div><dt>Account Donors</dt><dd><?= number_format($giving['donors']) ?></dd></div>
                 <div><dt>Account Donations</dt><dd><?= number_format($giving['gifts']) ?></dd></div>
                 <div><dt>Account Net Giving</dt><dd><?= givingUsd($giving['cents']) ?></dd></div>
             </dl>
             <?php if ($giving['min_visits'] !== $giving['max_visits']): ?>
-                <p class="field-help">Visits are recorded by hour. The upper count includes visits in partial hours that may fall outside the window.</p>
+                <p class="field-help">Older visits were counted by hour. When the window covers only part of an hour, those visits are marked as possible.</p>
             <?php endif; ?>
         <?php endif; ?>
         <p class="field-help">The window starts at the scheduled presentation time. Visits are anonymous. Account-wide giving is shown for context only.</p>

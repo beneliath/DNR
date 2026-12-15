@@ -1,8 +1,9 @@
+import { createLinkDialog, wireLinkPreview } from './audience-richtext-links.mjs';
 import { referenceLabel } from './message-monkey/dom.mjs';
 import { colorSampleSources } from './audience-color-sampler.mjs';
 import { renderAudiencePagination } from './audience-pagination.mjs';
 import { enhanceColorInput } from './audience-color-picker.mjs';
-import { mountRichText, setRichContent, normalizeRichLink } from './audience-designer-richtext.mjs';
+import { mountRichText, setRichContent } from './audience-designer-richtext.mjs';
 import { mountBlockDropSpace } from './audience-designer-drop.mjs';
 import { renderDesignStylePanel } from './audience-designer-styles.mjs';
 import { defaultDesignFont, designFontChoices, selectDesignFont } from './audience-designer-fonts.mjs';
@@ -253,7 +254,9 @@ import { createReorderHandle, wireReorderHandle } from './reorder-handle.mjs';
   $$('[data-import-tab]').forEach(button=>button.onclick=()=>{const type=button.dataset.importTab;$$('[data-import-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));$('[data-import-code]').hidden=type!=='paste';$('[data-import-file]').hidden=type==='paste';const input=$('[data-import-file] input');input.value='';input.accept=type==='zip'?'.zip':'.html,.htm';input.dataset.fileMaxBytes=type==='zip'?'5000000':'1000000';setFileDropStatus(input);const hint=input.closest('[data-file-drop]')?.querySelector(':scope>span');if(hint)hint.textContent=type==='zip'?'ZIP · up to 5 MB':'HTML · Up to 1 MB';$('[data-import-code] textarea').value='';$('[data-import-help]').textContent=type==='zip'?'Include one HTML file and local images. Maximum 5 MB, 100 files.':type==='html'?'Choose an HTML file up to 1 MB.':'Paste your HTML. Add named mc:edit regions to edit content visually.';});
   const configNode=$('#designer-config');if(!configNode)return;
   const config=JSON.parse(configNode.textContent), canvas=$('#email-canvas'), tools=$('#designer-tools'), status=$('#design-status');
-  let design=structuredClone(config.design),version=config.version,selected=null,selectedRow=null,panel='add',addTab='content',sectionTab='manage',blockTab='content',device='desktop',styleArea='',styleDraft=null,dirty=false,timer,savePromise=null,drag=null,confirmAction=null,nameAction=null,libraryType='image',libraryPage=1,librarySize=25,libraryChoose=null,richRange=null,disposeRichText=null,cropImage=null,cropTarget=null,cropOriginal='',cropSource='',codeSequence=0;
+  const openLink=createLinkDialog($('#design-link-dialog'));
+  wireLinkPreview();
+  let design=structuredClone(config.design),version=config.version,selected=null,selectedRow=null,panel='add',addTab='content',sectionTab='manage',blockTab='content',device='desktop',styleArea='',styleDraft=null,dirty=false,timer,savePromise=null,drag=null,confirmAction=null,nameAction=null,libraryType='image',libraryPage=1,librarySize=25,libraryChoose=null,richEditor=null,cropImage=null,cropTarget=null,cropOriginal='',cropSource='',codeSequence=0;
   const colorSources=()=>colorSampleSources(canvas,Object.values(config.brandLogos||{}));
   const undo=[],redo=[];const uid=prefix=>prefix+'-'+crypto.randomUUID();
   const error=message=>{$('#design-error').textContent=message;$('#design-error').hidden=!message;$$('.designer-dialog-error').forEach(n=>n.remove());const dialog=$$('dialog[open]').at(-1);if(message&&dialog){const notice=el('p',message,'designer-dialog-error');notice.setAttribute('role','alert');dialog.prepend(notice);}};
@@ -368,26 +371,17 @@ import { createReorderHandle, wireReorderHandle } from './reorder-handle.mjs';
     }
     rich.style.backgroundColor=background;
     const surface=rich.closest('.designer-rich-surface');if(surface)surface.style.backgroundColor=background;
-    rich.style.width=copy.getBoundingClientRect().width+'px';
+    // Mobile hides the canvas while editing, so it cannot provide a text width.
+    const copyWidth=copy.getBoundingClientRect().width;
+    rich.style.width=copyWidth?copyWidth+'px':'auto';
     rich.style.setProperty('--paragraph-spacing',style.getPropertyValue('--paragraph-spacing')||'16px');
     rich.style.setProperty('--email-link',design.styles.link);
     rich.style.setProperty('--email-link-decoration',design.styles.linkUnderline?'underline':'none');
   }
   new ResizeObserver(syncRichAppearance).observe(canvas);
-  function syncRichToolbarWidth(){
-    const rows=$$('.designer-rich-toolbar-row',tools),inspector=$('.designer-inspector');
-    if(!rows.length||!inspector)return;
-    const widths=rows.map(row=>{
-      const controls=[...row.children].filter(node=>!node.hidden),gap=parseFloat(getComputedStyle(row).columnGap)||0;
-      return controls.reduce((total,node)=>total+node.getBoundingClientRect().width,0)+Math.max(0,controls.length-1)*gap;
-    });
-    const chrome=inspector.getBoundingClientRect().width-rows[0].getBoundingClientRect().width;
-    document.body.style.setProperty('--designer-toolbar-width',Math.ceil(Math.max(...widths)+chrome+2)+'px');
-  }
-  window.addEventListener('resize',syncRichToolbarWidth);
-  function richText(b){disposeRichText=mountRichText({palette:config.brandColors||[],sampleSources:colorSources,fonts:designFontChoices(design,config.brandFont),onFont:value=>selectDesignFont(design,config.brandFont,value),formatStyle:tag=>{const heading=/^h[1-4]$/.test(tag),key=heading?'heading'+tag[1]:'paragraph';return {size:heading?design.styles[key]:design.styles.fontSize,weight:heading?'bold':'normal',...design.typography[key]};},host:tools,block:b,makeButton:button,makeElement:el,history,changed,renderCanvas,onSelection:range=>richRange=range,openLink:()=>{$('#design-link-dialog input').value='';$('#design-link-dialog').showModal();},mergeTags:config.mergeTags,openImage:choose=>openLibrary('image',choose)});queueMicrotask(()=>{syncRichAppearance();syncRichToolbarWidth();});}
+  function richText(b){richEditor=mountRichText({palette:config.brandColors||[],sampleSources:colorSources,fonts:designFontChoices(design,config.brandFont),onFont:value=>selectDesignFont(design,config.brandFont,value),formatStyle:tag=>{const heading=/^h[1-4]$/.test(tag),key=heading?'heading'+tag[1]:'paragraph';return {size:heading?design.styles[key]:design.styles.fontSize,weight:heading?'bold':'normal',...design.typography[key]};},host:tools,block:b,makeButton:button,makeElement:el,history,changed,renderCanvas,openLink,mergeTags:config.mergeTags,openImage:choose=>openLibrary('image',choose)});queueMicrotask(syncRichAppearance);}
   function renderTools(){
-    disposeRichText?.();disposeRichText=null;richRange=null;
+    richEditor?.dispose();richEditor=null;
     if(panel!=='styles'){styleDraft=null;styleArea='';}tools.classList.toggle('designer-style-detail',panel==='styles'&&!!styleArea);tools.classList.toggle('designer-style-index',panel==='styles'&&!styleArea);tools.classList.toggle('designer-block-style',panel==='block'&&blockTab==='style');tools.replaceChildren();$$('.designer-rail button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.panel===panel)));
     if(design.mode==='code'&&panel==='add'){
       tools.append(el('h2','Custom HTML'),button('Edit Code',openCode),el('p','The original source remains editable. Use named regions for content changes.','designer-panel-help'));
@@ -437,7 +431,7 @@ import { createReorderHandle, wireReorderHandle } from './reorder-handle.mjs';
         guide.href='https://support.subsplash.com/en/articles/9021085-creating-a-custom-subsplash-giving-link';
         guide.target='_blank';guide.rel='noopener noreferrer';
         tools.append(el('p','In Subsplash, choose a fund, suggested amount and frequency, then paste the generated HTTPS link here. Enable click tracking in campaign settings to measure giving after a click.','audience-help'),guide);
-      }else if(contentFields)contentFields.append(field('Link URL',b.url,v=>{b.url=v;}));
+      }else if(contentFields)contentFields.append(field(b.type==='button'?'Link URL':'Whole Block Link URL',b.url,v=>{b.url=v;}));
       if(b.type==='video'){
         const group = fieldGrid();
         const captionField = field('', b.caption, value => { b.caption = value; });
@@ -549,6 +543,20 @@ import { createReorderHandle, wireReorderHandle } from './reorder-handle.mjs';
     return handle;
   }
   function imageNode(item){if(!item.image)return el('div','▧ Add an image','designer-image-placeholder');const image=el('img');image.src=item.image;image.alt=item.alt||'';return image;}
+  function canvasImage(item,index=0){
+    const image=imageNode(item);
+    if(item.image&&item.url){
+      image.dataset.imageLink=item.url;
+      image.dataset.imageIndex=index;
+      image.tabIndex=0;
+      image.setAttribute('role','button');
+      image.setAttribute('aria-label','Edit Image Link'+(item.alt?' · '+item.alt:''));
+      image.onkeydown=event=>{
+        if(event.key==='Enter'||event.key===' '){event.preventDefault();image.click();}
+      };
+    }
+    return image;
+  }
   function highlightSelection(block,previous){
     // Keep the five-blink sequence on its original clock when editing redraws the canvas.
     const now=performance.now(),started=previous?.dataset.blockId===block.dataset.blockId?Number(previous.dataset.outlineBlinkStarted):now;
@@ -581,18 +589,32 @@ import { createReorderHandle, wireReorderHandle } from './reorder-handle.mjs';
       row.columns.forEach((col,c)=>{
         const cn=el('div',undefined,'designer-column');cn.dataset.row=r;cn.dataset.column=c;
         col.forEach((b,i)=>{
-          const bn=el('div',undefined,'designer-block');bn.tabIndex=0;bn.setAttribute('role','button');bn.setAttribute('aria-label',`Edit ${b.donate?'Donate':referenceLabel(b.type.replaceAll('-', ' '))} Block ${i+1}`);bn.dataset.blockId=b.id;const isSelected=selected?.join(',')===[r,c,i].join(',');bn.classList.toggle('selected',isSelected);bn.onclick=e=>{e.preventDefault();selected=[r,c,i];selectedRow=null;panel='block';render();};bn.onkeydown=e=>{if(e.target!==bn)return;if(e.key==='Enter'||e.key===' '){e.preventDefault();bn.click();}};
+          const bn=el('div',undefined,'designer-block');bn.tabIndex=0;bn.setAttribute('role','button');bn.setAttribute('aria-label',`Edit ${b.donate?'Donate':referenceLabel(b.type.replaceAll('-', ' '))} Block ${i+1}`);bn.dataset.blockId=b.id;const isSelected=selected?.join(',')===[r,c,i].join(',');bn.classList.toggle('selected',isSelected);bn.onclick=e=>{
+            e.preventDefault();
+            const link=e.target.closest('[data-email-text] a[href]');
+            const index=link?$$('a[href]',link.closest('[data-email-text]')).indexOf(link):-1;
+            const image=e.target.closest('img[data-image-link]');
+            selected=[r,c,i];selectedRow=null;panel='block';
+            if(index>=0||image)blockTab='content';
+            render();
+            if(index>=0)richEditor?.editLinkAt(index);
+            if(image){
+              const block=blockAt(),item=block.type==='image-group'?block.images[image.dataset.imageIndex]:block;
+              openLink({image:true,url:item.url,apply:url=>{if(url!==item.url)mutate(()=>{item.url=url;});}});
+            }
+          };
+          bn.onkeydown=e=>{if(e.target!==bn)return;if(e.key==='Enter'||e.key===' '){e.preventDefault();bn.click();}};
           if(isSelected)highlightSelection(bn,previousSelection);
           bn.draggable=true;bn.ondragstart=e=>{drag={position:[r,c,i]};e.dataTransfer.setData('text/plain','block');e.dataTransfer.effectAllowed='move';};bn.ondragend=finishDrag;
           const content=el('div',undefined,'designer-block-content'),style=blockStyle(b,row,doc);applyStyle(content,style,doc);if(b.type==='button')content.style.border='none';content.style.fontWeight=b.bold?'bold':(style.weight||'normal');content.style.fontStyle=b.italic?'italic':(style.fontStyle||'normal');
           const rich=()=>{const text=el(b.type==='heading'?'h'+b.headingLevel:'div',b.html?undefined:b.text);if(b.html){richMarkup(text,b.html);text.style.display='flow-root';}text.dataset.emailText='';text.style.whiteSpace=b.html?'normal':'pre-wrap';text.style.fontSize='inherit';text.style.margin=0;if(b.type==='heading')text.style.fontWeight='inherit';return text;};
-          if(b.type==='image')content.append(imageNode(b));
-          else if(b.type==='image-card'){content.append(imageNode(b));const caption=rich();caption.style.background=b.background;caption.style.padding='16px';content.append(caption);}
-          else if(b.type==='image-text'){const group=el('div',undefined,'designer-image-text '+b.imagePosition);group.style.setProperty('--image-width',b.imageWidth+'%');const image=imageNode(b),copy=rich();group.append(image,copy);content.append(group);}
+          if(b.type==='image')content.append(canvasImage(b));
+          else if(b.type==='image-card'){content.append(canvasImage(b));const caption=rich();caption.style.background=b.background;caption.style.padding='16px';content.append(caption);}
+          else if(b.type==='image-text'){const group=el('div',undefined,'designer-image-text '+b.imagePosition);group.style.setProperty('--image-width',b.imageWidth+'%');const image=canvasImage(b),copy=rich();group.append(image,copy);content.append(group);}
           else if(b.type==='share'){const group=el('div',undefined,'designer-social-links');b.sharePlatforms.forEach(platform=>group.append(el('span','Share on '+({x:'X',linkedin:'LinkedIn',facebook:'Facebook',email:'Email'}[platform]))));content.append(group);}
-          else if(b.type==='image-group'){const group=el('div',undefined,'designer-image-group');b.images.forEach(item=>group.append(imageNode(item)));content.append(group);}
+          else if(b.type==='image-group'){const group=el('div',undefined,'designer-image-group');b.images.forEach((item,index)=>group.append(canvasImage(item,index)));content.append(group);}
           else if(b.type==='video'){
-            content.append(imageNode(b));
+            content.append(canvasImage(b));
             if(b.showCaption && b.caption.trim()!==''){
               content.append(el('div',b.caption,'designer-video-caption'));
             }
@@ -662,8 +684,6 @@ import { createReorderHandle, wireReorderHandle } from './reorder-handle.mjs';
   const openCode=run(async()=>{closeMenus();const data=await request('design_source',{design:JSON.stringify(design)});$('#design-code-source').value=data.source;$('#design-code-warnings').replaceChildren();$('#design-code-dialog').showModal();});
   $('#design-code-check').onclick=run(async()=>{const data=await request('design_code_validate',{code:$('#design-code-source').value});const host=$('#design-code-warnings');host.replaceChildren();(data.warnings.length?data.warnings:['Validation complete. Scripts cannot run in the preview.']).forEach(w=>host.append(el('p',w)));Object.keys(data.regions).forEach(name=>host.append(el('p','Editable region: '+name)));});
   $('#design-code-apply').onclick=run(async()=>{const code=$('#design-code-source').value;await request('design_code_validate',{code});const apply=()=>{mutate(()=>{design.mode='code';design.code=code;design.areas={};selected=null;panel='add';});$('#design-code-dialog').close();};if(design.mode!=='code')confirmDesignAction('Switch to code?','This replaces the visual layout with custom HTML. The previous visual version remains available in Undo and saved history.',apply);else apply();});
-  $('#design-link-dialog form').onsubmit=e=>{e.preventDefault();const url=normalizeRichLink($('#design-link-dialog input').value);if(!/^(https?:\/\/[^\s<>"]+|mailto:[^\s<>"]+|tel:[+0-9 ()-]+|#[a-zA-Z][a-zA-Z0-9_-]*|\*\|(UNSUB|UPDATE_PROFILE|ARCHIVE|SURVEY:[a-f0-9]{64}|POLL:[a-f0-9]{64}:[0-9]{1,2})\|\*)$/i.test(url)){error('Use an HTTP, HTTPS, email, telephone, or anchor link.');return;}const rich=$('.designer-rich-text');if(rich&&richRange){rich.focus();const selection=window.getSelection();selection.removeAllRanges();selection.addRange(richRange);document.execCommand('createLink',false,url);}$('#design-link-dialog').close();};
-  $('#design-link-remove').onclick=()=>{const rich=$('.designer-rich-text');if(rich&&richRange){rich.focus();const selection=window.getSelection();selection.removeAllRanges();selection.addRange(richRange);document.execCommand('unlink',false,null);}$('#design-link-dialog').close();};
   function loadCropImage(source,onReady){
     const image=new Image();$('#crop-apply').disabled=$('#crop-reset').disabled=true;
     image.onload=()=>{cropImage=image;cropSource=source;['crop-zoom','crop-x','crop-y'].forEach(id=>$('#'+id).value=id==='crop-zoom'?'0':'50');$('#crop-aspect').value='original';$('#crop-aspect').dispatchEvent(new Event('change',{bubbles:true}));drawCrop();$('#crop-apply').disabled=$('#crop-reset').disabled=false;onReady?.();};

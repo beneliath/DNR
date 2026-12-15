@@ -15,6 +15,13 @@ wireMessageMonkeyUiStandards();
 wireAudiencePagination();
 initializeGivingTrend();
 
+const givingSummary = document.getElementById('giving-summary');
+if (givingSummary) {
+    const heading = document.querySelector('.audience-sticky-heading');
+    const height = heading && getComputedStyle(heading).position === 'sticky' ? heading.offsetHeight : 0;
+    givingSummary.style.setProperty('--analytics-heading-height', `${height}px`);
+}
+
 for (const givingFilters of document.querySelectorAll('[data-giving-filters]')) {
     const apply = givingFilters.querySelector('button[type="submit"]');
     const fields = Array.from(givingFilters.querySelectorAll('select, input[type="date"]'));

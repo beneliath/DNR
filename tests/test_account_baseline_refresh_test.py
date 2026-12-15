@@ -25,12 +25,66 @@ class BaselineRefreshTest(unittest.TestCase):
     def test_presentation_sample_follows_chicago_summer_and_winter_time(self):
         for anchor,hour in [('2026-03-09',16),('2026-11-02',17),('2027-01-01',17)]:
             day=datetime.date.fromisoformat(anchor)
-            visits=refresh_operator.presentation_visits(day)
-            self.assertEqual({row[0] for row in visits},{948})
-            self.assertEqual(sum(row[-1] for row in visits),12)
-            self.assertEqual(len({row[-2] for row in visits}),5)
-            self.assertEqual({row[1] for row in visits},
-                {f'{day-datetime.timedelta(days=1)} {h}:00:00' for h in (hour,hour+1)})
+            date=day-datetime.timedelta(days=1)
+            times={897:'09:30',907:'11:00',915:'14:00',923:'09:30',939:'09:30',948:'11:00'}
+            records='\n'.join(f'{link}\t{date} {at}:00' for link,at in times.items())
+            future=sorted(refresh_operator.PRESENTATION_LOCATIONS.keys()-times.keys())
+            records+=''.join(f'\n{link}\t{day+datetime.timedelta(days=i)} 09:30:00' for i,link in enumerate(future))
+            with patch.object(refresh_operator,'query',return_value=records):
+                starts=refresh_operator.sample_presentation_starts('staged',day)
+            with patch.object(refresh_operator,'query',return_value='1'):
+                columns,visits=refresh_operator.presentation_visit_rows('stage',starts)
+                self.assertIn('visit_minute',columns)
+            with patch.object(refresh_operator,'query',return_value='0'):
+                columns,hourly=refresh_operator.presentation_visit_rows('stage',starts)
+                self.assertNotIn('visit_minute',columns)
+            rolled_up={}
+            for row in visits:
+                key=row[:2]+row[3:-1]
+                rolled_up[key]=rolled_up.get(key,0)+row[-1]
+            self.assertEqual(rolled_up,{r[:-1]:r[-1] for r in hourly})
+            gifts=refresh_operator.presentation_gifts(starts)
+            self.assertEqual(len({row[0] for row in gifts}),72)
+            self.assertEqual(len({row[:-1] for row in visits}),len(visits))
+            def utc(at):
+                return datetime.datetime.fromisoformat(at).replace(tzinfo=datetime.timezone.utc)
+            for link,start in starts.items():
+                start=start.astimezone(datetime.timezone.utc)
+                by_minute=[(utc(row[1])+datetime.timedelta(minutes=row[2]),row) for row in visits if row[0]==link]
+                def locations(window):
+                    end=start+datetime.timedelta(hours=window)
+                    return [row for at,row in by_minute if start<=at<end]
+                totals=[sum(row[-1] for row in locations(hours)) for hours in range(1,49)]
+                self.assertTrue(all(start<=at<start+datetime.timedelta(hours=48) for at,_ in by_minute))
+                self.assertEqual(len(set(totals[:6])),6)
+                self.assertLess(len(set(totals)),24)  # Quiet hours after the initial response.
+                self.assertGreater(totals[1],totals[-1]/2)
+                self.assertGreater(totals[-1],totals[11])
+                self.assertEqual(len({r[-2] for r in locations(2)}),5)
+                host=refresh_operator.PRESENTATION_LOCATIONS[link][1]
+                self.assertGreaterEqual(sum(r[-1] for r in locations(2) if r[-2]==host),totals[1]/2)
+                self.assertLess(len({r[-2] for r in locations(2)}),len({r[-2] for r in locations(6)}))
+                self.assertTrue(all(start<=utc(r[1]) and utc(r[1])+datetime.timedelta(hours=1)<=start+datetime.timedelta(hours=2)
+                                    for r in hourly if r[0]==link and utc(r[1])<start+datetime.timedelta(hours=2)))
+                self.assertTrue(any(start<=utc(r[1])<start+datetime.timedelta(hours=1) for r in gifts))
+                self.assertGreaterEqual(sum(start<=utc(r[1])<start+datetime.timedelta(hours=2) for r in gifts),2)
+            savannah=[row for row in visits if row[0]==939 and utc(row[1])<starts[939]+datetime.timedelta(hours=2)]
+            self.assertEqual(sum(row[-1] for row in savannah),17)
+            self.assertTrue(all(row[-3]=='Georgia' for row in savannah))
+            original=[row for row in visits if row[0]==948 and utc(row[1])<starts[948]+datetime.timedelta(hours=2)]
+            self.assertEqual(sum(row[-1] for row in original),12)
+            self.assertEqual(len({row[-2] for row in original}),5)
+            self.assertEqual({row[1] for row in original},{f'{date} {h}:00:00' for h in (hour,hour+1)})
+            script=str(ROOT/'scripts/test_account_subsplash_samples.php')
+            plan=json.loads(subprocess.check_output(['php',script,'--as-of='+anchor,'--presentation-gifts='+json.dumps(gifts)]))
+            base=json.loads(subprocess.check_output(['php',script,'--as-of='+anchor]))
+            self.assertEqual(plan['history_donations'],base['history_donations']+72+3*18)
+            self.assertEqual(plan['donations'],base['donations']+18)
+            self.assertEqual(plan['annual_donations'],4*(37+plan['donations']))
+            self.assertEqual(plan['annual_net_cents'],4*(729500+plan['total_cents']))
+            with patch.object(refresh_operator,'query',return_value=records.split('\n',1)[1]):
+                with self.assertRaisesRegex(RuntimeError,'presentation schedule'):
+                    refresh_operator.sample_presentation_starts('staged',day)
 
     def test_subsplash_chart_rolls_forward_by_chicago_date(self):
         script=str(ROOT/'scripts/test_account_subsplash_samples.php')
@@ -51,6 +105,8 @@ class BaselineRefreshTest(unittest.TestCase):
                 self.assertEqual(len(current['cents']),90)
                 self.assertEqual(sum(current['bins']),current['donations'])
                 self.assertEqual(sum(current['cents']),current['total_cents'])
+                self.assertEqual(current['annual_donations'],4*(37+sum(current['bins'])))
+                self.assertEqual(current['annual_net_cents'],4*(729500+sum(current['cents'])))
                 self.assertEqual([n>0 for n in current['bins']],[n>0 for n in current['cents']])
                 self.assertTrue(85<=current['active_days']<90)
                 self.assertGreaterEqual(current['peak'],25)
@@ -60,6 +116,31 @@ class BaselineRefreshTest(unittest.TestCase):
                     self.assertLessEqual(current[key][-1],following[key][-2])
         self.assertEqual(plan(datetime.date(2026,12,23))['today'],0)
         self.assertNotEqual(subprocess.run(['php',script,'--as-of=2028-02-30'],capture_output=True).returncode,0)
+
+    def test_giving_periods_use_inclusive_chicago_days(self):
+        with patch.object(refresh_operator,'query',return_value='10\t9000\t40\t36000') as query:
+            self.assertEqual(refresh_operator.giving_period_totals('staged',datetime.date(2026,12,15)),
+                             (10,9000,40,36000))
+        sql=query.call_args.args[1]
+        for bound in [">='2025-12-16 06:00:00'",">='2026-09-17 05:00:00'","<'2026-12-15 08:00:00'"]:
+            self.assertIn(bound,sql)
+
+    def test_api_activity_samples_cover_24_hours_without_live_history(self):
+        for local in ['2026-03-08T03:00:00','2026-11-01T02:01:02','2028-02-29T21:32:40']:
+            at=datetime.datetime.fromisoformat(local).replace(tzinfo=ZoneInfo('America/Chicago'))
+            rows=refresh_operator.subsplash_api_samples(at)
+            self.assertEqual(len(rows),284)
+            self.assertEqual(len({r[1][:13] for r in rows}),24)
+            self.assertEqual(rows[-1][1],at.astimezone(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M:%S'))
+            self.assertTrue(all(r[0]==1 and r[2].startswith('demo-') and r[4]>0 for r in rows))
+            self.assertEqual(sum(r[3]!=200 for r in rows),4)
+            self.assertEqual(sum(r[3]==429 for r in rows),2)
+            self.assertEqual(sum(r[5] for r in rows),4)
+            actual='\n'.join('\t'.join(map(str,r)) for r in rows)
+            with patch.object(refresh_operator,'query',side_effect=[actual,'0',actual+'\nforeign']):
+                self.assertEqual(refresh_operator.validate_subsplash_api_samples('staged',at),len(rows))
+                with self.assertRaisesRegex(RuntimeError,'API Activity'):
+                    refresh_operator.validate_subsplash_api_samples('staged',at)
 
     def test_subsplash_configuration_is_preserved_and_runtime_state_is_cleared(self):
         self.assertIn('marketing_subsplash_settings', PRESERVE)
