@@ -8,7 +8,19 @@ import tempfile
 import unittest
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
+import online_recovery_backup as backup
 import run_nas_recovery as runner
+
+
+class RestoreCapacityTests(unittest.TestCase):
+    def test_verification_database_has_two_gib_of_temporary_storage(self):
+        with tempfile.TemporaryDirectory() as folder, \
+                patch.object(backup.subprocess, 'run') as run, \
+                patch.object(backup, 'restore_encrypted_database'):
+            with backup.restored_database('archive', 'mysql', 'app', 'password', Path(folder), 'fixture'):
+                command = run.call_args.args[0]
+                self.assertEqual(command[command.index('--network') + 1], 'none')
+                self.assertIn('/var/lib/mysql:rw,nosuid,size=2g', command)
 
 
 class MultiAccountRunTests(unittest.TestCase):

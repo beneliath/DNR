@@ -76,7 +76,7 @@ def restored_database(archive, database_image, app_image, password_file, working
             '--memory', '2g', '--cpus', '1', '--pids-limit', '256',
             '--label', 'org.dnr.recovery-owner=' + owner,
             '--mount', 'type=bind,src=' + str(root_password) + ',dst=/run/secrets/root-password,readonly',
-            '--tmpfs', '/var/lib/mysql:rw,nosuid,size=1g',
+            '--tmpfs', '/var/lib/mysql:rw,nosuid,size=2g',
             '--tmpfs', '/var/lib/mysql-keyring:rw,nosuid,size=1m',
             '-e', 'MYSQL_ROOT_PASSWORD_FILE=/run/secrets/root-password', '-e', 'MYSQL_DATABASE=dnr',
             database_image, '--max-allowed-packet=256M', '--skip-log-bin'], check=True, stdout=subprocess.DEVNULL)
