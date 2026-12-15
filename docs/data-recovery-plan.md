@@ -64,6 +64,9 @@ four local copies. Legacy untagged scheduler entries belong to the primary accou
 2. Hold the deployment lock to exclude schema/release changes. Require InnoDB
    tables, then capture a consistent transactional database dump while users work.
 3. Restore that encrypted dump into an isolated, network-disabled temporary database.
+   Its MySQL data directory uses a 2 GiB temporary filesystem. The limit applies
+   to the restored tables, indexes and MySQL working files, even when the host
+   and NAS have more free space.
    Record its schema/data fingerprint and extract the file inventory from the restore.
 4. Hold the file lifecycle lock against garbage collection while capturing precisely
    those immutable uploaded files. Decrypt and verify their content hashes.
