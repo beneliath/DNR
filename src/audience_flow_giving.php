@@ -94,7 +94,8 @@ function audienceFlowCreateTask(AudienceStore $store,array $d,array $node,int $p
 {
     require_once __DIR__.'/follow_up_task_helpers.php';
     $creator=(int)($d['task_creator']??0);
-    $owners=$store->all("SELECT id,role FROM users WHERE id IN (?,?) AND account_status='active' ORDER BY id FOR UPDATE",
+    // Hold the eligibility check through task creation. The worker only reads users.
+    $owners=$store->all("SELECT id,role FROM users WHERE id IN (?,?) AND account_status='active' ORDER BY id FOR SHARE",
         [$creator,$node['assignee']]);
     $roles=array_column($owners,'role','id');
     if (!canManageFollowUpTasks($roles[$creator]??null)) throw new RuntimeException('The activating user can no longer create tasks.');

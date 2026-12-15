@@ -6,6 +6,7 @@ require_once $source.'/bootstrap.php';
 require_once $source.'/audience_flow_runtime.php';
 require_once $source.'/audience_campaign_giving.php';
 require_once $source.'/audience_dispatch_worker.php';
+restore_exception_handler(); // Let the disposable suite report its failing assertion to CI.
 
 $check=static function(bool $ok,string $why):void { if (!$ok) throw new RuntimeException($why); };
 $label='giving-'.bin2hex(random_bytes(6));

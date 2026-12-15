@@ -422,7 +422,7 @@ def presentation_visits(anchor):
  # These are anonymous counts, independent of the fictional donor records.
  start=datetime.datetime.combine(anchor-datetime.timedelta(days=1),datetime.time(11),ZoneInfo('America/Chicago'))
  return [(948,(start+datetime.timedelta(hours=hour)).astimezone(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M:%S'),
-          'Sample','Sample',country,'',region,city,count) for hour,country,region,city,count in [
+          'Sample QR visit','Sample',country,'',region,city,count) for hour,country,region,city,count in [
           (0,'US','Illinois','Chicago',5),(0,'US','Illinois','Evanston',3),(0,'US','Wisconsin','Madison',1),
           (1,'US','Texas','Plano',2),(1,'CA','Ontario','Toronto',1)]]
 
