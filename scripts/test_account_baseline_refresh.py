@@ -111,6 +111,24 @@ def service_health(services):
   state=inspect(PROJECT+'-'+service+'-1')['State']
   require(state['Running'] and state.get('Health',{}).get('Status','healthy')=='healthy','Unhealthy Test Account service: '+service)
 
+def resume_services(dc,paused):
+ # --no-deps bypasses Compose's dependency handling. The worker probes
+ # ClamAV immediately, so allow the scanner to load its signatures first.
+ def start(batch):
+  if batch:
+   subprocess.run(dc+['up','-d','--no-build','--no-deps','--no-recreate','--wait','--wait-timeout','600',*batch],
+                  check=True,stdout=subprocess.DEVNULL,env=clean_environment())
+ worker='document-scans'
+ if worker not in paused:
+  start(paused)
+  return
+ require('document-scanner' in paused,'Missing document scanner in saved Test Account services')
+ start([s for s in paused if s!=worker])
+ scanner=inspect(PROJECT+'-document-scanner-1')['State']
+ require(scanner['Running'] and scanner.get('Health',{}).get('Status')=='healthy',
+         'Test Account document scanner is not ready')
+ start([worker])
+
 def check_external_references(db=DB):
  links=query(db,"SELECT TABLE_NAME,REFERENCED_TABLE_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA='dnr' AND REFERENCED_TABLE_NAME IS NOT NULL")
  reset_tables=set(TABLES+CLEAR_TABLES)
@@ -623,7 +641,7 @@ def refresh(args):
     raise
    finally:
     if not changed or receipt_written:
-     subprocess.run(dc+['up','-d','--no-build','--no-deps','--no-recreate','--wait',*paused],check=True,stdout=subprocess.DEVNULL,env=clean_environment())
+     resume_services(dc,paused)
      service_health(services)
    print(json.dumps({k:receipt[k] for k in ['account','anchor','window','restore_verified','active_task_owners','primary_business_unchanged','users_other_settings_calendar_subscriptions_unchanged','baseline_unchanged']},indent=2),flush=True)
 def main(argv=None):
