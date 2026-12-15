@@ -17,7 +17,7 @@ $showPages = static function (string $list, string $other) use ($giving, $linkId
     <section id="giving-locations" aria-labelledby="giving-locations-title">
         <h3 id="giving-locations-title">Donate QR Visit Locations</h3>
         <?php if ($giving['locations']): ?>
-            <table aria-labelledby="giving-locations-title">
+            <table class="data-table" aria-labelledby="giving-locations-title">
                 <thead><tr><th scope="col">Estimated Location</th><th scope="col">Visits</th></tr></thead>
                 <tbody>
                 <?php foreach ($giving['locations'] as $place): ?>
@@ -50,7 +50,7 @@ $showPages = static function (string $list, string $other) use ($giving, $linkId
             </form>
         </div>
         <?php if ($giving['donations']): ?>
-            <table aria-labelledby="giving-donations-title">
+            <table class="data-table" aria-labelledby="giving-donations-title">
                 <thead><tr><th scope="col">Donor and Gift Time</th><th scope="col">Net Amount</th></tr></thead>
                 <tbody>
                 <?php foreach ($giving['donations'] as $gift): ?>

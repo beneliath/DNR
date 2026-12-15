@@ -68,9 +68,9 @@
 }
 .qr-giving-switch:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 .qr-giving-details p { color: var(--text-muted); font-size: .9rem; line-height: 1.55; margin: .85rem 0 0; }
-.qr-giving-details table { width: 100%; margin: 0; border-collapse: collapse; font-size: .95rem; }
+.qr-giving-details table { width: 100%; margin: 0; border-collapse: collapse; }
 .qr-giving-details :is(th, td) { text-align: left; vertical-align: middle; padding: .75rem .25rem; overflow-wrap: anywhere; }
-.qr-giving-details thead th { font-weight: 500; font-size: .85rem; color: var(--text-muted); padding-block: .45rem; }
+.qr-giving-details thead th { font-weight: 500; color: var(--text-muted); padding-block: .45rem; }
 .qr-giving-details tbody tr { border-top: 1px solid var(--border); }
 .qr-giving-details tbody th { font-weight: 500; }
 .qr-giving-details tr > :last-child { text-align: right; font-variant-numeric: tabular-nums; padding-left: .8rem; }
