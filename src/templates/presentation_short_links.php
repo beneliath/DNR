@@ -60,6 +60,28 @@ $short_links = array_values(array_filter($short_links, static fn(array $link): b
                 <?php else: ?><p>QR images awaiting setup</p><?php endif; ?>
                 <div class="presentation-qr-visits" title="All-Time Tracked Visits">Tracked visits: <strong><?php echo number_format((int) $short_link['tracked_visits']); ?></strong></div>
                 <a class="button-secondary" href="short_links.php?id=<?php echo (int) $short_link['id']; ?>" aria-label="<?php echo htmlspecialchars($label); ?> QR Code Statistics">Statistics</a>
+                <?php if ($short_link['link_type'] === 'donation' && hasRole(['admin', 'editor'])
+                    && (int) $short_link['engagement_id'] === (int) $short_link['current_engagement_id']):
+                    require_once dirname(__DIR__) . '/calendar_helpers.php';
+                    require_once dirname(__DIR__) . '/audience_giving.php';
+                    $donateStart = calendarPresentationStart($short_link);
+                    $donateSummary = $donateStart
+                        ? shortLinkGivingContext($conn, (int) $short_link['id'], $donateStart, SHORT_LINK_GIVING_DEFAULT_HOURS)
+                        : null;
+                ?>
+                <div class="presentation-qr-giving">
+                    <span>Account net giving · <?= SHORT_LINK_GIVING_DEFAULT_HOURS ?> hours</span>
+                    <?php if (!$donateSummary): ?>
+                        <span>Set the presentation date and time to see totals.</span>
+                    <?php elseif ($donateSummary['status'] === 'upcoming'): ?>
+                        <span>Presentation hasn’t started.</span>
+                    <?php else: ?>
+                        <strong><?= number_format($donateSummary['gifts']) ?> <?= $donateSummary['gifts'] === 1 ? 'donation' : 'donations' ?> · <?= givingUsd($donateSummary['cents']) ?></strong>
+                        <?php if ($donateSummary['status'] === 'in_progress'): ?><span>Window still open</span><?php endif; ?>
+                    <?php endif; ?>
+                </div>
+                <a class="button-secondary" href="short_links.php?id=<?= (int) $short_link['id'] ?>&amp;giving_hours=<?= SHORT_LINK_GIVING_DEFAULT_HOURS ?>">Giving Response</a>
+                <?php endif; ?>
                 <?php if (($short_link_show_link_reset_action ?? false) && hasRole(['admin'])): ?>
                 <a class="button-secondary presentation-stats-reset" data-admin-unlock-required href="reset_presentation_stats.php?presentation_id=<?php echo (int) $short_link_presentation_id; ?>&amp;link_id=<?php echo (int) $short_link['id']; ?>&amp;return_to=<?php echo rawurlencode($short_link_reset_return); ?>" aria-label="Reset <?php echo htmlspecialchars($label, ENT_QUOTES, 'UTF-8'); ?> Link Statistics">Reset Link Statistics</a>
                 <?php endif; ?>

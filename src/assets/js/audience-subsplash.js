@@ -214,6 +214,15 @@
       if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) throw new Error('Status unavailable');
       const data = await response.json();
       render(data.progress, data.connection, data.issues);
+      if (data.monitor) {
+        const fragment = new DOMParser().parseFromString(data.monitor, 'text/html');
+        for (const selector of ['.subsplash-api', '.mm-pagination']) {
+          const current = find(selector);
+          const updated = fragment.querySelector(selector);
+          if (updated && current && !current.contains(document.activeElement) && !current.isEqualNode(updated)) current.replaceWith(updated);
+        }
+        find('.subsplash-issues').hidden = !data.show_issues;
+      }
       find('[data-subsplash-live-note]').hidden = true;
       delay = state.poll_ms;
     } catch {

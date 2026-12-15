@@ -101,7 +101,7 @@ fixture in `scripts/test_account_message_monkey_samples.php`. It contains 24
 connections covering all subscription statuses, VIP and archived examples, tags,
 interest groups, custom fields, saved segments and notes; six simulated sent
 campaigns and three editable/paused examples; reusable designs and review comments;
-a 13-month campaign planner; all six form kinds with illustrative responses; three
+a 13-month campaign planner; all six form kinds with illustrative responses; four
 inactive automation examples and completed history; and six inbox conversations
 covering to-do, done and trash, an attachment, internal comment, draft reply and
 saved replies. Content → My files has six licensed, locally bundled sample photos;
@@ -127,6 +127,10 @@ date, first/last gift, period/all-time totals, count, largest gift, changes and
 no recorded gifts. Their date ranges move daily, and every segment has matching
 active connections. The first-gift thank-you draft targets its saved segment;
 draft automations show giving entry filters and a donor/guest conditional split.
+The large-gift follow-up draft demonstrates a MOED task assigned to TestEditor.
+It has no published revision and creates no tasks. Open Giving Response on
+**Mesa gathering — reserve your seat** to compare donations after delivery
+and after clicks on the Donate block.
 
 The completed giving import retains 31 accepted gift rows, one duplicate skipped,
 one pending gift skipped and one invalid-amount row for review. Its history is
@@ -137,22 +141,32 @@ The separate
 three-row draft import is ready for mapping/review; its gifts are not counted
 until a tester runs it. Only these completed/draft jobs are restored, with no
 queued or processing jobs. Four shared reports cover email, audience growth,
-forms and automations. Giving is explored through profile histories, totals,
-segments and exports; the application does not have a separate giving report
-dataset. Subsplash setup and synchronization remain disabled in Test Account.
+forms and automations. Editors and admins can use **Analytics → Giving Dashboard** to compare donor
+groups, inspect current recurring schedules and follow a gift to its connection.
+Subsplash setup and synchronization remain disabled in Test Account.
+
+In **Engagements**, open yesterday’s **Questions from the Audience** presentation.
+On its Donate card, open **Giving Response** to see 12 fictional visits across
+five cities. On giving days, turn off **Hide Non-First Recurring Gifts** to include
+an earlier donor’s next installment. Visit locations are independent of the gifts.
 
 **Audience → Subsplash Sync** shows Editors and Admins 90 Chicago calendar days
-of simulated donations. The daily refresh runs `scripts/test_account_subsplash_samples.php`
+of simulated donations. They can also read **API Activity** and the totals for
+the last completed sync. With no live connection, the request counters stay at
+zero and unavailable sync results appear as dashes. The daily refresh runs `scripts/test_account_subsplash_samples.php`
 after the donor-care examples. It adds fictional gifts with varied amounts,
 busier Sundays, monthly peaks and occasional quiet days. Only early gifts
 appear for the current day. The next refresh fills in that day and drops the
 oldest day. Previously completed days keep the same counts and amounts.
 
-These gifts belong to one additional archived, non-subscribed connection,
-**Anonymous Subsplash Gifts**. This keeps the 24 original sample connections,
-their giving histories and active segment memberships intact. The chart reads
-the normal donations table. The fixture creates no sync jobs, credentials,
-remote profiles, notifications or deliveries. Each rehearsal checks the app's
+Two years of history support comparisons with prior periods and prior years.
+The fixture uses 180 fictional archived, non-subscribed donors, 18 schedules
+and five funds including two sub-funds. It covers split gifts, gross amounts,
+fees, net receipts, amount changes, donor regions and four schedule statuses.
+The original 24 sample connections, their giving histories and active segment
+memberships remain intact. The fixture creates no live profiles, API requests,
+sync jobs, credentials, notifications or deliveries. Each rehearsal checks
+the schedules, allocations, fee arithmetic and the app's
 90 daily counts and amounts before the refresh can replace live data.
 
 Each reset restores the original immutable baseline and then regenerates these

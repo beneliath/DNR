@@ -5,8 +5,9 @@ require_once __DIR__.'/audience_subsplash.php';
 function renderAudienceSubsplash(AudienceStore $store, array $audience, string $message, bool $canManage, bool $canDelete, string $displayName, int $actor): void
 {
     $live = ($_GET['status'] ?? '') === '1';
+    $export = ($_GET['download'] ?? '') === 'skipped';
     $canConfigureSubsplash = audienceCanConfigureSubsplash($canDelete);
-    if (!$canManage || (!$canConfigureSubsplash && ($live || !in_array($_SERVER['REQUEST_METHOD'], ['GET','HEAD'], true)))) {
+    if (!$canManage || (!$canConfigureSubsplash && ($live || $export || !in_array($_SERVER['REQUEST_METHOD'], ['GET','HEAD'], true)))) {
         http_response_code(403);
         exit('Forbidden.');
     }
@@ -22,11 +23,13 @@ function renderAudienceSubsplash(AudienceStore $store, array $audience, string $
     $workspacePageTitle = applicationPageTitle($pageTitle);
     $workspaceHeadOptions = ['styles'=>['assets/css/pages/audience.min.css'],'scripts'=>['assets/js/audience.min.js','assets/js/audience-subsplash.min.js']];
     $workspaceBodyTemplate = 'workspace';
+    require_once __DIR__.'/audience_subsplash_monitor.php';
     if (!$canConfigureSubsplash) {
-        // Editors and Test Account admins receive only their own audience's published aggregates.
+        // Read only this audience's aggregate activity. Never initialize or read connection settings here.
         $message = '';
         $csrf = csrfInput();
         $progress = ['donations'=>subsplashDonationChart($store, time(), userDisplayTimezone())];
+        $api = audienceGivingAnalyticsInstalled($store->db) ? subsplashApiActivity($store) : null;
         releaseApplicationSessionLock();
         require __DIR__ . '/templates/audience/page.php';
         return;
@@ -66,15 +69,18 @@ function renderAudienceSubsplash(AudienceStore $store, array $audience, string $
         default => ['', 'Connection not tested', 'Credentials are saved. Choose Test Connection to verify Giving and People read access.'],
     };
     $progress = subsplashProgress($store, $live && is_string($_GET['chart'] ?? null) ? $_GET['chart'] : '');
-    $issues = $store->all("SELECT g.remote_id,COALESCE(NULLIF(g.reason,''),NULLIF(p.reason,''),'The donor could not be assigned.') reason
-        FROM marketing_subsplash_gifts g JOIN marketing_subsplash_state s ON s.audience_id=g.audience_id AND s.run_key=g.run_key
-        LEFT JOIN marketing_subsplash_profiles p ON p.audience_id=g.audience_id AND p.remote_id=g.profile_id AND p.run_key=g.run_key
-        WHERE g.audience_id=? AND s.phase='idle' AND s.last_error='' AND s.last_success_at IS NOT NULL
-        AND (g.reason<>'' OR (g.amount>0 AND (p.contact_id IS NULL OR p.reason<>''))) ORDER BY g.id LIMIT 25", [$audienceId]);
+    $issuePage = subsplashIssuePage($store,$_GET,$export);
+    $issues = $issuePage['issues'];
+    $api = audienceGivingAnalyticsInstalled($store->db) ? subsplashApiActivity($store,$settings) : null;
+    $pagination = $issuePage + ['label'=>'Skipped Donation Pages','url'=>static fn($params)=>$url($params).'#skipped'];
     if ($live) {
         releaseApplicationSessionLock();
+        ob_start();
+        require __DIR__.'/templates/audience/subsplash-activity.php';
+        audiencePagination($pagination);
+        $monitor = ob_get_clean();
         header('Content-Type: application/json; charset=UTF-8');
-        if ($_SERVER['REQUEST_METHOD'] !== 'HEAD') echo json_encode(['progress'=>$progress,'connection'=>$connectionResult,'issues'=>$issues], JSON_THROW_ON_ERROR);
+        if ($_SERVER['REQUEST_METHOD'] !== 'HEAD') echo json_encode(['progress'=>$progress,'connection'=>$connectionResult,'issues'=>$issues,'monitor'=>$monitor,'show_issues'=>$issues || $issuePage['search']!==''], JSON_THROW_ON_ERROR);
         return;
     }
     $secretMask = subsplashSecretMask($settings['credential_ciphertext']);

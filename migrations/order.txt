@@ -156,3 +156,6 @@
 20261203_add_marketing_donations.sql
 20261203_add_subsplash_sync.sql
 20261208_reconcile_task_notifications.sql
+20261214_add_giving_analytics.sql
+20261215_add_donate_visit_locations.sql
+20261215_link_recurring_donations.sql

@@ -9,7 +9,7 @@
       "Open View Comprehensive User Guide for the illustrated PDF."
     ],
     "file": "screenshots/manual.png",
-    "captured_at": "2026-12-14",
+    "captured_at": "2026-12-15",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
       "device_scale_factor": 4.791666666666667,
@@ -29,7 +29,7 @@
         6133,
         4792
       ],
-      "sha256": "f5c34eaf8e5be1fa22ac183d15967d54ea7a0d47ec348229670e8622f90bc49f"
+      "sha256": "7f3e1891382cce8755b4d24e80021928180d6bab65c53bb6a77a93944a00c774"
     }
   },
   {
@@ -44,7 +44,7 @@
     "file": "screenshots/quick-jump.png",
     "web_example": true,
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-12-14",
+    "captured_at": "2026-12-15",
     "capture": {
       "device_scale_factor": 4.791666666666667,
       "viewport": {
@@ -63,7 +63,7 @@
         2808,
         1275
       ],
-      "sha256": "1f1aa464adac25db5b6f5580491b9adcbd4c4a13972a4c84b4d33ca91f884707"
+      "sha256": "1711092351e6b1c5f983cae33f9cbe69c9fdcd5c53d60a0b2d957af68fdff2c5"
     }
   },
   {
@@ -184,7 +184,7 @@
       "Use the date tiles in Upcoming Engagements to find a visit. Check its full date range before opening the engagement."
     ],
     "file": "screenshots/dashboard.png",
-    "captured_at": "2026-12-14",
+    "captured_at": "2026-12-15",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
       "device_scale_factor": 4.791666666666667,
@@ -204,7 +204,7 @@
         4840,
         4073
       ],
-      "sha256": "a30f0f1ed776daf82a32bd83cb892fb79535813cd58f533bb360538c505b0fb0"
+      "sha256": "9520c6c7a17f03f030a9638fae408310ab905f33666ae5ec1f9c58c8d9c0f084"
     }
   },
   {
@@ -220,7 +220,7 @@
     "web_example": true,
     "focus": "#my-work",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-12-14",
+    "captured_at": "2026-12-15",
     "capture": {
       "device_scale_factor": 4.791666666666667,
       "viewport": {
@@ -229,7 +229,7 @@
       },
       "clip": {
         "x": 290,
-        "y": 12,
+        "y": 260,
         "width": 472,
         "height": 158
       },
@@ -239,7 +239,7 @@
         2262,
         757
       ],
-      "sha256": "d75d9a70cc8765d92434667dd4dba4c8baada818121357604bfb792573e1bbf6"
+      "sha256": "58f2ed560262843db7457ac00d2c394d06069dcb4bc0fd15f85a6bf7e88ba898"
     }
   },
   {
@@ -628,7 +628,7 @@
       "Use the section shortcuts to move between parts of the form. Review the dates, event type and confirmation before selecting Create Engagement."
     ],
     "file": "screenshots/new-engagement-toolbar.png",
-    "captured_at": "2026-12-14",
+    "captured_at": "2026-12-15",
     "capture": {
       "device_scale_factor": 4.791666666666667,
       "viewport": {
@@ -647,7 +647,7 @@
         4840,
         4073
       ],
-      "sha256": "9609e9bf546b3182c857b445100bbe97fa9d7e02ed9bf5052c7e22a9dbb5c3b8"
+      "sha256": "1aaa53d4a258ad6a1815dc59606a259a373619da72f96caa6a0dd57e2aa02510"
     },
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "web_example": true
@@ -771,7 +771,7 @@
     "focus": "#engagement-workspace",
     "file": "screenshots/presentations.png",
     "note": "The first row of resource codes is shown. Scroll down to find the file and custom-resource codes.",
-    "captured_at": "2026-12-14",
+    "captured_at": "2026-12-15",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
       "device_scale_factor": 4.791666666666667,
@@ -783,16 +783,88 @@
         "x": 270,
         "y": 0,
         "width": 1010,
-        "height": 850
+        "height": 905
       },
       "source": "native browser PNG; no resizing or sharpening",
       "dpi": 460,
       "native_pixels": [
         4840,
-        4073
+        4336
       ],
-      "sha256": "96329dbc4b4c37e541a7ed10facc41754c105b5698e47683460dfe7ff13a6972"
+      "sha256": "99bc0b5ebecc74f98c87632dda86ebecd86e05079cdbf8308cc52691ab2064b7"
     }
+  },
+  {
+    "chapter": 5,
+    "id": "donate-qr",
+    "title": "Find the Donate code for a presentation",
+    "route": "view_engagement.php?id=1",
+    "tab": "Presentations",
+    "steps": [
+      "Open the engagement and choose Presentations. Check the title, speaker and scheduled time. Files and QR Codes opens automatically.",
+      "Find Donate. The card shows account donations and net giving for the first two hours, with later payments on recurring plans hidden.",
+      "Select Giving Response for details. Use Statistics to review the link itself or manage its destination."
+    ],
+    "note": "Tracked visits include the copied link. A visit does not identify a donor.",
+    "file": "screenshots/donate-qr.png",
+    "captured_at": "2026-12-15",
+    "capture": {
+      "device_scale_factor": 4.791666666666667,
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "clip": {
+        "x": 332,
+        "y": 221,
+        "width": 517,
+        "height": 558
+      },
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 460,
+      "native_pixels": [
+        2477,
+        2674
+      ],
+      "sha256": "aba12729b1c5ec406976e814a2c727cecd4094bbcfa1478c6a209a51fcdd1325"
+    },
+    "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
+  },
+  {
+    "chapter": 5,
+    "id": "presentation-giving",
+    "title": "Compare Donate visits with account giving",
+    "route": "short_links.php?id=14&giving_hours=2",
+    "web_example": true,
+    "steps": [
+      "Choose an Attribution Window of 1 to 48 hours and select Apply. The window begins at the scheduled presentation time.",
+      "Compare the estimated visit locations with the separate account totals. Select a donation row to open the donor’s Giving History.",
+      "Turn off Hide Non-First Recurring Gifts to include later installments. Here, adding a $50 payment changes the total from $342.45 to $392.45."
+    ],
+    "note": "The 12 anonymous visits and three displayed donations are independent counts. The report cannot match a donation to a visit.",
+    "file": "screenshots/presentation-giving.png",
+    "captured_at": "2026-12-15",
+    "capture": {
+      "device_scale_factor": 4.791666666666667,
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "clip": {
+        "x": 290,
+        "y": 146,
+        "width": 945,
+        "height": 707
+      },
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 460,
+      "native_pixels": [
+        4528,
+        3388
+      ],
+      "sha256": "8ff1d818ac21deabcd028f11f0a59fd04fc605e3a82db6073a68c2cff23e32c8"
+    },
+    "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
   },
   {
     "chapter": 5,
@@ -837,7 +909,7 @@
     "tab": "Presentations",
     "action": "qr-selection",
     "steps": [
-      "Expand Export Presentation and select View QR Codes PDF. Check one or more codes, or use Select all.",
+      "Select Download Selected QR Codes beside the presentation. Check one or more codes, or use Select all.",
       "Drag any row by its handle, whether checked or unchecked. Only checked codes appear in the PDF, in list order from left to right and then top to bottom.",
       "Keyboard users can focus a handle and use Up or Down to move a code. Select Prepare PDF to open the chosen sheet in a new tab, or Cancel to close the dialog."
     ],
@@ -2752,7 +2824,7 @@
       "Choose Archive or Delete a Presentation to jump to instructions for the buttons within each saved presentation block."
     ],
     "file": "screenshots/manual-search.png",
-    "captured_at": "2026-12-14",
+    "captured_at": "2026-12-15",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
       "device_scale_factor": 4.791666666666667,
@@ -2772,7 +2844,7 @@
         4840,
         4073
       ],
-      "sha256": "df8bcc043a29a2504b7a130776f3bb3c935532d9f5b7f652d119b44abe525f77"
+      "sha256": "742294164f4996a9a7f1c3ecd84cda8ec8e4012e1b736099c44cc1cc87419c0c"
     }
   },
   {
@@ -2783,7 +2855,7 @@
     "steps": [
       "In Presentations, expand Export Presentation at the bottom of the card.",
       "Copy Text produces plain text; Copy MD produces Markdown. View PDF opens the branded presentation brief.",
-      "View QR Codes PDF opens a selection dialog. Choose and order the codes, then select Prepare PDF to view, save, or print the landscape sheet."
+      "Download Selected QR Codes opens a selection dialog. Choose and order the codes, then select Prepare PDF to view, save, or print the landscape sheet."
     ],
     "tab": "Presentations",
     "action": "exports",

@@ -64,7 +64,7 @@
       "entry": "Engagements → event → Presentations tab → Edit Presentations",
       "condition": "Edit Presentations is visible only on the Presentations tab. Select the intended presentation; files attach to it, not to the whole event. When private document scanning is enabled, the new file stays pending until its scan passes; the previous approved file remains available. Check the status in Edit Presentations. Duplicate Presentation is inside the intended presentation’s colored banner. It adds an editable copy below that presentation within the same engagement; review its details and Save Changes to generate its own unique QR codes. Clear No presentation required to show the presentation fields.",
       "source_files": {
-        "view_engagement.php": "f0c9ba0f9a89e1b976cf915cf6372846d20e2c42ef31922f5042457553667aef",
+        "view_engagement.php": "5c42fd0055698a1dd9148cd7671421c3ea2f51e5c1d93c28adc11d41db64323c",
         "templates/presentation_form.php": "00cf4f3a8a4270da20bd5efa0f149b672e3b2d17620a1876fc38f0cc859f63d8",
         "edit_engagement.php": "e2258d696bb413c0f719adef6aac277969c2c627a82b835d21f2e14a5a40f40c",
         "presentation_helpers.php": "1bb33a515379eee4c105f5a7721e9919c5393b3d5706c36749b7853a08c88592",
@@ -117,7 +117,7 @@
         "assets/js/task-form.js": "b7ece3b8d1e70806f1b2e3dd2b14fd96480ce5f9fd1e4dad02489ccdbf265299",
         "follow_up_task_helpers.php": "de5a0ba8a1caac0158c26e943479b2de541d57e006b3ce114df18d927c3a6301",
         "moed/tasks/generation.php": "cfe3aef866b6e2fdfea97c77c8e74bfebe3b3d5f8fea25811218e6d231b65578",
-        "moed/tasks/input.php": "52bf58fa9ddd7055545efc30ffdcd5a157494c30b924a8c025a915be1d5f0622",
+        "moed/tasks/input.php": "261dd850ef0126150e637c46038dd30111222a759e50b6b1b5a1ce017025737a",
         "moed/tasks/lifecycle.php": "9f2a415061ae9536e82669a6ec04a7f28000b69b1ff9d583c3426cf28d99619a",
         "moed/tasks/policy.php": "7defc234fe2b0eac7e6f49ef527c658563bab98b06bf688ca10ecbae0d13ba0d",
         "moed/tasks/presentation.php": "552a08c08a59478d5dab1a86ddd02506ce4843d9d93b77fadfd037bdc7334bed",
@@ -232,7 +232,7 @@
       "entry": "Engagements → existing event → Edit Engagement",
       "condition": "Edit the event Start and End, keeping presentations within the date range. Do not create another event to change its dates.",
       "source_files": {
-        "view_engagement.php": "f0c9ba0f9a89e1b976cf915cf6372846d20e2c42ef31922f5042457553667aef",
+        "view_engagement.php": "5c42fd0055698a1dd9148cd7671421c3ea2f51e5c1d93c28adc11d41db64323c",
         "edit_engagement.php": "e2258d696bb413c0f719adef6aac277969c2c627a82b835d21f2e14a5a40f40c",
         "assets/js/date-picker.mjs": "f2eb49279a81ba810499b12deea80c3ddfe15d342dc8bd651c76275636a0f4c2",
         "app/Service/EngagementWrite.php": "2936e68d516f8813ffc748fe4e2d1cc59628595615887989640facdca4d0b8c3",
@@ -316,7 +316,7 @@
       "condition": "Select Tasks before using the Add Task link inside its panel.",
       "source_files": {
         "tasks.php": "e6122a1f839742d5b5190141d4754f2f1821c8be4221d870182e04e225ad1c86",
-        "view_engagement.php": "f0c9ba0f9a89e1b976cf915cf6372846d20e2c42ef31922f5042457553667aef"
+        "view_engagement.php": "5c42fd0055698a1dd9148cd7671421c3ea2f51e5c1d93c28adc11d41db64323c"
       },
       "controls": {
         "tasks-tab": {
@@ -544,7 +544,7 @@
       "entry": "Engagements → event → Presentations → Edit Presentations → bottom of the intended saved presentation block",
       "condition": "Only administrators can permanently delete a saved presentation, after fresh administrator confirmation. Editors may archive instead. Archive/Delete do not save unrelated edits. Remove on an unsaved block and file-removal checkboxes are separate actions. Confirm only the intended presentation; the coach must not select a Delete button among multiple blocks.",
       "source_files": {
-        "view_engagement.php": "f0c9ba0f9a89e1b976cf915cf6372846d20e2c42ef31922f5042457553667aef",
+        "view_engagement.php": "5c42fd0055698a1dd9148cd7671421c3ea2f51e5c1d93c28adc11d41db64323c",
         "edit_engagement.php": "e2258d696bb413c0f719adef6aac277969c2c627a82b835d21f2e14a5a40f40c",
         "templates/presentation_form.php": "00cf4f3a8a4270da20bd5efa0f149b672e3b2d17620a1876fc38f0cc859f63d8",
         "templates/footer.php": "1d217a244076e5ab635b2c4e87e417dc7a0cf202068c063b7302b7117a8df706",

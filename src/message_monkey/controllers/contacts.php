@@ -192,6 +192,10 @@ if($view==='contact'&&$id){
     $givingManaged = subsplashGivingManaged($store);
     $givingRows = [];
     if ($tab === 'giving') {
+        require_once __DIR__.'/../../audience_giving_dashboard.php';
+        $extendedGiving=$canManage && audienceGivingAnalyticsInstalled($store->db);
+        $givingFunds=$extendedGiving ? givingFundNames($store) : [];
+        $schedules=$extendedGiving ? givingSchedules($store,$id) : ['rows'=>[]];
         $givingSize = audiencePageSize($_GET, 'giving_size');
         $givingDirection = \Dnr\Http\RequestInput::enum($_GET,'giving_direction',['asc','desc'],'desc');
         $givingOrder = $givingDirection === 'asc' ? 'ASC' : 'DESC';

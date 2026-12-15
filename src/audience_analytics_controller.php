@@ -6,6 +6,27 @@ function renderAudienceAnalytics(AudienceStore $store,array $audience,string $vi
     $audienceId=$store->audienceId;$id=0;$savedReport=null;
     $h=static fn($v):string=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
     $url=static fn(array $p=[]):string=>'audience.php'.($p?'?'.http_build_query($p):'');
+    if ($view==='analytics' && ($_GET['section'] ?? '')==='giving') {
+        if (!$canManage) { http_response_code(403); exit('Forbidden.'); }
+        if (!in_array($_SERVER['REQUEST_METHOD'],['GET','HEAD'],true)) { http_response_code(405); header('Allow: GET, HEAD'); return; }
+        require_once __DIR__.'/audience_giving_dashboard.php';
+        header('Cache-Control: no-store');
+        $csrf=csrfInput();
+        releaseApplicationSessionLock();
+        $now=new DateTimeImmutable('now',userDisplayTimezone());
+        try { $givingWindow=givingWindow($_GET,$now); }
+        catch (InvalidArgumentException $e) { http_response_code(400); $error=$e->getMessage(); $givingWindow=givingWindow([],$now); }
+        $givingData=givingDashboard($store,$givingWindow);
+        $givingFunds=$givingData['funds'];
+        $section='giving'; $pageTitle='Giving Dashboard';
+        $themeKey=currentAccountKey().':'.$actor.':'.$audienceId;
+        $catalog=[]; $rules=['match'=>'all','rules'=>[]]; $filters=audienceListFilters([]); $segment=$job=null;
+        $workspacePageTitle=applicationPageTitle($pageTitle);
+        $workspaceHeadOptions=['styles'=>['assets/css/pages/audience.min.css','assets/css/pages/audience-analytics.min.css'],'scripts'=>['assets/js/audience.min.js']];
+        $workspaceBodyTemplate='workspace';
+        require __DIR__.'/templates/audience/page.php';
+        return;
+    }
     $reportListParams=['view'=>'analytics','section'=>'reports']+array_intersect_key($_GET,array_flip(['removed','report_search','favorites','list_page','list_size','range','start','end']));
     $reportListUrl=static fn(array $changes=[]):string=>$url(array_replace($reportListParams,$changes));
     if($_SERVER['REQUEST_METHOD']==='POST'){

@@ -3,9 +3,10 @@
     <section class="audience-panel" aria-labelledby="subsplash-donations-title">
         <?php require __DIR__.'/subsplash-donations.php'; ?>
     </section>
+    <?php require __DIR__.'/subsplash-activity.php'; ?>
 </div>
 <?php return; endif; ?>
-<div class="audience-subsplash" data-subsplash-status-url="<?= $h($url(['view'=>'subsplash','status'=>'1'])) ?>" data-subsplash-initial="<?= $h(json_encode($progress, JSON_THROW_ON_ERROR)) ?>">
+<div class="audience-subsplash" data-subsplash-status-url="<?= $h($url(['status'=>'1']+($issuePage['params']??['view'=>'subsplash']))) ?>" data-subsplash-initial="<?= $h(json_encode($progress, JSON_THROW_ON_ERROR)) ?>">
 <section class="audience-panel subsplash-connection" aria-labelledby="subsplash-connection-title">
     <h2 id="subsplash-connection-title">Connect Subsplash Giving</h2>
     <p class="subsplash-intro">Keep giving history current without importing files. Use credentials with read access to Giving and People.</p>
@@ -80,11 +81,18 @@
     <?php endif; ?>
     <?php require __DIR__.'/subsplash-donations.php'; ?>
 </section>
-<details class="audience-panel subsplash-issues"<?= $issues?'':' hidden' ?>><summary>Skipped Donation Details <span data-subsplash-skipped-count>(<?= number_format($progress['skipped']) ?>)</span></summary>
+<?php require __DIR__.'/subsplash-activity.php'; ?>
+<details id="skipped" class="audience-panel subsplash-issues"<?= $issues || !empty($issuePage['search'])?'':' hidden' ?><?= isset($_GET['issue_search'])?' open':'' ?>><summary>Skipped Donation Details <span data-subsplash-skipped-count>(<?= number_format($progress['skipped']) ?>)</span></summary>
     <p>These donations are part of the excluded total. No action is required in MessageMonkey. If the donor or donation information is incorrect, correct it in Subsplash and sync again.</p>
-    <p>Showing up to 25 records from the last completed sync.</p>
-    <div class="audience-table-scroll"><table class="data-table audience-table"><thead><tr><th>Subsplash Donation ID</th><th>Reason</th></tr></thead><tbody>
+    <p>Showing records from the last completed sync.</p>
+    <form method="get" class="audience-actions" action="audience.php#skipped">
+        <input type="hidden" name="view" value="subsplash">
+        <input type="search" name="issue_search" placeholder="Search ID or reason" aria-label="Search Skipped Donations" value="<?= $h($issuePage['search']??'') ?>">
+        <button>Search</button><a href="<?= $h($url(['view'=>'subsplash','download'=>'skipped','issue_search'=>$issuePage['search']??''])) ?>">Export CSV</a>
+    </form>
+    <div class="audience-table-scroll"><table class="data-table audience-table" data-mm-paginated-table><thead><tr><th>Subsplash Donation ID</th><th>Reason</th></tr></thead><tbody>
     <?php foreach ($issues as $issue): ?><tr><td><?= $h($issue['remote_id']) ?></td><td><?= $h($issue['reason']) ?></td></tr><?php endforeach; ?>
     </tbody></table></div>
+    <?php if (isset($pagination)) audiencePagination($pagination); ?>
 </details>
 </div>

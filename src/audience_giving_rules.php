@@ -56,6 +56,23 @@ function audienceCompileGivingRule(array $node, array &$params): string
 {
     $key = $node['field']; $op = $node['operator'];
     $base = ' FROM marketing_donations gd WHERE gd.contact_id=c.id';
+    if ($key === 'giving:schedule') {
+        $schedules = 'SELECT 1 FROM marketing_giving_schedules gs WHERE gs.audience_id=c.audience_id AND gs.contact_id=c.id AND gs.published=1 AND gs.fresh=1';
+        if ($op === 'repeat') {
+            // An unavailable feed never establishes the absence of a commitment.
+            return "(SELECT COUNT(*)$base)>=2 AND (EXISTS (SELECT 1 FROM marketing_giving_schedules s WHERE s.audience_id=c.audience_id AND s.published=1 AND s.fresh=1)
+                OR EXISTS (SELECT 1 FROM marketing_subsplash_state s WHERE s.audience_id=c.audience_id AND JSON_EXTRACT(s.stats_json,'$.schedules')=TRUE))
+                AND NOT EXISTS ($schedules AND gs.status='active')";
+        }
+        $condition = match ($op) {
+            'new'=>"gs.status='active' AND gs.started_at BETWEEN UTC_TIMESTAMP()-INTERVAL 30 DAY AND UTC_TIMESTAMP()",
+            'long_term'=>"gs.status='active' AND gs.started_at<=UTC_TIMESTAMP()-INTERVAL 1 YEAR",
+            'increased','decreased'=>"gs.changed_at>=UTC_TIMESTAMP()-INTERVAL 30 DAY AND gs.amount_cents".($op==='increased'?'>':'<')."gs.previous_cents",
+            'active','paused','canceled','failed'=>"gs.status='$op'",
+            default=>throw new InvalidArgumentException('Choose a recurring gift filter.'),
+        };
+        return "EXISTS ($schedules AND $condition)";
+    }
     if ($key === 'giving:history') return ($op === 'never' ? 'NOT ' : '').'EXISTS (SELECT 1'.$base.')';
     $value = audienceText($node, 'value', 100);
     if (in_array($key, ['giving:date','giving:first','giving:last'], true)) {

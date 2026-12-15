@@ -27,6 +27,29 @@ function audienceDesignColor(mixed $value):string
 {
     if(!is_string($value)||!preg_match('/^#[a-f0-9]{6}$/iD',$value))throw new InvalidArgumentException('Choose a valid color.');return $value;
 }
+function audienceValidateGivingLink(string $url): void
+{
+    $parts=parse_url($url);
+    if (!filter_var($url,FILTER_VALIDATE_URL) || strtolower($parts['scheme']??'')!=='https' ||
+        empty($parts['host']) || isset($parts['user']) || str_contains($url,'*|') || str_contains($url,'\\')) {
+        throw new InvalidArgumentException('Paste a complete HTTPS giving link into the Donate block.');
+    }
+}
+
+/** Use exact destinations from the immutable sent design, including any fund and frequency parameters. */
+function audienceGivingLinks(array $design): array
+{
+    $links=[];
+    foreach ($design['rows']??[] as $row) foreach ($row['columns'] as $column) foreach ($column as $block) {
+        if ($block['type']!=='button' || empty($block['donate'])) continue;
+        $url=$block['url']??'';
+        audienceValidateGivingLink($url);
+        if (trim($block['text']??'')==='') throw new InvalidArgumentException('Enter button text for the Donate block.');
+        $links[hash('sha256',$url)]=$url;
+    }
+    return $links;
+}
+
 function audienceDesignUrl(string $url,bool $image=false):bool
 {
     if($url==='')return true;
@@ -120,6 +143,10 @@ function audienceDesignDocument(array $input):array
                 if(++$count>150||!is_array($block)||!in_array($block['type']??'', ['heading','text','image','button','divider','spacer','image-card','image-group','video','social','code','toc','boxed-text','image-text','share'],true))throw new InvalidArgumentException('Invalid content block or too many blocks.');
                 $type=$block['type'];$b=['type'=>$type,'id'=>audienceDesignKey($block['id']??'block-'.$ri.'-'.$ci.'-'.$bi,$ids)];
                 foreach(['text'=>30000,'alt'=>300,'url'=>2048,'anchor'=>80,'caption'=>2000,'code'=>50000]as$key=>$limit)$b[$key]=audienceDesignString($block[$key]??'',$limit);
+                if ($type==='button' && !empty($block['donate'])) {
+                    $b['donate']=true;
+                    if ($b['url']!=='') audienceValidateGivingLink($b['url']);
+                }
                 if ($type === 'video') {
                     // Older designs stored only the caption text.
                     $b['showCaption'] = $block['showCaption'] ?? (mb_trim($b['caption']) !== '');
@@ -265,7 +292,7 @@ function audienceDesignRenderDocument(array $d,?array $context=null):string
                 elseif($type==='social'){foreach($b['social']as$link)$content.='<a href="'.$e($link['url']).'" style="display:inline-block;margin:8px;color:'.$s['link'].'">'.$e($link['label']).'</a>';}
                 elseif($type==='code'){$safe=audienceDesignSafeCode('<html><body>'.$b['code'].'</body></html>');$content=preg_replace('~^.*?<body[^>]*>|</body>.*$~s','',$safe['html']);}
                 elseif($type==='toc')$content=$tocHtml;
-                elseif($type==='button'){$buttonBackground=in_array('background',$b['inherit'],true)?$s['button']:$b['background'];$radius=in_array('radius',$b['inherit'],true)?$s['buttonRadius']:$b['radius'];$border=array_intersect_key($b['styles'],array_flip(['borderColor','borderWidth','borderStyle']));$content='<a href="'.$e($b['url']?:'https://example.com').'" style="display:inline-block;padding:14px 24px;background:'.$buttonBackground.';color:'.($b['styles']['color']??$s['buttonText']).';border-radius:'.$radius.'px;text-decoration:none;'.audienceDesignCss($border).'">'.$text.'</a>';foreach(['borderColor','borderWidth','borderStyle']as$key)unset($style[$key]);} 
+                elseif($type==='button'){$buttonBackground=in_array('background',$b['inherit'],true)?$s['button']:$b['background'];$radius=in_array('radius',$b['inherit'],true)?$s['buttonRadius']:$b['radius'];$border=array_intersect_key($b['styles'],array_flip(['borderColor','borderWidth','borderStyle']));$content='<a href="'.$e($b['url']?:(!empty($b['donate'])?'#':'https://example.com')).'" style="display:inline-block;padding:14px 24px;background:'.$buttonBackground.';color:'.($b['styles']['color']??$s['buttonText']).';border-radius:'.$radius.'px;text-decoration:none;'.audienceDesignCss($border).'">'.$text.'</a>';foreach(['borderColor','borderWidth','borderStyle']as$key)unset($style[$key]);}
                 elseif($type==='divider'){$dividerWidth=in_array('dividerWidth',$b['inherit'],true)?$s['dividerWidth']:$b['dividerWidth'];$dividerHeight=in_array('dividerHeight',$b['inherit'],true)?$s['dividerHeight']:$b['dividerHeight'];$content='<div class="email-divider" style="margin:0 auto;width:'.$dividerWidth.'%;border-top:'.$dividerHeight.'px '.($b['styles']['borderStyle']??'solid').' '.$b['color'].'"></div>';$responsive.='.'. $class.' .email-divider{width:'.($mobileStyle['dividerWidth']??$d['mobile']['dividerWidth']??$dividerWidth).'%!important;border-top-width:'.($mobileStyle['dividerHeight']??$d['mobile']['dividerHeight']??$dividerHeight).'px!important}';} 
                 elseif($type==='spacer')$content='<div style="height:'.$b['height'].'px">&nbsp;</div>';
                 if(in_array($type,['text','heading'],true)&&$b['url']!=='')$content='<a href="'.$e($b['url']).'" style="color:'.$s['link'].'">'.$content.'</a>';

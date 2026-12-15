@@ -59,9 +59,10 @@ function normalizeFollowUpTaskInput(
             throw new InvalidArgumentException('Select a valid task assignee.');
         }
         $assigned_to = (int) $assigned_raw;
+        // Keep the assignee active until commit, including for read-only access to users.
         $assignee_stmt = $conn->prepare(
             "SELECT id FROM users
-             WHERE id = ? AND account_status = 'active' FOR UPDATE"
+             WHERE id = ? AND account_status = 'active' FOR SHARE"
         );
         if (!$assignee_stmt) {
             throw new RuntimeException('Unable to verify the task assignee.');

@@ -1,17 +1,20 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__.'/audience_flow_giving.php';
+
 const AUDIENCE_FLOW_TRIGGERS = [
     'signup'=>'Signs Up','profile'=>'Audience Field Changes','tag'=>'Tag Added','untag'=>'Tag Removed',
     'group'=>'Joins Group','ungroup'=>'Leaves Group','date'=>'Date','birthday'=>'Birthday',
     'anniversary'=>'Signup Anniversary','open'=>'Opens Email','click'=>'Clicks Email','complaint'=>'Reports Email as Spam',
     'survey'=>'Responds to Survey','flow'=>'Completes Flow','status'=>'Email Subscription Status Changes','manual'=>'Added Manually',
+    ...AUDIENCE_GIVING_TRIGGERS,
 ];
 const AUDIENCE_FLOW_NODES = [
     'email'=>'Send Email','delay'=>'Time Delay','wait'=>'Wait for Trigger','until'=>'Wait Until',
     'condition'=>'Conditional Split','split'=>'Percentage Split','tag'=>'Tag/Untag',
     'group'=>'Group/Ungroup','update'=>'Update Connection','unsubscribe'=>'Unsubscribe',
-    'archive'=>'Archive Connection','exit'=>'Exit Flow',
+    'task'=>'Create MOED Task','archive'=>'Archive Connection','exit'=>'Exit Flow',
 ];
 
 const AUDIENCE_FLOW_RUN_LABELS = [
@@ -61,11 +64,13 @@ function audienceFlowTemplates(): array
                 'birthday','date'=>['Choose a birthday or date field and check the local delivery time.'],
                 'anniversary'=>['Uses the connection’s creation date in this MessageMonkey audience.'],
                 'flow'=>['Choose an existing source flow.'],
+                'gift_fund'=>['Choose a published fund or sub-fund.'],
                 'open','click'=>['Choose a source email, or explicitly watch any email.'],
                 'survey'=>['Choose a survey, or explicitly watch any verified survey response.'],
                 'profile'=>['Choose the audience field to watch, or explicitly watch all profile changes.'],
                 default=>[]},
                 in_array('condition',$steps,true)?['Set the audience conditions for the Yes and No paths.']:[],
+                in_array('task',$steps,true)?['Choose a task owner and due date.']:[],
                 in_array('tag',$steps,true)?['Choose the tag to apply.']:[],
                 in_array('email',$steps,true)?['Choose the email designs in the builder.','Email requires a subscribed connection and qualified delivery.']:[]),
             'summary'=>array_map(static fn($step)=>AUDIENCE_FLOW_NODES[$step],$steps)],$extra);
@@ -108,6 +113,15 @@ function audienceFlowTemplates(): array
             'summary'=>['Choose the source flow.','After it finishes, wait one day and send the next message.']]),
         'opened'=>$make('Identify connections who open','Apply an audience tag when a selected email is observed as opened.','open',['tag'],'manage','Contact management',[
             'summary'=>['Listen for an observed open with recognized bots excluded.','Add your selected tag; privacy proxy opens may still be counted.']]),
+        'donor-welcome'=>$make('Thank a First-Time Donor','Send a personal welcome after a first gift. Only subscribed connections can receive email.','gift_first',['email'],'welcome','Giving'),
+        'donor-recurring'=>$make('Welcome a Recurring Donor','Welcome new monthly and other recurring partners.','gift_recurring',['email'],'welcome','Giving'),
+        'donor-large'=>$make('Follow Up on a Large Gift','Assign a personal follow-up for a net donation over $1,000.','gift_large',['task'],'manage','Giving',['trigger_settings'=>['value'=>'1000'],'node_settings'=>[['label'=>'Thank a donor personally','due_days'=>2]]]),
+        'donor-milestone'=>$make('Recognize a Giving Milestone','Assign a staff follow-up when lifetime net giving reaches a threshold.','gift_milestone',['task'],'manage','Giving',['trigger_settings'=>['value'=>'5000'],'node_settings'=>[['label'=>'Recognize a giving milestone','due_days'=>3]]]),
+        'donor-canceled'=>$make('Check In After Cancellation','Create a follow-up when a recurring commitment is canceled.','gift_canceled',['task'],'manage','Giving',['node_settings'=>[['label'=>'Check in with a partner','due_days'=>3]]]),
+        'donor-return'=>$make('Welcome a Returning Donor','Thank a donor who resumes giving after a gap.','gift_resumed',['email'],'reengage','Giving',['trigger_settings'=>['value'=>'90']]),
+        'donor-lapse'=>$make('Reconnect With a Lapsed Donor','Check in after a period without a gift.','gift_lapsed',['email'],'reengage','Giving',['trigger_settings'=>['value'=>'90']]),
+        'donor-anniversary'=>$make('Celebrate a Giving Anniversary','Share an impact update on the anniversary of the first gift.','gift_anniversary',['email'],'nurture','Giving'),
+        'donor-fund'=>$make('Send a Fund Update','Thank a donor for supporting a specific fund or sub-fund.','gift_fund',['email'],'nurture','Giving'),
         'cleanup'=>$make('Archive unsubscribed or cleaned connections','Keep the audience organized when email permission is removed or an address is cleaned.','status',['archive'],'manage','Contact management',[
             'recommended'=>true,'trigger_settings'=>['value'=>'unsubscribed'],'additional_triggers'=>[['type'=>'status','value'=>'cleaned']],
             'entry'=>['match'=>'any','rules'=>[['field'=>'email_status','operator'=>'is','value'=>'unsubscribed'],['field'=>'email_status','operator'=>'is','value'=>'cleaned']]],
@@ -158,6 +172,10 @@ function audienceFlowDocument(array $raw): array
         $node=['id'=>$n['id'],'type'=>$n['type'],'label'=>audienceText($n,'label',100)?:AUDIENCE_FLOW_NODES[$n['type']]];
         foreach(['next','yes','no','field','value','event','time']as$key)$node[$key]=audienceText($n,$key,$key==='value'?1000:50);
         foreach(['tag_id','option_id','campaign_id','seconds','timeout','percent']as$key)$node[$key]=max(0,min($key==='percent'?100:31622400,(int)($n[$key]??0)));
+        if ($node['type']==='task') {
+            $node['assignee']=max(0,(int)($n['assignee']??0));
+            $node['due_days']=(int)($n['due_days']??0);
+        }
         $node['remove']=!empty($n['remove']);$node['rules']=is_array($n['rules']??null)?$n['rules']:['match'=>'all','rules'=>[]];
         if(isset($n['trigger'])){if(!is_array($n['trigger'])||!in_array($n['trigger']['type']??'',['signup','profile','tag','untag','group','ungroup','open','click','complaint','survey','flow'],true))throw new InvalidArgumentException('Choose a wait trigger.');$node['trigger']=array_intersect_key($n['trigger'],array_flip(['type','id','field','value']));}
         $d['nodes'][]=$node;

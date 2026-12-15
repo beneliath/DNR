@@ -104,6 +104,15 @@ function renderAudienceFlowWorkspace(AudienceStore $store,array $audience,string
     $fields=$editing?$store->fields():[];
     $catalog=$editing?$store->catalog():[];
     $rules=['match'=>'all','rules'=>[]];$filters=audienceListFilters([]);$segment=null;$job=null;$editorRecovery=null;
+    $taskOwners=$givingFunds=[];
+    if ($editing && $canManage) {
+        $taskOwners=$store->all("SELECT id,username FROM users WHERE account_status='active' AND role IN ('admin','editor') ORDER BY username,id");
+        if (audienceGivingAnalyticsInstalled($store->db)) {
+            require_once __DIR__.'/audience_giving_dashboard.php';
+            $givingFunds=givingFundNames($store);
+            natcasesort($givingFunds);
+        }
+    }
     $campaignOptions=[];
     if($editing||($view==='automations'&&$classic&&$canManage)){
         // Sort only IDs. Including draft_json in this sort can exceed MySQL's sort buffer on one newsletter.

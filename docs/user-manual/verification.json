@@ -1,8 +1,8 @@
 {
-  "pages": 207,
-  "screenshots": 127,
-  "internal_links": 1784,
-  "bookmarks": 414,
+  "pages": 210,
+  "screenshots": 129,
+  "internal_links": 1809,
+  "bookmarks": 417,
   "chapter_targets": "14/14 valid",
   "walkthrough_layout": "all screenshots, captions, and steps remain on one page",
   "external_pdf_actions": 0,
@@ -22,19 +22,19 @@
     "column_gutters": "clear",
     "full_width_reference_blocks": 8,
     "automatic_word_breaks": 0,
-    "sparse_reference_pages_checked": 77,
+    "sparse_reference_pages_checked": 78,
     "stray_continuation_pages": 0,
     "paragraph_widows_and_orphans": "disabled",
     "screenshot_footer_policy": "Copyright line only; decorative footer artwork and text omitted"
   },
   "release": {
-    "version": "2.12.20",
-    "edition_date": "December 14, 2026",
+    "version": "3.0.0",
+    "edition_date": "December 15, 2026",
     "cover_and_metadata": "verified"
   },
   "screenshot_quality": {
-    "native_png_figures": 127,
-    "lossless_embedded_figures": 127,
+    "native_png_figures": 129,
+    "lossless_embedded_figures": 129,
     "source_capture_dpi": 460,
     "minimum_effective_dpi": 460.0,
     "source_pixels": "identical to included capture pixels",

@@ -84,6 +84,7 @@ $reportTotals=$store->analyticsTotals($deliveryReport);$reportTotals['delayed']=
 <?php if(!empty($delivery['resend_due_at'])): ?><h3>Automatic Resend</h3><p><?= !empty($delivery['resend_created_at'])?'Resend processing started or was cancelled.':'Scheduled for '.$h(formatUserTimestamp($delivery['resend_due_at'])).' after the original delivery completes.' ?></p><?php if($canSend&&empty($delivery['resend_created_at'])&&$state!=='cancelled'): ?><form method="post" data-confirm="Cancel the pending automatic resend?"><?php $dispatchForm('campaign_runtime_operation',['version'=>$delivery['version'],'operation'=>'cancel-resend']); ?><button>Cancel Automatic Resend</button></form><?php endif; ?><?php endif; ?>
 </section>
 <?php endif; ?>
+<?php if (isset($givingResponse)) require __DIR__.'/campaign-giving.php'; ?>
 <?php if($deliveryRows): ?>
 <details class="campaign-delivery-card campaign-recipient-activity">
     <summary><h2>Recent Recipient Activity</h2></summary>

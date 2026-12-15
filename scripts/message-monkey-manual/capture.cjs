@@ -21,6 +21,10 @@ const examples = fs.existsSync(path.join(work, 'signup-examples.json'))
   ? JSON.parse(fs.readFileSync(path.join(work, 'signup-examples.json')))
   : null;
 function captureRoute(shot) {
+  if (shot.id === 'campaign-giving' && process.env.DNR_MANUAL_RESPONSE_JSON) {
+    const {campaign} = JSON.parse(fs.readFileSync(process.env.DNR_MANUAL_RESPONSE_JSON));
+    return 'audience.php?view=campaign-delivery&id=' + Number(campaign);
+  }
   if (shot.id === 'report-builder' && fs.existsSync(path.join(work, 'fixture.json'))) {
     const {report} = JSON.parse(fs.readFileSync(path.join(work, 'fixture.json')));
     if (report) return 'audience.php?view=analytics&section=custom&report=' + encodeURIComponent(report);
@@ -123,6 +127,16 @@ function totp() {
       if (shot.id === 'interaction-locations' && /map could not be loaded/i.test(body)) throw Error('The live interaction map did not render; inspect its browser log.');
       if (pageErrors.length) throw Error('Browser error: ' + pageErrors.join('; '));
       if (/Fatal error:|Warning:.*\.php on line|Uncaught .*Error:/.test(body)) throw Error('Application error in rendered page: ' + body.slice(-1300));
+      // Panels near the bottom of a page may reach the scroll limit before the requested offset.
+      if (shot.frame_focus) {
+        const box = await page.locator(shot.focus).first().boundingBox();
+        const padding = 12;
+        const clip = {x:Math.floor(box.x)-padding, y:Math.floor(box.y)-padding,
+          width:Math.ceil(box.width)+2*padding, height:Math.ceil(box.height)+2*padding};
+        if (clip.x < 0 || clip.y < 0 || clip.x+clip.width > page.viewportSize().width || clip.y+clip.height > page.viewportSize().height)
+          throw Error('The complete panel must fit inside the capture viewport.');
+        shot.clip = clip;
+      }
       const file = 'screenshots/' + shot.id + '.png';
       const png = await page.screenshot({ type: 'png', scale: 'device', animations: 'disabled', ...(shot.clip ? { clip: shot.clip } : {}) });
       if (shot.web_example) await captureWebExample(page, shot.id, png);

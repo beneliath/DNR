@@ -32,6 +32,75 @@
   margin-block: 1.75rem 2.5rem;
   min-width: 0;
 }
+.qr-giving-header { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; justify-content: space-between; }
+.qr-giving-header h2, .qr-giving-header p, .qr-giving-window :is(label, select, button) { margin: 0; }
+.qr-giving-window { display: grid; grid-template-columns: max-content auto; align-items: center; gap: .9rem; max-width: 100%; }
+.qr-giving-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .9rem; }
+.qr-giving-controls :is(select, button) { min-height: 44px; margin-block: 0 !important; }
+.qr-giving-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; margin: 1.5rem 0; }
+.qr-giving-metrics div { padding: 1rem; border: 1px solid var(--border); border-radius: 10px; }
+.qr-giving-metrics dt { font-size: .9rem; }
+.qr-giving-metrics dd { margin: .35rem 0 0; font-size: 1.45rem; font-variant-numeric: tabular-nums; font-weight: 650; overflow-wrap: anywhere; }
+.qr-giving .field-help:last-child { margin-bottom: 0; }
+.qr-giving-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1.5rem clamp(1.5rem, 4vw, 3.5rem);
+  border-top: 1px solid var(--border);
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
+}
+.qr-giving-details section { min-width: 0; scroll-margin-top: 6rem; }
+.qr-giving-details h3 { display: flex; align-items: center; min-height: 40px; font-size: 1.1rem; margin: 0 0 .75rem; }
+.qr-giving-donation-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .75rem; }
+.qr-giving-donation-heading :is(h3, form) { margin: 0; }
+#giving-donations button.qr-giving-switch {
+  align-items: center; gap: .55rem; margin: 0; padding: 0 !important;
+  background: transparent !important; color: inherit !important; border: 0; box-shadow: none !important;
+  font-size: .875rem !important; font-weight: 600; white-space: normal; text-align: left;
+}
+.qr-giving-switch::before {
+  content: ""; flex: none; width: 2.25rem; height: 1.25rem; border-radius: 1rem;
+  background: radial-gradient(circle at .625rem center, white .42rem, transparent .47rem) #64748b;
+}
+.qr-giving-switch[aria-checked="true"]::before {
+  background: radial-gradient(circle at calc(100% - .625rem) center, white .42rem, transparent .47rem) #6755d9;
+}
+.qr-giving-switch:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.qr-giving-details p { color: var(--text-muted); font-size: .9rem; line-height: 1.55; margin: .85rem 0 0; }
+.qr-giving-details table { width: 100%; margin: 0; border-collapse: collapse; }
+.qr-giving-details :is(th, td) { text-align: left; vertical-align: middle; padding: .75rem .25rem; overflow-wrap: anywhere; }
+.qr-giving-details thead th { font-weight: 500; color: var(--text-muted); padding-block: .45rem; }
+.qr-giving-details tbody tr { border-top: 1px solid var(--border); }
+.qr-giving-details tbody th { font-weight: 500; }
+.qr-giving-details tr > :last-child { text-align: right; font-variant-numeric: tabular-nums; padding-left: .8rem; }
+#giving-locations tr > :last-child { white-space: nowrap; }
+.qr-giving-details td { font-weight: 650; }
+.qr-giving-details time { display: block; margin-top: .2rem; color: var(--text-muted); font-size: .85rem; font-weight: 400; }
+/* One native donor link per row, including the timestamp and amount. */
+#giving-donations tbody tr { position: relative; }
+#giving-donations tbody a::after { content: ""; position: absolute; inset: 0; cursor: pointer; }
+#giving-donations tbody tr:is(:hover, :focus-within) > :is(th, td) { background: var(--surface-hover); }
+#giving-donations tbody a:focus-visible::after { outline: 2px solid currentColor; outline-offset: -2px; }
+@media (max-width: 850px) {
+  .qr-giving-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .qr-giving-details { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+  .qr-giving-metrics { grid-template-columns: minmax(0, 1fr); }
+  .qr-giving-window, .qr-giving-controls { gap: .5rem; }
+  .qr-giving-window label { font-size: .82rem; line-height: 1.3; }
+  #giving-hours { font-size: .875rem; padding-inline: .5rem 1.75rem; width: 100%; min-width: 0; }
+  #giving-hours + button { padding-inline: .5rem !important; }
+}
+@media (max-width: 390px) {
+  .short-link-report.qr-giving { padding-inline: .75rem; }
+  .qr-giving-window, .qr-giving-controls { gap: .35rem; }
+  .qr-giving-window label { font-size: .8rem; overflow-wrap: normal; }
+  .qr-giving-window { width: 100%; grid-template-columns: minmax(0, max-content) minmax(10.25rem, 1fr); }
+  .qr-giving-controls { grid-template-columns: minmax(0, 1fr) auto; }
+  .qr-giving-controls button { white-space: nowrap; }
+}
 .dark-mode .short-link-report {
   --stats-row-hover: #713b10;
   --stats-marker: #fb923c;

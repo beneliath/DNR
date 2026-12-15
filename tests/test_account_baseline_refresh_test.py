@@ -22,6 +22,16 @@ from install_test_account_refresh_schedule import scheduled_crontab,BEGIN,END
 
 
 class BaselineRefreshTest(unittest.TestCase):
+    def test_presentation_sample_follows_chicago_summer_and_winter_time(self):
+        for anchor,hour in [('2026-03-09',16),('2026-11-02',17),('2027-01-01',17)]:
+            day=datetime.date.fromisoformat(anchor)
+            visits=refresh_operator.presentation_visits(day)
+            self.assertEqual({row[0] for row in visits},{948})
+            self.assertEqual(sum(row[-1] for row in visits),12)
+            self.assertEqual(len({row[-2] for row in visits}),5)
+            self.assertEqual({row[1] for row in visits},
+                {f'{day-datetime.timedelta(days=1)} {h}:00:00' for h in (hour,hour+1)})
+
     def test_subsplash_chart_rolls_forward_by_chicago_date(self):
         script=str(ROOT/'scripts/test_account_subsplash_samples.php')
         def plan(day):
@@ -33,6 +43,10 @@ class BaselineRefreshTest(unittest.TestCase):
                 current=plan(day)
                 following=plan(day+datetime.timedelta(days=1))
                 self.assertEqual((current['account'],current['anchor']),('test-account',date))
+                self.assertEqual((current['donors'],current['schedules'],current['funds']),(180,18,5))
+                self.assertGreater(current['history_donations'],current['donations']*5)
+                self.assertGreater(current['history_cents'],current['total_cents'])
+                self.assertTrue(all(current[key]>0 for key in ['recurring_gifts','split_gifts','fee_cents']))
                 self.assertEqual(len(current['bins']),90)
                 self.assertEqual(len(current['cents']),90)
                 self.assertEqual(sum(current['bins']),current['donations'])
@@ -49,7 +63,10 @@ class BaselineRefreshTest(unittest.TestCase):
 
     def test_subsplash_configuration_is_preserved_and_runtime_state_is_cleared(self):
         self.assertIn('marketing_subsplash_settings', PRESERVE)
-        for table in ['marketing_subsplash_state','marketing_subsplash_profiles','marketing_subsplash_gifts']:
+        for table in ['marketing_giving_schedules','marketing_giving_funds']:
+            self.assertIn(table,MESSAGE_MONKEY_TABLES)
+            self.assertNotIn(table,CLEAR_TABLES)
+        for table in ['marketing_subsplash_state','marketing_subsplash_profiles','marketing_subsplash_gifts','marketing_subsplash_requests']:
             self.assertIn(table, CLEAR_TABLES)
             self.assertNotIn(table, PRESERVE)
 

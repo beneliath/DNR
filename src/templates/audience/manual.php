@@ -1,6 +1,11 @@
 <?php
 require_once dirname(__DIR__) . '/manual-example.php';
 $manualExamples = [
+    'subsplash-sync' => ['subsplash-activity', 'Hourly Requests and Last Completed Sync'],
+    'giving-dashboard' => ['giving-dashboard', 'Compare Donations and Net Giving'],
+    'donate-block' => ['donate-block', 'Set a Subsplash Giving Link'],
+    'campaign-giving' => ['campaign-giving', 'Compare Giving After Delivery and Clicks'],
+    'giving-trigger' => ['giving-trigger', 'Set a Net Gift Threshold'],
     'home-numbers' => ['home', 'Current Audience Totals and Email Snapshot'],
     'quick-jump' => ['message-jump', 'Find Campaigns with Quick Jump'],
     'connection-notes' => ['connection-notes', 'Search and Sort Connection Notes'],
@@ -8,7 +13,8 @@ $manualExamples = [
 // Give the introduction, longer procedures and the Connection Notes example a full row.
 $manualWideTopics = [
     'workspace', 'audience-settings', 'connection-notes', 'import-donations', 'subsplash-sync',
-    'delivery-results', 'build-flow', 'publish-form',
+    'donate-block', 'campaign-giving', 'giving-trigger', 'presentation-giving',
+    'giving-dashboard', 'delivery-results', 'build-flow', 'publish-form',
 ];
 /** @var bool $canManage Permission supplied by renderAudienceManual(). */
 /** @var bool $canDelete Permission supplied by renderAudienceManual(). */

@@ -70,13 +70,40 @@ try {
 $backup=['account_key'=>currentAccountKey(),'sha256'=>hash('sha256','disposable-backup'),'expires_at'=>time()+3600];
 $input['version']=$stored['version'];$input['client_secret']='';$input['enabled']=1;$input['replace_history']='1';subsplashSaveSettings($s,$input,$backup);
 $fail=false;$pauseDuringRequest=false;$requests=[];$unexpectedProfile=false;
-$transport=static function(string $url,?string $body,array $headers)use(&$gifts,&$profiles,&$fail,&$pauseDuringRequest,&$requests,&$unexpectedProfile,$s):array {
+require_once $source.'/audience_giving_dashboard.php';
+require_once $source.'/audience_subsplash_monitor.php';
+$extraSchedule=null;
+$scheduledAmount=4500;
+$denySchedules=false;
+$gifts[0]['frequency']='recurring';
+$gifts[0]['_embedded']['recurring']=['id'=>subsplashFixtureId(910)];
+$gifts[0]['designations']=[
+    ['fund'=>subsplashFixtureId(808),'amount'=>['currency'=>'USD','value'=>2345]],
+    ['fund'=>subsplashFixtureId(809),'amount'=>['currency'=>'USD','value'=>10000]],
+];
+$transport=static function(string $url,?string $body,array $headers)use(&$extraSchedule,&$scheduledAmount,&$denySchedules,&$gifts,&$profiles,&$fail,&$pauseDuringRequest,&$requests,&$unexpectedProfile,$s):array {
     if($body!==null)return ['status'=>200,'body'=>'{"access_token":"fixture-access","expires_in":3600}'];
     parse_str((string)parse_url($url,PHP_URL_QUERY),$q);
     $requests[]=['path'=>parse_url($url,PHP_URL_PATH),'query'=>$q];
     subsplashExpect(($q['filter']['org_key']??'')==='TEST0001','Every resource request is organization-scoped.');
     if($pauseDuringRequest){$pauseDuringRequest=false;$settings=subsplashSettings($s);subsplashSaveSettings($s,['version'=>$settings['version'],'org_key'=>'TEST0001','client_id'=>subsplashFixtureId(999),'interval_minutes'=>60]);}
-    if(str_contains($url,'/people/')){
+    if(str_contains($url,'/payments/v1/funds')){
+        $kind='funds';
+        $rows=[['id'=>subsplashFixtureId(808),'name'=>'Missions','org_key'=>'TEST0001'],
+            ['id'=>subsplashFixtureId(809),'name'=>'Pantry','org_key'=>'TEST0001','_embedded'=>['parent-fund'=>['id'=>subsplashFixtureId(808)]]]];
+        $total=2;
+    } elseif (str_contains($url,'/recurring-donations')) {
+        if($denySchedules)return ['status'=>403,'body'=>'private failure'];
+        $kind='recurring-donations';
+        $status=$q['filter']['status'];
+        $rows=[['id'=>subsplashFixtureId(910+array_search($status,SUBSPLASH_SCHEDULE_STATUSES,true)),
+            'org_key'=>'TEST0001','currency'=>'USD','status'=>$status,'created_at'=>'2024-02-15T16:00:00Z',
+            'next_process_at'=>'2027-01-03T15:00:00Z','recurrence_rule'=>"DTSTART:20261214T070000Z\r\nRRULE:FREQ=WEEKLY;INTERVAL=2",
+            'designations'=>[['fund'=>subsplashFixtureId(809),'amount'=>['currency'=>'USD','value'=>$scheduledAmount]]],
+            '_embedded'=>['profile'=>['id'=>subsplashFixtureId(2)]]]];
+        if (($extraSchedule['status']??null)===$status) $rows[]=array_replace($rows[0],$extraSchedule);
+        $total=count($rows);
+    } elseif(str_contains($url,'/people/')){
         $kind='profiles';$rows=isset($q['filter']['id'])?array_values(array_filter($profiles,fn($p)=>in_array($p['id'],explode(',',$q['filter']['id']),true))):array_slice(array_values($profiles),0,1);
         if($unexpectedProfile && $rows)$rows[0]['id']=subsplashFixtureId(9876);
         $total=isset($q['filter']['id'])?count($rows):count($profiles);
@@ -103,7 +130,16 @@ $fail=false;subsplashQueue($s,false);
 $finish=static function()use($db,$s,$transport):void {for($n=0;$n<30;$n++){processSubsplashSync($db,$transport);$state=subsplashSettings($s);if($state['last_error']!=='')throw new RuntimeException($state['last_error']);if($state['phase']==='idle' && $state['last_success_at'])return;}throw new RuntimeException('Sync did not finish.');};
 $finish();
 $stats=audienceJson(subsplashSettings($s)['stats_json']);
-subsplashExpect($stats['mode']==='full' && $stats['fetched']===104 && $stats['checkpoint']['version']===1,'The first successful full download establishes a checkpoint.');
+subsplashExpect(($s->one('SELECT recurring_id FROM marketing_donations WHERE subsplash_id=?',[$gifts[0]['id']])['recurring_id']??null)===subsplashFixtureId(910),'Published gift retains its recurring plan.');
+subsplashExpect($stats['mode']==='full' && $stats['fetched']===104 && $stats['checkpoint']['version']===2,'The first successful full download establishes a checkpoint.');
+$dashboard=givingDashboard($s,givingWindow([],new DateTimeImmutable('2026-11-01 23:30:00',$zone)));
+subsplashExpect($dashboard['count']===89 && $dashboard['net']===89*12000 && $dashboard['fees']===89*345,'Published fee and net totals reconcile.');
+subsplashExpect($dashboard['groups']['Funds and Sub-Funds']['Missions › Pantry']===10000 && $dashboard['groups']['Funds and Sub-Funds']['Missions']===2345,'Splits and sub-funds are allocated only once.');
+subsplashExpect($dashboard['schedules']['active']===1 && $dashboard['schedules']['forecast']===4500*26 && count($dashboard['schedules']['rows'])===4,'Only active schedules count toward projections.');
+subsplashExpect(count(givingSchedules($s,$ids[1])['rows'])===4 && !givingSchedules($other)['rows'],'Profiles and audiences isolate schedules.');
+$api=subsplashApiActivity($s,subsplashSettings($s));
+subsplashExpect($api['failed']>0 && $api['last'] && $api['requests']===array_sum($api['hours']) && $stats['added']===89,'Only measured calls appear in the activity monitor.');
+$scheduledAmount=5500;
 $profileRequests=array_values(array_filter($requests,fn($request)=>isset($request['query']['filter']['id'])));
 subsplashExpect(count($profileRequests)===1 && count(explode(',',$profileRequests[0]['query']['filter']['id']))===7 && $profileRequests[0]['query']['include']==='address','Donor profiles and expanded mailing addresses are downloaded together in a bounded batch.');
 foreach($expected as $id=>$person)subsplashExpect($s->one('SELECT email,first_name,email_status,is_archived,custom_json FROM marketing_contacts WHERE id=?',[$id])===$person,'All five email states, archive flags and contact details are preserved.');
@@ -121,6 +157,16 @@ subsplashExpect(array_filter(subsplashDonationChart($s,strtotime('2026-11-02 06:
     'The chart counts each included donation once at the provider time, regardless of the date of the sync.');
 $requests=[];subsplashQueue($s,false);$finish();subsplashExpect((int)$s->one('SELECT COUNT(*) n FROM marketing_donations d JOIN marketing_contacts c ON c.id=d.contact_id WHERE c.audience_id=?',[$s->audienceId])['n']===$total,'An empty incremental download preserves all prior gifts.');
 $stats=audienceJson(subsplashSettings($s)['stats_json']);
+$again=givingDashboard($s,givingWindow([],new DateTimeImmutable('2026-11-01 23:30:00',$zone)));
+subsplashExpect($again['groups']===$dashboard['groups'] && $again['schedules']['forecast']===5500*26 && $stats['updated']===0 && $stats['added']===0,'Incremental copies preserve metadata and refresh commitments.');
+foreach (['active','increased','canceled','failed','long_term'] as $op) {
+    [$sql,$params]=audienceCompileRules(['field'=>'giving:schedule','operator'=>$op],audienceRuleCatalog([],[],[]));
+    subsplashExpect((bool)$s->one("SELECT c.id FROM marketing_contacts c WHERE c.id=? AND ($sql)",[$ids[1],...$params]),'Recurring condition '.$op);
+}
+$denySchedules=true;subsplashQueue($s,false);$finish();
+subsplashExpect(!givingSchedules($s)['available'] && $s->givingSummary($ids[1])['total']>0,'An unavailable optional feed suppresses stale projections but keeps published giving.');
+$denySchedules=false;
+subsplashExpect(($s->one('SELECT recurring_id FROM marketing_donations WHERE subsplash_id=?',[$gifts[0]['id']])['recurring_id']??null)===subsplashFixtureId(910),'Published gift retains its recurring plan.');
 subsplashExpect($stats['mode']==='incremental' && $stats['fetched']===0 && $stats['downloaded']===104,'Later runs request only changed donations and retain the full published snapshot.');
 subsplashExpect(isset($requests[0]['query']['filter']['updated_at.min'],$requests[0]['query']['filter']['updated_at.max']) && !isset($requests[0]['query']['filter']['auth_date.max']),'Incremental requests use a bounded updated-at window.');
 subsplashExpect($s->person((int)$new['id'])['custom']===$recordedDetails,'Existing mailing addresses and phone values are not overwritten by later source changes.');
@@ -155,7 +201,7 @@ $fail=false;subsplashQueue($s,false);$finish();
 subsplashExpect((int)$s->one('SELECT COUNT(*) n FROM marketing_subsplash_gifts WHERE audience_id=?',[$s->audienceId])['n']===105,'A successful retry removes abandoned staging rows without duplicating gifts.');
 
 $checkpoint=audienceJson(subsplashSettings($s)['stats_json'])['checkpoint'];$unexpectedProfile=true;subsplashQueue($s,false);
-for($n=0;$n<10 && subsplashSettings($s)['last_error']==='';$n++)processSubsplashSync($db,$transport);
+for($n=0;$n<20 && subsplashSettings($s)['last_error']==='';$n++)processSubsplashSync($db,$transport);
 subsplashExpect(str_contains(subsplashSettings($s)['last_error'],'unexpected donor profile') && audienceJson(subsplashSettings($s)['stats_json'])['checkpoint']===$checkpoint,'An unexpected profile in a batch fails safely without publishing or advancing the checkpoint.');
 $unexpectedProfile=false;
 
@@ -166,13 +212,24 @@ $withoutStatus=$completeProfiles;
 unset($withoutStatus[subsplashFixtureId(1)]['status']);
 foreach ([array_slice($completeProfiles,1,null,true),[],$withoutStatus] as $profiles) {
     subsplashQueue($s,false);
-    for($n=0;$n<10 && subsplashSettings($s)['last_error']==='';$n++)processSubsplashSync($db,$transport);
+    for($n=0;$n<20 && subsplashSettings($s)['last_error']==='';$n++)processSubsplashSync($db,$transport);
     subsplashExpect(str_contains(subsplashSettings($s)['last_error'],'omitted')
         && audienceJson(subsplashSettings($s)['stats_json'])['checkpoint']===$checkpoint
         && $readGifts()===$unchanged && $readVersions()===$versions,'Missing profile results cannot replace published history.');
 }
 $profiles=$completeProfiles;subsplashQueue($s,false);$finish();
 subsplashExpect($readGifts()===$unchanged && $readVersions()===$versions,'No-op sync retains gift IDs and connection versions.');
+
+// Legacy checkpoints have donation amounts but no pre-fee breakdown. A fresh delta would miss unchanged gifts.
+$legacyKey=audienceJson(subsplashSettings($s)['stats_json'])['checkpoint']['run'];
+$s->write('UPDATE marketing_subsplash_gifts SET gross_cents=NULL,fee_cents=NULL WHERE audience_id=? AND run_key=? AND amount>0',[$s->audienceId,$legacyKey]);
+$s->write('UPDATE marketing_donations d JOIN marketing_contacts c ON d.contact_id=c.id SET d.gross_cents=NULL,d.fee_cents=NULL
+    WHERE c.audience_id=? AND d.subsplash_id IS NOT NULL',[$s->audienceId]);
+subsplashQueue($s,false);$finish();
+$backfill=givingDashboard($s,givingWindow([],new DateTimeImmutable('2026-11-01 23:30:00',$zone)));
+subsplashExpect(audienceJson(subsplashSettings($s)['stats_json'])['mode']==='full'
+    && $backfill['count']>0 && $backfill['known']===$backfill['count'] && $backfill['gross']-$backfill['fees']===$backfill['net'],
+    'The first authorized sync backfills unchanged gifts and reconciles all gross amounts and fees.');
 
 // A daily full refresh reconciles hard removals that cannot appear in a delta.
 $stats=audienceJson(subsplashSettings($s)['stats_json']);$stats['checkpoint']['full_at']=gmdate('Y-m-d H:i:s',time()-90000);
@@ -188,7 +245,7 @@ $published=$readGifts();
 $stats['checkpoint']['full_at']=gmdate('Y-m-d H:i:s',time()-90000);
 $s->write('UPDATE marketing_subsplash_state SET stats_json=? WHERE audience_id=?',[json_encode($stats,JSON_THROW_ON_ERROR),$s->audienceId]);
 subsplashQueue($s,false);
-for($n=0;$n<10 && subsplashSettings($s)['last_error']==='';$n++)processSubsplashSync($db,$transport);
+for($n=0;$n<20 && subsplashSettings($s)['last_error']==='';$n++)processSubsplashSync($db,$transport);
 $failed=subsplashSettings($s);
 subsplashExpect(str_contains($failed['last_error'],'empty donation history')
     && audienceJson($failed['stats_json'])['checkpoint']===$stats['checkpoint']
@@ -196,6 +253,28 @@ subsplashExpect(str_contains($failed['last_error'],'empty donation history')
 $gifts=$validGifts;
 subsplashQueue($s,false);$finish();
 subsplashExpect($readGifts()===$published,'A complete retry after an empty refresh keeps the same donations.');
+
+// Simulate an opted-in flow after a clean baseline. The fixture never sends messages.
+$cutoff=['at'=>gmdate('Y-m-d H:i:s',time()-3600),'contact'=>(int)$s->one('SELECT MAX(id) id FROM marketing_contact_events')['id']];
+$flowId=$s->saveFlow('Sync test '.$suffix,audienceFlowDefault('donor-large'));
+$s->write("UPDATE marketing_flows SET state='running',cursor_json=? WHERE id=?",[json_encode(['giving_after'=>$cutoff],JSON_THROW_ON_ERROR),$flowId]);
+$newAt=gmdate('Y-m-d\TH:i:s\Z',time()-90);
+$gifts[]=array_replace(subsplashFixtureGift(701,6),['updated_at'=>$newAt,'auth_date'=>$newAt]);
+$gifts[]=array_replace(subsplashFixtureGift(702,6),['updated_at'=>$newAt,'auth_date'=>gmdate('Y-m-d\TH:i:s\Z',time()-7200)]);
+$extraSchedule=['id'=>subsplashFixtureId(988),'created_at'=>$newAt,'status'=>'active','_embedded'=>['profile'=>['id'=>subsplashFixtureId(6)]]];
+$events=static fn()=>array_column($s->all("SELECT event_type FROM marketing_contact_events WHERE contact_id=? AND id>?
+    AND event_type IN ('gift_recurring','gift_canceled','donation_added') ORDER BY id",[$new['id'],$cutoff['contact']]),'event_type');
+subsplashQueue($s,false);$finish();
+subsplashExpect($events()===['donation_added','gift_recurring'],'Only a new, post-activation gift and a fresh recurring commitment publish events.');
+subsplashQueue($s,false);$finish();
+subsplashExpect($events()===['donation_added','gift_recurring'],'A replayed snapshot does not repeat a giving event.');
+$extraSchedule['status']='canceled';
+subsplashQueue($s,false);$finish();
+subsplashExpect($events()===['donation_added','gift_recurring','gift_canceled'],'Explicit cancellation publishes one event.');
+$extraSchedule=null;
+subsplashQueue($s,false);$finish();
+subsplashExpect(count($events())===3,'A missing schedule is not a cancellation.');
+$s->write("UPDATE marketing_flows SET state='paused' WHERE id=?",[$flowId]);
 
 $before=$s->givingSummary($ids[0]);$pauseDuringRequest=true;subsplashQueue($s,false);processSubsplashSync($db,$transport);
 subsplashExpect(!subsplashSettings($s)['enabled'] && $s->givingSummary($ids[0])===$before,'In-flight responses cannot override a settings change.');

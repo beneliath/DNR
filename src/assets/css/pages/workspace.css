@@ -1,6 +1,34 @@
 @import "../workspace-palette.css";
 @import "../landscape.css";
 
+/* The shared application shell owns the fonts. Public forms and email designs
+   keep their own type choices, and the offline maintenance page stays standalone. */
+@font-face {
+  font-family: "Inter";
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  src: url("../../fonts/inter-variable-4.1.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Inter";
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+  src: url("../../fonts/inter-variable-italic-4.1.woff2") format("woff2");
+}
+:root {
+  --workspace-font: "Inter", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-family-base: var(--workspace-font);
+}
+body, html.dark-mode body { font-family: var(--workspace-font); font-weight: 400; }
+body :where(button, input, select, textarea) { font-family: inherit; }
+body :is(.button-primary, .button-secondary, .button-add, .login-button, .audience-button, button.primary) { font-weight: 600; }
+body :is(.data-table, .analytics-workspace, .qr-giving, .short-link-report, .dashboard-summary-card, .presentation-qr-giving),
+body:not(.audience-app) main table { font-variant-numeric: tabular-nums; }
+body :is(.dashboard-summary-card strong, .summary-card strong, .qr-giving-metrics dd, .presentation-qr-giving strong,
+         .analytics-metrics dd, .giving-cards strong, .giving-bars strong, .data-table tfoot) { font-weight: 700; }
+
 @media screen {
   body:is(.has-app-shell, .fullscreen-center, .dashboard-body) {
     background: var(--canvas);
@@ -176,7 +204,7 @@
     font-weight: 550;
   }
   html body :is(.app-sidebar,.audience-sidebar) .quick-jump:hover { background: #ffffff22; color: #fff; }
-  .quick-jump kbd { margin-left: auto; background: #ffffff13; border: 1px solid var(--rail-line); border-radius: 5px; padding: 2px 5px; color: inherit; font: 500 .72rem/1.4 system-ui,sans-serif; }
+  .quick-jump kbd { margin-left: auto; background: #ffffff13; border: 1px solid var(--rail-line); border-radius: 5px; padding: 2px 5px; color: inherit; font: 500 .72rem/1.4 var(--workspace-font); }
 }
 :is(.quick-jump, .jump-header, .sign-in-password, .dashboard-heading .page-intro, .dashboard-summary-card .summary-icon) svg {
   width: 20px;
@@ -545,7 +573,7 @@ html body .dashboard-page .dashboard-panel-heading > a.dashboard-panel-button:no
     background: var(--paper);
     color: var(--iris);
     border: 1px solid var(--line);
-    font: 570 .84rem/1.3 system-ui, sans-serif;
+    font: 600 .84rem/1.3 var(--workspace-font);
     cursor: pointer;
   }
   html body.has-app-shell .section-index button:is(:focus-visible,:hover) { background: var(--iris-tint); border-color: var(--iris); }

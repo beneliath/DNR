@@ -34,7 +34,8 @@ function audienceSearchCatalog(bool $canManage,bool $canAccessDelivery=false): a
         foreach(['inbox'=>'Inbox','import'=>'Import Connections','jobs'=>'Import History'] as $view=>$title) {
             $pages[]=['title'=>$title,'description'=>'MessageMonkey workspace','href'=>'audience.php?view='.$view,'icon'=>'page'];
         }
-        $pages[]=['title'=>'Subsplash Sync','description'=>'View daily donations from Subsplash','href'=>'audience.php?view=subsplash','icon'=>'page'];
+        $pages[]=['title'=>'Giving Dashboard','description'=>'Donations, retention, funds and recurring gifts','href'=>'audience.php?view=analytics&section=giving','icon'=>'page'];
+        $pages[]=['title'=>'Subsplash Sync','description'=>'View daily donations and Subsplash API activity','href'=>'audience.php?view=subsplash','icon'=>'page'];
     }
     if($canAccessDelivery)$pages[]=['title'=>'Email Delivery','description'=>'MessageMonkey workspace','href'=>'audience.php?view=delivery','icon'=>'page'];
     $actions=$canManage?[

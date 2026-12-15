@@ -3472,7 +3472,7 @@ html body :is(
   border: 1px solid transparent;
   border-radius: var(--radius-sm) !important;
   font-size: 0.875rem !important;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.25 !important;
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
 }
@@ -7005,6 +7005,21 @@ html body :is(.inbound-status-filters, .map-list-filters) {
   border-radius: var(--radius-sm);
   background: var(--surface);
   text-align: center;
+}
+.presentation-qr-giving {
+  display: grid;
+  width: 100%;
+  gap: .25rem;
+  border-top: 1px solid var(--border);
+  padding-top: .65rem;
+  font-size: .82rem;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.presentation-qr-giving strong {
+  color: var(--text);
+  font-size: .95rem;
+  font-variant-numeric: tabular-nums;
 }
 html body .presentation-generated-links button.presentation-view-qr-button {
   display: flex;

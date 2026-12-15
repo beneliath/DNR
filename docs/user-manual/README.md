@@ -1,5 +1,18 @@
 # MOED comprehensive PDF manual
 
+## December 15, 2026 · Presentation Giving Response
+
+The 210-page manual contains 129 figures and four online examples at 460 dpi.
+Chapter 5 covers the expanded Files and QR Codes section, anonymous visit
+locations, the two-hour Donate card and the account-wide donation filter.
+The example shows $342.45 with the filter on and $392.45 with it off.
+
+For the fictional records, follow the [shared giving fixture steps](../message-monkey-user-guide/README.md).
+Set `DNR_MANUAL_RESPONSE_JSON` to the response seed output alongside the
+usual fixture and extra files. Capture `presentations,donate-qr,presentation-giving`
+with `scripts/manual/capture.cjs`. The last capture also supplies the online
+example. The new figures show the locally bundled Inter interface font.
+
 ## December 14, 2026 · Violet theme and 460 dpi captures
 
 All 127 figures and the three online examples were recaptured at 460 dpi.
