@@ -52,4 +52,28 @@ expectCiWorkflowFeature(
     'both integration and immutable release qualification should exercise real browser workflows.'
 );
 
+$lanes = [
+    'integration-install' => ['migration_concurrency_test.py', 'database_encryption_runtime_test.py', 'http_authenticated_test.sh'],
+    'integration-database' => ['sh scripts/run_integration_tests.sh disposable'],
+    'integration-recovery' => ['integration_environment.py scanning', 'integration_environment.py recovery'],
+    'integration-workflows' => ['integration_environment.py backups-http', 'integration_environment.py audience-capacity', 'integration_environment.py release-browser'],
+];
+foreach ($lanes as $job => $suites) {
+    $parts = explode("\n  {$job}:\n", $workflow);
+    expectCiWorkflowFeature(count($parts) === 2, "Expected a separate runner for {$job}.");
+    $body = explode("\n\n", $parts[1], 2)[0];
+    expectCiWorkflowFeature(!str_contains($body, 'needs:') && !str_contains($body, 'continue-on-error:'), "{$job} must run independently and fail closed.");
+    foreach ($suites as $suite) {
+        expectCiWorkflowFeature(str_contains($body, $suite), "Missing {$suite} in {$job}.");
+    }
+}
+$required = implode(', ', array_keys($lanes));
+expectCiWorkflowFeature(
+    str_contains($workflow, "\n  integration:\n    if: always()\n    needs: [{$required}]")
+        && str_contains($workflow, 'RESULTS: $' . '{{ toJSON(needs) }}')
+        && str_contains($workflow, 'length == 4 and all(.[]; .result == "success")')
+        && str_contains($workflow, 'needs: [dependency-audit, quality, frontend-quality, mattermost-plugin, integration]'),
+    'Required integration must aggregate every parallel suite and block image publication on any non-success.'
+);
+
 echo "CI workflow feature test passed.\n";

@@ -12,6 +12,8 @@ import sys
 import tempfile
 import time
 
+import release_image_reviews
+
 
 ROOT = Path(__file__).resolve().parent.parent
 STATE_DIRECTORY = ROOT / '.git/dnr-deploy'
@@ -120,6 +122,8 @@ def quick_preflight():
     run(['git', 'diff', '--check'])
     run(['gh', 'auth', 'status'], capture=True)
     run(['php', 'tests/minified_assets_test.php'], capture=True)
+    for test in ('ui_label_title_case_test.php', 'label_punctuation_test.php'):
+        run(['php', 'tests/' + test])
     remote_heads = [git('ls-remote', '--exit-code', remote, 'refs/heads/main').split()[0]
                     for remote in EXPECTED_REMOTES]
     if len(set(remote_heads)) != 1:
@@ -138,6 +142,7 @@ def quick_preflight():
     if result.returncode:
         raise ValueError(result.stderr.strip() or 's1 deployment preflight failed')
     milestone('Quick deployment preflight passed: ' + result.stdout.strip())
+    return json.loads(result.stdout)
 
 
 def guide_changed_since(commit, paths=GUIDE_PATHS):
@@ -347,7 +352,8 @@ def main(argv=None):
         print(json.dumps({
             'branch': branch,
             'bump': args.bump,
-            'stages': ['AI Coach source hashes', 'notice', 'prepare', 'commit', 'publish branch', 'protected PR checks',
+            'stages': ['AI Coach source hashes', 'preflight and UI labels', 'notice', 'prepare',
+                       'image reviews', 'guides', 'commit', 'publish branch', 'protected PR checks',
                        'merge', 'publish main', 'final-main CI', 'publish tag',
                        'retain qualified release' if args.qualify_only else 'verified backup and s1 deployment', 'receipt'],
             'polling': 'internal; one progress line every five minutes',
@@ -361,7 +367,7 @@ def main(argv=None):
     receipt = {}
     stage = 'quick deployment preflight'
     try:
-        quick_preflight()
+        evidence = quick_preflight()
         stage = 'starting deployment notice'
         notice_id = run(['scripts/deployment_notice.sh', 'start'], capture=True)
         notice_started = True
@@ -371,12 +377,17 @@ def main(argv=None):
         if not succeeds(['git', 'merge-base', '--is-ancestor', 'origin/main', 'HEAD']):
             raise ValueError('Update the release branch to include current origin/main')
         deployed = deployed_commit()
+        if evidence['commit'] != deployed:
+            raise ValueError('Deployment changed during release preparation. Run preflight again.')
         prepare_version(args, deployed)
+        stage = 'checking image reviews'
+        version = (ROOT / 'VERSION').read_text().strip()
+        carried = release_image_reviews.prepare(ROOT, evidence, version)
+        milestone(f'Image reviews checked. Matched {carried} records against the prior qualified scan.')
         stage = 'verifying release guides'
         verify_guide_if_changed(deployed)
         prepare_message_monkey_guide_if_changed(deployed)
         run(['git', 'diff', '--check'])
-        version = (ROOT / 'VERSION').read_text().strip()
         title = f'Release {version}: {args.summary.strip().rstrip(".")}'
         run(['git', 'add', '-A'])
         staged = not succeeds(['git', 'diff', '--cached', '--quiet'])

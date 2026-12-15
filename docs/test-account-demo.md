@@ -261,6 +261,14 @@ causes it to fail safely; it never downgrades the
 application. If replacement has started and a later check fails, it leaves Test
 Account paused for operator recovery and retains its before-change backup.
 
+When the nightly refresh resumes services, it waits for the document
+scanner to finish loading its signatures before starting the scan worker.
+The worker can then complete its first pass. Each startup group has a
+ten-minute limit. A failed health check leaves the refresh marked failed.
+Inspect both the data receipt and the service logs before attempting recovery.
+A completed data restore and a failed worker restart do not call for another
+replacement of the account's records.
+
 State, receipts and the saved original crontab are private under
 `/home/dgilmore/.local/state/moed-test-account-refresh/`. Inspect `status.json`,
 `latest-receipt.json` and `run.log`; a failed scheduled run also emits a

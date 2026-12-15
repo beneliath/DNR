@@ -254,6 +254,40 @@ class BaselineRefreshTest(unittest.TestCase):
                 with self.assertRaises(RuntimeError):message_monkey_settings_import_sql('stage')
 
 
+class ScanWorkerStartupTest(unittest.TestCase):
+    def test_scanner_must_be_healthy_before_worker_start(self):
+        events=[]
+        def run(args, **kwargs):
+            self.assertTrue(kwargs['check'])
+            self.assertEqual(args[:9], ['compose','up','-d','--no-build','--no-deps',
+                                         '--no-recreate','--wait','--wait-timeout','600'])
+            events.append(args[9:])
+        def inspect(container):
+            self.assertEqual(container, 'moed-account-test-account-document-scanner-1')
+            events.append('scanner ready')
+            return {'State': {'Running':True, 'Health':{'Status':'healthy'}}}
+        with patch.object(refresh_operator.subprocess, 'run', side_effect=run), \
+             patch.object(refresh_operator, 'inspect', side_effect=inspect):
+            refresh_operator.resume_services(['compose'], ['document-scans','backup','document-scanner'])
+            self.assertEqual(events, [['backup','document-scanner'],'scanner ready',['document-scans']])
+            events.clear()
+            refresh_operator.resume_services(['compose'], ['backup','ingress'])
+            self.assertEqual(events, [['backup','ingress']])
+
+    def test_timeout_or_missing_scanner_health_never_starts_worker(self):
+        for status in ('starting', 'unhealthy', None, 'timeout'):
+            state={'Running':True}
+            if status:
+                state['Health']={'Status':status}
+            error=subprocess.CalledProcessError(1,'compose') if status=='timeout' else None
+            with self.subTest(status=status), patch.object(refresh_operator.subprocess,'run',side_effect=error) as run, \
+                 patch.object(refresh_operator,'inspect',return_value={'State':state}), \
+                 self.assertRaises((RuntimeError,subprocess.CalledProcessError)):
+                refresh_operator.resume_services(['compose'],['document-scanner','document-scans'])
+            self.assertEqual(run.call_count,1)
+            self.assertNotIn('document-scans',run.call_args.args[0])
+
+
 class RefreshLockTest(unittest.TestCase):
     def test_waits_for_a_real_overlap_lock_and_retains_exclusion(self):
         with tempfile.TemporaryDirectory() as directory:
