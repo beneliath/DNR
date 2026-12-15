@@ -1,4 +1,4 @@
-<?php if (!$canDelete): ?>
+<?php if (!$canConfigureSubsplash): ?>
 <div class="audience-subsplash subsplash-overview" data-subsplash-initial="<?= $h(json_encode($progress, JSON_THROW_ON_ERROR)) ?>">
     <section class="audience-panel" aria-labelledby="subsplash-donations-title">
         <?php require __DIR__.'/subsplash-donations.php'; ?>

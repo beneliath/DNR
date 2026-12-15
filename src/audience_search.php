@@ -23,7 +23,7 @@ function audienceSearchCategories(): array
 }
 
 /** Only existing destinations are searchable; editor actions remain permission-scoped. */
-function audienceSearchCatalog(bool $canManage,bool $canAccessDelivery=false,bool $canAccessSubsplash=false): array
+function audienceSearchCatalog(bool $canManage,bool $canAccessDelivery=false): array
 {
     $pages=[];
     foreach(['home'=>'Home','analytics'=>'Analytics','contacts'=>'Connections','notes'=>'Connection Notes','campaigns'=>'Campaigns','campaign-manager'=>'Campaign Manager','templates'=>'Email Templates','tags'=>'Tags','segments'=>'Segments','content'=>'Content Library','brand'=>'Brand Kit','groups'=>'Groups','fields'=>'Fields and Merge Tags','settings'=>'Audience Settings','manual'=>'User Manual'] as $view=>$title) {
@@ -34,8 +34,8 @@ function audienceSearchCatalog(bool $canManage,bool $canAccessDelivery=false,boo
         foreach(['inbox'=>'Inbox','import'=>'Import Connections','jobs'=>'Import History'] as $view=>$title) {
             $pages[]=['title'=>$title,'description'=>'MessageMonkey workspace','href'=>'audience.php?view='.$view,'icon'=>'page'];
         }
+        $pages[]=['title'=>'Subsplash Sync','description'=>'View daily donations from Subsplash','href'=>'audience.php?view=subsplash','icon'=>'page'];
     }
-    if($canAccessSubsplash)$pages[]=['title'=>'Subsplash Sync','description'=>'View daily donations from Subsplash','href'=>'audience.php?view=subsplash','icon'=>'page'];
     if($canAccessDelivery)$pages[]=['title'=>'Email Delivery','description'=>'MessageMonkey workspace','href'=>'audience.php?view=delivery','icon'=>'page'];
     $actions=$canManage?[
         ['title'=>'Add a Connection','description'=>'Add one person to your audience.','href'=>'audience.php?view=contact','icon'=>'action'],
@@ -54,7 +54,7 @@ function audienceSearchCatalog(bool $canManage,bool $canAccessDelivery=false,boo
 }
 
 /** Bounded, read-only search of the current account's canonical audience. */
-function audienceWorkspaceSearch(AudienceStore $store,array $input,bool $canManage,bool $canAccessDelivery=false,bool $canAccessSubsplash=false): array
+function audienceWorkspaceSearch(AudienceStore $store,array $input,bool $canManage,bool $canAccessDelivery=false): array
 {
     $query=audienceText($input,'q',200);$category=audienceText($input,'category',30);
     $labels=audienceSearchCategories();
@@ -83,7 +83,7 @@ function audienceWorkspaceSearch(AudienceStore $store,array $input,bool $canMana
         $groups[]=['key'=>'campaigns','label'=>$query===''?'Recent Campaigns':$labels['campaigns'],'items'=>$items,'more'=>mb_strlen($query)<=100?'audience.php?view=campaigns&search='.rawurlencode($query):null];
     }
     if($query!==''||$category!=='') {
-        foreach(audienceSearchCatalog($canManage,$canAccessDelivery,$canAccessSubsplash) as $key=>$items) {
+        foreach(audienceSearchCatalog($canManage,$canAccessDelivery) as $key=>$items) {
             if(!$wanted($key))continue;
             $items=array_values(array_filter($items,static fn(array $item):bool=>$query===''||mb_stripos($item['title'].' '.$item['description'],$query)!==false));
             $groups[]=['key'=>$key,'label'=>$labels[$key],'items'=>$items];

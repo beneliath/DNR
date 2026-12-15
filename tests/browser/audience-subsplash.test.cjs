@@ -9,6 +9,12 @@ const root = path.resolve(__dirname, '../..');
 (async () => {
     const html = execFileSync('php', ['tests/browser/audience-subsplash-fixture.php'], {cwd:root, encoding:'utf8'});
     const editorHtml = execFileSync('php', ['tests/browser/audience-subsplash-fixture.php', 'editor'], {cwd:root, encoding:'utf8'});
+    for (const role of ['editor','test-editor','test-admin']) {
+        const page = role === 'editor' ? editorHtml : execFileSync('php', ['tests/browser/audience-subsplash-fixture.php', role], {cwd:root, encoding:'utf8'});
+        assert.match(page, /view=subsplash" aria-current="page">Subsplash Sync<\/a>/, role);
+        assert.match(page, /subsplash-overview/, role);
+        assert.doesNotMatch(page, /data-subsplash-status-url|subsplash-settings-form|Connection verified|TEST0001/, role);
+    }
     const browser = await chromium.launch();
     try {
         for (const width of [1440, 390]) {

@@ -4,9 +4,9 @@ require_once __DIR__.'/user_time_helpers.php';
 require_once __DIR__.'/audience_pagination.php';
 require_once __DIR__.'/shared/csv.php';
 
-function audienceCanViewSubsplash(bool $canManage): bool
+function audienceCanConfigureSubsplash(bool $canDelete): bool
 {
-    return $canManage && accountSecurityAccessAllowed() && !isRestrictedDemoSession();
+    return $canDelete && accountSecurityAccessAllowed() && !isRestrictedDemoSession();
 }
 
 final class AudienceRateLimitException extends InvalidArgumentException

@@ -112,7 +112,10 @@ function calendar(month,day='') {
         await trigger.focus();
         await page.keyboard.press('Enter');
         await panel.waitFor({ state: 'visible' });
-        assert.equal(await panel.locator('.calendar-item').first().evaluate(item => item === document.activeElement), true);
+        // The agenda response replaces the preview links. Check focus on the final list.
+        await panel.locator('.calendar-item').nth(16).waitFor({state:'attached'});
+        assert.equal(await panel.locator('.calendar-item').first().evaluate(item => item === document.activeElement), true,
+            'keyboard focus remains on the first item after the full agenda loads');
         await page.keyboard.press('Escape');
         assert.equal(await panel.isVisible(), false);
         assert.equal(await trigger.evaluate(item => item === document.activeElement), true, 'Escape restores keyboard focus');
