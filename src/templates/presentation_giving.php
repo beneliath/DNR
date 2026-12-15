@@ -19,7 +19,7 @@ $editUrl = 'edit_engagement.php?' . http_build_query(['id' => $engagementId, 're
 <main class="container short-links-page">
     <nav class="breadcrumb" aria-label="Breadcrumb">
         <a href="engagements.php">Engagements</a><span aria-hidden="true">/</span>
-        <a href="<?= $h($presentationUrl) ?>"><?= $h($presentation['event_title'] ?: 'Presentation') ?></a><span aria-hidden="true">/</span>
+        <a href="<?php echo $h($presentationUrl); ?>"><?php echo $h($presentation['event_title'] ?: 'Presentation'); ?></a><span aria-hidden="true">/</span>
         <span aria-current="page">Giving Response</span>
     </nav>
     <div class="page-heading">

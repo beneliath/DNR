@@ -2,9 +2,9 @@
 $ids = $g['cohorts'][$selected];
 $size = audiencePageSize($_GET,'giving_size');
 $page = max(1,min((int)($_GET['giving_page'] ?? 1),(int)ceil(count($ids)/$size)));
-$dates = static fn($a,$b)=>['field'=>'giving:date','operator'=>'between','value'=>$w[$a]->format('Y-m-d'),'end_date'=>$w[$b]->format('Y-m-d'),'timezone'=>$w['today']->getTimezone()->getName()];
-$current = $dates('start','end');
-$prior = $dates('from','to');
+$dates = static fn(array $w,$a,$b)=>['field'=>'giving:date','operator'=>'between','value'=>$w[$a]->format('Y-m-d'),'end_date'=>$w[$b]->format('Y-m-d'),'timezone'=>$w['today']->getTimezone()->getName()];
+$current = $dates($w,'start','end');
+$prior = $dates($w,'from','to');
 $conditions = match ($selected) {
     'first'=>[['field'=>'giving:first']+$current],
     'returning'=>[$current,['field'=>'giving:first','operator'=>'before']+$current],
@@ -34,6 +34,6 @@ $conditions = match ($selected) {
 <?php if (!$ids): ?><tr><td colspan="4" class="audience-empty">No donors in this group</td></tr><?php endif; ?>
 </tbody></table></div>
 <?php audiencePagination(['total'=>count($ids),'size'=>$size,'page'=>$page,'page_key'=>'giving_page','size_key'=>'giving_size','label'=>'Donor Pages',
-    'params'=>$givingParams,'url'=>static fn($params)=>$url($params).'#giving-donors']); ?>
+    'params'=>$givingParams,'url'=>$url,'anchor'=>'giving-donors']); ?>
 </div>
 </section>

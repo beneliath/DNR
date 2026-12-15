@@ -21,4 +21,4 @@ $schedulePage=max(1,min((int)($_GET['schedule_page']??1),(int)ceil($scheduleTota
 <?php if (!$scheduleTotal): ?><tr><td colspan="<?= $view==='analytics'?9:8 ?>" class="audience-empty">No schedules recorded</td></tr><?php endif; ?>
 </tbody></table></div>
 <?php audiencePagination(['total'=>$scheduleTotal,'size'=>$scheduleSize,'page'=>$schedulePage,'page_key'=>'schedule_page','size_key'=>'schedule_size','label'=>'Recurring Gift Pages',
-    'params'=>$scheduleParams,'url'=>static fn($params)=>$url($params).'#giving-recurring']); ?>
+    'params'=>$scheduleParams,'url'=>$url,'anchor'=>'giving-recurring']); ?>

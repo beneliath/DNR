@@ -108,6 +108,7 @@ parameters:
         - src/functions.php
     scanFiles:
         - src/audience_helpers.php
+        - src/audience_interaction_location.php
         - src/audience_rules.php
         - src/audience_store.php
         - src/audience_jobs.php

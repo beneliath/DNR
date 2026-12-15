@@ -55,7 +55,10 @@ function audiencePagination(array $options): void
     $pages=max(1,(int)ceil($total/$size));
     $page=max(1,min($pages,(int)($options['page']??1)));
     $pageKey=$options['page_key']??'page';$sizeKey=$options['size_key']??'per_page';
-    $builder=$options['url'];$link=static fn(array $changes=[])=>$builder(array_replace($options['params']??[],$changes));$base=$link([]);
+    $builder=$options['url'];
+    $fragment=isset($options['anchor'])?'#'.rawurlencode($options['anchor']):'';
+    $link=static fn(array $changes=[])=>$builder(array_replace($options['params']??[],$changes)).$fragment;
+    $base=$link([]);
     parse_str((string)(parse_url($base,PHP_URL_QUERY)??''),$params);
     unset($params[$pageKey],$params[$sizeKey],$params['page_size_change']);$params[$pageKey]=1;
     $escape=static fn($value)=>htmlspecialchars((string)$value,ENT_QUOTES,'UTF-8');
