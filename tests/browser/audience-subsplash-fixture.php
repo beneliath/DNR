@@ -18,10 +18,17 @@ $progress=['active'=>false,'managed'=>true,'enabled'=>false,'downloading'=>false
     'last_success'=>'Dec 14, 2026, 3:30 PM CST','next_run'=>'Not scheduled','error'=>'','skipped'=>0,
     'counts'=>'Last incremental sync: 3 changed donations downloaded. History checked: 10,202 donations · 9,524 included · 678 excluded.',
     'donations'=>['until'=>$until,'revision'=>'initial','total_label'=>'0 donations totaling $0.00','days'=>subsplashDonationDayStarts($until,userDisplayTimezone()),'bins'=>array_fill(0,90,0),'cents'=>array_fill(0,90,0)]];
-if (($argv[1] ?? '') === 'editor') {
-    $_SESSION['role']='editor';
-    $canDelete=false;
+if (in_array($argv[1] ?? '', ['test-editor','test-admin'], true)) {
+    putenv('DNR_ACCOUNTS_ENABLED=1');
+    putenv('DNR_ACCOUNT_MODE=member');
+    putenv('DNR_ACCOUNT_KEY=test-account');
+}
+if (in_array($argv[1] ?? '', ['editor','test-editor'], true)) $_SESSION['role']='editor';
+$canDelete=hasRole(['admin']);
+$canConfigureSubsplash=audienceCanConfigureSubsplash($canDelete);
+if (!$canConfigureSubsplash) {
     $progress=['donations'=>$progress['donations']];
+    unset($settings);
     unset($progress['donations']['revision']);
     $progress['donations']['bins'][89]=4;
     $progress['donations']['cents'][89]=123457;

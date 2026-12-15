@@ -5,7 +5,8 @@ require_once __DIR__.'/audience_subsplash.php';
 function renderAudienceSubsplash(AudienceStore $store, array $audience, string $message, bool $canManage, bool $canDelete, string $displayName, int $actor): void
 {
     $live = ($_GET['status'] ?? '') === '1';
-    if (!audienceCanViewSubsplash($canManage) || (!$canDelete && ($live || !in_array($_SERVER['REQUEST_METHOD'], ['GET','HEAD'], true)))) {
+    $canConfigureSubsplash = audienceCanConfigureSubsplash($canDelete);
+    if (!$canManage || (!$canConfigureSubsplash && ($live || !in_array($_SERVER['REQUEST_METHOD'], ['GET','HEAD'], true)))) {
         http_response_code(403);
         exit('Forbidden.');
     }
@@ -21,8 +22,8 @@ function renderAudienceSubsplash(AudienceStore $store, array $audience, string $
     $workspacePageTitle = applicationPageTitle($pageTitle);
     $workspaceHeadOptions = ['styles'=>['assets/css/pages/audience.min.css'],'scripts'=>['assets/js/audience.min.js','assets/js/audience-subsplash.min.js']];
     $workspaceBodyTemplate = 'workspace';
-    if (!$canDelete) {
-        // Editors receive only published aggregates. Do not load settings, progress or skipped records.
+    if (!$canConfigureSubsplash) {
+        // Editors and Test Account admins receive only their own audience's published aggregates.
         $message = '';
         $csrf = csrfInput();
         $progress = ['donations'=>subsplashDonationChart($store, time(), userDisplayTimezone())];
