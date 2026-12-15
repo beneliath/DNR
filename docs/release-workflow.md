@@ -114,6 +114,25 @@ Use `major` or `minor` for the corresponding SemVer increments and add
 summary becomes the commit and PR title. `--plan` validates the local branch and
 remote configuration without changing files, publishing, or contacting s1.
 
+### Reducing time to cutover
+
+For every version bump, the runner checks UI label case and punctuation
+locally before posting the notice. Once the target version is known, it
+[checks existing image reviews](security-hardening.md#reusing-a-current-review-for-the-next-release)
+before spending time verifying guides or publishing the first PR. The
+application and ingress reviews can carry forward only with matching
+evidence from the last successful deployment.
+
+PR and merged builds run four independent integration jobs in parallel.
+Fresh installation, migrations, encryption and HTTP checks share a fixture
+and stay in order. The database suites, scanning and recovery tests, and
+backup, audience and browser workflows each use their own runner. The
+required `integration` check accepts only four successes. The final build
+still qualifies the exact merged images, and the save window, verified
+backups and all-account readiness checks remain mandatory.
+
+### Release checks and rollout
+
 Before publishing a preparation notice or allocating a version, the runner checks
 GitHub authentication, local asset consistency, and s1 over SSH. The read-only host
 preflight checks the clean main checkout, Docker access, the private backup password,

@@ -1,4 +1,5 @@
 """Read-only s1 checks before spending time preparing and qualifying a release."""
+import hashlib
 import ipaddress
 import json
 import os
@@ -104,6 +105,21 @@ def scanner_capacity_issues(projects, containers, available_bytes):
     return [] if available_bytes >= needed else ['Insufficient available memory for the per-Account document scanners']
 
 
+def qualified_scan(root, expected):
+    """Expose only a reference to the last successfully deployed release artifact."""
+    receipt = root / '.git/dnr-deploy/current.json'
+    if not receipt.is_file():
+        return {}
+    record = json.loads(receipt.read_text())
+    manifest = record.get('manifest') or {}
+    if (record.get('phase') != 'verified' or record.get('outcome') != 'success'
+            or record.get('commit') != expected or manifest.get('commit') != expected
+            or not str(manifest.get('ci_run_id', '')).isdigit()):
+        return {}
+    return {'ci_run_id': manifest['ci_run_id'],
+            'manifest_sha256': hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()}
+
+
 def check_host(root, password):
     os.chdir(root)
     if command('git', 'branch', '--show-current') != 'main' or command(
@@ -148,7 +164,7 @@ def check_host(root, password):
     if issues:
         raise ValueError('\n'.join(dict.fromkeys(issues)))
     return {'accounts': len(projects), 'networks': len(networks), 'containers_including_stopped': len(containers),
-            'status': 'passed', 'commit': expected}
+            'status': 'passed', 'commit': expected, **qualified_scan(root, expected)}
 
 
 if __name__ == '__main__':

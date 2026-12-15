@@ -204,7 +204,9 @@ jobs:
         working-directory: mattermost-plugin
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.7.0 ./...
 
-  integration:
+  # Keep every suite on both PRs and main. Only tests sharing a live
+  # Compose project need to run in order. Other jobs use separate Docker hosts.
+  integration-install:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -254,10 +256,6 @@ jobs:
           docker compose -f docker-compose.yaml -f docker-compose.dev.yaml -f docker-compose.ci-image.yaml config --quiet
           docker compose --profile maintenance -f docker-compose.yaml -f docker-compose.mail.yaml -f docker-compose.smtp.yaml -f docker-compose.smtp-ca.yaml -f docker-compose.proton-bridge.yaml -f docker-compose.ubuntu.yaml config --format json |
             jq --exit-status 'all(.services[]; .labels["com.centurylinklabs.watchtower.enable"] == "false")' >/dev/null
-      - name: Qualify document scanning and storage worker grants
-        run: python3 scripts/integration_environment.py scanning
-      - name: Exercise isolated backup, recovery and mail hold
-        run: python3 scripts/integration_environment.py recovery
       - name: Exercise the documented fresh-install path
         run: |
           docker compose -f docker-compose.yaml -f docker-compose.dev.yaml up -d --build --wait
@@ -287,12 +285,38 @@ jobs:
           sh tests/http_smoke_test.sh
           python3 tests/http_connection_capacity_test.py
           sh tests/http_authenticated_test.sh
+      - name: Show service logs
+        if: failure()
+        run: docker compose -f docker-compose.yaml -f docker-compose.dev.yaml logs --no-color
+      - name: Remove disposable environment
+        if: always()
+        run: docker compose --profile '*' -f docker-compose.yaml -f docker-compose.dev.yaml down -v --remove-orphans
+
+  integration-database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Run database integration suites
-        env:
-          DNR_TEST_APP_IMAGE: dnr-app:local
-          DNR_TEST_INGRESS_IMAGE: dnr-ingress:local
-          DNR_TEST_DATABASE_IMAGE: dnr-database:local
         run: sh scripts/run_integration_tests.sh disposable
+
+  integration-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Qualify document scanning and storage worker grants
+        run: python3 scripts/integration_environment.py scanning
+      - name: Exercise isolated backup, recovery and mail hold
+        run: python3 scripts/integration_environment.py recovery
+
+  integration-workflows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build shared disposable test images
+        run: docker compose -f docker-compose.yaml -f docker-compose.dev.yaml build web ingress db
       - name: Verify background backup health, downloads, and restore cleanup
         env:
           DNR_TEST_APP_IMAGE: dnr-app:local
@@ -319,12 +343,19 @@ jobs:
           DNR_TEST_INGRESS_IMAGE: dnr-ingress:local
           DNR_TEST_DATABASE_IMAGE: dnr-database:local
         run: python3 scripts/integration_environment.py release-browser
-      - name: Show service logs
-        if: failure()
-        run: docker compose -f docker-compose.yaml -f docker-compose.dev.yaml logs --no-color
-      - name: Remove disposable environment
-        if: always()
-        run: docker compose --profile '*' -f docker-compose.yaml -f docker-compose.dev.yaml down -v --remove-orphans
+
+  # Preserve the protected status name. A skipped or cancelled prerequisite
+  # must never turn a required check into a successful skip.
+  integration:
+    if: always()
+    needs: [integration-install, integration-database, integration-recovery, integration-workflows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require every integration job to pass
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: jq -e 'length == 4 and all(.[]; .result == "success")' <<< "$RESULTS"
 
   release-image:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

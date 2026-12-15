@@ -59,6 +59,23 @@ Run `python3 scripts/security_scans.py secrets` against the candidate Git index.
 
 When a reviewed image must be rebuilt, [release image reviews](../operations/release-image-reviews.json) record the original digest, release version, Dockerfile checksum, OS version, package versions, advisory IDs, severities, owner and deadline. The final digest depends on the merge commit. At qualification the scanner checks the image ID against the scan, verifies the revision, version, repository and architecture, and writes the assignments with the exact new digest and installed image ID to `release/scans/image-advisories.json`. A changed advisory, severity, package version or available fix requires a new review or upgrade. Review dates are inclusive in UTC. Inspect the signed-off list and the scan results together.
 
+### Reusing a current review for the next release
+
+Before publishing a release branch, the runner looks up the successful s1
+deployment receipt and downloads its CI scan archive. It verifies the archive
+checksum and compares its manifest to the receipt. Only records that still
+match the deployed register, Dockerfile, repository, operating system,
+architecture, exact package versions, severities, owner and deadline qualify.
+The signed list, recorded assignments and the scan must agree. Only the
+target version and the previously qualified image digest can change.
+
+If evidence is missing or a finding needs review, inspect the candidate and
+supply an explicit review for the target release. The runner never extends a
+deadline. Retrying a prepared version preserves existing target records.
+The final build still scans all five immutable images. A fixable high or
+critical issue blocks publication, as does an unassigned finding at either
+severity. Never edit a deadline just to pass a build.
+
 On the deployment host, run `python3 scripts/security_scans.py deployed` under the deployment operator. Check the named Compose projects and optional services in the inventory under `~/.local/state/moed-scans/`. Install the [operator cron entries](../operations/security-checks.cron) only after checking the host paths, project name, time zone, backup window, Docker access and alert forwarding for `moed-security`. These schedule daily rescans of the installed image IDs and a weekly isolated NAS restore. Retain the evidence in restricted storage and review failures promptly.
 
 ## Recovery drill
