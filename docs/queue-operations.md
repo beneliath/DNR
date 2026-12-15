@@ -42,6 +42,12 @@ message bodies, credentials, or encrypted payloads.
 - Bulk jobs trigger attention after five minutes waiting or without progress.
 - Due mail/automation work and processing delivery claims trigger attention
   after fifteen minutes. Check the worker, database, provider limits, and budget.
+- Campaigns can have thousands of recipients due at once. Each send has its
+  own 15-minute timer. A provider acceptance resets the timer for that send.
+  A queued recipient triggers an alert when it has been due for 15 minutes
+  and the same send has had no acceptances during those 15 minutes. The
+  waiting count and oldest due time still show the actual backlog. Failed,
+  uncertain and stalled deliveries are checked independently.
 - Failures and completed jobs with row errors cover the previous 24 hours.
   Review their error details before retrying or importing corrected rows.
 - Unreviewed uncertain deliveries remain actionable. An Admin can review the
@@ -146,6 +152,16 @@ The installer preserves unrelated cron entries, saves the previous schedule,
 and installs a once-per-minute check. State is private under `~/.local/state/moed-queues/`;
 syslog uses `moed-queue-monitor`. `--check-only` never sends mail or writes alert
 state. Source changes alone do not install this production schedule.
+
+On December 15, 2026, s1 received a temporary read-only campaign progress
+check so the newsletter could continue on 3.0.1. The installed monitor uses
+`queue-progress-3.0.1.php` alongside `queue_monitor.py` only for the original
+3.0.1 reporter and helper hashes. Other images use their bundled reporter.
+Include the progress check in the next application release. Once all active
+accounts run that release, verify the standard monitor with `--check-only`,
+restore the standard helper bundle, and retire the temporary PHP file.
+The previous monitor and installation record are under
+`~/.local/state/moed-queues/helper-backups/newsletter-progress-20261215T2142/`.
 
 [Gatus monitoring](gatus-monitoring.md) covers the deployed workers and host
 jobs, automatically enrolls newly deployed containers, and activates its queue

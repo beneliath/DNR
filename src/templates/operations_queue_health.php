@@ -23,6 +23,7 @@
     <?php foreach ($queue_health['queues'] as $queue): ?>
         <?php if ($queue['issues']): ?><p><strong><?= htmlspecialchars($queue['label'], ENT_QUOTES, 'UTF-8') ?>:</strong> <?= htmlspecialchars($queue['action'], ENT_QUOTES, 'UTF-8') ?></p><?php endif; ?>
     <?php endforeach; ?>
-    <p>Attention thresholds: 5 minutes without bulk-job progress; 15 minutes for overdue delivery or automation work. Review delivery receipts before resending an uncertain message.</p>
+    <p>Bulk jobs trigger an alert after 5 minutes without progress. Delivery and automation alerts use a 15-minute threshold.
+        For campaigns, each provider acceptance resets the timer for that send. Review delivery receipts before resending an uncertain message.</p>
     <?php if (!isRestrictedDemoSession()): ?><p><a href="task_notification_review.php" class="button-secondary">Review Task Notifications</a></p><?php endif; ?>
 </section>
