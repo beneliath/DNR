@@ -1,9 +1,9 @@
 {
   "document": {
     "title": "MOED Comprehensive User Manual",
-    "subject": "Illustrated application reference, version 3.0.0, updated December 15, 2026",
+    "subject": "Illustrated application reference, version 3.0.1, updated December 15, 2026",
     "path": "assets/docs/moed-comprehensive-user-manual.pdf",
-    "sha256": "fdb184e942ff673e38f44ee49bc055b06fcc21e88a81e772f0d4bda71f49fad3",
+    "sha256": "f5bc08a3fd7dd0f46ff16b37352fdf63efe022fbbec411833e19accd070e3c7e",
     "pages": 210,
     "index_version": 1
   },
@@ -2822,7 +2822,7 @@
       "title": "Edition and source notes",
       "page": 181,
       "end_page": 182,
-      "text": "Application version: MOED / DNR 3.0.0. Guide updated: December 15, 2026. This edition covers the redesigned workspace, including Quick Jump, date filters in My Tasks, the financial closeout count, upcoming visit dates and navigation within forms. The examples use fictional records in an isolated preview. Screenshots use the current workspace and were captured at 460 DPI. The source records the capture date for each figure. The receipt illustration comes from a generated sample report. The PDF follows the sidebar guide, including private-calendar content options, birthdays, recovery-email verification, account editing, and network diagnostics. The PDF adds illustrated walkthroughs and operational details, omitting decorative application footers and their associated lines. Infrastructure-only procedures are referenced at the point where a deployment operator is required. Document build and screenshots: scripts/manual/ and docs/user-manual/. Rebuild with the included instructions when the application changes. Navigation is internal to this PDF; links do not depend on the sample preview being available. Return to contents APPENDIX A / CURRENT REPOSITORY README"
+      "text": "Application version: MOED / DNR 3.0.1. Guide updated: December 15, 2026. This edition covers the redesigned workspace, including Quick Jump, date filters in My Tasks, the financial closeout count, upcoming visit dates and navigation within forms. The examples use fictional records in an isolated preview. Screenshots use the current workspace and were captured at 460 DPI. The source records the capture date for each figure. The receipt illustration comes from a generated sample report. The PDF follows the sidebar guide, including private-calendar content options, birthdays, recovery-email verification, account editing, and network diagnostics. The PDF adds illustrated walkthroughs and operational details, omitting decorative application footers and their associated lines. Infrastructure-only procedures are referenced at the point where a deployment operator is required. Document build and screenshots: scripts/manual/ and docs/user-manual/. Rebuild with the included instructions when the application changes. Navigation is internal to this PDF; links do not depend on the sample preview being available. Return to contents APPENDIX A / CURRENT REPOSITORY README"
     },
     "manual-topic-operator-appendix-readme-md": {
       "id": "manual-topic-operator-appendix-readme-md",
@@ -2830,7 +2830,7 @@
       "title": "README.md",
       "page": 182,
       "end_page": 183,
-      "text": "Complete README for application source 3.0.0 The following pages reproduce the full current README, including deployment procedures and command examples. Long code lines wrap to fit the page. The original, unmodified README.md is also embedded as a PDF attachment for copying commands exactly. Source: README.md · 125,280 bytes · December 15, 2026. The build records its SHA-256 checksum. Select a section below, or expand Appendix A in the PDF bookmarks. Getting started and deployment - p. 183 Application workflows - p. 187 Email and integrations - p. 191 Configuration reference - p. 197 Security and operations - p. 202 Development and contributing - p. 208 License - p. 210 Storage and delivery hardening - p. 210 DNR: MOED מֹוֵעד DNR (MOED )מֹוֵעדis a web-based application for managing speaking engagements, presentations, and organizational contacts. Under active development. Use the sidebar User Manual for day-to-day application help, or download the Comprehensive Guide (src/assets/docs/moed-comprehensive-user-manual.pdf). This README covers installation, workflows, configuration, operations, and development. •"
+      "text": "Complete README for application source 3.0.1 The following pages reproduce the full current README, including deployment procedures and command examples. Long code lines wrap to fit the page. The original, unmodified README.md is also embedded as a PDF attachment for copying commands exactly. Source: README.md · 125,280 bytes · December 15, 2026. The build records its SHA-256 checksum. Select a section below, or expand Appendix A in the PDF bookmarks. Getting started and deployment - p. 183 Application workflows - p. 187 Email and integrations - p. 191 Configuration reference - p. 197 Security and operations - p. 202 Development and contributing - p. 208 License - p. 210 Storage and delivery hardening - p. 210 מֹוֵעד is a web-based application for managing speaking engagements, presentations, and organizational contacts. Under active development. Use the sidebar User Manual for day-to-day application help, or download the Comprehensive Guide (src/assets/docs/moed-comprehensive-user-manual.pdf). This README covers installation, workflows, configuration, operations, and development. •"
     },
     "manual-topic-operator-appendix-getting-started-and-deployment": {
       "id": "manual-topic-operator-appendix-getting-started-and-deployment",
