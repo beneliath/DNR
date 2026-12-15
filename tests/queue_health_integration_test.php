@@ -31,10 +31,12 @@ try {
     $audience = (int) $db->insert_id;
     $db->execute_query("INSERT INTO marketing_campaigns(audience_id,name,draft_json,actor_label) VALUES (?,'Queue health',JSON_OBJECT(),'Fixture')", [$audience]);
     $campaign = (int) $db->insert_id;
+    $deliveries = [];
     foreach ([['scheduled', '1 DAY'], ['paused', '-1 HOUR'], ['sending', '-1 HOUR']] as $i => [$state, $due]) {
         $db->execute_query("INSERT INTO marketing_campaign_deliveries(audience_id,campaign_id,confirmed_version,state,due_at,timezone,snapshot_ciphertext,asset_key,recipient_count,actor_id,actor_label)
             VALUES (?,?,?,?,UTC_TIMESTAMP()+INTERVAL $due,'UTC','synthetic',?,1,?,'Fixture')", [$audience, $campaign, $i + 1, $state, bin2hex(random_bytes(32)), $user]);
         $delivery = (int) $db->insert_id;
+        $deliveries[$state] = $delivery;
         $db->execute_query("INSERT INTO marketing_campaign_recipients(audience_id,delivery_id,contact_id,email_hash,context_ciphertext,token_hash,message_id,state,next_attempt_at)
             VALUES (?,?,1,?,'synthetic',?,?,'queued',UTC_TIMESTAMP()-INTERVAL 30 MINUTE)", [$audience, $delivery, bin2hex(random_bytes(32)), bin2hex(random_bytes(32)), bin2hex(random_bytes(32))]);
     }
@@ -56,6 +58,20 @@ try {
     queueIntegrationExpect($mail['failed'] === $before['failed'] + 1, 'Old terminal failures do not cause perpetual new-failure alerts');
     queueIntegrationExpect($mail['oldest_due_seconds'] >= 1800, 'Oldest due age is measured from availability');
     queueIntegrationExpect($queues['campaigns']['queued'] === $baseline['campaigns']['queued'] + 1, 'Future and paused campaigns do not create false overdue alerts');
+    queueIntegrationExpect(in_array('overdue', $queues['campaigns']['issues'], true), 'Old queued recipients without progress must alert');
+    $campaignQueue = static fn(): array => array_column(applicationQueueHealth($db)['queues'], null, 'key')['campaigns'];
+    $db->execute_query("INSERT INTO marketing_campaign_recipients(audience_id,delivery_id,contact_id,email_hash,context_ciphertext,token_hash,message_id,state,next_attempt_at,accepted_at)
+        VALUES (?,?,2,?,'synthetic',?,?,'accepted',UTC_TIMESTAMP()-INTERVAL 30 MINUTE,UTC_TIMESTAMP()-INTERVAL 1 MINUTE)",
+        [$audience, $deliveries['sending'], bin2hex(random_bytes(32)), bin2hex(random_bytes(32)), bin2hex(random_bytes(32))]);
+    $accepted = (int) $db->insert_id;
+    $moving = $campaignQueue();
+    queueIntegrationExpect(!in_array('overdue', $moving['issues'], true) && $moving['oldest_due_seconds'] >= 1800
+        && $moving['queued'] === $queues['campaigns']['queued'], 'A moving delivery keeps real queue depth and age without an overdue alert');
+    $db->execute_query("UPDATE marketing_campaign_deliveries SET state='sending' WHERE id=?", [$deliveries['paused']]);
+    queueIntegrationExpect(in_array('overdue', $campaignQueue()['issues'], true), 'One active delivery cannot mask a different stalled delivery');
+    $db->execute_query("UPDATE marketing_campaign_deliveries SET state='paused' WHERE id=?", [$deliveries['paused']]);
+    $db->execute_query("UPDATE marketing_campaign_recipients SET accepted_at=UTC_TIMESTAMP()-INTERVAL 15 MINUTE WHERE id=?", [$accepted]);
+    queueIntegrationExpect(in_array('overdue', $campaignQueue()['issues'], true), 'An idle delivery alerts again after 15 minutes');
     queueIntegrationExpect($queues['audience_jobs']['stalled'] === $baseline['audience_jobs']['stalled'] + 1, 'Stopped bulk jobs are detected');
     queueIntegrationExpect($queues['audience_jobs']['partial'] === $baseline['audience_jobs']['partial'] + 1, 'Recent rejected rows remain actionable while historical examples stay outside the 24-hour window');
     queueIntegrationExpect($queues['audience_jobs']['failed'] === $baseline['audience_jobs']['failed'], 'Removed export history does not generate unresolvable alerts');
