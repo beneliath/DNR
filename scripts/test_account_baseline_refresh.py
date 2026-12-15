@@ -52,7 +52,8 @@ inbound_email_quarantine inbound_mail_reconciliation notification_outbox'''.spli
 # reimbursement_submissions; no new external dependencies or actor FKs exist.
 CLEAR_TABLES += ['marketing_ses_alert_outbox']
 # Preserve encrypted Subsplash configuration; discard donor links, downloads and
-# sync checkpoints. The shared account policy prevents any sync on Test Account.
+# sync checkpoints. Discard all request history before inserting only the
+# generated API Activity examples. Test Account cannot run a live sync.
 CLEAR_TABLES += ['marketing_subsplash_state','marketing_subsplash_profiles','marketing_subsplash_gifts','marketing_subsplash_requests']
 # Bulk replacement disables foreign key checks, so clear these explicitly even
 # though individual source deletions cascade to their attachment parts and receipts.
@@ -284,6 +285,53 @@ def message_monkey_settings_import_sql(db):
          "'$.analytics_reports',"+reports+",'$.brand.logo',"+logo+",'$.brand.secondary_logo',"+secondary+")"
          ",version=version+1 WHERE id=1;\n").encode()
 
+def subsplash_api_samples(as_of):
+ # Match the monitor's 24 UTC hour buckets even when Chicago changes clocks.
+ end=as_of.astimezone(datetime.timezone.utc).replace(microsecond=0)
+ hour=end.replace(minute=0,second=0)
+ volumes=(8,5,10,7,15,9,6,12,18,9,14,24,11,7,16,9,6,19,12,8,17,11,21,10)
+ failures={5:503,11:429,17:502,22:429}
+ resources=('demo-auth','demo-donations','demo-profiles','demo-funds','demo-schedules')
+ rows=[]
+ for index,count in enumerate(volumes):
+  start=hour-datetime.timedelta(hours=23-index)
+  seconds=min(3540,int((end-start).total_seconds()))
+  for i in range(count):
+   at=start+datetime.timedelta(seconds=seconds*i//(count-1))
+   retry=int(index in failures and i==3)
+   resource=resources[(i-retry)%len(resources)]
+   status=failures.get(index,200) if i==2 else 200
+   duration=80+(index*73+i*37)%360 if status==200 else 850
+   rows.append((1,at.strftime('%Y-%m-%d %H:%M:%S'),resource,status,duration,retry))
+ return rows
+
+def subsplash_api_sample_sql(as_of):
+ # Only timestamps, fixed demo labels and integers generated above enter this statement.
+ return ('INSERT INTO marketing_subsplash_requests (audience_id,requested_at,resource,status_code,duration_ms,retry) VALUES '+
+         ','.join(map(str,subsplash_api_samples(as_of)))+';\n')
+
+def validate_subsplash_api_samples(db,as_of):
+ expected=['\t'.join(map(str,row)) for row in subsplash_api_samples(as_of)]
+ actual=query(db,"""SELECT audience_id,requested_at,resource,status_code,duration_ms,retry
+  FROM dnr.marketing_subsplash_requests ORDER BY requested_at,id""").splitlines()
+ require(actual==expected,'Unexpected or missing Test Account API Activity records')
+ require(query(db,"SELECT COUNT(*) FROM dnr.marketing_subsplash_settings WHERE enabled=1")=='0',
+         'Test Account Subsplash sync must stay disabled')
+ return len(expected)
+
+def giving_period_totals(db,anchor):
+ # Verify at refresh time. Today's scheduled presentation gifts appear later.
+ zone=ZoneInfo('America/Chicago')
+ def boundary(offset,hour=0):
+  local=datetime.datetime.combine(anchor+datetime.timedelta(days=offset),datetime.time(hour),zone)
+  return local.astimezone(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M:%S')
+ recent=boundary(-89)
+ totals=query(db,f"""SELECT SUM(d.donated_at>='{recent}'),CAST(SUM(IF(d.donated_at>='{recent}',d.amount,0))*100 AS UNSIGNED),
+  COUNT(*),CAST(SUM(d.amount)*100 AS UNSIGNED)
+  FROM dnr.marketing_donations d JOIN dnr.marketing_contacts c ON c.id=d.contact_id
+  WHERE c.audience_id=1 AND c.deleted_at IS NULL AND d.donated_at>='{boundary(-364)}' AND d.donated_at<'{boundary(0,2)}'""")
+ return tuple(map(int,totals.split('\t')))
+
 def validate_message_monkey(db,anchor,chart):
  require(chart['account']==KEY and chart['anchor']==anchor.isoformat() and chart['active_days']>=85
          and chart['donations']>0 and chart['total_cents']>0,'Invalid Subsplash sample window')
@@ -335,6 +383,10 @@ def validate_message_monkey(db,anchor,chart):
   AND c.is_archived=1 AND c.email_status='non-subscribed' AND c.deleted_at IS NULL
   AND d.source='Subsplash' AND d.subsplash_id IS NOT NULL""")
  require(totals=='\t'.join(map(str,[chart['history_donations'],chart['history_donations'],chart['history_cents']])),'Subsplash sample count, contact or total mismatch')
+ recent,net,annual,annual_net=giving_period_totals(db,anchor)
+ require((recent,net)==(chart['donations']+37,chart['total_cents']+729500)
+         and (annual,annual_net)==(4*recent,4*net)==(chart['annual_donations'],chart['annual_net_cents']),
+         'Unexpected Giving Dashboard counts or net amounts for 90 and 365 days')
  require(query(db,"""SELECT SUM(fee_cents),SUM(frequency='recurring'),SUM(JSON_LENGTH(designations)>1),
       SUM(IF(gross_cents-fee_cents=amount*100,0,1)) FROM dnr.marketing_donations WHERE subsplash_id IS NOT NULL""")
       =='\t'.join(map(str,[chart['fee_cents'],chart['recurring_gifts'],chart['split_gifts'],0])),'Incorrect giving breakdown')
@@ -345,7 +397,9 @@ def validate_message_monkey(db,anchor,chart):
       WHERE (d.frequency='recurring' AND r.remote_id IS NULL) OR (d.recurring_id IS NOT NULL AND COALESCE(d.frequency,'')<>'recurring')""")
       =='0','Incorrect recurring gift plan links')
  require(query(db,"SELECT COUNT(*) FROM dnr.marketing_giving_funds WHERE published=1 AND parent_id IS NOT NULL")=='2','Missing sample sub-funds')
- require(query(db,"SELECT COUNT(*) FROM dnr.marketing_subsplash_requests")=='0','Unexpected API activity')
+ api_time=datetime.datetime.fromisoformat(chart['api_as_of'])
+ require(api_time.astimezone(ZoneInfo('America/Chicago')).date()==anchor,'Wrong API sample date')
+ expected['marketing_subsplash_requests']=validate_subsplash_api_samples(db,api_time)
  require(query(db,"SELECT COUNT(*) FROM (SELECT contact_id,donated_at,amount FROM dnr.marketing_donations GROUP BY contact_id,donated_at,amount HAVING COUNT(*)>1) duplicates")=='0','Duplicate giving records')
  require(query(db,"SELECT COUNT(*) FROM dnr.marketing_donations WHERE subsplash_id IS NULL AND (donated_at<'"+(anchor-datetime.timedelta(days=80)).isoformat()+"' OR donated_at>='"+(anchor+datetime.timedelta(days=1)).isoformat()+"')")=='0','Giving dates were not refreshed')
  require(query(db,"SELECT state,COUNT(*) FROM dnr.marketing_jobs WHERE job_type='import' GROUP BY state ORDER BY CAST(state AS CHAR)")=='complete\t1\ndraft\t1','Only completed/draft demonstration imports may be restored')
@@ -418,31 +472,106 @@ def check_task_notification_reconciliation(db):
  require(columns in (0,5),'Task notification reconciliation schema is incomplete')
  require(query(db,'SELECT COUNT(*) FROM dnr.notification_outbox')=='0','Restored task notifications or reconciliation metadata must not survive refresh')
 
-def presentation_visits(anchor):
- # These are anonymous counts, independent of the fictional donor records.
- start=datetime.datetime.combine(anchor-datetime.timedelta(days=1),datetime.time(11),ZoneInfo('America/Chicago'))
- return [(948,(start+datetime.timedelta(hours=hour)).astimezone(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M:%S'),
-          'Sample QR visit','Sample',country,'',region,city,count) for hour,country,region,city,count in [
-          (0,'US','Illinois','Chicago',5),(0,'US','Illinois','Evanston',3),(0,'US','Wisconsin','Madison',1),
-          (1,'US','Texas','Plano',2),(1,'CA','Ontario','Toronto',1)]]
+# The approved baseline has several talks per venue. Keep most visits in the
+# host city, with nearby towns and occasional regional follow-up traffic.
+PRESENTATION_AREAS={
+ (897,907,915):('Texas','Plano','Dallas','Frisco','Allen','Richardson','McKinney','Garland'),
+ (923,):('Florida','Sarasota','Bradenton','Venice','Osprey','Palmetto','North Port','Tampa'),
+ (939,948,956):('Georgia','Savannah','Pooler','Richmond Hill','Garden City','Port Wentworth','Rincon','Statesboro'),
+ (964,):('Colorado','Colorado Springs','Fountain','Monument','Manitou Springs','Woodland Park','Pueblo','Denver'),
+ (974,):('Arizona','Mesa','Gilbert','Tempe','Chandler','Scottsdale','Phoenix','Apache Junction'),
+ (983,993,1001):('California','Ventura','Oxnard','Camarillo','Ojai','Port Hueneme','Santa Paula','Santa Barbara'),
+ (1009,):('South Carolina','Greenville','Greer','Simpsonville','Mauldin','Taylors','Easley','Spartanburg'),
+ (1017,):('Oklahoma','Tulsa','Broken Arrow','Jenks','Owasso','Bixby','Sand Springs','Claremore'),
+ (1025,1034,1042):('Wisconsin','Madison','Middleton','Sun Prairie','Fitchburg','Verona','Waunakee','Milwaukee'),
+ (1050,1100):('Virginia','Norfolk','Virginia Beach','Chesapeake','Portsmouth','Hampton','Newport News','Suffolk'),
+ (1058,):('Texas','Georgetown','Round Rock','Austin','Cedar Park','Leander','Hutto','Pflugerville'),
+ (1066,1076,1084):('Oregon','Bend','Redmond','Sisters','Sunriver','La Pine','Prineville','Portland'),
+ (1092,):('Michigan','Grand Rapids','Wyoming','Kentwood','Walker','Grandville','Rockford','Holland')}
+PRESENTATION_LOCATIONS={link:area for links,area in PRESENTATION_AREAS.items() for link in links}
+SHORT_TALKS={948,993,1034,1076}  # 45 minutes on the approved schedule.
+
+def presentation_visits(starts,by_minute=True):
+ counts={}
+ for link,local in sorted(starts.items()):
+  start=local.astimezone(datetime.timezone.utc)
+  region,*cities=PRESENTATION_LOCATIONS[link]
+  def add(offset,place,count=1):
+   at=start+datetime.timedelta(minutes=offset)
+   key=(link,at.strftime('%Y-%m-%d %H:00:00'))+((at.minute,) if by_minute else ())
+   key+=('Sample QR visit','Sample','US','',region,cities[place])
+   counts[key]=counts.get(key,0)+count
+  # A short burst around the closing appeal, then a few scans as people leave.
+  # Keep the two documented Savannah examples at 17 and 12 visits in two hours.
+  peak=(40 if link in SHORT_TALKS else 52)+link%4
+  total={939:17,948:12}.get(link,14+(link*7)%23)
+  for i in range(total):
+   offset=(65+(i*7+link)%22 if i>=total-total//4 else peak+(i*5+link)%11-6)
+   place=i+1 if i<4 else (1 if i%6==0 else 2 if i%11==0 else 0)
+   add(offset,place)
+  # Occasional link sharing and next-day visits, with quiet hours overnight.
+  for i,minute in enumerate([154,213,272,332]):
+   add(minute+link%11,(5,0,1,0)[i],2 if i==0 and link%2 else 1)
+  if local.hour<12: add(430+link%80,0)
+  add(24*60+link%130,6)
+  if link%3: add(46*60+link%90,0)
+ return [key+(n,) for key,n in sorted(counts.items())]
+
+def presentation_visit_rows(db,starts):
+ # A staged restore can target the deployed hourly release or the new minute schema.
+ by_minute=query(db,"""SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='dnr'
+  AND TABLE_NAME='short_link_stats' AND COLUMN_NAME='visit_minute'""")=='1'
+ columns='link_id,visit_hour,'+('visit_minute,' if by_minute else '')+'browser,os,country,referrer,region,city,visits'
+ return columns,presentation_visits(starts,by_minute)
+
+def presentation_gifts(starts):
+ # Keep gifts independent of QR activity. Use archived fictional donors only.
+ gifts=[]
+ amounts=(1000,2500,3500,5000,7500,10000)
+ for i,(link,local) in enumerate(sorted(starts.items(),key=lambda pair:pair[1])):
+  closing=45 if link in SHORT_TALKS else 55
+  for j,minutes in enumerate((closing-link%8,64+link%42,127+link%107)):
+   n=3*i+j
+   at=local.astimezone(datetime.timezone.utc)+datetime.timedelta(minutes=minutes,seconds=11+n%47)
+   gifts.append([f'de300004-0000-4000-8000-{n:012d}',at.strftime('%Y-%m-%d %H:%M:%S'),
+                 amounts[(i+2*j)%len(amounts)],18+n%66])
+ return gifts
+
+def sample_presentation_starts(db,anchor):
+ zone=ZoneInfo('America/Chicago')
+ records=query(db,"""SELECT l.id,CONCAT(p.presentation_date,' ',p.presentation_time)
+  FROM dnr.presentations p JOIN dnr.short_links l ON l.presentation_id=p.id AND l.engagement_id=p.engagement_id
+  AND l.speaker_id=p.speaker_id JOIN dnr.engagements e ON p.engagement_id=e.id
+  WHERE p.presentation_date IS NOT NULL AND p.presentation_time IS NOT NULL
+  AND l.link_type='donation' AND l.is_enabled=1 AND p.is_archived=0 AND e.is_deleted=0""")
+ starts={int(key):datetime.datetime.fromisoformat(at).replace(tzinfo=zone)
+         for key,at in (line.split('\t') for line in records.splitlines())}
+ require(len(starts)==24 and PRESENTATION_LOCATIONS.keys()==starts.keys()
+         and starts[948]==datetime.datetime.combine(anchor-datetime.timedelta(days=1),datetime.time(11),zone),
+         'Unexpected sample presentation schedule')
+ return starts
 
 def stage_presentation_visits(db,anchor):
- require(db!=DB and query(db,"""SELECT CONCAT(p.presentation_date,' ',p.presentation_time)
-  FROM dnr.presentations p JOIN dnr.short_links l ON l.presentation_id=p.id AND l.engagement_id=p.engagement_id
-  AND l.speaker_id=p.speaker_id WHERE p.id=115 AND p.engagement_id=67 AND l.id=948 AND l.link_type='donation'
-  AND l.is_enabled=1""")==str(anchor-datetime.timedelta(days=1))+' 11:00:00','Unexpected sample presentation')
- rows=presentation_visits(anchor)
- execute(db,'INSERT INTO short_link_stats (link_id,visit_hour,browser,os,country,referrer,region,city,visits) VALUES '+
+ require(db!=DB,'Sample visits must be staged in isolation')
+ columns,rows=presentation_visit_rows(db,sample_presentation_starts(db,anchor))
+ execute(db,'INSERT INTO short_link_stats ('+columns+') VALUES '+
          ','.join(str(row) for row in rows))
  return len(rows)
 
 def validate(db,anchor):
  check_baseline_presentation_requirement(db)
  # The immutable baseline predates city estimates. Only the exact fictional rows may survive.
- expected=['\t'.join(map(str,row)) for row in presentation_visits(anchor)]
- actual=query(db,"""SELECT link_id,visit_hour,browser,os,country,referrer,region,city,visits
+ starts=sample_presentation_starts(db,anchor)
+ columns,rows=presentation_visit_rows(db,starts)
+ expected=['\t'.join(map(str,row)) for row in rows]
+ actual=query(db,f"""SELECT {columns}
   FROM dnr.short_link_report_stats WHERE city<>'' OR region<>'' OR link_id=948""").splitlines()
  require(sorted(actual)==sorted(expected),'Unexpected Donate scan locations after baseline restore')
+ expected=[f'{key}\t{at}\t{amount}\tgiving-{donor}@example.invalid' for key,at,amount,donor in presentation_gifts(starts)]
+ actual=query(db,"""SELECT d.subsplash_id,DATE_FORMAT(d.donated_at,'%Y-%m-%d %H:%i:%s'),CAST(d.amount*100 AS UNSIGNED),c.email
+  FROM dnr.marketing_donations d JOIN dnr.marketing_contacts c ON c.id=d.contact_id
+  WHERE d.subsplash_id LIKE 'de300004-%' AND d.frequency='one_time' ORDER BY d.subsplash_id""").splitlines()
+ require(actual==expected,'Unexpected presentation sample gifts after baseline restore')
  check_baseline_speaker_sort_names(db)
  check_campaign_uncertainty_reviews(db)
  check_task_notification_reconciliation(db)
@@ -563,7 +692,13 @@ def stage_approved_baseline(source_db,image,database_image,member_directory,base
    assert len(samples['added_task_ids'])==6 and ownership['users_and_settings_unchanged']
    message_monkey=run_staged((OPS/'test_account_message_monkey_samples.php').read_text(),['--apply','--as-of='+anchor.isoformat()])
    message_monkey['workflows']=run_staged((OPS/'test_account_workflow_scenarios.php').read_text(),['--apply','--as-of='+anchor.isoformat()])
-   message_monkey['subsplash']=run_staged((OPS/'test_account_subsplash_samples.php').read_text(),['--apply','--as-of='+anchor.isoformat()])
+   gifts=presentation_gifts(sample_presentation_starts(staged,anchor))
+   message_monkey['subsplash']=run_staged((OPS/'test_account_subsplash_samples.php').read_text(),
+       ['--apply','--as-of='+anchor.isoformat(),'--presentation-gifts='+json.dumps(gifts)])
+   now=datetime.datetime.now(ZoneInfo('America/Chicago'))
+   api_time=now if now.date()==anchor else datetime.datetime.combine(anchor,datetime.time(2),now.tzinfo)
+   message_monkey['subsplash']['api_as_of']=api_time.isoformat(timespec='seconds')
+   execute(staged,subsplash_api_sample_sql(api_time))
    visit_rows=stage_presentation_visits(staged,anchor)
    # Rehearse the exact saved-report transfer, including MySQL JSON typing.
    execute(staged,message_monkey_settings_import_sql(staged).decode())
@@ -638,7 +773,9 @@ def refresh(args):
     save_state('rehearsal.json',qualification)
     print(json.dumps(qualification,indent=2),flush=True)
     return
-   sql=dump(staged,TABLES)
+   # Replay only the verified fictional samples inside the existing restore transaction.
+   api_time=datetime.datetime.fromisoformat(message_monkey['subsplash']['api_as_of'])
+   sql=dump(staged,TABLES)+b'\n'+subsplash_api_sample_sql(api_time).encode()
    marketing_state=table_state(staged,MESSAGE_MONKEY_TABLES)
    settings_sql=message_monkey_settings_import_sql(staged)
    # Merge baseline/generated file inventory while preserving pre-existing metadata.

@@ -40,6 +40,7 @@
 .qr-giving-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; margin: 1.5rem 0; }
 .qr-giving-metrics div { padding: 1rem; border: 1px solid var(--border); border-radius: 10px; }
 .qr-giving-metrics dt { font-size: .9rem; }
+.qr-giving-metrics dd small, #giving-locations td small { display: block; margin-top: .25rem; font-size: .84rem; font-weight: 400; color: var(--text-muted); }
 .qr-giving-metrics dd { margin: .35rem 0 0; font-size: 1.45rem; font-variant-numeric: tabular-nums; font-weight: 650; overflow-wrap: anywhere; }
 .qr-giving .field-help:last-child { margin-bottom: 0; }
 .qr-giving-details {

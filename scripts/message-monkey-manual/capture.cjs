@@ -105,6 +105,10 @@ function totp() {
       if (shot.id === 'interaction-locations') await page.waitForTimeout(2500);
       await page.evaluate(() => document.fonts.ready);
       await page.waitForTimeout(200);
+      if (shot.id === 'subsplash-activity') {
+        await page.locator('.subsplash-api-plot g[data-issues^="1 failed"] rect:first-child').hover();
+        await page.locator('.subsplash-api-tip').filter({hasText:'1 rate limited'}).waitFor({state:'visible'});
+      }
       if (shot.id === 'designer' && await page.locator('.designer-block').count() === 0) throw Error('The email canvas did not render its blocks.');
       if (shot.id === 'mobile') {
         const overlaps = await page.locator('.audience-count-pill').evaluateAll(pills => {

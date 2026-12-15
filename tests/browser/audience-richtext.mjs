@@ -3,16 +3,16 @@ import {mountRichText,cleanRichHtml,setRichContent} from '../../src/assets/js/au
 const host=document.querySelector('#fixture'),result=document.querySelector('#result');
 const el=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node;};
 const button=(text,action)=>{const node=el('button',text);node.type='button';node.onclick=action;return node;};
-let dispose;
+let editorTools;
 document.querySelector('#run').onclick=async()=>{
-  dispose?.();host.replaceChildren();let checks=0,changes=0;
+  editorTools?.dispose();host.replaceChildren();let checks=0,changes=0;
   const expect=(ok,message)=>{if(!ok)throw new Error(message);checks++;result.textContent=`Running: ${checks} checks passed — ${message}`;};
   const links=document.createElement('div');links.innerHTML=cleanRichHtml('<a href="http://legacy.example.org/news">HTTP</a><a href="www.example.org">Domain</a><a href="person@example.org">Email</a><a href="javascript:alert(1)">Invalid</a><a href="">Missing</a>');
   expect(links.children[0].getAttribute('href')==='http://legacy.example.org/news','HTTP links survive rich-text paste');
   expect(links.children[1].getAttribute('href')==='https://www.example.org'&&links.children[2].getAttribute('href')==='mailto:person@example.org','Domain and email links are normalized');
   expect(!links.children[3].hasAttribute('href')&&!links.children[4].hasAttribute('href')&&links.children.length===5,'Invalid links remain identifiable without active destinations');
   const block={html:'<p>Alpha <strong>Bravo</strong> Charlie Delta</p><p>Echo Foxtrot</p><p><span style="color:rgb(48,97,181)">Saved blue</span></p><p><span style="font-family:Georgia">Serif selection</span> <span style="font-family:Tahoma">Fallback selection</span></p>',text:''};
-  dispose=mountRichText({host,block,makeButton:button,makeElement:el,history:()=>{},changed:()=>changes++,renderCanvas:()=>{},onSelection:()=>{},openLink:()=>{},mergeTags:{FNAME:'First Name'},openImage:()=>{},fonts:{Arial:'Arial',Georgia:'Georgia',Tahoma:'Tahoma','MOEDBrandFont,Tahoma':'Ubuntu Light (Brand Kit)'}});
+  editorTools=mountRichText({host,block,makeButton:button,makeElement:el,history:()=>{},changed:()=>changes++,renderCanvas:()=>{},mergeTags:{FNAME:'First Name'},openImage:()=>{},fonts:{Arial:'Arial',Georgia:'Georgia',Tahoma:'Tahoma','MOEDBrandFont,Tahoma':'Ubuntu Light (Brand Kit)'}});
   const rich=host.querySelector('.designer-rich-text');
   const find=(label)=>host.querySelector(`[aria-label="${label}"]`)||document.querySelector(`[aria-label="${label}"]`);
   // Selectionchange is dispatched explicitly; background-tab timer throttling
@@ -100,13 +100,13 @@ document.querySelector('#run').onclick=async()=>{
     const savedImage=cleanRichHtml(block.html);expect(savedImage.includes('width="170"')&&savedImage.includes('float: left')&&!savedImage.includes('designer-rich-image'),'Reload sanitizer retains layout without editor controls');
     find('Undo Text Change').click();expect(!!rich.querySelector('p img'),'Image movement supports undo');find('Redo Text Change').click();expect(!!rich.querySelectorAll('p')[1].querySelector('img'),'Image movement supports redo');
     const malicious=cleanRichHtml(`<img src="${imageData}" width="9999" align="right" style="position:fixed;top:0;width:expression(bad());background:url(https://tracker.test)">`);expect(!/9999|position|expression|tracker/.test(malicious)&&malicious.includes('align="right"'),'Image layout keeps unsafe CSS and excessive dimensions out');
-    dispose();host.replaceChildren();
+    editorTools.dispose();host.replaceChildren();
     const plain={text:'First line\nSecond line\n\nFourth line',html:''};
-    dispose=mountRichText({host,block:plain,makeButton:button,makeElement:el,history:()=>{},changed:()=>{},renderCanvas:()=>{},onSelection:()=>{},openLink:()=>{},mergeTags:{},openImage:()=>{}});
+    editorTools=mountRichText({host,block:plain,makeButton:button,makeElement:el,history:()=>{},changed:()=>{},renderCanvas:()=>{},mergeTags:{},openImage:()=>{}});
     const plainEditor=host.querySelector('.designer-rich-text');expect(plainEditor.querySelectorAll('br').length===3,'Plain-text line breaks survive entry into rich editing');expect(plain.html==='','Opening text does not change the saved design');
     const mountFormat=block=>{
-      dispose();host.replaceChildren();
-      dispose=mountRichText({host,block,makeButton:button,makeElement:el,history:()=>{},changed:()=>{},renderCanvas:()=>{},onSelection:()=>{},openLink:()=>{},mergeTags:{},openImage:()=>{}});
+      editorTools.dispose();host.replaceChildren();
+      editorTools=mountRichText({host,block,makeButton:button,makeElement:el,history:()=>{},changed:()=>{},renderCanvas:()=>{},mergeTags:{},openImage:()=>{}});
       const editor=host.querySelector('.designer-rich-text');editor.style.fontSize='30px';editor.style.fontWeight='normal';return editor;
     };
     const selectText=(editor,word)=>{

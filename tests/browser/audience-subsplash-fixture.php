@@ -26,9 +26,15 @@ if (in_array($argv[1] ?? '', ['test-editor','test-admin'], true)) {
 if (in_array($argv[1] ?? '', ['editor','test-editor'], true)) $_SESSION['role']='editor';
 $canDelete=hasRole(['admin']);
 $canConfigureSubsplash=audienceCanConfigureSubsplash($canDelete);
-if (!$canConfigureSubsplash) {
-    $api=['hours'=>array_fill(0,24,2),'start'=>$until-23*3600,'last'=>null,'stats'=>['added'=>7],
-        'requests'=>48,'failed'=>0,'limited'=>0,'retried'=>0,'duration'=>9600];
+$hourly=array_fill(0,24,['requests'=>2,'failed'=>0,'limited'=>0,'retried'=>0,'duration'=>400]);
+$hourly[0]=array_fill_keys(array_keys($hourly[0]),0);
+$hourly[23]=['requests'=>4,'failed'=>1,'limited'=>1,'retried'=>1,'duration'=>800];
+$api=['hours'=>array_column($hourly,'requests'),'hourly'=>$hourly,'start'=>$until-23*3600,'last'=>null,'stats'=>['added'=>7],
+    'requests'=>48,'failed'=>1,'limited'=>1,'retried'=>1,'duration'=>9600];
+if ($canConfigureSubsplash) {
+    $issues=[['remote_id'=>'skipped-fixture','reason'=>'Missing donor']];
+    $progress['skipped']=1;
+} else {
     $progress=['donations'=>$progress['donations']];
     unset($settings);
     unset($progress['donations']['revision']);

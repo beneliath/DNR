@@ -518,7 +518,7 @@
     "route": "audience.php?view=subsplash",
     "steps": [
       "Open Audience → Subsplash Sync as an Editor or administrator. Scroll to API Activity. Each bar counts requests during one hour, including authentication.",
-      "Compare failures, rate limits and retries with the last successful request. A single request can retrieve multiple donations. An hour without requests can be normal between scheduled runs.",
+      "Hover over a bar, tap it or use the arrow keys to check that hour’s requests, average response time, failures, rate limits and retries. Quiet hours are normal between syncs.",
       "Use Last Completed Sync to see what changed. Only administrators outside the Test Account can review individual skipped gifts or export the matching rows."
     ],
     "viewport": {
@@ -555,7 +555,7 @@
         6181,
         2559
       ],
-      "sha256": "b8a42407040ac890915d8a5ffe2011ee745f542b3b58de14b808051bb87fe6b9"
+      "sha256": "60b0c67ab418d8962411c996af6e12007dbbc6a61923790545eddb593f08016c"
     },
     "frame_focus": true
   },

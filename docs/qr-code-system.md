@@ -89,8 +89,14 @@ New visits count normally, and the administrator and presentation are recorded i
 the audit log. Deployments must apply the updated restricted grants so the web
 account can delete from `short_link_stats`.
 
-MOED stores hourly aggregates of visits, browsers, operating systems, countries,
-and referrer hostnames, with filters for speaker, event, presentation, individual
+MOED counts anonymous visits by UTC minute, browser, operating system, country,
+region, city and referrer hostname. Giving Response includes the scheduled start
+and excludes the end of the selected window. Older hourly totals retain their
+original precision. If a boundary cuts through one of those hours, the report
+shows its visits separately as possible visits. The archive preserves the time
+precision while discarding detailed dimensions.
+
+Statistics has filters for speaker, event, presentation, individual
 link, link type and an inclusive UTC date range (up to 366 days). The report uses
 a light-blue visits area chart, a referrer doughnut, horizontal browser and OS
 charts, and an interactive country map. Quick ranges cover 7, 30, 90 and 365 days;

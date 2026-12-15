@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {chromium} = require(process.env.DNR_PLAYWRIGHT_MODULE || 'playwright');
 const root = path.resolve(__dirname, '../..');
-const render = source => execFileSync('php', ['-r',source], {cwd:root, encoding:'utf8', maxBuffer:16*1024*1024});
+const render = (source, ...args) => execFileSync('php', ['-r',source,...args], {cwd:root, encoding:'utf8', maxBuffer:16*1024*1024});
 const editor = render('$argv[1]="editor";$taskOwners=[["id"=>1,"username"=>"TestEditor"]];$givingFunds=["sample"=>"Education"];require "tests/browser/audience-mobile-flow-fixture.php";');
 const designer = render('require "tests/browser/audience-designer-order-fixture.php";');
 function report(days) {
@@ -14,6 +14,33 @@ function report(days) {
         "$givingResponse=['delivery'=>['label'=>'After Delivery','audience'=>4,'donors'=>1,'gifts'=>2,'first'=>1,'recurring'=>0,'per_email'=>500,'cents'=>2000]];"+
         "echo '<!doctype html><html lang=\"en\">';renderPageHead('Report',['styles'=>['assets/css/pages/audience.min.css','assets/css/pages/audience-ui-standards.min.css'],'scripts'=>['assets/js/audience.min.js']]);"+
         "echo '<body class=\"audience-app\"><main class=\"audience-content\">';require 'src/templates/audience/campaign-giving.php';echo '</main></body></html>';");
+}
+
+function dashboard(query) {
+    return render(`
+        require 'src/functions.php';
+        require 'src/audience_store.php';
+        require_once 'src/audience_giving_dashboard.php';
+        parse_str($argv[1], $_GET);
+        $h = 'htmlspecialchars';
+        $url = static fn($params) => 'audience.php?'.http_build_query($params);
+        $now = new DateTimeImmutable('2026-12-15', new DateTimeZone('America/Chicago'));
+        $error = '';
+        try { $givingWindow = givingWindow($_GET, $now); }
+        catch (InvalidArgumentException $e) { $error = $e->getMessage(); $givingWindow = givingWindow([], $now); }
+        $givingData = ['known'=>0, 'count'=>0, 'net'=>0, 'previous'=>0, 'priorCount'=>0, 'priorDonors'=>0, 'retention'=>null,
+            'cohorts'=>array_fill_keys(['all','first','returning','retained','lapsed'], []), 'summary'=>['mtd'=>0, 'ytd'=>0],
+            'schedules'=>['available'=>false], 'groups'=>['Gift Type'=>[], 'Donor History'=>[]]];
+        echo '<!doctype html><html lang="en">';
+        renderPageHead('Giving Dashboard', ['styles'=>['assets/css/pages/audience.min.css','assets/css/pages/audience-analytics.min.css'],
+            'scripts'=>['assets/js/audience.min.js']]);
+        echo '<body class="audience-app" data-mm-workspace="workspace"><section class="account-identity-banner">Account</section>
+            <header class="audience-topbar">Search</header><main class="audience-content">
+            <div class="audience-page-heading audience-sticky-heading"><h1>Giving Dashboard</h1></div><div class="audience-page-body">';
+        if ($error) echo '<p role="alert">'.htmlspecialchars($error).'</p>';
+        require 'src/templates/audience/giving-dashboard.php';
+        echo '</div></main></body></html>';
+    `, query);
 }
 
 (async () => {
@@ -29,6 +56,7 @@ function report(days) {
             if (url.pathname==='/audience.php') {
                 if (req.method()==='GET') {
                     const view=url.searchParams.get('view');
+                    if (view==='analytics') return route.fulfill({contentType:'text/html',body:dashboard(url.search.slice(1))});
                     return route.fulfill({contentType:'text/html',body:view==='flow'?editor:view==='designer'?designer:report(url.searchParams.get('giving_days')||7)});
                 }
                 const data=Object.fromEntries(new URLSearchParams(req.postData()));
@@ -78,6 +106,19 @@ function report(days) {
         await Promise.all([page.waitForURL(/giving_days=14#giving-response/),apply.click()]);
         assert.equal(await windowField.inputValue(),'14');
         assert.equal(await apply.getAttribute('aria-description'),null);
+        for (const width of [1500,390]) {
+            await page.setViewportSize({width,height:800});
+            await page.goto('https://giving.test/audience.php?view=analytics&section=giving&cohort=all#giving-donors');
+            await page.locator('[data-giving-filters] select[name=range]').selectOption('30');
+            await Promise.all([page.waitForURL(/range=30.*#giving-summary$/),apply.click()]);
+            const gap=await page.evaluate(()=>document.querySelector('.giving-cards').getBoundingClientRect().top
+                - document.querySelector('.audience-sticky-heading').getBoundingClientRect().bottom);
+            assert.ok(gap>0 && gap<24, `Unexpected gap of ${gap}px above results at ${width}px`);
+            await page.getByRole('textbox',{name:/Custom End/}).fill('11/01/2026');
+            await Promise.all([page.waitForURL(/range=custom/),apply.click()]);
+            assert.ok(await page.getByRole('alert').evaluate(el=>el.getBoundingClientRect().top
+                >= document.querySelector('.audience-sticky-heading').getBoundingClientRect().bottom));
+        }
         assert.deepEqual(errors,[]);
     } finally { await browser.close(); }
 })().catch(error=>{console.error(error); process.exitCode=1;});

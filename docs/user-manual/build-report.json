@@ -1,5 +1,5 @@
 {
-  "version": "3.0.0",
+  "version": "3.0.1",
   "edition_date": "December 15, 2026",
   "pages": 210,
   "screenshots": 129,
@@ -555,7 +555,7 @@
     "__total__": 210
   },
   "outline_entries": 417,
-  "edition_scope": "Application release 3.0.0",
+  "edition_scope": "Application release 3.0.1",
   "sources": [
     "src/bulk_delete.php",
     "src/bulk_delete_helpers.php",

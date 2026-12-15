@@ -2,21 +2,23 @@
 /** Fictional, published donations only. No Subsplash credentials, sync state or API calls. */
 declare(strict_types=1);
 if (PHP_SAPI !== 'cli') { http_response_code(403); exit('Forbidden.'); }
-$options = getopt('', ['apply', 'as-of:', 'chart-only']);
+$options = getopt('', ['apply', 'as-of:', 'chart-only', 'presentation-gifts:']);
 $zone = new DateTimeZone('America/Chicago');
 $now = new DateTimeImmutable('now', $zone);
 $anchor = $options['as-of'] ?? $now->format('Y-m-d');
 $today = DateTimeImmutable::createFromFormat('!Y-m-d', $anchor, $zone);
 if (!$today || $today->format('Y-m-d') !== $anchor) throw new InvalidArgumentException('Invalid Chicago date.');
 
-// Key the pattern to calendar dates so completed days stay the same across nightly runs.
-// The early gifts are visible when the 02:00 refresh runs. Later gifts belong to past days only.
+// Key the base pattern to calendar dates. Only the presentation examples move
+// with event dates and can include gifts scheduled after the 02:00 refresh.
 $utc = new DateTimeZone('UTC');
 $dollars = [15,20,25,25,35,40,50,50,50,60,75,100,100,100,125,150,200,250,300,500];
 $rows = $bins = $cents = [];
 $fundIds = array_map(static fn($n)=>sprintf('de000002-0000-4000-8000-%012d',$n), range(1,5));
 $fundNames = ['General Giving','Outreach','Food Pantry','Community Events','Education'];
 $historyCents = $fees = $recurring = $splits = 0;
+$older = [];
+$olderCount = $olderCents = 0;
 $donors = 180;
 $terms = ['FREQ=WEEKLY','FREQ=WEEKLY;INTERVAL=2','FREQ=MONTHLY;BYMONTHDAY=1','FREQ=MONTHLY;BYMONTHDAY=1,15'];
 $schedules = [];
@@ -48,6 +50,9 @@ for ($ago = 730; $ago >= 0; --$ago) {
     if ($day->format('j') === '23' && (int)$day->format('n') % 2 === 0) $count = 0;
     $early = 1 + ord($seed[3]) % 4;
     if ($ago === 0) $count = min($count, $early);
+    // Reserve extra one-time slots on giving days outside the 90-day chart.
+    $balance = $ago >= 90 && $ago < 365;
+    if ($balance) $count *= 2;
     $sum = 0;
     // Reserve two fixed amounts on every giving day so moving the presentation
     // across the calendar never changes a completed day's chart totals.
@@ -59,6 +64,7 @@ for ($ago = 730; $ago >= 0; --$ago) {
         $gift = hash('sha256', $seed.':'.$i, true);
         $minute = $i < $early ? 10 + 13*$i : 420 + 15*($i-$early) + ord($gift[0]) % 15;
         if ($ago===1 && $i<4) $minute = 11*60 + 10 + 30*$i;
+        if ($balance) $minute = 360 + 9*$i + ord($gift[0])%9;
         $at = $day->setTime(intdiv($minute,60), $minute%60, ord($gift[1])%60)->setTimezone($utc);
         $amount = $dollars[ord($gift[2]) % count($dollars)] * 100;
         if (ord($gift[3]) < 7) $amount += 100000;
@@ -72,6 +78,11 @@ for ($ago = 730; $ago >= 0; --$ago) {
         $quarter = intdiv((int)$day->format('U'),90*86400)%8;
         $donor = $repeat ? $scheduled[$i] : (ord($gift[6])%3 ? 18+ord($gift[7])%66 : 84+$quarter*12+ord($gift[8])%12);
         $fund = $repeat ? $donor%5 : ord($gift[5])%5;
+        $id = sprintf('de000001-0000-4000-8000-%s%04d', $day->format('Ymd'), $i);
+        if ($balance && !$repeat && $i!==2) {
+            $older[bin2hex($gift)] = [$id,$at->format('Y-m-d H:i:s'),$amount,$donor,$fund,ord($gift[4])%3===0];
+            continue;
+        }
         if ($repeat) ++$recurring;
         $gross = $amount;
         $fee = ord($gift[4])%3===0 ? intdiv($amount*29,1000)+30 : 0;
@@ -85,13 +96,61 @@ for ($ago = 730; $ago >= 0; --$ago) {
             $parts[$fundIds[($fund+1)%5]] = intdiv($gross,4);
         }
         $sum += $amount;
-        $id = sprintf('de000001-0000-4000-8000-%s%04d', $day->format('Ymd'), $i);
+        if ($balance) { ++$olderCount; $olderCents += $amount; }
         $rows[] = [$id, $at->format('Y-m-d H:i:s'), sprintf('%d.%02d', intdiv($amount,100), $amount%100),
             $donor,$gross,$fee,$repeat?'recurring':'one_time',json_encode($parts,JSON_THROW_ON_ERROR)];
     }
     if ($ago<90) { $bins[] = $count; $cents[] = $sum; }
 }
+$presentationGifts = json_decode($options['presentation-gifts'] ?? '[]',true,512,JSON_THROW_ON_ERROR);
+if ($presentationGifts && isset($options['chart-only'])) throw new RuntimeException('Presentation gifts require staged refresh.');
+$cutoff = $today->setTime(2,0);
+foreach ($presentationGifts as [$id,$at,$amount,$donor]) {
+    if (!preg_match('/^de300004-0000-4000-8000-[0-9]{12}$/D',$id) || !is_int($amount) || $amount<=0 ||
+        !is_int($donor) || $donor<18 || $donor>=84) throw new RuntimeException('Invalid fictional presentation gift.');
+    $local = (new DateTimeImmutable($at,$utc))->setTimezone($zone);
+    $rows[] = [$id,$at,sprintf('%d.%02d',intdiv($amount,100),$amount%100),$donor,$amount,0,'one_time',
+        json_encode([$fundIds[$donor%5]=>$amount],JSON_THROW_ON_ERROR)];
+    $historyCents += $amount;
+    if ($local >= $cutoff) continue;
+    $ago = $local->setTime(0,0)->diff($today)->days;
+    if ($ago < 90) {
+        ++$bins[89-$ago];
+        $cents[89-$ago] += $amount;
+    } elseif ($ago < 365) {
+        ++$olderCount;
+        $olderCents += $amount;
+    }
+}
+// The dashboard also includes the 37 donor-care gifts ($7,295) in both periods.
+// Keep scheduled and split gifts intact. Fill the remaining budget across the
+// older 275 days, rounding cumulative shares so the last cent is accounted for.
+$recentCount = array_sum($bins) + 37;
+$recentCents = array_sum($cents) + 729500;
+$needed = 3*$recentCount - $olderCount;
+$budget = 3*$recentCents - $olderCents;
+if ($needed<=0 || $needed>count($older) || $budget<=0) throw new RuntimeException('Invalid annual giving sample budget.');
+ksort($older);
+$selected = array_slice($older,0,$needed);
+$weight = array_sum(array_column($selected,2));
+$running = $allocated = 0;
+foreach ($selected as [$id,$at,$share,$donor,$fund,$withFee]) {
+    $running += $share;
+    $amount = intdiv($budget*$running + intdiv($weight,2),$weight) - $allocated;
+    $allocated += $amount;
+    // Reverse the same 2.9% plus $0.30 fee used for recent examples.
+    $gross = $withFee ? intdiv(($amount+30)*1000,971) : $amount;
+    $fee = $gross - $amount;
+    $rows[] = [$id,$at,sprintf('%d.%02d',intdiv($amount,100),$amount%100),$donor,$gross,$fee,'one_time',
+        json_encode([$fundIds[$fund]=>$gross],JSON_THROW_ON_ERROR)];
+    ++$olderCount;
+    $olderCents += $amount;
+    $historyCents += $amount;
+    $fees += $fee;
+}
 $plan = ['account'=>'test-account','anchor'=>$anchor,'donations'=>array_sum($bins),
+    'presentation_gifts'=>count($presentationGifts),
+    'annual_donations'=>$recentCount+$olderCount,'annual_net_cents'=>$recentCents+$olderCents,
     'history_donations'=>count($rows),'history_cents'=>$historyCents,'fee_cents'=>$fees,
     'donors'=>$donors,'schedules'=>count($schedules),'funds'=>count($fundIds),'recurring_gifts'=>$recurring,'split_gifts'=>$splits,
     'total_cents'=>array_sum($cents),'active_days'=>count(array_filter($bins)),

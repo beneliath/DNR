@@ -145,26 +145,45 @@ forms and automations. Editors and admins can use **Analytics → Giving Dashboa
 groups, inspect current recurring schedules and follow a gift to its connection.
 Subsplash setup and synchronization remain disabled in Test Account.
 
-In **Engagements**, open yesterday’s **Questions from the Audience** presentation.
-On its Donate card, open **Giving Response** to see 12 fictional visits across
-five cities. On giving days, turn off **Hide Non-First Recurring Gifts** to include
-an earlier donor’s next installment. Visit locations are independent of the gifts.
+In **Engagements**, open yesterday’s event and select **Presentations**.
+On the **Donate** card, open **Giving Response**. The two-hour window for
+**History, Memory, and Respectful Dialogue** shows 17 fictional visits across
+five cities. **Questions from the Audience** shows 12 visits across five cities.
+Try **6 Hours** and press **Apply** to see more locations and gifts.
+Most visits come from the host city and nearby towns around the end of
+the talk. A few people follow the link later, so some hours are quiet.
+The report counts new visits by minute. If an older hourly total overlaps
+only part of the window, the report shows those visits separately as
+possible visits. Donation times are recorded individually.
+
+On giving days, turn off **Hide Non-First Recurring Gifts** in the second report
+to include an earlier donor’s next installment. Each refresh generates visits
+and independent account gifts for all 24 active scheduled presentations. The
+48-hour window includes next-day visits. Upcoming reports show results only after their scheduled start,
+as the sample visits and gifts fall due. Locations cannot identify donors.
 
 **Audience → Subsplash Sync** shows Editors and Admins 90 Chicago calendar days
-of simulated donations. They can also read **API Activity** and the totals for
-the last completed sync. With no live connection, the request counters stay at
-zero and unavailable sync results appear as dashes. The daily refresh runs `scripts/test_account_subsplash_samples.php`
+of simulated donations. The daily refresh fills **API Activity** with 24 hours
+of fictional requests, including failures, rate limits and successful retries.
+Counts decrease as the examples leave the rolling 24-hour window. Sync stays
+disabled and unavailable **Last Completed Sync** results appear as dashes.
+
+The daily refresh runs `scripts/test_account_subsplash_samples.php`
 after the donor-care examples. It adds fictional gifts with varied amounts,
-busier Sundays, monthly peaks and occasional quiet days. Only early gifts
-appear for the current day. The next refresh fills in that day and drops the
-oldest day. Previously completed days keep the same counts and amounts.
+busier Sundays, monthly peaks and occasional quiet days. The next refresh
+fills in the previous day and drops the oldest day. The base gift history stays
+consistent for completed dates. Presentation gifts move with their events.
 
 Two years of history support comparisons with prior periods and prior years.
+On the **Giving Dashboard**, compare **Last 90 Days** with **Last 365 Days**.
+At each reset the longer period has four times the donations and net giving
+of the shorter period, including the 37 donor-care gifts. The refresh adjusts
+older one-time gifts to maintain that ratio. Tester edits can change the totals.
 The fixture uses 180 fictional archived, non-subscribed donors, 18 schedules
 and five funds including two sub-funds. It covers split gifts, gross amounts,
 fees, net receipts, amount changes, donor regions and four schedule statuses.
 The original 24 sample connections, their giving histories and active segment
-memberships remain intact. The fixture creates no live profiles, API requests,
+memberships remain intact. The fixture creates no live profiles, external API calls,
 sync jobs, credentials, notifications or deliveries. Each rehearsal checks
 the schedules, allocations, fee arithmetic and the app's
 90 daily counts and amounts before the refresh can replace live data.

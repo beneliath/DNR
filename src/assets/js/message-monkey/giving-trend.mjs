@@ -4,12 +4,9 @@ export function initializeGivingTrend() {
 
     const svg = chart.querySelector('.giving-plot');
     const bins = svg.querySelectorAll('.giving-hit');
-    const bars = svg.querySelectorAll('.giving-bar');
     const points = svg.querySelector('.amount-line').points;
     const cursor = chart.querySelector('input[type="range"]');
     const overlay = chart.querySelector('.giving-inspect');
-    const tooltip = overlay.querySelector('.giving-tooltip');
-    const legend = chart.parentElement.querySelectorAll('.giving-key:first-of-type span');
     const date = overlay.querySelector('[data-giving-date]');
     const gifts = overlay.querySelector('[data-giving-gifts]');
     const net = overlay.querySelector('[data-giving-net]');
@@ -27,26 +24,15 @@ export function initializeGivingTrend() {
         net.textContent = bin.dataset.net + ' net';
         cursor.setAttribute('aria-valuetext', [date.textContent, gifts.textContent, net.textContent].join(', '));
 
-        // The bar and line have independent scales. Anchor above the higher of the two.
         const point = points.getItem(index);
         const {width, height} = svg.viewBox.baseVal;
         overlay.style.setProperty('--bin-x', 100 * point.x / width + '%');
         overlay.style.setProperty('--bin-line', 100 * point.y / height + '%');
-        overlay.style.setProperty('--bin-top', 100 * Math.min(point.y, bars[index].y.baseVal.value) / height + '%');
         overlay.hidden = false;
-
-        // At a peak, make room for the readout without leaving a partly covered label.
-        const box = tooltip.getBoundingClientRect();
-        for (const label of legend) {
-            const rect = label.getBoundingClientRect();
-            label.classList.toggle('is-covered', box.top < rect.bottom + 4 &&
-                box.left < rect.right + 4 && box.right > rect.left - 4);
-        }
     }
 
     function hide() {
         active?.classList.remove('is-active');
-        for (const label of legend) label.classList.remove('is-covered');
         active = null;
         overlay.hidden = true;
     }
