@@ -39,23 +39,6 @@ function activeRolePreview()
     return authenticatedSuperAdmin() ? ($_SESSION['_role_preview'] ?? null) : null;
 }
 
-// The shared Account banner needs a profile, but this render test has no database.
-function applicationDatabaseConnection()
-{
-    return new class {
-        public function query(string $query): object
-        {
-            return new class {
-                public function fetch_assoc(): array
-                {
-                    return ['account_key' => currentAccountKey(), 'name' => 'Test Ministry',
-                        'settings' => '{}', 'version' => 1];
-                }
-            };
-        }
-    };
-}
-
 $_SERVER['PHP_SELF'] = '/contacts.php';
 $_SERVER['QUERY_STRING'] = 'status=archived&cursor=example';
 $_SESSION = [
@@ -113,7 +96,7 @@ expectHeaderScope(
 );
 expectHeaderScope(
     preg_match(
-        '/id="nav-work">Work<\/h2>.*<span>Dashboard<\/span>.*<span>Tasks<\/span>.*<span>Booking Pipeline<\/span>.*<span>Inbox<\/span>.*id="nav-schedule">Schedule<\/h2>.*<span>Engagements<\/span>.*<span>Calendar<\/span>.*<span>Map<\/span>.*id="nav-relationships">Relationships<\/h2>.*<span>Organizations<\/span>.*<span>Contacts<\/span>.*id="nav-administration">Administration<\/h2>/s',
+        '/id="nav-work">Work<\/h2>.*<span>Dashboard<\/span>.*<span>Tasks<\/span>.*<span>Booking Pipeline<\/span>.*<span>Inbox<\/span>.*id="nav-schedule">Schedule<\/h2>.*<span>Engagements<\/span>.*<span>Media<\/span>.*<span>Calendar<\/span>.*<span>Map<\/span>.*id="nav-relationships">Relationships<\/h2>.*<span>Organizations<\/span>.*<span>Contacts<\/span>.*id="nav-administration">Administration<\/h2>/s',
         $header_markup
     ) === 1,
     'Navigation should group daily work, scheduling, relationships, and administration with Calendar in Schedule.'
@@ -184,12 +167,33 @@ foreach (['editor', 'reviewer'] as $non_admin_role) {
     include __DIR__ . '/../src/templates/header.php';
     $non_admin_markup = ob_get_clean();
     expectHeaderScope(
+        str_contains($non_admin_markup, 'data-giving-shortcut') === ($non_admin_role === 'editor'),
+        'Giving Dashboard shortcuts must follow the effective role.'
+    );
+    expectHeaderScope(
         !str_contains($non_admin_markup, 'class="role-preview-control"'),
         ucfirst($non_admin_role) . ' accounts must not see the Administrator role-preview control.'
     );
 }
 
 putenv('DNR_ACCOUNTS_ENABLED=1');
+$_SESSION = ['username' => 'Test User', 'role' => 'admin', 'authenticated_role' => 'admin', 'auth_complete' => true];
+ob_start();
+include __DIR__ . '/../src/templates/header.php';
+$account_admin_markup = ob_get_clean();
+expectHeaderScope(!str_contains($account_admin_markup, 'Switch Account'), 'Account administrators cannot switch accounts.');
+$_SESSION['is_superadmin'] = true;
+$_SERVER['PHP_SELF'] = '/accounts.php';
+ob_start();
+include __DIR__ . '/../src/templates/header.php';
+$superadmin_markup = ob_get_clean();
+$_SERVER['PHP_SELF'] = '/contacts.php';
+expectHeaderScope(
+    !str_contains($superadmin_markup, 'account-identity-banner')
+        && substr_count($superadmin_markup, 'href="accounts.php"') === 1
+        && preg_match('~data-nav-group="administration"[^>]*>(?:(?!</details>).)*href="accounts.php"[^>]*aria-current="page"[^>]*>\s*<svg.*?</svg><span>Switch Account</span>~s', $superadmin_markup) === 1,
+    'SuperAdmins get a single Switch Account link under Administration with the active page indicated.'
+);
 $_SESSION = [
     'username' => 'Test User',
     'role' => 'reviewer',
@@ -202,11 +206,10 @@ ob_start();
 include __DIR__ . '/../src/templates/header.php';
 $reviewer_preview_markup = ob_get_clean();
 expectHeaderScope(
-    str_contains($reviewer_preview_markup, '<section class="account-identity-banner"')
-        && strpos($reviewer_preview_markup, 'class="account-identity-banner"') < strpos($reviewer_preview_markup, 'class="role-preview-banner"')
-        && preg_match('/class="account-identity-switch-form".*name="role" value="superadmin".*name="return_to" value="accounts\\.php"/s', $reviewer_preview_markup) === 1
+    !str_contains($reviewer_preview_markup, 'account-identity-banner')
+        && preg_match('~data-nav-group="administration".*class="account-identity-switch-form".*name="role" value="superadmin".*name="return_to" value="accounts\.php".*<span>Switch Account</span>~s', $reviewer_preview_markup) === 1
         && !str_contains($reviewer_preview_markup, 'href="accounts.php"'),
-    'Account context stacks above Viewing As and switching requires the SuperAdmin return form.'
+    'Switch Account in role preview must leave preview via the SuperAdmin return form.'
 );
 expectHeaderScope(
     str_contains($reviewer_preview_markup, 'data-role-preview-banner')
@@ -224,8 +227,8 @@ expectHeaderScope(
         && !str_contains($reviewer_preview_markup, '<span>Users</span>')
         && !str_contains($reviewer_preview_markup, '<span>Database</span>')
         && !str_contains($reviewer_preview_markup, '<span>Network</span>')
-        && str_contains($reviewer_preview_markup, '<option value="reviewer" selected>Reviewer</option>'),
-    'Reviewer preview should hide Editor and Administrator navigation while retaining the preview control.'
+        && !str_contains($reviewer_preview_markup, 'data-preview-trigger'),
+    'Reviewer preview should hide Editor and Administrator navigation while retaining the return banner.'
 );
 
 $_SESSION = [
@@ -420,10 +423,11 @@ expectHeaderScope(
     'Admin navigation should use accessible burnt-orange colors in light and dark themes.'
 );
 expectHeaderScope(
-    preg_match('/html body \.role-preview-control \.role-preview-fields select,\s*html body \.role-preview-control \.role-preview-fields button\s*\{[^}]*height:\s*36px\s*!important;[^}]*align-self:\s*center;/s', $modern_styles) === 1
-        && preg_match('/html body \.role-preview-control \.role-preview-fields button\s*\{[^}]*align-items:\s*center;[^}]*justify-content:\s*center;/s', $modern_styles) === 1
-        && preg_match('/\.role-preview-control small\s*\{[^}]*text-align:\s*left;/s', $modern_styles) === 1,
-    'The role-preview Apply button should match the adjacent dropdown height and center its label.'
+    !str_contains($admin_preview_markup, 'role-preview-disclosure')
+        && str_contains($admin_preview_markup, 'data-preview-trigger')
+        && !str_contains($header_markup, 'data-preview-trigger')
+        && preg_match('~</header>\s*<dialog [^>]*id="role-preview-dialog".*<form method="post" action="role_preview.php".*name="return_to".*id="role-preview-role".*data-cancel-preview.*>Apply</button>.*</dialog>~s', $admin_preview_markup) === 1,
+    'Only a SuperAdmin with Administration navigation gets the preview shortcut and a dialog outside the sidebar.'
 );
 expectHeaderScope(
     str_contains($theme_source, "document.querySelectorAll('[data-theme-logo]')")

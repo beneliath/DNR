@@ -36,7 +36,7 @@ foreach([
     $actual=audienceAnalyticsClientEvidence($agent,'US');
     $expect($actual===['device'=>$device,'client'=>$client,'os'=>$os,'country'=>'US'],"Expected $client/$os/$device; got ".json_encode($actual));
     $speaker=shortLinkVisitDimensions(['HTTP_USER_AGENT'=>$agent]);
-    $expect($speaker!==null&&$speaker['browser']===$actual['client']&&$speaker['os']===$actual['os'],'MessageMonkey and Speaker Engagement must agree on browser and OS names');
+    $expect($speaker!==null&&$speaker['browser']===$actual['client']&&$speaker['os']===$actual['os'],'MessageMonkey and Speaker Statistics must agree on browser and OS names');
 }
 foreach(['','Mozilla/5.0','unidentified-client/1.0',str_repeat(' ',2048).$windows.$chrome]as$agent){
     $expect(audienceAnalyticsClientEvidence($agent,null)===['device'=>'Unknown','client'=>'Unknown','os'=>'Unknown','country'=>'Unknown'],'Missing, unknown and oversized agents cannot invent a desktop or expose the detector sentinel');

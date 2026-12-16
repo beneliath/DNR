@@ -1,6 +1,5 @@
 <body class="audience-app email-designer" data-mm-workspace="designer" data-audience-key="<?= $h($themeKey) ?>">
 <?php include __DIR__.'/../deployment-notice.php'; ?>
-<?php include __DIR__.'/../account-identity-banner.php'; ?>
 <?php include __DIR__.'/../admin-unlock-banner.php'; ?>
 <?php include __DIR__.'/../role-preview-banner.php'; ?>
 <a class="audience-skip" href="#email-canvas">Skip to Email Content</a>

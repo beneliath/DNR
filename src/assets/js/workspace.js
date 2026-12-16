@@ -129,9 +129,13 @@
         '.audience-subnav a', '.audience-return', 'a.audience-create'
     ].join(','));
     const destinations = new Map();
+    const navigation = new Map();
     for (const link of links) {
         if (link.origin !== location.origin || link.matches('[aria-disabled="true"]') ||
             link.closest('[data-admin-locked-only][hidden], [data-admin-unlocked-only][hidden]')) continue;
+        if (link.matches('.site-navigation .nav-link, .utility-navigation .nav-link, .audience-nav-item, .audience-return, .audience-subnav a')) {
+            navigation.set(link.pathname.split('/').pop() + link.search, link);
+        }
         const name = link.matches('.sidebar-account-link') ? 'My Profile' :
             link.getAttribute('aria-label') || link.querySelector('span:not([aria-hidden])')?.textContent || link.textContent;
         const group = link.closest('details')?.querySelector('.nav-group-heading')?.textContent ||
@@ -140,6 +144,49 @@
         if (name.trim()) destinations.set(link.href, {
             link, name: name.trim().replace(/^\+\s*/, ''), group: group.trim()
         });
+    }
+
+    const shortcuts = new Map();
+    function showShortcut(control, keys, hint) {
+        const badge = document.createElement('kbd');
+        badge.className = 'nav-shortcut';
+        badge.setAttribute('aria-hidden', 'true');
+        badge.textContent = hint;
+        control.append(badge);
+        control.setAttribute('aria-keyshortcuts', keys);
+    }
+    function bindShortcut(control, keys, hint) {
+        showShortcut(control, keys, hint);
+        shortcuts.set(keys, () => control.click());
+    }
+    function addShortcut(path, keys, hint, crossWorkspace = false) {
+        const link = navigation.get(path);
+        if (link) bindShortcut(link, keys, hint);
+        // Some destinations only have a sidebar link in their own workspace.
+        else if (crossWorkspace) shortcuts.set(keys, () => location.assign(path));
+    }
+    const themeButton = trigger.closest('.app-sidebar, .audience-sidebar')?.querySelector('[data-theme-toggle]');
+    if (themeButton) bindShortcut(themeButton, 'Control+Meta+L', '⌃ ⌘ L');
+    const coach = document.querySelector('[data-coach]');
+    const coachKeys = 'Control+Meta+A';
+    if (coach) {
+        const launcher = document.querySelector('.coach-launcher');
+        const entry = document.querySelector('.coach-navigation-entry');
+        for (const button of [launcher, entry]) {
+            if (button) showShortcut(button, coachKeys, '⌃ ⌘ A');
+        }
+        shortcuts.set(coachKeys, () => {
+            if (coach.hidden) (entry || launcher)?.click();
+            else coach.querySelector('[data-coach-close]')?.click();
+        });
+    }
+    addShortcut('dashboard.php', 'Meta+Shift+,', '⌘ ⇧ ,');
+    addShortcut('reimbursements.php', 'Control+Meta+R', '⌃ ⌘ R', true);
+    addShortcut('audience.php', 'Meta+.', '⌘ .');
+    addShortcut('audience.php?view=home', 'Meta+Shift+.', '⌘ ⇧ .');
+    addShortcut('audience.php?view=campaigns', 'Meta+C', '⌘ C', true);
+    if (trigger.hasAttribute('data-giving-shortcut')) {
+        addShortcut('audience.php?view=analytics&section=giving', 'Meta+Shift+Z', '⌘ ⇧ Z', true);
     }
 
     const dialog = document.createElement('dialog');
@@ -206,18 +253,36 @@
         if (event.key === 'ArrowDown') select(selected?.nextElementSibling || list.firstElementChild);
         else if (event.key === 'ArrowUp') select(selected?.previousElementSibling || list.lastElementChild);
         else if (event.key === 'Enter') selected?.click();
-        else if (event.key === 'Escape') dialog.close();
-        else return;
+        else if (event.key === 'Escape') {
+            dialog.close();
+            // WebKit can keep sending keystrokes to the hidden search field.
+            input.blur();
+        } else return;
         event.preventDefault();
     });
     dialog.querySelector('button').addEventListener('click', () => dialog.close());
     trigger.addEventListener('click', open);
-    document.addEventListener('keydown', event => {
-        if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k' ||
-            event.defaultPrevented || event.altKey || event.shiftKey || event.isComposing ||
-            event.target.isContentEditable || event.target.closest('input, textarea, select, [role="textbox"]') ||
-            document.querySelector('dialog[open], [aria-modal="true"]:not(.app-sidebar, .audience-sidebar)')) return;
+    shortcuts.set('Meta+K', open);
+    shortcuts.set('Control+K', open);
+    // Let page handlers such as the email designer's Redo take precedence.
+    window.addEventListener('keydown', event => {
+        if (!(event.metaKey || event.ctrlKey) || event.altKey || event.defaultPrevented || event.isComposing) return;
+        let key = event.key.toUpperCase();
+        // Shifted punctuation may arrive as < and > on a Mac.
+        if (event.shiftKey && (key === '<' || event.code === 'Comma')) key = ',';
+        if (event.shiftKey && (key === '>' || event.code === 'Period')) key = '.';
+        const combo = [event.ctrlKey && 'Control', event.metaKey && 'Meta',
+            event.shiftKey && 'Shift', key].filter(Boolean).join('+');
+        const action = shortcuts.get(combo);
+        // Leave Copy alone for selections, including text selected outside an editor.
+        if (combo === 'Meta+C' && !window.getSelection()?.isCollapsed) return;
+        // Opening Coach focuses its question field and makes it modal on small screens.
+        const closingCoach = combo === coachKeys && coach && !coach.hidden;
+        if (!action || document.querySelector('dialog[open], [aria-modal="true"]:not(.app-sidebar, .audience-sidebar, [data-coach])')) return;
+        if (!closingCoach && coach?.getAttribute('aria-modal') === 'true') return;
+        if (!(closingCoach && coach.contains(event.target)) &&
+            (event.target.isContentEditable || event.target.closest?.('input, textarea, select, [role="textbox"]'))) return;
         event.preventDefault();
-        open();
+        if (!event.repeat) action();
     });
 })();

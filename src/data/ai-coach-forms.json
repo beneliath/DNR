@@ -265,7 +265,7 @@
       "entry": "Calendar → Create Subscription",
       "condition": "Private subscriptions require a direct sign-in to the Account. Create Private Link must be selected by the user. Save This New Link and its copy control appear only after creation. The URL is secret; never collect it.",
       "source_files": {
-        "view_calendar.php": "f2ebcd601bbb2c161f30c7b599b7806b4433225fdcc8ed97d7dcc1172f080ce3"
+        "view_calendar.php": "6b00d37f8480eb709d637343254e2e95846252764c0cc8dd25dca8c1c034aa6b"
       },
       "controls": {
         "calendar-device": {

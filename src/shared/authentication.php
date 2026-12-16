@@ -108,6 +108,7 @@ function safeRolePreviewReturnUrl($return_url, $role) {
         'search.php',
         'speakers.php',
         'short_links.php',
+        'media.php',
         'view_speaker.php',
         'contacts.php',
         'dashboard.php',

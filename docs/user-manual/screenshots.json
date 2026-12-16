@@ -6,10 +6,11 @@
     "route": "help.php",
     "steps": [
       "Open User Manual from the sidebar. Browse the 14 chapters or choose a popular help topic.",
+      "Hover over the AI Coach button on the right to see its shortcut. On a Mac, press Control + Command + A to open or minimize the panel.",
       "Open View Comprehensive User Guide for the illustrated PDF."
     ],
     "file": "screenshots/manual.png",
-    "captured_at": "2026-12-15",
+    "captured_at": "2026-12-16",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
       "device_scale_factor": 4.791666666666667,
@@ -29,7 +30,7 @@
         6133,
         4792
       ],
-      "sha256": "7f3e1891382cce8755b4d24e80021928180d6bab65c53bb6a77a93944a00c774"
+      "sha256": "2b1480d8a4c5342e35cb4e1c6abe73939e5b65a318477db178b03f63dc6b1caa"
     }
   },
   {
@@ -44,7 +45,7 @@
     "file": "screenshots/quick-jump.png",
     "web_example": true,
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-12-15",
+    "captured_at": "2026-12-16",
     "capture": {
       "device_scale_factor": 4.791666666666667,
       "viewport": {
@@ -63,7 +64,7 @@
         2808,
         1275
       ],
-      "sha256": "1711092351e6b1c5f983cae33f9cbe69c9fdcd5c53d60a0b2d957af68fdff2c5"
+      "sha256": "309184086d24bdd1becdaa45e03195aa4028a782ce0fd10df10a1e3539e5f3ed"
     }
   },
   {
@@ -72,13 +73,13 @@
     "title": "Dark theme",
     "route": "dashboard.php",
     "steps": [
-      "Select Dark Theme in the sidebar. The orange sun in the mountain M turns into a white moon. Look for ripples of moonlight on the lake.",
-      "Select Light Theme to return. The preference is remembered by this browser."
+      "Hover over the theme button in the sidebar to see its shortcut. Choose Dark Theme or press Control + Command + L on a Mac. The mountain logo changes from a sun to a moon.",
+      "Choose Light Theme or use the same keys to switch back. This browser remembers the setting in MOED and MessageMonkey."
     ],
     "action": "dark",
     "shell": true,
     "file": "screenshots/dark.png",
-    "captured_at": "2026-12-14",
+    "captured_at": "2026-12-16",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
       "device_scale_factor": 4.791666666666667,
@@ -98,8 +99,43 @@
         6133,
         4792
       ],
-      "sha256": "85f8a81f577f6c76167c3f57e7675dc777babc742d646a740c4f66a5492dec19"
+      "sha256": "65e680469c8405f8c0e5363e0f3638fb5d44686d14b9158f1bf5475219309e1a"
     }
+  },
+  {
+    "chapter": 1,
+    "id": "ai-coach",
+    "title": "Open and minimize AI Coach",
+    "route": "dashboard.php",
+    "steps": [
+      "When AI Coach is available, select the button on the right or press Control + Command + A on a Mac. On a smaller screen, find AI Coach in navigation.",
+      "Choose a walkthrough or type a question. Leave passwords and other secrets out of the conversation.",
+      "Select the minus button or press the shortcut again to hide the panel. Reopen it to continue an unsent question."
+    ],
+    "shell": true,
+    "file": "screenshots/ai-coach.png",
+    "captured_at": "2026-12-16",
+    "capture": {
+      "device_scale_factor": 4.791666666666667,
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "clip": {
+        "x": 0,
+        "y": 0,
+        "width": 1280,
+        "height": 1000
+      },
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "014c6ac22961bb5308f954b0bfad9214860aaed16db7d146beecc121581f9634"
+    },
+    "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
   },
   {
     "chapter": 1,
@@ -114,7 +150,7 @@
     "action": "mobile",
     "shell": true,
     "file": "screenshots/mobile.png",
-    "captured_at": "2026-12-14",
+    "captured_at": "2026-12-16",
     "capture": {
       "device_scale_factor": 4.791666666666667,
       "viewport": {
@@ -133,7 +169,7 @@
         1869,
         4044
       ],
-      "sha256": "1b798488d9b63be863939f5d15f5f3398b6673b3b10dc400351ecfbc4d2be7a2"
+      "sha256": "e3d41f03eda72e0d3ce960024a8a58eaa92af5e283de6b72abfe843694e79077"
     },
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "focus": ".coach-navigation-entry"
@@ -144,14 +180,48 @@
     "title": "Preview role permissions",
     "route": "users.php",
     "steps": [
-      "SuperAdmins can expand Preview Access in the sidebar and select Editor or Reviewer.",
-      "Apply changes the menus and effective permissions. Return to SuperAdmin ends the preview.",
-      "Preview actions affect application data. Use a separate sample environment when practicing."
+      "As a SuperAdmin, Control-click Administration in the MOED sidebar. With keyboard focus on the heading, Control + Enter also opens Preview Access.",
+      "Select the role you want to check and choose Apply. Changes made in preview affect the current account.",
+      "Choose Return to SuperAdmin to finish. A regular click on Administration opens or closes the menu."
     ],
     "action": "roles",
     "shell": true,
     "file": "screenshots/roles.png",
-    "captured_at": "2026-12-14",
+    "captured_at": "2026-12-16",
+    "capture": {
+      "device_scale_factor": 4.791666666666667,
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "clip": {
+        "x": 384,
+        "y": 337,
+        "width": 496,
+        "height": 326
+      },
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 460,
+      "native_pixels": [
+        2377,
+        1562
+      ],
+      "sha256": "a80379bbb173df3171c0f5831a9cd3b8bd45c3e10800ce7d54eb0938d4c267ac"
+    },
+    "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
+  },
+  {
+    "chapter": 2,
+    "id": "switch-account",
+    "title": "Choose another account",
+    "route": "dashboard.php",
+    "steps": [
+      "Return to the MOED sidebar and expand Administration. SuperAdmins can select Switch Account at the top of this group.",
+      "Choose the intended account from the list before editing records. Opening the list during role preview ends the preview."
+    ],
+    "shell": true,
+    "file": "screenshots/switch-account.png",
+    "captured_at": "2026-12-16",
     "capture": {
       "device_scale_factor": 4.791666666666667,
       "viewport": {
@@ -160,17 +230,17 @@
       },
       "clip": {
         "x": 0,
-        "y": 0,
-        "width": 1280,
-        "height": 1000
+        "y": 313,
+        "width": 255,
+        "height": 440
       },
       "source": "native browser PNG; no resizing or sharpening",
       "dpi": 460,
       "native_pixels": [
-        6133,
-        4792
+        1222,
+        2108
       ],
-      "sha256": "d57dfa68d8dbe48b059f5c894fdc38747830a201b2fabc7028cfdbb201d689a3"
+      "sha256": "a237612dae5c75694a454d65e5112d5e2f22389c507a36d21619ea75adfd4bfc"
     },
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
   },
@@ -184,7 +254,7 @@
       "Use the date tiles in Upcoming Engagements to find a visit. Check its full date range before opening the engagement."
     ],
     "file": "screenshots/dashboard.png",
-    "captured_at": "2026-12-15",
+    "captured_at": "2026-12-16",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
       "device_scale_factor": 4.791666666666667,
@@ -204,8 +274,41 @@
         4840,
         4073
       ],
-      "sha256": "9520c6c7a17f03f030a9638fae408310ab905f33666ae5ec1f9c58c8d9c0f084"
+      "sha256": "f9d1fdc421aa1b1053a522851476eae33ca47203ad661a8e96b0ccc7cc7625e9"
     }
+  },
+  {
+    "chapter": 3,
+    "id": "dashboard-closeouts",
+    "title": "Review outstanding Financial Closeouts",
+    "route": "dashboard.php",
+    "steps": [
+      "From the Dashboard, select the Financial Closeouts count to see past engagements awaiting a finalized report.",
+      "Read the elapsed time on the right. The coral marker flags overdue work. Select the event title to review its financial report."
+    ],
+    "file": "screenshots/dashboard-closeouts.png",
+    "captured_at": "2026-12-16",
+    "capture": {
+      "device_scale_factor": 4.791666666666667,
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "clip": {
+        "x": 736,
+        "y": 425,
+        "width": 445,
+        "height": 286
+      },
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 460,
+      "native_pixels": [
+        2132,
+        1370
+      ],
+      "sha256": "3b5e03ef9f49e6f4e5f8b9f6c2fba328d7afbd38e663c7fe646e2204f6537383"
+    },
+    "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
   },
   {
     "chapter": 3,
@@ -1123,14 +1226,14 @@
     "route": "short_links.php?presentation_id=1",
     "steps": [
       "Open Combined Presentation Statistics from the presentation pane. Totals combine its QR codes, including historical visits to disabled and previous-speaker codes.",
-      "Choose a UTC date range. Hover or tap the charts, or expand the data tables for exact daily, referrer, browser, country, and operating system counts.",
+      "Choose a date range in the account time zone. Hover or tap the charts, or expand the data tables for exact daily, referrer, browser, country, and operating system counts.",
       "Clear Filters stays within the presentation. Back to Presentation returns to its pane. A person opening multiple codes contributes multiple visits."
     ],
     "focus": ".short-link-report",
     "note": "The chart uses fictional, seeded visit counts to illustrate the report.",
     "file": "screenshots/statistics.png",
     "captured_on": "2026-09-13",
-    "captured_at": "2026-12-14",
+    "captured_at": "2026-12-16",
     "capture": {
       "device_scale_factor": 4.791666666666667,
       "viewport": {
@@ -1149,7 +1252,179 @@
         4840,
         4073
       ],
-      "sha256": "7720600b811d5b28a666ca24768f01e3e9cd0f9275d7424102eb35ea52e0cff8"
+      "sha256": "88691146113a9e4a3b8bf30b189ac2bdb90a259dfda1f7df745bf28a98d59316"
+    },
+    "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
+  },
+  {
+    "chapter": 5,
+    "id": "media-list",
+    "title": "Find a post across platforms",
+    "route": "media.php",
+    "steps": [
+      "Open Schedule, then Media. The two entries called Building Lasting Connections show the same program on two platforms.",
+      "Filter by speaker or platform, or search by title or public URL. Select a column heading to sort the results.",
+      "Compare Links and Visits. Choose the post title for the codes or the chart icon for statistics. Use the page controls to move through longer lists."
+    ],
+    "web_example": true,
+    "file": "screenshots/media-list.png",
+    "captured_at": "2026-12-16",
+    "capture": {
+      "device_scale_factor": 4.791666666666667,
+      "viewport": {
+        "width": 1600,
+        "height": 1000
+      },
+      "clip": {
+        "x": 270,
+        "y": 0,
+        "width": 1330,
+        "height": 829
+      },
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 460,
+      "native_pixels": [
+        6373,
+        3972
+      ],
+      "sha256": "bc0c2866b228b81950e6dae95845908de90cac26fbf9bf9c59b8a595ae502bb4"
+    },
+    "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
+  },
+  {
+    "chapter": 5,
+    "id": "media-new",
+    "title": "Prepare links before a video goes live",
+    "route": "media.php?action=new",
+    "steps": [
+      "Editors and administrators can choose New Media Post. Enter a title, select the speaker and choose or type a platform. The speaker is fixed after saving.",
+      "Leave Post URL and Publication Time blank if the video is still in production. Add them later with Edit Post.",
+      "Select Create Post and Generate Links. For another platform, repeat these steps to get a different set of codes."
+    ],
+    "file": "screenshots/media-new.png",
+    "captured_at": "2026-12-16",
+    "capture": {
+      "device_scale_factor": 4.791666666666667,
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "clip": {
+        "x": 270,
+        "y": 0,
+        "width": 1010,
+        "height": 682
+      },
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 460,
+      "native_pixels": [
+        4840,
+        3268
+      ],
+      "sha256": "81be6d2f6fbe18f4d0d7e167952130640619c26d9292fe243f8c32a93e5090f9"
+    },
+    "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
+  },
+  {
+    "chapter": 5,
+    "id": "media-links",
+    "title": "Share the right link or QR code",
+    "route": "media.php?id=1",
+    "steps": [
+      "Check the platform and title above the codes. Each listed speaker URL and custom link has a separate card.",
+      "Use Copy Link for a video description. Select the QR image to copy it or download PNG or SVG for a graphic. Publish the finished video on the platform.",
+      "Visits through either format count toward the same resource. Open Statistics under a card to inspect that link or View Statistics for the entire post.",
+      "The Donate card uses Publication Time to start its giving window. A gift during the window does not identify a visitor."
+    ],
+    "file": "screenshots/media-links.png",
+    "captured_at": "2026-12-16",
+    "capture": {
+      "device_scale_factor": 4.791666666666667,
+      "viewport": {
+        "width": 1600,
+        "height": 1000
+      },
+      "clip": {
+        "x": 270,
+        "y": 0,
+        "width": 1330,
+        "height": 817
+      },
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 460,
+      "native_pixels": [
+        6373,
+        3915
+      ],
+      "sha256": "dbb4ea092c9d1c2fe2bf2a36ae39892671cdc7ca8c9f28224f6bbc971e868658"
+    },
+    "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
+  },
+  {
+    "chapter": 5,
+    "id": "media-statistics",
+    "title": "Read one post’s statistics",
+    "route": "short_links.php?media_post_id=1",
+    "steps": [
+      "Select View Statistics from the post. Check the title and platform before comparing activity.",
+      "Choose a date range and link type and select Apply Filters. Use the charts and data tables to see when people opened a resource.",
+      "The post total counts visits. A viewer may open more than one link or follow the same link twice."
+    ],
+    "file": "screenshots/media-statistics.png",
+    "captured_at": "2026-12-16",
+    "capture": {
+      "device_scale_factor": 4.791666666666667,
+      "viewport": {
+        "width": 1600,
+        "height": 1240
+      },
+      "clip": {
+        "x": 270,
+        "y": 0,
+        "width": 1330,
+        "height": 961
+      },
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 460,
+      "native_pixels": [
+        6373,
+        4605
+      ],
+      "sha256": "806bd31a2f10b46f2d311cc3768e29f4c639be436f6c57312824875d5f7226a6"
+    },
+    "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
+  },
+  {
+    "chapter": 5,
+    "id": "media-archive",
+    "title": "Restore a post or retire its links",
+    "route": "media.php?status=archived",
+    "steps": [
+      "Editors and administrators can archive a post from the Active list. Archiving removes it from the calendar while preserving working links, visits and speaker totals.",
+      "In Archived, use Restore Post in the Actions column to return the record to Active.",
+      "For permanent removal, an administrator must unlock access with Admin Unlock and confirm Delete. Copies shared on the platform will stop working and the visit history will be lost."
+    ],
+    "file": "screenshots/media-archive.png",
+    "captured_at": "2026-12-16",
+    "capture": {
+      "device_scale_factor": 4.791666666666667,
+      "viewport": {
+        "width": 1600,
+        "height": 1000
+      },
+      "clip": {
+        "x": 270,
+        "y": 0,
+        "width": 1330,
+        "height": 570
+      },
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 460,
+      "native_pixels": [
+        6373,
+        2731
+      ],
+      "sha256": "091f0d528298c49162f5829ef79b828d1db0aa2b123fd54e8e52731ea61e5e89"
     },
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
   },
@@ -1655,11 +1930,11 @@
     "route": "view_speaker.php?id=2",
     "steps": [
       "Review the reusable speaker identity, biography, and audience links.",
-      "Open Statistics to review activity across the speaker's presentations.",
+      "Select Statistics to compare presentations and media. Select Edit Speaker to maintain shared details.",
       "Edit the profile to maintain shared details. The written biography and Bio URL serve different purposes."
     ],
     "file": "screenshots/speaker.png",
-    "captured_at": "2026-12-14",
+    "captured_at": "2026-12-16",
     "capture": {
       "device_scale_factor": 4.791666666666667,
       "viewport": {
@@ -1678,7 +1953,41 @@
         4840,
         4073
       ],
-      "sha256": "c8f68a1cacc25a339ba8d438553e10853295d03626cba1758bb940d9b3b14f2c"
+      "sha256": "e4e5ffaabde99d2820c96bba913c1a430c30d878038a1c83d61a01e60d7cf1db"
+    },
+    "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
+  },
+  {
+    "chapter": 6,
+    "id": "speaker-statistics",
+    "title": "Compare presentations and media for one speaker",
+    "route": "short_links.php?speaker_id=2&source=media",
+    "steps": [
+      "Open a speaker and select Statistics. From a media post, Speaker Statistics starts with Media Only selected.",
+      "Choose Presentations Only, Media Only, or Presentations and Media under Source. Keep the date range and Link Type the same when comparing sources.",
+      "Choose Apply Filters. Archived posts retain their visits. To inspect just one placement, open that post in Media and choose View Statistics."
+    ],
+    "file": "screenshots/speaker-statistics.png",
+    "captured_at": "2026-12-16",
+    "capture": {
+      "device_scale_factor": 4.791666666666667,
+      "viewport": {
+        "width": 1600,
+        "height": 1240
+      },
+      "clip": {
+        "x": 270,
+        "y": 0,
+        "width": 1330,
+        "height": 982
+      },
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 460,
+      "native_pixels": [
+        6373,
+        4705
+      ],
+      "sha256": "aba32e3bdbbd98120a15fe3aa457806590fd6cc78ee50f5848825df3305136dd"
     },
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
   },
@@ -1689,14 +1998,14 @@
     "route": "edit_speaker.php?id=2",
     "steps": [
       "Add full web addresses for audience resources.",
-      "Choose Add Custom Link, provide its name and URL, and save the speaker.",
+      "New custom links receive separate codes for existing presentations and active media posts. Each new presentation or post also gets its own codes.",
       "New links receive separate codes on existing and future presentations.",
       "Removing or renaming a profile link preserves already-published codes. Manage an individual code in Statistics."
     ],
     "focus": "#speaker-links-heading",
     "file": "screenshots/speaker-links.png",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-12-14",
+    "captured_at": "2026-12-16",
     "capture": {
       "device_scale_factor": 4.791666666666667,
       "viewport": {
@@ -1715,7 +2024,7 @@
         4840,
         4073
       ],
-      "sha256": "fa7d399fd3d535d77cda99a6f0361208212731c48978d0b4c815b4fee21f8b7a"
+      "sha256": "7ac47325ae71525cea6bcedfaa35c0c599f78181c83b37664060331d415d896b"
     }
   },
   {
@@ -2182,33 +2491,32 @@
     "title": "Browse the month calendar",
     "route": "view_calendar.php",
     "steps": [
-      "Scroll inside the desktop calendar to browse consecutive weeks across months. Previous and Next show the complete adjacent month named relative to the heading; Today restores the current month from its first week.",
-      "Choose Events, My Tasks, All Tasks, Birthdays, or Everything.",
-      "Tasks need an active status and a due date to appear.",
-      "Click an event, task, or birthday to open its record. The rose Today cell is separate from event/task colors."
+      "Choose Media for active posts with a publication time. Choose Everything to see the cyan posts alongside events, tasks and birthdays.",
+      "Open a post to reach its links. If a post is missing, check its publication time and archive status.",
+      "Use Previous, Next, or Today to change months. The rose highlight identifies today."
     ],
     "file": "screenshots/calendar.png",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-12-14",
+    "captured_at": "2026-12-16",
     "capture": {
       "device_scale_factor": 4.791666666666667,
       "viewport": {
-        "width": 1280,
+        "width": 1680,
         "height": 1000
       },
       "clip": {
         "x": 270,
         "y": 0,
-        "width": 1010,
+        "width": 1410,
         "height": 850
       },
       "source": "native browser PNG; no resizing or sharpening",
       "dpi": 460,
       "native_pixels": [
-        4840,
+        6756,
         4073
       ],
-      "sha256": "c5706dcf9f6bc66d2341335d35963584c9eb08c4f83473282a471d8e44d414f5"
+      "sha256": "8d05988e434d6d4e93f3bd3e1f87fc6f6b81a4b9b1a57ac08e4ab7e586c6d895"
     }
   },
   {
@@ -2824,7 +3132,7 @@
       "Choose Archive or Delete a Presentation to jump to instructions for the buttons within each saved presentation block."
     ],
     "file": "screenshots/manual-search.png",
-    "captured_at": "2026-12-15",
+    "captured_at": "2026-12-16",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
       "device_scale_factor": 4.791666666666667,
@@ -2844,7 +3152,7 @@
         4840,
         4073
       ],
-      "sha256": "742294164f4996a9a7f1c3ecd84cda8ec8e4012e1b736099c44cc1cc87419c0c"
+      "sha256": "928e6b9efca94d7028734113f99a781dc1808750a474a26caf90f442a88b3ac7"
     }
   },
   {
@@ -3067,17 +3375,16 @@
     "chapter": 9,
     "id": "calendar-agenda",
     "title": "Use the daily agenda on a phone",
-    "route": "view_calendar.php?day=2026-10-13",
+    "route": "view_calendar.php?day=2026-12-14",
     "steps": [
-      "On a narrow screen, Calendar presents a daily agenda.",
-      "Use the day arrows or Today to change dates and the content selector to focus the list.",
-      "Open an event, task, or contact birthday to continue with that record."
+      "Use the day arrows or Today to change dates. Choose Media to focus on posts or Everything for the full agenda.",
+      "Select a post, engagement, task, or birthday to open the matching record."
     ],
     "action": "mobile-calendar",
     "shell": true,
     "file": "screenshots/calendar-agenda.png",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-12-14",
+    "captured_at": "2026-12-16",
     "capture": {
       "device_scale_factor": 4.791666666666667,
       "viewport": {
@@ -3096,7 +3403,7 @@
         1869,
         4044
       ],
-      "sha256": "3c4b401a471adf2f22811bf6e3180d20aa93f629cc051d4916d316d049d50c96"
+      "sha256": "3a59d085a836ad98d62f2aca03034fe5c5a925e537fd697d975648d4c4ccea76"
     }
   },
   {

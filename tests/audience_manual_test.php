@@ -23,6 +23,10 @@ foreach(['reviewer','editor','admin'] as $role){
     manualExpect($xpath->query('//*[@data-manual-search and @type="search"]')->length===1,'Manual search has a search input');
     manualExpect($xpath->query('//*[@data-manual-status and @aria-live="polite"]')->length===1,'Search exposes accessible result status');
     manualExpect($xpath->query('//*[@data-manual-empty-clear]')->length===1,'An empty search can be cleared');
+    manualExpect(str_contains($html, 'Hover over a sidebar entry'), 'The guide explains how to reveal shortcuts');
+    foreach (['Command + Shift + Period', 'Command + Shift + Z', 'Command + Shift + Comma', 'Control + Command + R', 'Control + Command + L'] as $shortcut) {
+        manualExpect(str_contains($html, "<kbd>$shortcut</kbd>"), "Missing keyboard shortcut for $shortcut");
+    }
     manualExpect($xpath->query('//figure[contains(@class,"manual-visual")]')->length===9,'Nine workflows have visual summaries');
     manualExpect($xpath->query('//figure[contains(@class,"manual-action-legend")]//li')->length===6,'The guide illustrates the six common actions');
     manualExpect($xpath->query('//figure[contains(@class,"manual-action-legend")]//svg')->length===6,'Every illustrated action has its real icon');

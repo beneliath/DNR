@@ -241,8 +241,8 @@ html.dark-mode .dashboard-page {
 }
 
 .dashboard-panel#financial-closeouts {
-    border-color: color-mix(in srgb, var(--warning) 45%, var(--border));
-    background: var(--warning-subtle) !important;
+    border-color: color-mix(in srgb, var(--iris) 28%, var(--border));
+    background: color-mix(in srgb, var(--iris-tint) 55%, var(--surface)) !important;
 }
 
 .dashboard-panel-heading {

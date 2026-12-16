@@ -87,6 +87,8 @@ html { scrollbar-gutter: stable; }
   --task-highlight-row-muted: #475467;
   --calendar-today: #be185d;
   --calendar-today-bg: #fdf2f8;
+  --calendar-media: #006377;
+  --calendar-media-bg: #dff7fb;
   --sidebar-width: 260px;
   --app-content-max: 1680px;
   --app-content-padding: clamp(22px, 3vw, 48px);
@@ -183,6 +185,8 @@ html.dark-mode {
   --task-today-row-accent: #78a7ff;
   --calendar-today: #f9a8d4;
   --calendar-today-bg: #45162f;
+  --calendar-media: #67e8f9;
+  --calendar-media-bg: #103847;
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.25);
   --shadow-md: 0 14px 34px rgba(0, 0, 0, 0.34);
   --dialog-backdrop: rgba(0, 0, 0, 0.78);
@@ -805,66 +809,12 @@ html.dark-mode .app-sidebar .nav-link.admin-nav-link.active {
   border-top: 1px solid var(--border);
 }
 
-.role-preview-control {
-  margin: auto 0 0;
-  padding: 4px 8px 6px;
-  border: 0;
+.role-preview-control select {
+  width: 100%;
+  min-height: 44px;
+  margin-block: .5rem;
 }
 
-.role-preview-control + .utility-navigation {
-  margin-top: 0;
-}
-
-.role-preview-fields {
-  display: flex;
-  align-items: stretch;
-  gap: 6px;
-}
-
-.role-preview-fields select {
-  min-width: 0;
-  min-height: 36px;
-  flex: 1;
-  padding: 6px 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  background: var(--surface) !important;
-  color: var(--text) !important;
-  font: inherit;
-  font-size: 0.8rem;
-}
-
-html body .role-preview-control .role-preview-fields select,
-html body .role-preview-control .role-preview-fields button {
-  height: 36px !important;
-  min-height: 36px !important;
-  align-self: center;
-  margin: 0 !important;
-  padding-block: 6px !important;
-}
-
-html body .role-preview-control .role-preview-fields button {
-  display: inline-flex !important;
-  align-items: center;
-  justify-content: center;
-  font-weight: 400 !important;
-  line-height: 1 !important;
-}
-
-.role-preview-fields select:focus-visible {
-  border-color: var(--warning);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--warning) 20%, transparent);
-  outline: 0;
-}
-
-.role-preview-control small {
-  display: block;
-  margin-top: 6px;
-  color: var(--text-muted);
-  font-size: 0.7rem;
-  line-height: 1.35;
-  text-align: left;
-}
 
 .utility-navigation .nav-link + .nav-link,
 .utility-navigation .nav-link + button {
@@ -1718,6 +1668,11 @@ html body .calendar-view-filter-events {
   --calendar-filter-bg: var(--primary-subtle);
 }
 
+html body .calendar-view-filter-media {
+  --calendar-filter-color: var(--calendar-media);
+  --calendar-filter-bg: var(--calendar-media-bg);
+}
+
 html body .calendar-view-filter-my-tasks {
   --calendar-filter-color: var(--accent);
   --calendar-filter-bg: var(--accent-subtle);
@@ -1773,6 +1728,10 @@ html body .calendar-view-filter.is-active {
 
 .calendar-filter-swatch-event {
   color: var(--primary);
+}
+
+.calendar-filter-swatch-media {
+  color: var(--calendar-media);
 }
 
 .calendar-filter-swatch-my-task {
@@ -1986,6 +1945,11 @@ html body .calendar-event-completed {
 html body .calendar-event-birthday {
   border-left-color: var(--warning);
   background: var(--warning-subtle) !important;
+}
+
+html body .calendar-event-media {
+  border-left-color: var(--calendar-media);
+  background: var(--calendar-media-bg) !important;
 }
 
 html body .calendar-task-mine {
@@ -6775,14 +6739,9 @@ html body .app-sidebar .nav-group-disclosure > summary {
 html body .app-sidebar .nav-group-disclosure > summary .nav-group-heading { display: inline; margin: 0; padding: 0; }
 .nav-group-disclosure > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .app-sidebar .utility-navigation { margin-top: auto; }
-.role-preview-disclosure { margin: 0 0 6px; color: var(--text-muted); font-size: 0.8rem; }
-.role-preview-disclosure > summary { min-height: 44px; padding: 12px; cursor: pointer; text-align: left !important; }
 html body .app-sidebar .nav-group-disclosure[data-nav-group="administration"] > summary,
-html body .app-sidebar .nav-group-disclosure[data-nav-group="administration"] .nav-group-heading,
-html body .app-sidebar .role-preview-disclosure > summary { color: var(--admin-nav) !important; }
-html body .app-sidebar .nav-group-disclosure[data-nav-group="administration"] > summary:focus-visible,
-html body .app-sidebar .role-preview-disclosure > summary:focus-visible { outline-color: var(--admin-nav-focus); }
-.role-preview-disclosure .role-preview-control { margin: 0; }
+html body .app-sidebar .nav-group-disclosure[data-nav-group="administration"] .nav-group-heading { color: var(--admin-nav) !important; }
+html body .app-sidebar .nav-group-disclosure[data-nav-group="administration"] > summary:focus-visible { outline-color: var(--admin-nav-focus); }
 html body .sidebar-close-button { display: none !important; }
 .form-error-summary {
   grid-column: 1 / -1;

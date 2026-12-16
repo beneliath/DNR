@@ -20,8 +20,7 @@ function calendar(month,day='') {
         if ($agenda_fragment) $calendar_day = calendarDayContext(${JSON.stringify(day)}, '2026-10-13');
         $has_requested_day = $agenda_fragment;
         $calendar_viewer_error = '';
-        $calendar_month_event_count = $calendar_month_birthday_count = 1;
-        $calendar_month_task_count = 46;
+        $calendar_month_counts = ['event' => 2, 'media' => 1, 'birthday' => 1, 'task' => 46];
         $calendar_task_status_labels = ['open' => 'Open'];
         $calendar_task_priority_labels = ['high' => 'High'];
         $can_manage_calendar_tasks = true;
@@ -30,6 +29,11 @@ function calendar(month,day='') {
             ['id' => 42, 'event_title' => 'Leadership gathering', 'confirmation_status' => 'confirmed'],
             ['id' => 7, 'calendar_item_type' => 'birthday', 'contact_first_name' => 'Alex', 'contact_last_name' => 'Rivera']
         ]];
+        $calendar_events_by_date[$calendar_month['month'] . '-12'] = [
+            ['id' => 15, 'event_title' => 'Conference', 'confirmation_status' => 'confirmed'],
+            ['id' => 4, 'event_title' => 'Video', 'calendar_item_type' => 'media', 'platform' => 'YouTube',
+                'published_at' => $calendar_month['month'] . '-12 11:15:00', 'speaker_name' => 'Jordan']
+        ];
         $calendar_tasks_by_date = [];
         foreach ([13, 17, 28] as $number) {
             $date = $calendar_month['month'] . '-' . $number;
@@ -73,6 +77,23 @@ function calendar(month,day='') {
         const trigger = cell('2026-10-13').locator('.calendar-day-toggle');
         const panel = page.locator('#calendar-day-popover');
         await trigger.waitFor();
+        const media = cell('2026-10-12').locator('.calendar-event-media');
+        assert.equal(await media.getAttribute('href'), 'media.php?id=4');
+        assert.match(await page.locator('.calendar-view-filter-media').getAttribute('href'), /show=media/);
+        for (const dark of [true, false]) {
+            await page.evaluate(on => document.documentElement.classList.toggle('dark-mode', on), dark);
+            const colors = await media.evaluate(post => {
+                const event = post.parentElement.querySelector('.calendar-event-confirmed');
+                return {
+                    border: getComputedStyle(post).borderLeftColor, background: getComputedStyle(post).backgroundColor,
+                    eventBorder: getComputedStyle(event).borderLeftColor, eventBackground: getComputedStyle(event).backgroundColor,
+                    swatches: [...document.querySelectorAll('.calendar-filter-swatch-media')].map(dot => getComputedStyle(dot).backgroundColor),
+                };
+            });
+            assert.notEqual(colors.background, colors.eventBackground);
+            assert.notEqual(colors.border, colors.eventBorder);
+            assert.deepEqual(colors.swatches, [colors.border, colors.border], 'Media and Everything show the media card color');
+        }
         assert.equal(await cell('2026-10-14').locator('button').count(), 0, 'empty dates have no popover');
         const singleTrigger = cell('2026-10-15').locator('button');
         assert.equal(await singleTrigger.count(), 1, 'a single entry also has a popover');

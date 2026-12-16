@@ -49,7 +49,8 @@ async function verifyGivingDashboard(page) {
     return [fonts.some(font=>font.status==='loaded'),style.fontFamily.split(',')[0],style.fontWeight,style.fontVariantNumeric];
   });
   assert.deepEqual(type,[true,'Inter','700','tabular-nums'],'Local variable font and aligned giving totals');
-  const before=await page.locator('.giving-dashboard>.giving-cards').innerText();
+  const totals=page.locator('#giving-summary');
+  const before=await totals.innerText();
   for(const name of ['range','start','end','compare']){
     const input=field(name);
     const original=await input.inputValue();
@@ -70,7 +71,7 @@ async function verifyGivingDashboard(page) {
   await field('range').selectOption('30');
   await field('compare').selectOption('year');
   await pending(true);
-  assert.equal(await page.locator('.giving-dashboard>.giving-cards').innerText(),before);
+  assert.equal(await totals.innerText(),before);
   await page.emulateMedia({reducedMotion:'reduce'});
   assert.deepEqual(await apply.evaluate(button=>[getComputedStyle(button).animationName,getComputedStyle(button).outlineStyle]),['none','solid']);
   await Promise.all([page.waitForNavigation(),apply.click()]);

@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-// Render the real Home templates with fictional aggregate data and no database.
+// Render the real Home or Giving Dashboard templates with fictional data and no database.
 require __DIR__.'/../../src/functions.php';
 require __DIR__.'/../../src/audience_store.php';
 
@@ -22,6 +22,19 @@ $totals=$store->analyticsTotals([['accepted'=>100,'delivered'=>98,'receipt'=>100
 $overview=['totals'=>$totals,'previous'=>$store->analyticsTotals([]),'includes_samples'=>false,
     'audience'=>['visible_total'=>10000,'subscribed'=>7500,'added'=>15],
     'campaigns'=>[['id'=>1,'name'=>'Community Update','status'=>'sent','metrics'=>$totals]]];
+
+if (($argv[1] ?? '') === 'giving') {
+    require_once __DIR__.'/../../src/audience_giving_dashboard.php';
+    $_SESSION['role']='editor';
+    $canDelete=false;
+    $view='analytics';
+    $section='giving';
+    $pageTitle='Giving Dashboard';
+    $givingWindow=givingWindow([],new DateTimeImmutable('2026-12-15',new DateTimeZone('America/Chicago')));
+    $givingData=['known'=>0,'count'=>0,'net'=>0,'previous'=>0,'priorCount'=>0,'priorDonors'=>0,'retention'=>null,'unmatchedCount'=>0,
+        'cohorts'=>array_fill_keys(['all','first','returning','retained','lapsed'],[]),'summary'=>['mtd'=>0,'ytd'=>0],
+        'schedules'=>['available'=>false],'groups'=>['Gift Type'=>[],'Donor History'=>[]]];
+}
 
 echo '<!doctype html><html lang="en">';
 renderPageHead('Home paint fixture',['styles'=>['assets/css/pages/audience.min.css','assets/css/pages/audience-analytics.min.css'],

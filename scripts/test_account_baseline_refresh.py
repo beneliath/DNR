@@ -16,7 +16,7 @@ TABLES='''organizations contacts contact_organizations speakers engagements enga
 engagement_map_pins engagement_map_geocodes engagement_map_geocode_queue follow_up_tasks booking_inquiries
 booking_inquiry_stage_history booking_inquiry_chron_entries engagement_chron_entries organization_chron_entries contact_chron_entries
 engagement_email_messages engagement_email_deliveries inbound_email_messages inbound_email_import_receipts
-short_links short_link_stats short_link_stats_archive short_link_qr_images presentations presentation_notes presentation_slidedecks
+media_posts short_links short_link_stats short_link_stats_archive short_link_qr_images presentations presentation_notes presentation_slidedecks
 engagement_financial_reports engagement_financial_drafts engagement_financial_revisions
 reimbursement_setup reimbursement_cost_centers reimbursement_expenses reimbursement_requests reimbursement_request_items
 reimbursement_receipts reimbursement_events reimbursement_submissions standard_event_tasks'''.split()
@@ -268,6 +268,15 @@ def foreign_key_errors(db):
  for line in links:
   table,column,parent,key=line.split('\t')
   if parent not in TABLES+['stored_files','users']:continue
+  # The nullable media reference is composite. A presentation's speaker_id
+  # belongs to speakers and does not require a matching media post.
+  if (table,parent)==('short_links','media_posts'):
+   if column=='media_post_id':
+    count=int(query(db,'''SELECT COUNT(*) FROM dnr.short_links l LEFT JOIN dnr.media_posts m
+     ON m.id=l.media_post_id AND m.speaker_id=l.speaker_id
+     WHERE l.media_post_id IS NOT NULL AND m.id IS NULL'''))
+    if count:result.append([table,column,parent,count])
+   continue
   count=int(query(db,f'SELECT COUNT(*) FROM dnr.`{table}` c LEFT JOIN dnr.`{parent}` p ON p.`{key}`=c.`{column}` WHERE c.`{column}` IS NOT NULL AND p.`{key}` IS NULL'))
   if count:result.append([table,column,parent,count])
  return result
@@ -572,6 +581,11 @@ def validate(db,anchor):
   FROM dnr.marketing_donations d JOIN dnr.marketing_contacts c ON c.id=d.contact_id
   WHERE d.subsplash_id LIKE 'de300004-%' AND d.frequency='one_time' ORDER BY d.subsplash_id""").splitlines()
  require(actual==expected,'Unexpected presentation sample gifts after baseline restore')
+ # The approved snapshot predates Media. Tester posts and their QR traffic
+ # must disappear together with the replaced short-link tables.
+ require(query(db,"SELECT COUNT(*) FROM dnr.media_posts")=='0' and
+         query(db,"SELECT COUNT(*) FROM dnr.short_links WHERE media_post_id IS NOT NULL")=='0',
+         'Tester media posts or links remain after restore')
  check_baseline_speaker_sort_names(db)
  check_campaign_uncertainty_reviews(db)
  check_task_notification_reconciliation(db)

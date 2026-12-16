@@ -11,6 +11,7 @@ function expectCalendarViewerFeature(bool $condition, string $message): void
 $root = dirname(__DIR__);
 $page = file_get_contents($root . '/src/view_calendar.php');
 $viewer = file_get_contents($root . '/src/templates/calendar_month_viewer.php');
+$items = file_get_contents($root . '/src/templates/calendar_day_items.php');
 $helpers = file_get_contents($root . '/src/calendar_helpers.php');
 $styles = file_get_contents($root . '/src/assets/css/modern.css');
 $page_styles = file_get_contents($root . '/src/assets/css/pages/calendar_subscription.css');
@@ -25,7 +26,8 @@ expectCalendarViewerFeature(
         && str_contains($viewer, 'calendarViewerPageUrl($calendar_month[\'previous_month\'], $calendar_view_mode)')
         && str_contains($viewer, '$calendar_day[\'previous_day\']')
         && str_contains($viewer, '$calendar_day[\'next_day\']')
-        && str_contains($viewer, 'calendarViewerEventUrl($engagement)')
+        && str_contains($viewer, 'calendar_day_items.php')
+        && str_contains($items, 'calendarViewerEventUrl($engagement)')
         && str_contains($helpers, "'view_engagement.php'"),
     'the Calendar page should render a desktop month grid and a mobile day agenda with event links.'
 );
@@ -33,18 +35,21 @@ expectCalendarViewerFeature(
 expectCalendarViewerFeature(
     str_contains($page, "normalizeCalendarViewerMode(")
         && str_contains($page, "fetchCalendarViewerTasks(")
+        && str_contains($page, "fetchCalendarViewerMedia(")
         && str_contains($page, "['my_tasks', 'all_tasks', 'everything']")
         && str_contains($page, "['birthdays', 'everything']")
         && str_contains($helpers, "'events' => 'Events'")
+        && str_contains($helpers, "'media' => 'Media'")
         && str_contains($helpers, "'my_tasks' => 'My Tasks'")
         && str_contains($helpers, "'all_tasks' => 'All Tasks'")
         && str_contains($helpers, "'birthdays' => 'Birthdays'")
         && str_contains($helpers, "'everything' => 'Everything'")
         && str_contains($viewer, 'class="calendar-view-filters"')
         && str_contains($viewer, 'calendar-filter-swatch-birthday')
+        && str_contains($viewer, 'calendar-filter-swatch-media')
         && str_contains($viewer, "\$mode_value === 'birthdays' || \$mode_value === 'everything'")
-        && str_contains($viewer, 'calendar-task-<?php echo $task_tone; ?>'),
-    'the calendar should switch between events, personal tasks, all tasks, birthdays, and their combined view.'
+        && str_contains($items, 'calendar-task-<?php echo $task_tone; ?>'),
+    'the calendar should switch between events, media, personal tasks, all tasks, birthdays, and their combined view.'
 );
 
 expectCalendarViewerFeature(
@@ -67,6 +72,9 @@ expectCalendarViewerFeature(
         && preg_match('/\.calendar-view-filters\s*\{[^}]*background:\s*transparent\s*!important;/s', $styles) === 1
         && preg_match('/\.calendar-subscriptions-section\s*\{[^}]*background:\s*transparent\s*!important;/s', $styles) === 1
         && str_contains($styles, '.calendar-view-filter-events')
+        && str_contains($styles, '.calendar-view-filter-media')
+        && str_contains($styles, '.calendar-filter-swatch-media')
+        && str_contains($styles, '.calendar-event-media')
         && str_contains($styles, '.calendar-view-filter-birthdays')
         && str_contains($styles, '.calendar-filter-swatch-my-task')
         && str_contains($styles, '.calendar-filter-swatch-birthday')

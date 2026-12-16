@@ -1,5 +1,15 @@
 # MessageMonkey Comprehensive User Guide
 
+## December 16, 2026 · MOED 3.1.0
+
+The 125-page guide includes 87 figures and eight online examples at 460 dpi.
+Chapter 1 explains how to switch accounts from MOED and use the sidebar
+shortcuts for Home, Audience, Campaigns, Giving Dashboard, Reimbursements,
+the MOED Dashboard and the theme switch. The Home figure shows the shortcut
+that appears when the pointer rests on the sidebar entry. Chapter 12 explains how to compare
+giving after a media post with visits to its tracked links. The Home and
+Quick Jump figures also supply updated online examples.
+
 ## December 15, 2026 · Giving reports and automation
 
 The 124-page guide includes 87 figures and eight online examples at 460 dpi.

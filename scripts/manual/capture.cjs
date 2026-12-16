@@ -42,12 +42,12 @@ function route(s){
   const {donate}=JSON.parse(fs.readFileSync(process.env.DNR_MANUAL_RESPONSE_JSON));
   u.searchParams.set('id',donate);
  }
- if(file==='short_links.php'&&s.id!=='presentation-giving'){u.search='';u.searchParams.set(s.id==='link-controls'?'id':'presentation_id',s.id==='link-controls'?x.link:x.presentation);}
+ if(s.id==='speaker-statistics')u.searchParams.set('speaker_id',f.speaker);
+ else if(file==='short_links.php'&&!['presentation-giving','media-statistics'].includes(s.id)){u.search='';u.searchParams.set(s.id==='link-controls'?'id':'presentation_id',s.id==='link-controls'?x.link:x.presentation);}
  if(file==='reset_presentation_stats.php'){u.searchParams.set('presentation_id',x.presentation);if(s.id==='presentation-link-reset')u.searchParams.set('link_id',x.link);}
  if(file==='restore_presentations.php')u.searchParams.set('engagement_id',f.event);
  if(file==='add_task.php')u.searchParams.set('duplicate_from',f.task);
  if(file==='map.php'&&['map','map-pending-filters'].includes(s.id)){u.search='?date_from=2026-11-10&date_to=2026-11-14';}
- if(s.id==='calendar-agenda')u.search='?day=2026-10-13';
  if(s.id==='record-merge')u.search='?kind=organization&source='+x.duplicate_org+'&target='+f.org;
  if(s.id==='engagement-task-panel')return base+'/tasks.php?owner=me';
  if(s.id==='task-archived')u.search='?view=archived&scope=mine';
@@ -110,8 +110,10 @@ const targets={
    const width=process.env.DNR_MANUAL_VIEWPORT_WIDTH?desktopWidth:s.capture?.viewport?.width??desktopWidth;
    const mapFigure=s.id==='map'||s.id==='map-pin';
    const mapVisible=mapFigure||s.id==='map-pending-filters';
-   const height=s.id==='map-pin'?1440:mapFigure?1380:s.id==='task-form'?1240:1000;
+   const statisticsFigure=['media-statistics','speaker-statistics'].includes(s.id);
+   const height=s.id==='map-pin'?1440:mapFigure?1380:s.id==='task-form'||statisticsFigure?1240:1000;
    await page.setViewportSize({width:mobile?390:mapFigure?Math.max(width,1600):width,height:mobile?844:height});
+   await page.mouse.move(0,0);
    const requiresUnlock=s.elevated===true;
    if(!s.anonymous)await setAdminUnlock(requiresUnlock);
    const renderedTile=mapVisible?page.waitForResponse(response=>{
@@ -126,8 +128,24 @@ const targets={
    if(['financial-history','final-report','financial-correction'].includes(s.id)&&await page.getByRole('tab',{name:'Financials',exact:true}).count())await page.getByRole('tab',{name:'Financials',exact:true}).click();
    if(['presentation-ppt-qr','presentation-exports'].includes(s.id))await page.getByRole('tab',{name:/^Presentations(?:\s|$)/}).click();
    if(s.id==='elevation'){await page.locator('a[data-admin-unlock-link]:visible').first().click();await page.locator('#admin-unlock-dialog[open]').waitFor({state:'visible'});}
-   if(s.id==='dark')await page.locator('[data-theme-toggle]').last().click();
+   if(s.id==='manual')await page.locator('.coach-launcher').hover();
+   if(s.id==='dark')await page.locator('#app-sidebar [data-theme-toggle]').click();
    if(s.id==='mobile')await page.locator('[data-nav-toggle]').click();
+   if(s.id==='ai-coach'){
+    await page.keyboard.press('Control+Meta+a');
+    await page.locator('[data-coach] [data-coach-workflow]').first().waitFor({state:'visible'});
+   }
+   if(s.id==='switch-account'){
+    const group=page.locator('[data-nav-group="administration"]');
+    if(!await group.evaluate(node=>node.open))await group.locator('summary').click();
+    await group.locator('a[href="accounts.php"]').scrollIntoViewIfNeeded();
+   }
+   if(s.id==='media-new'){
+    await page.locator('#media-title').fill('Building Lasting Connections');
+    await page.locator('#media-speaker').selectOption(String(f.speaker));
+    await page.locator('#media-platform').fill('YouTube');
+    await page.locator('#media-platform').blur();
+   }
    if(s.id==='quick-jump'){
     await page.locator('[data-jump-open]').click();
     await page.locator('.jump-dialog input').fill('task');
@@ -185,7 +203,7 @@ const targets={
     await page.getByRole('button',{name:'Save Changes',exact:true}).click();
     await page.waitForFunction(()=>{const bar=document.querySelector('.presentation-upload-progress progress');return bar&&bar.value>0&&bar.value<100;});
    }
-   if(s.id==='roles')await page.locator('.role-preview-disclosure summary, .role-preview-disclosure > summary').first().click();
+   if(s.id==='roles')await page.locator('[data-preview-trigger]').click({modifiers:['Control']});
    if(s.id==='manual-search')await page.locator('[data-manual-search]').fill('financial closeout');
    if(s.id==='email-template-editor'){
     const panel=page.locator('.form-draft-panel');
@@ -279,6 +297,15 @@ const targets={
    }else{
     const v=page.viewportSize();clip={x:270,y:0,width:v.width-270,height:mapFigure||['engagement-form','task-form'].includes(s.id)?v.height:Math.min(850,v.height)};
    }
+   if(s.id==='switch-account'){
+    const box=await page.locator('[data-nav-group="administration"]').boundingBox();
+    const y=Math.max(0,Math.floor(box.y-8));
+    clip={x:0,y,width:Math.ceil(box.x+box.width+12),height:Math.min(height-y,Math.ceil(box.height+16))};
+   }
+   if(statisticsFigure){
+    const chart=await page.locator('.stats-timeline').boundingBox();
+    clip.height=Math.min(height,Math.ceil(chart.y+chart.height+8));
+   }
    if(s.id==='task-focus'){
     const box=await page.locator('#my-work').boundingBox();
     clip={x:Math.floor(box.x-8),y:Math.floor(box.y-8),width:Math.ceil(box.width+16),height:Math.ceil(box.height+16)};
@@ -290,11 +317,21 @@ const targets={
    }
    if(fb&&fb.y>clip.y+160&&fb.y<clip.y+clip.height)clip.height=Math.floor(fb.y-clip.y-8);
    if(['bulk-speaker-review','bulk-user-review','bulk-user-confirmation'].includes(s.id)){const box=await page.locator('main').boundingBox();clip={x:Math.max(0,Math.floor(box.x-8)),y:0,width:Math.min(page.viewportSize().width-Math.max(0,Math.floor(box.x-8)),Math.ceil(box.width+16)),height:Math.min(850,Math.ceil(box.y+box.height))};}
-   if(['engagement-list','organizations','contacts','speakers','tasks','task-confirmation','task-archived','reimbursement-expenses','reimbursement-requests'].includes(s.id)){
+   if(['media-list','media-archive','engagement-list','organizations','contacts','speakers','tasks','task-confirmation','task-archived','reimbursement-expenses','reimbursement-requests'].includes(s.id)){
     const rows=await page.locator('main table tbody tr').evaluateAll(elements=>elements.map(e=>e.getBoundingClientRect().bottom));
     const last=rows.filter(bottom=>bottom>clip.y&&bottom<=clip.y+clip.height).pop();
     if(last&&rows.some(bottom=>bottom>clip.y+clip.height))clip.height=Math.floor(last-clip.y);
     else if(!last&&rows[0]>clip.y&&rows[0]<=page.viewportSize().height)clip.height=Math.ceil(rows[0]-clip.y);
+   }
+   if(s.id==='media-links'){
+    const card=await page.locator('.presentation-qr-display').first().boundingBox();
+    clip.height=Math.min(height,Math.ceil(card.y+card.height+6));
+   }
+   if(s.id==='dashboard-closeouts'){
+    const panel=page.locator('#financial-closeouts');
+    await panel.evaluate(node=>node.scrollIntoView({block:'center'}));
+    const box=await panel.boundingBox();
+    clip={x:Math.floor(box.x-8),y:Math.floor(box.y-8),width:Math.ceil(box.width+16),height:Math.ceil(box.height+16)};
    }
    if(s.id==='presentations'){
     const code=await page.locator('#presentation-'+x.presentation+' .presentation-qr-display').first().boundingBox();
@@ -315,6 +352,7 @@ const targets={
    }
    const file=path.join(output,'screenshots',s.id+'.png');
    const png=await page.screenshot({type:'png',scale:'device',clip,animations:'disabled'});
+   if(s.id==='ai-coach')await page.locator('[data-coach-close]').click();
    if(s.web_example)await captureWebExample(page,s.id,png);
    const capture=captureMetadata(file,png,{device_scale_factor:deviceScaleFactor,viewport:page.viewportSize(),clip,source:'native browser PNG; no resizing or sharpening',...(mapProvider?{map_provider:mapProvider}:{})});
    if(releaseUpload){releaseUpload();releaseUpload=null;}

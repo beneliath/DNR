@@ -160,3 +160,4 @@
 20261215_add_donate_visit_locations.sql
 20261215_link_recurring_donations.sql
 20261215_add_short_link_visit_minutes.sql
+20261216_add_media_posts.sql

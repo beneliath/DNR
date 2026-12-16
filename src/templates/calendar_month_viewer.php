@@ -7,87 +7,24 @@ $calendar_return_url = calendarViewerPageUrl(
     $has_requested_day ? $calendar_day['date'] : null
 );
 $calendar_day_items = $calendar_events_by_date[$calendar_day['date']] ?? [];
-$calendar_day_events = array_values(array_filter(
-    $calendar_day_items,
-    static fn(array $item): bool => ($item['calendar_item_type'] ?? '') !== 'birthday'
-));
-$calendar_day_birthdays = array_values(array_filter(
-    $calendar_day_items,
-    static fn(array $item): bool => ($item['calendar_item_type'] ?? '') === 'birthday'
-));
 $calendar_day_tasks = $calendar_tasks_by_date[$calendar_day['date']] ?? [];
 if (!empty($agenda_fragment)) {
     if ($calendar_viewer_error !== '') return;
-    $day_events = $calendar_day_events;
-    $day_birthdays = $calendar_day_birthdays;
+    $day_events = $calendar_day_items;
     $day_tasks = $calendar_day_tasks;
     echo '<div data-calendar-agenda="'.htmlspecialchars($calendar_day['date'], ENT_QUOTES, 'UTF-8').'">';
     include __DIR__.'/calendar_day_items.php';
     echo '</div>';
     return;
 }
-$calendar_day_summary = match ($calendar_view_mode) {
-    'my_tasks' => sprintf(
-        '%d of my task%s due',
-        count($calendar_day_tasks),
-        count($calendar_day_tasks) === 1 ? '' : 's'
-    ),
-    'all_tasks' => sprintf(
-        '%d task%s due',
-        count($calendar_day_tasks),
-        count($calendar_day_tasks) === 1 ? '' : 's'
-    ),
-    'birthdays' => sprintf(
-        '%d birthday%s',
-        count($calendar_day_birthdays),
-        count($calendar_day_birthdays) === 1 ? '' : 's'
-    ),
-    'everything' => sprintf(
-        '%d event%s, %d task%s, and %d birthday%s',
-        count($calendar_day_events),
-        count($calendar_day_events) === 1 ? '' : 's',
-        count($calendar_day_tasks),
-        count($calendar_day_tasks) === 1 ? '' : 's',
-        count($calendar_day_birthdays),
-        count($calendar_day_birthdays) === 1 ? '' : 's'
-    ),
-    default => sprintf(
-        '%d event%s',
-        count($calendar_day_events),
-        count($calendar_day_events) === 1 ? '' : 's'
-    ),
-};
-$calendar_month_summary = match ($calendar_view_mode) {
-    'my_tasks' => sprintf(
-        '%d of my task%s due this month',
-        $calendar_month_task_count,
-        $calendar_month_task_count === 1 ? '' : 's'
-    ),
-    'all_tasks' => sprintf(
-        '%d task%s due this month',
-        $calendar_month_task_count,
-        $calendar_month_task_count === 1 ? '' : 's'
-    ),
-    'birthdays' => sprintf(
-        '%d birthday%s this month',
-        $calendar_month_birthday_count,
-        $calendar_month_birthday_count === 1 ? '' : 's'
-    ),
-    'everything' => sprintf(
-        '%d event%s, %d task%s, and %d birthday%s this month',
-        $calendar_month_event_count,
-        $calendar_month_event_count === 1 ? '' : 's',
-        $calendar_month_task_count,
-        $calendar_month_task_count === 1 ? '' : 's',
-        $calendar_month_birthday_count,
-        $calendar_month_birthday_count === 1 ? '' : 's'
-    ),
-    default => sprintf(
-        '%d event%s this month',
-        $calendar_month_event_count,
-        $calendar_month_event_count === 1 ? '' : 's'
-    ),
-};
+$calendar_groups = ['event' => 'Events', 'media' => 'Media', 'birthday' => 'Birthdays', 'task' => 'Tasks'];
+$calendar_day_groups = array_fill_keys(array_keys($calendar_groups), []);
+foreach ($calendar_day_items as $item) {
+    $calendar_day_groups[$item['calendar_item_type'] ?? 'event'][] = $item;
+}
+$calendar_day_groups['task'] = $calendar_day_tasks;
+$calendar_day_summary = calendarViewerSummary($calendar_view_mode, array_map('count', $calendar_day_groups));
+$calendar_month_summary = calendarViewerSummary($calendar_view_mode, $calendar_month_counts) . ' this month';
 ?>
 <section class="security-card calendar-card calendar-viewer" id="event-calendar" aria-label="Schedule Calendar" data-month="<?php echo $calendar_month['month']; ?>" data-mode="<?php echo $calendar_view_mode; ?>" data-today="<?php echo $calendar_month['today']; ?>">
     <div class="calendar-viewer-heading">
@@ -131,6 +68,7 @@ $calendar_month_summary = match ($calendar_view_mode) {
             <a class="<?php echo implode(' ', $filter_classes); ?>" href="<?php echo htmlspecialchars(calendarViewerPageUrl($calendar_month['month'], $mode_value, $has_requested_day ? $calendar_day['date'] : null), ENT_QUOTES, 'UTF-8'); ?>"<?php if ($is_current_mode): ?> aria-current="page"<?php endif; ?>>
                 <span class="calendar-filter-swatches" aria-hidden="true">
                     <?php if ($mode_value === 'events' || $mode_value === 'everything'): ?><span class="calendar-filter-swatch calendar-filter-swatch-event"></span><?php endif; ?>
+                    <?php if ($mode_value === 'media' || $mode_value === 'everything'): ?><span class="calendar-filter-swatch calendar-filter-swatch-media"></span><?php endif; ?>
                     <?php if (in_array($mode_value, ['my_tasks', 'all_tasks', 'everything'], true)): ?><span class="calendar-filter-swatch calendar-filter-swatch-my-task"></span><?php endif; ?>
                     <?php if (in_array($mode_value, ['all_tasks', 'everything'], true)): ?><span class="calendar-filter-swatch calendar-filter-swatch-other-task"></span><?php endif; ?>
                     <?php if ($mode_value === 'birthdays' || $mode_value === 'everything'): ?><span class="calendar-filter-swatch calendar-filter-swatch-birthday"></span><?php endif; ?>
@@ -145,70 +83,24 @@ $calendar_month_summary = match ($calendar_view_mode) {
     <?php else: ?>
         <?php if (empty($calendar_fragment)): ?>
         <div class="calendar-daily-agenda" aria-labelledby="calendar-agenda-title">
-            <?php if ($calendar_day_events === [] && $calendar_day_birthdays === [] && $calendar_day_tasks === []): ?>
+            <?php if (!$calendar_day_items && !$calendar_day_tasks): ?>
                 <p class="calendar-agenda-empty">Nothing scheduled for this day in the current view.</p>
-            <?php else: ?>
-                <?php if ($calendar_day_events !== []): ?>
-                    <section class="calendar-agenda-group" aria-labelledby="calendar-agenda-events-title">
-                        <h3 id="calendar-agenda-events-title">Events <span><?php echo count($calendar_day_events); ?></span></h3>
-                        <div class="calendar-agenda-items">
-                            <?php foreach ($calendar_day_events as $engagement): ?>
-                                <?php
-                                $event_label = calendarViewerEventLabel($engagement);
-                                $event_meta = calendarViewerEventMeta($engagement);
-                                $event_href = calendarViewerEventUrl($engagement);
-                                ?>
-                                <a class="calendar-item calendar-event calendar-event-<?php echo calendarViewerEventTone($engagement); ?>" href="<?php echo htmlspecialchars($event_href, ENT_QUOTES, 'UTF-8'); ?>">
-                                    <span class="calendar-item-title"><?php echo htmlspecialchars($event_label, ENT_QUOTES, 'UTF-8'); ?></span>
-                                    <span class="calendar-item-meta"><?php echo htmlspecialchars(implode(' · ', $event_meta), ENT_QUOTES, 'UTF-8'); ?></span>
-                                </a>
-                            <?php endforeach; ?>
-                        </div>
-                    </section>
-                <?php endif; ?>
-                <?php if ($calendar_day_birthdays !== []): ?>
-                    <section class="calendar-agenda-group" aria-labelledby="calendar-agenda-birthdays-title">
-                        <h3 id="calendar-agenda-birthdays-title">Birthdays <span><?php echo count($calendar_day_birthdays); ?></span></h3>
-                        <div class="calendar-agenda-items">
-                            <?php foreach ($calendar_day_birthdays as $birthday): ?>
-                                <?php
-                                $birthday_label = calendarViewerEventLabel($birthday);
-                                $birthday_meta = calendarViewerEventMeta($birthday);
-                                $birthday_href = calendarViewerEventUrl($birthday);
-                                ?>
-                                <a class="calendar-item calendar-event calendar-event-birthday" href="<?php echo htmlspecialchars($birthday_href, ENT_QUOTES, 'UTF-8'); ?>">
-                                    <span class="calendar-item-title"><?php echo htmlspecialchars($birthday_label, ENT_QUOTES, 'UTF-8'); ?></span>
-                                    <span class="calendar-item-meta"><?php echo htmlspecialchars(implode(' · ', $birthday_meta), ENT_QUOTES, 'UTF-8'); ?></span>
-                                </a>
-                            <?php endforeach; ?>
-                        </div>
-                    </section>
-                <?php endif; ?>
-                <?php if ($calendar_day_tasks !== []): ?>
-                    <section class="calendar-agenda-group" aria-labelledby="calendar-agenda-tasks-title">
-                        <h3 id="calendar-agenda-tasks-title">Tasks <span><?php echo count($calendar_day_tasks); ?></span></h3>
-                        <div class="calendar-agenda-items">
-                            <?php foreach ($calendar_day_tasks as $task): ?>
-                                <?php
-                                $task_tone = calendarViewerTaskTone($task, $user_id);
-                                $assignee_label = $task_tone === 'mine'
-                                    ? 'My task'
-                                    : (trim((string) ($task['assignee_username'] ?? '')) ?: 'Unassigned');
-                                $task_status = $calendar_task_status_labels[$task['status'] ?? ''] ?? calendarStatusLabel($task['status'] ?? '');
-                                $task_priority = $calendar_task_priority_labels[$task['priority'] ?? ''] ?? calendarStatusLabel($task['priority'] ?? '');
-                                $task_href = $can_manage_calendar_tasks
-                                    ? 'edit_task.php?id=' . (int) $task['id'] . '&return_to=' . rawurlencode($calendar_return_url)
-                                    : 'tasks.php?view=' . ($calendar_view_mode === 'my_tasks' ? 'my' : 'all');
-                                ?>
-                                <a class="calendar-item calendar-task calendar-task-<?php echo $task_tone; ?>" href="<?php echo htmlspecialchars($task_href, ENT_QUOTES, 'UTF-8'); ?>">
-                                    <span class="calendar-item-title"><?php echo htmlspecialchars(calendarViewerTaskLabel($task), ENT_QUOTES, 'UTF-8'); ?></span>
-                                    <span class="calendar-item-meta"><?php echo htmlspecialchars($assignee_label . ' · ' . $task_priority . ' · ' . $task_status, ENT_QUOTES, 'UTF-8'); ?></span>
-                                </a>
-                            <?php endforeach; ?>
-                        </div>
-                    </section>
-                <?php endif; ?>
             <?php endif; ?>
+            <?php foreach ($calendar_groups as $type => $label): ?>
+                <?php
+                $items = $calendar_day_groups[$type];
+                if (!$items) continue;
+                $heading_id = 'calendar-agenda-' . strtolower($label) . '-title';
+                $day_events = $type === 'task' ? [] : $items;
+                $day_tasks = $type === 'task' ? $items : [];
+                ?>
+                <section class="calendar-agenda-group" aria-labelledby="<?= $heading_id ?>">
+                    <h3 id="<?= $heading_id ?>"><?= $label ?> <span><?= count($items) ?></span></h3>
+                    <div class="calendar-agenda-items">
+                        <?php include __DIR__.'/calendar_day_items.php'; ?>
+                    </div>
+                </section>
+            <?php endforeach; ?>
         </div>
         <?php endif; ?>
         <div class="calendar-month-scroll" tabindex="0" aria-label="<?php echo htmlspecialchars($calendar_month['label'] . ' ' . $calendar_mode_label . ' calendar', ENT_QUOTES, 'UTF-8'); ?>">
@@ -230,19 +122,10 @@ $calendar_month_summary = match ($calendar_view_mode) {
                         $outside_month = $day->format('Y-m') !== $calendar_month['month'];
                         $is_today = $date === $calendar_month['today'];
                         $day_items = $calendar_events_by_date[$date] ?? [];
-                        $day_events = array_values(array_filter(
-                            $day_items,
-                            static fn(array $item): bool => ($item['calendar_item_type'] ?? '') !== 'birthday'
-                        ));
-                        $day_birthdays = array_values(array_filter(
-                            $day_items,
-                            static fn(array $item): bool => ($item['calendar_item_type'] ?? '') === 'birthday'
-                        ));
                         $day_tasks = $calendar_tasks_by_date[$date] ?? [];
-                        $day_count = count($day_items)+count($day_tasks);
-                        $day_events = array_slice($day_events,0,3);
-                        $day_birthdays = array_slice($day_birthdays,0,3-count($day_events));
-                        $day_tasks = array_slice($day_tasks,0,3-count($day_events)-count($day_birthdays));
+                        $day_count = count($day_items) + count($day_tasks);
+                        $day_events = array_slice($day_items, 0, 3);
+                        $day_tasks = array_slice($day_tasks, 0, 3 - count($day_events));
                         $day_classes = ['calendar-month-day'];
                         if ($outside_month) $day_classes[] = 'is-outside-month';
                         if ($is_today) $day_classes[] = 'is-today';

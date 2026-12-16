@@ -21,6 +21,7 @@ $nav_groups = [
         'view_standard_task.php',
         'edit_standard_task.php',
     ],
+    'media' => ['media.php'],
     'map' => ['map.php', 'map_pin.php'],
     'organizations' => ['organizations.php', 'add_organization.php', 'edit_organization.php', 'view_organization.php'],
     'speakers' => ['speakers.php', 'edit_speaker.php', 'view_speaker.php', 'speaker_photo.php', 'short_links.php'],
@@ -51,6 +52,9 @@ if ($shell_current_page === 'short_links.php'
     && (isset($_GET['id']) || isset($_GET['presentation_id']) || isset($_GET['engagement_id']))
 ) {
     $active_nav = 'engagements';
+}
+if ($shell_current_page === 'short_links.php' && isset($mediaContext)) {
+    $active_nav = 'media';
 }
 if ($shell_current_page === 'restore_entity_chron_entries.php'
     && is_scalar($_GET['entity_type'] ?? null)
@@ -147,7 +151,6 @@ if (!empty($_SESSION['user_id'])) {
 
 <header class="app-shell-header"<?php if (aiCoachEnabled() && !empty($_SESSION['user_id'])): ?> data-coach-layout-key="<?php echo htmlspecialchars(aiCoachStorageKey(), ENT_QUOTES, 'UTF-8'); ?>" data-coach-pane-key="<?php echo aiCoachPaneKey(); ?>" data-coach-page="<?php echo htmlspecialchars(aiCoachPage(), ENT_QUOTES, 'UTF-8'); ?>"<?php endif; ?>>
     <a class="skip-link" href="#app-content-start" data-skip-link>Skip to Main Content</a>
-    <?php include __DIR__ . '/account-identity-banner.php'; ?>
     <div class="mobile-app-bar">
         <button type="button" class="mobile-menu-button" data-nav-toggle aria-controls="app-sidebar" aria-expanded="false">
             <span class="visually-hidden">Open Navigation</span>
@@ -222,6 +225,9 @@ if (!empty($_SESSION['user_id'])) {
                         <li><a href="engagements.php" class="nav-link<?php echo $active_nav === 'engagements' ? ' active' : ''; ?>"<?php echo $active_nav === 'engagements' ? ' aria-current="page"' : ''; ?>>
                         <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg><span>Engagements</span>
                     </a></li>
+                        <li><a href="media.php" class="nav-link<?= $active_nav === 'media' ? ' active' : '' ?>"<?= $active_nav === 'media' ? ' aria-current="page"' : '' ?>>
+                            <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 8 6 4-6 4Z"/></svg><span>Media</span>
+                        </a></li>
                         <li><a href="view_calendar.php" class="nav-link<?php echo $shell_current_page === 'view_calendar.php' ? ' active' : ''; ?>"<?php echo $shell_current_page === 'view_calendar.php' ? ' aria-current="page"' : ''; ?>>
                     <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg><span>Calendar</span>
                 </a></li>
@@ -247,10 +253,27 @@ if (!empty($_SESSION['user_id'])) {
                     </a></li>
                     </ul>
                 </details>
-                <?php if ($user_role === 'admin'): ?>
+                <?php if ($user_role === 'admin' || $role_preview !== null): ?>
                 <details class="nav-group nav-group-disclosure" data-nav-group="administration"<?php echo ($nav_saved_state['administration'] ?? false) ? ' open' : ''; ?>>
-                    <summary><h2 class="nav-group-heading" id="nav-administration">Administration</h2></summary>
+                    <summary<?php if ($authenticated_superadmin && $user_role === 'admin'): ?> data-preview-trigger aria-keyshortcuts="Control+Enter" aria-description="Control-click or press Control and Enter to preview access"<?php endif; ?>><h2 class="nav-group-heading" id="nav-administration">Administration</h2></summary>
                     <ul>
+                        <?php if ($role_preview !== null): ?>
+                        <li>
+                            <form method="post" action="role_preview.php" class="account-identity-switch-form">
+                                <?= csrfInput() ?>
+                                <input type="hidden" name="role" value="superadmin">
+                                <input type="hidden" name="return_to" value="accounts.php">
+                                <button type="submit" class="nav-link admin-nav-link" aria-description="Ends role preview and opens Accounts">
+                                    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h18m-4-4 4 4-4 4M21 17H3m4-4-4 4 4 4"/></svg><span>Switch Account</span>
+                                </button>
+                            </form>
+                        </li>
+                        <?php elseif (isSuperAdmin()): ?>
+                        <li><a href="accounts.php" class="nav-link admin-nav-link<?php echo $active_nav === 'accounts' ? ' active' : ''; ?>"<?php echo $active_nav === 'accounts' ? ' aria-current="page"' : ''; ?>>
+                            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h18m-4-4 4 4-4 4M21 17H3m4-4-4 4 4 4"/></svg><span>Switch Account</span>
+                        </a></li>
+                        <?php endif; ?>
+                        <?php if ($user_role === 'admin'): ?>
                         <li><a href="<?php echo htmlspecialchars($admin_unlock_url, ENT_QUOTES, 'UTF-8'); ?>" class="nav-link admin-nav-link<?php echo $active_nav === 'admin_unlock' ? ' active' : ''; ?>" data-admin-unlock-link<?php echo $active_nav === 'admin_unlock' ? ' aria-current="page"' : ''; ?>>
                             <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2M12 15v2"/></svg><span>Admin Unlock</span>
                         </a></li>
@@ -260,10 +283,7 @@ if (!empty($_SESSION['user_id'])) {
                             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h7M15 7h5M4 17h3M11 17h9"/><circle cx="13" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span>Account Settings</span>
                         </a></li>
                         <?php endif; ?>
-                        <?php if (isSuperAdmin()): ?><li><a href="accounts.php" class="nav-link admin-nav-link<?php echo $active_nav === 'accounts' ? ' active' : ''; ?>"<?php echo $active_nav === 'accounts' ? ' aria-current="page"' : ''; ?>>
-                            <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Accounts</span>
-                        </a></li>
-                        <?php if (accountMailEnabled()): ?><li><a href="mail_review.php" class="nav-link admin-nav-link"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 6 9 7 9-7M12 15v1"/></svg><span>Mail Review</span><?php if ($nav_mail_review_count > 0): ?><span class="nav-notification-badge" aria-label="<?php echo $nav_mail_review_count; ?> Email<?php echo $nav_mail_review_count === 1 ? '' : 's'; ?> Awaiting Review"><?php echo $nav_mail_review_count; ?></span><?php endif; ?></a></li><?php endif; endif; ?>
+                        <?php if (isSuperAdmin() && accountMailEnabled()): ?><li><a href="mail_review.php" class="nav-link admin-nav-link"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 6 9 7 9-7M12 15v1"/></svg><span>Mail Review</span><?php if ($nav_mail_review_count > 0): ?><span class="nav-notification-badge" aria-label="<?php echo $nav_mail_review_count; ?> Email<?php echo $nav_mail_review_count === 1 ? '' : 's'; ?> Awaiting Review"><?php echo $nav_mail_review_count; ?></span><?php endif; ?></a></li><?php endif; ?>
                         <?php endif; ?>
                         <li><a href="users.php" class="nav-link admin-nav-link<?php echo $active_nav === 'users' ? ' active' : ''; ?>"<?php echo $active_nav === 'users' ? ' aria-current="page"' : ''; ?>>
                             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Users</span>
@@ -286,31 +306,11 @@ if (!empty($_SESSION['user_id'])) {
                             <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg><span>Network</span>
                         </a></li>
                         <?php endif; ?>
+                        <?php endif; ?>
                     </ul>
                 </details>
                 <?php endif; ?>
             </nav>
-
-            <?php if ($authenticated_superadmin): ?>
-                <details class="role-preview-disclosure">
-                <summary id="role-preview-label">Preview Access</summary>
-                <form method="post" action="role_preview.php" class="role-preview-control">
-                    <?php echo csrfInput(); ?>
-                    <input type="hidden" name="return_to" value="<?php echo htmlspecialchars($role_preview_return_url, ENT_QUOTES, 'UTF-8'); ?>">
-                    <div class="role-preview-fields">
-                        <select name="role" id="role-preview-role" aria-labelledby="role-preview-label">
-                            <?php if ($role_preview !== 'admin'): ?>
-                            <option value="superadmin"<?php echo $role_preview === null ? ' selected' : ''; ?>>SuperAdmin</option>
-                            <?php endif; ?>
-                            <option value="admin"<?php echo $role_preview === 'admin' ? ' selected' : ''; ?>>Administrator</option>
-                            <option value="editor"<?php echo $role_preview === 'editor' ? ' selected' : ''; ?>>Editor</option>
-                            <option value="reviewer"<?php echo $role_preview === 'reviewer' ? ' selected' : ''; ?>>Reviewer</option>
-                        </select>
-                        <button type="submit" class="button-secondary">Apply</button>
-                    </div>
-                </form>
-                </details>
-            <?php endif; ?>
 
             <nav class="utility-navigation" aria-label="Account and Application">
                 <a href="audience.php?view=home" class="nav-link">
@@ -349,6 +349,29 @@ if (!empty($_SESSION['user_id'])) {
     </div>
     <button type="button" class="sidebar-backdrop" data-nav-backdrop aria-label="Close Navigation" tabindex="-1"></button>
 </header>
+<?php if ($authenticated_superadmin && $user_role === 'admin'): ?>
+<dialog class="confirmation-dialog" id="role-preview-dialog" aria-labelledby="role-preview-title">
+    <h2 id="role-preview-title">Preview Access</h2>
+    <form method="post" action="role_preview.php" class="role-preview-control">
+        <?php echo csrfInput(); ?>
+        <input type="hidden" name="return_to" value="<?php echo htmlspecialchars($role_preview_return_url, ENT_QUOTES, 'UTF-8'); ?>">
+        <label for="role-preview-role">View As</label>
+        <select name="role" id="role-preview-role" autofocus>
+            <?php if ($role_preview !== 'admin'): ?>
+            <option value="superadmin"<?php echo $role_preview === null ? ' selected' : ''; ?>>SuperAdmin</option>
+            <?php endif; ?>
+            <option value="admin"<?php echo $role_preview === 'admin' ? ' selected' : ''; ?>>Administrator</option>
+            <option value="editor"<?php echo $role_preview === 'editor' ? ' selected' : ''; ?>>Editor</option>
+            <option value="reviewer"<?php echo $role_preview === 'reviewer' ? ' selected' : ''; ?>>Reviewer</option>
+        </select>
+        <p>Navigation and permissions reflect the selected role. Actions still affect live data.</p>
+        <div class="confirmation-dialog-actions">
+            <button type="button" class="button-secondary" data-cancel-preview>Cancel</button>
+            <button type="submit" class="button-primary">Apply</button>
+        </div>
+    </form>
+</dialog>
+<?php endif; ?>
 <div id="app-content-start" tabindex="-1"></div>
 <?php renderScript('assets/js/theme.min.js', false); ?>
 <?php renderScript('assets/js/app-shell.min.js', false); ?>
