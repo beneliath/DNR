@@ -1,5 +1,23 @@
 # MOED comprehensive PDF manual
 
+## December 16, 2026 · MOED 3.1.0
+
+The 221-page manual includes 138 figures and five online examples at 460 dpi.
+Chapter 1 lists the Mac shortcuts and shows how to open and minimize AI Coach.
+The manual and dark theme figures show the hints that appear when the pointer
+rests on AI Coach or the sidebar theme button.
+Chapter 2 covers Switch Account and Preview Access under Administration.
+Chapter 5 follows a post from creation through sharing, filtering, archiving,
+restoring and permanent deletion. Chapters 6 and 9 show how to compare speaker
+statistics by source and find scheduled posts in cyan on the calendar.
+
+In the disposable MessageMonkey guide preview, run `scripts/manual/seed-media.php`
+after the MOED fixture has created the fictional Alex Morgan speaker. The script
+expects an empty Media list. Capture the Media list, links, archive and both
+statistics views at a desktop width of 1600, and the calendar at 1680.
+`scripts/manual/capture.cjs` reuses the recorded viewport widths by default.
+The `media-list` figure also supplies the online example.
+
 ## December 15, 2026 · Presentation Giving Response
 
 The 210-page manual contains 129 figures and four online examples at 460 dpi.

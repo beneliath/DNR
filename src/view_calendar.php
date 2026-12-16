@@ -132,6 +132,8 @@ if ($agenda_fragment && !$has_requested_day) {
 $range_start = $agenda_fragment ? $calendar_day['date'] : $calendar_month['grid_start'];
 $range_end = $agenda_fragment ? $calendar_day['date'] : $calendar_month['grid_end'];
 $calendar_show_events = in_array($calendar_view_mode, ['events', 'everything'], true);
+$calendar_show_media = in_array($calendar_view_mode, ['media', 'everything'], true)
+    && hasRole(['admin', 'editor', 'reviewer']);
 $calendar_show_birthdays = in_array($calendar_view_mode, ['birthdays', 'everything'], true);
 $calendar_show_tasks = in_array($calendar_view_mode, ['my_tasks', 'all_tasks', 'everything'], true);
 $calendar_viewer_error = '';
@@ -143,6 +145,9 @@ try {
             $range_end
         )
         : [];
+    if ($calendar_show_media) {
+        $calendar_events = array_merge($calendar_events, fetchCalendarViewerMedia($conn, $range_start, $range_end));
+    }
     if ($calendar_show_birthdays) {
         $calendar_events = array_merge(
             $calendar_events,
@@ -180,37 +185,20 @@ $calendar_tasks_by_date = calendarTasksByDate(
     $range_start,
     $range_end
 );
-$calendar_month_event_count = count(array_filter(
-    $calendar_events,
-    static function (array $engagement) use ($calendar_month): bool {
-        if (($engagement['calendar_item_type'] ?? '') === 'birthday') {
-            return false;
-        }
-        $event_start = trim((string) ($engagement['event_start_date'] ?? ''));
-        $event_end = trim((string) ($engagement['event_end_date'] ?? '')) ?: $event_start;
-        return $event_start <= $calendar_month['month_end']
-            && $event_end >= $calendar_month['month_start'];
+// Count each entry once, excluding dates shown only to fill the first and last weeks.
+$calendar_month_counts = ['event' => 0, 'media' => 0, 'birthday' => 0, 'task' => 0];
+foreach ($calendar_events as $item) {
+    $start = $item['event_start_date'];
+    $end = ($item['event_end_date'] ?? '') ?: $start;
+    if ($start <= $calendar_month['month_end'] && $end >= $calendar_month['month_start']) {
+        ++$calendar_month_counts[$item['calendar_item_type'] ?? 'event'];
     }
-));
-$calendar_month_birthday_count = count(array_filter(
-    $calendar_events,
-    static function (array $engagement) use ($calendar_month): bool {
-        if (($engagement['calendar_item_type'] ?? '') !== 'birthday') {
-            return false;
-        }
-        $birthday_date = trim((string) ($engagement['event_start_date'] ?? ''));
-        return $birthday_date >= $calendar_month['month_start']
-            && $birthday_date <= $calendar_month['month_end'];
+}
+foreach ($calendar_tasks as $task) {
+    if ($task['due_date'] >= $calendar_month['month_start'] && $task['due_date'] <= $calendar_month['month_end']) {
+        ++$calendar_month_counts['task'];
     }
-));
-$calendar_month_task_count = count(array_filter(
-    $calendar_tasks,
-    static function (array $task) use ($calendar_month): bool {
-        $due_date = trim((string) ($task['due_date'] ?? ''));
-        return $due_date >= $calendar_month['month_start']
-            && $due_date <= $calendar_month['month_end'];
-    }
-));
+}
 $calendar_task_status_labels = followUpTaskStatuses();
 $calendar_task_priority_labels = followUpTaskPriorities();
 $can_manage_calendar_tasks = canManageFollowUpTasks($_SESSION['role'] ?? '');
@@ -253,7 +241,7 @@ $webcal_url = $calendar_url === null
 <body class="calendar-subscription-body">
 <?php include 'templates/header.php'; ?>
 <main class="container calendar-subscription">
-    <div class="page-heading calendar-subscription-heading"><div><h1>Calendar</h1><p class="page-intro">View scheduled events and tasks by month, and manage private calendar links.</p></div></div>
+    <div class="page-heading calendar-subscription-heading"><div><h1>Calendar</h1><p class="page-intro">View events, media posts, tasks, and birthdays by month and manage private calendar links.</p></div></div>
 
     <?php if ($message !== ''): ?><p class="success"><?php echo htmlspecialchars($message, ENT_QUOTES, 'UTF-8'); ?></p><?php endif; ?>
     <?php if ($error !== ''): ?><p class="error"><?php echo htmlspecialchars($error, ENT_QUOTES, 'UTF-8'); ?></p><?php endif; ?>

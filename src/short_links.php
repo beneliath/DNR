@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/bootstrap.php';
-require_once __DIR__ . '/short_link_helpers.php';
+require_once __DIR__ . '/media_helpers.php';
 startSecureSession();
 requireLogin();
 if (!hasRole(['admin', 'editor', 'reviewer'])) { http_response_code(403); exit; }
@@ -28,8 +28,15 @@ if (isset($_GET['giving_hours'])) {
             AND p.speaker_id=l.speaker_id AND p.engagement_id=l.engagement_id
         JOIN engagements e ON e.id=p.engagement_id JOIN speakers s ON s.id=p.speaker_id
         WHERE l.id=? AND l.link_type='donation'", [$linkId])->fetch_assoc();
-    if (!$presentation) { http_response_code(404); exit('Presentation Donate link not found.'); }
-    $presentationStart = calendarPresentationStart($presentation);
+    if (!$presentation) {
+        $mediaContext = $conn->execute_query("SELECT m.*, s.name AS speaker_name
+            FROM short_links l JOIN media_posts m ON m.id=l.media_post_id
+            JOIN speakers s ON s.id=m.speaker_id WHERE l.id=? AND l.link_type='donation'", [$linkId])->fetch_assoc();
+        if (!$mediaContext) { http_response_code(404); exit('Donate link not found.'); }
+        $presentationStart = $mediaContext['published_at'] ? new DateTimeImmutable($mediaContext['published_at'], applicationTimezone()) : null;
+    } else {
+        $presentationStart = calendarPresentationStart($presentation);
+    }
     $giving = null;
     if ($presentationStart) {
         // Keep totals and both lists on the same snapshot during a sync.
@@ -47,10 +54,26 @@ $error = '';
 $message = '';
 $filters = [];
 $where = ['1 = 1'];
-foreach (['engagement_id', 'presentation_id', 'speaker_id', 'id'] as $column) {
+foreach (['engagement_id', 'presentation_id', 'media_post_id', 'speaker_id', 'id'] as $column) {
     $id = \Dnr\Http\RequestInput::positiveInt($_GET, $column);
     if ($id !== null) { $filters[$column] = $id; $where[] = 'l.' . $column . ' = ' . $id; }
     elseif (isset($_GET[$column]) && $_GET[$column] !== '') { http_response_code(400); exit('Invalid filter.'); }
+}
+$showSourceFilter = !array_intersect_key($filters, array_flip(['engagement_id', 'presentation_id', 'media_post_id', 'id']));
+$source = $_GET['source'] ?? 'both';
+if (!in_array($source, ['both', 'presentations', 'media'], true)
+    || (isset($filters['media_post_id']) && (isset($filters['presentation_id']) || isset($filters['engagement_id'])))) {
+    http_response_code(400);
+    exit('Invalid statistics source.');
+}
+if ($showSourceFilter && $source !== 'both') {
+    $where[] = $source === 'media' ? 'l.media_post_id IS NOT NULL' : 'l.presentation_id IS NOT NULL';
+    $filters['source'] = $source;
+}
+$mediaContext = null;
+if (isset($filters['media_post_id'])) {
+    $mediaContext = mediaPost($conn, $filters['media_post_id']);
+    if (!$mediaContext) { http_response_code(404); exit('Media post not found.'); }
 }
 $type = \Dnr\Http\RequestInput::string($_GET, 'type');
 if ($type !== '') {
@@ -105,21 +128,31 @@ $whereSql = implode(' AND ', $where);
 $stats = shortLinkStats($conn, $whereSql, $start, $end);
 $report = shortLinkReportData($stats, $start, $end);
 $isSingleLink = isset($filters['id']);
-$reportTitle = $isSingleLink ? 'QR Code Statistics' : (isset($filters['presentation_id']) ? 'Presentation Statistics' : (isset($filters['engagement_id']) ? 'Event Statistics' : (isset($filters['speaker_id']) ? 'Speaker Engagement' : 'QR Codes & Statistics')));
-$showPresentationLinks = $reportTitle !== 'Speaker Engagement';
+$isSpeakerReport = $showSourceFilter && isset($filters['speaker_id']);
+$reportTitle = match (true) {
+    $isSingleLink => 'QR Code Statistics',
+    $mediaContext !== null => 'Post Statistics',
+    isset($filters['presentation_id']) => 'Presentation Statistics',
+    isset($filters['engagement_id']) => 'Event Statistics',
+    $isSpeakerReport => 'Speaker Statistics',
+    default => 'QR Codes & Statistics',
+};
+$showLinkCards = !$isSpeakerReport;
 $page = $isSingleLink ? 1 : max(1, min(1000000, (int) (\Dnr\Http\RequestInput::positiveInt($_GET, 'page') ?? 1)));
 $offset = ($page - 1) * 50;
 $linkCount = (int) $conn->query("SELECT COUNT(*) AS total FROM short_links l WHERE $whereSql")->fetch_assoc()['total'];
 $links = [];
-if ($showPresentationLinks) {
+if ($showLinkCards) {
     $stmt = $conn->prepare("SELECT l.*, q.encoded_url AS qr_url, q.png AS qr_png,
     s.name AS speaker_name, p.topic_title, p.speaker_id AS current_speaker_id, p.engagement_id AS current_engagement_id,
+    m.platform, m.title AS media_title,
     e.event_title, (SELECT COALESCE(SUM(v.visits), 0) FROM short_link_report_stats v
         WHERE v.link_id = l.id AND v.visit_hour >= ? AND v.visit_hour < ?) AS visits,
     EXISTS(SELECT 1 FROM presentation_notes n WHERE n.presentation_id = l.presentation_id AND n.speaker_id = l.speaker_id AND (n.storage_key IS NOT NULL OR n.pdf IS NOT NULL)) AS has_notes,
     EXISTS(SELECT 1 FROM presentation_slidedecks d WHERE d.presentation_id = l.presentation_id AND d.speaker_id = l.speaker_id AND d.storage_key IS NOT NULL) AS has_slidedeck
-    FROM short_links l JOIN speakers s ON s.id = l.speaker_id JOIN presentations p ON p.id = l.presentation_id
-    JOIN engagements e ON e.id = l.engagement_id LEFT JOIN short_link_qr_images q ON q.link_id = l.id
+    FROM short_links l JOIN speakers s ON s.id = l.speaker_id LEFT JOIN presentations p ON p.id = l.presentation_id
+    LEFT JOIN engagements e ON e.id = l.engagement_id LEFT JOIN media_posts m ON m.id=l.media_post_id
+    LEFT JOIN short_link_qr_images q ON q.link_id = l.id
     WHERE $whereSql ORDER BY l.engagement_id DESC, l.presentation_id DESC, l.id LIMIT 50 OFFSET $offset");
     $stmt->bind_param('ss', $start, $end);
     $stmt->execute();
@@ -131,10 +164,15 @@ $h = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 
 $activeLink = $isSingleLink ? ($links[0] ?? null) : null;
 $clearFiltersUrl = 'short_links.php' . ($isSingleLink ? '?id=' . $filters['id']
     : (isset($filters['presentation_id']) ? '?presentation_id=' . $filters['presentation_id'] : ''));
+if ($activeLink && $activeLink['media_post_id']) $mediaContext = mediaPost($conn, (int) $activeLink['media_post_id']);
+if (!$isSingleLink && $mediaContext) $clearFiltersUrl = 'short_links.php?media_post_id=' . $mediaContext['id'];
+if ($isSpeakerReport) $clearFiltersUrl = 'short_links.php?speaker_id=' . $filters['speaker_id'];
 $presentationContext = null;
 $context = '';
-if ($activeLink !== null) {
-    $reportTitle = shortLinkLabel($activeLink) . ' QR Code Statistics';
+if ($activeLink) $reportTitle = shortLinkLabel($activeLink) . ' QR Code Statistics';
+if ($mediaContext) {
+    $context = $mediaContext['title'] . ' · ' . $mediaContext['platform'] . ' · ' . $mediaContext['speaker_name'];
+} elseif ($activeLink) {
     $context = ($activeLink['topic_title'] ?: 'Untitled Presentation') . ' · ' . $activeLink['speaker_name'];
 } elseif (isset($filters['presentation_id'])) {
     $stmt = $conn->prepare('SELECT p.id, p.topic_title, p.engagement_id, e.event_title, s.name AS speaker_name
@@ -152,6 +190,13 @@ if ($activeLink !== null) {
 } elseif (isset($filters['speaker_id'])) {
     $context = (string) ($speakers[$filters['speaker_id']]['name'] ?? '');
 }
+$mediaOnly = $mediaContext || ($showSourceFilter && $source === 'media');
+$intro = match (true) {
+    $presentationContext !== null => 'Combined activity across this presentation’s QR codes.',
+    $mediaContext !== null => $isSingleLink ? 'Visits to this post’s link and QR code.' : 'Combined activity across this post’s links and QR codes.',
+    $showSourceFilter => 'Track visits to speaker links and QR codes.',
+    default => 'Track presentation links and share speaker resources.',
+};
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -162,13 +207,19 @@ if ($activeLink !== null) {
 <body>
 <?php include 'templates/header.php'; ?>
 <main class="container short-links-page">
-    <?php if ($reportTitle === 'Speaker Engagement'): ?>
+    <?php if ($isSpeakerReport): ?>
         <nav class="breadcrumb" aria-label="Breadcrumb">
             <a href="speakers.php">Speakers</a><span aria-hidden="true">/</span>
             <?php if ($context !== ''): ?>
                 <a href="view_speaker.php?id=<?php echo (int) $filters['speaker_id']; ?>"><?php echo $h($context); ?></a><span aria-hidden="true">/</span>
             <?php endif; ?>
-            <span aria-current="page">Speaker Engagement</span>
+            <span aria-current="page"><?php echo $h($reportTitle); ?></span>
+        </nav>
+    <?php elseif ($mediaContext): ?>
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+            <a href="media.php">Media</a><span aria-hidden="true">/</span>
+            <a href="media.php?id=<?php echo (int) $mediaContext['id']; ?>"><?php echo $h($mediaContext['title']); ?></a><span aria-hidden="true">/</span>
+            <span aria-current="page"><?php echo $h($reportTitle); ?></span>
         </nav>
     <?php elseif ($activeLink !== null): ?>
         <nav class="breadcrumb" aria-label="Breadcrumb">
@@ -186,9 +237,18 @@ if ($activeLink !== null) {
         </nav>
     <?php endif; ?>
     <div class="page-heading">
-        <div><h1><?php echo $h($reportTitle); ?></h1><p class="page-intro"><?php echo $context !== '' ? $h($context) . ' · ' : ''; ?><?php echo $presentationContext !== null ? 'Combined activity across this presentation’s QR codes.' : 'Track presentation links and share speaker resources.'; ?></p></div>
+        <div><h1><?php echo $h($reportTitle); ?></h1><p class="page-intro"><?php echo $context !== '' ? $h($context) . ' · ' : ''; ?><?= $h($intro) ?></p></div>
         <?php if ($presentationContext !== null): ?>
             <a class="button-secondary" href="view_engagement.php?id=<?php echo (int) $presentationContext['engagement_id']; ?>#presentation-<?php echo (int) $presentationContext['id']; ?>">Back to Presentation</a>
+        <?php elseif ($mediaContext): ?>
+            <?php if ($canEdit && $activeLink && $activeLink['link_type'] === 'donation'): ?>
+                <a class="button-secondary" href="short_links.php?id=<?= (int) $activeLink['id'] ?>&amp;giving_hours=<?= SHORT_LINK_GIVING_DEFAULT_HOURS ?>">Giving Response</a>
+            <?php endif; ?>
+            <?php if ($isSingleLink): ?>
+                <a class="button-secondary" href="short_links.php?<?= $h(http_build_query(['media_post_id' => $mediaContext['id'], 'from' => $from, 'to' => $to])) ?>">Post Statistics</a>
+            <?php else: ?>
+                <a class="button-secondary" href="media.php?id=<?= (int) $mediaContext['id'] ?>">Back to Post</a>
+            <?php endif; ?>
         <?php elseif ($activeLink !== null): ?>
             <?php if ($canEdit && $activeLink['link_type'] === 'donation'
                 && (int) $activeLink['speaker_id'] === (int) $activeLink['current_speaker_id']
@@ -201,20 +261,29 @@ if ($activeLink !== null) {
     <?php if ($error): ?><p class="error" role="alert"><?php echo $h($error); ?></p><?php endif; ?>
     <?php if ($message): ?><p class="success" role="status"><?php echo $h($message); ?></p><?php endif; ?>
     <form method="get" class="short-link-filters" id="short-link-filters">
-        <?php foreach (['engagement_id', 'presentation_id', 'id'] as $key): ?>
+        <?php foreach (['engagement_id', 'presentation_id', 'media_post_id', 'id'] as $key): ?>
             <?php if (isset($filters[$key])): ?><input type="hidden" name="<?php echo $key; ?>" value="<?php echo (int) $filters[$key]; ?>"><?php endif; ?>
         <?php endforeach; ?>
         <?php if (!$isSingleLink): ?>
+        <?php if (!$mediaContext): ?>
         <div><label for="speaker_filter">Speaker</label><select name="speaker_id" id="speaker_filter"><option value="">All Speakers</option>
             <?php foreach ($speakers as $speaker): ?><option value="<?php echo (int) $speaker['id']; ?>" <?php echo ($filters['speaker_id'] ?? null) === (int) $speaker['id'] ? 'selected' : ''; ?>><?php echo $h($speaker['name']); ?></option><?php endforeach; ?>
         </select></div>
-        <div><label for="type_filter">Link Type</label><select name="type" id="type_filter"><option value="">All Types</option><?php foreach (SHORT_LINK_TYPES as $key => $label): ?><option value="<?php echo $key; ?>" <?php echo $type === $key ? 'selected' : ''; ?>><?php echo $h($label); ?></option><?php endforeach; ?></select></div>
+        <?php endif; ?>
+        <?php if ($showSourceFilter): ?>
+        <div><label for="source_filter">Source</label><select name="source" id="source_filter">
+            <?php foreach (['both' => 'Presentations and Media', 'presentations' => 'Presentations Only', 'media' => 'Media Only'] as $value => $label): ?>
+                <option value="<?= $value ?>" <?= $source === $value ? 'selected' : '' ?>><?= $label ?></option>
+            <?php endforeach; ?>
+        </select></div>
+        <?php endif; ?>
+        <div><label for="type_filter">Link Type</label><select name="type" id="type_filter"><option value="">All Types</option><?php foreach (SHORT_LINK_TYPES as $key => $label): if ($mediaContext && in_array($key, ['notes', 'slidedeck'], true)) continue; ?><option value="<?php echo $key; ?>" <?php echo $type === $key ? 'selected' : ''; ?>><?php echo $h($label); ?></option><?php endforeach; ?></select></div>
         <?php endif; ?>
         <div><label for="from_filter">From (<?php echo $h(applicationTimezoneName()); ?>)</label><input type="text" data-date-picker="date" placeholder="YYYY-MM-DD" id="from_filter" name="from" value="<?php echo $h($from); ?>" required></div>
         <div><label for="to_filter">Through (<?php echo $h(applicationTimezoneName()); ?>)</label><input type="text" data-date-picker="date" placeholder="YYYY-MM-DD" id="to_filter" name="to" value="<?php echo $h($to); ?>" required></div>
         <div class="short-link-filter-actions"><button type="submit" class="button-primary" data-pending-reminder="link-filters">Apply Filters</button><a class="button-secondary" href="<?php echo $h($clearFiltersUrl); ?>">Clear Filters</a></div>
     </form>
-    <p class="field-help">Speaker Notes counts link visits before the PDF opens, including cached delivery. Direct PDF links do not add visits. Earlier totals retain their original counting method.</p>
+    <?php if (!$mediaOnly): ?><p class="field-help">Speaker Notes counts link visits before the PDF opens, including cached delivery. Direct PDF links do not add visits. Earlier totals retain their original counting method.</p><?php endif; ?>
     <?php if ($presentationContext !== null): ?><p class="field-help">Totals combine visits to all matching QR codes for this presentation, including disabled codes and codes for previous speakers. A person opening multiple codes contributes multiple visits.</p><?php endif; ?>
     <?php if (!empty($stats['resources_truncated'])): ?><p class="field-help">Detailed rows are limited to 2,000 resource-period groups. Other resources are combined; all visits remain in the totals. Select a speaker, event, or individual link to see more detail.</p><?php endif; ?>
     <p class="field-help">Historical visits older than the configured detail-retention period retain their times and link totals; browser, device, country, and referrer details may be summarized.</p>
@@ -284,12 +353,12 @@ if ($activeLink !== null) {
         <p class="stats-footnote">Visits are not unique people or verified QR scans. Known bots, prefetches and HEAD requests are excluded. Referrers may be unavailable for camera scans. Countries are approximate; unknown locations appear separately.</p>
     </section>
     <script nonce="<?php echo $h(contentSecurityPolicyNonce()); ?>" type="application/json" id="short-link-stats-data"><?php echo json_encode($report, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?></script>
-    <?php if ($showPresentationLinks): ?>
-    <h2><?php echo $isSingleLink ? 'QR Code Details' : 'Presentation Links'; ?></h2>
+    <?php if ($showLinkCards): ?>
+    <h2><?php echo $isSingleLink ? 'QR Code Details' : ($mediaOnly ? 'Media Links' : ($showSourceFilter && $source === 'both' ? 'Speaker Links' : 'Presentation Links')); ?></h2>
     <?php if (!$isSingleLink && $canEdit && isset($filters['presentation_id'])): ?>
         <form method="post"><?php echo csrfInput(); ?><button type="submit" class="button-primary" name="generate" value="1">Generate Missing Links</button><p class="field-help">Add links for newly populated speaker URLs. Existing destinations stay unchanged.</p></form>
     <?php endif; ?>
-    <?php if (!$links): ?><p>No links match these filters. Save a presentation to generate its codes.</p><?php endif; ?>
+    <?php if (!$links): ?><p>No links match these filters.</p><?php endif; ?>
     <div class="short-link-cards">
     <?php foreach ($links as $link): ?>
         <?php if (($link['link_type'] === 'notes' && !$link['has_notes'])
@@ -302,14 +371,22 @@ if ($activeLink !== null) {
         $url = (string) ($link['qr_url'] ?? ''); ?>
         <article class="short-link-card">
             <div class="short-link-card-heading"><h3><?php echo $h($label); ?></h3><span><?php echo number_format((int) $link['visits']); ?> visits</span></div>
+            <?php if ($link['media_post_id']): ?>
+                <p><a href="media.php?id=<?= (int) $link['media_post_id'] ?>"><?= $h($link['media_title']) ?></a><br><?= $h($link['platform']) ?> · <?= $h($link['speaker_name']) ?></p>
+            <?php else: ?>
             <p><a href="view_engagement.php?id=<?php echo (int) $link['engagement_id']; ?>"><?php echo $h($link['event_title']); ?></a><br><?php echo $h($link['topic_title'] ?: 'Untitled Presentation'); ?> · <?php echo $h($link['speaker_name']); ?></p>
             <?php if ((int) $link['speaker_id'] !== (int) $link['current_speaker_id']): ?><p class="field-help">Previous speaker · original attribution retained</p><?php endif; ?>
+            <?php endif; ?>
             <?php if ($url !== ''): ?>
                 <img class="short-link-qr" src="data:image/png;base64,<?php echo base64_encode($link['qr_png']); ?>" alt="<?php echo $h($label); ?> QR code" width="180" height="180">
                 <label for="short_url_<?php echo $id; ?>">Short URL</label><input id="short_url_<?php echo $id; ?>" type="text" readonly value="<?php echo $h($url); ?>">
                 <p><a href="<?php echo $qr; ?>&amp;format=png&amp;download=1">Download PNG</a> · <a href="<?php echo $qr; ?>&amp;format=svg&amp;download=1">Download SVG</a></p>
             <?php else: ?><p class="error">QR images awaiting setup</p><?php endif; ?>
-            <?php if (!$isSingleLink): ?><p><a href="short_links.php?<?php echo $h(http_build_query(['id' => $id, 'from' => $from, 'to' => $to])); ?>">Link Statistics</a> · <a href="short_links.php?presentation_id=<?php echo (int) $link['presentation_id']; ?>">Presentation Statistics</a> · <a href="short_links.php?engagement_id=<?php echo (int) $link['engagement_id']; ?>">Event Statistics</a></p><?php endif; ?>
+            <?php if (!$isSingleLink): ?><p><a href="short_links.php?<?php echo $h(http_build_query(['id' => $id, 'from' => $from, 'to' => $to])); ?>">Link Statistics</a> ·
+                <?php if ($link['media_post_id']): ?>
+                    <a href="short_links.php?media_post_id=<?= (int) $link['media_post_id'] ?>">Post Statistics</a>
+                <?php else: ?>
+                <a href="short_links.php?presentation_id=<?php echo (int) $link['presentation_id']; ?>">Presentation Statistics</a> · <a href="short_links.php?engagement_id=<?php echo (int) $link['engagement_id']; ?>">Event Statistics</a><?php endif; ?></p><?php endif; ?>
             <?php if ($link['link_type'] === 'notes'): ?><p>Notes PDF ready</p><?php endif; ?>
             <?php if ($link['link_type'] === 'slidedeck'): ?><p>PPT Slidedeck ready</p><?php endif; ?>
             <?php if ($canEdit): ?>

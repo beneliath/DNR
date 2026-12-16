@@ -1774,7 +1774,7 @@
       ]
     },
     "edit_speaker.php": {
-      "sha256": "15078bc225365263e7f04dc6d4bc503824e1c72bb8d2160d7b6ee7f231a1e4c8",
+      "sha256": "50688bf82688c691c1d9258c14a6005ebebbc72fde892370b2de8119ce69f8a8",
       "controls": [
         {
           "kind": "a",
@@ -2678,6 +2678,76 @@
           "kind": "a",
           "label": "Read the Mattermost User Guide",
           "href": "help.php#mattermost"
+        }
+      ]
+    },
+    "media.php": {
+      "sha256": "bf4169c8463d4189aaaab3b9434559a3ed514cd6c6b9081a549f77b79eac6fb2",
+      "controls": [
+        {
+          "kind": "a",
+          "label": "Media",
+          "href": "media.php"
+        },
+        {
+          "kind": "a",
+          "label": "Add a speaker",
+          "href": "edit_speaker.php"
+        },
+        {
+          "kind": "label",
+          "label": "Post Title",
+          "for": "media-title"
+        },
+        {
+          "kind": "label",
+          "label": "Speaker",
+          "for": "media-speaker"
+        },
+        {
+          "kind": "label",
+          "label": "Platform",
+          "for": "media-platform"
+        },
+        {
+          "kind": "label",
+          "label": "Post URL (Optional)",
+          "for": "post-url"
+        },
+        {
+          "kind": "label",
+          "label": "Publication Time (, Optional)",
+          "for": "published-at"
+        },
+        {
+          "kind": "label",
+          "label": "Archive Post"
+        },
+        {
+          "kind": "a",
+          "label": "Cancel",
+          "href": "media.php"
+        },
+        {
+          "kind": "a",
+          "label": "Open Post",
+          "href": ""
+        },
+        {
+          "kind": "a",
+          "label": "Edit Post"
+        },
+        {
+          "kind": "a",
+          "label": "View Statistics"
+        },
+        {
+          "kind": "a",
+          "label": "Speaker Statistics"
+        },
+        {
+          "kind": "h2",
+          "label": "Links and QR Codes"
         }
       ]
     },
@@ -4057,12 +4127,17 @@
       ]
     },
     "short_links.php": {
-      "sha256": "ead24b944093931a592bd3936d9fcfe58031937d9964398ca990a35c9e5bc523",
+      "sha256": "4f90a67ac417441d9ef720cc95a6edbc71462f696cf15fd3de55fd48a97ef681",
       "controls": [
         {
           "kind": "a",
           "label": "Speakers",
           "href": "speakers.php"
+        },
+        {
+          "kind": "a",
+          "label": "Media",
+          "href": "media.php"
         },
         {
           "kind": "a",
@@ -4080,6 +4155,18 @@
         },
         {
           "kind": "a",
+          "label": "Giving Response"
+        },
+        {
+          "kind": "a",
+          "label": "Post Statistics"
+        },
+        {
+          "kind": "a",
+          "label": "Back to Post"
+        },
+        {
+          "kind": "a",
           "label": "Giving Response",
           "id": "giving-response"
         },
@@ -4091,6 +4178,11 @@
           "kind": "label",
           "label": "Speaker",
           "for": "speaker_filter"
+        },
+        {
+          "kind": "label",
+          "label": "Source",
+          "for": "source_filter"
         },
         {
           "kind": "label",
@@ -4161,6 +4253,10 @@
         {
           "kind": "a",
           "label": "Link Statistics"
+        },
+        {
+          "kind": "a",
+          "label": "Post Statistics"
         },
         {
           "kind": "a",
@@ -4555,7 +4651,7 @@
       ]
     },
     "view_calendar.php": {
-      "sha256": "f2ebcd601bbb2c161f30c7b599b7806b4433225fdcc8ed97d7dcc1172f080ce3",
+      "sha256": "6b00d37f8480eb709d637343254e2e95846252764c0cc8dd25dca8c1c034aa6b",
       "controls": [
         {
           "kind": "h1",
@@ -5069,7 +5165,7 @@
       ]
     },
     "view_speaker.php": {
-      "sha256": "b35029b56cb342e1d6501bf039d4bb873772f5a75ba9684a6f4deaa7ff9bf438",
+      "sha256": "ce90766c9b04f0c3b46ffe11ecfc9274ecf1a947ab4f3cee92e718a2ed79f60c",
       "controls": [
         {
           "kind": "a",
@@ -5078,7 +5174,7 @@
         },
         {
           "kind": "a",
-          "label": "Engagement"
+          "label": "Statistics"
         },
         {
           "kind": "h2",

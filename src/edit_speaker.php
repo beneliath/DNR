@@ -126,8 +126,8 @@ if (!$custom_links) $custom_links = [['key' => '', 'label' => '', 'url' => '']];
         </section>
         <section class="form-section speaker-custom-links" aria-labelledby="speaker-custom-links-heading" data-speaker-custom-links data-max-links="<?php echo SPEAKER_CUSTOM_LINK_MAX_COUNT; ?>">
             <h2 id="speaker-custom-links-heading">Custom Links</h2>
-            <p class="field-help" id="speaker-custom-links-help">Add named links for resources, videos, social profiles, or other pages. Saving creates a unique link and QR code for each associated presentation.</p>
-            <p class="field-help">Published links keep their names, destinations, and statistics when you edit or remove a profile link. Manage a published destination from its Statistics page under Presentations.</p>
+            <p class="field-help" id="speaker-custom-links-help">Add named links for resources, videos, social profiles, or other pages. Saving creates a unique link and QR code for each associated presentation and active media post.</p>
+            <p class="field-help">Published links keep their names, destinations, and statistics when you edit or remove a profile link. Manage a published destination from its Statistics page under Presentations or Media.</p>
             <input type="hidden" name="custom_links_present" value="1">
             <div data-custom-link-rows>
                 <?php foreach ($custom_links as $custom_index => $custom_link): ?>

@@ -4,8 +4,14 @@
     "chapter": 1,
     "title": "Start with the Home overview",
     "route": "audience.php?view=home",
+    "actions": [
+      {
+        "op": "hover",
+        "selector": "#audience-sidebar [aria-keyshortcuts=\"Meta+Shift+.\"]"
+      }
+    ],
     "steps": [
-      "Check the reporting dates on Home. Total Connections and Email Subscribers are current counts. The number added uses the selected period.",
+      "Hover over Home in the sidebar to see its shortcut. Select Home or press Command + Shift + Period on a Mac. Check the reporting dates before comparing totals.",
       "Review the bot indicator above Email Snapshot. Open Email Dashboard to inspect the results or View Connections to review your audience."
     ],
     "file": "screenshots/home.png",
@@ -18,13 +24,13 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-15",
+      "captured_at": "2026-12-16",
       "dpi": 460,
       "native_pixels": [
         6133,
         4792
       ],
-      "sha256": "20d11e4377506b691fe4ae374ff2a8dfa15b3df208c194018c029a9069d83cca"
+      "sha256": "b3edef2a91ce354fc20147183a8bfb9f471f850a01990e18d9401e22fd96064d"
     },
     "web_example": true
   },
@@ -60,13 +66,13 @@
       },
       "clip_css": null,
       "theme": "dark",
-      "captured_at": "2026-12-15",
+      "captured_at": "2026-12-16",
       "dpi": 460,
       "native_pixels": [
         6133,
         4792
       ],
-      "sha256": "1aea15ecdefb6c5eb59e656113b285c7ac7b3569cb4ac5f474cbf7edef9d2058"
+      "sha256": "b9f97a8fd05d3c6a24db7318c9d085735376045c1ee817f54b1fb647c44a28e6"
     }
   },
   {
@@ -89,13 +95,13 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-15",
+      "captured_at": "2026-12-16",
       "dpi": 460,
       "native_pixels": [
         6133,
         4792
       ],
-      "sha256": "ad6c4d597953d02978a974bf0a633512c277b429c7b927c93d314dbde8a5d67b"
+      "sha256": "55487bcb8d34052189ced80ab69ac695915226b0e0820837be1d569152055a9e"
     }
   },
   {
@@ -104,7 +110,7 @@
     "title": "Work in dark mode",
     "route": "audience.php?view=contacts",
     "steps": [
-      "Use the account theme control to switch display mode.",
+      "Choose the sidebar theme control, use the sun or moon in the top bar, or press Control + Command + L on a Mac.",
       "The same navigation, filters, and actions remain available in either theme.",
       "Check icon labels and status text as well as color when identifying an action."
     ],
@@ -119,13 +125,13 @@
       },
       "clip_css": null,
       "theme": "dark",
-      "captured_at": "2026-12-14",
+      "captured_at": "2026-12-16",
       "dpi": 460,
       "native_pixels": [
         6133,
         4792
       ],
-      "sha256": "7fc6acb640402affcc38ae1c9f5507fe015d3d2203e1e4474d7008f11be97547"
+      "sha256": "7b05f52aa0524c5cd2986f7bafc5dec784786452960455adcb9f062c44a9bb98"
     }
   },
   {
@@ -152,13 +158,13 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-14",
+      "captured_at": "2026-12-16",
       "dpi": 460,
       "native_pixels": [
         2060,
         4044
       ],
-      "sha256": "c17ff359ca947189ec34063beaec32a4d665a35066e11f128a71ffdb069961c4"
+      "sha256": "5cf5cb57590e4e0595440c9995df5e81913fede46de1f117b7f33b83af8bc325"
     }
   },
   {
@@ -182,13 +188,13 @@
       },
       "clip_css": null,
       "theme": "dark",
-      "captured_at": "2026-12-15",
+      "captured_at": "2026-12-16",
       "dpi": 460,
       "native_pixels": [
         6133,
         4792
       ],
-      "sha256": "2e6b37b079ab2f60754c64208c85c243648a8cf42f44c6b1523133cd1dc681de"
+      "sha256": "9af0c9efad54618b5f9b8432c948fb73cbc0e22ba3fca958e1e2aed97408b62b"
     }
   },
   {
@@ -3056,13 +3062,13 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-15",
+      "captured_at": "2026-12-16",
       "dpi": 460,
       "native_pixels": [
         6133,
         4792
       ],
-      "sha256": "d4419e3068f39328f85549f069b91b5c87e76390f337741b0e44e275a36b9e88"
+      "sha256": "9593ff264590064c02c8c2b7b5e896f975127cc80a9f4bb9fbf5728a3b3b7eb7"
     },
     "crop": [
       1150,

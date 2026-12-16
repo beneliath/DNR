@@ -195,7 +195,15 @@ assert report['automatic_word_breaks']==0
 assert len(report['full_width_blocks'])>=5
 for block in report['full_width_blocks']:
     assert abs(block['width']-manual.CW)<.1,('Reference block not full width',block)
-assert 'Administrator' in texts[report['full_width_blocks'][0]['page']-1]
+reference_pages={block['label']:block['page'] for block in report['full_width_blocks']}
+for label,expected in [
+    ('Capability / Reviewer / Editor / Administrator', ['Reviewer', 'Editor', 'Administrator']),
+    ('Destination or Action / Keys', ['Quick Jump', 'Command + Shift + Z', 'Control + Command + A']),
+]:
+    assert label in reference_pages, ('Missing reference table',label)
+    table_text=' '.join(texts[reference_pages[label]-1].split())
+    for term in expected:
+        assert term in table_text, ('Missing reference table entry',label,term)
 result={'pages':len(pages),'screenshots':len(shots),'internal_links':links,'bookmarks':outline_count,'chapter_targets':'14/14 valid','walkthrough_layout':'all screenshots, captions, and steps remain on one page','external_pdf_actions':0,'readme_appendix':{'sections':len(manual.README_HEADINGS),'text_fragments_verified':fragments,'attachment_bytes':len(readme),'attachment_matches_current_source':True,'sha256':hashlib.sha256(readme).hexdigest()}}
 result['format']={'reference_text':'two columns','walkthrough_instructions':'two columns below spanning screenshots','readme_reverse_pages':reverse_pages,'readme_colors':'white text on black','cover_logo':'native SVG paths; no raster image or white backdrop','column_gutters':'clear'}
 result['format'].update({'full_width_reference_blocks':len(report['full_width_blocks']),'automatic_word_breaks':0})

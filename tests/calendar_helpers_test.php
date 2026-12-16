@@ -224,11 +224,20 @@ expectCalendar(
     'Invalid month navigation values should fall back to the current business month.'
 );
 expectCalendar(
-    array_keys(calendarViewerModes()) === ['events', 'my_tasks', 'all_tasks', 'birthdays', 'everything']
+    array_keys(calendarViewerModes()) === ['events', 'media', 'my_tasks', 'all_tasks', 'birthdays', 'everything']
+        && normalizeCalendarViewerMode('media') === 'media'
         && normalizeCalendarViewerMode('my_tasks') === 'my_tasks'
         && normalizeCalendarViewerMode('birthdays') === 'birthdays'
         && normalizeCalendarViewerMode('invalid') === 'everything',
     'Calendar content selectors should use a fixed allowlist and default to everything.'
+);
+$counts = ['event' => 2, 'media' => 1, 'task' => 0, 'birthday' => 3];
+expectCalendar(
+    calendarViewerSummary('media', $counts) === '1 media post'
+        && calendarViewerSummary('everything', $counts) === '2 events, 1 media post, 0 tasks, and 3 birthdays'
+        && calendarViewerSummary('events', $counts) === '2 events'
+        && calendarViewerPageUrl('2026-09', 'media') === 'view_calendar.php?month=2026-09&show=media#event-calendar',
+    'Media uses its own filter and does not inflate event totals.'
 );
 $day_context = calendarDayContext('2026-08-25', '2026-08-25');
 expectCalendar(

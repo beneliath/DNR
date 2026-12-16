@@ -22,6 +22,15 @@ from install_test_account_refresh_schedule import scheduled_crontab,BEGIN,END
 
 
 class BaselineRefreshTest(unittest.TestCase):
+    def test_media_links_check_both_post_and_speaker_on_restore(self):
+        self.assertIn('media_posts',refresh_operator.TABLES)
+        keys='short_links\tmedia_post_id\tmedia_posts\tid\nshort_links\tspeaker_id\tmedia_posts\tspeaker_id'
+        with patch.object(refresh_operator,'query',side_effect=[keys,'1']) as query:
+            self.assertEqual(refresh_operator.foreign_key_errors('staged'),[['short_links','media_post_id','media_posts',1]])
+        sql=query.call_args.args[1]
+        self.assertIn('m.id=l.media_post_id AND m.speaker_id=l.speaker_id',sql)
+        self.assertIn('l.media_post_id IS NOT NULL',sql)
+
     def test_presentation_sample_follows_chicago_summer_and_winter_time(self):
         for anchor,hour in [('2026-03-09',16),('2026-11-02',17),('2027-01-01',17)]:
             day=datetime.date.fromisoformat(anchor)

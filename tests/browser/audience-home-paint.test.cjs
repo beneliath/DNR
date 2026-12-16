@@ -83,9 +83,10 @@ async function inspectHome(browser, mode, width, theme, javaScriptEnabled = true
                 await explanation.click();
                 assert.equal(await page.locator('#home-email-explanation').isVisible(),false);
             }
-            await page.locator('[data-theme-toggle]').click();
+            const themeButton = page.locator('.audience-account-tools [data-theme-toggle]');
+            await themeButton.click();
             assert.equal(await page.locator('html').evaluate(node => node.classList.contains('dark-mode')),theme !== 'dark');
-            await page.locator('[data-theme-toggle]').click();
+            await themeButton.click();
             await page.locator('.audience-notification-trigger').click();
             assert.equal(await page.locator('#audience-notifications').isVisible(),true);
             await page.getByRole('button',{name:'Close Notifications',exact:true}).click();

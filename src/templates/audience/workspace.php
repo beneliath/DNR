@@ -19,7 +19,6 @@ if(in_array($view,['home','analytics'],true)&&($section??'')!=='giving'){
 <body class="audience-app<?= $view==='form'?' audience-collection-editor-mode':'' ?><?= $view==='contacts'?' audience-connections-mode':'' ?><?= $isFlowView?' audience-flow-workspace':'' ?><?= $isAiAnalytics?' audience-analytics-ai-mode':'' ?><?= $isAiWriting?' audience-writing-ai-mode':'' ?><?= $view==='manual'?' audience-manual-mode':'' ?>" data-mm-workspace="workspace" data-audience-key="<?= $h($themeKey) ?>"<?= $view==='brand'?' data-mm-brand-kit':'' ?><?= $view==='campaigns'?' data-mm-campaign-list':'' ?><?php if($view==='assistant' && !empty($aiConfig['history']['items'])): ?> data-mm-history-key="<?= $h('moed-audience-ai-history-reset-'.$aiConfig['key'].'-'.$aiMode) ?>"<?php endif; ?>>
 <?php renderScript('assets/js/audience-layout-init.min.js',false); ?>
 <?php include __DIR__.'/../deployment-notice.php'; ?>
-<?php include __DIR__.'/../account-identity-banner.php'; ?>
 <?php include __DIR__.'/../admin-unlock-banner.php'; ?>
 <?php include __DIR__.'/../role-preview-banner.php'; ?>
 <a class="audience-skip" href="#audience-content">Skip to Main Content</a>
@@ -45,6 +44,10 @@ if(in_array($view,['home','analytics'],true)&&($section??'')!=='giving'){
         <a class="audience-nav-item<?= $isAiAnalytics?' selected':'' ?>" href="<?= $h($url($analyticsAiQuery)) ?>" aria-label="Ask Analytics AI"<?= $isAiAnalytics?' aria-current="page"':'' ?><?= audienceTooltip('Ask Analytics AI') ?>><?php audienceSidebarIcon('analytics-ai'); ?><span>Ask Analytics AI</span></a>
         <?php if($canManage): ?><a class="audience-nav-item<?= $isAiWriting?' selected':'' ?>" href="<?= $h($url(['view'=>'assistant','mode'=>'content'])) ?>" aria-label="Write with AI"<?= $isAiWriting?' aria-current="page"':'' ?><?= audienceTooltip('Write with AI') ?>><?php audienceSidebarIcon('writing-ai'); ?><span>Write with AI</span></a><?php endif; ?>
         <a class="audience-nav-item audience-manual-link<?= $view==='manual'?' selected':'' ?>" href="<?= $h($url(['view'=>'manual'])) ?>" aria-label="User Manual"<?= $view==='manual'?' aria-current="page"':'' ?><?= audienceTooltip('User Manual') ?>><?php audienceSidebarIcon('manual'); ?><span>User Manual</span></a>
+        <button type="button" class="audience-nav-item" data-theme-toggle aria-label="Switch to Dark Theme" data-audience-tooltip="Switch between light and dark themes">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 0 0 18Z"/></svg>
+            <span class="theme-label">Dark Theme</span>
+        </button>
     </nav>
     <?php include dirname(__DIR__) . '/quick-jump.php'; ?>
     <div class="audience-sidebar-footer"><a class="audience-return" href="dashboard.php" aria-label="Return to MOED Dashboard" data-audience-tooltip="Return to MOED Dashboard"><span aria-hidden="true">←</span><span class="audience-return-label">MOED Dashboard</span></a>

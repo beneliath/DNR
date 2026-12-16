@@ -107,7 +107,9 @@ def blocks(markup):
             out.extend([warning,Spacer(1,10)])
         elif e.tag=='p':out.append(p(inline(e)))
         elif e.tag in ['ol','ul']:
-            for i,item in enumerate(e.findall('li'),1):out.append(p(f'<b>{i if e.tag=="ol" else "-"}.</b>  '+inline(item),'step'))
+            for i,item in enumerate(e.findall('li'),1):
+                marker=f'{i}.' if e.tag=='ol' else '•'
+                out.append(p(f'<b>{marker}</b>  '+inline(item),'step'))
         elif e.tag=='table':
             rows=[[p(inline(cell),'cell') for cell in tr if cell.tag in ['td','th']] for tr in e.findall('.//tr')]
             widths=[104,CW-104] if len(rows[0])==2 else [CW/len(rows[0])]*len(rows[0])

@@ -12,6 +12,8 @@ const pages = {
     '/login.php': fixture('tests/browser/workspace-fixture.php', 'login'),
     '/verify_2fa.php': fixture('tests/browser/workspace-fixture.php', 'verify'),
     '/viewer.php': fixture('tests/browser/workspace-fixture.php', 'viewer'),
+    '/reimbursements.php': fixture('tests/browser/workspace-fixture.php', 'coach'),
+    '/audience.php?view=analytics&section=giving': fixture('tests/browser/audience-home-fixture.php', 'giving'),
     '/audience.php': fixture('tests/browser/audience-home-fixture.php')
 };
 // Exercise the real source checks that can prevent the panel from opening.
@@ -26,7 +28,7 @@ async function exercise(engine, width, theme) {
         page.setDefaultTimeout(5000);
         page.on('pageerror', e => errors.push(e.message));
         await page.addInitScript(value => {
-            localStorage.setItem('theme', value);
+            if (localStorage.getItem('theme') === null) localStorage.setItem('theme', value);
             // The banner checks the session even during page teardown. Answer
             // synchronously in this offline fixture to avoid a canceled fetch.
             const fetch = window.fetch.bind(window);
@@ -40,7 +42,8 @@ async function exercise(engine, width, theme) {
             if (url.pathname === '/ai_coach.php' && url.search === '?walkthroughs=1') {
                 return route.fulfill({contentType: 'application/json', body: walkthroughs});
             }
-            if (pages[url.pathname]) return route.fulfill({contentType: 'text/html', body: pages[url.pathname]});
+            const body = pages[url.pathname + url.search] || pages[url.pathname];
+            if (body) return route.fulfill({contentType: 'text/html', body});
             if (url.pathname.startsWith('/assets/')) return route.fulfill({path: path.join(root, 'src', url.pathname)});
             return route.fulfill({status: 404, body: ''});
         });
@@ -48,6 +51,40 @@ async function exercise(engine, width, theme) {
             await page.goto('https://workspace.test' + pathname);
             assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, pathname);
             assert.equal(await page.locator('html.dark-mode').count(), theme === 'dark' ? 1 : 0);
+        };
+        const checkHoverShortcut = async (control, hint) => {
+            const badge = control.locator('kbd');
+            await page.mouse.move(width / 2, 12);
+            assert.equal(await badge.textContent(), hint);
+            assert.equal(await badge.isVisible(), false);
+            await control.hover();
+            assert.equal(await badge.isVisible(), true);
+            assert.equal(await page.locator('[aria-keyshortcuts] > kbd:visible').count(), 1);
+            await page.mouse.move(width / 2, 12);
+            assert.equal(await badge.isVisible(), false);
+        };
+        const checkThemeShortcut = async (sidebar, reload = false) => {
+            const button = page.locator(sidebar + ' [data-theme-toggle][aria-keyshortcuts="Control+Meta+L"]');
+            const badge = button.locator('kbd');
+            assert.equal(await badge.textContent(), '⌃ ⌘ L');
+            assert.equal(await badge.isVisible(), false);
+            if (!mobile) {
+                await checkHoverShortcut(button, '⌃ ⌘ L');
+                const jump = page.locator(sidebar + ' [data-jump-open]');
+                await checkHoverShortcut(jump, await jump.locator('kbd').textContent());
+            }
+            assert.ok(await page.locator(sidebar + ' kbd').evaluateAll(keys =>
+                keys.every(key => getComputedStyle(key).opacity === '0.75')
+            ), 'All sidebar shortcuts, including Quick Jump, use 75% opacity');
+            const other = theme === 'dark' ? 'light' : 'dark';
+            await page.keyboard.press('Control+Meta+l');
+            assert.equal(await page.evaluate(() => localStorage.getItem('theme')), other);
+            if (reload) await page.reload();
+            assert.equal(await page.locator('html.dark-mode').count(), other === 'dark' ? 1 : 0);
+            assert.equal(await button.locator('.theme-label').textContent(), theme === 'light' ? 'Light Theme' : 'Dark Theme');
+            assert.equal(await badge.textContent(), '⌃ ⌘ L');
+            await page.keyboard.press('Control+Meta+l');
+            assert.equal(await page.evaluate(() => localStorage.getItem('theme')), theme);
         };
         const expectIrisTint = async locator => {
             await page.waitForFunction(element => {
@@ -105,6 +142,7 @@ async function exercise(engine, width, theme) {
         assert.equal(await scene.locator('.ridge-flock').isVisible(), theme === 'light');
         await page.emulateMedia({reducedMotion: 'no-preference'});
         await visit('/dashboard.php');
+        await checkThemeShortcut('#app-sidebar', true);
         assert.equal(await page.locator('.dashboard-heading .ridge-flock').isVisible(), theme === 'light');
         assert.equal(await shimmering(), theme === 'dark');
         if (theme === 'dark') {
@@ -135,6 +173,25 @@ async function exercise(engine, width, theme) {
         const jump = page.locator('.jump-dialog');
         const search = jump.getByRole('combobox');
         if (mobile) await page.locator('[data-nav-toggle]').click();
+        // The offline fixture has no inbox database. Reuse the count markup from Tasks.
+        const inboxLink = page.locator('#app-sidebar [href="inbound_mail.php"]');
+        const counts = await inboxLink.evaluate(inbox => {
+            const tasks = document.querySelector('#app-sidebar [href^="tasks.php"] .nav-notification-badge');
+            const count = tasks.cloneNode(true);
+            count.setAttribute('aria-label', '2 Emails Awaiting Review');
+            inbox.append(count);
+            const style = getComputedStyle(count);
+            const colors = () => [style.color, style.borderTopColor, style.backgroundColor];
+            const normal = colors();
+            inbox.classList.add('active');
+            const active = colors();
+            inbox.classList.remove('active');
+            return {normal, active, taskColor: getComputedStyle(tasks).color};
+        });
+        const teal = 'rgb(108, 252, 232)';
+        assert.deepEqual(counts.normal, [teal, teal, 'rgba(0, 0, 0, 0)'], 'Teal Inbox digits and border with no fill');
+        assert.deepEqual(counts.active, counts.normal, 'The selected Inbox keeps its outlined count');
+        assert.notEqual(counts.taskColor, teal, 'Task badges keep their own styling');
         assert.ok((await page.locator('.app-brand-logo').getAttribute('src')).includes(
             theme === 'light' ? 'dnr-logo-sidebar.svg' : 'dnr-logo-dark.svg'
         ));
@@ -152,8 +209,29 @@ async function exercise(engine, width, theme) {
         ), true);
         const launcher = page.locator(mobile ? '.coach-navigation-entry' : '.coach-launcher');
         const coach = page.locator('#moed-coach');
+        assert.equal(await page.locator('#app-sidebar .nav-link.active').first().evaluate(link =>
+            getComputedStyle(link).backgroundImage), 'none', 'Selected navigation keeps a solid fill');
+        assert.equal(await page.locator('.coach-launcher').evaluate(button =>
+            getComputedStyle(button).backgroundImage), 'none', 'The AI Coach launcher keeps a solid fill');
+        assert.equal(await launcher.getAttribute('aria-keyshortcuts'), 'Control+Meta+A');
+        const coachHint = launcher.locator('kbd');
+        if (mobile) {
+            assert.equal(await coachHint.textContent(), '⌃ ⌘ A');
+            assert.equal(await coachHint.isVisible(), false);
+        } else {
+            await checkHoverShortcut(launcher, '⌃ ⌘ A');
+        }
+        assert.equal(await coachHint.evaluate(key => getComputedStyle(key).opacity), '0.75');
+        await page.keyboard.press('Control+Meta+a');
+        await coach.waitFor({state: 'visible'});
+        const question = coach.locator('textarea');
+        await question.fill('Unsent question');
+        await page.keyboard.press('Control+Meta+a');
+        await coach.waitFor({state: 'hidden'});
+        if (mobile) await page.locator('[data-nav-toggle]').click();
         await launcher.click();
         await coach.waitFor({state: 'visible'});
+        assert.equal(await question.inputValue(), 'Unsent question');
         assert.equal(await launcher.getAttribute('aria-expanded'), 'true');
         assert.ok(await coach.locator('[data-coach-workflow]').count() > 0);
         const colors = await coach.evaluate(panel => {
@@ -162,6 +240,7 @@ async function exercise(engine, width, theme) {
             return [style.backgroundImage, style.color, field.backgroundColor, field.color,
                 getComputedStyle(panel.querySelector('label')).color];
         });
+        assert.match(colors[0], /linear-gradient/);
         if (theme === 'dark') {
             assert.equal(colors[0], await page.locator('.app-sidebar').evaluate(nav => getComputedStyle(nav).backgroundImage));
         }
@@ -177,9 +256,14 @@ async function exercise(engine, width, theme) {
         assert.ok(await search.evaluate(input => parseFloat(getComputedStyle(input).paddingInlineStart) >= 10),
             'Quick Jump leaves space between its text and the focus ring');
         await search.fill('MessageMonkey');
+        await page.keyboard.press('Control+Meta+a');
+        assert.equal(await coach.isVisible(), false, 'Quick Jump keeps Coach closed');
+        await page.keyboard.press('Control+Meta+l');
+        assert.equal(await page.evaluate(() => localStorage.getItem('theme')), theme, 'Quick Jump keeps keyboard focus');
         assert.equal(await jump.getByRole('option').count(), 1);
         await page.keyboard.press('Enter');
         await page.waitForURL('**/audience.php?view=home');
+        await checkThemeShortcut('#audience-sidebar');
         if (!mobile) {
             const themeButton = page.locator('.audience-theme-trigger');
             await themeButton.hover();
@@ -195,9 +279,64 @@ async function exercise(engine, width, theme) {
         await search.fill('');
         await page.keyboard.press('ArrowDown');
         assert.equal(await search.getAttribute('aria-activedescendant'), 'jump-result-1');
+        await page.keyboard.press('Meta+Shift+.');
+        assert.equal(await jump.isVisible(), true, 'Navigation shortcuts leave an open dialog alone');
         await page.keyboard.press('Escape');
         assert.equal(await jump.isVisible(), false);
+        if (!mobile) {
+            const link = keys => page.locator(`a[aria-keyshortcuts="${keys}"]`);
+            await checkHoverShortcut(link('Meta+C'), '⌘ C');
+            await checkHoverShortcut(link('Meta+.'), '⌘ .');
+            await checkHoverShortcut(link('Meta+Shift+.'), '⌘ ⇧ .');
+            await checkHoverShortcut(link('Meta+Shift+,'), '⌘ ⇧ ,');
+            await page.keyboard.press('Meta+Shift+,');
+            await page.waitForURL('**/dashboard.php');
+            await checkHoverShortcut(link('Meta+Shift+,'), '⌘ ⇧ ,');
+            await checkHoverShortcut(link('Meta+Shift+.'), '⌘ ⇧ .');
+            await checkHoverShortcut(link('Meta+.'), '⌘ .');
+            await checkHoverShortcut(link('Control+Meta+R'), '⌃ ⌘ R');
+            await page.locator('#shell-query').focus();
+            await page.keyboard.press('Meta+Shift+z');
+            assert.ok(page.url().endsWith('/dashboard.php'), 'Typing retains the native Redo shortcut');
+            await page.locator('#shell-query').blur();
+            await page.locator('main h1').first().evaluate(el => window.getSelection().selectAllChildren(el));
+            await page.keyboard.press('Meta+c');
+            assert.ok(page.url().endsWith('/dashboard.php'), 'Selected text retains the native Copy shortcut');
+            await page.evaluate(() => window.getSelection().removeAllRanges());
+            await page.keyboard.press('Meta+c');
+            await page.waitForURL('**/audience.php?view=campaigns');
+            await page.keyboard.press('Control+Meta+r');
+            await page.waitForURL('**/reimbursements.php');
+            await page.keyboard.press('Meta+Alt+g');
+            assert.ok(page.url().endsWith('/reimbursements.php'), 'The previous Giving shortcut is inactive');
+            await page.evaluate(() => {
+                // The email designer handles Redo at the document level.
+                const redo = event => {
+                    if (event.metaKey && event.shiftKey && event.key.toLowerCase() === 'z') {
+                        event.preventDefault();
+                        document.removeEventListener('keydown', redo);
+                    }
+                };
+                document.addEventListener('keydown', redo);
+            });
+            await page.keyboard.press('Meta+Shift+z');
+            assert.ok(page.url().endsWith('/reimbursements.php'), 'Page-level Redo takes priority');
+            await page.keyboard.press('Meta+Shift+z');
+            await page.waitForURL('**/audience.php?view=analytics&section=giving');
+            await checkHoverShortcut(link('Meta+Shift+Z'), '⌘ ⇧ Z');
+            assert.equal(await page.locator('.giving-dashboard').isVisible(), true);
+            await page.keyboard.press('Meta+Shift+.');
+            await page.waitForURL('**/audience.php?view=home');
+            await page.keyboard.press('Meta+Shift+z');
+            await page.waitForURL('**/audience.php?view=analytics&section=giving');
+            await page.keyboard.press('Meta+.');
+            await page.waitForURL(url => url.pathname === '/audience.php' && !url.search);
+            await page.keyboard.press('Meta+c');
+            await page.waitForURL('**/audience.php?view=campaigns');
+        }
         await visit('/viewer.php');
+        await page.keyboard.press('Meta+Shift+z');
+        assert.ok(page.url().endsWith('/viewer.php'), 'Giving navigation requires an Editor or Administrator');
         await page.keyboard.press('Control+k');
         await search.fill('New Engagement');
         assert.equal(await jump.getByRole('option').count(), 0);

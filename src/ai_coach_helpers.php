@@ -49,7 +49,7 @@ function aiCoachPages(): array
         'view_calendar.php' => 'Calendar', 'map.php' => 'Map', 'profile.php' => 'Profile', 'two_factor_settings.php' => 'Account Security',
         'email_templates.php' => 'Email Templates', 'edit_email_template.php' => 'Edit Email Template', 'inbound_mail.php' => 'Inbox',
         'compose_engagement_email.php' => 'Compose Engagement Email', 'compose_inquiry_email.php' => 'Compose Inquiry Email',
-        'standard_tasks.php' => 'Standard Event Tasks', 'short_links.php' => 'Presentation Statistics',
+        'standard_tasks.php' => 'Standard Event Tasks', 'short_links.php' => 'Link Statistics', 'media.php' => 'Media',
         'users.php' => 'Users', 'network_diagnostics.php' => 'Network', 'database_maintenance.php' => 'Database',
         'ai_coach_requests.php' => 'Coach Request History', 'ai_coach_improvements.php' => 'Coach Improvements', 'other' => 'MOED',
     ];

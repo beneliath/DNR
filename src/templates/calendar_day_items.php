@@ -9,17 +9,6 @@
         <span class="calendar-item-meta"><?php echo htmlspecialchars(implode(' · ', $event_meta), ENT_QUOTES, 'UTF-8'); ?></span>
     </a>
 <?php endforeach; ?>
-<?php foreach ($day_birthdays as $birthday): ?>
-    <?php
-    $birthday_label = calendarViewerEventLabel($birthday);
-    $birthday_meta = calendarViewerEventMeta($birthday);
-    $birthday_href = calendarViewerEventUrl($birthday);
-    ?>
-    <a class="calendar-item calendar-event calendar-event-birthday" href="<?php echo htmlspecialchars($birthday_href, ENT_QUOTES, 'UTF-8'); ?>">
-        <span class="calendar-item-title"><?php echo htmlspecialchars($birthday_label, ENT_QUOTES, 'UTF-8'); ?></span>
-        <span class="calendar-item-meta"><?php echo htmlspecialchars(implode(' · ', $birthday_meta), ENT_QUOTES, 'UTF-8'); ?></span>
-    </a>
-<?php endforeach; ?>
 <?php foreach ($day_tasks as $task): ?>
     <?php
     $task_tone = calendarViewerTaskTone($task, $user_id);

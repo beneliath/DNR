@@ -23,7 +23,7 @@ const cases = [
     ['Inbound queue', 'inbound_mail', `<form class="inbound-queue-search">${select}</form>`],
     ['Short links', 'short_links', `<form id="short-link-filters">${select}</form>`],
     ['Reimbursements', 'reimbursements', `<div class="reimbursement-filter-block"><form class="reimbursement-inline-form">${select}</form></div>`],
-    ['Role preview', null, `<div class="role-preview-control"><div class="role-preview-fields">${select}</div></div>`],
+    ['Role preview', null, `<form class="role-preview-control">${select}</form>`],
     ['Search popover', null, `<div class="app-popover"><label class="app-popover-field">Category${select}</label></div>`],
     ['MessageMonkey filters', 'audience', `<form class="audience-filters">${select}</form>`],
     ['MessageMonkey pagination', 'audience', `<div class="audience-pagination"><label>Rows${select}</label></div>`],

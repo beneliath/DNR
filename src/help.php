@@ -120,7 +120,7 @@ $manual_access_summary = match ($manual_role) {
                     <article class="manual-card">
                         <span class="manual-card-number">1</span>
                         <h3>Use the Sidebar</h3>
-                        <p>The logo stays centered at the top of the sidebar. Your profile and sign-out controls stay at the bottom. Scroll the menu between them to reach every destination. Find <strong>Email Templates</strong> under Work and <strong>Calendar</strong> under Schedule. SuperAdmins also have <strong>Network</strong> under Administration.</p>
+                        <p>Scroll between the logo and your profile to reach every destination. Find <strong>Email Templates</strong> under Work and <strong>Media</strong> between Engagements and Calendar under Schedule. A teal outlined number beside <strong>Inbox</strong> counts messages awaiting review.</p>
                         <p>On a narrow screen, use the menu button in the top bar. The drawer keeps its logo, close button, and account controls visible while the menu scrolls. Select <strong>Close navigation</strong>, tap outside the panel, or press <kbd>Esc</kbd> to close it.</p>
                     </article>
                     <article class="manual-card">
@@ -138,6 +138,27 @@ $manual_access_summary = match ($manual_role) {
                 </section>
 
                 <section class="manual-subsection">
+                    <h3 id="manual-topic-orientation-keyboard-shortcuts">Mac Keyboard Shortcuts</h3>
+                    <section class="manual-table-wrap" tabindex="0" aria-label="Mac Keyboard Shortcuts">
+                        <table class="manual-table data-table">
+                            <thead><tr><th>Destination or Action</th><th>Keys</th></tr></thead>
+                            <tbody>
+                                <tr><td>Quick Jump</td><td><kbd>Command + K</kbd></td></tr>
+                                <tr><td>MOED Dashboard</td><td><kbd>Command + Shift + Comma</kbd></td></tr>
+                                <tr><td>Reimbursements</td><td><kbd>Control + Command + R</kbd></td></tr>
+                                <tr><td>MessageMonkey Home</td><td><kbd>Command + Shift + Period</kbd></td></tr>
+                                <tr><td>Audience</td><td><kbd>Command + Period</kbd></td></tr>
+                                <tr><td>Campaigns</td><td><kbd>Command + C</kbd></td></tr>
+                                <tr><td>Giving Dashboard</td><td><kbd>Command + Shift + Z</kbd></td></tr>
+                                <tr><td>Switch between light and dark themes</td><td><kbd>Control + Command + L</kbd></td></tr>
+                                <tr><td>Open or minimize AI Coach in MOED</td><td><kbd>Control + Command + A</kbd></td></tr>
+                            </tbody>
+                        </table>
+                    </section>
+                    <p>Hover over a sidebar entry to see its shortcut. You can use the keys without hovering. For navigation, close any open dialog and click outside text fields and editors. Shortcuts follow your access. If text is selected, <kbd>Command + C</kbd> copies it.</p>
+                </section>
+
+                <section class="manual-subsection">
                     <h3>A Practical First Session</h3>
                     <ol class="manual-steps">
                         <li><span>01</span><section><strong>Complete your profile.</strong><p>Review your name, phone, picture, and verified recovery email in <a href="profile.php">My Profile</a>.</p></section></li>
@@ -150,7 +171,8 @@ $manual_access_summary = match ($manual_role) {
 
                 <section class="manual-subsection" id="using-ai-coach">
                     <h3>Learn with AI Coach</h3>
-                    <p>When enabled for your installation, <strong>ai coach</strong> helps you understand MOED and learn how to use its controls. On a phone or tablet, open navigation and select <strong>AI Coach</strong>. On wider screens, select the <strong>ai coach</strong> button on a signed-in application page, or <strong>Learn with ai coach</strong> at the top of this manual. On a wide screen the panel sits beside the page in the right margin; on a narrower screen it opens over the page. Use the minus button to minimize it and the ai coach button to reopen it.</p>
+                    <p>When enabled, <strong>AI Coach</strong> offers guided practice in MOED. Select the button on the right edge of the page, open it from navigation on a smaller screen, or choose <strong>Learn with AI Coach</strong> at the top of this manual.</p>
+                    <p>Hover over the <strong>AI Coach</strong> button to see its shortcut. On a Mac, press <kbd>Control + Command + A</kbd> to open the panel. Press the same keys again, even while typing a question, or select the minus button to minimize it. Reopen the panel to continue your draft.</p>
                     <ol class="manual-steps">
                         <li><span>01</span><section><strong>Ask about your goal.</strong><p>Type in <strong>How do I…?</strong>, then press <kbd>Enter</kbd> or select <strong>Ask</strong>. For example, ask “What does MOED do?” or “How do I add speaker notes to this presentation?” Use <kbd>Shift</kbd>+<kbd>Enter</kbd> for a new line.</p></section></li>
                         <li><span>02</span><section><strong>Follow the explanation or guided step.</strong><p>The coach uses your current page, role, and basic interface state to guide you. It can explain a feature conversationally, give numbered instructions, or offer a supported interactive walkthrough. A follow-up question can refer to the preceding conversation.</p></section></li>
@@ -161,7 +183,8 @@ $manual_access_summary = match ($manual_role) {
 
                 <section class="manual-subsection" id="coach-walkthroughs">
                     <h3>Follow an Interactive Walkthrough</h3>
-                    <p>The opening panel offers eight walkthroughs: <strong>add a new event</strong>, <strong>add speaker notes pdf</strong>, <strong>add a powerpoint</strong>, <strong>understand waiting tasks</strong>, <strong>add a task</strong>, <strong>assign a task</strong>, <strong>change event dates</strong>, and <strong>subscribe to your calendar</strong>. Ask in your own words or select an option. Questions about why a feature works receive explanations; an unclear task may need one clarifying question before steps are offered.</p>
+                    <p>Select a walkthrough in the opening panel or ask in your own words. For event work, choose <strong>Add a New Event</strong>, <strong>Change Event Dates</strong>, <strong>Add Speaker Notes PDF</strong>, <strong>Add a PowerPoint</strong>, or <strong>Delete a Presentation</strong>.</p>
+                    <p>For follow-up work, choose <strong>Understand Waiting Tasks</strong>, <strong>Assign a Task</strong>, <strong>Add a Task</strong>, or <strong>Subscribe to Your Calendar</strong>. Ask why a feature works to get an explanation. The coach may ask a clarifying question before offering steps.</p>
                     <p>For event tasks, select the event’s <strong>Tasks</strong> tab before <strong>Add Task</strong>. In a task form, use <strong>Change record</strong> and <strong>Find a related record</strong> to choose a different linked record. Assignment uses <strong>Assigned to</strong>; the check-mark completes a task. Calendar subscriptions are personal and available to reviewers too. The copy step appears only after the private link has been created; keep that link out of coach questions.</p>
                     <ol class="manual-steps">
                         <li><span>01</span><section><strong>Choose the task.</strong><p>The card starts from your current page. If the task needs another page, use its navigation link. For a new event, go to <strong>Engagements</strong>, select <strong>+ New Engagement</strong>, and choose the organization inside the form.</p></section></li>
@@ -227,7 +250,7 @@ $manual_access_summary = match ($manual_role) {
             <section class="manual-subsection"><h3 id="manual-topic-orientation-collapse-sidebar-sections">Collapse Sidebar Sections</h3><p>Select a sidebar section heading to collapse or expand its links. The app remembers your choice. Expand Work to reach Reimbursements; administrators find Expense Settings under Administration. If a link seems missing, check the collapsed headings and scroll the menu. The account controls remain at the bottom.</p></section><section class="manual-subsection"><h3 id="manual-topic-orientation-save-and-return">Save and Return with Confidence</h3><p>Some forms keep a draft in this browser as you type. If you return before saving, use <strong>Restore Draft</strong> to bring it back or <strong>Discard Draft</strong> to start fresh. A browser draft is not a saved record, and selected files must be chosen again. On shared computers, discard drafts you no longer need.</p><p>If someone changed the record while your form was open, compare a fresh view before saving again. Follow the message on screen; do not repeatedly submit an old form. Use the page’s Back or Cancel link to return to the list or record you came from.</p></section>
 </section>
 
-            <section class="manual-chapter" id="roles" data-manual-section data-keywords="roles reviewer editor administrator admin permissions access read only manage create edit archive restore delete elevated email correspondence">
+            <section class="manual-chapter" id="roles" data-manual-section data-keywords="roles media reviewer editor administrator admin permissions access read only manage create edit archive restore delete elevated email correspondence">
                 <header class="manual-chapter-heading">
                     <span>Chapter 02</span>
                     <h2>Roles and Access</h2>
@@ -240,13 +263,20 @@ $manual_access_summary = match ($manual_role) {
                     <p><?php echo htmlspecialchars($manual_access_summary, ENT_QUOTES, 'UTF-8'); ?></p>
                 </article>
 
+                <section class="manual-subsection">
+                    <h3 id="manual-topic-roles-switch-account">Switch Accounts and Preview Access</h3>
+                    <p>SuperAdmins can choose <strong>Administration → Switch Account</strong> in the MOED sidebar. From MessageMonkey, return to MOED first. Select the intended account before making changes.</p>
+                    <p>To check permissions, hold Control and click <strong>Administration</strong>, or focus the heading and press <kbd>Control + Enter</kbd>. In <strong>Preview Access</strong>, choose a role and select <strong>Apply</strong>. Changes you make during a preview affect real records.</p>
+                    <p>Choose <strong>Return to SuperAdmin</strong> to end the preview. Choosing <strong>Switch Account</strong> also ends the preview before opening the account list.</p>
+                </section>
+
                 <section class="manual-table-wrap" tabindex="0" aria-label="Role Permissions Table">
                     <table class="manual-table manual-role-table data-table">
                         <thead><tr><th>Capability</th><th>Reviewer</th><th>Editor</th><th>Administrator</th></tr></thead>
                         <tbody>
                             <tr><td>View records, Chron, work, map, and exports</td><td><span class="manual-yes">Yes</span></td><td><span class="manual-yes">Yes</span></td><td><span class="manual-yes">Yes</span></td></tr>
                             <tr><td>Manage own profile, calendar links, and security</td><td><span class="manual-yes">Yes</span></td><td><span class="manual-yes">Yes</span></td><td><span class="manual-yes">Yes</span></td></tr>
-                            <tr><td>Create and edit inquiries, engagements, organizations, contacts, and speakers</td><td><span class="manual-no">No</span></td><td><span class="manual-yes">Yes</span></td><td><span class="manual-yes">Yes</span></td></tr>
+                            <tr><td>Create and edit inquiries, engagements, media posts, organizations, contacts, and speakers</td><td><span class="manual-no">No</span></td><td><span class="manual-yes">Yes</span></td><td><span class="manual-yes">Yes</span></td></tr>
                             <tr><td>Manage tasks, Chron entries, closeouts, and engagement email</td><td><span class="manual-no">No</span></td><td><span class="manual-yes">Yes</span></td><td><span class="manual-yes">Yes</span></td></tr>
                             <tr><td>Add, edit, archive, and restore email templates</td><td><span class="manual-no">No</span></td><td><span class="manual-yes">Yes</span></td><td><span class="manual-yes">Yes</span></td></tr>
                             <tr><td>Archive and restore shared records</td><td><span class="manual-no">No</span></td><td><span class="manual-yes">Yes</span></td><td><span class="manual-yes">Yes</span></td></tr>
@@ -355,7 +385,7 @@ $manual_access_summary = match ($manual_role) {
                 <p class="manual-open-area"><a href="inquiries.php">Open the Booking Pipeline <span aria-hidden="true">→</span></a></p>
             </section>
 
-            <section class="manual-chapter" id="engagements" data-manual-section data-keywords="engagement giving response donation attribution recurring visits scans location event search quote terms lifecycle scheduled active postponed canceled completed confirmation work in progress under review confirmed caller initial task owner creator schedule presentations speaker attendance contacts primary host travel materials logistics compensation closeout PDF Speaker Notes PPT Slidedeck PowerPoint pptx download replace upload QR code copy link speaker notes website donations copy clipboard marker markdown archive restore save changes outbound correspondence send email template library add edit archive restore delete display order event fields placeholders booking confirmation travel lodging reconfirmation thank you delivery retry event brief">
+            <section class="manual-chapter" id="engagements" data-manual-section data-keywords="media posts platform speaker statistics engagement giving response donation attribution recurring visits scans location event search quote terms lifecycle scheduled active postponed canceled completed confirmation work in progress under review confirmed caller initial task owner creator schedule presentations speaker attendance contacts primary host travel materials logistics compensation closeout PDF Speaker Notes PPT Slidedeck PowerPoint pptx download replace upload QR code copy link speaker notes website donations copy clipboard marker markdown archive restore save changes outbound correspondence send email template library add edit archive restore delete display order event fields placeholders booking confirmation travel lodging reconfirmation thank you delivery retry event brief">
                 <header class="manual-chapter-heading">
                     <span>Chapter 05</span>
                     <h2>Engagements</h2>
@@ -485,13 +515,36 @@ $manual_access_summary = match ($manual_role) {
                 <section class="manual-subsection" id="qr-statistics">
                     <h3>Review QR Code Activity</h3>
                     <ul class="manual-check-list">
-                        <li>In the <strong>Presentations</strong> tab, select <strong>Statistics</strong> beneath a code to see its visits. Open a speaker’s record and choose <strong>Statistics</strong> for activity across that speaker’s presentations.</li>
+                        <li>In the <strong>Presentations</strong> tab or on a media post, select <strong>Statistics</strong> beneath a code to see its visits. On a speaker’s profile, choose <strong>Statistics</strong> to open <strong>Speaker Statistics</strong>.</li>
+                        <li>Set <strong>Source</strong> to <strong>Presentations and Media</strong>, <strong>Presentations Only</strong>, or <strong>Media Only</strong>. The speaker link on a media post starts with Media Only.</li>
                         <li>Choose a date range to focus on a recent event or a longer period. In the speaker view, use <strong>Link Type</strong> to focus on notes, donations, or <strong>Custom Links</strong>, then select <strong>Apply Filters</strong>.</li>
                         <li>Use the charts to see when and where links were opened. Hover or tap for details, or expand the data tables for exact counts. These are visits to links, not an attendance count. Opening a shared QR link records a visit. Use <strong>Copy Link</strong> to share that same link; copying an image or link does not itself add a visit.</li>
                     </ul>
                     <p>To change where an existing code leads, editors and administrators can open that code’s <strong>Statistics</strong>, edit <strong>Destination</strong>, and select <strong>Save Link</strong>. The printed code continues to work. Clear <strong>Link enabled</strong> and save to stop access through that code. For Speaker Notes or PPT Slidedeck, replace the file on the presentation instead of editing a destination.</p>
                     <p>Select <strong>Combined Presentation Statistics</strong> in the upper-right of a presentation’s pane to see total visits, activity over time, and combined referrer, browser, country, and operating system breakdowns. Date filters use the configured local time zone, and <strong>Clear Filters</strong> keeps the report scoped to that presentation. Disabled codes and previous speakers’ codes retain their historical visits. A person opening multiple codes contributes multiple visits. Use <strong>Statistics</strong> on an individual code for its own report, or <strong>Back to Presentation</strong> to return to the presentation.</p>
                     <p>Editing a speaker’s profile does not change destinations already shared with audiences. Previous speakers’ links and uploaded files remain separate when you change a presentation’s speaker.</p>
+                </section>
+
+                <section class="manual-subsection">
+                    <h3 id="manual-topic-engagements-media">Track a Media Post</h3>
+                    <p>Use a separate post for each placement. For example, create one record for a YouTube video and another for the Instagram clip. Each gets a different tracking link for the same speaker resource, so you can compare the two posts.</p>
+                    <ol>
+                        <li>Check the speaker’s profile under <strong>Relationships → Speakers</strong>. Add any extra destinations under <strong>Custom Links</strong>.</li>
+                        <li>As an Editor or administrator, open <strong>Schedule → Media</strong> and choose <strong>New Media Post</strong>. Enter a title, choose the speaker and select or type the platform. You cannot change the speaker after saving.</li>
+                        <li>Enter the optional <strong>Post URL</strong> and <strong>Publication Time</strong> if known. You can add them later with <strong>Edit Post</strong>. Use the time zone beside the field.</li>
+                        <li>Select <strong>Create Post and Generate Links</strong>. On the resource card, choose <strong>Copy Link</strong> for a caption or description. Click the QR image to copy it, or download PNG or SVG for a video or graphic. Publish on the platform yourself.</li>
+                    </ol>
+                    <?php renderManualExample('media-list', 'Compare Posts Across Platforms'); ?>
+                    <p><strong>Open Post</strong> takes you to the public post. Share the tracked links from its resource cards to measure visits. Visits count immediately. Choose <strong>View Statistics</strong> for the whole post or <strong>Statistics</strong> for one destination.</p>
+                    <p>Once you set a publication time, the Donate card shows account net giving for the next two hours. Editors and administrators can open <strong>Giving Response</strong> to adjust the window. A gift in that period cannot be attributed to a specific visitor.</p>
+                    <a href="media.php" class="manual-inline-link">Open Media</a>
+                </section>
+
+                <section class="manual-subsection">
+                    <h3 id="manual-topic-engagements-media-archive">Find, Archive, or Restore a Media Post</h3>
+                    <p>Choose <strong>Active</strong> or <strong>Archived</strong>. Search by title, public URL, or speaker. Narrow by speaker or platform and select <strong>Filter</strong>. Select a column heading to sort. Use the page controls to change pages or the number of rows shown.</p>
+                    <p>Editors and administrators can choose <strong>Archive Post</strong> in the Actions column. The post leaves the active list and calendar. Its links keep working and its visits remain in Speaker Statistics. Use <strong>Restore Post</strong> under Archived to bring it back.</p>
+                    <p>To permanently remove an archived post, an administrator must use <strong>Admin Unlock</strong> and confirm <strong>Delete</strong>. This removes the tracked links, QR images, and visit history. Any copies already shared will stop working.</p>
                 </section>
 
                 <section class="manual-subsection">
@@ -596,8 +649,9 @@ $manual_access_summary = match ($manual_role) {
                         <li>Add the speaker’s website and other audience links. The written <strong>Bio</strong> is for the profile; <strong>Bio URL</strong> is the web page opened by the biography QR code.</li>
                         <li>For videos, social pages, or other resources, use <strong>Speakers → Edit Speaker → Custom Links</strong>. Give each link a clear name and full web address; select <strong>Add Custom Link</strong> for more, then <strong>Save speaker</strong>.</li>
                     </ul>
-                    <p>Saving a new custom link adds a separate QR code to that speaker’s existing presentations, and future presentations receive their own codes. Renaming or removing a profile link keeps already-published links and their statistics intact. To change or disable a shared code, select <strong>Statistics</strong> beneath that code on its presentation.</p>
-                    <p>Speakers cannot be archived. Administrators can delete unused speakers individually or with the selection checkboxes. Speakers referenced by presentations, short links, notes, or slide decks remain protected.</p>
+                    <p>Saving a new custom link adds a separate QR code to that speaker’s presentations and active media posts. Future posts and presentations get their own codes. To add missing profile destinations to an existing post, edit and save the post.</p>
+                    <p>Renaming or removing a profile link keeps already-published links and their statistics intact. To change or disable a shared code, select <strong>Statistics</strong> beneath that code on its presentation or media post.</p>
+                    <p>Speakers cannot be archived. Administrators can delete unused speakers individually or with the selection checkboxes. Speakers referenced by presentations, media posts, short links, notes, or slide decks remain protected.</p>
                 </section>
 
                 <article class="manual-callout manual-callout-neutral">
@@ -765,7 +819,7 @@ $manual_access_summary = match ($manual_role) {
             <section class="manual-subsection"><h3 id="manual-topic-chron-mail-review-composer-cards">Review Recipients, Message, and Follow-Up</h3><p>The engagement email composer separates recipient choices, the message, and reply follow-up into cards. Choose an active template or <strong>Custom Message</strong>, then review each selected contact or speaker and its <strong>To</strong>, <strong>Cc</strong>, or <strong>Bcc</strong> setting. The copy-to-yourself choice is separate. Review the message and the optional event brief before <strong>Queue Email</strong>. Correspondence shows what was queued and its delivery result. To track a reply, select <strong>Create a Task to Review the Reply</strong> in <strong>Reply Follow-Up</strong> and check the <strong>Follow-Up Date</strong>. The task belongs to you. Receiving a reply does not complete it; review the correspondence before marking it complete.</p><p>In <strong>Inbox</strong>, read the message and check the filing panel before saving it to Chron logs. The divider separates the reader from the filing choices; on narrow screens, use the page’s navigation to return to the message list.</p></section>
 </section>
 
-            <section class="manual-chapter" id="map-calendar" data-manual-section data-keywords="map location geocode pins lifecycle confirmation filters dates fit visible OpenStreetMap calendar scroll weeks adjacent months retry previous next today selector Events My Tasks All Tasks Everything color due date subscription private link webcal device revoke purge presentations one hour schedule privacy">
+            <section class="manual-chapter" id="map-calendar" data-manual-section data-keywords="media posts publication map location geocode pins lifecycle confirmation filters dates fit visible OpenStreetMap calendar scroll weeks adjacent months retry previous next today selector Events My Tasks All Tasks Everything color due date subscription private link webcal device revoke purge presentations one hour schedule privacy">
                 <header class="manual-chapter-heading">
                     <span>Chapter 09</span>
                     <h2>Map and Calendar</h2>
@@ -805,14 +859,15 @@ $manual_access_summary = match ($manual_role) {
                             <thead><tr><th>Selector</th><th>Calendar Content</th><th>Color Coding</th></tr></thead>
                             <tbody>
                                 <tr><td><strong>Events</strong></td><td>Engagements that overlap the displayed dates.</td><td>Event color, with distinct border tones for tentative/postponed, canceled, and completed events.</td></tr>
+                                <tr><td><strong>Media</strong></td><td>Active posts with a publication time in the displayed dates.</td><td>Cyan. Select a post to see its links and statistics.</td></tr>
                                 <tr><td><strong>My Tasks</strong></td><td>Your active tasks that have a due date in the displayed calendar grid.</td><td>Your task accent color.</td></tr>
                                 <tr><td><strong>All Tasks</strong></td><td>Every active due-dated task in the grid, including unassigned work.</td><td>Your tasks use the accent color; other or unassigned tasks use a contrasting color.</td></tr>
                                 <tr><td><strong>Birthdays</strong></td><td>Annual birthday reminders from active contacts.</td><td>Birthday styling; open the contact for details.</td></tr>
-                                <tr><td><strong>Everything</strong></td><td>Events, all active due-dated tasks, and contact birthdays.</td><td>Event, task, and birthday colors appear together.</td></tr>
+                                <tr><td><strong>Everything</strong></td><td>Events, media posts, active due-dated tasks, and contact birthdays.</td><td>Each keeps its own color.</td></tr>
                             </tbody>
                         </table>
                     </section>
-                    <p>On a phone, the calendar becomes a daily agenda with previous/next day controls and Today. The selected filter remains active as you move between dates. The summary above the grid reports how many matching events and tasks fall in that month.</p>
+                    <p>On a phone, the calendar becomes a daily agenda with previous/next day controls and Today. The selected filter remains active as you move between dates. The summary counts matching items for the month.</p>
                 </section>
             <section class="manual-subsection"><h3 id="manual-topic-map-calendar-understand-the-map-provider">Understand the Map Provider</h3><p>The map uses Amazon Location when it is configured for the installation; otherwise the supported OpenStreetMap-based view remains available. Attribution identifies the actual provider. Expand map credits when needed. Date, lifecycle, confirmation, and location filters still control the same engagement records. An unavailable tile service is different from an event with a missing or unresolved address.</p></section><section class="manual-subsection"><h3 id="manual-topic-map-calendar-apply-map-filters">Apply Map Filter Changes</h3><p>When you change a map filter, the highlighted <strong>Apply Filters</strong> control reminds you that the map is still showing the previous selection. Apply the change, then use <strong>Fit Visible Pins</strong> if needed. Check the missing-address or unlocated lists for records that cannot appear as pins. Clear filters before assuming an event has disappeared.</p></section>
 </section>
@@ -1199,7 +1254,8 @@ $manual_access_summary = match ($manual_role) {
                         <p>Check whether that device’s subscription is still Active. A revoked URL cannot be recovered; create a new device-specific link and replace the old subscription in the calendar application.</p>
                     </details>
                     <details>
-                        <summary><span>An Event or Task Is Missing from the Month Calendar</span><i aria-hidden="true">+</i></summary>
+                        <summary><span>An Event, Post, or Task Is Missing from the Month Calendar</span><i aria-hidden="true">+</i></summary>
+                        <p>For a post, choose <strong>Media</strong> or <strong>Everything</strong>. Check that the post is active and has a publication date and time.</p>
                         <p>Confirm the displayed month and selector. <strong>Events</strong> does not include tasks, <strong>My Tasks</strong> includes only work assigned to you, and task views include only active tasks with due dates. Use <strong>Everything</strong> when you want events and all due-dated work together.</p>
                     </details>
                     <details>

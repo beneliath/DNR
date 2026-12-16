@@ -26,6 +26,12 @@ function ensureSpeakerCustomShortLinks(mysqli $conn, int $speakerId): void
     foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $presentation) {
         ensurePresentationShortLinks($conn, (int) $presentation['id'], true);
     }
+    $speaker = fetchSpeaker($conn, $speakerId);
+    if (!$speaker) return;
+    $posts = $conn->execute_query('SELECT id FROM media_posts WHERE speaker_id = ? AND is_archived = 0 ORDER BY id FOR UPDATE', [$speakerId]);
+    foreach ($posts as $post) {
+        ensureMediaShortLinks($conn, (int) $post['id'], $speaker, true);
+    }
 }
 
 function shortLinkUrl(string $code): string
@@ -87,9 +93,26 @@ function ensurePresentationShortLinks(mysqli $conn, int $presentationId, bool $c
     $stmt->execute();
     $speaker = $stmt->get_result()->fetch_assoc();
     if (!$speaker) throw new RuntimeException('Presentation not found.');
-    $existing = $conn->prepare('SELECT l.id, l.code, l.link_type, l.custom_link_key, q.link_id AS image_id FROM short_links l
-        LEFT JOIN short_link_qr_images q ON q.link_id = l.id WHERE l.presentation_id = ? AND l.speaker_id = ?');
-    $existing->bind_param('ii', $presentationId, $speaker['speaker_id']);
+    return ensureSourceShortLinks($conn, $speaker, $presentationId, null, $customOnly, $copyFromId);
+}
+
+/** Called with the speaker and post locked. Only profile destinations apply to media. */
+function ensureMediaShortLinks(mysqli $conn, int $postId, array $speaker, bool $customOnly = false): bool
+{
+    $speaker['speaker_id'] = $speaker['id'];
+    $speaker['engagement_id'] = null;
+    $speaker['needs_notes_link'] = $speaker['needs_slidedeck_link'] = false;
+    return ensureSourceShortLinks($conn, $speaker, null, $postId, $customOnly, null);
+}
+
+/** Preserve each published destination and its original label, including retired custom keys. */
+function ensureSourceShortLinks(mysqli $conn, array $speaker, ?int $presentationId, ?int $postId, bool $customOnly, ?int $copyFromId): bool
+{
+    $owner = $postId === null ? 'presentation_id' : 'media_post_id';
+    $ownerId = $postId ?? $presentationId;
+    $existing = $conn->prepare("SELECT l.id, l.code, l.link_type, l.custom_link_key, q.link_id AS image_id FROM short_links l
+        LEFT JOIN short_link_qr_images q ON q.link_id = l.id WHERE l.$owner = ? AND l.speaker_id = ?");
+    $existing->bind_param('ii', $ownerId, $speaker['speaker_id']);
     $existing->execute();
     $types = [];
     foreach ($existing->get_result()->fetch_all(MYSQLI_ASSOC) as $link) {
@@ -137,12 +160,12 @@ function ensurePresentationShortLinks(mysqli $conn, int $presentationId, bool $c
         // Existing profile validation already restricts URLs to HTTP(S).
         if ($target !== null) $target = shortLinkTarget($target);
         $insert = $conn->prepare('INSERT INTO short_links
-            (code, engagement_id, presentation_id, speaker_id, link_type, target_url, custom_link_key, custom_label, is_enabled)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+            (code, engagement_id, presentation_id, media_post_id, speaker_id, link_type, target_url, custom_link_key, custom_label, is_enabled)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
         $enabled = $definition['enabled'] ?? 1;
         for ($attempt = 0; $attempt < 5; $attempt++) {
             $code = bin2hex(random_bytes(8));
-            $insert->bind_param('siiissssi', $code, $speaker['engagement_id'], $presentationId, $speaker['speaker_id'],
+            $insert->bind_param('siiiissssi', $code, $speaker['engagement_id'], $presentationId, $postId, $speaker['speaker_id'],
                 $type, $target, $definition['key'], $definition['label'], $enabled);
             try { $insert->execute(); break; }
             catch (mysqli_sql_exception $exception) {
@@ -158,7 +181,7 @@ function ensurePresentationShortLinks(mysqli $conn, int $presentationId, bool $c
 function fetchPresentationShortLinks(mysqli $conn, int $presentationId): array
 {
     $stmt = $conn->prepare('SELECT l.*, q.encoded_url AS qr_url, q.png AS qr_png,
-        (SELECT COALESCE(SUM(v.visits), 0) FROM short_link_stats v WHERE v.link_id = l.id) AS tracked_visits,
+        (SELECT COALESCE(SUM(v.visits), 0) FROM short_link_report_stats v WHERE v.link_id = l.id) AS tracked_visits,
         s.name AS speaker_name, p.speaker_id AS current_speaker_id, p.engagement_id AS current_engagement_id,
         p.presentation_date, p.presentation_time,
         EXISTS(SELECT 1 FROM presentation_notes n WHERE n.presentation_id = l.presentation_id
@@ -626,12 +649,14 @@ function shortLinkStats(mysqli $conn, string $where, string $start, string $end)
     }
     $period = 'v.visit_hour';
     $stmt = $conn->prepare("SELECT $period AS label, l.id AS link_id, l.link_type, l.custom_label,
-        e.event_title, p.topic_title, l.engagement_id, l.presentation_id, SUM(v.visits) AS total
+        e.event_title, p.topic_title, l.engagement_id, l.presentation_id,
+        l.media_post_id, m.platform, m.title AS media_title, SUM(v.visits) AS total
         FROM short_link_report_stats v JOIN short_links l ON l.id = v.link_id
-        JOIN engagements e ON e.id = l.engagement_id JOIN presentations p ON p.id = l.presentation_id
+        LEFT JOIN engagements e ON e.id = l.engagement_id LEFT JOIN presentations p ON p.id = l.presentation_id
+        LEFT JOIN media_posts m ON m.id = l.media_post_id
         WHERE $where AND v.visit_hour >= ? AND v.visit_hour < ?
         GROUP BY $period, l.id, l.link_type, l.custom_label, e.event_title, p.topic_title,
-            l.engagement_id, l.presentation_id
+            l.engagement_id, l.presentation_id, l.media_post_id, m.platform, m.title
         HAVING SUM(v.visits) > 0 ORDER BY label, e.event_title, p.topic_title, l.id");
     $stmt->bind_param('ss', $start, $end);
     $stmt->execute();

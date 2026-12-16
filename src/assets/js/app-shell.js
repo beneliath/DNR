@@ -17,6 +17,24 @@
 
     const sidebar = document.getElementById('app-sidebar');
     if (sidebar) {
+        const preview = document.getElementById('role-preview-dialog');
+        const trigger = sidebar.querySelector('[data-preview-trigger]');
+        if (preview && trigger) {
+            const openPreview = function (event) {
+                if (!event.ctrlKey) return;
+                if (event.type === 'keydown' && event.key !== 'Enter') return;
+                event.preventDefault();
+                if (preview.open) return;
+                preview.querySelector('form').reset();
+                preview.showModal();
+            };
+            trigger.addEventListener('click', openPreview);
+            // macOS can deliver Control-click as a context menu instead of a click.
+            trigger.addEventListener('contextmenu', openPreview);
+            trigger.addEventListener('keydown', openPreview);
+            preview.querySelector('[data-cancel-preview]').addEventListener('click', () => preview.close());
+            preview.addEventListener('close', () => trigger.focus());
+        }
         const preferenceUser = sidebar.getAttribute('data-nav-preference-user');
         const preferenceCookie = sidebar.getAttribute('data-nav-preference-cookie');
         const sections = Array.from(sidebar.querySelectorAll('[data-nav-group]'));

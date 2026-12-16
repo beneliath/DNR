@@ -579,6 +579,12 @@ for route in ['reimbursements.php','reimbursement_expense.php','reimbursement_re
 SHORT.insert(9,'Reimbursements')
 TOPICS=[(title,re.sub(r'(topic-|chapter-)(1[0-3])(?=-|$)',lambda m:m[1]+str(current_chapter(int(m[2]))),key)) for title,key in TOPICS]
 TOPICS.extend([
+    ('AI Coach keyboard shortcut', 'shot-ai-coach'),
+    ('Media posts and QR codes', 'shot-media-list'),
+    ('Archive or restore a media post', 'shot-media-archive'),
+    ('Speaker Statistics by source', 'shot-speaker-statistics'),
+    ('Switch Account', 'shot-switch-account'),
+    ('Preview Access', 'shot-roles'),
     ('Copy the organization’s physical address', 'shot-organization-address-replacement'),
     ('Open a selected engagement task', 'shot-engagement-task-panel'),
     ('Restore an engagement draft', 'shot-engagement-draft-restored'),

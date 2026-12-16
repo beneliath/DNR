@@ -228,6 +228,8 @@ def main():
 
 def preview_administrator(client):
     page = client.request('accounts.php')
+    assert 'account-identity-banner' not in page[2]
+    assert re.search(r'data-nav-group="administration"(?:(?!</details>).)*href="accounts\.php"[^>]*>\s*<svg.*?</svg><span>Switch Account</span>', page[2], re.S)
     assert '<option value="superadmin" selected>SuperAdmin</option>' in page[2]
     assert client.request('database_maintenance.php')[0] == 200, 'SuperAdmin Database Maintenance must load'
     assert 'href="network_diagnostics.php"' in page[2], 'SuperAdmin is missing Network navigation'
@@ -242,17 +244,19 @@ def preview_administrator(client):
         assert result[0] == 302 and result[1]['Location'] == 'dashboard.php', 'Preview returned to a restricted view'
         preview = client.request('dashboard.php')
         assert preview[0] == 200 and f'Viewing as {label}' in preview[2]
-        assert '<section class="account-identity-banner"' in preview[2], 'Preview must retain Account context'
-        assert preview[2].index('class="account-identity-banner"') < preview[2].index('class="role-preview-banner"'), 'Account and Viewing As banners must stack'
+        assert 'account-identity-banner' not in preview[2], 'Preview should show only its own warning'
+        assert '<span>Switch Account</span>' in preview[2]
         switch = re.search(r'<form[^>]*class="account-identity-switch-form"[^>]*>(.*?)</form>', preview[2], re.S)
         assert switch and 'name="role" value="superadmin"' in switch[1] and 'name="return_to" value="accounts.php"' in switch[1]
         assert csrf(switch[1]) == csrf(preview[2]), 'Switching must use the CSRF-protected SuperAdmin return flow'
         assert 'href="accounts.php"' not in preview[2], 'Preview must not link directly to SuperAdmin pages'
         assert 'href="network_diagnostics.php"' not in preview[2] and 'href="ai_coach_requests.php"' not in preview[2]
-        assert f'<option value="{role}" selected>{label}</option>' in preview[2]
         if role == 'admin':
+            assert f'<option value="{role}" selected>{label}</option>' in preview[2]
             assert '<option value="superadmin"' not in preview[2], 'Administrator preview must not offer SuperAdmin in the dropdown'
             assert '>Return to SuperAdmin</button>' in preview[2], 'Administrator preview must retain its exit button'
+        else:
+            assert 'data-preview-trigger' not in preview[2] and 'data-admin-unlock-link' not in preview[2]
         assert client.request('accounts.php')[0] == 403, 'Preview retained platform authority'
         assert_superadmin_views_denied(client, csrf(preview[2]))
         assert client.request('account_settings.php')[0] == (200 if role == 'admin' else 403)

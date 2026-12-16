@@ -11,7 +11,7 @@ function bulkDeleteType(string $entity): array
         'contact' => ['contacts', "CONCAT_WS(' ', contact_first_name, contact_last_name)", 'contacts', 'contacts.php',
             'Deleting contacts also removes their affiliations, assigned engagement roles, tasks, and Chron entries.'],
         'speaker' => ['speakers', 'name', 'speakers', 'speakers.php',
-            'Speakers referenced by presentations, short links, notes, or slide decks cannot be deleted. Those speakers will be kept.'],
+            'Speakers referenced by presentations, media posts, short links, notes, or slide decks cannot be deleted. Those speakers will be kept.'],
         'task' => ['follow_up_tasks', 'title', 'tasks', 'tasks.php',
             'Only the selected tasks are deleted. Their related records and standard task definitions are kept.'],
         'engagement' => ['engagements', "COALESCE(NULLIF(event_title, ''), CONCAT('Engagement #', id))", 'engagements', 'engagements.php',
@@ -60,6 +60,7 @@ function bulkDeleteRecords(mysqli $conn, string $entity, array $ids, int $actor_
     if ($entity === 'organization') $extra = ', EXISTS(SELECT 1 FROM engagement_financial_reports r JOIN engagements e ON e.id=r.engagement_id WHERE e.organization_id=organizations.id) AS financial_hold';
     if ($entity === 'speaker') {
         $extra = ', (EXISTS (SELECT 1 FROM presentations WHERE speaker_id = speakers.id)
+            OR EXISTS (SELECT 1 FROM media_posts WHERE speaker_id = speakers.id)
             OR EXISTS (SELECT 1 FROM short_links WHERE speaker_id = speakers.id)
             OR EXISTS (SELECT 1 FROM presentation_notes WHERE speaker_id = speakers.id)
             OR EXISTS (SELECT 1 FROM presentation_slidedecks WHERE speaker_id = speakers.id)) AS linked';
@@ -81,7 +82,7 @@ function bulkDeleteRecords(mysqli $conn, string $entity, array $ids, int $actor_
         } elseif (!empty($row['financial_hold'])) {
             $blocked = 'Completed financial records are retained. Archive this record instead.';
         } elseif ($entity === 'speaker' && $row['linked']) {
-            $blocked = 'This speaker is still referenced by a presentation, link, or file.';
+            $blocked = 'This speaker is still referenced by a presentation, media post, link, or file.';
         }
         $records[] = ['id' => $id, 'label' => (string) ($row['label'] ?? ('Item #' . $id)), 'blocked' => $blocked];
     }
