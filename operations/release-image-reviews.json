@@ -1,7 +1,7 @@
 [
   {
     "repository": "ghcr.io/beneliath/dnr/app",
-    "reviewed_image": "ghcr.io/beneliath/dnr/app@sha256:bd20e2f942991533f98d5a98ac19296fd887b9e46aba0572b1d1da6ce00e77c0",
+    "reviewed_image": "ghcr.io/beneliath/dnr/app@sha256:8d2394752297913a821aebbbc6ae8aa1ba5508e720042273d15526744474c191",
     "version": "3.1.1",
     "os": "debian 13.8",
     "dockerfile": "Dockerfile",
@@ -22,6 +22,7 @@
       {"id": "CVE-2026-119379", "severity": "HIGH", "version": "3.46.1-7+deb13u2", "packages": ["libsqlite3-0"]},
       {"id": "CVE-2026-119586", "severity": "HIGH", "version": "3.46.1-7+deb13u2", "packages": ["libsqlite3-0"]},
       {"id": "CVE-2026-12064", "severity": "HIGH", "version": "8.14.1-2+deb13u7", "packages": ["curl", "libcurl3t64-gnutls", "libcurl4t64"]},
+      {"id": "CVE-2026-137717", "severity": "HIGH", "version": "1.21.3-5+deb13u2", "packages": ["libgssapi-krb5-2", "libk5crypto3", "libkrb5-3", "libkrb5support0"]},
       {"id": "CVE-2026-137992", "severity": "HIGH", "version": "2.9.0-1~deb13u1", "packages": ["libexpat1"]},
       {"id": "CVE-2026-16742", "severity": "HIGH", "version": "257.13-1~deb13u1", "packages": ["libsystemd0", "libudev1"]},
       {"id": "CVE-2026-24882", "severity": "HIGH", "version": "2.4.7-21+deb13u1", "packages": ["gnupg", "gnupg-l10n"]},
@@ -59,7 +60,7 @@
   },
   {
     "repository": "ghcr.io/beneliath/dnr/ingress",
-    "reviewed_image": "ghcr.io/beneliath/dnr/ingress@sha256:19abf5a0f7305989c17dc08aa11e74a5e13b2f9f4e861eab7cf938a3f1d5d8c0",
+    "reviewed_image": "ghcr.io/beneliath/dnr/ingress@sha256:76631328b8673fa09a583f1193068d5e0a3458bb9386e1568e0ab60506f9f4a9",
     "version": "3.1.1",
     "os": "debian 13.8",
     "dockerfile": "docker/ingress.Dockerfile",
@@ -77,6 +78,7 @@
       {"id": "CVE-2026-119379", "severity": "HIGH", "version": "3.46.1-7+deb13u2", "packages": ["libsqlite3-0"]},
       {"id": "CVE-2026-119586", "severity": "HIGH", "version": "3.46.1-7+deb13u2", "packages": ["libsqlite3-0"]},
       {"id": "CVE-2026-12064", "severity": "HIGH", "version": "8.14.1-2+deb13u7", "packages": ["curl", "libcurl4t64"]},
+      {"id": "CVE-2026-137717", "severity": "HIGH", "version": "1.21.3-5+deb13u2", "packages": ["libgssapi-krb5-2", "libk5crypto3", "libkrb5-3", "libkrb5support0"]},
       {"id": "CVE-2026-137992", "severity": "HIGH", "version": "2.9.0-1~deb13u1", "packages": ["libexpat1"]},
       {"id": "CVE-2026-16742", "severity": "HIGH", "version": "257.13-1~deb13u1", "packages": ["libsystemd0", "libudev1"]},
       {"id": "CVE-2026-54369", "severity": "HIGH", "version": "2.3.2-2+b1", "packages": ["libacl1"]},
