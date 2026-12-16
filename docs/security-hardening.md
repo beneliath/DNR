@@ -76,6 +76,19 @@ The final build still scans all five immutable images. A fixable high or
 critical issue blocks publication, as does an unassigned finding at either
 severity. Never edit a deadline just to pass a build.
 
+#### 3.1.1 app and ingress review, December 16, 2026 UTC
+
+The pinned scanner reproduced [CVE-2026-137717](https://security-tracker.debian.org/tracker/CVE-2026-137717)
+on the two Debian 13.8 images from [run 49899854747](https://github.com/beneliath/DNR/actions/runs/49899854747).
+The advisory concerns the Kerberos Key Distribution Center (KDC). The scanner
+flagged four shared libraries at version `1.21.3-5+deb13u2` and reported no
+fixed version for Debian 13. Inspection of every verified filesystem layer
+found neither the `krb5kdc` daemon nor KDC configuration in either image.
+
+The [review register](../operations/release-image-reviews.json) covers those
+four packages at that version and retains the existing owner and December 20
+deadline. Reassess before adding a KDC or changing either image recipe.
+
 #### 3.0.2 app and ingress review, December 16, 2026 UTC
 
 The pinned scanner reproduced two additional high findings on the Debian 13.8
