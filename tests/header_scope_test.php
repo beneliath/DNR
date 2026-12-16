@@ -72,7 +72,8 @@ expectHeaderScope($current_page === 2, 'The shared header must not overwrite a p
 expectHeaderScope($shell_current_page === 'contacts.php', 'The header should retain its own active-page state.');
 expectHeaderScope(
     substr_count($header_markup, 'class="app-brand-logo"') === 1
-        && str_contains($header_markup, 'class="app-brand-logo" src="assets/dnr-logo-sidebar.svg?v=test" data-theme-logo')
+        && str_contains($header_markup, 'class="app-brand-logo" data-theme-logo')
+        && str_contains($header_markup, '<noscript><img src="assets/dnr-logo-sidebar.svg?v=test"')
         && str_contains($header_markup, 'data-light-src="assets/dnr-logo-sidebar.svg?v=test" data-dark-src="assets/dnr-logo-dark.svg?v=test"')
         && str_contains($header_markup, 'width="168" height="39"'),
     'The sidebar should use the sun or moon logo without changing the dark-background lettering.'
@@ -97,7 +98,8 @@ expectHeaderScope(
 );
 expectHeaderScope(
     substr_count($header_markup, 'class="mobile-brand-logo"') === 1
-        && str_contains($header_markup, 'src="assets/dnr-logo.svg?rev=mobile-crop-1&amp;v=test"')
+        && str_contains($header_markup, 'class="mobile-brand-logo" data-theme-logo')
+        && str_contains($header_markup, '<noscript><img src="assets/dnr-logo.svg?rev=mobile-crop-1&amp;v=test"')
         && str_contains($header_markup, 'data-light-src="assets/dnr-logo.svg?rev=mobile-crop-1&amp;v=test"')
         && str_contains($header_markup, 'data-dark-src="assets/dnr-logo-dark.svg?rev=mobile-dark-1&amp;v=test"')
         && str_contains($header_markup, 'width="160" height="37"'),

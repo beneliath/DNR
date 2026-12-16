@@ -143,8 +143,9 @@ function subsplashGift(array $row, string $org): array
     $net = $money['value'] - $fee['value'];
     if ($net === 0) { $gift['reason'] = 'The donation has no positive net amount.'; return $gift; }
     $profile = $row['_embedded']['profile']['id'] ?? null;
-    if ($profile === null) { $gift['reason'] = 'The donation has no donor profile.'; return $gift; }
-    $gift['profile_id'] = subsplashUuid($profile);
+    // A settled gift can lack a donor. Keep its financial details in the snapshot.
+    // Publication to a connection still requires a matched profile.
+    if ($profile !== null) $gift['profile_id'] = subsplashUuid($profile);
     $date = $row['auth_date'] ?? '';
     if (!is_string($date) || !preg_match('/(?:Z|[+-]\d{2}:?\d{2})$/D', $date)) throw new SubsplashException('Subsplash returned a donation timestamp without a UTC offset.');
     try { $gift['donated_at'] = audienceDonationTimestamp($date, '', 'UTC'); }

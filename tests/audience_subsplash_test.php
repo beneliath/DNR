@@ -14,6 +14,10 @@ function subsplashFixtureGift(int $n, int $profile = 1): array {
 }
 $gift = subsplashFixtureGift(1);
 $parsed = subsplashGift($gift,'TEST0001');
+$anonymous=$gift;
+unset($anonymous['_embedded']['profile']);
+subsplashExpect(subsplashGift($anonymous,'TEST0001')===array_replace($parsed,['profile_id'=>null]),
+    'Settled gifts without a profile retain their financial details without creating an identity.');
 subsplashExpect($parsed['amount']==='120.00' && $parsed['donated_at']==='2026-11-01 18:00:00.000000','Exact minor-unit net amounts and UTC dates.');
 foreach (['pending','transfer pending','transfer_pending','failed','refunded','partial refund','disputed','deleted'] as $status) subsplashExpect(subsplashGift(array_replace($gift,['status'=>$status]),'TEST0001')['amount']===null,'Only settled gifts count.');
 $refunded=$gift; $refunded['_embedded']['refunds']=[['id'=>subsplashFixtureId(9),'amount'=>100]];

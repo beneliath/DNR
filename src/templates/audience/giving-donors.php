@@ -21,14 +21,15 @@ $conditions = match ($selected) {
 <?php endforeach; ?>
 </div>
 <div id="giving-donor-list"<?= $donorsOpen?'':' hidden' ?>>
-<p class="audience-help">First-time donors made their first recorded gift during this period. Retained donors gave in both periods. Lapsed donors gave in the comparison period only.</p>
+<p class="audience-help">First-time donors made their first recorded gift during this period. Retained donors gave in both periods. Lapsed donors gave in the comparison period only.
+<?php if (!empty($g['anonymousCount'])): ?>Gifts without a donor profile count toward giving totals only.<?php endif; ?></p>
 <header><h3><?= $cohortNames[$selected] ?></h3>
-<a href="<?= $h($url(['view'=>'contacts','rules'=>json_encode(['match'=>'all','rules'=>$conditions],JSON_THROW_ON_ERROR)])) ?>">Open in Connections to Save as a Segment</a></header>
+<a href="<?= $h($url(['view'=>'contacts','rules'=>json_encode(['match'=>'all','rules'=>$conditions],JSON_THROW_ON_ERROR)])) ?>"><?= $w['scope']==='subsplash'?'Open Matching Audience Members in Connections':'Open in Connections to Save as a Segment' ?></a></header>
 <div class="audience-table-scroll"><table class="data-table audience-table" data-mm-paginated-table>
 <thead><tr><th>Connection</th><th>Gifts</th><th>Net Giving</th><th>Prior Net</th></tr></thead>
 <tbody>
 <?php foreach (array_slice($ids,($page-1)*$size,$size) as $cid): $donor=$g['donors'][$cid]; ?>
-<tr><td><a href="<?= $h($url(['view'=>'contact','id'=>$cid,'tab'=>'giving'])) ?>"><?= $h($donor['name']) ?></a><?= $donor['archived']?' · Archived':'' ?></td>
+<tr><td><?php if (is_int($cid)): ?><a href="<?= $h($url(['view'=>'contact','id'=>$cid,'tab'=>'giving'])) ?>"><?= $h($donor['name']) ?></a><?= $donor['archived']?' · Archived':'' ?><?php else: ?><?= $h($donor['name']) ?><?php endif; ?></td>
 <td><?= number_format($donor['gifts']) ?></td><td><?= givingUsd($donor['net']) ?></td><td><?= givingUsd($donor['prior']) ?></td></tr>
 <?php endforeach; ?>
 <?php if (!$ids): ?><tr><td colspan="4" class="audience-empty">No donors in this group</td></tr><?php endif; ?>

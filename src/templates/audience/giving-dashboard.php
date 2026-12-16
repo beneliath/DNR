@@ -5,8 +5,8 @@ $schedules = $g['schedules'];
 $schedulesOpen = isset($_GET['schedule_page']);
 $projected = $schedules['available'] && (!$schedules['active'] || $schedules['unknown']<$schedules['active']);
 $fmtDay = static fn($date)=>$date->format('M j, Y');
-$givingParams = ['view'=>'analytics','section'=>'giving','range'=>$w['range'],'compare'=>$w['compare'],
-    'start'=>$w['start']->format('Y-m-d'),'end'=>$w['end']->format('Y-m-d')];
+$givingParams = givingDashboardParams($w);
+$hideUnmatched = $w['scope']==='audience';
 $rangeNames = ['30'=>'Last 30 Days','90'=>'Last 90 Days','365'=>'Last 365 Days','mtd'=>'Month to Date','ytd'=>'Year to Date','custom'=>'Custom Dates'];
 $cohortNames = ['all'=>'All Donors','first'=>'First-Time Donors','returning'=>'Returning Donors','retained'=>'Retained Donors','lapsed'=>'Lapsed Donors'];
 $selected = is_string($_GET['cohort'] ?? null) && isset($cohortNames[$_GET['cohort']]) ? $_GET['cohort'] : 'all';
@@ -29,15 +29,32 @@ $cards = [
 <section class="analytics-card">
     <form method="get" action="audience.php#giving-summary" class="analytics-filters" data-giving-filters>
         <?php audienceInputs(['view'=>'analytics','section'=>'giving']); ?>
+        <?php if ($donorsOpen) audienceInputs(['cohort'=>$selected]); ?>
         <label>Period<select name="range"><?php foreach ($rangeNames as $key=>$name): ?><option value="<?= $key ?>"<?= $w['range']===(string)$key?' selected':'' ?>><?= $name ?></option><?php endforeach; ?></select></label>
         <?php foreach (['start'=>'Custom Start','end'=>'Custom End'] as $field=>$caption): ?>
         <label><?= $caption ?><input type="date" name="<?= $field ?>" value="<?= $givingParams[$field] ?>" max="<?= $w['today']->format('Y-m-d') ?>"></label>
         <?php endforeach; ?>
         <label>Compare With<select name="compare"><option value="previous">Previous Period</option><option value="year"<?= $w['compare']==='year'?' selected':'' ?>>Same Dates Last Year</option></select></label>
-        <button class="primary" type="submit">Apply</button>
+        <button class="primary" type="submit" name="scope" value="<?= $w['scope'] ?>">Apply</button>
+        <button class="giving-scope" role="switch" type="submit" formaction="audience.php"
+            name="scope" value="<?= $hideUnmatched?'subsplash':'audience' ?>" aria-checked="<?= $hideUnmatched?'true':'false' ?>"
+            aria-description="When on, only gifts matched to a MessageMonkey audience email are shown. Turn off to include all Subsplash gifts.">
+            Hide Non-Attributable Gifts
+        </button>
     </form>
-    <p class="audience-help"><?= $fmtDay($w['start']) ?> – <?= $fmtDay($w['end']) ?> compared with <?= $fmtDay($w['from']) ?> – <?= $fmtDay($w['to']) ?> · <?= $h($w['today']->getTimezone()->getName()) ?></p>
+    <p class="audience-help giving-context">
+        <span><?= $fmtDay($w['start']) ?> – <?= $fmtDay($w['end']) ?> compared with <?= $fmtDay($w['from']) ?> – <?= $fmtDay($w['to']) ?> · <?= $h($w['today']->getTimezone()->getName()) ?></span>
+        <span class="giving-scope-note" role="status">
+            <?php if (!$hideUnmatched): ?>
+                <?php if ($g['unmatchedCount']): ?>
+                Includes <strong><?= number_format($g['unmatchedCount']) ?> <?= $g['unmatchedCount']===1?'gift':'gifts' ?> · <?= givingUsd($g['unmatchedNet']) ?> net</strong> without a matching audience email.
+                <?php else: ?>No unmatched Subsplash gifts in this period.<?php endif; ?>
+            <?php endif; ?>
+        </span>
+    </p>
+    <p class="audience-help" role="alert" data-giving-error hidden>Couldn’t update giving totals. Your previous results are still shown. Try again.</p>
 </section>
+<div class="giving-results" data-giving-scope="<?= $w['scope'] ?>">
 <div class="giving-cards"<?php if (empty($error)): ?> id="giving-summary"<?php endif; ?>>
     <?php foreach ($cards as [$label,$value,$note]): ?>
     <section class="analytics-card"><h2><?= $label ?></h2><strong><?= $h($value) ?></strong><small><?= $h($note) ?></small></section>
@@ -94,5 +111,6 @@ $cards = [
         </div><?php endif; ?>
     </section>
     <?php endforeach; ?>
+</div>
 </div>
 </div>

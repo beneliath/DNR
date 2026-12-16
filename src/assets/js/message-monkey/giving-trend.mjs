@@ -58,8 +58,10 @@ export function initializeGivingTrend() {
     cursor.addEventListener('focus', () => show(cursor.valueAsNumber));
     cursor.addEventListener('input', () => show(cursor.valueAsNumber));
     cursor.addEventListener('blur', hide);
-    document.addEventListener('keydown', event => {
+    const onKey = event => {
         if (active && event.key === 'Escape') hide();
-    });
+    };
+    document.addEventListener('keydown', onKey);
     cursor.hidden = false;
+    return () => document.removeEventListener('keydown', onKey);
 }

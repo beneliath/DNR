@@ -27,6 +27,12 @@ try{
     foreach (['admin','editor','reviewer'] as $role) {
         $report=$clients[$role]($dashboard);
         $expect($report['status']===($role==='reviewer'?403:200),'Giving Dashboard permission for '.$role);
+        $allReport=$clients[$role]($dashboard.'&scope=subsplash');
+        $expect($allReport['status']===$report['status'],'Both giving scopes require the same permission.');
+        if ($role!=='reviewer') $expect(str_contains($report['body'],'value="subsplash" aria-checked="true"')
+            && str_contains($allReport['body'],'value="audience" aria-checked="false"')
+            && str_contains($allReport['body'],'Hide Non-Attributable Gifts')
+            && str_contains($allReport['body'],'giving-scope-note'),'Unmatched gifts are hidden by default and can be included.');
         if ($role!=='reviewer') $expect(str_contains($report['body'],'Giving Dashboard') && str_contains($report['body'],'Donor Retention')
             && str_contains($report['body'],'id="giving-donor-list" hidden')
             && str_contains($report['body'],'id="giving-schedule-list" hidden')
@@ -37,6 +43,7 @@ try{
         $export=$clients[$role]($path.'&download=skipped');
         $expect($export['status']===($role==='admin'?200:403),'Skipped CSV access for '.$role);
     }
+    $expect($clients['editor']($dashboard.'&scope=invalid')['status']===400,'Unknown giving scopes are rejected.');
     $expanded=$clients['editor']($dashboard.'&cohort=first&schedule_page=1');
     $expect(str_contains($expanded['body'],'id="giving-donor-list">')
         && str_contains($expanded['body'],'id="giving-schedule-list">'),'Linked lists open with their summary cards.');
