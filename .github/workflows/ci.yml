@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# Pull public images without using the hosted runner's Docker Hub credentials.
+# The release job logs in to GHCR separately, outside the checkout.
+env:
+  DOCKER_CONFIG: /home/runner/.docker-moed-ci
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
