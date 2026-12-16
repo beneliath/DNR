@@ -1,7 +1,7 @@
 [
   {
     "repository": "ghcr.io/beneliath/dnr/app",
-    "reviewed_image": "ghcr.io/beneliath/dnr/app@sha256:cc50e6e2cc45b8060a6b627981e0bd3d6bf8cb8c35aab26128b4349218b00dc5",
+    "reviewed_image": "ghcr.io/beneliath/dnr/app@sha256:86b61103be5eb66869ccc626c80bbf1bf5bebd4b62245e56225105230292c480",
     "version": "3.0.2",
     "os": "debian 13.8",
     "dockerfile": "Dockerfile",
@@ -20,6 +20,7 @@
       {"id": "CVE-2026-119373", "severity": "HIGH", "version": "3.46.1-7+deb13u2", "packages": ["libsqlite3-0"]},
       {"id": "CVE-2026-119374", "severity": "HIGH", "version": "3.46.1-7+deb13u2", "packages": ["libsqlite3-0"]},
       {"id": "CVE-2026-119379", "severity": "HIGH", "version": "3.46.1-7+deb13u2", "packages": ["libsqlite3-0"]},
+      {"id": "CVE-2026-119586", "severity": "HIGH", "version": "3.46.1-7+deb13u2", "packages": ["libsqlite3-0"]},
       {"id": "CVE-2026-12064", "severity": "HIGH", "version": "8.14.1-2+deb13u7", "packages": ["curl", "libcurl3t64-gnutls", "libcurl4t64"]},
       {"id": "CVE-2026-137992", "severity": "HIGH", "version": "2.9.0-1~deb13u1", "packages": ["libexpat1"]},
       {"id": "CVE-2026-16742", "severity": "HIGH", "version": "257.13-1~deb13u1", "packages": ["libsystemd0", "libudev1"]},
@@ -52,12 +53,13 @@
       {"id": "CVE-2026-86144", "severity": "HIGH", "version": "2.12.7+dfsg+really2.9.14-2.1+deb13u3", "packages": ["libxml2"]},
       {"id": "CVE-2026-88806", "severity": "HIGH", "version": "2:1.8.12-1", "packages": ["libx11-6", "libx11-data"]},
       {"id": "CVE-2026-88807", "severity": "HIGH", "version": "1:0.9.12-1", "packages": ["libxrender1"]},
+      {"id": "CVE-2026-91094", "severity": "HIGH", "version": "1.22.22", "packages": ["dpkg"]},
       {"id": "CVE-2026-9538", "severity": "HIGH", "version": "5.40.1-6+deb13u1", "packages": ["libperl5.40", "perl", "perl-base", "perl-modules-5.40"]}
     ]
   },
   {
     "repository": "ghcr.io/beneliath/dnr/ingress",
-    "reviewed_image": "ghcr.io/beneliath/dnr/ingress@sha256:4f537d4e3f86430881d2d1c0269b5324dddf6a5eea0ff146751667e75fa6892c",
+    "reviewed_image": "ghcr.io/beneliath/dnr/ingress@sha256:55dbbf1ffb748d06aaba95c14ce829ac851bbd0b1c34bbb4c3961294b626e7bd",
     "version": "3.0.2",
     "os": "debian 13.8",
     "dockerfile": "docker/ingress.Dockerfile",
@@ -73,6 +75,7 @@
       {"id": "CVE-2026-119373", "severity": "HIGH", "version": "3.46.1-7+deb13u2", "packages": ["libsqlite3-0"]},
       {"id": "CVE-2026-119374", "severity": "HIGH", "version": "3.46.1-7+deb13u2", "packages": ["libsqlite3-0"]},
       {"id": "CVE-2026-119379", "severity": "HIGH", "version": "3.46.1-7+deb13u2", "packages": ["libsqlite3-0"]},
+      {"id": "CVE-2026-119586", "severity": "HIGH", "version": "3.46.1-7+deb13u2", "packages": ["libsqlite3-0"]},
       {"id": "CVE-2026-12064", "severity": "HIGH", "version": "8.14.1-2+deb13u7", "packages": ["curl", "libcurl4t64"]},
       {"id": "CVE-2026-137992", "severity": "HIGH", "version": "2.9.0-1~deb13u1", "packages": ["libexpat1"]},
       {"id": "CVE-2026-16742", "severity": "HIGH", "version": "257.13-1~deb13u1", "packages": ["libsystemd0", "libudev1"]},
@@ -97,6 +100,7 @@
       {"id": "CVE-2026-86142", "severity": "HIGH", "version": "2.12.7+dfsg+really2.9.14-2.1+deb13u3", "packages": ["libxml2"]},
       {"id": "CVE-2026-86143", "severity": "HIGH", "version": "2.12.7+dfsg+really2.9.14-2.1+deb13u3", "packages": ["libxml2"]},
       {"id": "CVE-2026-86144", "severity": "HIGH", "version": "2.12.7+dfsg+really2.9.14-2.1+deb13u3", "packages": ["libxml2"]},
+      {"id": "CVE-2026-91094", "severity": "HIGH", "version": "1.22.22", "packages": ["dpkg"]},
       {"id": "CVE-2026-9538", "severity": "HIGH", "version": "5.40.1-6+deb13u1", "packages": ["libperl5.40", "perl", "perl-base", "perl-modules-5.40"]}
     ]
   }

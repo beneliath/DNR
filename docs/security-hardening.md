@@ -76,6 +76,20 @@ The final build still scans all five immutable images. A fixable high or
 critical issue blocks publication, as does an unassigned finding at either
 severity. Never edit a deadline just to pass a build.
 
+#### 3.0.2 app and ingress review, December 16, 2026 UTC
+
+The pinned scanner reproduced two additional high findings on the Debian 13.8
+images from [run 49718503731](https://github.com/beneliath/DNR/actions/runs/49718503731).
+The scan reported no fixed package versions. Inspection of both exported filesystems
+and installed package lists found neither affected command-line tool.
+
+- [CVE-2026-91094](https://security-tracker.debian.org/tracker/CVE-2026-91094) concerns unpacking Debian source packages. Both images contain `dpkg` 1.22.22 and lack `dpkg-source`, `dpkg-dev` and the `Dpkg/Source` Perl modules.
+- [CVE-2026-119586](https://security-tracker.debian.org/tracker/CVE-2026-119586) concerns the SQLite shell's recovery command. Both images contain `libsqlite3-0` 3.46.1-7+deb13u2 and lack the `sqlite3` shell.
+
+The [review register](../operations/release-image-reviews.json) retains the
+existing owner and December 20 deadline. Reassess before adding either tool or
+changing the image recipes.
+
 On the deployment host, run `python3 scripts/security_scans.py deployed` under the deployment operator. Check the named Compose projects and optional services in the inventory under `~/.local/state/moed-scans/`. Install the [operator cron entries](../operations/security-checks.cron) only after checking the host paths, project name, time zone, backup window, Docker access and alert forwarding for `moed-security`. These schedule daily rescans of the installed image IDs and a weekly isolated NAS restore. Retain the evidence in restricted storage and review failures promptly.
 
 ## Recovery drill
