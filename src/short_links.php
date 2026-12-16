@@ -213,13 +213,13 @@ $intro = match (true) {
             <?php if ($context !== ''): ?>
                 <a href="view_speaker.php?id=<?php echo (int) $filters['speaker_id']; ?>"><?php echo $h($context); ?></a><span aria-hidden="true">/</span>
             <?php endif; ?>
-            <span aria-current="page"><?= $h($reportTitle) ?></span>
+            <span aria-current="page"><?php echo $h($reportTitle); ?></span>
         </nav>
     <?php elseif ($mediaContext): ?>
         <nav class="breadcrumb" aria-label="Breadcrumb">
             <a href="media.php">Media</a><span aria-hidden="true">/</span>
-            <a href="media.php?id=<?= (int) $mediaContext['id'] ?>"><?= $h($mediaContext['title']) ?></a><span aria-hidden="true">/</span>
-            <span aria-current="page"><?= $h($reportTitle) ?></span>
+            <a href="media.php?id=<?php echo (int) $mediaContext['id']; ?>"><?php echo $h($mediaContext['title']); ?></a><span aria-hidden="true">/</span>
+            <span aria-current="page"><?php echo $h($reportTitle); ?></span>
         </nav>
     <?php elseif ($activeLink !== null): ?>
         <nav class="breadcrumb" aria-label="Breadcrumb">

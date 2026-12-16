@@ -113,9 +113,13 @@ if ($editing) {
 <main class="container media-page">
     <?php if ($editing || $post): ?>
         <nav class="breadcrumb" aria-label="Breadcrumb">
-            <a href="media.php<?= !empty($post['is_archived']) ? '?status=archived' : '' ?>">Media</a><span aria-hidden="true">/</span>
-            <?php if ($editing && $post): ?><a href="media.php?id=<?= $id ?>"><?= $h($post['title']) ?></a><span aria-hidden="true">/</span><?php endif; ?>
-            <span aria-current="page"><?= $h($editing ? $title : $post['platform']) ?></span>
+            <a href="media.php<?php echo !empty($post['is_archived']) ? '?status=archived' : ''; ?>">Media</a>
+            <span aria-hidden="true">/</span>
+            <?php if ($editing && $post): ?>
+                <a href="media.php?id=<?php echo $id; ?>"><?php echo $h($post['title']); ?></a>
+                <span aria-hidden="true">/</span>
+            <?php endif; ?>
+            <span aria-current="page"><?php echo $h($editing ? $title : $post['platform']); ?></span>
         </nav>
     <?php endif; ?>
     <?php if ($error): ?><p class="error" role="alert"><?= $h($error) ?></p><?php endif; ?>

@@ -35,11 +35,11 @@
 <?php if (!$list['posts']): ?>
 <section class="media-empty">
     <?php if ($filters['q'] !== '' || $selectedSpeaker || $filters['platform'] !== ''): ?>
-        <h2>No matching posts</h2><p>Try another search or <a href="media.php?status=<?= $status ?>">clear the filters</a>.</p>
+        <h2>No Matching Posts</h2><p>Try another search or <a href="media.php?status=<?= $status ?>">clear the filters</a>.</p>
     <?php elseif ($status === 'archived'): ?>
-        <h2>No archived posts</h2><p>Archived posts keep their links and statistics.</p>
+        <h2>No Archived Posts</h2><p>Archived posts keep their links and statistics.</p>
     <?php else: ?>
-        <h2>No media posts yet</h2>
+        <h2>No Media Posts Yet</h2>
         <p>Use a separate post for each platform, even when you share the same video. Each post tracks visits independently.</p>
         <?php if ($canEdit): ?><p>Choose <strong>New Media Post</strong> to start with a speaker, a title and a platform. You can add the post URL later.</p><?php endif; ?>
     <?php endif; ?>
