@@ -16,7 +16,8 @@ function renderAudienceAnalytics(AudienceStore $store,array $audience,string $vi
         $now=new DateTimeImmutable('now',userDisplayTimezone());
         try { $givingWindow=givingWindow($_GET,$now); }
         catch (InvalidArgumentException $e) { http_response_code(400); $error=$e->getMessage(); $givingWindow=givingWindow([],$now); }
-        $givingData=givingDashboard($store,$givingWindow);
+        // Keep the checkpoint, its gifts and the published contact links consistent across a sync.
+        $givingData=$store->transaction(static fn()=>givingDashboard($store,$givingWindow));
         $givingFunds=$givingData['funds'];
         $section='giving'; $pageTitle='Giving Dashboard';
         $themeKey=currentAccountKey().':'.$actor.':'.$audienceId;

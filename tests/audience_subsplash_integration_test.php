@@ -26,6 +26,7 @@ $profiles[subsplashFixtureId(6)]['phone_number']=['country'=>['calling_code'=>'+
 $profiles[subsplashFixtureId(6)]['_embedded']['address']=['street'=>'123 Example Street','city'=>'Example City','state'=>'TN','postal_code'=>'37024','country'=>'US'];
 
 for($n=1;$n<=103;$n++)$gifts[]=subsplashFixtureGift($n,1+($n%7))+['updated_at'=>'2026-11-01T18:00:00Z'];
+unset($gifts[5]['_embedded']['profile']); // One of the 14 unmatched gifts has no profile at all.
 $gifts[]=array_replace(subsplashFixtureGift(104),['status'=>'pending','updated_at'=>'2026-11-01T18:00:00Z']);
 $s->saveDonation($ids[0],['amount'=>'999.00','donated_at'=>'2026-01-01']);
 $original=$s->all('SELECT * FROM marketing_donations WHERE contact_id=?',[$ids[0]]);
@@ -131,12 +132,38 @@ $finish=static function()use($db,$s,$transport):void {for($n=0;$n<30;$n++){proce
 $finish();
 $stats=audienceJson(subsplashSettings($s)['stats_json']);
 subsplashExpect(($s->one('SELECT recurring_id FROM marketing_donations WHERE subsplash_id=?',[$gifts[0]['id']])['recurring_id']??null)===subsplashFixtureId(910),'Published gift retains its recurring plan.');
-subsplashExpect($stats['mode']==='full' && $stats['fetched']===104 && $stats['checkpoint']['version']===2,'The first successful full download establishes a checkpoint.');
+subsplashExpect($stats['mode']==='full' && $stats['fetched']===104 && $stats['checkpoint']['version']===SUBSPLASH_SNAPSHOT_VERSION,'The first successful full download establishes a checkpoint.');
 $dashboard=givingDashboard($s,givingWindow([],new DateTimeImmutable('2026-11-01 23:30:00',$zone)));
 subsplashExpect($dashboard['count']===89 && $dashboard['net']===89*12000 && $dashboard['fees']===89*345,'Published fee and net totals reconcile.');
 subsplashExpect($dashboard['groups']['Funds and Sub-Funds']['Missions › Pantry']===10000 && $dashboard['groups']['Funds and Sub-Funds']['Missions']===2345,'Splits and sub-funds are allocated only once.');
 subsplashExpect($dashboard['schedules']['active']===1 && $dashboard['schedules']['forecast']===4500*26 && count($dashboard['schedules']['rows'])===4,'Only active schedules count toward projections.');
 subsplashExpect(count(givingSchedules($s,$ids[1])['rows'])===4 && !givingSchedules($other)['rows'],'Profiles and audiences isolate schedules.');
+$allWindow=givingWindow(['scope'=>'subsplash'],new DateTimeImmutable('2026-11-01 23:30:00',$zone));
+$allGifts=givingDashboard($s,$allWindow);
+subsplashExpect($allGifts['count']===103 && $allGifts['net']===103*12000 && $allGifts['gross']===103*12345 && $allGifts['fees']===103*345
+    && $allGifts['unmatchedCount']===14 && $allGifts['unmatchedNet']===14*12000 && $allGifts['anonymousCount']===1,
+    'Each settled Subsplash gift counts once, including unlinked gifts and excluding pending gifts.');
+subsplashExpect($allGifts['timeline']['2026-11-01']===[103,103*12000] && (int)$allGifts['summary']['mtd']===103*12000
+    && (int)$allGifts['summary']['ytd']===103*12000 && array_sum($allGifts['groups']['Gift Type'])===$allGifts['net']
+    && array_sum($allGifts['groups']['Funds and Sub-Funds'])===$allGifts['gross'],
+    'The trend, calendar totals and breakdowns use the same gift population.');
+subsplashExpect(count($allGifts['cohorts']['all'])===7 && count($dashboard['cohorts']['all'])===6
+    && $dashboard['unmatchedCount']===0 && $allGifts['donors']['profile:'.subsplashFixtureId(7)]['gifts']===13,
+    'An unlinked profile counts once. A gift without a profile adds no donor.');
+$db->begin_transaction();
+try {
+    $s->write("UPDATE marketing_subsplash_gifts SET donated_at='2026-07-16 12:00:00' WHERE audience_id=? AND run_key=? AND remote_id=?",
+        [$s->audienceId,$stats['checkpoint']['run'],subsplashFixtureId(13)]);
+    $s->write("INSERT INTO marketing_subsplash_gifts (audience_id,run_key,remote_id,donated_at,amount,source_status)
+        VALUES (?,?,?,'2026-11-01 18:00:00',123,'paid')",[$s->audienceId,bin2hex(random_bytes(16)),subsplashFixtureId(1)]);
+    $s->write("UPDATE marketing_giving_schedules SET contact_id=NULL WHERE audience_id=? AND status='active'",[$s->audienceId]);
+    $comparison=givingDashboard($s,$allWindow);
+    subsplashExpect($comparison['priorCount']===1 && $comparison['previous']===12000 && $comparison['count']===102
+        && $comparison['cohorts']['retained']===['profile:'.subsplashFixtureId(7)] && $comparison['retention']===100.0,
+        'The comparison tracks unmatched profiles across periods and excludes unpublished runs.');
+    subsplashExpect($comparison['schedules']['active']===1 && givingSchedules($s)['active']===0,
+        'Only the all-gifts view projects unmatched schedules.');
+} finally { $db->rollback(); }
 $api=subsplashApiActivity($s,subsplashSettings($s));
 subsplashExpect($api['failed']>0 && $api['last'] && $api['requests']===array_sum($api['hours']) && $stats['added']===89,'Only measured calls appear in the activity monitor.');
 $scheduledAmount=5500;

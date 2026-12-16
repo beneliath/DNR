@@ -202,7 +202,21 @@ html:has(.analytics-report-layout){scrollbar-gutter:stable}
 :is(.analytics-workspace,.analytics-home-heading) .analytics-reference-filters :is(.analytics-range-trigger,.analytics-message-control>button,select),
 .analytics-workspace :is(.analytics-inline-controls,.analytics-report-settings,.analytics-builder-controls) :is(select,input,textarea){font-size:var(--analytics-text-size)}
 
+.giving-dashboard .analytics-filters button.giving-scope{
+  display:inline-flex;align-items:center;gap:.55rem;margin:0 0 0 auto;padding:0;min-height:38px;width:auto;max-width:100%;
+  background:transparent;color:inherit;border:0;box-shadow:none;cursor:pointer;
+  font-size:.875rem;font-weight:600;white-space:normal;text-align:left
+}
+.giving-scope::before{
+  content:"";flex:none;width:2.25rem;height:1.25rem;border-radius:1rem;
+  background:radial-gradient(circle,white .42rem,transparent .47rem) left center/1.25rem 100% no-repeat #64748b
+}
+.giving-scope[aria-checked="true"]::before{background-position:right center;background-color:#6755d9}
+@media(prefers-reduced-motion:no-preference){.giving-scope::before{transition:background-position .15s,background-color .15s}}
+.giving-scope:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 .giving-dashboard{container-type:inline-size;min-width:0;grid-template-columns:minmax(0,1fr)}
+@container(min-width:1040px) and (max-width:1220px){.giving-dashboard .analytics-filters .date-picker-field{width:178px}}
+.giving-results{display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
 /* Leave room for the pinned dashboard title and a gap above the first row. */
 #giving-summary{scroll-margin-top:calc(var(--audience-shell-offset) + var(--audience-topbar-height,68px) + var(--analytics-heading-height,88px) + 16px)}
 .giving-dashboard .analytics-card{min-width:0}
@@ -222,6 +236,10 @@ html:has(.analytics-report-layout){scrollbar-gutter:stable}
 .giving-dashboard .giving-cards h2{font-size:15px}
 .giving-dashboard header,.giving-key{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:8px 0 18px}
 .giving-dashboard .audience-help{margin:16px 0}
+.giving-context{display:grid;grid-template-columns:3fr 2fr;gap:6px 16px}
+.giving-scope-note{color:var(--amount-color);text-align:right;min-height:1lh}
+@container(max-width:1150px){.giving-context{grid-template-columns:1fr}.giving-scope-note{text-align:left}}
+@container(max-width:550px){.giving-scope-note{min-height:2lh}}
 .giving-dashboard .audience-table-scroll{max-width:100%;overflow:auto}
 .giving-plot{display:block;width:100%;height:185px;color:var(--audience-primary)}
 .giving-plot polyline{stroke:var(--amount-color)}
@@ -281,5 +299,5 @@ html:has(.analytics-report-layout){scrollbar-gutter:stable}
 .giving-disclosure h2 button:focus-visible{outline:2px solid var(--audience-link);outline-offset:5px;border-radius:4px}
 .giving-disclosure>div[hidden]{display:none}
 .giving-disclosure .giving-cards>div{border:1px solid var(--audience-border);border-radius:10px;padding:14px}
-.giving-dashboard>.giving-cards{grid-template-columns:repeat(4,minmax(0,1fr))}
-@container(max-width:950px){.giving-dashboard>.giving-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.giving-results>.giving-cards{grid-template-columns:repeat(4,minmax(0,1fr))}
+@container(max-width:950px){.giving-results>.giving-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}

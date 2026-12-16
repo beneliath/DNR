@@ -1982,6 +1982,30 @@ html .audience-app .audience-actions:has(>.action-icon-button,>form>.action-icon
 .campaign-editor-title>button{flex:none}
 .campaign-editor-heading>.audience-actions{align-items:center}
 
+/* The email spans the checklist and footer rows. Keep the stacked mobile layout in normal flow. */
+@media screen and (min-width:861px) and ((hover:hover) or (pointer:fine) or (min-width:1025px)){
+  body.audience-app:has(.campaign-checklist-layout .campaign-email-frame){height:100dvh}
+  .audience-content:has(.campaign-checklist-layout .campaign-email-frame){
+    display:grid;min-height:0;grid-template-columns:minmax(0,1fr);
+    /* Heading, optional success and error notices, checklist, footer. */
+    grid-template-rows:auto auto auto minmax(0,1fr) auto
+  }
+  .audience-page-body:has(>.campaign-checklist-layout .campaign-email-frame){
+    display:grid;grid-area:2/1/-1;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr);min-height:0
+  }
+  .audience-page-body:has(>.campaign-checklist-layout .campaign-email-frame)+.app-footer{
+    grid-area:-2/1/-1;width:fit-content;max-width:48%
+  }
+  .campaign-checklist-layout:has(.campaign-email-frame){
+    grid-area:-3/1/-1;grid-template-rows:subgrid;row-gap:0;align-items:stretch;min-height:0
+  }
+  .campaign-checklist-layout:has(.campaign-email-frame)>.campaign-checklist{overflow:auto}
+  .campaign-content-preview:has(>.campaign-email-frame){
+    grid-area:1/2/-1;display:flex;flex-direction:column;align-self:stretch;min-height:0;overflow:auto
+  }
+  .campaign-content-preview>.campaign-email-frame{flex:1;min-height:0;height:auto}
+}
+
 @media(max-width:1200px){.campaign-recent-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.campaign-recent-grid{grid-template-columns:minmax(0,1fr)}}
 

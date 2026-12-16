@@ -28,7 +28,7 @@ function dashboard(query) {
         $error = '';
         try { $givingWindow = givingWindow($_GET, $now); }
         catch (InvalidArgumentException $e) { $error = $e->getMessage(); $givingWindow = givingWindow([], $now); }
-        $givingData = ['known'=>0, 'count'=>0, 'net'=>0, 'previous'=>0, 'priorCount'=>0, 'priorDonors'=>0, 'retention'=>null,
+        $givingData = ['known'=>0, 'count'=>0, 'net'=>0, 'previous'=>0, 'priorCount'=>0, 'priorDonors'=>0, 'retention'=>null, 'unmatchedCount'=>0,
             'cohorts'=>array_fill_keys(['all','first','returning','retained','lapsed'], []), 'summary'=>['mtd'=>0, 'ytd'=>0],
             'schedules'=>['available'=>false], 'groups'=>['Gift Type'=>[], 'Donor History'=>[]]];
         echo '<!doctype html><html lang="en">';
@@ -49,14 +49,21 @@ function dashboard(query) {
         const page = await browser.newPage({viewport:{width:1500,height:1000}});
         page.setDefaultTimeout(4500);
         const errors = [], saves = [];
+        let waitForGiving, failGiving = false;
         page.on('pageerror', error => errors.push(error.message));
-        await page.route('**/*',route=>{
+        await page.route('**/*',async route=>{
             const req=route.request(),url=new URL(req.url());
             if (url.hostname!=='giving.test') return route.abort();
             if (url.pathname==='/audience.php') {
                 if (req.method()==='GET') {
                     const view=url.searchParams.get('view');
-                    if (view==='analytics') return route.fulfill({contentType:'text/html',body:dashboard(url.search.slice(1))});
+                    if (view==='analytics') {
+                        if (req.resourceType()==='fetch') {
+                            if (failGiving) return route.fulfill({status:503});
+                            await waitForGiving;
+                        }
+                        return route.fulfill({contentType:'text/html',body:dashboard(url.search.slice(1))});
+                    }
                     return route.fulfill({contentType:'text/html',body:view==='flow'?editor:view==='designer'?designer:report(url.searchParams.get('giving_days')||7)});
                 }
                 const data=Object.fromEntries(new URLSearchParams(req.postData()));
@@ -109,11 +116,51 @@ function dashboard(query) {
         for (const width of [1500,390]) {
             await page.setViewportSize({width,height:800});
             await page.goto('https://giving.test/audience.php?view=analytics&section=giving&cohort=all#giving-donors');
+            await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+            const toggle=page.getByRole('switch',{name:'Hide Non-Attributable Gifts'});
+            assert.equal(await toggle.getAttribute('aria-checked'),'true');
+            assert.equal(await page.locator('.giving-scope-note').innerText(),'');
+            assert.ok(await toggle.evaluate(el=>Math.abs(el.getBoundingClientRect().right-el.form.getBoundingClientRect().right)<2));
+            const original=await toggle.elementHandle();
+            const position=await toggle.boundingBox();
+            const cards=await page.locator('#giving-summary').boundingBox();
+            if (width===390) {
+                // Mobile tables add disclosure controls that aren't in the server response.
+                await page.locator('#giving-donor-list').evaluate(list=>{
+                    const button=document.createElement('button');
+                    button.setAttribute('aria-controls','mobile-donor-details');
+                    list.append(button);
+                });
+            }
+            let release;
+            waitForGiving=new Promise(resolve=>{release=resolve;});
+            await toggle.click();
+            await page.locator('.page-loading-indicator').waitFor({state:'visible'});
+            assert.deepEqual(await toggle.boundingBox(),position);
+            assert.equal(await toggle.getAttribute('aria-checked'),'false');
+            release();
+            await page.waitForURL(/scope=subsplash/);
+            await page.locator('.page-loading-indicator').waitFor({state:'detached'});
+            assert.ok(await original.evaluate(el=>el.isConnected));
+            assert.deepEqual(await toggle.boundingBox(),position);
+            assert.equal((await page.locator('#giving-summary').boundingBox()).y,cards.y);
+            assert.match(await page.locator('.giving-scope-note').innerText(),/No unmatched/);
             await page.locator('[data-giving-filters] select[name=range]').selectOption('30');
             await Promise.all([page.waitForURL(/range=30.*#giving-summary$/),apply.click()]);
+            assert.equal(new URL(page.url()).searchParams.get('scope'),'subsplash');
+            assert.ok(await page.locator('a[href*="cohort=retained"][href*="scope=subsplash"]').count());
             const gap=await page.evaluate(()=>document.querySelector('.giving-cards').getBoundingClientRect().top
                 - document.querySelector('.audience-sticky-heading').getBoundingClientRect().bottom);
             assert.ok(gap>0 && gap<24, `Unexpected gap of ${gap}px above results at ${width}px`);
+            await Promise.all([page.waitForURL(/scope=audience/),toggle.press('Space')]);
+            assert.equal(await toggle.getAttribute('aria-checked'),'true');
+            assert.equal(new URL(page.url()).searchParams.get('range'),'30');
+            failGiving=true;
+            await toggle.click();
+            await page.locator('[data-giving-error]').waitFor({state:'visible'});
+            assert.equal(await toggle.getAttribute('aria-checked'),'true');
+            assert.equal(new URL(page.url()).searchParams.get('scope'),'audience');
+            failGiving=false;
             await page.getByRole('textbox',{name:/Custom End/}).fill('11/01/2026');
             await Promise.all([page.waitForURL(/range=custom/),apply.click()]);
             assert.ok(await page.getByRole('alert').evaluate(el=>el.getBoundingClientRect().top

@@ -638,6 +638,10 @@ html.has-js .sidebar-scroll-area:not([data-nav-scroll-ready]) {
   color: var(--text);
 }
 
+.app-shell-header [data-theme-logo]:not([src]) {
+  display: none;
+}
+
 .app-brand-logo {
   display: block;
   width: 100%;
@@ -986,6 +990,7 @@ html body .container > .profile-form {
 
 .profile-picture-card {
   display: grid;
+  container: profile-picture / inline-size;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 24px;
@@ -1014,12 +1019,29 @@ html body .container > .profile-form {
   min-width: 0;
 }
 
+/* Keep the filename visible beside the native button in narrow cards. */
+@container profile-picture (max-width: 23.5rem) {
+  .profile-picture-controls {
+    grid-column: 1 / -1;
+  }
+}
+
 .profile-picture-controls input[type="file"] {
   display: block;
   width: 100%;
   max-width: 34rem;
   margin-bottom: 12px;
+  /* Rounding the entire field clips the outside corners of its picker button. */
+  border-radius: 0 !important;
   color: var(--text);
+  font-size: 0.875rem;
+}
+
+.profile-picture-controls input[type="file"]::file-selector-button {
+  appearance: none;
+  margin: 0 10px 0 0;
+  font-family: inherit;
+  cursor: pointer;
 }
 
 .profile-picture-controls .field-help {
@@ -1283,12 +1305,17 @@ html body .container > .profile-form {
   color: var(--text) !important;
 }
 
+.mobile-theme-button {
+  -webkit-tap-highlight-color: color-mix(in srgb, var(--primary) 18%, transparent);
+}
+
 .mobile-theme-button:hover,
+.mobile-theme-button:active,
 .mobile-theme-button:focus-visible {
-  border-color: color-mix(in srgb, var(--nav-hover-fg) 48%, transparent) !important;
-  background: var(--nav-hover-bg) !important;
-  color: var(--nav-hover-fg) !important;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--nav-hover-fg) 18%, transparent);
+  border-color: var(--control-hover-border) !important;
+  background: var(--control-hover-bg) !important;
+  color: var(--control-hover-fg) !important;
+  box-shadow: var(--focus-ring);
 }
 
 .mobile-app-bar,
@@ -3457,6 +3484,7 @@ html body .task-record-search-dialog .task-subject-result:is(:hover, :focus-visi
 }
 
 /* Buttons */
+.profile-picture-controls input[type="file"]::file-selector-button,
 html body :is(
   button:not(.nav-link):not(.sidebar-logout-button):not(.mobile-menu-button):not(.mobile-theme-button):not(.sidebar-backdrop):not(.action-icon-button):not(.sort-button):not(.filter-button):not(.address-region-trigger):not(.address-region-option, .calendar-day-toggle, .calendar-day-popover-close, .account-identity-switch, .date-picker-trigger, .date-picker-calendar button),
   input[type="button"], input[type="submit"], input[type="reset"], [role="button"],
@@ -3498,12 +3526,14 @@ html body :is(.button-primary, .action-primary, .button-add, .save-button, .save
   background: var(--primary-hover) !important;
   color: var(--primary-button-fg) !important;
 }
+.profile-picture-controls input[type="file"]::file-selector-button,
 html body :is(.sort-button, .filter-button, .action-button, .button-secondary, .cancel-button, .button-cancel, .back-button, .add-contact-btn, .add-presentation-btn, .archive-button, .restore-button) {
   border: 1px solid var(--border-strong) !important;
   background: var(--surface) !important;
   color: var(--text) !important;
 }
 
+.profile-picture-controls input[type="file"]:enabled:is(:hover, :focus-visible)::file-selector-button,
 html body :is(.sort-button, .filter-button, .action-button, .button-secondary, .cancel-button, .button-cancel, .back-button, .add-contact-btn, .add-presentation-btn, .archive-button, .restore-button):hover:not(:disabled):not([aria-disabled="true"]),
 html body :is(.sort-button, .filter-button, .action-button, .button-secondary, .cancel-button, .button-cancel, .back-button, .add-contact-btn, .add-presentation-btn, .archive-button, .restore-button):focus-visible:not(:disabled):not([aria-disabled="true"]) {
   border-color: var(--control-hover-border) !important;

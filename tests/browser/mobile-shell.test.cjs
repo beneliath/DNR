@@ -15,9 +15,11 @@ function fixture(account, preview) {
     const banners = (account ? '<section class="account-identity-banner"><span class="account-identity-label"><strong>Shalom in Messiah Ministries</strong><span class="account-primary-badge">Primary Account</span></span><a href="accounts.php">Switch Account</a></section>' : '')
         + (preview ? '<section class="role-preview-banner"><div class="role-preview-banner-copy"><strong>Reviewer Preview</strong><span>Viewing this Account as a reviewer</span></div></section>' : '');
     return '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">'
+        + '<script src="assets/js/theme-init.min.js"></script>'
         + '<link rel="stylesheet" href="assets/css/style.min.css"><link rel="stylesheet" href="assets/css/modern.min.css">'
         + '<link rel="stylesheet" href="assets/css/pages/reimbursements.min.css">'
         + '<link rel="stylesheet" href="assets/css/pages/native-selects.min.css">'
+        + '<link rel="stylesheet" href="assets/css/pages/workspace.min.css">'
         + '</head><body' + (preview ? ' class="role-preview-active"' : '') + '>'
         + header.replace('<header class="app-shell-header">', '<header class="app-shell-header">' + banners)
         + '<main class="container reimbursement-page"><h1>Mobile shell regression</h1>'
@@ -28,6 +30,35 @@ function fixture(account, preview) {
 
 async function frame(page) {
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+
+async function checkMobileTheme(page) {
+    const button = page.locator('.mobile-theme-button');
+    const logo = page.locator('.mobile-brand-logo');
+    await page.emulateMedia({colorScheme:'light'});
+    await page.goto('http://mobile.test/dashboard.php');
+    for (const dark of [true, false]) {
+        await button.tap();
+        assert.equal(await button.getAttribute('aria-pressed'), String(dark));
+        const expected = await logo.getAttribute(dark ? 'data-dark-src' : 'data-light-src');
+        assert.equal(await logo.getAttribute('src'), expected);
+
+        // A final src match alone misses a flash of the wrong theme during reload.
+        await page.emulateMedia({colorScheme:dark ? 'light' : 'dark'});
+        const requests = [];
+        const record = request => {
+            if (request.url().includes('rev=mobile-')) requests.push(request.url());
+        };
+        page.on('request', record);
+        await page.reload();
+        page.off('request', record);
+        await logo.evaluate(image => image.decode());
+        assert.equal(await logo.getAttribute('src'), expected);
+        assert.deepEqual([...new Set(requests)], [new URL(expected, page.url()).href]);
+        await button.hover();
+        assert.equal(await button.evaluate(el => getComputedStyle(el).backgroundColor),
+            dark ? 'rgb(52, 48, 90)' : 'rgb(238, 237, 255)', 'Mobile theme highlight follows the violet palette');
+    }
 }
 
 (async () => {
@@ -46,6 +77,7 @@ async function frame(page) {
                     return fs.existsSync(file) ? route.fulfill({ body: fs.readFileSync(file), contentType: types[path.extname(file)] || 'application/octet-stream' }) : route.abort();
                 };
                 await page.route('http://mobile.test/**', serve);
+                if (!account && !preview) await checkMobileTheme(page);
                 for (const width of [320, 390, 768, 844]) {
                     await page.setViewportSize({ width, height: width === 844 ? 390 : 844 });
                     await page.goto('http://mobile.test/dashboard.php');

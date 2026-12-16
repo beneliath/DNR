@@ -9,18 +9,11 @@ import {initializeConnectionsWorkspace} from './message-monkey/connections.mjs';
 import {initializeRecentCampaigns, initializeCampaignWorkspace} from './message-monkey/campaigns.mjs';
 import {initializeContentWorkspace} from './message-monkey/content.mjs';
 import {initializeAudienceDefaults} from './message-monkey/settings.mjs';
-import {initializeGivingTrend} from './message-monkey/giving-trend.mjs';
+import {initializeGivingDashboard} from './message-monkey/giving-dashboard.mjs';
 
 wireMessageMonkeyUiStandards();
 wireAudiencePagination();
-initializeGivingTrend();
-
-const givingSummary = document.getElementById('giving-summary');
-if (givingSummary) {
-    const heading = document.querySelector('.audience-sticky-heading');
-    const height = heading && getComputedStyle(heading).position === 'sticky' ? heading.offsetHeight : 0;
-    givingSummary.style.setProperty('--analytics-heading-height', `${height}px`);
-}
+initializeGivingDashboard();
 
 for (const givingFilters of document.querySelectorAll('[data-giving-filters]')) {
     const apply = givingFilters.querySelector('button[type="submit"]');
@@ -53,15 +46,6 @@ for (const givingFilters of document.querySelectorAll('[data-giving-filters]')) 
         apply.removeAttribute('aria-description');
     });
     window.addEventListener('pageshow', updateReminder);
-}
-
-for (const button of document.querySelectorAll('.giving-disclosure button[aria-controls]')) {
-    const panel = document.getElementById(button.getAttribute('aria-controls'));
-    if (!panel) continue;
-    button.addEventListener('click', () => {
-        panel.hidden = !panel.hidden;
-        button.setAttribute('aria-expanded', String(!panel.hidden));
-    });
 }
 
 (() => {

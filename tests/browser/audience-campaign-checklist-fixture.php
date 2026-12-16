@@ -35,6 +35,11 @@ if(str_starts_with($fixtureMode,'send-')){
 }
 echo '<!doctype html><html lang="en">';
 renderPageHead('Campaign checklist fixture',['styles'=>['assets/css/pages/audience.min.css'],'scripts'=>['assets/js/audience.min.js','assets/js/audience-designer.min.js']]);
-echo '<body class="audience-app"><main style="padding:24px">';
+if($fixtureMode==='sent'){
+    echo '<body class="audience-app" data-mm-workspace="workspace"><header class="audience-topbar"></header><main class="audience-content">
+        <div class="audience-page-heading audience-sticky-heading campaign-editor-heading"><h1>Campaign</h1></div>
+        <div class="audience-page-body">';
+}else echo '<body class="audience-app"><main style="padding:24px">';
 require __DIR__.'/../../src/templates/audience/'.(str_starts_with($fixtureMode,'send-')?'campaign-delivery.php':'campaign-checklist.php');
+if($fixtureMode==='sent')echo '</div><footer class="app-footer"><p>Campaign fixture footer</p></footer>';
 echo '</main><script id="audience-config" type="application/json">{"url":"audience.php"}</script></body></html>';

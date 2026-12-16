@@ -4,8 +4,8 @@ require_once __DIR__.'/audience_subsplash_client.php';
 require_once __DIR__.'/audience_subsplash_details.php';
 use Dnr\Security\ApplicationKey;
 
-// Version 2 keeps the recurring relationship, so older snapshots need one full read.
-const SUBSPLASH_SNAPSHOT_VERSION = 2;
+// Version 3 retains amounts and dates for settled gifts without a profile.
+const SUBSPLASH_SNAPSHOT_VERSION = 3;
 
 function subsplashInstalled(mysqli $db): bool
 {

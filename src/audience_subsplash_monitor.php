@@ -32,7 +32,8 @@ function subsplashIssuePage(AudienceStore $store, array $input, bool $export): a
     $search = audienceText($input,'issue_search',100);
     $size = audiencePageSize($input);
     $page = max(1,(int)($input['page'] ?? 1));
-    $reason = "COALESCE(NULLIF(g.reason,''),NULLIF(p.reason,''),'The donor could not be assigned.')";
+    $reason = "COALESCE(NULLIF(g.reason,''),NULLIF(p.reason,''),
+        IF(g.profile_id IS NULL,'The donation has no donor profile.','The donor could not be assigned.'))";
     $source = " FROM marketing_subsplash_gifts g JOIN marketing_subsplash_state s ON s.audience_id=g.audience_id AND s.run_key=g.run_key
         LEFT JOIN marketing_subsplash_profiles p ON p.audience_id=g.audience_id AND p.remote_id=g.profile_id AND p.run_key=g.run_key
         WHERE g.audience_id=? AND s.phase='idle' AND s.last_error='' AND s.last_success_at IS NOT NULL
