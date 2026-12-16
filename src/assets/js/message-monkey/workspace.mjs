@@ -13,6 +13,11 @@ export function initializeWorkspaceControls() {
         if (typeof event.detail?.csrf_token === 'string') config.csrf = event.detail.csrf_token;
     });
     $$('[data-audience-admin-unlock]').forEach(button => button.addEventListener('click', () => window.DnrAdminUnlock?.request()));
+    document.addEventListener('click', event => {
+        $$('details.audience-menu[open], details.audience-filter[open]').forEach(menu => {
+            if (!menu.contains(event.target)) menu.open = false;
+        });
+    });
     const show = createWorkspaceDialogs();
     initializeWorkspaceSearch(config);
     return {config, show};

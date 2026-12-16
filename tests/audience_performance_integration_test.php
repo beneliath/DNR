@@ -73,6 +73,14 @@ try {
         mmPerformanceExpect((int)$group['options'][1]['contact_count'] === ($i < 2 ? 97 : 0), 'Counts exclude archived, deleted and foreign connections');
     }
     $measurements['groups_20'] = ['queries'=>$groups['queries'], 'ms'=>$groups['milliseconds']];
+    $catalogWithCounts=$store->catalogForDefinitions($store->fields(),$store->tags(true,true,true),$store->groups(true,true));
+    mmPerformanceExpect($store->catalog()===$catalogWithCounts,'Filter options and ordering are independent of membership counts');
+    $db->execute_query("UPDATE marketing_audiences SET settings_json=JSON_OBJECT(
+        'subscriber_notifications',JSON_OBJECT('generation','fixture','start_event',0,'in_app_signup',false,'in_app_unsubscribe',false),
+        'brand',REPEAT('x',500000)) WHERE id=?",[$aid]);
+    $quietBell=mmMeasure($db,fn()=>$store->subscriberNotifications());
+    mmPerformanceExpect($quietBell['result']===[]&&$quietBell['queries']===1,'Disabled in-app alerts only read preferences and skip event history');
+
     $threads = []; $messageIds = [];
     foreach ([$aid, $other] as $scope) {
         $db->execute_query("INSERT INTO marketing_inbox_threads(audience_id,source,subject,sender_email,sender_name) VALUES (?,'direct','Performance conversation','fixture@example.test','Fixture')", [$scope]);

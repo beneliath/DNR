@@ -180,18 +180,24 @@ async function exercise(engine, width, theme) {
             const count = tasks.cloneNode(true);
             count.setAttribute('aria-label', '2 Emails Awaiting Review');
             inbox.append(count);
-            const style = getComputedStyle(count);
-            const colors = () => [style.color, style.borderTopColor, style.backgroundColor];
-            const normal = colors();
-            inbox.classList.add('active');
-            const active = colors();
-            inbox.classList.remove('active');
-            return {normal, active, taskColor: getComputedStyle(tasks).color};
+            return [...document.querySelectorAll('#app-sidebar .nav-notification-badge')].map(badge => {
+                const link = badge.closest('a');
+                const style = getComputedStyle(badge);
+                const colors = () => [style.color, style.borderTopColor, style.backgroundColor];
+                const normal = colors();
+                const selected = link.classList.contains('active');
+                link.classList.add('active');
+                const active = colors();
+                link.classList.toggle('active', selected);
+                return {href: link.getAttribute('href'), normal, active};
+            });
         });
         const teal = 'rgb(108, 252, 232)';
-        assert.deepEqual(counts.normal, [teal, teal, 'rgba(0, 0, 0, 0)'], 'Teal Inbox digits and border with no fill');
-        assert.deepEqual(counts.active, counts.normal, 'The selected Inbox keeps its outlined count');
-        assert.notEqual(counts.taskColor, teal, 'Task badges keep their own styling');
+        assert.ok(counts.length >= 2);
+        for (const {href, normal, active} of counts) {
+            assert.deepEqual(normal, [teal, teal, 'rgba(0, 0, 0, 0)'], href + ' has a teal outlined count');
+            assert.deepEqual(active, normal, href + ' keeps its outlined count when selected');
+        }
         assert.ok((await page.locator('.app-brand-logo').getAttribute('src')).includes(
             theme === 'light' ? 'dnr-logo-sidebar.svg' : 'dnr-logo-dark.svg'
         ));

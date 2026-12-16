@@ -26,14 +26,34 @@
                 <?php foreach($tags as$tag): if(!in_array((int)$tag['id'],$contact['tag_ids'],true))continue; ?>
                 <span class="person-tag-chip"><span><?= $h($tag['name']) ?><?= !empty($tag['archived_at'])?' (Archived)':'' ?></span><?php if($canManage): ?><form method="post"><?= $csrf ?><?php audienceInputs($baseForm+['action'=>'person_action','operation'=>'untag','id'=>$id,'version'=>$contact['version'],'tag_id'=>$tag['id']]); ?><button type="submit" aria-label="Remove Tag <?= $h($tag['name']) ?>" title="Remove tag <?= $h($tag['name']) ?>"><?php audienceNavIcon('close'); ?></button></form><?php endif; ?></span>
                 <?php endforeach; ?>
-                <?php if($canManage): ?><button type="button" class="person-add-tag" popovertarget="person-add-tag" aria-haspopup="dialog"><?php audienceNavIcon('plus-circle'); ?>Add a Tag</button><?php elseif(!$contact['tag_ids']): ?><span class="audience-help">No tags yet.</span><?php endif; ?>
+                <?php if($canManage): ?><button type="button" class="person-add-tag" popovertarget="person-add-tag" aria-haspopup="dialog"><?php audienceNavIcon('plus-circle'); ?>Add Tags</button><?php elseif(!$contact['tag_ids']): ?><span class="audience-help">No tags yet.</span><?php endif; ?>
             </div>
         </section>
-        <?php if($canManage): ?><div id="person-add-tag" class="audience-filter-panel person-tag-picker" popover="auto" role="dialog" aria-label="Add a Tag" data-filter-panel>
-            <label class="filter-search"><?php audienceNavIcon('search'); ?><input type="search" autocomplete="off" placeholder="Search Tags" aria-label="Search Available Tags" data-filter-search></label>
-            <div class="filter-choice-scroll"><?php foreach($activeTags as$tag): if(in_array((int)$tag['id'],$contact['tag_ids'],true))continue; ?><form method="post" data-filter-choice><?= $csrf ?><?php audienceInputs($baseForm+['action'=>'person_action','operation'=>'tag','id'=>$id,'version'=>$contact['version'],'tag_id'=>$tag['id']]); ?><button type="submit"><?= $h($tag['name']) ?></button></form><?php endforeach; ?><p class="filter-empty" data-filter-empty hidden>No matching tags</p></div>
-            <form method="post" class="person-create-tag"><?= $csrf ?><?php audienceInputs($baseForm+['action'=>'create_person_tag','id'=>$id,'version'=>$contact['version']]); ?><label for="person-new-tag">Create a New Tag</label><input id="person-new-tag" name="name" maxlength="100" required placeholder="Tag Name"><button class="primary" type="submit">Create and Add</button></form>
-        </div><?php endif; ?>
+        <?php if($canManage):
+            $availableTags = array_filter($activeTags, static fn($tag) => !in_array((int)$tag['id'], $contact['tag_ids'], true));
+        ?>
+        <div id="person-add-tag" class="audience-filter-panel person-tag-picker" popover="auto" role="dialog" aria-label="Add Tags" data-filter-panel>
+            <?php if($availableTags): ?>
+                <label class="filter-search"><?php audienceNavIcon('search'); ?><input type="search" autocomplete="off" placeholder="Search Tags" aria-label="Search Available Tags" data-filter-search></label>
+            <?php endif; ?>
+            <form method="post">
+                <?= $csrf ?><?php audienceInputs($baseForm+['action'=>'save_profile_section','section'=>'tags','id'=>$id,'version'=>$contact['version']]); ?>
+                <?php if($availableTags): ?>
+                    <div class="filter-choice-scroll">
+                        <?php foreach($availableTags as $tag): ?>
+                            <label class="filter-option" data-filter-choice><input type="checkbox" name="tag_ids[]" value="<?= (int)$tag['id'] ?>"><span><?= $h($tag['name']) ?></span></label>
+                        <?php endforeach; ?>
+                        <p class="filter-empty" data-filter-empty hidden>No matching tags</p>
+                    </div>
+                <?php endif; ?>
+                <label class="person-create-tag">New Tags<textarea name="new_tags" rows="2" maxlength="5000" placeholder="One tag per line"></textarea></label>
+                <div class="person-tag-actions">
+                    <button type="button" popovertarget="person-add-tag" popovertargetaction="hide">Cancel</button>
+                    <button type="submit" class="primary">Add Tags</button>
+                </div>
+            </form>
+        </div>
+        <?php endif; ?>
         <section class="audience-panel subtle person-groups-card"><div class="section-title"><h3>Groups</h3><?php if($canManage): ?><button data-open-dialog="edit-groups">Edit Groups</button><?php endif; ?></div><?php foreach($groups as$group): $chosen=array_filter($group['options'],fn($o)=>in_array((int)$o['id'],$contact['group_ids'],true));if(!$chosen)continue; ?><dl class="person-group-row"><dt><?= $h($group['name']) ?><?= !empty($group['archived_at'])?' (Archived)':'' ?></dt><dd><?= $h(implode(', ',array_column($chosen,'name'))) ?></dd></dl><?php endforeach; ?><?php if(!$contact['group_ids']): ?><p class="audience-help">No groups selected.</p><?php endif; ?></section>
         <section id="person-interaction-locations" class="audience-panel subtle person-interaction-card" aria-labelledby="person-interaction-title">
             <h3 id="person-interaction-title">Interaction Locations</h3>

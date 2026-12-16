@@ -89,10 +89,16 @@ trait AudienceSettings
 
     public function subscriberNotifications():array
     {
-        $s=audienceJson($this->one('SELECT settings_json FROM marketing_audiences WHERE id=?',[$this->audienceId])['settings_json']);$p=$s['subscriber_notifications']??[];
+        // The bell runs across the workspace. Leave embedded brand artwork in the database.
+        $row=$this->one("SELECT JSON_EXTRACT(settings_json,'$.subscriber_notifications') AS preferences FROM marketing_audiences WHERE id=?",[$this->audienceId]);
+        if(!isset($row['preferences'])||$row['preferences']==='null')return [];
+        $p=audienceJson($row['preferences']);
         if(empty($p['generation']))return [];
-        $events=$this->all("SELECT e.id,e.contact_id,e.event_type,e.details_json,e.created_at FROM marketing_contact_events e JOIN marketing_contacts c ON c.id=e.contact_id WHERE c.audience_id=? AND c.deleted_at IS NULL AND e.id>? AND e.created_at>=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 30 DAY) AND e.event_type IN ('contact_added','subscription_changed','subscription-confirmed','status') ORDER BY e.id DESC",[$this->audienceId,$p['start_event']]);
-        $result=[];foreach($events as$e){$kind=audienceSubscriptionChange($e['event_type'],audienceJson($e['details_json']));if($kind&&!empty($p['in_app_'.$kind]))$result[]=$e+['kind'=>$kind];}
+        $result=[];
+        if(!empty($p['in_app_signup'])||!empty($p['in_app_unsubscribe'])){
+            $events=$this->all("SELECT e.id,e.contact_id,e.event_type,e.details_json,e.created_at FROM marketing_contact_events e JOIN marketing_contacts c ON c.id=e.contact_id WHERE c.audience_id=? AND c.deleted_at IS NULL AND e.id>? AND e.created_at>=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 30 DAY) AND e.event_type IN ('contact_added','subscription_changed','subscription-confirmed','status') ORDER BY e.id DESC",[$this->audienceId,$p['start_event']]);
+            foreach($events as$e){$kind=audienceSubscriptionChange($e['event_type'],audienceJson($e['details_json']));if($kind&&!empty($p['in_app_'.$kind]))$result[]=$e+['kind'=>$kind];}
+        }
         if(!empty($p['in_app_digest'])){
             $counts=audienceNotificationDigest($this->db,$this->audienceId,$p,time());
             if(array_sum($counts))array_unshift($result,['kind'=>'digest','signup'=>$counts['signup'],'unsubscribe'=>$counts['unsubscribe'],'created_at'=>gmdate('Y-m-d').' 00:00:00']);

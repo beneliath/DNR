@@ -280,6 +280,17 @@ TestEditor, adds the six team tasks, ensures an available Financial Closeout, an
 rebuilds the date-relative MessageMonkey examples and connected ministry workflows,
 including the giving ledger, safe import history, segments and reports.
 
+The same refresh also runs `scripts/test_account_media_samples.php` in the
+isolated database. **Schedule → Media** has 28 active posts and 24 archived
+posts across the four fictional speakers and six platforms. Both tabs have two
+pages at 20 rows per page. Search for `Demo` or filter by speaker and platform.
+The 48 past posts have fictional visits. Three upcoming posts appear on the
+calendar two, four and six days after the Chicago refresh date. One active post
+has no publication date yet. Each post has eight short links with QR codes for
+Test Account and example.org destinations. The daily reset replaces edited
+examples, tester posts and their traffic, so use the freshly generated QR codes
+after a reset.
+
 Each run first restores/remaps/validates in a network-isolated disposable database.
 Only after that passes does it pause Test Account's ingress and workers, make a
 fresh encrypted restore-verified backup, and transactionally replace the explicit

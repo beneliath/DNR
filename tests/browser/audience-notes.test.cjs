@@ -23,6 +23,8 @@ const root = path.resolve(__dirname, '../..');
             });
             await page.goto('http://notes.test/audience.php?view=notes&per_page=10');
             const notes = page.locator('.audience-notes');
+            const bar = notes.locator('.mm-search-row');
+            assert.equal(await bar.evaluate(element => getComputedStyle(element).borderBottomWidth), '0px', 'No divider below search and sort');
             const nav = page.getByRole('navigation', {name: 'Connection Notes Pages'});
             const label = notes.locator('.notes-compact-title');
             assert.equal(await label.isVisible(), false);
@@ -46,7 +48,6 @@ const root = path.resolve(__dirname, '../..');
                     - stack.getBoundingClientRect().bottom);
             });
             assert.ok(Math.abs(position) <= 1, 'Search should stay immediately below the visible navigation');
-            const bar = notes.locator('.mm-search-row');
             await page.waitForSelector('.mm-search-row.is-pinned');
             assert.equal(await label.isVisible(), width === 1440);
             if (width === 1440) {

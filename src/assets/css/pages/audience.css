@@ -555,7 +555,8 @@ dialog .primary{margin-top:16px}
 .group-option-row .group-option-drag{display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:44px;padding:4px;border:0;background:transparent;cursor:grab;touch-action:none}
 .group-option-drag svg{width:22px;height:26px}
 .group-option-drag:active{cursor:grabbing}
-.audience-person-layout{display:grid;grid-template-columns:minmax(290px,360px) minmax(0,1fr);gap:30px;align-items:start}
+/* Reserve 360px for the activity panel plus the gap when the profile needs to shrink. */
+.audience-person-layout{display:grid;grid-template-columns:clamp(290px,100% - 372px,518.4px) minmax(0,1fr);gap:12px;align-items:start}
 .audience-person-summary{display:flex;flex-direction:column;gap:22px;min-width:0}
 .person-identity{font-size:calc(19px * var(--audience-font-scale, 1));overflow-wrap:anywhere;line-height:1.45}
 .audience-panel h3{font-size:calc(16px * var(--audience-font-scale, 1));font-weight:600}
@@ -710,7 +711,7 @@ html.dark-mode .danger-text{color:#ffaaa0}
 .job-stats strong,.job-stats span{display:block}
 .job-stats strong{font-size:calc(28px * var(--audience-font-scale, 1));font-weight:500}
 .job-stats span{color:var(--audience-muted);font-size:calc(14px * var(--audience-font-scale, 1))}
-@media(max-width:1100px){.audience-person-layout{grid-template-columns:minmax(240px,300px) minmax(0,1fr);gap:20px}.segment-dialog-header{align-items:start;flex-wrap:wrap}.audience-person-main{padding:0 18px 18px}.audience-tabs{gap:18px;margin:0 -18px 24px;padding:0 18px}}
+@media(max-width:1100px){.segment-dialog-header{align-items:start;flex-wrap:wrap}.audience-person-main{padding:0 18px 18px}.audience-tabs{gap:18px;margin:0 -18px 24px;padding:0 18px}}
 @media(max-width:850px){.audience-person-layout{grid-template-columns:minmax(0,1fr)}.audience-person-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.segment-condition{flex-wrap:wrap}.segment-condition>select,.segment-condition>input,.segment-condition>.rule-membership,.segment-condition>.date-picker-field{flex-basis:40%}.segment-rule-group{padding:14px}.segment-dialog-body{padding:20px}}
 @media(max-width:680px){.audience-person-summary{display:flex}.form-grid{grid-template-columns:1fr}.form-grid .span-two{grid-column:auto}.audience-segment-dialog{max-width:calc(100vw - 16px)}.segment-dialog-header,.segment-dialog-footer{padding:16px}.segment-dialog-header input{min-width:0}.segment-dialog-footer{flex-direction:column;align-items:start}.audience-tabs{gap:20px}.audience-switcher select{max-width:180px}.audience-table-tools>div{gap:10px}.audience-bulk-toolbar{gap:12px}.audience-import-steps{gap:20px}.settings-details{grid-template-columns:1fr;gap:8px}.settings-details dd{margin-bottom:10px!important}.job-stats{gap:12px}.audience-panel{padding:18px}.audience-person-main{padding-top:0}}
 .audience-tooltip{position:fixed;z-index:1000;max-width:min(310px,calc(100vw - 16px));padding:12px 14px;border-radius:8px;background:var(--audience-tooltip-bg);color:var(--audience-tooltip-text);box-shadow:0 2px 8px #0003;font-size:calc(13px * var(--audience-font-scale, 1));line-height:1.4;pointer-events:auto}
@@ -855,11 +856,14 @@ html.dark-mode .audience-brand>.audience-logo-wrap{background:transparent}
 .person-tag-chip button:hover{color:var(--audience-text);background:var(--audience-selected)}
 .person-add-tag{display:inline-flex;align-items:center;gap:6px;padding:2px 3px;border:0;background:transparent;color:var(--audience-link);font-size:calc(16px * var(--audience-font-scale, 1));font-weight:600;min-height:25px}
 .person-add-tag svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8}
-.person-tag-picker form{margin:0}
-.person-tag-picker .filter-choice-scroll button{border:0;border-radius:0;background:transparent;width:100%;justify-content:flex-start;text-align:left;padding:10px 16px;font-weight:400}
-.person-tag-picker .filter-choice-scroll button:hover{background:var(--audience-heading-bg)}
-.person-tag-picker .person-create-tag{padding:16px;border-top:1px solid var(--audience-border)}
-.person-create-tag input{width:100%;margin-bottom:12px}
+.person-tag-picker:popover-open,.person-tag-picker form{display:flex;flex-direction:column}
+.person-tag-picker form{min-height:0;margin:0}
+.person-tag-picker .filter-choice-scroll{max-height:min(276px,36dvh);min-height:46px;overflow:auto;overscroll-behavior:contain;margin:0}
+.person-tag-picker .filter-option:has(:checked){background:var(--audience-selected)}
+.person-tag-picker .person-create-tag{display:block;margin:0;padding:12px 16px}
+.person-tag-picker .filter-choice-scroll+.person-create-tag{border-top:1px solid var(--audience-border)}
+.person-create-tag textarea{display:block;width:100%;margin-top:6px}
+.person-tag-actions{display:flex;justify-content:flex-end;gap:8px;padding:0 16px 16px}
 .person-marketing-card{padding:20px;overflow:hidden}
 .person-marketing-card .section-title h3{font-size:calc(20px * var(--audience-font-scale, 1));display:flex;gap:10px;align-items:center}
 button.marketing-info{display:inline-flex;align-items:center;justify-content:center;flex:none;width:17px;height:17px;min-height:0;padding:0;border:0;background:transparent;color:var(--audience-muted);font:600 calc(13px * var(--audience-font-scale, 1))/1 Georgia,serif}
@@ -882,7 +886,6 @@ button.marketing-info>span{display:inline-flex;align-items:center;justify-conten
 .person-marketing-card dl dt,.person-marketing-card dl dd{margin:0;font-size:calc(16px * var(--audience-font-scale, 1));line-height:22px}
 
 /* Person profile: section-specific editors and Mailchimp reference spacing. */
-.audience-person-layout{gap:12px;grid-template-columns:minmax(290px,360px) minmax(0,1fr)}
 .audience-person-summary{gap:16px}
 .audience-person-summary>.audience-panel{padding:20px}
 .audience-person-summary .section-title{margin-bottom:20px;gap:12px}
@@ -929,7 +932,7 @@ button.marketing-info>span{display:inline-flex;align-items:center;justify-conten
 .person-status-help{width:340px;padding:20px}
 .person-status-help dt{font-weight:600;margin-top:14px}
 .person-status-help dd{margin:4px 0 0;color:var(--audience-muted)}
-@media(max-width:850px){.audience-person-layout{grid-template-columns:minmax(0,1fr)}.audience-person-main{min-height:400px}}
+@media(max-width:850px){.audience-person-main{min-height:400px}}
 @media(max-width:500px){.audience-person-main{padding:16px}.audience-person-main .audience-tabs a{padding:12px 9px}.activity-filters label{width:100%;justify-content:space-between}.person-editor-body{padding:20px}.person-details-card dl{grid-template-columns:80px minmax(0,1fr)}}
 
 /* The bottom-right control leaves an icon rail and an accessible Audience flyout. */

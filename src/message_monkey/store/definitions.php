@@ -63,7 +63,7 @@ trait AudienceDefinitions
 
     public function catalog(): array
     {
-        return $this->catalogForDefinitions($this->fields(), $this->tags(true), $this->groups(true));
+        return $this->catalogForDefinitions($this->fields(), $this->tags(true, false), $this->groups(true, false));
     }
 
     /** Include archived definitions so existing saved rules can still be read. */

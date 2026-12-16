@@ -84,7 +84,7 @@ def month_shift(anchor,months):
 
 def code_hash():
  digest=hashlib.sha256()
- for name in ['test_account_baseline_refresh.py','test_account_baseline_remap.php','test_account_set_owner.php','test_account_task_samples.php','test_account_source_fingerprint.php','test_account_message_monkey_samples.php','test_account_workflow_scenarios.php','test_account_subsplash_samples.php','install_test_account_refresh_schedule.py']:
+ for name in ['test_account_baseline_refresh.py','test_account_baseline_remap.php','test_account_set_owner.php','test_account_task_samples.php','test_account_source_fingerprint.php','test_account_message_monkey_samples.php','test_account_workflow_scenarios.php','test_account_subsplash_samples.php','test_account_media_samples.php','install_test_account_refresh_schedule.py']:
   digest.update(name.encode());digest.update((OPS/name).read_bytes())
  return digest.hexdigest()
 
@@ -142,6 +142,24 @@ def check_external_references(db=DB):
   require(rule=='CASCADE','Stored inbound attachments must cascade when their source email is deleted')
 
 MIGRATIONS_SQL='SELECT migration_name,checksum,state FROM dnr.schema_migrations ORDER BY migration_name'
+# These secondary indexes travel with the three existing MessageMonkey tables.
+# The refresh still imports their rows by column name and has no new dependents.
+MESSAGE_MONKEY_READ_INDEXES={
+ ('marketing_message_events','idx_marketing_message_event_type'):'audience_id,event_type',
+ ('marketing_contact_events','idx_marketing_contact_event_time'):'event_type,created_at,contact_id',
+ ('marketing_campaign_recipients','idx_marketing_recipient_accepted'):'audience_id,state,delivery_id,accepted_at,contact_id',
+}
+
+def check_message_monkey_read_indexes(db,ledger):
+ if not any(line.startswith('20261216_optimize_message_monkey_reads.sql\t') for line in ledger.splitlines()):return
+ rows=query(db,"""SELECT TABLE_NAME,INDEX_NAME,GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX)
+  FROM information_schema.STATISTICS WHERE TABLE_SCHEMA='dnr' AND NON_UNIQUE=1 AND IS_VISIBLE='YES'
+  AND TABLE_NAME IN ('marketing_message_events','marketing_contact_events','marketing_campaign_recipients')
+  GROUP BY TABLE_NAME,INDEX_NAME""")
+ indexes={(table,name):columns for table,name,columns in (line.split('\t') for line in rows.splitlines())}
+ for key,columns in MESSAGE_MONKEY_READ_INDEXES.items():
+  require(indexes.get(key)==columns,'Missing or changed MessageMonkey index: '+key[1])
+
 SCHEMA_COLUMNS_SQL="""SELECT TABLE_NAME,COLUMN_NAME,ORDINAL_POSITION,COLUMN_TYPE,IS_NULLABLE,
  COALESCE(COLUMN_DEFAULT,'<NULL>'),EXTRA,COALESCE(COLLATION_NAME,'')
  FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='dnr' ORDER BY TABLE_NAME,ORDINAL_POSITION"""
@@ -567,25 +585,43 @@ def stage_presentation_visits(db,anchor):
          ','.join(str(row) for row in rows))
  return len(rows)
 
-def validate(db,anchor):
+def validate_media_samples(db,anchor,media):
+ # Reject surviving tester posts, broken QR assets, and traffic on unpublished examples.
+ # The operator's MySQL client can default to latin1. Keep the title marker in UTF-8.
+ posts=query(db,f"""SELECT SUM(is_archived=0),SUM(is_archived=1),COUNT(DISTINCT speaker_id),
+  COUNT(DISTINCT platform),SUM(published_at IS NULL),SUM(published_at>='{anchor.isoformat()}'),
+  SUM(title LIKE _utf8mb4'Demo · %') FROM dnr.media_posts""")
+ require(posts=='28\t24\t4\t6\t1\t3\t52' and (media['active'],media['archived'])==(28,24),
+         'Unexpected restored Media post counts: '+posts)
+ links=query(db,"""SELECT COUNT(*),COUNT(DISTINCT l.code),COUNT(DISTINCT l.media_post_id),
+  SUM(q.encoded_url=CONCAT(SUBSTRING_INDEX(q.encoded_url,'/a/test-account/surls/',1),'/a/test-account/surls/',l.code)
+      AND q.png_sha256=UNHEX(SHA2(q.png,256)) AND q.svg_sha256=UNHEX(SHA2(q.svg,256)))
+  FROM dnr.short_links l LEFT JOIN dnr.short_link_qr_images q ON q.link_id=l.id
+  WHERE l.media_post_id IS NOT NULL""")
+ require(links=='416\t416\t52\t416' and media['links']==416,'Media links or QR images missing')
+ visits=query(db,f"""SELECT COUNT(*),SUM(s.visits),COUNT(DISTINCT m.id),
+  SUM(m.published_at IS NULL OR m.published_at>='{anchor.isoformat()}')
+  FROM dnr.short_link_report_stats s JOIN dnr.short_links l ON l.id=s.link_id
+  JOIN dnr.media_posts m ON m.id=l.media_post_id""")
+ require(visits==f"{media['visit_rows']}\t{media['visits']}\t48\t0" and media['visits']>0,
+         'Unexpected Media visit history')
+
+def validate(db,anchor,media):
  check_baseline_presentation_requirement(db)
  # The immutable baseline predates city estimates. Only the exact fictional rows may survive.
  starts=sample_presentation_starts(db,anchor)
  columns,rows=presentation_visit_rows(db,starts)
  expected=['\t'.join(map(str,row)) for row in rows]
  actual=query(db,f"""SELECT {columns}
-  FROM dnr.short_link_report_stats WHERE city<>'' OR region<>'' OR link_id=948""").splitlines()
+  FROM dnr.short_link_report_stats s WHERE (city<>'' OR region<>'' OR link_id=948)
+  AND NOT EXISTS (SELECT 1 FROM dnr.short_links l WHERE l.id=s.link_id AND l.media_post_id IS NOT NULL)""").splitlines()
  require(sorted(actual)==sorted(expected),'Unexpected Donate scan locations after baseline restore')
  expected=[f'{key}\t{at}\t{amount}\tgiving-{donor}@example.invalid' for key,at,amount,donor in presentation_gifts(starts)]
  actual=query(db,"""SELECT d.subsplash_id,DATE_FORMAT(d.donated_at,'%Y-%m-%d %H:%i:%s'),CAST(d.amount*100 AS UNSIGNED),c.email
   FROM dnr.marketing_donations d JOIN dnr.marketing_contacts c ON c.id=d.contact_id
   WHERE d.subsplash_id LIKE 'de300004-%' AND d.frequency='one_time' ORDER BY d.subsplash_id""").splitlines()
  require(actual==expected,'Unexpected presentation sample gifts after baseline restore')
- # The approved snapshot predates Media. Tester posts and their QR traffic
- # must disappear together with the replaced short-link tables.
- require(query(db,"SELECT COUNT(*) FROM dnr.media_posts")=='0' and
-         query(db,"SELECT COUNT(*) FROM dnr.short_links WHERE media_post_id IS NOT NULL")=='0',
-         'Tester media posts or links remain after restore')
+ validate_media_samples(db,anchor,media)
  check_baseline_speaker_sort_names(db)
  check_campaign_uncertainty_reviews(db)
  check_task_notification_reconciliation(db)
@@ -670,6 +706,7 @@ def stage_approved_baseline(source_db,image,database_image,member_directory,base
  baseline_manifest_sha256=sha(baseline_path/'SHA256SUMS.json')
  baseline,manifest,checks,password=read_approved_baseline(baseline_path,member_directory,image)
  current_ledger=query(source_db,MIGRATIONS_SQL)
+ check_message_monkey_read_indexes(source_db,current_ledger)
  current_columns=query(source_db,SCHEMA_COLUMNS_SQL)
  protected_before=table_state(source_db,PRESERVE)
  window=[month_shift(anchor,-3).isoformat(),month_shift(anchor,9).isoformat()]
@@ -678,6 +715,7 @@ def stage_approved_baseline(source_db,image,database_image,member_directory,base
   (work/'tables.json').write_text(json.dumps(TABLES)); (work/'tables.json').chmod(0o444)
   with restored_database(baseline_path/'database.sql.gz.dnrenc',database_image,image,password,work,'test-account-baseline-refresh') as staged:
    schema_upgrade=upgrade_staged_schema(staged,current_ledger,current_columns,baseline['database_state']['migrations'],migration_sources)
+   check_message_monkey_read_indexes(staged,current_ledger)
    def run_staged(source,args=()):
     return stage_php(staged,work,image,source,args,member_directory=member_directory)
    check_external_references(staged)
@@ -714,24 +752,29 @@ def stage_approved_baseline(source_db,image,database_image,member_directory,base
    message_monkey['subsplash']['api_as_of']=api_time.isoformat(timespec='seconds')
    execute(staged,subsplash_api_sample_sql(api_time))
    visit_rows=stage_presentation_visits(staged,anchor)
+   media=run_staged((OPS/'test_account_media_samples.php').read_text(),['--apply','--as-of='+anchor.isoformat()])
    # Rehearse the exact saved-report transfer, including MySQL JSON typing.
    execute(staged,message_monkey_settings_import_sql(staged).decode())
    message_monkey_validation=validate_message_monkey(staged,anchor,message_monkey['subsplash'])
-   assert protected_before==table_state(staged,PRESERVE),'Protected staging tables changed'
+   protected_staged=table_state(staged,PRESERVE)
+   require(protected_before==protected_staged,'Protected staging tables changed: '+
+           ', '.join(t for t in PRESERVE if protected_before[t]!=protected_staged[t]))
    for t,n in before_counts.items():
     if t in MESSAGE_MONKEY_TABLES:continue
     extra=6 if t=='follow_up_tasks' else (1 if t in ['engagements','engagement_financial_drafts'] and samples['financial_closeout']['created'] else 0)
-    if t=='short_link_stats':extra=visit_rows
+    if t=='media_posts':extra=media['active']+media['archived']
+    if t in ('short_links','short_link_qr_images'):extra=media['links']
+    if t=='short_link_stats':extra=visit_rows+media['visit_rows']
     removed=len(retired_mail['message_ids']) if t=='engagement_email_messages' else len(retired_mail['delivery_ids']) if t=='engagement_email_deliveries' else 0
     assert int(query(staged,'SELECT COUNT(*) FROM dnr.`'+t+'`'))==n+extra-removed,t+' changed row count'
-   owners=validate(staged,anchor)
+   owners=validate(staged,anchor,media)
    staged_policy=run_staged(POLICY_CHECK)
    require(policy_before is None or staged_policy==policy_before,'Staged demo policy changed')
    consistency=run_staged(CONSISTENCY_SOURCE);assert sum(consistency.values())==0,consistency
    filecheck=run_staged('<?php require "/var/www/html/bootstrap.php"; require_once "/var/www/html/persistent_file_helpers.php"; $count=0;foreach($conn->query("SELECT storage_key,size,checksum FROM stored_files")->fetch_all(MYSQLI_ASSOC) as $r){$p=persistentFilePath($r["storage_key"]);if(!is_file($p)||filesize($p)!==(int)$r["size"]||hash_file("sha256",$p)!==$r["checksum"])throw new RuntimeException("File mismatch");$count++;} echo json_encode(["verified_files"=>$count]);')
    print('Isolated restore/remap validated: '+json.dumps({'remap':remap,'owners':owners,'files':filecheck}),flush=True)
    qualification={'account':KEY,'anchor':anchor.isoformat(),'window':window,'qualified_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),
-     'code_sha256':code_hash(),'application_image':image,'baseline_unchanged':True,'isolated_restore_verified':True,
+     'code_sha256':code_hash(),'application_image':image,'baseline_unchanged':True,'isolated_restore_verified':True,'media':media,
      'live_business_records_changed':False,'baseline_manifest_sha256':baseline_manifest_sha256,'remap':remap,'retired_simulated_correspondence':retired_mail,'message_monkey':message_monkey_validation,'schema_upgrade':schema_upgrade,'consistency':consistency,'files':filecheck,'policy':staged_policy}
    require(sha(baseline_path/'SHA256SUMS.json')==baseline_manifest_sha256
            and all(sha(baseline_path/f)==h for f,h in checks.items()),'Immutable baseline changed')
@@ -791,6 +834,7 @@ def refresh(args):
    api_time=datetime.datetime.fromisoformat(message_monkey['subsplash']['api_as_of'])
    sql=dump(staged,TABLES)+b'\n'+subsplash_api_sample_sql(api_time).encode()
    marketing_state=table_state(staged,MESSAGE_MONKEY_TABLES)
+   media_state=table_state(staged,['media_posts','short_links','short_link_qr_images','short_link_stats','short_link_stats_archive'])
    settings_sql=message_monkey_settings_import_sql(staged)
    # Merge baseline/generated file inventory while preserving pre-existing metadata.
    file_sql=dump(staged,['stored_files']).replace(b'REPLACE INTO `stored_files`',b'INSERT IGNORE INTO `stored_files`')
@@ -815,7 +859,8 @@ def refresh(args):
     subprocess.run(root_command(DB,'mysql','-uroot','dnr'),input=final,check=True,stdout=subprocess.DEVNULL)
     assert protected_before==table_state(DB,PRESERVE),'Protected live tables changed'
     require(query(DB,MIGRATIONS_SQL)==current_ledger and query(DB,SCHEMA_COLUMNS_SQL)==current_columns,'Refresh changed the live schema or migration ledger')
-    owners=validate(DB,anchor)
+    owners=validate(DB,anchor,qualification['media'])
+    require(table_state(DB,media_state)==media_state,'Media or short-link staged/live data mismatch')
     validate_message_monkey(DB,anchor,message_monkey['subsplash'])
     require(table_state(DB,MESSAGE_MONKEY_TABLES)==marketing_state,'MessageMonkey staged/live data mismatch')
     live_check=subprocess.check_output(['docker','exec','-i',WEB,'php','/dev/stdin'],input=CONSISTENCY_SOURCE.encode())
@@ -827,7 +872,7 @@ def refresh(args):
             and all(sha(BASE/f)==h for f,h in checks.items()),'Immutable baseline changed')
     receipt={'account':KEY,'anchor':anchor.isoformat(),'window':window,'approved_baseline':str(BASE),
      'before_backup':before['backup_path'],'pitstop_backup':after['backup_path'],'restore_verified':True,'remap':remap,
-     'ownership':ownership,'team_task_samples':samples,'message_monkey':message_monkey,'message_monkey_validation':message_monkey_validation,'active_task_owners':owners,'primary_business_unchanged':source_state()==primary_before,
+     'ownership':ownership,'team_task_samples':samples,'media':qualification['media'],'message_monkey':message_monkey,'message_monkey_validation':message_monkey_validation,'active_task_owners':owners,'primary_business_unchanged':source_state()==primary_before,
      'users_other_settings_calendar_subscriptions_unchanged':True,'application_commit':metadata['commit'],'application_image':image,
      'baseline_unchanged':True,'schema_upgrade':schema_upgrade,'cleared_operational_tables':CLEAR_TABLES,'consistency':json.loads(live_check),'files':filecheck}
     save_state('latest-receipt.json',receipt)
