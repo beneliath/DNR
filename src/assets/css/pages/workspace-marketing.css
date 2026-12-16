@@ -297,7 +297,6 @@
     z-index: 3;
     padding-block: 10px;
     margin-block: 0;
-    border-bottom: 1px solid var(--line);
     /* Keep list text clear of both edges, including at fractional zoom. */
     box-shadow: 0 -4px 0 var(--canvas), 0 5px 0 var(--canvas);
   }
@@ -426,7 +425,9 @@
   body.audience-app .audience-table-tools { border-radius: 14px 14px 0 0; }
   body.audience-app .audience-table-tools + .audience-table-scroll { border-radius: 0; }
   body.audience-app .audience-table-scroll + .mm-pagination { border-radius: 0 0 14px 14px; }
-  body.audience-app :is(.audience-table-tools,.mm-pagination,.mm-search-row,.audience-actions) :is(button,summary,a.audience-button) { border-radius: 10px; }
+  body.audience-app :is(.audience-table-tools,.mm-pagination,.mm-search-row,.audience-actions,.analytics-range-actions) :is(button,summary,a.audience-button) { border-radius: 10px; }
+  /* The menu draws a 1px border around the summary with a 4px outer radius. */
+  body.audience-app .audience-actions .audience-menu > summary { border-radius: 3px; }
   body.audience-app .audience-topbar .audience-brand { font-weight: 650; letter-spacing: -.015em; }
   body.audience-app .audience-page-heading.analytics-home-heading { padding-block: 18px; }
   @media (max-width: 680px) {

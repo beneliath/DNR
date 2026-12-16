@@ -81,6 +81,28 @@ try{
     }
     try{$store->savePerson(['email'=>'archive-new-'.$suffix.'@example.test','email_status'=>'non-subscribed','tag_ids'=>[$archiveTag]]);throw new RuntimeException('Archived tag accepted for new connection');}catch(InvalidArgumentException){}
     try{$store->saveSegment('Illegal archived filter '.$suffix,$archiveRules,0,0);throw new RuntimeException('Archived rule accepted in new segment');}catch(InvalidArgumentException){}
+    $keptTag = $store->saveTag('Keep '.$suffix, 0, 0);
+    $selectedTags = [$store->saveTag('First '.$suffix, 0, 0), $store->saveTag('Second '.$suffix, 0, 0)];
+    $profileId = $store->savePerson(['email'=>'multi-tag-'.$suffix.'@example.test','email_status'=>'non-subscribed','tag_ids'=>[$keptTag]]);
+    $profilePath = 'audience.php?view=contact&id='.$profileId;
+    $profile = $editor($profilePath);
+    $tagPost = ['csrf_token'=>audienceHttpCsrf($profile), 'action'=>'save_profile_section', 'section'=>'tags', 'id'=>$profileId, 'version'=>1,
+        'tag_ids'=>[...$selectedTags, $selectedTags[0]], 'new_tags'=>"Family, friends $suffix\r\nNew $suffix\nFirst $suffix"];
+    audienceHttpExpect(str_contains($profile['body'], 'id="person-add-tag"') && !str_contains($profile['body'], 'name="tag_ids[]" value="'.$keptTag.'"')
+        && !str_contains($profile['body'], 'name="tag_ids[]" value="'.$archiveTag.'"'), 'Picker excludes assigned and archived tags');
+    audienceHttpExpect($reviewer($profilePath, ['csrf_token'=>audienceHttpCsrf($reviewer($path))]+$tagPost)['status']===403, 'Reviewers cannot assign multiple tags');
+    audienceHttpExpect($editor($profilePath, ['csrf_token'=>'invalid']+$tagPost)['status']===400, 'Tag selections require CSRF');
+    $editor($profilePath, ['tag_ids'=>[...$selectedTags, $archiveTag]]+$tagPost);
+    $editor($profilePath, ['new_tags'=>"Rollback $suffix\nArchive tag $suffix"]+$tagPost);
+    audienceHttpExpect($store->person($profileId)['tag_ids']===[$keptTag] && !$store->one('SELECT id FROM marketing_tags WHERE name=?',['Rollback '.$suffix]), 'An invalid tag rolls back the whole selection and new definitions');
+    audienceHttpExpect($editor($profilePath, $tagPost)['status']===302, 'An editor can add existing and new tags together');
+    $updated = $store->person($profileId);
+    $added = [...$selectedTags, ...array_map('intval', array_column($store->all('SELECT id FROM marketing_tags WHERE name IN (?,?) ORDER BY id', ['Family, friends '.$suffix, 'New '.$suffix]), 'id'))];
+    $events = $store->all("SELECT details_json FROM marketing_contact_events WHERE contact_id=? AND event_type='tags_changed' ORDER BY id", [$profileId]);
+    audienceHttpExpect(count($added)===4 && (int)$updated['version']===2 && count($updated['tag_ids'])===5 && !array_diff([$keptTag, ...$added], $updated['tag_ids']), 'One version change preserves existing memberships and deduplicates new tags');
+    audienceHttpExpect(count($events)===2 && audienceJson($events[1]['details_json'])['added']===$added, 'One additional event lists every newly assigned tag');
+    $editor($profilePath, ['new_tags'=>'Stale '.$suffix]+$tagPost);
+    audienceHttpExpect(!$store->one('SELECT id FROM marketing_tags WHERE name=?', ['Stale '.$suffix]), 'A stale profile cannot create new tags');
     $store->saveSegment('Active saved filter '.$suffix,$archiveRules,$savedFilter,1);
     $archiveProfile=$store->person($archivePerson);$store->saveProfileSection($archivePerson,(int)$archiveProfile['version'],'groups',['group_ids'=>[$archiveOption]]);
     audienceHttpExpect($store->person($archivePerson)['group_ids']===[$archiveOption],'Editing a connection preserves its archived group choice');

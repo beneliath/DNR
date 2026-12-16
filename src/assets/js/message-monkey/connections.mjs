@@ -62,6 +62,30 @@ export function initializeConnectionsWorkspace(config, show) {
         options.forEach(choice => { choice.hidden = !choice.textContent.toLowerCase().includes(input.value.toLowerCase()); });
         $('[data-filter-empty]', panel).hidden = options.some(choice => !choice.hidden) || !options.length;
     }));
+    const tagPicker = $('#person-add-tag');
+    if (tagPicker) {
+        const form = $('form', tagPicker), submit = $('button[type=submit]', form);
+        const search = $('[data-filter-search]', tagPicker);
+        const refresh = () => {
+            const selected = $$('input:checked', form).map(input => input.labels[0].textContent);
+            const names = [...selected, ...form.elements.new_tags.value.split('\n')];
+            const count = new Set(names.map(name => name.trim().toLowerCase()).filter(Boolean)).size;
+            submit.disabled = count === 0;
+            submit.textContent = count ? `Add ${count} ${count === 1 ? 'Tag' : 'Tags'}` : 'Add Tags';
+        };
+        form.addEventListener('input', refresh);
+        tagPicker.addEventListener('toggle', event => {
+            if (event.newState === 'closed') {
+                form.reset();
+                if (search) {
+                    search.value = '';
+                    search.dispatchEvent(new Event('input'));
+                }
+            }
+            refresh();
+        });
+        refresh();
+    }
     const filterForm = $('.audience-filter-popovers'), peopleResults = $('[data-audience-results]'), filterSummary = $('[data-audience-filter-summary]');
     if (peopleResults && document.body.classList.contains('audience-connections-mode')) {
         // Wrapped controls and bulk actions must always leave room for connection rows.
@@ -144,10 +168,6 @@ export function initializeConnectionsWorkspace(config, show) {
     filterForm?.addEventListener('submit',event => { event.preventDefault(); refreshFilters(); });
     $('#contact-search')?.addEventListener('input',() => { clearTimeout(filterSearchTimer); filterSearchTimer = setTimeout(refreshFilters,300); });
     $('#contact-search')?.addEventListener('search',refreshFilters);
-    document.addEventListener('click', event => {
-        $$('details.audience-menu[open], details.audience-filter[open]').forEach(menu => { if (!menu.contains(event.target)) menu.open = false; });
-    });
-
     // Reference hover help is also available on keyboard focus and remains hoverable.
     let openTooltip = null;
     const hideTooltip = tooltip => { tooltip.hidePopover(); tooltip.hidden = true; if (openTooltip === tooltip) openTooltip = null; };
@@ -196,11 +216,12 @@ export function initializeConnectionsWorkspace(config, show) {
             const availableBelow = innerHeight - rect.bottom - gap - 8;
             const height = Math.min(panel.scrollHeight, innerHeight - 16);
             const below = availableBelow >= height || availableBelow >= rect.top - 16;
-            const columns = panel.id === 'columns';
-            panel.style.maxHeight = `${columns ? innerHeight - 16 : Math.max(120, below ? availableBelow : rect.top - gap - 8)}px`;
+            // Keep the tag list and save controls usable even when the trigger is mid-screen.
+            const useViewport = panel.id === 'columns' || (panel === tagPicker && height > Math.max(availableBelow, rect.top - gap - 8));
+            panel.style.maxHeight = `${useViewport ? innerHeight - 16 : Math.max(120, below ? availableBelow : rect.top - gap - 8)}px`;
             const box = panel.getBoundingClientRect();
             panel.style.left = `${Math.max(8, Math.min(panel.hasAttribute('data-filter-panel') ? rect.left : rect.right - box.width, innerWidth - box.width - 8))}px`;
-            panel.style.top = `${Math.max(8, columns ? Math.min(rect.bottom + gap, innerHeight - box.height - 8) : below ? rect.bottom + gap : rect.top - box.height - gap)}px`;
+            panel.style.top = `${Math.max(8, useViewport ? Math.min(rect.bottom + gap, innerHeight - box.height - 8) : below ? rect.bottom + gap : rect.top - box.height - gap)}px`;
         };
         panel.addEventListener('toggle', event => {
             trigger.setAttribute('aria-expanded', String(event.newState === 'open'));
@@ -209,13 +230,16 @@ export function initializeConnectionsWorkspace(config, show) {
         window.addEventListener('resize', () => { if (panel.matches(':popover-open')) place(); });
         window.addEventListener('scroll', event => { if (panel.matches(':popover-open') && !panel.contains(event.target)) place(); }, true);
         if (panel.hasAttribute('data-filter-panel')) {
-            const choices = () => $$('input, a[href]', panel).filter(node => !node.closest('[hidden]'));
-            const enter = () => choices()[0]?.focus();
+            const choices = () => $$('input:not([type=hidden]), a[href]', panel).filter(node => !node.closest('[hidden]'));
+            const enter = () => (choices()[0] || $('textarea', panel))?.focus();
             trigger.addEventListener('keydown', event => { if (event.key === 'ArrowDown') { event.preventDefault(); panel.showPopover(); place(); enter(); } });
-            panel.addEventListener('toggle', event => { if (event.newState === 'open') enter(); });
+            // The queued toggle can arrive after the user has already moved to a choice.
+            panel.addEventListener('toggle', event => {
+                if (event.newState === 'open' && !panel.contains(document.activeElement)) enter();
+            });
             panel.addEventListener('keydown', event => {
                 if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); panel.hidePopover(); trigger.focus(); return; }
-                if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return;
+                if (event.target.matches('textarea') || !['ArrowDown', 'ArrowUp'].includes(event.key)) return;
                 const items = choices(), index = items.indexOf(document.activeElement);
                 event.preventDefault(); items[(index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
             });

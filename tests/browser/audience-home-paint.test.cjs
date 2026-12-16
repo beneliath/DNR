@@ -94,8 +94,25 @@ async function inspectHome(browser, mode, width, theme, javaScriptEnabled = true
             assert.equal(await page.getByRole('dialog',{name:'Search MessageMonkey',exact:true}).isVisible(),true);
             await page.getByRole('button',{name:'Close Search',exact:true}).click();
             assert.equal(await page.getByRole('dialog',{name:'Search MessageMonkey',exact:true}).isVisible(),false);
+            const quickActions = page.locator('.audience-menu > .audience-home-hover');
+            await quickActions.hover();
+            const corners = await quickActions.evaluate(summary => {
+                const menu = getComputedStyle(summary.parentElement);
+                return {
+                    inner: parseFloat(menu.borderTopLeftRadius) - parseFloat(menu.borderTopWidth),
+                    fill: parseFloat(getComputedStyle(summary).borderTopLeftRadius),
+                };
+            });
+            assert.equal(corners.fill, corners.inner, 'Quick Actions hover fills the inside of the menu border');
+            await quickActions.click();
+            const importLink = page.getByRole('link',{name:'Import Connections',exact:true});
+            assert.equal(await importLink.isVisible(),true);
             await page.locator('#analytics-range-trigger').click();
+            assert.equal(await importLink.isVisible(),false,'An outside click closes Quick Actions and activates its target');
             assert.equal(await page.locator('#analytics-range').isVisible(),true);
+            const [cancel,apply] = await page.locator('.analytics-range-actions > button').evaluateAll(buttons =>
+                buttons.map(button => getComputedStyle(button).borderRadius));
+            assert.equal(cancel,apply,'Date range buttons have matching corners');
             await page.getByRole('button',{name:'Cancel',exact:true}).click();
             if (width < 860) {
                 await page.getByRole('button',{name:'Open MessageMonkey Navigation',exact:true}).click();

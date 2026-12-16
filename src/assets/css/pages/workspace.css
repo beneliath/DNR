@@ -133,11 +133,6 @@ body :is(.dashboard-summary-card strong, .summary-card strong, .qr-giving-metric
   html body .app-sidebar :is(nav, .nav-group, .sidebar-scroll-area) { background: transparent; border-color: var(--rail-line); }
   html body .app-sidebar .nav-group-disclosure { margin-bottom: 8px; }
   html body #app-sidebar .nav-notification-badge {
-    color: #fff;
-    border-color: #ffffff52;
-    background: #ffffff15;
-  }
-  html body #app-sidebar [href="inbound_mail.php"] .nav-notification-badge {
     color: #6cfce8;
     border-color: currentColor;
     background: transparent;

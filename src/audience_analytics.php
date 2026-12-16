@@ -188,8 +188,17 @@ trait AudienceAnalytics
         [$scope,$params]=$this->analyticsRecipientScope($window);
         $keys=['failed','delivered','opens','clicks'];
         if($home)array_push($keys,'receipt','detected_bot');
-        $columns=audienceEngagementColumns($window['bots'],$keys);
-        $sums=implode(',',array_map(static fn($key)=>"SUM(m.$key) $key",$keys));
+        // Aggregate failure evidence once per recipient. Use the resulting flag for
+        // each success-only total instead of repeating MAX(...) for every metric.
+        $evidence=audienceEngagementEvidence($window['bots']);
+        $columns=[];$sums=[];
+        foreach($keys as$key){
+            $columns[]=$evidence[$key].' AS '.$key;
+            $value=in_array($key,AUDIENCE_SUCCESS_ONLY_METRICS,true)?"IF(m.failed=0,m.$key,0)":"m.$key";
+            $sums[]="SUM($value) $key";
+        }
+        $columns=implode(',',$columns);
+        $sums=implode(',',$sums);
         $types=$home?'':" AND e.event_type IN ('open','click','delivered','hard-bounce','soft-bounce','rejected')";
         $join='';$extra='';
         if($home){
@@ -203,7 +212,7 @@ trait AudienceAnalytics
             array_push($params,$this->audienceId,$window['until']);
         }
         return $this->all("SELECT m.campaign_id,COUNT(*) accepted,$sums $extra FROM (
-            SELECT r.id,r.contact_id,MAX(d.campaign_id) campaign_id,$columns
+            SELECT /*+ JOIN_INDEX(r idx_marketing_recipient_accepted) */ r.id,r.contact_id,MAX(d.campaign_id) campaign_id,$columns
             FROM marketing_campaign_recipients r JOIN marketing_campaign_deliveries d ON d.audience_id=r.audience_id AND d.id=r.delivery_id
             LEFT JOIN marketing_message_events e ON e.audience_id=r.audience_id AND e.recipient_id=r.id AND e.event_at<? $types
             WHERE $scope GROUP BY r.id) m $join GROUP BY m.campaign_id",[$window['until'],...$params]);

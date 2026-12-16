@@ -3,6 +3,7 @@ import datetime
 from contextlib import closing
 import fcntl
 import json
+import os
 import sqlite3
 from pathlib import Path
 import subprocess
@@ -22,6 +23,43 @@ from install_test_account_refresh_schedule import scheduled_crontab,BEGIN,END
 
 
 class BaselineRefreshTest(unittest.TestCase):
+    def test_media_sample_plan_has_two_pages_per_tab_and_relative_publish_dates(self):
+        script=str(ROOT/'scripts/test_account_media_samples.php')
+        for date in ('2026-03-09','2026-11-02','2028-02-29'):
+            anchor=datetime.date.fromisoformat(date)
+            plan=json.loads(subprocess.check_output(['php',script,'--as-of='+date]))
+            posts=plan['posts']
+            self.assertEqual(len({p['title'] for p in posts}),52)
+            for archived,count in [(False,28),(True,24)]:
+                group=[p for p in posts if p['archived']==archived]
+                self.assertEqual(len(group),count)
+                self.assertEqual({p['speaker_id'] for p in group},{22,23,24,25})
+                self.assertEqual(len({p['platform'] for p in group}),6)
+            days=[(datetime.datetime.fromisoformat(p['published_at']).date()-anchor).days
+                  for p in posts if p['published_at']]
+            self.assertEqual(len(days),51)
+            self.assertEqual(min(days),-72)
+            self.assertEqual([d for d in days if d>=0],[2,4,6])
+            self.assertTrue(all(p['post_url'].startswith('https://example.org/') for p in posts[:48]))
+            self.assertTrue(all(not p['post_url'] and not p['archived'] for p in posts[48:]))
+        invalid=subprocess.run(['php',script,'--as-of=2026-02-30'],capture_output=True)
+        self.assertNotEqual(invalid.returncode,0)
+        blocked=subprocess.run(['php',script,'--apply'],env={'PATH':os.environ['PATH'],
+            'DNR_ACCOUNT_KEY':'test-account','DNR_MAIL_TRANSPORT':'log'},capture_output=True,text=True)
+        self.assertIn('isolated Test Account staging',blocked.stdout+blocked.stderr)
+        self.assertNotEqual(blocked.returncode,0)
+
+    def test_media_validation_rejects_leftover_posts_missing_qr_codes_and_unpublished_visits(self):
+        summary=dict(active=28,archived=24,links=416,visit_rows=1152,visits=7000)
+        expected=['28\t24\t4\t6\t1\t3\t52','416\t416\t52\t416','1152\t7000\t48\t0']
+        anchor=datetime.date(2026,12,16)
+        with patch.object(refresh_operator,'query',side_effect=expected):
+            refresh_operator.validate_media_samples('stage',anchor,summary)
+        for index,bad in enumerate(['29\t24\t4\t6\t1\t3\t52','416\t416\t52\t415','1152\t7000\t48\t1']):
+            with patch.object(refresh_operator,'query',side_effect=expected[:index]+[bad]):
+                with self.assertRaises(RuntimeError):
+                    refresh_operator.validate_media_samples('stage',anchor,summary)
+
     def test_media_links_check_both_post_and_speaker_on_restore(self):
         self.assertIn('media_posts',refresh_operator.TABLES)
         keys='short_links\tmedia_post_id\tmedia_posts\tid\nshort_links\tspeaker_id\tmedia_posts\tspeaker_id'
@@ -202,6 +240,20 @@ class BaselineRefreshTest(unittest.TestCase):
         baseline='20261012_baseline.sql\t'+'a'*64+'\tapplied'
         for current in ['',baseline.replace('a'*64,'b'*64),baseline.replace('applied','applying'),baseline+'\n20261015_mileage.sql\t'+'b'*64+'\tfailed']:
             with self.assertRaises(RuntimeError):migration_plan(baseline,current)
+
+    def test_message_monkey_read_indexes_preserve_existing_refresh_tables(self):
+        indexes=refresh_operator.MESSAGE_MONKEY_READ_INDEXES
+        self.assertLessEqual({table for table,name in indexes},set(MESSAGE_MONKEY_TABLES))
+        ledger='20261216_optimize_message_monkey_reads.sql\t'+'a'*64+'\tapplied'
+        rows='\n'.join('\t'.join([table,name,columns]) for (table,name),columns in indexes.items())
+        with patch.object(refresh_operator,'query',return_value=rows) as query:
+            refresh_operator.check_message_monkey_read_indexes('fixture','20261216_add_media_posts.sql\t'+'b'*64+'\tapplied')
+            query.assert_not_called()
+            refresh_operator.check_message_monkey_read_indexes('fixture',ledger)
+            for invalid in ['',rows.replace('state,delivery_id','delivery_id,state')]:
+                query.return_value=invalid
+                with self.assertRaisesRegex(RuntimeError,'MessageMonkey index'):
+                    refresh_operator.check_message_monkey_read_indexes('fixture',ledger)
 
     def test_schema_upgrade_refuses_live_or_networked_databases_before_writing(self):
         for name,network,owner in [('moed-account-test-account-db-1','none','test-account-baseline-refresh'),
