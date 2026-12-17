@@ -1,9 +1,5 @@
 import {$, $$, el, button, setValue, hidden, request, workspaceUrl} from './dom.mjs';
 import {initializeSegmentBuilder} from './segments.mjs';
-import {initializeTooltipDismissal} from '../tooltip-dismissal.mjs';
-
-export const iconTooltipCaretLeft = (rect, tooltipLeft, tooltipWidth) =>
-    Math.max(6, Math.min(tooltipWidth - 20, rect.left + rect.width / 2 - tooltipLeft - 7));
 
 export function initializeConnectionsWorkspace(config, show) {
     const audienceUrl = params => workspaceUrl(config, params);
@@ -168,45 +164,6 @@ export function initializeConnectionsWorkspace(config, show) {
     filterForm?.addEventListener('submit',event => { event.preventDefault(); refreshFilters(); });
     $('#contact-search')?.addEventListener('input',() => { clearTimeout(filterSearchTimer); filterSearchTimer = setTimeout(refreshFilters,300); });
     $('#contact-search')?.addEventListener('search',refreshFilters);
-    // Reference hover help is also available on keyboard focus and remains hoverable.
-    let openTooltip = null;
-    const hideTooltip = tooltip => { tooltip.hidePopover(); tooltip.hidden = true; if (openTooltip === tooltip) openTooltip = null; };
-    const tooltipDisplays = new WeakMap();
-    initializeTooltipDismissal({
-        onDismiss: () => { if (openTooltip) hideTooltip(openTooltip); },
-        onPointerReentry: target => tooltipDisplays.get(target)?.(),
-    });
-    $$('[data-audience-tooltip], .action-icon-button[data-tooltip], .audience-account-tools>[data-tooltip]').forEach((target, index) => {
-        const icon = target.matches('.action-icon-button, .audience-account-tools>[data-tooltip]');
-        const tooltip = el('div', {id: `audience-tooltip-${index}`, role: 'tooltip', class: `audience-tooltip${icon ? ' audience-icon-tooltip' : ''}`, popover: 'manual', hidden: true}, target.dataset.audienceTooltip || target.dataset.tooltip);
-        document.body.append(tooltip); target.setAttribute('aria-describedby', tooltip.id);
-        let timer;
-        const hide = () => { window.clearTimeout(timer); hideTooltip(tooltip); };
-        const display = () => {
-            if (target.hasAttribute('data-tooltip-dismissed')) return;
-            if (target.matches('.audience-nav-item.selected') && document.body.classList.contains('audience-sidebar-collapsed') && !mobileNavigation.matches) return;
-            window.clearTimeout(timer); if (openTooltip && openTooltip !== tooltip) hideTooltip(openTooltip);
-            tooltip.textContent = target.dataset.audienceTooltip || target.dataset.tooltip;
-            tooltip.hidden = false; tooltip.showPopover(); openTooltip = tooltip;
-            const rect = target.getBoundingClientRect(), box = tooltip.getBoundingClientRect();
-            const beside = !icon && rect.right + box.width + 20 <= innerWidth;
-            const above = icon && !target.closest('.admin-unlock-banner, .audience-account-tools') && rect.top >= box.height + 16;
-            tooltip.classList.toggle('tooltip-below', !beside && !above);
-            tooltip.classList.toggle('tooltip-above', above);
-            const left = beside ? rect.right + 12 : Math.max(8, Math.min(rect.left, innerWidth - box.width - 8));
-            tooltip.style.left = `${left}px`;
-            if (icon) tooltip.style.setProperty('--audience-tooltip-caret-left', `${iconTooltipCaretLeft(rect, left, box.width)}px`);
-            tooltip.style.top = `${Math.max(8, Math.min(beside ? rect.top + (rect.height - box.height) / 2 : above ? rect.top - box.height - 8 : rect.bottom + 8, innerHeight - box.height - 8))}px`;
-        };
-        const hideLater = () => { timer = window.setTimeout(() => { if (!target.matches(':hover,:focus') && !tooltip.matches(':hover')) hide(); }, 140); };
-        tooltipDisplays.set(target, display);
-        target.addEventListener('mouseenter', display); target.addEventListener('focus', display);
-        target.addEventListener('mouseleave', hideLater); target.addEventListener('blur', hideLater);
-        tooltip.addEventListener('mouseenter', () => window.clearTimeout(timer)); tooltip.addEventListener('mouseleave', hideLater);
-    });
-    document.addEventListener('keydown', event => { if (event.key === 'Escape' && openTooltip) { hideTooltip(openTooltip); } });
-    window.addEventListener('scroll', () => { if (openTooltip) { hideTooltip(openTooltip); } }, true);
-
     // Native popovers render above table clipping and retain light-dismiss / Escape behavior.
     $$('[popovertarget]').filter(trigger => trigger.getAttribute('popovertargetaction') !== 'hide').forEach(trigger => {
         const panel = document.getElementById(trigger.getAttribute('popovertarget'));

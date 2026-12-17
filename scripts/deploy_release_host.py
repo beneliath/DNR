@@ -15,7 +15,7 @@ from deployment_backup import create_verified_backup
 from storage_encryption_preflight import require_encrypted_upload_storage
 from deployment_notice import DeploymentNotice, login_restoration_estimate
 from deployment_guard import DeploymentGuard
-from release_timestamp import timestamp_utc
+from release_timestamp import release_clock, timestamp_utc
 from release_migration_rehearsal import candidate_migration_verifier
 from account_release import discover_members, pause_members, backup_members, apply_members, start_and_verify_members, public_login_available
 
@@ -194,8 +194,10 @@ def main():
         # CI and image downloads finish before starting the five-minute save window.
         # Cancellation or interruption here must not stop application writers.
         try:
-            notice.begin_countdown(notice_id, expected)
+            pending = notice.begin_countdown(notice_id, expected)
             estimate_seconds = login_restoration_estimate(records, len(members))
+            print('RELEASE: Save window active. Cut-over no earlier than '
+                  + release_clock(pending['not_before']), flush=True)
             record['notice'] = notice.wait_and_claim(notice_id, expected, estimate_seconds)
         except BaseException as error:
             record.update(outcome='failed', error=str(error))
@@ -203,6 +205,8 @@ def main():
             raise
         writers_paused = False
         try:
+            print('RELEASE: Maintenance started ' + release_clock(record['notice']['updated_at'])
+                  + '. Estimated sign-in ' + release_clock(record['notice']['expected_back_at']), flush=True)
             save('protecting-public-routes')
             guard.start()
             writers_paused = True
@@ -307,7 +311,8 @@ def main():
             record['outcome'] = 'success'
             save('verified')
             (records / 'current.json').write_text(json.dumps(record, indent=2) + '\n')
-            print('Deployment verified: ' + expected + ', version ' + version)
+            print('Deployment verified: ' + expected + ', version ' + version
+                  + ', all accounts accepting sign-in at ' + release_clock(record['all_accounts_login_available_at']))
         except BaseException as error:
             record['outcome'] = 'failed'
             record['error'] = str(error)

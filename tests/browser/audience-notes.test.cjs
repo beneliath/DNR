@@ -22,6 +22,14 @@ const root = path.resolve(__dirname, '../..');
                 return fs.existsSync(file) && fs.statSync(file).isFile() ? route.fulfill({body: fs.readFileSync(file), contentType: file.endsWith('.css') ? 'text/css' : /\.(m?js)$/.test(file) ? 'text/javascript' : 'image/svg+xml'}) : route.fulfill({status: 404, body: ''});
             });
             await page.goto('http://notes.test/audience.php?view=notes&per_page=10');
+            if (width === 1440) {
+                const link = page.locator('#audience-sidebar').getByRole('link', {name: 'Notes', exact: true});
+                await link.hover();
+                const tooltip = page.locator('#' + await link.getAttribute('aria-describedby'));
+                await tooltip.waitFor({state: 'visible', timeout: 3000});
+                assert.match(await tooltip.innerText(), /Search notes by keyword, connection name, email address, or author/);
+                await page.mouse.move(width / 2, 10);
+            }
             const notes = page.locator('.audience-notes');
             const bar = notes.locator('.mm-search-row');
             assert.equal(await bar.evaluate(element => getComputedStyle(element).borderBottomWidth), '0px', 'No divider below search and sort');

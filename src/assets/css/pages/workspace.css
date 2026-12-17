@@ -29,6 +29,21 @@ body:not(.audience-app) main table { font-variant-numeric: tabular-nums; }
 body :is(.dashboard-summary-card strong, .summary-card strong, .qr-giving-metrics dd, .presentation-qr-giving strong,
          .analytics-metrics dd, .giving-cards strong, .giving-bars strong, .data-table tfoot) { font-weight: 700; }
 
+.app-footer .footer-dedication {
+  margin-top: 1lh;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--quiet);
+}
+.app-footer .footer-dedication p {
+  max-width: 80ch;
+  margin: 0;
+  font-size: inherit;
+  text-wrap: balance;
+}
+.app-footer .footer-dedication p + p { margin-top: 0.5rem; }
+.footer-dedication strong { color: var(--ink); }
+
 @media screen {
   body:is(.has-app-shell, .fullscreen-center, .dashboard-body) {
     background: var(--canvas);
@@ -217,6 +232,35 @@ body :is(.dashboard-summary-card strong, .summary-card strong, .qr-giving-metric
     font-weight: 550;
   }
   html body :is(.app-sidebar,.audience-sidebar) .quick-jump:hover { background: #ffffff22; color: #fff; }
+  .workspace-tooltip[popover] {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    border: 0;
+    overflow: visible;
+    max-width: min(310px, calc(100vw - 16px));
+    padding: 12px 14px;
+    border-radius: 8px;
+    background: var(--audience-tooltip-bg, var(--tooltip-bg));
+    color: var(--audience-tooltip-text, var(--tooltip-text));
+    box-shadow: 0 2px 8px #0003;
+    font-size: calc(13px * var(--audience-font-scale, 1));
+    line-height: 1.4;
+    pointer-events: auto;
+  }
+  .workspace-tooltip::before {
+    content: "";
+    position: absolute;
+    left: -7px;
+    top: calc(50% - 7px);
+    width: 14px;
+    height: 14px;
+    background: inherit;
+    transform: rotate(45deg);
+  }
+  .workspace-tooltip.tooltip-below::before { left: var(--tooltip-caret-left, 18px); top: -6px; }
+  .workspace-tooltip.tooltip-above::before { left: var(--tooltip-caret-left, 18px); top: auto; bottom: -6px; }
+  .workspace-tooltip.audience-icon-tooltip[popover] { padding: 8px 11px; }
   :is(.quick-jump, .manual-container, .audience-manual, .inbox-search) kbd,
   .nav-shortcut, .jump-hints { opacity: .75; }
   :is(.app-sidebar, .audience-sidebar) [aria-keyshortcuts]:not(:hover) > kbd {
@@ -535,6 +579,7 @@ html body .sign-in-art + .login-container .auth-assurance { margin-top: 32px; pa
   }
 }
 @media print {
+  .workspace-tooltip[popover] { display: none; }
   .landscape, .task-focus, .quick-jump { display: none !important; }
 }
 html body.fullscreen-center .auth-theme-toggle {

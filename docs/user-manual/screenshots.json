@@ -73,13 +73,13 @@
     "title": "Dark theme",
     "route": "dashboard.php",
     "steps": [
-      "Hover over the theme button in the sidebar to see its shortcut. Choose Dark Theme or press Control + Command + L on a Mac. The mountain logo changes from a sun to a moon.",
-      "Choose Light Theme or use the same keys to switch back. This browser remembers the setting in MOED and MessageMonkey."
+      "Hover over the theme button to read its tooltip and see the Mac shortcut. Choose Dark Theme or press Control + Command + L. The sun in the logo changes to a moon.",
+      "In dark mode, the button reads Light Theme. Select it or use the same keys to switch back. This browser remembers your choice in MOED and MessageMonkey."
     ],
     "action": "dark",
     "shell": true,
     "file": "screenshots/dark.png",
-    "captured_at": "2026-12-16",
+    "captured_at": "2026-12-17",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
       "device_scale_factor": 4.791666666666667,
@@ -99,7 +99,7 @@
         6133,
         4792
       ],
-      "sha256": "65e680469c8405f8c0e5363e0f3638fb5d44686d14b9158f1bf5475219309e1a"
+      "sha256": "af1b2c7186690184b1df5614627272f6ee709031a2ef14a2efbeeab3777e3305"
     }
   },
   {

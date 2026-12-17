@@ -13,6 +13,8 @@ const pages = {
     '/verify_2fa.php': fixture('tests/browser/workspace-fixture.php', 'verify'),
     '/viewer.php': fixture('tests/browser/workspace-fixture.php', 'viewer'),
     '/reimbursements.php': fixture('tests/browser/workspace-fixture.php', 'coach'),
+    '/audience.php?view=contacts': fixture('tests/browser/audience-mobile-workspace-fixture.php', 'view=contacts'),
+    '/audience.php?view=flow': fixture('tests/browser/audience-mobile-flow-fixture.php', 'editor'),
     '/audience.php?view=analytics&section=giving': fixture('tests/browser/audience-home-fixture.php', 'giving'),
     '/audience.php': fixture('tests/browser/audience-home-fixture.php')
 };
@@ -142,6 +144,38 @@ async function exercise(engine, width, theme) {
         assert.equal(await scene.locator('.ridge-flock').isVisible(), theme === 'light');
         await page.emulateMedia({reducedMotion: 'no-preference'});
         await visit('/dashboard.php');
+        const sidebar = page.locator('#app-sidebar');
+        const missingHelp = await sidebar.locator('a, summary, button:not([data-nav-close])').evaluateAll(controls =>
+            controls.filter(control => {
+                const help = document.getElementById(control.getAttribute('aria-describedby'));
+                return !help?.textContent.trim() || help.textContent === control.textContent.trim()
+                    || help.getAttribute('role') !== 'tooltip' || control.hasAttribute('title');
+            }).map(control => control.outerHTML.slice(0, 100))
+        );
+        assert.deepEqual(missingHelp, [], 'Every MOED menu control has descriptive help, including closed groups');
+        if (!mobile) {
+            const dashboard = sidebar.locator('a[href="dashboard.php"].nav-link');
+            const help = page.getByRole('tooltip');
+            await dashboard.hover();
+            assert.match(await help.innerText(), /upcoming engagements/);
+            assert.equal(await dashboard.locator('kbd').isVisible(), true);
+            assert.equal(await help.getAttribute('id'), await dashboard.getAttribute('aria-describedby'));
+            const palette = await help.evaluate(el => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color]);
+            assert.deepEqual(palette, theme === 'dark'
+                ? ['rgb(243, 246, 251)', 'rgb(23, 32, 51)']
+                : ['rgb(23, 32, 51)', 'rgb(255, 255, 255)']);
+            const box = await help.boundingBox();
+            const rail = await sidebar.boundingBox();
+            assert.ok(box.x >= rail.x + rail.width && box.x + box.width <= width, 'The bubble clears the scrolling menu');
+            await page.keyboard.press('Escape');
+            assert.equal(await help.count(), 0);
+            await page.mouse.move(width / 2, 12);
+            await dashboard.focus();
+            await page.keyboard.press('Tab');
+            assert.match(await help.innerText(), /tasks assigned to you/i);
+            await page.keyboard.press('Escape');
+            await sidebar.locator('a[href^="tasks.php"]').blur();
+        }
         await checkThemeShortcut('#app-sidebar', true);
         assert.equal(await page.locator('.dashboard-heading .ridge-flock').isVisible(), theme === 'light');
         assert.equal(await shimmering(), theme === 'dark');
@@ -295,6 +329,7 @@ async function exercise(engine, width, theme) {
         await page.keyboard.press('ArrowDown');
         assert.equal(await search.getAttribute('aria-activedescendant'), 'jump-result-1');
         await page.keyboard.press('Meta+Shift+.');
+        await page.keyboard.press('Control+Meta+s');
         assert.equal(await jump.isVisible(), true, 'Navigation shortcuts leave an open dialog alone');
         await page.keyboard.press('Escape');
         assert.equal(await jump.isVisible(), false);
@@ -311,6 +346,8 @@ async function exercise(engine, width, theme) {
             await checkHoverShortcut(link('Meta+.'), '⌘ .');
             await checkHoverShortcut(link('Control+Meta+R'), '⌃ ⌘ R');
             await page.locator('#shell-query').focus();
+            await page.keyboard.press('Control+Meta+s');
+            assert.ok(page.url().endsWith('/dashboard.php'), 'Subsplash navigation leaves typing alone');
             await page.keyboard.press('Meta+Shift+z');
             assert.ok(page.url().endsWith('/dashboard.php'), 'Typing retains the native Redo shortcut');
             await page.locator('#shell-query').blur();
@@ -320,6 +357,25 @@ async function exercise(engine, width, theme) {
             await page.evaluate(() => window.getSelection().removeAllRanges());
             await page.keyboard.press('Meta+c');
             await page.waitForURL('**/audience.php?view=campaigns');
+            await page.keyboard.press('Control+Meta+r');
+            await page.waitForURL('**/reimbursements.php');
+            const openSubsplash = async () => {
+                await page.keyboard.press('Control+Meta+s');
+                await page.waitForURL('**/audience.php?view=subsplash');
+            };
+            await openSubsplash();
+            await visit('/audience.php?view=contacts');
+            const sync = link('Control+Meta+S');
+            assert.equal(await sync.getAttribute('href'), 'audience.php?view=subsplash');
+            await checkHoverShortcut(sync, '⌃ ⌘ S');
+            assert.ok(await sync.evaluate(el => el.scrollWidth <= el.clientWidth), 'Subsplash shortcut fits in the sidebar');
+            await openSubsplash();
+            for (const save of ['Meta+s', 'Control+s']) {
+                await visit('/audience.php?view=flow');
+                await page.keyboard.press(save);
+                await page.locator('[data-flow-save-feedback]').waitFor({state: 'visible'});
+            }
+            await openSubsplash();
             await page.keyboard.press('Control+Meta+r');
             await page.waitForURL('**/reimbursements.php');
             await page.keyboard.press('Meta+Alt+g');
@@ -340,6 +396,7 @@ async function exercise(engine, width, theme) {
             await page.waitForURL('**/audience.php?view=analytics&section=giving');
             await checkHoverShortcut(link('Meta+Shift+Z'), '⌘ ⇧ Z');
             assert.equal(await page.locator('.giving-dashboard').isVisible(), true);
+            await openSubsplash(); // Editor, with the Audience submenu closed.
             await page.keyboard.press('Meta+Shift+.');
             await page.waitForURL('**/audience.php?view=home');
             await page.keyboard.press('Meta+Shift+z');
@@ -350,6 +407,8 @@ async function exercise(engine, width, theme) {
             await page.waitForURL('**/audience.php?view=campaigns');
         }
         await visit('/viewer.php');
+        await page.keyboard.press('Control+Meta+s');
+        assert.ok(page.url().endsWith('/viewer.php'), 'Subsplash Sync requires an Editor or Administrator');
         await page.keyboard.press('Meta+Shift+z');
         assert.ok(page.url().endsWith('/viewer.php'), 'Giving navigation requires an Editor or Administrator');
         await page.keyboard.press('Control+k');

@@ -8,11 +8,13 @@ const root = path.resolve(__dirname, '../..');
 
 (async () => {
     const html = execFileSync('php', ['tests/browser/audience-subsplash-fixture.php'], {cwd:root, encoding:'utf8'});
+    assert.match(html, /data-audience-tooltip="Set up Subsplash API access,[^"]*donation totals[^"]*"/);
     assert.match(html, /<td>skipped-fixture<\/td><td>Missing donor<\/td>/);
     const editorHtml = execFileSync('php', ['tests/browser/audience-subsplash-fixture.php', 'editor'], {cwd:root, encoding:'utf8'});
     for (const role of ['editor','test-editor','test-admin']) {
         const page = role === 'editor' ? editorHtml : execFileSync('php', ['tests/browser/audience-subsplash-fixture.php', role], {cwd:root, encoding:'utf8'});
-        assert.match(page, /view=subsplash" aria-current="page">Subsplash Sync<\/a>/, role);
+        assert.match(page, /view=subsplash" aria-current="page" data-audience-tooltip="[^"]*donation totals[^"]*">Subsplash Sync<\/a>/, role);
+        assert.doesNotMatch(page, /Set up Subsplash API access/, role);
         assert.match(page, /subsplash-overview/, role);
         assert.match(page, /API Activity[\s\S]*Last Completed Sync/, role);
         assert.doesNotMatch(page, /data-subsplash-status-url|subsplash-settings-form|Connection verified|TEST0001/, role);
@@ -33,8 +35,20 @@ const root = path.resolve(__dirname, '../..');
                 if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return route.fulfill({status:404});
                 return route.fulfill({path:file});
             });
+            const checkSyncHelp = async canConfigure => {
+                const link = page.locator('#audience-sidebar a[href="audience.php?view=subsplash"]');
+                await link.hover();
+                const bubble = page.locator('#' + await link.getAttribute('aria-describedby'));
+                await bubble.waitFor({state:'visible', timeout:3000});
+                const text = await bubble.innerText();
+                assert.match(text, /daily donation totals.*failed requests/);
+                assert.equal(text.includes('Set up Subsplash API access'), canConfigure);
+                assert.equal(await link.locator('kbd').isVisible(), true);
+                await page.keyboard.press('Escape');
+            };
             await page.goto('http://subsplash.test/audience.php?view=subsplash');
             if (width > 860) {
+                await checkSyncHelp(true);
                 const heading = await page.locator('.audience-page-heading').boundingBox();
                 const panel = await page.locator('.subsplash-connection').boundingBox();
                 assert.equal(panel.y - (heading.y + heading.height), panel.x - heading.x, 'Subsplash top and left gaps match');
@@ -94,6 +108,7 @@ const root = path.resolve(__dirname, '../..');
             assert.match(await adminApi.locator('.subsplash-api-tip').innerText(), /7 requests · 250 ms avg/);
             await adminApi.getByRole('slider').press('Escape');
             await page.goto('http://subsplash.test/audience.php?view=subsplash&editor=1');
+            if (width > 860) await checkSyncHelp(false);
             const overview = page.locator('.subsplash-overview');
             await overview.getByText('4 donations totaling $1,234.57').waitFor({timeout:5000});
             assert.equal(await overview.locator('details').count(), 2);

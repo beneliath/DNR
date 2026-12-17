@@ -18,15 +18,10 @@ $footer_repository_url = githubRepositoryUrl();
     <?php if (!empty($showGeoIpCredit)): ?>
     <p><a class="footer-link" href="https://db-ip.com/" rel="noreferrer">IP geolocation by DB-IP</a></p>
     <?php endif; ?>
-    <?php if (basename((string) ($_SERVER['SCRIPT_NAME'] ?? '')) === 'dashboard.php'): ?>
-    <pre class="footer-ascii-cat" aria-label="ASCII Art Cat">     ("`-''-/").___..--''"`-.
-     `6_ 6  )   `-.  (     ).`-.__.`)
-     (_Y_.)'  ._   )  `._ `. ``-..-'
-   _..`--'_..-_/  /--'_.' ,'
-  (il),-''  (li),'  ((!.-'
-
-Genesis 49:9,10 ... Revelation 5:5
-         Do you see Him?
-    </pre>
+    <?php if (!empty($showFooterDedication) || basename((string) ($_SERVER['SCRIPT_NAME'] ?? '')) === 'dashboard.php'): ?>
+    <div class="footer-dedication">
+        <p>Sub-creation of this app is dedicated to the Creator of the universe —<br>by Whom, through Whom, and for Whom all things were created, and in Whom all things consist.</p>
+        <p><strong>His name is Jesus!</strong></p>
+    </div>
     <?php endif; ?>
 </footer>

@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
-const code = require('./helpers/browser-module.js')('message-monkey/connections.mjs');
+const code = require('./helpers/browser-module.js')('workspace-tooltips.mjs');
 
 test('an overflow-shifted action tooltip keeps its caret over the icon', () => {
     const caretLeft = vm.runInNewContext(code + 'BrowserModule.iconTooltipCaretLeft');

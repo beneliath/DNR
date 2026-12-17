@@ -1,6 +1,6 @@
 {
-  "version": "3.1.0",
-  "edition_date": "December 16, 2026",
+  "version": "3.1.4",
+  "edition_date": "December 17, 2026",
   "pages": 221,
   "screenshots": 138,
   "chapters": 14,
@@ -577,7 +577,7 @@
     "__total__": 221
   },
   "outline_entries": 430,
-  "edition_scope": "Application release 3.1.0",
+  "edition_scope": "Application release 3.1.4",
   "sources": [
     "src/bulk_delete.php",
     "src/bulk_delete_helpers.php",
@@ -859,7 +859,7 @@
       "bottom": 748
     },
     "6": {
-      "top": 377,
+      "top": 405,
       "bottom": 748
     },
     "7": {

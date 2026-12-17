@@ -1,5 +1,6 @@
 """Regression cases for conditions that must block a release before preparation."""
 import copy
+import json
 from pathlib import Path
 import sys
 import tempfile
@@ -8,10 +9,26 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'scripts'))
-from deployment_preflight import account_issues, capacity_issues, network_issues, password_issues
+from deployment_preflight import account_issues, capacity_issues, network_issues, password_issues, release_timings
 
 
 class DeploymentPreflightTests(unittest.TestCase):
+    def test_estimate_uses_recent_verified_releases_with_matching_accounts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            records = Path(directory)
+            history = []
+            for index, duration in enumerate([50, 70, 600, 660, 1800, 100]):
+                commit = str(index) * 40
+                history.append(commit + ' 10000')
+                record = dict(commit=commit, phase='verified', outcome='failed' if index == 0 else 'success',
+                              accounts=[] if index == 1 else [{}],
+                              notice=dict(started_at=10000-duration, countdown_started_at=10000+duration*2))
+                (records / (commit + '.json')).write_text(json.dumps(record))
+            with patch('deployment_preflight.command', return_value='\n'.join(history)):
+                measured = release_timings(records, 1)
+                self.assertEqual((measured['samples'], measured['pre_merge'], measured['post_merge']), (3, 660, 1320))
+                self.assertEqual(release_timings(records, 2)['samples'], 0)
+
     def setUp(self):
         self.networks = [{'Name': 'edge', 'IPAM': {'Config': [
             {'Subnet': '172.29.255.0/24', 'IPRange': '172.29.255.128/25', 'Gateway': '172.29.255.1'}]}}]

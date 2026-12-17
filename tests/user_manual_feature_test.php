@@ -20,11 +20,13 @@ foreach (['quick-jump', 'task-focus', 'new-engagement-toolbar', 'presentation-gi
     expectUserManual(str_contains($manual, "renderManualExample('$example',"), "Missing illustrated topic for $example");
     expectUserManual(is_file(__DIR__ . "/../src/assets/docs/examples/$example.png"), "Missing browser screenshot for $example");
 }
-foreach (['Track a Media Post', 'Speaker Statistics', 'Media Only', 'Administration → Switch Account', 'Control + Enter', 'Control + Command + A'] as $topic) {
+foreach (['Track a Media Post', 'Speaker Statistics', 'Media Only', 'Administration → Switch Account', 'Control + Enter', 'Control + Command + A', 'Control + Command + S'] as $topic) {
     expectUserManual(str_contains($manual, $topic), "Missing manual guidance for $topic");
 }
 expectUserManual(
-    str_contains($manual, 'Hover over a sidebar entry')
+    str_contains($manual, 'Hover over a sidebar entry or use <kbd>Tab</kbd>')
+        && str_contains($manual, 'Press <kbd>Esc</kbd> to dismiss the tooltip.')
+        && str_contains($manual, 'keys beside the menu label')
         && str_contains($manual, 'Hover over the <strong>AI Coach</strong> button'),
     'The manual should explain how to reveal navigation and AI Coach shortcuts.'
 );

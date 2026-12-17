@@ -10,6 +10,14 @@ const root = path.resolve(__dirname, '../..');
 const fixtures = Object.fromEntries(['editor', 'reviewer'].map(role => [role,
     execFileSync('php', ['tests/browser/audience-navigation-fixture.php', role], {cwd: root, encoding: 'utf8'})
 ]));
+const render = (name, ...args) => execFileSync('php', [`tests/browser/audience-${name}-fixture.php`, ...args], {cwd:root, encoding:'utf8'});
+const menus = {
+    tags: fixtures.editor,
+    campaigns: render('campaign-lifecycle', 'admin'),
+    automations: render('mobile-flow'),
+    content: render('tag-actions', 'admin', 'active', 'locked', '', '', '', 'content'),
+    analytics: render('home', 'giving'),
+};
 const toggle = '[data-audience-nav-toggle]';
 const close = '[data-audience-nav-close]';
 const sidebar = '#audience-sidebar';
@@ -32,7 +40,7 @@ async function frame(page) {
                 const url = new URL(route.request().url());
                 if (!url.pathname.startsWith('/assets/')) {
                     const role = url.searchParams.get('role') || 'editor';
-                    return route.fulfill({contentType: 'text/html', body: fixtures[role]});
+                    return route.fulfill({contentType: 'text/html', body: menus[url.searchParams.get('view')] ?? fixtures[role]});
                 }
                 const file = path.join(root, 'src', url.pathname);
                 const type = {'.css':'text/css', '.js':'text/javascript', '.svg':'image/svg+xml'}[path.extname(file)];
@@ -91,6 +99,13 @@ async function frame(page) {
             await page.locator('[data-sidebar-toggle]').click();
             const collapsedWidth = await page.locator(sidebar).evaluate(node => node.getBoundingClientRect().width);
             assert.ok(collapsedWidth < 100, 'desktop collapse leaves the icon rail');
+            await page.locator(`${sidebar} .audience-nav-item[aria-label="Audience"]`).hover();
+            const sync = page.locator(`${sidebar} a[href="audience.php?view=subsplash"]`);
+            assert.equal(await sync.isVisible(), true, 'The active icon opens its flyout');
+            assert.equal(await page.getByRole('tooltip').count(), 0, 'A tooltip must not cover the flyout');
+            await sync.hover();
+            assert.match(await page.getByRole('tooltip').innerText(), /donation totals/i);
+            await page.keyboard.press('Escape');
             await page.setViewportSize({width: 390, height: 844});
             await page.locator(toggle).click();
             assert.ok(await page.locator(sidebar).evaluate(node => node.getBoundingClientRect().width) > 200, 'desktop collapse preference does not shrink the mobile drawer');
@@ -105,6 +120,30 @@ async function frame(page) {
             await page.goto('http://navigation.test/audience.php?role=reviewer');
             await page.locator(toggle).click();
             assert.equal(await page.locator(`${sidebar} .audience-create`).count(), 0, 'reviewers retain permission-based navigation');
+            assert.equal(await sync.count(), 0, 'Subsplash Sync is only available to managers');
+            await page.setViewportSize({width: 1440, height: 1500});
+            await page.locator('[data-sidebar-toggle]').click();
+            for (const view of Object.keys(menus)) {
+                await page.goto('http://navigation.test/audience.php?view=' + view);
+                const controls = page.locator(sidebar).locator('a:visible, button:visible');
+                const descriptions = await controls.evaluateAll(items => items.map(item => ({
+                    name: item.getAttribute('aria-label') || item.firstChild.textContent.trim(),
+                    help: document.getElementById(item.getAttribute('aria-describedby'))?.textContent,
+                })));
+                assert.ok(descriptions.length > 0);
+                for (const {name, help} of descriptions) {
+                    assert.ok(help && help !== name, `${view} needs a description for ${name}`);
+                }
+                if (view === 'campaigns') {
+                    await page.locator(`${sidebar} a[href="audience.php?view=delivery"]`).hover();
+                    assert.match(await page.getByRole('tooltip').innerText(), /sending settings/i);
+                }
+                if (view === 'analytics') {
+                    const audience = descriptions.filter(item => item.name === 'Audience');
+                    assert.equal(audience.length, 2);
+                    assert.notEqual(audience[0].help, audience[1].help, 'Audience and its growth report have different purposes');
+                }
+            }
             assert.deepEqual(errors, [], `${engine} has no browser errors`);
         } finally {
             await browser.close();

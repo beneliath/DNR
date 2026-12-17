@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import stat
+import statistics
 import subprocess
 import sys
 
@@ -120,6 +121,39 @@ def qualified_scan(root, expected):
             'manifest_sha256': hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()}
 
 
+def release_timings(records, member_count):
+    """Measure recent successful releases without exporting any account data."""
+    from deployment_notice import login_restoration_estimate
+    before_merge, after_merge = [], []
+    try:
+        history = command('git', 'log', '--first-parent', '-30', '--format=%H %ct')
+    except (ValueError, subprocess.TimeoutExpired):
+        history = ''
+    for line in history.splitlines():
+        try:
+            commit, timestamp = line.split()
+            record = json.loads((records / (commit + '.json')).read_text())
+            if (record.get('commit') != commit or record.get('phase') != 'verified'
+                    or record.get('outcome') != 'success' or len(record['accounts']) != member_count):
+                continue
+            notice = record['notice']
+            first = int(timestamp) - notice['started_at']
+            second = notice['countdown_started_at'] - int(timestamp)
+            if 0 < first < 3 * 3600 and 0 < second < 3 * 3600:
+                before_merge.append(first)
+                after_merge.append(second)
+                if len(before_merge) == 3:
+                    break
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            continue
+    return {
+        'samples': len(before_merge),
+        'pre_merge': round(statistics.median(before_merge)) if before_merge else 11 * 60,
+        'post_merge': round(statistics.median(after_merge)) if after_merge else 26 * 60,
+        'maintenance': login_restoration_estimate(records, member_count),
+    }
+
+
 def check_host(root, password):
     os.chdir(root)
     if command('git', 'branch', '--show-current') != 'main' or command(
@@ -164,7 +198,8 @@ def check_host(root, password):
     if issues:
         raise ValueError('\n'.join(dict.fromkeys(issues)))
     return {'accounts': len(projects), 'networks': len(networks), 'containers_including_stopped': len(containers),
-            'status': 'passed', 'commit': expected, **qualified_scan(root, expected)}
+            'status': 'passed', 'commit': expected, **qualified_scan(root, expected),
+            'timings': release_timings(root / '.git/dnr-deploy', len(members))}
 
 
 if __name__ == '__main__':

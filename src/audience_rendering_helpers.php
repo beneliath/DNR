@@ -103,27 +103,50 @@ function audienceFieldControl(array $field, mixed $value): void
         echo '</fieldset>';
     }
 }
-// Reference navigation help, adapted only for Connections wording and omitted channels.
-function audienceTooltip(string $label):string {
+/** Shared descriptions for the MessageMonkey sidebar and its submenus. */
+function audienceTooltip(string $label, bool $canConfigureSubsplash = false):string {
     $help=[
+        'Create Campaign'=>'Start a new email and choose who will receive it.',
         'Home'=>'View a snapshot of your recent campaign performance and audience growth.',
-        'Campaigns'=>'View and manage your emails and landing pages.',
-        'Automations'=>'Map out an email automation flow that delivers a unique experience to each of your connections.',
-        'Forms'=>'Build signup forms, landing pages, and popups to collect connections.',
-        'Audience'=>'View a list of all the connections in your audience.',
-        'Tags'=>'Tag your connections to organize them however you need to.',
-        'Segments'=>'Filter connections that meet certain criteria so you can send them targeted messages.',
-        'Groups'=>'Organize related audience choices for forms and subscriber preferences.',
-        'Surveys'=>'Get insights by collecting feedback from your audience.',
-        'Preferences'=>'Create a way for your connections to manage their preferences.',
-        'Inbox'=>'Manage 1-1 conversations and responses from your audience.',
-        'Analytics'=>'Track the performance of your email campaigns with near real-time analytics.',
-        'Ask Analytics AI'=>'Ask questions about campaign performance, audience growth, and delivery using your MessageMonkey data.',
+        'Campaigns'=>'Find drafts, check scheduled emails, and review results from past sends.',
+        'Landing Pages'=>'Build pages to share with visitors and track how many respond.',
+        'Campaign Manager'=>'Plan a campaign and track its messages and other activities on a timeline.',
+        'Email Templates'=>'Start with a saved design or a ready-made layout for your next email.',
+        'Email Delivery'=>'Check sending settings, delivery activity, and problems with outgoing email.',
+        'Automations'=>'Set up a sequence of emails and actions triggered by a signup, gift, or other event.',
+        'Flow Templates'=>'Browse sample automations and preview their steps before starting a flow.',
+        'Forms'=>'Create signup forms and popups to collect contact details and email preferences.',
+        'Audience'=>'Find connections and review their profiles, subscription status, and activity.',
+        'Subsplash Sync'=>$canConfigureSubsplash
+            ? 'Set up Subsplash API access, check the last sync, review daily donation totals, and spot failed requests.'
+            : 'Check when Subsplash last synced, review daily donation totals, and spot failed requests.',
+        'Notes'=>'Search notes by keyword, connection name, email address, or author.',
+        'Tags'=>'Label connections by interest, event, or other details so you can find them later.',
+        'Segments'=>'Save filters that select connections for targeted emails as their details change.',
+        'Groups'=>'Organize choices that subscribers can select on forms and preference pages.',
+        'Surveys'=>'Ask your audience for feedback and review their responses.',
+        'Preferences'=>'Choose which details and interests subscribers can update themselves.',
+        'Inbox'=>'Read replies and continue individual conversations with your connections.',
+        'Content'=>'Find images and files for your emails and manage your brand settings.',
+        'My Files'=>'Upload and organize images and documents to reuse in campaigns.',
+        'Brand Kit'=>'Set your logo, colors, and fonts for a consistent look across emails.',
+        'Analytics'=>'Compare campaign results, audience growth, and subscriber activity over time.',
+        'Email Dashboard'=>'Compare email deliveries, opens, clicks, and unsubscribes across reporting periods.',
+        'Giving Dashboard'=>'Compare net giving, fees, recurring gifts, and donor retention over time.',
+        'Audience Growth'=>'Track how your audience changes and see where new connections came from.',
+        'Conversion Insights'=>'Compare form responses, confirmed signups, and automation completions.',
+        'Custom Reports'=>'Choose metrics, filters, and groupings to build a report you can use again.',
+        'Recipient Activity'=>'See which recipients opened, clicked, unsubscribed, or had delivery problems.',
+        'Link Performance'=>'Compare clicks to see which links drew the most interest in your emails.',
+        'Locations and Clients'=>'Compare email activity by country, device, operating system, and email app.',
+        'Interaction Locations'=>'Map email and subscriber activity by country and filter by interaction type.',
+        'Benchmarks and Timing'=>'Compare results with past sends and see when recipients tend to click.',
+        'Ask Analytics AI'=>'Ask questions about your reports and see the figures behind each answer.',
         'Write with AI'=>'Draft and refine email content, adjust tone, and explore subject lines with AI.',
         'User Manual'=>'Search step-by-step guidance for MessageMonkey workflows, roles, and troubleshooting.',
-        'Content'=>'Upload and manage creative assets to use in your campaigns.',
+        'MOED Dashboard'=>'Return to MOED to review upcoming events, tasks, and reminders.',
     ];
-    return ' data-audience-tooltip="'.htmlspecialchars($help[$label]??$label,ENT_QUOTES,'UTF-8').'"';
+    return ' data-audience-tooltip="'.htmlspecialchars($help[$label] ?? $label,ENT_QUOTES,'UTF-8').'"';
 }
 /** Sidebar icons use the reference normal/active pairs; action icons stay independent. */
 function audienceSidebarIcon(string $name): void

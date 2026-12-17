@@ -1,5 +1,11 @@
 # MOED comprehensive PDF manual
 
+## December 17, 2026 · MOED 3.1.4
+
+Chapter 1 explains how to show sidebar tooltips with the pointer or Tab,
+dismiss them with Esc and open Subsplash Sync with Control + Command + S
+on a Mac. The updated dark mode figure shows a sidebar tooltip at 460 dpi.
+
 ## December 16, 2026 · MOED 3.1.0
 
 The 221-page manual includes 138 figures and five online examples at 460 dpi.

@@ -114,6 +114,24 @@ Use `major` or `minor` for the corresponding SemVer increments and add
 summary becomes the commit and PR title. `--plan` validates the local branch and
 remote configuration without changing files, publishing, or contacting s1.
 
+### Automatic cut-over projections
+
+On each deployment, the runner estimates when the five-minute save window will
+start, when maintenance will begin and when users can sign in again. Report
+these Chicago times with the initial estimate and update them as checks progress.
+The host's save deadline takes precedence once it is available.
+
+Preflight uses the median times before and after merge from the latest three
+verified releases with the same number of active accounts. Without matching
+history the estimates are 11 and 26 minutes. Initial projections budget six
+minutes for a changed MOED manual and four for a changed MessageMonkey guide.
+The runner rebuilds changed guides for the target version, verifies them and
+installs the verified files. It recalculates at PR checks, merged CI and
+publication, allowing three minutes for publication and host preparation.
+Sign-in projections use the host's maintenance estimate. Delays or failed
+checks can change the forecast. Estimates never trigger a deployment or
+shorten the save window.
+
 ### Reducing time to cutover
 
 For every version bump, the runner checks UI label case and punctuation

@@ -25,6 +25,42 @@ loader.exec_module(prepare)
 
 
 class BoundedReleaseRunner(unittest.TestCase):
+    def test_estimates_refresh_without_shortening_save_window(self):
+        timings = {'pre_merge': 600, 'post_merge': 1500, 'maintenance': 420}
+        with patch.object(release_s1.time, 'time', return_value=10000), \
+                patch.dict(release_s1.os.environ, {'DNR_MAINTENANCE_ESTIMATE_MINUTES': ''}), \
+                patch.object(release_s1, 'release_clock', side_effect=str) as clock, \
+                patch.object(release_s1, 'milestone') as output:
+            release_s1.project_cutover(None, 'PR')
+            output.assert_not_called()
+            for phase, elapsed, guides, countdown in [('PR', 0, 600, 12700), ('PR', 300, 0, 11800),
+                                                       ('CI', 600, 0, 10900), ('CI', 1800, 0, 10240),
+                                                       ('publication', 0, 0, 10180)]:
+                clock.reset_mock()
+                release_s1.project_cutover(timings, phase, elapsed, guides)
+                self.assertEqual([call.args[0] for call in clock.call_args_list],
+                                 [countdown, countdown + 300, countdown + 720])
+
+    def test_changed_moed_guide_must_match_release_before_install_and_index(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'VERSION').write_text('3.1.4')
+            report = root / 'docs/user-manual/verification.json'
+            report.parent.mkdir(parents=True)
+            report.write_text('{"release":{"version":"3.1.3"}}')
+            with patch.object(release_s1, 'ROOT', root), patch.object(release_s1, 'guide_changed_since', return_value=True), \
+                    patch.object(release_s1, 'run') as run, patch.object(release_s1.shutil, 'copyfile') as install:
+                with self.assertRaisesRegex(ValueError, '3.1.4'):
+                    release_s1.verify_guide_if_changed('deployed')
+                install.assert_not_called()
+                report.write_text('{"release":{"version":"3.1.4"}}')
+                run.reset_mock()
+                release_s1.verify_guide_if_changed('deployed')
+                install.assert_called_once()
+                self.assertEqual([call.args[0][1] for call in run.call_args_list], [
+                    'scripts/manual/build.py', 'scripts/manual/verify.py',
+                    'scripts/ai_help/index_comprehensive_manual.py', 'scripts/build-asset-manifest.mjs'])
+
     def test_changed_message_monkey_guide_is_verified_before_installation(self):
         commands = []
         with patch.object(release_s1, 'guide_changed_since', return_value=True) as changed, \

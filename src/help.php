@@ -94,7 +94,7 @@ $manual_access_summary = match ($manual_role) {
         </aside>
 
         <section class="manual-content" data-manual-content>
-            <section class="manual-chapter" id="orientation" data-manual-section data-keywords="start quick jump command ctrl keyboard shortcut form sections show password navigation sidebar fixed logo profile scroll mobile theme light dark action icons archive delete keyboard getting around pagination records per page list size remember search sort footer version ai coach chatbot conversation walkthrough helpful feedback needs work enter stop answer comprehensive manual">
+            <section class="manual-chapter" id="orientation" data-manual-section data-keywords="start quick jump command ctrl keyboard shortcut form sections show password navigation sidebar tooltip hover focus fixed logo profile scroll mobile theme light dark action icons archive delete keyboard getting around pagination records per page list size remember search sort footer version ai coach chatbot conversation walkthrough helpful feedback needs work enter stop answer comprehensive manual">
                 <header class="manual-chapter-heading">
                     <span>Chapter 01</span>
                     <h2>Getting Oriented</h2>
@@ -120,6 +120,8 @@ $manual_access_summary = match ($manual_role) {
                     <article class="manual-card">
                         <span class="manual-card-number">1</span>
                         <h3>Use the Sidebar</h3>
+                        <p>Hover over a sidebar entry or use <kbd>Tab</kbd> to focus it. A tooltip explains what you can do there. Press <kbd>Esc</kbd> to dismiss the tooltip.</p>
+                        <p>Choose <strong>Audience</strong> to look up a connection. Choose <strong>MessageMonkey</strong> for a summary of recent campaigns and audience growth.</p>
                         <p>Scroll between the logo and your profile to reach every destination. Find <strong>Email Templates</strong> under Work and <strong>Media</strong> between Engagements and Calendar under Schedule. A teal outlined number beside <strong>Inbox</strong> counts messages awaiting review.</p>
                         <p>On a narrow screen, use the menu button in the top bar. The drawer keeps its logo, close button, and account controls visible while the menu scrolls. Select <strong>Close navigation</strong>, tap outside the panel, or press <kbd>Esc</kbd> to close it.</p>
                     </article>
@@ -148,6 +150,7 @@ $manual_access_summary = match ($manual_role) {
                                 <tr><td>Reimbursements</td><td><kbd>Control + Command + R</kbd></td></tr>
                                 <tr><td>MessageMonkey Home</td><td><kbd>Command + Shift + Period</kbd></td></tr>
                                 <tr><td>Audience</td><td><kbd>Command + Period</kbd></td></tr>
+                                <tr><td>Audience → Subsplash Sync</td><td><kbd>Control + Command + S</kbd></td></tr>
                                 <tr><td>Campaigns</td><td><kbd>Command + C</kbd></td></tr>
                                 <tr><td>Giving Dashboard</td><td><kbd>Command + Shift + Z</kbd></td></tr>
                                 <tr><td>Switch between light and dark themes</td><td><kbd>Control + Command + L</kbd></td></tr>
@@ -155,7 +158,7 @@ $manual_access_summary = match ($manual_role) {
                             </tbody>
                         </table>
                     </section>
-                    <p>Hover over a sidebar entry to see its shortcut. You can use the keys without hovering. For navigation, close any open dialog and click outside text fields and editors. Shortcuts follow your access. If text is selected, <kbd>Command + C</kbd> copies it.</p>
+                    <p>When a shortcut is available, hovering shows the keys beside the menu label. You can use the keys without hovering. For navigation, close any open dialog and click outside text fields and editors. Shortcuts follow your access. If text is selected, <kbd>Command + C</kbd> copies it.</p>
                 </section>
 
                 <section class="manual-subsection">
