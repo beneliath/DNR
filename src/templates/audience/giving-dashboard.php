@@ -1,4 +1,5 @@
 <?php
+require_once dirname(__DIR__,2).'/audience_ai_giving.php';
 $w = $givingWindow;
 $g = $givingData;
 $schedules = $g['schedules'];
@@ -6,6 +7,8 @@ $schedulesOpen = isset($_GET['schedule_page']);
 $projected = $schedules['available'] && (!$schedules['active'] || $schedules['unknown']<$schedules['active']);
 $fmtDay = static fn($date)=>$date->format('M j, Y');
 $givingParams = givingDashboardParams($w);
+$analyticsAiQuery = ['view'=>'assistant','mode'=>'analytics','dataset'=>'giving']
+    + array_intersect_key($givingParams,array_flip(['start','end','compare','scope']));
 $hideUnmatched = $w['scope']==='audience';
 $rangeNames = ['30'=>'Last 30 Days','90'=>'Last 90 Days','365'=>'Last 365 Days','mtd'=>'Month to Date','ytd'=>'Year to Date','custom'=>'Custom Dates'];
 $cohortNames = ['all'=>'All Donors','first'=>'First-Time Donors','returning'=>'Returning Donors','retained'=>'Retained Donors','lapsed'=>'Lapsed Donors'];
@@ -25,6 +28,10 @@ $cards = [
     ['Processing Fees'.$partial,givingUsd($g['known'] ? $g['fees'] : null),$coverage],
 ];
 ?>
+<div class="analytics-report-layout">
+<aside class="analytics-report-prompts" aria-label="Ask Analytics AI">
+    <div class="analytics-ai-tools"><?php include __DIR__.'/analytics-ai-questions.php'; ?></div>
+</aside>
 <div class="analytics-workspace giving-dashboard">
 <section class="analytics-card">
     <form method="get" action="audience.php#giving-summary" class="analytics-filters" data-giving-filters>
@@ -38,7 +45,7 @@ $cards = [
         <button class="primary" type="submit" name="scope" value="<?= $w['scope'] ?>">Apply</button>
         <button class="giving-scope" role="switch" type="submit" formaction="audience.php"
             name="scope" value="<?= $hideUnmatched?'subsplash':'audience' ?>" aria-checked="<?= $hideUnmatched?'true':'false' ?>"
-            aria-description="When on, only gifts matched to a MessageMonkey audience email are shown. Turn off to include all Subsplash gifts.">
+            aria-description="Both views include all gifts linked to audience contacts. Turn off to also include settled Subsplash gifts without a matching audience email.">
             Hide Non-Attributable Gifts
         </button>
     </form>
@@ -111,6 +118,7 @@ $cards = [
         </div><?php endif; ?>
     </section>
     <?php endforeach; ?>
+</div>
 </div>
 </div>
 </div>

@@ -152,19 +152,27 @@ $until = strtotime('2026-09-03 23:11:00 America/Chicago');
 $summary = audienceDailySummaryEmail('Shalom in Messiah connections', $until - 86400, $until, [
     'signup' => [[
         'contact_id' => 101, 'name' => 'Jordan Hayes', 'address' => 'Madison, WI',
+        'lifetime_giving_cents' => 124550,
         'tags' => ['News', 'Prayer letter'], 'location' => 'Madison, Wisconsin, United States of America',
         'time' => 'Sep 3, 2026 · 4:18:09 PM CDT', 'dbip_location' => true,
     ], [
         'contact_id' => 102, 'name' => 'Jamie Bennett', 'address' => 'Aurora, IL',
+        'lifetime_giving_cents' => 0,
         'tags' => ['Events'], 'location' => 'Aurora, Illinois, United States of America',
         'time' => 'Sep 3, 2026 · 9:27:42 AM CDT', 'dbip_location' => true,
     ]],
     'pending' => [[
         'contact_id' => 103, 'name' => 'Alex Carson', 'address' => '',
+        'lifetime_giving_cents' => 7500,
         'tags' => ['News'], 'location' => 'Toronto, Ontario, Canada',
         'time' => 'Sep 3, 2026 · 11:02:54 AM CDT', 'dbip_location' => true,
     ]],
-    'unsubscribe' => [],
+    'unsubscribe' => [[
+        'contact_id' => 104, 'name' => 'Morgan Ellis', 'address' => '',
+        'lifetime_giving_cents' => 36000,
+        'tags' => ['News'], 'location' => 'Denver, Colorado, United States of America',
+        'time' => 'Sep 3, 2026 · 2:06:31 PM CDT', 'dbip_location' => true,
+    ]],
 ], [
     'total' => 12864, 'subscribed' => 10345, 'unsubscribed' => 718,
     'non_subscribed' => 1801, 'cleaned' => 124, 'archived' => 365,

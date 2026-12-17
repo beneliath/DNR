@@ -29,6 +29,12 @@ try{
         $expect($report['status']===($role==='reviewer'?403:200),'Giving Dashboard permission for '.$role);
         $allReport=$clients[$role]($dashboard.'&scope=subsplash');
         $expect($allReport['status']===$report['status'],'Both giving scopes require the same permission.');
+        $givingChat=$clients[$role]('audience.php?view=assistant&mode=analytics&dataset=giving&start=2024-01-01&end=2024-01-31&compare=year&scope=subsplash&prompt=How+did+net+giving+change%3F');
+        $expect($givingChat['status']===$report['status'],'Giving analysis requires dashboard permission for '.$role);
+        if ($role!=='reviewer') $expect(str_contains($givingChat['body'],'>How did net giving change?</textarea>')
+            && substr_count($givingChat['body'],'data-ai-starter')===3
+            && str_contains($givingChat['body'],'"scope":"subsplash"') && str_contains($givingChat['body'],'"compare":"year"')
+            && str_contains($givingChat['body'],'section=giving&amp;range=custom'),'Giving chat preserves the prompt and selected filters.');
         if ($role!=='reviewer') $expect(str_contains($report['body'],'value="subsplash" aria-checked="true"')
             && str_contains($allReport['body'],'value="audience" aria-checked="false"')
             && str_contains($allReport['body'],'Hide Non-Attributable Gifts')

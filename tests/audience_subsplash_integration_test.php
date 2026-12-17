@@ -3,6 +3,8 @@ declare(strict_types=1);
 if (getenv('DNR_INTEGRATION_TEST')!=='1' || getenv('DNR_INTEGRATION_TARGET')!=='disposable') exit("Subsplash integration tests require a disposable database.\n");
 require_once __DIR__.'/audience_subsplash_test.php';
 $source=getenv('DNR_TEST_SOURCE_DIR') ?: __DIR__.'/../src';require_once $source.'/bootstrap.php';require_once $source.'/audience_subsplash_worker.php';
+require_once $source.'/audience_giving_dashboard.php';
+require_once $source.'/audience_ai.php';
 $db=applicationDatabaseConnection();$suffix=bin2hex(random_bytes(4));
 $db->execute_query('INSERT INTO marketing_audiences (name,settings_json) VALUES (?,?)',['Subsplash '.$suffix,'{}']);
 $s=new AudienceStore($db,(int)$db->insert_id,0,'Subsplash fixture');
@@ -33,6 +35,27 @@ $original=$s->all('SELECT * FROM marketing_donations WHERE contact_id=?',[$ids[0
 $s->write('INSERT INTO marketing_audiences (name,settings_json) VALUES (?,?)',['Isolation '.$suffix,'{}']);$otherId=(int)$db->insert_id;
 $other=new AudienceStore($db,$otherId,0,'Isolation');$otherPerson=$other->savePerson(['email'=>"other-$suffix@example.invalid",'email_status'=>'non-subscribed']);$other->saveDonation($otherPerson,['amount'=>'5.00','donated_at'=>'2026-01-01']);
 $zone = new DateTimeZone('America/Chicago');
+$db->begin_transaction();
+try {
+    // A mixed ledger, like the Test Account, has no published Subsplash snapshot.
+    $s->write("INSERT INTO marketing_donations (contact_id,donated_at,amount,source,actor_label) VALUES
+        (?,'2026-01-01 10:00:00',10.25,'Import','Fixture'),
+        (?,'2025-12-01 10:00:00',15.75,'Manual Entry','Fixture'),
+        (?,'2025-08-01 10:00:00',50.00,'Import','Fixture')",[$ids[0],$ids[1],$ids[1]]);
+    $s->write("INSERT INTO marketing_donations (contact_id,donated_at,amount,source,actor_label,subsplash_id,gross_cents,fee_cents)
+        VALUES (?,'2026-01-01 10:00:00',10.25,'Subsplash','Fixture',?,1100,75)",[$ids[0],subsplashFixtureId(800)]);
+    $now=new DateTimeImmutable('2026-01-02 12:00:00 UTC');
+    $linked=givingDashboard($s,givingWindow([],$now));
+    $inclusive=givingDashboard($s,givingWindow(['scope'=>'subsplash'],$now));
+    subsplashExpect($inclusive===$linked && $inclusive['count']===4 && $inclusive['net']===103525
+        && $inclusive['unmatchedCount']===0 && $inclusive['unmatchedNet']===0,
+        'Without a checkpoint, both views retain every linked manual, imported and Subsplash gift.');
+    subsplashExpect($inclusive['priorCount']===1 && $inclusive['previous']===5000 && $inclusive['retention']===100.0
+        && (int)$inclusive['summary']['mtd']===101950 && (int)$inclusive['summary']['ytd']===101950
+        && $inclusive['timeline']['2026-01-01']===[3,101950] && $inclusive['known']===1
+        && $inclusive['gross']===1100 && $inclusive['fees']===75,
+        'Comparison, retention, calendar totals, trend and partial fee coverage reconcile to the mixed ledger.');
+} finally { $db->rollback(); }
 $until = strtotime('2026-12-14 21:30:00 UTC');
 subsplashExpect(subsplashDonationChart($s,strtotime('2026-01-02 UTC'),$zone)['bins']===array_fill(0,90,0),
     'Manual gifts do not populate the Subsplash chart.');
@@ -71,7 +94,6 @@ try {
 $backup=['account_key'=>currentAccountKey(),'sha256'=>hash('sha256','disposable-backup'),'expires_at'=>time()+3600];
 $input['version']=$stored['version'];$input['client_secret']='';$input['enabled']=1;$input['replace_history']='1';subsplashSaveSettings($s,$input,$backup);
 $fail=false;$pauseDuringRequest=false;$requests=[];$unexpectedProfile=false;
-require_once $source.'/audience_giving_dashboard.php';
 require_once $source.'/audience_subsplash_monitor.php';
 $extraSchedule=null;
 $scheduledAmount=4500;
@@ -150,6 +172,24 @@ subsplashExpect($allGifts['timeline']['2026-11-01']===[103,103*12000] && (int)$a
 subsplashExpect(count($allGifts['cohorts']['all'])===7 && count($dashboard['cohorts']['all'])===6
     && $dashboard['unmatchedCount']===0 && $allGifts['donors']['profile:'.subsplashFixtureId(7)]['gifts']===13,
     'An unlinked profile counts once. A gift without a profile adds no donor.');
+foreach (['audience'=>$dashboard,'subsplash'=>$allGifts] as $scope=>$totals) {
+    $reportWindow=audienceAiReportWindow(['dataset'=>'giving','scope'=>$scope,'timezone'=>$zone->getName(),
+        'start'=>$allWindow['start']->format('Y-m-d'),'end'=>$allWindow['end']->format('Y-m-d')]);
+    $reports=new AudienceAiQueries($s,$reportWindow);
+    $noModel=static fn()=>throw new RuntimeException('Preset giving questions must use dashboard calculations.');
+    foreach (AUDIENCE_AI_GIVING_QUESTIONS as $topic=>$prompt) {
+        $answer=$reports->givingReply($prompt,'',microtime(true)+10,null,$noModel);
+        $evidence=$answer['evidence'];
+        $rows=$evidence['tables'][0]['rows'];
+        subsplashExpect($answer['interpretation']==='calculated' && $evidence['window']===$reportWindow
+            && !str_contains(json_encode($answer,JSON_THROW_ON_ERROR),'@example.invalid') && match ($topic) {
+                'change'=>$rows[0]['net']===givingUsd($totals['net']) && $rows[0]['gifts']===(string)$totals['count'],
+                'fees'=>$rows[0]['fees']===givingUsd($totals['fees']) && $rows[0]['gross']===givingUsd($totals['gross']),
+                'recurring'=>array_column($rows,'net','type')['Recurring']==='$120.00'
+                    && array_column($rows,'share','type')['Recurring']===number_format(100/$totals['count'],1).'%',
+            },'Analytics AI reconciles '.$topic.' to the '.$scope.' dashboard without contact details.');
+    }
+}
 $db->begin_transaction();
 try {
     $s->write("UPDATE marketing_subsplash_gifts SET donated_at='2026-07-16 12:00:00' WHERE audience_id=? AND run_key=? AND remote_id=?",
@@ -163,6 +203,21 @@ try {
         'The comparison tracks unmatched profiles across periods and excludes unpublished runs.');
     subsplashExpect($comparison['schedules']['active']===1 && givingSchedules($s)['active']===0,
         'Only the all-gifts view projects unmatched schedules.');
+    $s->write("INSERT INTO marketing_donations (contact_id,donated_at,amount,source,actor_label,subsplash_id) VALUES
+        (?,'2026-11-01 18:00:00',120.00,'Import','Fixture',NULL),
+        (?,'2026-07-16 12:00:00',20.01,'Manual Entry','Fixture',NULL),
+        (?,'2026-11-01 18:00:00',120.00,'Subsplash','Fixture',?)",[$ids[0],$ids[0],$otherPerson,subsplashFixtureId(6)]);
+    $mixed=givingDashboard($s,$allWindow);
+    $matched=givingDashboard($s,array_replace($allWindow,['scope'=>'audience']));
+    subsplashExpect($mixed['count']===$matched['count']+13 && $mixed['unmatchedCount']===13
+        && $mixed['net']===$matched['net']+$mixed['unmatchedNet'] && $mixed['net']===103*12000
+        && $mixed['previous']===$matched['previous']+12000 && $mixed['previous']===14001
+        && $mixed['priorCount']===2 && $mixed['known']===102 && $mixed['anonymousCount']===1,
+        'Only unposted gifts in this audience are added, even with equal amounts and dates or a provider ID in another audience.');
+    subsplashExpect(array_sum(array_column($mixed['timeline'],1))===$mixed['net']
+        && array_sum($mixed['groups']['Gift Type'])===$mixed['net']
+        && (int)$mixed['summary']['mtd']===$mixed['net'] && (int)$mixed['summary']['ytd']===$mixed['net']+$mixed['previous'],
+        'Including unmatched gifts preserves the mixed ledger in all time windows and breakdowns.');
 } finally { $db->rollback(); }
 $api=subsplashApiActivity($s,subsplashSettings($s));
 subsplashExpect($api['failed']>0 && $api['last'] && $api['requests']===array_sum($api['hours']) && $stats['added']===89,'Only measured calls appear in the activity monitor.');

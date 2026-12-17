@@ -237,9 +237,10 @@ html:has(.analytics-report-layout){scrollbar-gutter:stable}
 .giving-dashboard header,.giving-key{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:8px 0 18px}
 .giving-dashboard .audience-help{margin:16px 0}
 .giving-context{display:grid;grid-template-columns:3fr 2fr;gap:6px 16px}
-.giving-scope-note{color:var(--amount-color);text-align:right;min-height:1lh}
+/* Leave room for line-box rounding when the empty status fills in. */
+.giving-scope-note{color:var(--amount-color);text-align:right;min-height:calc(1lh + 1px)}
 @container(max-width:1150px){.giving-context{grid-template-columns:1fr}.giving-scope-note{text-align:left}}
-@container(max-width:550px){.giving-scope-note{min-height:2lh}}
+@container(max-width:550px){.giving-scope-note{min-height:calc(2lh + 1px)}}
 .giving-dashboard .audience-table-scroll{max-width:100%;overflow:auto}
 .giving-plot{display:block;width:100%;height:185px;color:var(--audience-primary)}
 .giving-plot polyline{stroke:var(--amount-color)}

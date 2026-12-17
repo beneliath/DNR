@@ -117,6 +117,21 @@ function dashboard(query) {
             await page.setViewportSize({width,height:800});
             await page.goto('https://giving.test/audience.php?view=analytics&section=giving&cohort=all#giving-donors');
             await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+            const questions=page.locator('.analytics-report-prompts .analytics-ai-question');
+            const checkQuestions=async (scope,start) => {
+                const links=await questions.evaluateAll(items=>items.map(item=>[item.textContent.trim(),item.href]));
+                assert.deepEqual(links.map(([text])=>text),['How did net giving change?',
+                    'How much did we pay in processing fees?','What share of net giving came from recurring gifts?']);
+                for (const [prompt,href] of links) {
+                    assert.deepEqual(Object.fromEntries(new URL(href).searchParams),{view:'assistant',mode:'analytics',
+                        dataset:'giving',start,end:'2026-12-15',compare:'previous',scope,prompt});
+                }
+            };
+            await checkQuestions('audience','2026-09-17');
+            const prompts=await page.locator('.analytics-report-prompts').boundingBox();
+            const reportArea=await page.locator('.giving-dashboard').boundingBox();
+            assert.ok(width===390 ? prompts.y+prompts.height<=reportArea.y : prompts.x+prompts.width<=reportArea.x);
+            assert.ok(await questions.evaluateAll(items=>items.every(el=>el.scrollWidth<=el.clientWidth)));
             const toggle=page.getByRole('switch',{name:'Hide Non-Attributable Gifts'});
             assert.equal(await toggle.getAttribute('aria-checked'),'true');
             assert.equal(await page.locator('.giving-scope-note').innerText(),'');
@@ -146,7 +161,9 @@ function dashboard(query) {
             assert.equal((await page.locator('#giving-summary').boundingBox()).y,cards.y);
             assert.match(await page.locator('.giving-scope-note').innerText(),/No unmatched/);
             await page.locator('[data-giving-filters] select[name=range]').selectOption('30');
+            await checkQuestions('subsplash','2026-09-17');
             await Promise.all([page.waitForURL(/range=30.*#giving-summary$/),apply.click()]);
+            await checkQuestions('subsplash','2026-11-16');
             assert.equal(new URL(page.url()).searchParams.get('scope'),'subsplash');
             assert.ok(await page.locator('a[href*="cohort=retained"][href*="scope=subsplash"]').count());
             const gap=await page.evaluate(()=>document.querySelector('.giving-cards').getBoundingClientRect().top
@@ -160,6 +177,7 @@ function dashboard(query) {
             await page.locator('[data-giving-error]').waitFor({state:'visible'});
             assert.equal(await toggle.getAttribute('aria-checked'),'true');
             assert.equal(new URL(page.url()).searchParams.get('scope'),'audience');
+            await checkQuestions('audience','2026-11-16');
             failGiving=false;
             await page.getByRole('textbox',{name:/Custom End/}).fill('11/01/2026');
             await Promise.all([page.waitForURL(/range=custom/),apply.click()]);

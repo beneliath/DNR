@@ -119,6 +119,8 @@ body :is(.dashboard-summary-card strong, .summary-card strong, .qr-giving-metric
     gap: 0;
   }
   html body .app-sidebar .shell-search:focus-within { outline: 2px solid #aaa8ff; }
+  /* The form already shows focus while typing. Keep the button's keyboard indicator. */
+  html body .app-sidebar #shell-query:focus-visible { outline: none !important; }
   html body .app-sidebar .shell-search :is(input#shell-query,button.button-secondary) {
     color: #fff !important;
     border: 0 !important;

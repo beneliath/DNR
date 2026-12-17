@@ -114,40 +114,40 @@ function givingSchedules(AudienceStore $store, ?int $contact = null, bool $inclu
     return compact('available','active','forecast','unknown','rows');
 }
 
-/** Use one financial source for the summary, both periods, the chart and the breakdowns. */
-function givingDashboardSource(AudienceStore $store, bool $allSubsplash): array
+/** Keep the published ledger in both views. Only a completed sync can add unmatched gifts. */
+function givingDashboardSource(AudienceStore $store, bool $includeUnmatched, bool $details): array
 {
     $linked = 'FROM marketing_donations d JOIN marketing_contacts c ON c.id=d.contact_id
         WHERE c.audience_id=? AND c.deleted_at IS NULL';
     $params = [$store->audienceId];
-    if (!$allSubsplash) return [$linked,$params,'NULL'];
-
-    $state = subsplashInstalled($store->db) ? $store->one(
+    $columns = $details ? ',d.gross_cents,d.fee_cents,d.frequency,d.designations' : '';
+    $state = $includeUnmatched && subsplashInstalled($store->db) ? $store->one(
         'SELECT stats_json FROM marketing_subsplash_state WHERE audience_id=? AND managed=1',$params) : null;
     $run = audienceJson($state['stats_json'] ?? '{}')['checkpoint']['run'] ?? null;
-    if (!$run) {
-        // Sample accounts and pre-checkpoint histories may have only published donations.
-        return [$linked." AND d.source='Subsplash'",$params,'NULL'];
-    }
+    if (!$run) return [$linked,$params,'NULL',$columns];
 
-    // Only the committed run is complete. A profile can already be staging its next
-    // sync, so require a published gift for the same contact before linking a name.
-    $source = "FROM marketing_subsplash_gifts d
-        LEFT JOIN marketing_subsplash_profiles p ON p.audience_id=d.audience_id AND p.remote_id=d.profile_id
-        LEFT JOIN marketing_donations m ON m.contact_id=p.contact_id AND m.subsplash_id=d.remote_id
-        LEFT JOIN marketing_contacts c ON c.id=m.contact_id AND c.audience_id=d.audience_id AND c.deleted_at IS NULL
+    // Match by published gift ID within this audience. Equal dates and amounts
+    // can be distinct gifts, and profile links may already be staging the next run.
+    $source = "FROM (
+        SELECT d.contact_id,NULL AS profile_id,d.donated_at,d.amount $columns $linked
+        UNION ALL
+        SELECT NULL,d.profile_id,d.donated_at,d.amount $columns
+        FROM marketing_subsplash_gifts d
+        LEFT JOIN (SELECT DISTINCT d.subsplash_id $linked AND d.subsplash_id IS NOT NULL) posted
+            ON posted.subsplash_id=d.remote_id
         WHERE d.audience_id=? AND d.run_key=? AND d.source_status IN ('paid','batched')
-        AND d.reason='' AND d.amount>0 AND d.donated_at IS NOT NULL";
-    return [$source,[$store->audienceId,$run],'IF(c.id IS NULL,d.profile_id,NULL)'];
+            AND d.reason='' AND d.amount>0 AND d.donated_at IS NOT NULL AND posted.subsplash_id IS NULL
+    ) d LEFT JOIN marketing_contacts c ON c.id=d.contact_id WHERE 1=1";
+    return [$source,[$store->audienceId,$store->audienceId,$store->audienceId,$run],'d.profile_id',$columns];
 }
 
 function givingDashboard(AudienceStore $store, array $w): array
 {
-    $allSubsplash = $w['scope']==='subsplash';
-    [$source,$params,$profile] = givingDashboardSource($store,$allSubsplash);
+    $includeUnmatched = $w['scope']==='subsplash';
     $details = audienceGivingAnalyticsInstalled($store->db);
+    [$source,$params,$profile,$columns] = givingDashboardSource($store,$includeUnmatched,$details);
     $funds = $details ? givingFundNames($store) : [];
-    $schedules = $details ? givingSchedules($store,includeUnmatched:$allSubsplash) : ['available'=>false,'rows'=>[]];
+    $schedules = $details ? givingSchedules($store,includeUnmatched:$includeUnmatched) : ['available'=>false,'rows'=>[]];
     $zone = $w['today']->getTimezone();
     [$start,$end,$from,$to,$month,$year,$now] = array_map('audienceGivingRuleInstant',[
         $w['start'],$w['end']->modify('+1 day'),$w['from'],$w['to']->modify('+1 day'),
@@ -209,7 +209,6 @@ function givingDashboard(AudienceStore $store, array $w): array
             'archived'=>$row['is_archived'],'gifts'=>$current,'net'=>(int)$row['net'],'prior'=>(int)$row['prior_net']];
     }
     $result->free();
-    $columns = $details ? ',d.gross_cents,d.fee_cents,d.frequency,d.designations' : '';
     $gifts = $store->db->execute_query("SELECT d.donated_at,CAST(d.amount*100 AS UNSIGNED) cents $columns
         $source AND d.donated_at>=? AND d.donated_at<?",[...$params,$start,$end]);
     foreach ($gifts as $gift) {
