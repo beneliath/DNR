@@ -81,8 +81,7 @@ try{
     $request=audienceAiRequest($input,$role);$request['account']=currentAccountKey();
     $request['display_timezone']=userDisplayTimezoneName();
     if($request['mode']==='analytics'){
-        $window=audienceAiReportWindow(is_array($input['window']??null)?$input['window']:[]);
-        $request['analysis_scope']=array_intersect_key($window,array_flip(['start','end','compare','bots','channel','messages_mode','messages','segment','dataset','source']));
+        $request['analysis_scope']=audienceAiAnalysisScope(is_array($input['window']??null)?$input['window']:[],$role);
     }else{
         $settings=$store->contentSettings()['settings'];
         $request['brand']=['name'=>mb_substr((string)($store->one('SELECT name FROM marketing_audiences WHERE id=1')['name']??''),0,100),'styles'=>array_intersect_key($settings['brand']['styles']??[],array_flip(['font','fontSize','text','button','body']))];

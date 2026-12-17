@@ -6,6 +6,7 @@ require_once __DIR__.'/ai_coach_helpers.php';
 require_once __DIR__.'/ai_coach_history_helpers.php';
 require_once __DIR__.'/audience_ai_queries.php';
 require_once __DIR__.'/audience_ai_findings.php';
+require_once __DIR__.'/audience_ai_giving.php';
 
 /** Analytics is read-only for every signed-in role; content assistance retains editing permissions. */
 function audienceAiCanAccess(string $role,string $mode):bool
@@ -102,8 +103,25 @@ function audienceAiEvidence(array $overview,array $window):array
     return ['window'=>array_intersect_key($window,array_flip(['start','end','previous_from','previous_until','compare','bots','channel','messages_mode','messages','segment'])),'facts'=>$facts,'series'=>$series,'includes_samples'=>(bool)$overview['includes_samples'],'calculations'=>['accepted'=>'SES-Accepted Messages in the Selected UTC Range','delivery_rate'=>'Delivered / accepted × 100','open_rate'=>'Unique opened messages (including clicks) / (accepted − recorded failed deliveries) × 100','click_rate'=>'Unique clicked messages / (accepted − recorded failed deliveries) × 100','bounce_rate'=>'Bounced / accepted × 100','unsubscribe_rate'=>'Unsubscribed / (accepted − recorded failed deliveries) × 100','change'=>'(Current − previous) / |previous| × 100; unavailable for a zero baseline'],'limitations'=>['Rates are provisional while delivery receipts are pending. Known-bot filtering does not identify all privacy proxies or automation. Observations do not prove a person read an email.','Bot filtering and selected message/segment filters affect the results.','Long ranges use summed time buckets of consecutive days to keep the trend series bounded. Exact period totals remain unchanged.','Subscription or revenue causation cannot be established from these aggregate observations.']];
 }
 
+/** The assistant page and the JSON endpoint apply the same report permissions and filters. */
+function audienceAiAnalysisScope(array $input,string $role):array
+{
+    if (($input['dataset']??'')==='giving') {
+        audienceAiRequireGivingAccess($role);
+        $input['timezone']=userDisplayTimezoneName();
+    }
+    $window=audienceAiReportWindow($input);
+    return array_intersect_key($window,array_flip(['start','end','compare','bots','channel','messages_mode','messages','segment','dataset','source','scope','timezone']));
+}
+
 function audienceAiReportWindow(array $input):array
 {
+    if (($input['dataset']??'')==='giving') {
+        $giving=audienceAiGivingWindow($input);
+        return ['dataset'=>'giving','timezone'=>$giving['today']->getTimezone()->getName(),
+            'start'=>$giving['start']->format('Y-m-d'),'end'=>$giving['end']->format('Y-m-d'),
+            'compare'=>$giving['compare'],'scope'=>$giving['scope']];
+    }
     $window=audienceAnalyticsWindow($input);
     $dataset=audienceText($input,'dataset',20)?:'email';
     if(!in_array($dataset,['email','audience','forms','flows'],true))throw new InvalidArgumentException('Choose a supported analysis dataset.');
@@ -298,6 +316,10 @@ function audienceAiGenerate(array $stored,float $deadline,?callable $cancelled=n
         if($request['mode']==='analytics'&&isset($stored['analysis_scope'])){
             $stage='query-planning';
             if(!$queries)throw new RuntimeException('The read-only audience query tools are unavailable.');
+            if (($stored['analysis_scope']['dataset']??'')==='giving') {
+                audienceAiRequireGivingAccess($request['role']);
+                return $queries->givingReply($request['prompt'],$base,$deadline,$cancelled,$transport);
+            }
             return audienceAiDialogueGenerate($request+['analysis_scope'=>$stored['analysis_scope'],'previous_context'=>$stored['previous_context']??[]],$queries,$deadline,$cancelled,$transport,$base);
         }
         $stage='answer';$answerMetrics=[];$calls++;$raw=$transport($base,audienceAiPayload($request),$deadline,$cancelled,$answerMetrics);$metrics+=$answerMetrics;

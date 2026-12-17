@@ -60,6 +60,41 @@ final class AudienceAiQueries
         }
     }
 
+    public function givingReply(string $prompt,string $base,float $deadline,?callable $cancelled,callable $transport): array
+    {
+        $w = audienceAiGivingWindow($this->window);
+        $metrics = ['route'=>'audience-ai','model_calls'=>0];
+        // Presets select their report directly. For edited questions the model sees only
+        // the prompt and the report choices. The dashboard computes all amounts.
+        $topic = array_search($prompt,AUDIENCE_AI_GIVING_QUESTIONS,true);
+        if ($topic===false) {
+            $schema = ['topic'=>['type'=>'string','enum'=>[...array_keys(AUDIENCE_AI_GIVING_QUESTIONS),'unsupported']]];
+            $payload = $this->dialoguePayload($schema,
+                'Choose the Giving Dashboard report that answers the question. Assume the applied date range unless the user asks for a different one. Choose unsupported for individual donors, different dates, advice or unavailable metrics.',
+                ['question'=>$prompt,'reports'=>[
+                    'change'=>'Net giving, change in dollars and percent versus the comparison period, donation count and average gift.',
+                    'fees'=>'Processing fees in dollars, fee rate as a percentage of gross giving, gross giving and net after fees.',
+                    'recurring'=>'Recurring and one-time gifts in dollars and as shares of total net giving.',
+                ]],60);
+            $metrics['model_calls'] = 1;
+            $metrics['classification'] = [];
+            $result = aiCoachDecodeObject($transport($base,$payload,$deadline,$cancelled,$metrics['classification']));
+            $topic = $result['topic'] ?? null;
+        }
+        if (!is_string($topic) || !isset(AUDIENCE_AI_GIVING_QUESTIONS[$topic])) {
+            return audienceAiClarificationReply('I can compare net giving, calculate processing fees or break down recurring gifts for these dates. Which would you like to see?',
+                $this->window,$metrics,$metrics['model_calls']);
+        }
+        $report = $this->store->transaction(fn()=>audienceAiGivingReport($topic,givingDashboard($this->store,$w),$w));
+        $scope = 'Giving Dashboard · '.$this->window['start'].' to '.$this->window['end'].' '.$this->window['timezone']
+            .($w['scope']==='subsplash' ? ' · Includes unmatched gifts' : ' · Matched gifts only');
+        $summary = $report['summary'];
+        unset($report['summary']);
+        return ['purpose'=>'audience-ai','mode'=>'analytics','operation'=>'analyze','interpretation'=>'calculated',
+            'summary'=>$summary,'observations'=>[],'recommendations'=>[],'reason'=>'','message'=>'Answer ready','telemetry'=>$metrics,
+            'evidence'=>$report+['window'=>$this->window,'scope_description'=>$scope,'facts'=>[],'series'=>[],'queries'=>[],'includes_samples'=>false]];
+    }
+
     public function catalog():array
     {
         return array_map(static fn($field)=>array_intersect_key($field,array_flip(['label','type','enum','description','original_field'])),$this->fields);

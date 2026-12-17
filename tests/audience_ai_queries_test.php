@@ -23,6 +23,7 @@ final class AudienceStore
 }
 require_once __DIR__.'/../src/account_helpers.php';
 require_once __DIR__.'/../src/audience_helpers.php';
+require_once __DIR__.'/../src/audience_rules.php';
 require_once __DIR__.'/../src/audience_analytics.php';
 require_once __DIR__.'/../src/audience_ai.php';
 $checks=0;
@@ -539,6 +540,34 @@ foreach(['admin','editor','reviewer'] as $groupRole){
     };
     $answer=audienceAiGenerate(array_replace($reportRequest,['role'=>$groupRole,'prompt'=>'Break down email engagement by geography and device.']),microtime(true)+45,null,$transport,$tools);
     $expect($plannerCalls===1&&array_column($answer['evidence']['queries'],'dimension')===['country','device'],'Independent grouping requirements compile all requested breakdowns before reads for each analytics role.');
+}
+$givingInput=['dataset'=>'giving','start'=>'2024-02-01','end'=>'2024-02-29','compare'=>'year','scope'=>'subsplash','timezone'=>'Pacific/Honolulu'];
+$givingScope=audienceAiAnalysisScope($givingInput,'editor');
+$dates=audienceAiGivingWindow($givingScope);
+$expect($givingScope['timezone']===userDisplayTimezoneName() && $givingScope['scope']==='subsplash'
+    && $dates['to']->format('Y-m-d')==='2023-02-28','Giving uses the signed-in timezone, applied scope and dashboard comparison calendar.');
+foreach(['reviewer','superadmin'] as $role) {
+    $reject(fn()=>audienceAiAnalysisScope($givingInput,$role),'Only roles with dashboard access can request giving reports.');
+}
+$reject(fn()=>audienceAiAnalysisScope(array_replace($givingInput,['scope'=>'other']),'admin'),'Invalid gift populations are refused.');
+$givingTools=new AudienceAiQueries($store,$givingScope);
+$givingRequest=array_replace($request,['analysis_scope'=>$givingScope,'prompt'=>'List individual donors.']);
+$unsupported=audienceAiGenerate($givingRequest,microtime(true)+15,null,static fn()=>$raw(['topic'=>'contacts']),$givingTools);
+$expect($unsupported['interpretation']==='clarification' && !$unsupported['evidence']['tables'],'Unrecognized giving queries cannot fall through to contact reports.');
+$noFees=['net'=>10000,'count'=>2,'known'=>0,'priorCount'=>0,'previous'=>0,'groups'=>['Gift Type'=>['Unspecified'=>10000]]];
+$change=audienceAiGivingReport('change',$noFees,$dates);
+$expect(str_contains($change['summary'],'$100.00') && !str_contains($change['summary'],'%') && $change['limitations'],'A zero baseline has no percent change.');
+$expect(audienceAiGivingReport('fees',$noFees,$dates)['tables'][0]['rows'][0]['fees']==='—','Missing processing fees are unknown.');
+$partial=audienceAiGivingReport('fees',array_replace($noFees,['known'=>1,'gross'=>5000,'fees'=>125]),$dates);
+$expect(str_contains($partial['summary'],'1 of 2') && str_contains($partial['summary'],'2.5%')
+    && $partial['tables'][0]['rows'][0]['net']==='$48.75','Partial fee rates and net amounts cover only known fees.');
+$unknown=audienceAiGivingReport('recurring',$noFees,$dates);
+$expect(str_contains($unknown['summary'],'unknown') && !str_contains($unknown['summary'],'0%'),'Missing gift type does not imply no recurring gifts.');
+$mixed=audienceAiGivingReport('recurring',array_replace($noFees,['groups'=>['Gift Type'=>['Recurring'=>3500,'Unspecified'=>6500]]]),$dates);
+$expect(str_contains($mixed['summary'],'35.0%') && str_contains($mixed['summary'],'$65.00'),'Unknown gift types stay in the denominator and are disclosed.');
+foreach(array_keys(AUDIENCE_AI_GIVING_QUESTIONS) as $topic) {
+    $empty=audienceAiGivingReport($topic,array_replace($noFees,['net'=>0,'count'=>0,'groups'=>['Gift Type'=>[]]]),$dates);
+    $expect(str_contains($empty['summary'],'No donations'),'Each report explains an empty period.');
 }
 putenv('DNR_AI_COACH_URL');
 echo "Audience AI read-only query tools passed ($checks checks).\n";

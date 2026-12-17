@@ -90,6 +90,7 @@ require dirname(__DIR__) . '/report-email-header.php';
                                 <span style="display:inline-block;box-sizing:border-box;max-width:100%;padding:3px 9px;margin:0 3px 4px 0;background:#eeedff;color:#433a9f;border-radius:7px;font-size:12px;line-height:1.4;vertical-align:middle;word-wrap:break-word;overflow-wrap:anywhere"><?= $h($tag) ?></span>
                             <?php endforeach; ?>
                         </span>
+                        <span style="display:block;font-size:13px;line-height:1.55;color:#404865">Lifetime Giving · <strong style="color:#1c203b"><?= $h($row['lifetime_giving']) ?></strong></span>
                         <span style="display:block;font-size:13px;line-height:1.55;color:#404865"><?= $section['place'] ?> · <?= $h($row['location']) ?></span>
                         <?php if (!empty($row['current_estimate'])): ?>
                             <span style="display:block;font-size:13px;line-height:1.55;color:#404865">Current IP Estimate · <?= $h($row['current_estimate']) ?></span>

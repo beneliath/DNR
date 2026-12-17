@@ -88,11 +88,11 @@ import { audiencePageSizes, renderAudiencePagination } from './audience-paginati
   function updateScope(changes) {
     if (!chat) return;
     const next = {...config.window, ...changes};
-    if (next.dataset !== 'email') Object.assign(next, {bots:'filtered', channel:'all', messages_mode:'all', messages:[], segment:0});
-    else next.source = '';
+    if (next.dataset === 'email') next.source = '';
+    else if (next.dataset !== 'giving') Object.assign(next, {bots:'filtered', channel:'all', messages_mode:'all', messages:[], segment:0});
     if (JSON.stringify(next) !== JSON.stringify(config.window)) previous = '';
     config.window = next;
-    find('[data-ai-chat-scope]').textContent = `${next.start} to ${next.end} UTC · ${next.dataset}`;
+    find('[data-ai-chat-scope]').textContent = `${next.start} to ${next.end} ${next.timezone || 'UTC'} · ${next.dataset}`;
   }
   function writingActions(visible) {
     if (config.mode !== 'content') return;
@@ -357,7 +357,12 @@ import { audiencePageSizes, renderAudiencePagination } from './audience-paginati
   }));
   function complete(result, uuid, reveal = true) {
     clearPending(); active=''; setBusy(false);
-    if (chat && result.response?.evidence?.window) updateScope(Object.fromEntries(Object.keys(config.window).map(key => [key,result.response.evidence.window[key]])));
+    // Giving and communication reports share history but use different filters.
+    // Keep the applied dashboard filters when reviewing a saved giving answer.
+    const savedWindow = result.response?.evidence?.window;
+    if (chat && savedWindow && config.window.dataset !== 'giving' && savedWindow.dataset !== 'giving') {
+      updateScope(Object.fromEntries(Object.keys(config.window).map(key => [key,savedWindow[key]])));
+    }
     try { render(result.response, uuid, result.question, reveal); }
     catch { failure('The answer was received but could not be displayed. Please try again.',uuid,result.question,'',reveal); }
     history();

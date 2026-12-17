@@ -67,6 +67,10 @@ export function initializeGivingDashboard() {
             results.replaceChildren(...next.childNodes);
             results.dataset.givingScope = scope;
             note.replaceChildren(...nextNote.childNodes);
+            // Use the applied dates and scope, even while the filter form has pending edits.
+            const tools = dashboard.closest('.analytics-report-layout')?.querySelector('.analytics-ai-tools');
+            const nextTools = parsed.querySelector('.analytics-ai-tools');
+            if (tools && nextTools) tools.replaceChildren(...nextTools.childNodes);
             disposeTrend = initializeGivingTrend();
         } catch {
             if (!signal.aborted) {

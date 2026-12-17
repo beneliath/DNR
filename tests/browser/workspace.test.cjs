@@ -173,6 +173,15 @@ async function exercise(engine, width, theme) {
         const jump = page.locator('.jump-dialog');
         const search = jump.getByRole('combobox');
         if (mobile) await page.locator('[data-nav-toggle]').click();
+        const recordSearch = page.locator('#shell-query');
+        await recordSearch.click();
+        await page.keyboard.type('test');
+        assert.equal(await recordSearch.inputValue(), 'test');
+        assert.deepEqual(await recordSearch.evaluate(input => [
+            getComputedStyle(input).outlineStyle, getComputedStyle(input).boxShadow, getComputedStyle(input.form).outlineStyle
+        ]), ['none', 'none', 'solid'], 'Search Records shows one focus ring around the entire search control');
+        await recordSearch.fill('');
+        await recordSearch.blur();
         // The offline fixture has no inbox database. Reuse the count markup from Tasks.
         const inboxLink = page.locator('#app-sidebar [href="inbound_mail.php"]');
         const counts = await inboxLink.evaluate(inbox => {

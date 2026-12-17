@@ -84,6 +84,8 @@ function audienceDailySummaryRows(AudienceStore $store, int $from, int $until, i
     $events = $store->all(
         "SELECT e.contact_id, e.event_type, e.details_json, e.created_at,
                 c.first_name, c.last_name, c.custom_json,
+                (SELECT COALESCE(SUM(d.amount),0)*100 FROM marketing_donations d
+                 WHERE d.contact_id=c.id) AS lifetime_giving_cents,
                 CASE WHEN e.event_type='signup-permission' AND e.details_json->>'$.opt_in'='double'
                         AND NOT JSON_CONTAINS_PATH(e.details_json,'one','$.prior_status')
                     THEN COALESCE((
@@ -137,6 +139,7 @@ function audienceDailySummaryRows(AudienceStore $store, int $from, int $until, i
         $groups[$kind][] = [
             'contact_id'=>$contactId, 'name'=>$name, 'address'=>$address,
             'tags'=>array_column($tagsByContact[$contactId] ?? [], 'name'),
+            'lifetime_giving_cents'=>(int) $event['lifetime_giving_cents'],
             'location'=>$place !== '' ? $place : 'Not Recorded',
             'current_estimate'=>$estimatePlace,
             'dbip_location'=>($place !== '' && ($location['source'] ?? '') === 'DB-IP City Lite')
@@ -194,8 +197,11 @@ function audienceDailySummaryEmail(string $audienceName, int $from, int $until, 
             $tags = array_values(array_filter(array_map('audienceSummaryLabel', $row['tags'] ?? []),
                 static fn(string $tag): bool => $tag !== ''));
             $groups[$kind][$index]['tags'] = $tags;
+            $giving = givingUsd($row['lifetime_giving_cents']);
+            $groups[$kind][$index]['lifetime_giving'] = $giving;
             $lines[] = $row['name'].($row['address'] !== '' ? ' · '.$row['address'] : '');
             $lines[] = 'Tags · '.($tags ? implode(', ', $tags) : 'None');
+            $lines[] = 'Lifetime Giving · '.$giving;
             $lines[] = $section['place'].' · '.$row['location'];
             if (!empty($row['current_estimate'])) $lines[] = 'Current IP Estimate · '.$row['current_estimate'];
             $lines[] = $section['action'].' · '.$row['time'];
