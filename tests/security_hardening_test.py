@@ -1,6 +1,8 @@
 """Offline tests for deployment, advisory and recovery policy."""
 import datetime
 import hashlib
+import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -17,6 +19,51 @@ from verify_nas_recovery import recovery_metrics, MAX_SNAPSHOT_AGE_SECONDS
 
 
 class SecurityHardeningTests(unittest.TestCase):
+    def test_fresh_database_shared_read_only_across_all_ten_image_reports(self):
+        inventory = {f'ghcr.io/example/{name}@sha256:' + 'a' * 64: [name]
+                     for name in ('app', 'bridge', 'database', 'ingress', 'scanner')}
+        commands = []
+
+        def download(command):
+            cache = Path(command[command.index('-v') + 1].removesuffix(':/cache')) / 'db'
+            cache.mkdir()
+            (cache / 'trivy.db').write_bytes(b'fixture')
+            (cache / 'metadata.json').write_text('{"NextUpdate":"2099-01-01T00:00:00Z"}')
+            return subprocess.CompletedProcess(command, 0)
+
+        def run(command, *, check, stdout=None):
+            self.assertTrue(check)
+            if command[1:3] == ['image', 'save']:
+                Path(command[4]).touch()
+                return
+            self.assertIn(security_scans.SCANNER, command)
+            self.assertIn('--skip-db-update', command)
+            self.assertIn('--input', command)
+            self.assertNotIn('/var/run/docker.sock', ' '.join(command))
+            commands.append(command)
+            stdout.write(b'{"Metadata":{},"Results":[{}]}')
+
+        with tempfile.TemporaryDirectory() as folder, patch.object(security_scans, 'fetch', side_effect=download) as fetch, \
+                patch.object(security_scans, 'output', side_effect=['commit'] + ['[{"Config":{}}]'] * 5), \
+                patch.object(security_scans, 'verify_scanned_image') as verify, patch.object(subprocess, 'run', side_effect=run):
+            security_scans.scan_images(inventory, Path(folder))
+            fetch.assert_called_once()
+            self.assertIn('--download-db-only', fetch.call_args.args[0])
+            self.assertEqual(verify.call_count, 5)
+            self.assertEqual([c[c.index('--format') + 1] for c in commands], ['json', 'cyclonedx'] * 5)
+            mounts = {c[c.index('-v') + 1] for c in commands}
+            self.assertEqual(len(mounts), 1)
+            self.assertTrue(mounts.pop().endswith(':/root/.cache/trivy/db:ro'))
+
+    def test_stale_or_missing_database_never_starts_a_scan(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(subprocess, 'run') as run:
+            db = Path(folder)
+            for data in ({}, {'NextUpdate': 'bad'}, {'NextUpdate': '2021-01-01T01:00:00Z'}):
+                (db / 'metadata.json').write_text(json.dumps(data))
+                with self.subTest(data=data), self.assertRaises((KeyError, ValueError)):
+                    security_scans.scan_file(db, 'image', db / 'archive.tar', 'json', None)
+            run.assert_not_called()
+
     def test_credentials_are_per_role_and_existing_files_are_preserved(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

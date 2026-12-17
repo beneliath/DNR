@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import zipfile
 
 import release_image_reviews
 
@@ -81,7 +82,7 @@ def milestone(message):
 
 
 def require_tools():
-    missing = [name for name in ('git', 'gh', 'ssh', 'scp', 'python3') if not shutil.which(name)]
+    missing = [name for name in ('git', 'gh', 'ssh', 'scp', 'python3', 'docker') if not shutil.which(name)]
     if missing:
         raise ValueError('Missing release tools: ' + ', '.join(missing))
 
@@ -343,6 +344,9 @@ def parse_args(argv=None):
     return args
 
 
+RELEASE_ERRORS = (ValueError, KeyError, OSError, zipfile.BadZipFile, subprocess.SubprocessError)
+
+
 def main(argv=None):
     args = parse_args(argv)
     require_tools()
@@ -352,7 +356,8 @@ def main(argv=None):
         print(json.dumps({
             'branch': branch,
             'bump': args.bump,
-            'stages': ['AI Coach source hashes', 'preflight and UI labels', 'notice', 'prepare',
+            'stages': ['AI Coach source hashes', 'preflight and UI labels', 'deployed inventory advisory check',
+                       'notice', 'prepare',
                        'image reviews', 'guides', 'commit', 'publish branch', 'protected PR checks',
                        'merge', 'publish main', 'final-main CI', 'publish tag',
                        'retain qualified release' if args.qualify_only else 'verified backup and s1 deployment', 'receipt'],
@@ -368,22 +373,26 @@ def main(argv=None):
     stage = 'quick deployment preflight'
     try:
         evidence = quick_preflight()
-        stage = 'starting deployment notice'
-        notice_id = run(['scripts/deployment_notice.sh', 'start'], capture=True)
-        notice_started = True
-        milestone('Preparation notice active')
-        stage = 'preparing release metadata'
-        run(['git', 'fetch', 'origin'])
-        if not succeeds(['git', 'merge-base', '--is-ancestor', 'origin/main', 'HEAD']):
-            raise ValueError('Update the release branch to include current origin/main')
-        deployed = deployed_commit()
-        if evidence['commit'] != deployed:
-            raise ValueError('Deployment changed during release preparation. Run preflight again.')
-        prepare_version(args, deployed)
-        stage = 'checking image reviews'
-        version = (ROOT / 'VERSION').read_text().strip()
-        carried = release_image_reviews.prepare(ROOT, evidence, version)
-        milestone(f'Image reviews checked. Matched {carried} records against the prior qualified scan.')
+        stage = 'screening deployed image inventories'
+        with release_image_reviews.verified_scan(evidence) as archive:
+            release_image_reviews.screen_deployed_images(ROOT, evidence, archive)
+            milestone('Deployed inventories checked for new advisories')
+            stage = 'starting deployment notice'
+            notice_id = run(['scripts/deployment_notice.sh', 'start'], capture=True)
+            notice_started = True
+            milestone('Preparation notice active')
+            stage = 'preparing release metadata'
+            run(['git', 'fetch', 'origin'])
+            if not succeeds(['git', 'merge-base', '--is-ancestor', 'origin/main', 'HEAD']):
+                raise ValueError('Update the release branch to include current origin/main')
+            deployed = deployed_commit()
+            if evidence['commit'] != deployed:
+                raise ValueError('Deployment changed during release preparation. Run preflight again.')
+            prepare_version(args, deployed)
+            stage = 'checking image reviews'
+            version = (ROOT / 'VERSION').read_text().strip()
+            carried = release_image_reviews.prepare(ROOT, evidence, version, archive=archive)
+            milestone(f'Image reviews checked. Matched {carried} records against the prior qualified scan.')
         stage = 'verifying release guides'
         verify_guide_if_changed(deployed)
         prepare_message_monkey_guide_if_changed(deployed)
@@ -438,7 +447,7 @@ def main(argv=None):
         completed = True
         milestone(f'{"Release qualified; s1 unchanged" if args.qualify_only else "Deployment verified"}; receipt {receipt_path}')
         print(json.dumps(receipt, indent=2, sort_keys=True))
-    except (ValueError, TimeoutError, subprocess.CalledProcessError) as error:
+    except RELEASE_ERRORS as error:
         write_receipt({'status': 'failed', 'stage': stage, 'error': str(error)})
         raise
     finally:
@@ -449,5 +458,5 @@ def main(argv=None):
 if __name__ == '__main__':
     try:
         main()
-    except (ValueError, TimeoutError, subprocess.CalledProcessError) as error:
+    except RELEASE_ERRORS as error:
         raise SystemExit(str(error))

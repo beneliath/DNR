@@ -61,16 +61,31 @@ When a reviewed image must be rebuilt, [release image reviews](../operations/rel
 
 ### Reusing a current review for the next release
 
-Before publishing a release branch, the runner looks up the successful s1
-deployment receipt and downloads its CI scan archive. It verifies the archive
-checksum and compares its manifest to the receipt. Only records that still
+Before the preparation notice, the runner looks up the successful s1
+deployment receipt and downloads its CI scan archive once. It verifies the
+archive checksum, manifest, commit, run and five-image inventory. It matches
+each CycloneDX SBOM to the recorded image ID, layers and release labels,
+then checks it for new advisories with the pinned scanner. Missing or
+inconsistent evidence and unreviewed high or critical findings without a
+fix stop preparation. A fix available for an older installed package is
+reported for upgrade. The exact rebuilt image must pass the final scan.
+
+The early check and final scan each download a fresh Trivy database to a
+new temporary directory. Within one run, scans share a read-only database
+until its next update is due. An overdue database stops the run. The final
+job still produces separate vulnerability reports and SBOMs from all five
+exported images and checks the image configuration and layers.
+
+When preparing the target version, only records that still
 match the deployed register, Dockerfile, repository, operating system,
 architecture, exact package versions, severities, owner and deadline qualify.
 The signed list, recorded assignments and the scan must agree. Only the
 target version and the previously qualified image digest can change.
 
-If evidence is missing or a finding needs review, inspect the candidate and
-supply an explicit review for the target release. The runner never extends a
+If the deployment receipt or the qualified archive is missing, recover the
+verified evidence before starting a release. If a review cannot carry forward,
+inspect the candidate and supply an explicit review for the target release.
+The runner never extends a
 deadline. Retrying a prepared version preserves existing target records.
 The final build still scans all five immutable images. A fixable high or
 critical issue blocks publication, as does an unassigned finding at either

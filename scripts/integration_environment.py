@@ -104,11 +104,12 @@ def verify(project, token):
 
 
 def main():
+    suite_group = sys.argv[1:] if sys.argv[1:] in (['database'], ['storage']) else []
     if sys.argv[1:] == ['verify']:
         verify(os.environ.get('DNR_INTEGRATION_PROJECT', ''), os.environ.get('DNR_ISOLATION_TOKEN', ''))
         return
-    if sys.argv[1:] not in ([], ['backups'], ['backups-http'], ['downloads'], ['coach'], ['uploads'], ['calendar'], ['maintenance'], ['recovery'], ['scanning'], ['reimbursements'], ['authenticated'], ['uiux'], ['functional'], ['actions'], ['data-management'], ['test-account-closeout'], ['event-tasks'], ['audience'], ['audience-ses'], ['audience-minor-fixes'], ['audience-signup'], ['audience-presend'], ['audience-capacity'], ['user-timezone'], ['audience-planner'], ['audience-template-transfer'], ['audience-performance'], ['audience-security'], ['audience-data'], ['defensive-data'], ['queue-workers'], ['task-notification-recovery'], ['release-browser']):
-        raise ValueError('Usage: integration_environment.py [backups|backups-http|downloads|coach|uploads|calendar|maintenance|recovery|scanning|reimbursements|authenticated|uiux|functional|actions|test-account-closeout|event-tasks|audience|audience-ses|audience-minor-fixes|audience-signup|audience-presend|audience-capacity|user-timezone|audience-planner|audience-template-transfer|audience-performance|audience-security|audience-data|defensive-data|queue-workers|task-notification-recovery|release-browser|verify]')
+    if not suite_group and sys.argv[1:] not in ([], ['deployment-backup'], ['backups'], ['backups-http'], ['downloads'], ['coach'], ['uploads'], ['calendar'], ['maintenance'], ['recovery'], ['scanning'], ['reimbursements'], ['authenticated'], ['uiux'], ['functional'], ['actions'], ['data-management'], ['test-account-closeout'], ['event-tasks'], ['audience'], ['audience-ses'], ['audience-minor-fixes'], ['audience-signup'], ['audience-presend'], ['audience-capacity'], ['user-timezone'], ['audience-planner'], ['audience-template-transfer'], ['audience-performance'], ['audience-security'], ['audience-data'], ['defensive-data'], ['queue-workers'], ['task-notification-recovery'], ['release-browser']):
+        raise ValueError('Usage: integration_environment.py [database|storage|deployment-backup|backups|backups-http|downloads|coach|uploads|calendar|maintenance|recovery|scanning|reimbursements|authenticated|uiux|functional|actions|test-account-closeout|event-tasks|audience|audience-ses|audience-minor-fixes|audience-signup|audience-presend|audience-capacity|user-timezone|audience-planner|audience-template-transfer|audience-performance|audience-security|audience-data|defensive-data|queue-workers|task-notification-recovery|release-browser|verify]')
     browser_only = sys.argv[1:] == ['release-browser']
     uiux_only = sys.argv[1:] in (['uiux'], ['functional'], ['actions'])
     authenticated_only = sys.argv[1:] == ['authenticated']
@@ -141,10 +142,17 @@ def main():
             values[name] = str(path)
         networks = subprocess.check_output(['docker', 'network', 'ls', '-q'], text=True).split()
         existing = json.loads(subprocess.check_output(['docker', 'network', 'inspect', *networks])) if networks else []
-        test_networks = allocate_test_networks(existing, include_backup=not sys.argv[1:])
+        test_networks = allocate_test_networks(existing, include_backup=not sys.argv[1:] or suite_group == ['storage'])
         # Nested restore projects have their own subnet, pool and reserved ingress.
         # Keep their bridge out of the parent project's Compose overlay.
         if 'backup_backend' in test_networks:
+            if os.environ.get('DNR_TEST_BACKUP_HOST_WORK') == '1':
+                # Docker Desktop's disk may be much smaller than the host.
+                # Only www-data's synthetic restore files go in this private run directory.
+                work = folder / 'backup-work'
+                work.mkdir()
+                work.chmod(0o777)  # Parent is 0700. The container uses a different UID.
+                env['DNR_INTEGRATION_BACKUP_WORK'] = str(work)
             backup = test_networks.pop('backup_backend')
             env.update(DNR_BACKUP_TEST_SUBNET=str(backup),
                        DNR_BACKUP_TEST_IP_RANGE=test_bridge_config('backend', backup)['ip_range'],
@@ -192,7 +200,7 @@ def main():
             override['services'][service]['volumes'] = [str(notice) + ':/run/dnr/deployment:ro']
         if sys.argv[1:] in (['audience'], ['audience-ses'], ['audience-minor-fixes'], ['audience-signup'], ['audience-presend'], ['audience-capacity'], ['user-timezone'], ['audience-planner'], ['audience-template-transfer'], ['audience-performance'], ['audience-security'], ['audience-data'], ['defensive-data']):
             override['services']['web']['volumes'].append(str(ROOT/'tests')+':/opt/dnr/tests:ro')
-        if sys.argv[1:] in ([], ['task-notification-recovery']):
+        if sys.argv[1:] in ([], ['database'], ['storage'], ['task-notification-recovery']):
             override['services']['web']['volumes'] += [str(ROOT/'tests')+':/opt/dnr/tests:ro', values['DNR_MYSQL_MAIL_DISPATCH_PASSWORD_FILE']+':/run/secrets/test_dispatch_password:ro']
         if browser_only:
             override['services']['web']['environment'].update(DNR_MAIL_TRANSPORT='log', DNR_AI_COACH_ENABLED='0')
@@ -211,6 +219,19 @@ def main():
             subprocess.run(compose + ['up', '-d', '--no-build', '--wait', 'web', 'backup', 'ingress'], cwd=ROOT, env=env, check=True)
             verify(project, token)
             print('Verified isolated integration project: ' + project, flush=True)
+            if sys.argv[1:] == ['deployment-backup']:
+                # Use only this run's verified fixture, never a caller's container or secrets.
+                db = subprocess.check_output(compose + ['ps', '-q', 'db'], cwd=ROOT, env=env, text=True).strip()
+                if not db:
+                    raise ValueError('No disposable deployment backup database')
+                subprocess.run(compose + ['stop', 'ingress', 'web', 'downloads', 'backup', 'file-monitor'],
+                               cwd=ROOT, env=env, check=True)
+                env.update(DNR_INTEGRATION_TARGET='disposable', DNR_DEPLOYMENT_BACKUP_CONTAINER=db,
+                           DNR_DEPLOYMENT_BACKUP_APP_IMAGE=values['DNR_APP_IMAGE'],
+                           DNR_DEPLOYMENT_BACKUP_PASSWORD_FILE=values['DNR_BACKUP_PASSWORD_FILE'],
+                           DNR_DEPLOYMENT_BACKUP_BENCHMARK='1')
+                subprocess.run([sys.executable, 'tests/deployment_backup_integration_test.py'], cwd=ROOT, env=env, check=True)
+                return
             if scanning_only or recovery_only:
                 for service in ('file-monitor', 'file-migrator'):
                     subprocess.run(compose + ['run', '--rm', '--no-deps', '--entrypoint', 'php',
@@ -544,7 +565,9 @@ def main():
                 subprocess.run(compose + ['exec', '-T', '-u', 'www-data', '-e', 'DNR_INTEGRATION_TEST=1', '-e', 'DNR_INTEGRATION_TARGET=disposable', '-e', 'DNR_TEST_SOURCE_DIR=/var/www/html', 'web','php','/opt/dnr/tests/ai_coach_worker_integration_test.php'], cwd=ROOT, env=env, check=True)
                 return
             if not downloads_only:
-                subprocess.run(['sh', 'scripts/run_integration_tests.sh', 'disposable'], cwd=ROOT, env=env, check=True)
+                subprocess.run(['sh', 'scripts/run_integration_tests.sh', 'disposable', *suite_group], cwd=ROOT, env=env, check=True)
+                if suite_group == ['storage']:
+                    return
             fixture = json.loads(subprocess.check_output(compose + ['exec', '-T', '-u', 'www-data',
                 '-e', 'DNR_INTEGRATION_TARGET=disposable', 'web', 'php', '/opt/dnr/tests/download_pool_fixture.php'], cwd=ROOT, env=env))
             address = subprocess.check_output(compose + ['port', 'ingress', '80'], cwd=ROOT, env=env, text=True).strip()

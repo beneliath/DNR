@@ -2,6 +2,21 @@
 set -eu
 
 mode=${1:-}
+group=${2:-all}
+case "$group" in
+    all|database|storage) ;;
+    *) echo "Unknown integration group: $group" >&2; exit 64 ;;
+esac
+if [ "$#" -gt 2 ]; then exit 64; fi
+
+# These suites each create their own project. Keep all shared fixtures in
+# the original order, and send newly discovered tests to the database job.
+storage_suite() {
+    case "$1" in
+        'database_backup_integration_test.php'|'file_storage_maintenance_integration_test.php'|'persistent_file_storage_integration_test.php') return 0 ;;
+        *) return 1 ;;
+    esac
+}
 integration_test_files=$(
     find tests -maxdepth 1 -type f \
         \( -name '*_integration_test.php' -o -name 'integration_*_test.php' \) \
@@ -11,6 +26,18 @@ integration_test_files=$(
                { remaining = remaining $0 "\n" }
                END { if (initial != "") print initial; printf "%s", remaining }'
 )
+
+if [ "$group" != all ]; then
+    integration_test_files=$(
+        while IFS= read -r file; do
+            lane=database
+            if storage_suite "${file##*/}"; then lane=storage; fi
+            if [ "$group" = "$lane" ]; then printf '%s\n' "$file"; fi
+        done <<EOF
+$integration_test_files
+EOF
+    )
+fi
 
 # The initial-import suite needs the freshly migrated, single-speaker directory.
 # Run it before HTTP suites create additional speaker fixtures.
@@ -27,11 +54,12 @@ fi
 
 if [ "$mode" != 'disposable' ]; then
     echo 'Refusing to run integration tests without the explicit disposable target.' >&2
-    echo 'Usage: sh scripts/run_integration_tests.sh disposable' >&2
+    echo 'Usage: sh scripts/run_integration_tests.sh disposable [database|storage]' >&2
     exit 64
 fi
 
 if [ -z "${DNR_INTEGRATION_PROJECT:-}" ]; then
+    if [ "$group" != all ]; then exec python3 scripts/integration_environment.py "$group"; fi
     exec python3 scripts/integration_environment.py
 fi
 python3 scripts/integration_environment.py verify
@@ -209,9 +237,7 @@ run_integration_suite() {
             web php -d disable_functions= "/opt/dnr/${test_file}" </dev/null
         return
     fi
-    if [ "$test_name" = 'database_backup_integration_test.php' ] \
-        || [ "$test_name" = 'file_storage_maintenance_integration_test.php' ] \
-        || [ "$test_name" = 'persistent_file_storage_integration_test.php' ]; then
+    if storage_suite "$test_name"; then
         isolated_project="dnr-backup-test-$(date +%s)-$$"
         trap cleanup_isolated_backup EXIT HUP INT TERM
 
@@ -226,7 +252,11 @@ run_integration_suite() {
             maintenance "/opt/dnr/${test_file}" </dev/null
         if [ "$test_name" = 'database_backup_integration_test.php' ]; then
             # Exercise streamed export and disk-backed restore above the former 2 GiB cap.
-            compose_isolated run --rm --no-deps --entrypoint php \
+            set --
+            if [ -n "${DNR_INTEGRATION_BACKUP_WORK:-}" ]; then
+                set -- -v "$DNR_INTEGRATION_BACKUP_WORK:/var/lib/dnr/backup-work"
+            fi
+            compose_isolated run --rm --no-deps --entrypoint php "$@" \
                 -e DNR_INTEGRATION_TARGET=disposable \
                 -e DNR_DESTRUCTIVE_BACKUP_TEST=isolated-restore -e DNR_LARGE_BACKUP_TEST=1 \
                 -e TMPDIR=/var/lib/dnr/files \
@@ -309,6 +339,8 @@ if [ -n "$failed_suites" ]; then
     exit 1
 fi
 
+# Shared-fixture checks run once in the database job or the complete local run.
+if [ "$group" = storage ]; then exit 0; fi
 # Verify the real parser identity has only the account columns routing needs.
 compose run --rm --no-deps --entrypoint php \
     -e DNR_INBOUND_PRIVILEGE_TEST=1 -e DNR_INTEGRATION_TARGET=disposable \

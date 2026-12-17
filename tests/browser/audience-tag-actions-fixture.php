@@ -27,6 +27,14 @@ if($view==='contact'){
     $givingRows=[['id'=>2,'version'=>1,'donated_at'=>'2026-11-30 12:00:00','amount'=>'50.00','running_total'=>'75.00','source'=>'Import'],['id'=>1,'version'=>1,'donated_at'=>'2026-11-01 12:00:00','amount'=>'25.00','running_total'=>'25.00','source'=>'Manual']];
     $givingSummary=['total'=>2,'amount'=>'75.00'];$givingSize=25;$givingPage=1;$givingDirection=($_GET['giving_direction']??'')==='asc'?'asc':'desc';
     if($givingDirection==='asc')$givingRows=array_reverse($givingRows);
+    if($tab==='giving' && isset($_GET['fixture_schedules'])){
+        require_once __DIR__.'/../../src/audience_giving_dashboard.php';
+        $givingFunds=[];
+        $schedules=['rows'=>array_fill(0,min(26,max(0,(int)$_GET['fixture_schedules'])),[
+            'status'=>'active','annual'=>12000,'amount_cents'=>1000,'previous_cents'=>null,
+            'frequency'=>'Monthly','designations'=>null,'started_at'=>null,'next_at'=>null,
+        ])];
+    }
     $contact=['id'=>$id,'version'=>1,'email'=>'subscribed@example.test','first_name'=>'Example','last_name'=>'Subscriber','email_status'=>'subscribed','is_archived'=>0,'deleted_at'=>null,'custom'=>[],'tag_ids'=>[],'group_ids'=>[],'language'=>'en','timezone'=>'America/Chicago','source'=>'Signup Form','notes'=>'','consent_note'=>'','created_at'=>'2026-10-25 12:00:00','updated_at'=>'2026-10-25 12:01:00'];
     $marketingDetails=audienceMarketingDetails($contact,null,null);
     $activeTags=$tags;

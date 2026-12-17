@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 const AUDIENCE_RESPONSE_WINDOWS = [1=>'24 Hours',3=>'3 Days',7=>'7 Days',14=>'14 Days',30=>'30 Days'];
+const AUDIENCE_CONTACT_GIVING_UNPAGED_LIMIT = 25;
 
 function audienceResponseDays(array $input): int
 {

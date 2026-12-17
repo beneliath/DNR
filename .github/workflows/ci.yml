@@ -127,12 +127,15 @@ jobs:
             -o "Dir::State::Lists=$pdf_apt_state/lists"
             -o Acquire::Retries=3
           )
-          install_pdf_tools() {
+          fetch_pdf_index() {
             sed "s|^URIs:.*|URIs: $1|" /etc/apt/sources.list.d/ubuntu.sources > "$pdf_apt_state/ubuntu.sources" &&
-              sudo apt-get "${pdf_apt_options[@]}" -o APT::Update::Error-Mode=any update &&
-              sudo apt-get "${pdf_apt_options[@]}" install -y --no-install-recommends qpdf poppler-utils
+              python3 scripts/ci_fetch.py sudo apt-get "${pdf_apt_options[@]}" -o APT::Update::Error-Mode=any update
           }
-          install_pdf_tools https://archive.ubuntu.com/ubuntu || install_pdf_tools https://mirrors.edge.kernel.org/ubuntu
+          fetch_pdf_index https://archive.ubuntu.com/ubuntu || {
+            [ "$?" -eq 75 ] || exit 1
+            fetch_pdf_index https://mirrors.edge.kernel.org/ubuntu
+          }
+          sudo apt-get "${pdf_apt_options[@]}" install -y --no-install-recommends qpdf poppler-utils
       - run: composer check
       - name: Check release and runtime metadata
         run: |
@@ -303,7 +306,15 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Run database integration suites
-        run: sh scripts/run_integration_tests.sh disposable
+        run: sh scripts/run_integration_tests.sh disposable database
+
+  integration-storage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Run isolated storage and large backup restore suites
+        run: sh scripts/run_integration_tests.sh disposable storage
 
   integration-recovery:
     runs-on: ubuntu-latest
@@ -353,14 +364,14 @@ jobs:
   # must never turn a required check into a successful skip.
   integration:
     if: always()
-    needs: [integration-install, integration-database, integration-recovery, integration-workflows]
+    needs: [integration-install, integration-database, integration-storage, integration-recovery, integration-workflows]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       - name: Require every integration job to pass
         env:
           RESULTS: ${{ toJSON(needs) }}
-        run: jq -e 'length == 4 and all(.[]; .result == "success")' <<< "$RESULTS"
+        run: jq -e 'length == 5 and all(.[]; .result == "success")' <<< "$RESULTS"
 
   release-image:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

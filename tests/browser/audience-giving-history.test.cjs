@@ -37,9 +37,9 @@ const {chromium}=require(process.env.DNR_PLAYWRIGHT_MODULE||'playwright'),root=p
    assert.equal(await history.locator('th[aria-sort]').getAttribute('aria-sort'),'ascending');
    assert.deepEqual((await history.locator('[data-giving-running-total]').allTextContents()).map(text=>text.trim()),['$25.00','$75.00']);checks+=3;
    await toggleDateSort('↑');
-   assert.equal(await history.locator(':scope > .mm-pagination').count(),1);
-   assert.equal(await history.evaluate(node=>getComputedStyle(node).borderBottomWidth),width===390?'0px':'1px');
-   assert.equal(await history.locator(':scope > .mm-pagination').evaluate(node=>getComputedStyle(node).marginTop),width===390?'16px':'0px');
+   assert.equal(await history.locator(':scope > .mm-pagination, hr').count(),0);
+   assert.equal(await history.evaluate(node=>getComputedStyle(node).borderWidth),'0px');
+   assert.equal(await history.locator('tbody tr:last-child td').first().evaluate(node=>getComputedStyle(node).borderBottomWidth),'0px');
    assert.equal(await page.evaluate(()=>document.scrollingElement.scrollWidth>innerWidth),false);checks+=4;
    assert.equal(await edit.count(),role==='reviewer'?0:2);assert.equal(await remove.count(),role==='admin'?2:0);checks+=2;
    if(role!=='reviewer'){
@@ -79,6 +79,18 @@ const {chromium}=require(process.env.DNR_PLAYWRIGHT_MODULE||'playwright'),root=p
     assert.equal(posts.length,0);await unlock.locator('[data-unlock-cancel]').click();assert.equal(posts.length,0);checks+=2;
     await confirm.getByRole('button',{name:'Delete Donation',exact:true}).click();await authorize();await page.getByText('Fictional donation deleted').waitFor();
     assert.equal(posts.length,1);assert.equal(posts[0].action,'delete_donation');assert.equal(posts[0].donation_id,'2');assert.equal(posts[0].csrf_token,'rotated-token');checks+=4;
+   }
+   if(role==='admin'){
+    const schedules=page.locator('#giving-recurring');
+    const givingUrl='http://giving.test/audience.php?view=contact&id=7&tab=giving';
+    await page.goto(givingUrl+'&fixture_schedules=25&schedule_size=10&schedule_page=2');
+    assert.equal(await schedules.locator('tbody tr').count(),25);
+    assert.equal(await schedules.locator('.mm-pagination, hr').count(),0);
+    assert.equal(await schedules.locator('tbody tr:last-child td').first().evaluate(node=>getComputedStyle(node).borderBottomWidth),'0px');
+    await page.goto(givingUrl+'&fixture_schedules=26&schedule_size=25&schedule_page=2');
+    assert.equal(await schedules.locator('tbody tr').count(),1);
+    assert.equal(await schedules.locator('.mm-pagination-range').textContent(),'26–26 of 26');
+    assert.equal(await history.locator('.mm-pagination').count(),0);checks+=6;
    }
    if(role==='admin'&&width===1440){
     for(const [zone,expected] of [['UTC','2026-07-01 05:00:00+00:00'],['Asia/Kathmandu','2026-07-01 10:45:00+05:45']]){
