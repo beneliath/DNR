@@ -1,5 +1,12 @@
 # MessageMonkey Comprehensive User Guide
 
+## December 17, 2026 · MOED 3.1.4
+
+Chapter 1 covers sidebar tooltips and the Control + Command + S shortcut
+for Subsplash Sync. The Home figure and online example show the tooltip
+at 460 dpi. Chapter 3 explains who can monitor sync activity and who can
+set up API access under Connect Subsplash Giving.
+
 ## December 16, 2026 · MOED 3.1.0
 
 The 125-page guide includes 87 figures and eight online examples at 460 dpi.

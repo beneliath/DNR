@@ -106,6 +106,10 @@ function totp() {
       if (shot.id === 'interaction-locations') await page.waitForTimeout(2500);
       await page.evaluate(() => document.fonts.ready);
       await page.waitForTimeout(200);
+      if (shot.id === 'home') {
+        const home = page.locator('#audience-sidebar [aria-label="Home"]');
+        await page.locator('#' + await home.getAttribute('aria-describedby')).waitFor({state:'visible'});
+      }
       if (shot.id === 'subsplash-activity') {
         await page.locator('.subsplash-api-plot g[data-issues^="1 failed"] rect:first-child').hover();
         await page.locator('.subsplash-api-tip').filter({hasText:'1 rate limited'}).waitFor({state:'visible'});

@@ -11,8 +11,8 @@
       }
     ],
     "steps": [
-      "Hover over Home in the sidebar to see its shortcut. Select Home or press Command + Shift + Period on a Mac. Check the reporting dates before comparing totals.",
-      "Review the bot indicator above Email Snapshot. Open Email Dashboard to inspect the results or View Connections to review your audience."
+      "Hover over Home to read its tooltip and see the shortcut beside the label. Select Home or press Command + Shift + Period on a Mac.",
+      "Check the reporting dates and the bot indicator above Email Snapshot. Open Email Dashboard for campaign results or View Connections to review your audience."
     ],
     "file": "screenshots/home.png",
     "capture": {
@@ -24,13 +24,13 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-16",
+      "captured_at": "2026-12-17",
       "dpi": 460,
       "native_pixels": [
         6133,
         4792
       ],
-      "sha256": "b3edef2a91ce354fc20147183a8bfb9f471f850a01990e18d9401e22fd96064d"
+      "sha256": "c3d3770894bdf02625f87c567c2c88a50989218bf18ea27f13fe0f98b48997e3"
     },
     "web_example": true
   },

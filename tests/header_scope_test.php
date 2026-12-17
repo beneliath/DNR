@@ -73,10 +73,10 @@ include __DIR__ . '/../src/templates/header.php';
 $saved_header_markup = ob_get_clean();
 unset($_COOKIE[$nav_cookie]);
 expectHeaderScope(
-    preg_match('/data-nav-group="work">\s*<summary>/', $saved_header_markup) === 1
-        && preg_match('/data-nav-group="schedule">\s*<summary>/', $saved_header_markup) === 1
-        && preg_match('/data-nav-group="relationships">\s*<summary>/', $saved_header_markup) === 1
-        && preg_match('/data-nav-group="administration" open>\s*<summary>/', $saved_header_markup) === 1,
+    preg_match('/data-nav-group="work">\s*<summary\s+data-tooltip="/', $saved_header_markup) === 1
+        && preg_match('/data-nav-group="schedule">\s*<summary\s+data-tooltip="/', $saved_header_markup) === 1
+        && preg_match('/data-nav-group="relationships">\s*<summary\s+data-tooltip="/', $saved_header_markup) === 1
+        && preg_match('/data-nav-group="administration" open>\s*<summary\s+data-tooltip="/', $saved_header_markup) === 1,
     'The server should render saved sidebar groups before the browser paints the next page.'
 );
 expectHeaderScope(
@@ -381,23 +381,20 @@ foreach (['/dashboard.php', '/a/example/dashboard.php', '/contacts.php', '/a/exa
             && str_contains($footer, 'class="footer-link" href="' . githubRepositoryUrl() . '"'),
         "Show the copyright year and linked project without the repository owner on $script."
     );
-    foreach (['class="footer-ascii-cat"', 'aria-label="ASCII Art Cat"', '(_Y_.)', 'Genesis 49:9,10 ... Revelation 5:5', 'Do you see Him?'] as $marker) {
-        expectHeaderScope(substr_count($footer, $marker) === (int) $dashboard, "Only the MOED dashboard displays artwork and its caption ($script).");
+    expectHeaderScope(!str_contains($footer, 'footer-ascii-cat'), 'The old artwork has been removed.');
+    foreach ([
+        'class="footer-dedication"',
+        'Sub-creation of this app is dedicated to the Creator of the universe —<br>by Whom, through Whom, and for Whom all things were created, and in Whom all things consist.',
+        '<strong>His name is Jesus!</strong>',
+    ] as $marker) {
+        expectHeaderScope(substr_count($footer, $marker) === (int) $dashboard, "Only the MOED dashboard displays the dedication by default ($script).");
     }
-    if ($dashboard) {
-        expectHeaderScope(str_contains($footer, "  (il),-''  (li),'  ((!.-'\n\nGenesis 49:9,10 ... Revelation 5:5"), 'Keep the blank line before the caption.');
-    }
+    expectHeaderScope(
+        !$dashboard || str_ends_with(trim(strip_tags($footer)), 'His name is Jesus!'),
+        'The dedication ends with the bold closing sentence.'
+    );
 }
 $_SERVER['SCRIPT_NAME'] = $originalScript;
-$dashboard_styles = file_get_contents(__DIR__ . '/../src/assets/css/pages/dashboard.css');
-expectHeaderScope(
-    preg_match('/\.app-footer \.footer-ascii-cat\s*\{[^}]*margin:\s*2lh 0 0;/s', $dashboard_styles) === 1
-        && preg_match('/\.app-footer \.footer-ascii-cat\s*\{[^}]*font-family:\s*ui-monospace/s', $dashboard_styles) === 1
-        && preg_match('/\.app-footer \.footer-ascii-cat\s*\{[^}]*font-size:\s*clamp\(0\.45rem, 1\.935vw, 0\.522rem\);/s', $dashboard_styles) === 1
-        && preg_match('/\.app-footer \.footer-ascii-cat\s*\{[^}]*opacity:\s*0\.35;/s', $dashboard_styles) === 1
-        && preg_match('/\.app-footer \.footer-ascii-cat\s*\{[^}]*white-space:\s*pre;/s', $dashboard_styles) === 1,
-    'The ASCII cat should sit two lines below the copyright notice in a small, 35%-opacity, space-preserving monospace font.'
-);
 expectHeaderScope(
     preg_match('/@media \(max-width: 860px\).*?\.mobile-app-bar\s*\{(?=[^}]*display:\s*flex\s*!important)(?=[^}]*background:\s*var\(--surface\)\s*!important)(?![^}]*backdrop-filter)[^}]*\}/s', $modern_styles) === 1,
     'The responsive mobile application bar should override the desktop hidden state with a solid theme surface.'

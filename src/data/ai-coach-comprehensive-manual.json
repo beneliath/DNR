@@ -1,9 +1,9 @@
 {
   "document": {
     "title": "MOED Comprehensive User Manual",
-    "subject": "Illustrated application reference, version 3.1.0, updated December 16, 2026",
+    "subject": "Illustrated application reference, version 3.1.4, updated December 17, 2026",
     "path": "assets/docs/moed-comprehensive-user-manual.pdf",
-    "sha256": "0bbdda7b1efa052dbbcf40bafce63e1ffb8e0ed172baee86db8f371df314434d",
+    "sha256": "3ccf241f584bd7fcaf0637861170655d8d780b8f1c976d9b670f9d8a3c906f5c",
     "pages": 221,
     "index_version": 1
   },
@@ -38,7 +38,7 @@
       "title": "Use the Sidebar",
       "page": 5,
       "end_page": 5,
-      "text": "Scroll between the logo and your profile to reach every destination. Find Email Templates under Work and Media between Engagements and Calendar under Schedule. A teal outlined number beside Inbox counts messages awaiting review. On a narrow screen, use the menu button in the top bar. The drawer keeps its logo, close button, and account controls visible while the menu scrolls. Select Close navigation, tap outside the panel, or press Esc to close it."
+      "text": "Hover over a sidebar entry or use Tab to focus it. A tooltip explains what you can do there. Press Esc to dismiss the tooltip. Choose Audience to look up a connection. Choose MessageMonkey for a summary of recent campaigns and audience growth. Scroll between the logo and your profile to reach every destination. Find Email Templates under Work and Media between Engagements and Calendar under Schedule. A teal outlined number beside Inbox counts messages awaiting review. On a narrow screen, use the menu button in the top bar. The drawer keeps its logo, close button, and account controls visible while the menu scrolls. Select Close navigation, tap outside the panel, or press Esc to close it."
     },
     "manual-topic-orientation-sign-in-and-switch-the-theme": {
       "id": "manual-topic-orientation-sign-in-and-switch-the-theme",
@@ -62,7 +62,7 @@
       "title": "Mac Keyboard Shortcuts",
       "page": 6,
       "end_page": 6,
-      "text": "Destination or Action Keys Quick Jump Command + K MOED Dashboard Command + Shift + Comma Reimbursements Control + Command + R MessageMonkey Home Command + Shift + Period Audience Command + Period Campaigns Command + C Giving Dashboard Command + Shift + Z Switch between light and dark themes Control + Command + L Open or minimize AI Coach in MOED Control + Command + A Hover over a sidebar entry to see its shortcut. You can use the keys without hovering. For navigation, close any open dialog and click outside text fields and editors. Shortcuts follow your access. If text is selected, Command + C copies it."
+      "text": "Destination or Action Keys Quick Jump Command + K MOED Dashboard Command + Shift + Comma Reimbursements Control + Command + R MessageMonkey Home Command + Shift + Period Audience Command + Period Audience > Subsplash Sync Control + Command + S Campaigns Command + C Giving Dashboard Command + Shift + Z Switch between light and dark themes Control + Command + L Open or minimize AI Coach in MOED Control + Command + A When a shortcut is available, hovering shows the keys beside the menu label. You can use the keys without hovering. For navigation, close any open dialog and click outside text fields and editors. Shortcuts follow your access. If text is selected, Command + C copies it."
     },
     "manual-topic-orientation-a-practical-first-session": {
       "id": "manual-topic-orientation-a-practical-first-session",
@@ -214,7 +214,7 @@
       "title": "Dark theme",
       "page": 12,
       "end_page": 12,
-      "text": "Figure 03. Dark theme. Actual preview screen; fictional records. 01 Hover over the theme button in the sidebar to see its shortcut. Choose Dark Theme or press Control + Command + L on a Mac. The mountain logo changes from a sun to a moon. 02 Choose Light Theme or use the same keys to switch back. This browser remembers the setting in MOED and MessageMonkey. Related chapters: Roles and access (p. 16) / Daily dashboard (p. 20) / Profile and security (p. 153) / Reimbursements (p. 131)"
+      "text": "Figure 03. Dark theme. Actual preview screen; fictional records. 01 Hover over the theme button to read its tooltip and see the Mac shortcut. Choose Dark Theme or press Control + Command + L. The sun in the logo changes to a moon. 02 In dark mode, the button reads Light Theme. Select it or use the same keys to switch back. This browser remembers your choice in MOED and MessageMonkey. Related chapters: Roles and access (p. 16) / Daily dashboard (p. 20) / Profile and security (p. 153) / Reimbursements (p. 131)"
     },
     "manual-topic-orientation-open-and-minimize-ai-coach": {
       "id": "manual-topic-orientation-open-and-minimize-ai-coach",
@@ -2926,7 +2926,7 @@
       "title": "Edition and source notes",
       "page": 192,
       "end_page": 193,
-      "text": "Application version: MOED / DNR 3.1.0. Guide updated: December 16, 2026. This edition covers the redesigned workspace, including Quick Jump, date filters in My Tasks, the financial closeout count, upcoming visit dates and navigation within forms. The examples use fictional records in an isolated preview. Screenshots use the current workspace and were captured at 460 DPI. The source records the capture date for each figure. The receipt illustration comes from a generated sample report. The PDF follows the sidebar guide, including private-calendar content options, birthdays, recovery-email verification, account editing, and network diagnostics. The PDF adds illustrated walkthroughs and operational details, omitting decorative application footers and their associated lines. Infrastructure-only procedures are referenced at the point where a deployment operator is required. Document build and screenshots: scripts/manual/ and docs/user-manual/. Rebuild with the included instructions when the application changes. Navigation is internal to this PDF; links do not depend on the sample preview being available. Return to contents APPENDIX A / CURRENT REPOSITORY README"
+      "text": "Application version: MOED / DNR 3.1.4. Guide updated: December 17, 2026. This edition covers the redesigned workspace, including Quick Jump, date filters in My Tasks, the financial closeout count, upcoming visit dates and navigation within forms. The examples use fictional records in an isolated preview. Screenshots use the current workspace and were captured at 460 DPI. The source records the capture date for each figure. The receipt illustration comes from a generated sample report. The PDF follows the sidebar guide, including private-calendar content options, birthdays, recovery-email verification, account editing, and network diagnostics. The PDF adds illustrated walkthroughs and operational details, omitting decorative application footers and their associated lines. Infrastructure-only procedures are referenced at the point where a deployment operator is required. Document build and screenshots: scripts/manual/ and docs/user-manual/. Rebuild with the included instructions when the application changes. Navigation is internal to this PDF; links do not depend on the sample preview being available. Return to contents APPENDIX A / CURRENT REPOSITORY README"
     },
     "manual-topic-operator-appendix-readme-md": {
       "id": "manual-topic-operator-appendix-readme-md",
@@ -2934,7 +2934,7 @@
       "title": "README.md",
       "page": 193,
       "end_page": 194,
-      "text": "Complete README for application source 3.1.0 The following pages reproduce the full current README, including deployment procedures and command examples. Long code lines wrap to fit the page. The original, unmodified README.md is also embedded as a PDF attachment for copying commands exactly. Source: README.md · 125,389 bytes · December 16, 2026. The build records its SHA-256 checksum. Select a section below, or expand Appendix A in the PDF bookmarks. Getting started and deployment - p. 194 Application workflows - p. 198 Email and integrations - p. 202 Configuration reference - p. 208 Security and operations - p. 213 Development and contributing - p. 219 License - p. 221 Storage and delivery hardening - p. 221 DNR: MOED מֹוֵעד DNR (MOED )מֹוֵעדis a web-based application for managing speaking engagements, presentations, and organizational contacts. Under active development. Use the sidebar User Manual for day-to-day application help, or download the Comprehensive Guide (src/assets/docs/moed-comprehensive-user-manual.pdf). This README covers installation, workflows, configuration, operations, and development. •"
+      "text": "Complete README for application source 3.1.4 The following pages reproduce the full current README, including deployment procedures and command examples. Long code lines wrap to fit the page. The original, unmodified README.md is also embedded as a PDF attachment for copying commands exactly. Source: README.md · 125,389 bytes · December 17, 2026. The build records its SHA-256 checksum. Select a section below, or expand Appendix A in the PDF bookmarks. Getting started and deployment - p. 194 Application workflows - p. 198 Email and integrations - p. 202 Configuration reference - p. 208 Security and operations - p. 213 Development and contributing - p. 219 License - p. 221 Storage and delivery hardening - p. 221 DNR: MOED מֹוֵעד DNR (MOED )מֹוֵעדis a web-based application for managing speaking engagements, presentations, and organizational contacts. Under active development. Use the sidebar User Manual for day-to-day application help, or download the Comprehensive Guide (src/assets/docs/moed-comprehensive-user-manual.pdf). This README covers installation, workflows, configuration, operations, and development. •"
     },
     "manual-topic-operator-appendix-getting-started-and-deployment": {
       "id": "manual-topic-operator-appendix-getting-started-and-deployment",

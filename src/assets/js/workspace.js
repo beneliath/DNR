@@ -187,6 +187,7 @@
     addShortcut('audience.php?view=campaigns', 'Meta+C', '⌘ C', true);
     if (trigger.hasAttribute('data-giving-shortcut')) {
         addShortcut('audience.php?view=analytics&section=giving', 'Meta+Shift+Z', '⌘ ⇧ Z', true);
+        addShortcut('audience.php?view=subsplash', 'Control+Meta+S', '⌃ ⌘ S', true);
     }
 
     const dialog = document.createElement('dialog');

@@ -63,6 +63,8 @@ async function inspectHome(browser, mode, width, theme, javaScriptEnabled = true
             assert.equal(await page.locator('#snapshot-heading').innerText(), 'Email Snapshot');
             assert.equal(await page.locator('html').evaluate(node => node.classList.contains('dark-mode')), theme === 'dark');
             assert.equal(await page.locator('body').evaluate(node => node.classList.contains('audience-sidebar-collapsed')), width > 860);
+            // A visitor can already be hovering over the selected icon before Home finishes loading.
+            if (width > 860) await page.locator('#audience-sidebar [aria-label="Home"]').hover();
         }
         // Simulate a slow cold download for a reproducible before/after comparison.
         await new Promise(resolve => setTimeout(resolve, 1000));
@@ -76,6 +78,22 @@ async function inspectHome(browser, mode, width, theme, javaScriptEnabled = true
         if (mode !== 'legacy') {
             assert.deepEqual(await geometry(), before, 'Home metrics keep their initial layout after enhancement');
             if (timings.fcp !== undefined) assert(timings.fcp < timings.bundleEnd, 'Home paints before its controls finish downloading');
+            if (width > 860) {
+                const home = page.locator('#audience-sidebar [aria-label="Home"]');
+                const tooltip = page.getByRole('tooltip');
+                await tooltip.waitFor({timeout:3000});
+                assert.equal(await tooltip.getAttribute('id'), await home.getAttribute('aria-describedby'));
+                assert.match(await tooltip.innerText(), /campaign performance and audience growth/i);
+                await page.keyboard.press('Escape');
+                assert.equal(await tooltip.count(), 0);
+                const audience = page.locator('#audience-sidebar [aria-label="Audience"]');
+                await audience.hover();
+                assert.match(await tooltip.innerText(), /connections/i);
+                await page.mouse.move(width / 2, 12);
+                await home.focus();
+                assert.equal(await tooltip.getAttribute('id'), await home.getAttribute('aria-describedby'));
+                await page.keyboard.press('Escape');
+            }
             if (width < 860) {
                 const explanation = page.locator('[aria-controls="home-email-explanation"]');
                 await explanation.click();

@@ -60,7 +60,9 @@ export function initializeMessageMonkeyShell() {
         if (sidebarToggle) {
             sidebarToggle.setAttribute('aria-expanded', String(!collapsed));
             sidebarToggle.setAttribute('aria-label', collapsed ? 'Expand Navigation' : 'Minimize Navigation');
-            sidebarToggle.title = collapsed ? 'Expand Navigation' : 'Minimize Navigation';
+            sidebarToggle.dataset.audienceTooltip = collapsed
+                ? 'Show labels next to the sidebar icons.'
+                : 'Hide sidebar labels to make more room for the page.';
         }
         sidebarPosition();
     };

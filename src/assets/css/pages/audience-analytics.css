@@ -52,7 +52,7 @@ html:has(.analytics-report-layout){scrollbar-gutter:stable}
 
 
 .analytics-home-heading+.audience-page-body{padding-top:24px}
-.analytics-home-heading~.app-footer>p{max-width:1600px;margin-inline:auto}
+.analytics-home-heading~.app-footer>*{max-width:1600px;margin-inline:auto}
 .analytics-home-date-tools{display:grid;gap:8px;width:250px;max-width:100%}
 .audience-content:has(.analytics-dashboard)>.audience-page-body{padding-top:16px}
 
@@ -63,7 +63,8 @@ html:has(.analytics-report-layout){scrollbar-gutter:stable}
 .analytics-home-heading>.analytics-home-range-summary{grid-column:2;grid-row:2}
 .analytics-home-heading>.audience-actions{grid-column:2/-1;grid-row:1;justify-self:end}
 .analytics-home-layout,.analytics-home-heading~.app-footer{display:grid;grid-template-columns:minmax(160px,1fr) minmax(0,1600px) minmax(160px,1fr);align-items:start}
-.analytics-home-layout>.analytics-workspace,.analytics-home-heading~.app-footer>p{grid-column:2;grid-row:1;margin:0;width:100%}
+.analytics-home-layout>.analytics-workspace{grid-column:2;grid-row:1;margin:0;width:100%}
+.analytics-home-heading~.app-footer>*{grid-column:2;margin-inline:0;width:100%}
 }
 @media(max-width:1000px){
 .analytics-home-heading{grid-template-columns:minmax(0,1fr) auto}

@@ -129,7 +129,16 @@ const targets={
    if(['presentation-ppt-qr','presentation-exports'].includes(s.id))await page.getByRole('tab',{name:/^Presentations(?:\s|$)/}).click();
    if(s.id==='elevation'){await page.locator('a[data-admin-unlock-link]:visible').first().click();await page.locator('#admin-unlock-dialog[open]').waitFor({state:'visible'});}
    if(s.id==='manual')await page.locator('.coach-launcher').hover();
-   if(s.id==='dark')await page.locator('#app-sidebar [data-theme-toggle]').click();
+   if(s.id==='dark'){
+    const work=page.locator('#app-sidebar [data-nav-group="work"][open] > summary');
+    if(await work.count())await work.click();
+    const theme=page.locator('#app-sidebar [data-theme-toggle]');
+    await theme.click();
+    // Switching themes dismisses the tooltip until the pointer returns.
+    await page.mouse.move(0,0);
+    await theme.hover();
+    await page.locator('#'+await theme.getAttribute('aria-describedby')).waitFor({state:'visible'});
+   }
    if(s.id==='mobile')await page.locator('[data-nav-toggle]').click();
    if(s.id==='ai-coach'){
     await page.keyboard.press('Control+Meta+a');

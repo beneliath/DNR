@@ -1,6 +1,7 @@
 import {initializeInputModality} from '../input-modality.mjs';
 import {$, $$} from './dom.mjs';
 import {initializeMessageMonkeyShell} from './shell.mjs';
+import {initializeWorkspaceTooltips} from '../workspace-tooltips.mjs';
 import {createWorkspaceDialogs} from './dialogs.mjs';
 import {initializeWorkspaceSearch} from './search.mjs';
 
@@ -8,6 +9,10 @@ import {initializeWorkspaceSearch} from './search.mjs';
 export function initializeWorkspaceControls() {
     initializeInputModality();
     initializeMessageMonkeyShell();
+    initializeWorkspaceTooltips(
+        '[data-audience-tooltip], #audience-sidebar [data-tooltip], .action-icon-button[data-tooltip], .audience-account-tools>[data-tooltip]',
+        'audience'
+    );
     const config = JSON.parse($('#audience-config')?.textContent || '{}');
     document.addEventListener('admin-unlock-changed', event => {
         if (typeof event.detail?.csrf_token === 'string') config.csrf = event.detail.csrf_token;

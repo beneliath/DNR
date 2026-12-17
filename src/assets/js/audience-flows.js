@@ -434,7 +434,13 @@ import {initializeGivingRule, givingRuleControls} from './message-monkey/giving-
     $$('form[data-flow-needs-save]').forEach(form=>form.addEventListener('submit',async event=>{if(!dirty)return;event.preventDefault();if(await save())form.requestSubmit();}));
     const restoreHistory = backwards => { if(!config.editable)return; const source=backwards?undo:redo,dest=backwards?redo:undo;if(!source.length)return;dest.push(clone({doc,name}));const previous=source.pop();doc=previous.doc;name=previous.name;changed();renderInspector();renderSettings(); };
     $('[data-flow-undo]')?.addEventListener('click',()=>restoreHistory(true));$('[data-flow-redo]')?.addEventListener('click',()=>restoreHistory(false));
-    document.addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){event.preventDefault();saveWithFeedback();}});
+    document.addEventListener('keydown',event=>{
+        // Control + Command + S belongs to workspace navigation.
+        if (event.ctrlKey !== event.metaKey && event.key.toLowerCase()==='s') {
+            event.preventDefault();
+            saveWithFeedback();
+        }
+    });
     window.addEventListener('beforeunload',event=>{if(dirty||saving){remember();event.preventDefault();event.returnValue='';}});
     try{const recovered=JSON.parse(localStorage.getItem(storageKey)||'null');if(recovered&&config.editable){const banner=el('div',{class:'audience-notice flow-recovery'},'A recovered flow draft is available ');banner.append(button('Recover Draft',()=>{checkpoint();doc=recovered.doc;name=recovered.name;changed();renderInspector();renderSettings();banner.remove();}),button('Discard',()=>{localStorage.removeItem(storageKey);banner.remove();}));if(recovered.version!==version)banner.prepend(el('strong',{},'The saved flow changed since this draft was kept. Review differences before saving. '));$('.flow-editor').prepend(banner);}}catch(_){/* Storage is optional. */}
     const scroll = $('.flow-map-scroll'), plane = el('div', {class:'flow-map-plane'});
