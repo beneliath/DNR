@@ -1,6 +1,7 @@
 <?php
-$scheduleSize=audiencePageSize($_GET,'schedule_size');
 $scheduleTotal=count($schedules['rows']);
+$paginateSchedules=$view!=='contact' || $scheduleTotal>AUDIENCE_CONTACT_GIVING_UNPAGED_LIMIT;
+$scheduleSize=$paginateSchedules ? audiencePageSize($_GET,'schedule_size') : AUDIENCE_CONTACT_GIVING_UNPAGED_LIMIT;
 $schedulePage=max(1,min((int)($_GET['schedule_page']??1),(int)ceil($scheduleTotal/$scheduleSize)));
 ?>
 <div class="audience-table-scroll"><table class="data-table audience-table" data-mm-paginated-table>
@@ -20,5 +21,7 @@ $schedulePage=max(1,min((int)($_GET['schedule_page']??1),(int)ceil($scheduleTota
 <?php endforeach; ?>
 <?php if (!$scheduleTotal): ?><tr><td colspan="<?= $view==='analytics'?9:8 ?>" class="audience-empty">No schedules recorded</td></tr><?php endif; ?>
 </tbody></table></div>
-<?php audiencePagination(['total'=>$scheduleTotal,'size'=>$scheduleSize,'page'=>$schedulePage,'page_key'=>'schedule_page','size_key'=>'schedule_size','label'=>'Recurring Gift Pages',
-    'params'=>$scheduleParams,'url'=>$url,'anchor'=>'giving-recurring']); ?>
+<?php if ($paginateSchedules): ?>
+    <?php audiencePagination(['total'=>$scheduleTotal,'size'=>$scheduleSize,'page'=>$schedulePage,'page_key'=>'schedule_page','size_key'=>'schedule_size','label'=>'Recurring Gift Pages',
+        'params'=>$scheduleParams,'url'=>$url,'anchor'=>'giving-recurring']); ?>
+<?php endif; ?>

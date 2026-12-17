@@ -117,19 +117,34 @@ remote configuration without changing files, publishing, or contacting s1.
 ### Reducing time to cutover
 
 For every version bump, the runner checks UI label case and punctuation
-locally before posting the notice. Once the target version is known, it
+and uses local Docker to rescan the five deployed package inventories
+with current advisory data before posting the notice. Once the target version is known, it
 [checks existing image reviews](security-hardening.md#reusing-a-current-review-for-the-next-release)
 before spending time verifying guides or publishing the first PR. The
 application and ingress reviews can carry forward only with matching
 evidence from the last successful deployment.
 
-PR and merged builds run four independent integration jobs in parallel.
+PR and merged builds run five independent integration jobs in parallel.
 Fresh installation, migrations, encryption and HTTP checks share a fixture
-and stay in order. The database suites, scanning and recovery tests, and
-backup, audience and browser workflows each use their own runner. The
-required `integration` check accepts only four successes. The final build
-still qualifies the exact merged images, and the save window, verified
-backups and all-account readiness checks remain mandatory.
+and stay in order. The other runners cover shared database tests, isolated
+storage and large restores, scanning and recovery, and backup, audience
+and browser workflows. The required `integration` check accepts only five
+successes. A missing, failed, cancelled or skipped job blocks qualification.
+
+Use `sh scripts/run_integration_tests.sh disposable` for the complete local run.
+Append `database` or `storage` to reproduce one job. Newly discovered suites
+run in the database job unless they need an isolated storage project.
+On Docker Desktop with limited disk space, set `DNR_TEST_BACKUP_HOST_WORK=1`
+to put the large restore's temporary work files in a private host directory
+for that run. The backup size and free-space checks still apply.
+
+The release job builds Bridge alongside the other four images. Both workers
+must finish successfully before the inventory is written. Registry access
+errors stop the build. Only an explicit missing manifest permits building a
+new tag. Transient registry reads, package index downloads and scanner
+database downloads get up to two retries with backoff. A second signed
+package mirror is used only for temporary index errors. These retries do
+not run tests, builds, pushes, migrations or deployments again.
 
 ### Release checks and rollout
 
@@ -173,7 +188,7 @@ application map before retrying the release.
 2. If the plugin changes, add `--plugin-bump patch` (or the intended SemVer increment). `mattermost-plugin/plugin.json` is authoritative; the Makefile and compiled client User-Agent derive their version from it.
 3. Apply the [Comprehensive Guide version requirement](#comprehensive-guide-version-for-s1) after finalizing the release version. Commit all pending project changes, including the version bump and any rebuilt guide, on the current working branch before merging. Publish the working branch as needed for the protected PR workflow.
 4. Review the PR and merge when authorized; invoking any of the deployment shorthands above supplies that authorization. `scripts/merge_pr.sh PR_NUMBER` requests squash auto-merge for the observed PR head. Repository auto-merge must be enabled by an owner if this optional feature is used. No administrator bypass, reviewer requirement, or merge queue is added. Keep the six required checks and strict up-to-date protection.
-5. Wait for **CI on the final merged main SHA**, including `release-image`. That job builds or reuses commit-tagged application, ingress, database and Proton Bridge images, scans their software inventories, exercises the application image, rehearses the native backup/restore gate on its disposable database, and uploads `release-SHA`. Only a successful run qualifies its manifest. Registry access errors stop a retry instead of rebuilding over a possibly existing tag.
+5. Wait for **CI on the final merged main SHA**, including `release-image`. That job builds or reuses commit-tagged application, ingress, database, document scanner and Proton Bridge images, scans all five, exercises the application image, rehearses the native backup/restore gate on its disposable database, and uploads `release-SHA`. Only a successful run qualifies its manifest.
 6. Download that run's `release-SHA` artifact. On local main at that exact SHA, run `python3 scripts/mirror_release.py /path/to/manifest.json --publish --output /path/to/mirrors.json`. This creates the annotated `vVERSION` tag on the merged SHA and pushes/verifies main and the tag on both `origin` and `gitlab`. If additional Git remotes are configured, also push and verify that exact `main` SHA on each of them before deployment; the mirror script currently handles only `origin` and `gitlab`. Retries preserve completed pushes. A conflicting version/tag is an error; never force it or allocate a replacement version merely to retry a mirror outage.
 
 The publishing job alone receives `packages: write`; other CI jobs retain read-only repository access. The s1 account needs read access to the GHCR packages. Run `docker login ghcr.io` on s1 with an appropriately scoped read-only credential before the first deployment. Runtime support is reviewed quarterly through `config/runtime-support.json`; Dependabot continues checking dependency and base-image pins.
@@ -190,7 +205,19 @@ From a clean local main at the qualified, mirrored SHA:
 
 The command downloads the manifest from successful final-main CI and rechecks both remote branch/tag identities. The remote command holds `.git/dnr-deploy/deploy.lock` throughout preflight, backup, upgrade, and public readiness verification. Before any checkout change it fetches and checks the requested main SHA and validates migration checksums and image provenance.
 
-It pauses web, geocoder and both mail writers, then:
+For a local timing and equivalence check, run
+`python3 scripts/integration_environment.py deployment-backup`. This builds
+an isolated fixture, compares every table against the individual reference
+queries, and exercises encrypted restore and a candidate migration. It does
+not connect to a running Account.
+
+During cutover the deployment pauses web, geocoder and both mail writers.
+It captures database state before and after the dump and again on the
+restored copy. Each MySQL session handles up to 64 individual counts or
+checksums. Every result must identify the expected table in order and
+contain a numeric value. Incomplete or inconsistent results stop rollout.
+
+The deployment runner performs the following steps in order.
 
 - Creates a native consistent SQL/gzip backup, including BLOBs, routines, triggers and events, using the running database's client.
 - Restores it into a disposable database using the **current database image ID**, with no network access or published ports. Compares table checksums and row counts, migration ledger, routines and triggers against the source.

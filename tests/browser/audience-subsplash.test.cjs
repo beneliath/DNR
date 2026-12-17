@@ -34,6 +34,11 @@ const root = path.resolve(__dirname, '../..');
                 return route.fulfill({path:file});
             });
             await page.goto('http://subsplash.test/audience.php?view=subsplash');
+            if (width > 860) {
+                const heading = await page.locator('.audience-page-heading').boundingBox();
+                const panel = await page.locator('.subsplash-connection').boundingBox();
+                assert.equal(panel.y - (heading.y + heading.height), panel.x - heading.x, 'Subsplash top and left gaps match');
+            }
             const chart = page.locator('.subsplash-monitor .subsplash-donations');
             await chart.getByText('No synced donations in this period').waitFor({timeout:5000});
             assert.match(await chart.locator('[data-donations-detail]').textContent(), /^Daily totals.*3:30 PM CST/);

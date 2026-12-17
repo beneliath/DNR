@@ -10,7 +10,7 @@ $donationZone = userDisplayTimezoneName();
 ?>
 <?php if ($givingManaged): ?><p class="audience-help">Giving history is synchronized from Subsplash. Make financial corrections there; email permissions remain controlled in MessageMonkey.</p><?php endif; ?>
 <?php if (!empty($schedules['rows'])): ?>
-<section id="giving-recurring" class="audience-table-card">
+<section id="giving-recurring">
     <h2>Recurring Gifts</h2>
     <?php $scheduleParams=['view'=>'contact','id'=>$id,'tab'=>'giving']; require __DIR__.'/giving-schedules.php'; ?>
 </section>
@@ -19,7 +19,7 @@ $donationZone = userDisplayTimezoneName();
     <h2>Giving History</h2>
     <?php if (($canManage && !$givingManaged)): ?><button type="button" class="primary" data-donation-edit="{}">Add Donation</button><?php endif; ?>
 </div>
-<div class="audience-table-card person-giving-history"><div class="audience-table-scroll">
+<div class="person-giving-history"><div class="audience-table-scroll">
     <table class="data-table audience-table" data-mm-paginated-table>
         <thead><tr><th scope="col" aria-sort="<?= $givingDirection==='asc'?'ascending':'descending' ?>"><a href="<?= $h($url(['view'=>'contact','id'=>$id,'tab'=>'giving','giving_size'=>$givingSize,'giving_direction'=>$givingDirection==='asc'?'desc':'asc'])) ?>">Date and Time <?= $givingDirection==='asc'?'↑':'↓' ?></a></th><th scope="col" class="currency-cell"><?= !empty($extendedGiving)?'Net':'Amount' ?> (USD)</th><th scope="col" class="currency-cell">Running Total (USD)</th><th scope="col">Source</th><?php if (!empty($extendedGiving)): ?><th>Gross (USD)</th><th>Fees (USD)</th><th>Fund</th><th>Gift Type</th><?php endif; ?><?php if (($canManage && !$givingManaged)): ?><th scope="col">Actions</th><?php endif; ?></tr></thead>
         <tbody>
@@ -48,7 +48,9 @@ $donationZone = userDisplayTimezoneName();
         </tbody>
     </table>
 </div>
-<?php audiencePagination(['total'=>$givingSummary['total'], 'page'=>$givingPage, 'size'=>$givingSize, 'page_key'=>'giving_page', 'size_key'=>'giving_size', 'label'=>'Giving History Pages', 'params'=>['view'=>'contact','id'=>$id,'tab'=>'giving','giving_direction'=>$givingDirection], 'url'=>$url]); ?>
+<?php if ($givingSummary['total'] > AUDIENCE_CONTACT_GIVING_UNPAGED_LIMIT): ?>
+    <?php audiencePagination(['total'=>$givingSummary['total'], 'page'=>$givingPage, 'size'=>$givingSize, 'page_key'=>'giving_page', 'size_key'=>'giving_size', 'label'=>'Giving History Pages', 'params'=>['view'=>'contact','id'=>$id,'tab'=>'giving','giving_direction'=>$givingDirection], 'url'=>$url]); ?>
+<?php endif; ?>
 </div>
 <?php if (($canManage && !$givingManaged)): ?>
 <dialog id="donation-editor" aria-labelledby="donation-editor-title"<?= $donationRecovery && $_POST['action'] === 'save_donation' ? ' data-reopen-dialog' : '' ?>>

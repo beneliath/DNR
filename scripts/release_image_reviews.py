@@ -1,4 +1,5 @@
-"""Carry forward only verified, unexpired image findings for a version bump."""
+"""Screen deployed inventories and carry forward only verified, unexpired reviews."""
+from contextlib import contextmanager, nullcontext
 import datetime
 import hashlib
 import json
@@ -8,7 +9,7 @@ import tempfile
 import zipfile
 
 from release_manifest import DIGEST
-from security_scans import advisory_failures
+from security_scans import UPGRADE_REQUIRED, advisory_failures, fresh_database, image_assignments, scan_file
 
 ROOT = Path(__file__).resolve().parents[1]
 REGISTER = 'operations/release-image-reviews.json'
@@ -49,17 +50,22 @@ def download_verified_scan(evidence, dest):
         raise ValueError('Release scan archive checksum mismatch')
 
 
+def verified_manifest(archive, evidence):
+    manifest = json.loads(archive.read('manifest.json'))
+    fingerprint = hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()
+    if (fingerprint != evidence['manifest_sha256'] or manifest['commit'] != evidence['commit']
+            or str(manifest['ci_run_id']) != str(evidence['ci_run_id'])
+            or manifest['images'] != json.loads(archive.read('images.json'))):
+        raise ValueError('Release scan does not match the verified s1 deployment')
+    return manifest
+
+
 def verified_images(archive, evidence, reviews, today):
     """Match the recorded manifest, package scan and bound reviews without extracting files."""
     def read(name):
         return json.loads(archive.read(name + '.json'))
 
-    manifest = read('manifest')
-    fingerprint = hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()
-    if (fingerprint != evidence['manifest_sha256'] or manifest['commit'] != evidence['commit']
-            or str(manifest['ci_run_id']) != str(evidence['ci_run_id'])
-            or manifest['images'] != read('images')):
-        raise ValueError('Release scan does not match the verified s1 deployment')
+    manifest = verified_manifest(archive, evidence)
     assignments = read('scans/image-advisories')
     images = {}
     for entry in reviews:
@@ -92,7 +98,86 @@ def verified_images(archive, evidence, reviews, today):
     return images
 
 
-def prepare(root, evidence, target):
+@contextmanager
+def verified_scan(evidence):
+    """Keep one private, checksum-verified archive open for both review steps."""
+    if not evidence.get('manifest_sha256'):
+        raise ValueError('No verified s1 scan reference. Review candidate images explicitly.')
+    with tempfile.TemporaryDirectory(prefix='dnr-prior-scan-') as directory:
+        file = Path(directory) / 'release.zip'
+        download_verified_scan(evidence, file)
+        with zipfile.ZipFile(file) as archive:
+            yield archive
+
+
+def verified_sbom(archive, manifest, kind, source):
+    """Bind the package list to the qualified image before scanning it."""
+    source.write_bytes(archive.read('scans/' + source.name))
+    sbom = json.loads(source.read_text())
+    meta = json.loads(archive.read(f'scans/{kind}.vulnerabilities.json'))['Metadata']
+    properties = sbom['metadata']['component']['properties']
+
+    def values(key):
+        return sorted(p['value'] for p in properties if p['name'] == 'aquasecurity:trivy:' + key)
+
+    if (not sbom.get('components') or not meta['DiffIDs']
+            or meta['ImageConfig']['architecture'] != 'amd64'
+            or values('ImageID') != [meta['ImageID']]
+            or values('DiffID') != sorted(meta['DiffIDs'])
+            or values('Labels:org.opencontainers.image.revision') != [manifest['commit']]
+            or values('Labels:org.opencontainers.image.version') != [manifest['version']]):
+        raise ValueError('Package inventory does not match ' + kind)
+    return meta
+
+
+def screen_deployed_images(root, evidence, archive):
+    """Re-evaluate the last verified inventories before starting a release notice.
+
+    The old image is evidence for early review only. A new candidate must
+    still pass the full image scan, including any newly available upgrades.
+    """
+    today = datetime.datetime.now(datetime.timezone.utc).date()
+    reviews = json.loads((root / REGISTER).read_text())
+    validate_reviews(root, reviews, today)
+    assignments = image_assignments(root)
+    problems = []
+    with tempfile.TemporaryDirectory(prefix='dnr-screen-') as directory:
+        manifest = verified_manifest(archive, evidence)
+        images = manifest['images']
+        if (set(images) != {'app', 'ingress', 'database', 'bridge', 'scanner'}
+                or {ref: [kind] for kind, ref in images.items()} != json.loads(archive.read('scans/inventory.json'))):
+            raise ValueError('Incomplete release image inventory')
+        database = fresh_database(directory)
+        for kind, digest in images.items():
+            if not DIGEST.fullmatch(digest) or not digest.startswith(f'ghcr.io/beneliath/dnr/{kind}@'):
+                raise ValueError('Unexpected image identity for ' + kind)
+            source = Path(directory) / (kind + '.sbom.json')
+            meta = verified_sbom(archive, manifest, kind, source)
+            with tempfile.TemporaryFile() as result:
+                scan_file(database, 'sbom', source, 'json', result)
+                result.seek(0)
+                report = json.load(result)
+            if not report.get('Results'):
+                raise ValueError('No package scan results for ' + kind)
+            for entry in reviews:
+                if (entry['repository'] != digest.split('@')[0]
+                        or entry['os'] != f"{meta['OS']['Family']} {meta['OS']['Name']}"):
+                    continue
+                for row in entry['findings']:
+                    for package in row['packages']:
+                        assignments[(digest, row['id'], package, row['version'])] = dict(
+                            severity=row['severity'], owner=entry['owner'], review_by=entry['review_by'])
+            for finding in advisory_failures(report, digest, assignments, today):
+                print('Deployed inventory:', kind, *finding, flush=True)
+                # The build upgrades OS packages. The final scan must verify the
+                # upgrade on the rebuilt image, never waive a fixable advisory.
+                if finding[-1] != UPGRADE_REQUIRED:
+                    problems.append(finding)
+    if problems:
+        raise ValueError('Review newly reported advisories before release preparation')
+
+
+def prepare(root, evidence, target, *, archive=None):
     """An explicitly reviewed target version is preserved, including during a retry."""
     today = datetime.datetime.now(datetime.timezone.utc).date()
     path = root / REGISTER
@@ -108,14 +193,11 @@ def prepare(root, evidence, target):
         ['git', 'show', evidence['commit'] + ':' + REGISTER], cwd=root))
     if any(entry not in deployed for entry in pending):
         raise ValueError('Changed image reviews must explicitly identify the target version')
-    with tempfile.TemporaryDirectory(prefix='dnr-prior-scan-') as directory:
-        file = Path(directory) / 'release.zip'
-        try:
-            download_verified_scan(evidence, file)
-            with zipfile.ZipFile(file) as archive:
-                images = verified_images(archive, evidence, pending, today)
-        except (KeyError, zipfile.BadZipFile, subprocess.TimeoutExpired) as error:
-            raise ValueError('Incomplete release scan evidence. Review candidate images explicitly.') from error
+    try:
+        with (nullcontext(archive) if archive else verified_scan(evidence)) as scan:
+            images = verified_images(scan, evidence, pending, today)
+    except (KeyError, zipfile.BadZipFile, subprocess.TimeoutExpired) as error:
+        raise ValueError('Incomplete release scan evidence. Review candidate images explicitly.') from error
 
     # Preserve the compact formatting and all unrelated fields. Verify the whole
     # result before writing so a package version can never be advanced by accident.

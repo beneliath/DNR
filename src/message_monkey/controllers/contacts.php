@@ -200,10 +200,12 @@ if($view==='contact'&&$id){
         $givingFunds=$extendedGiving ? givingFundNames($store) : [];
         $schedules=$extendedGiving ? givingSchedules($store,$id) : ['rows'=>[]];
         $givingSize = audiencePageSize($_GET, 'giving_size');
+        // Show every gift in a short history without changing the saved size on sort links.
+        $givingLimit = $givingSummary['total'] <= AUDIENCE_CONTACT_GIVING_UNPAGED_LIMIT ? AUDIENCE_CONTACT_GIVING_UNPAGED_LIMIT : $givingSize;
         $givingDirection = \Dnr\Http\RequestInput::enum($_GET,'giving_direction',['asc','desc'],'desc');
         $givingOrder = $givingDirection === 'asc' ? 'ASC' : 'DESC';
-        $givingPage = max(1, min(max(1, (int)ceil($givingSummary['total'] / $givingSize)), (int)($_GET['giving_page'] ?? 1)));
-        $givingRows = $store->all("SELECT *,SUM(amount) OVER (ORDER BY donated_at,id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running_total FROM marketing_donations WHERE contact_id=? ORDER BY donated_at $givingOrder,id $givingOrder LIMIT ? OFFSET ?", [$id, $givingSize, ($givingPage - 1) * $givingSize]);
+        $givingPage = max(1, min((int)ceil($givingSummary['total'] / $givingLimit), (int)($_GET['giving_page'] ?? 1)));
+        $givingRows = $store->all("SELECT *,SUM(amount) OVER (ORDER BY donated_at,id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running_total FROM marketing_donations WHERE contact_id=? ORDER BY donated_at $givingOrder,id $givingOrder LIMIT ? OFFSET ?", [$id, $givingLimit, ($givingPage - 1) * $givingLimit]);
     }
     $interactionHistory=$store->personInteractionHistory($id);
     $permissionEvent=$store->permissionEvent($id);

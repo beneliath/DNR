@@ -36,14 +36,34 @@ def wait_for_restore_database(container):
 def query(container, sql):
     return subprocess.check_output(root_command(container, 'mysql', '-uroot', '-NBr', '-e', sql), text=True).strip()
 
+def _table_values(container, tables, *, checksum):
+    # Keep each original statement and its table identity. Only share the
+    # docker exec / MySQL session, with bounded command and result sizes.
+    values = {}
+    for start in range(0, len(tables), 64):
+        batch = tables[start:start + 64]
+        statements = [
+            f'CHECKSUM TABLE dnr.`{name}`' if checksum else
+            f"SELECT 'dnr.{name}', COUNT(*) FROM dnr.`{name}`"
+            for name in batch
+        ]
+        rows = query(container, ';\n'.join(statements)).splitlines()
+        if len(rows) != len(batch):
+            raise ValueError('Incomplete database fingerprint batch')
+        for name, row in zip(batch, rows):
+            table, _, value = row.partition('\t')
+            if table != 'dnr.' + name or not re.fullmatch('[0-9]+', value):
+                raise ValueError(f'Invalid database fingerprint result for {name}')
+            values[name] = value if checksum else int(value)
+    return values
+
 def fingerprint(container):
     tables = query(container, "SELECT TABLE_NAME FROM information_schema.tables WHERE TABLE_SCHEMA='dnr' AND TABLE_TYPE='BASE TABLE' ORDER BY TABLE_NAME").splitlines()
-    if not tables or any(not name.replace('_', '').isalnum() for name in tables):
+    if (not tables or len(set(tables)) != len(tables)
+            or any(not name.replace('_', '').isalnum() for name in tables)):
         raise ValueError('Unexpected database table inventory')
-    counts = {name: int(query(container, 'SELECT COUNT(*) FROM dnr.`' + name + '`')) for name in tables}
-    checksums = {name: query(container, 'CHECKSUM TABLE dnr.`' + name + '`').split('\t')[-1] for name in tables}
-    if any(value == 'NULL' for value in checksums.values()):
-        raise ValueError('A database table could not be verified with CHECKSUM TABLE')
+    counts = _table_values(container, tables, checksum=False)
+    checksums = _table_values(container, tables, checksum=True)
     migrations = query(container, 'SELECT migration_name, checksum, state FROM dnr.schema_migrations ORDER BY migration_name')
     triggers = query(container, "SELECT TRIGGER_NAME FROM information_schema.triggers WHERE TRIGGER_SCHEMA='dnr' ORDER BY TRIGGER_NAME")
     routines = query(container, "SELECT ROUTINE_NAME FROM information_schema.routines WHERE ROUTINE_SCHEMA='dnr' ORDER BY ROUTINE_NAME")

@@ -8,12 +8,16 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tarfile
 import tempfile
+
+from ci_fetch import fetch
 
 ROOT = Path(__file__).resolve().parents[1]
 SCANNER = 'aquasec/trivy@sha256:62b1e65e8869bc4b4c6aa4fa2b21595256c7c2f6018a9d9ad61caf87187c1969'
 DIGEST = re.compile(r'(?:[a-zA-Z0-9./:_-]+@)?sha256:[0-9a-f]{64}')
+UPGRADE_REQUIRED = 'upgrade required'
 
 
 def output(*args):
@@ -100,6 +104,11 @@ def bind_release_reviews(reviews, image, metadata, os_info, commit, version):
                                owner=review['owner'], review_by=review['review_by'])
 
 
+def image_assignments(root):
+    entries = json.loads((root / 'operations/image-advisories.json').read_text())
+    return {(e['image'], e['id'], e['package'], e['version']): e for e in entries}
+
+
 def advisory_failures(report, image, assignments, today):
     for result in report['Results']:
         for finding in result.get('Vulnerabilities') or []:
@@ -107,7 +116,7 @@ def advisory_failures(report, image, assignments, today):
                 continue
             key = (finding['VulnerabilityID'], finding['PkgName'], finding['InstalledVersion'])
             if finding.get('FixedVersion'):
-                yield (*key, 'upgrade required')
+                yield (*key, UPGRADE_REQUIRED)
                 continue
             assignment = assignments.get((image, *key))
             if (not assignment or assignment.get('severity', finding['Severity']) != finding['Severity']
@@ -126,18 +135,54 @@ def verify_scanned_image(archive, metadata, report):
         raise ValueError('Scanned content does not match the selected image')
 
 
+def fresh_database(folder):
+    """Fetch once into a new private directory, never a previous run's cache."""
+    cache = Path(folder) / 'trivy'
+    cache.mkdir(mode=0o700)
+    result = fetch(['docker', 'run', '--rm', '--user', f'{os.getuid()}:{os.getgid()}',
+                    '-v', f'{cache}:/cache', '-e', 'TRIVY_CACHE_DIR=/cache', SCANNER,
+                    'image', '--download-db-only'])
+    if result.returncode:
+        sys.stderr.buffer.write(result.stderr)
+        result.check_returncode()
+    database = cache / 'db'
+    if not (database / 'trivy.db').stat().st_size:
+        raise ValueError('Empty vulnerability database')
+    return database
+
+
+def scan_file(database, kind, source, fmt, stream):
+    # The vulnerability DB is read-only. Scanner state and scan results are
+    # private to each invocation. Never mount a Docker socket or prior reports.
+    meta = json.loads((database / 'metadata.json').read_text())
+    deadline = datetime.datetime.fromisoformat(meta['NextUpdate'].replace('Z', '+00:00'))
+    if not deadline.tzinfo or deadline <= datetime.datetime.now(datetime.timezone.utc):
+        raise ValueError('Vulnerability database is due for refresh')
+    args = ['docker', 'run', '--rm', '-v', f'{database}:/root/.cache/trivy/db:ro',
+            '-v', f'{source}:/scan/{source.name}:ro']
+    path = '/scan/' + source.name
+    options = ['--skip-db-update', '--format', fmt]
+    if kind == 'image':
+        args += [SCANNER, 'image', *options, '--input', path, '--scanners', 'vuln']
+    elif kind == 'sbom':
+        args += ['--network', 'none', SCANNER, 'sbom', *options, '--skip-version-check', path]
+    else:
+        raise ValueError('Unknown vulnerability scan type')
+    subprocess.run(args, stdout=stream, check=True)
+
+
 def scan_images(inventory, directory):
     directory.mkdir(parents=True, exist_ok=True)
     (directory / 'inventory.json').write_text(json.dumps(inventory, indent=2) + '\n')
-    entries = json.loads((ROOT / 'operations/image-advisories.json').read_text())
     reviews = json.loads((ROOT / 'operations/release-image-reviews.json').read_text())
     commit = output('git', 'rev-parse', 'HEAD')
     version = (ROOT / 'VERSION').read_text().strip()
-    assignments = {(e['image'], e['id'], e['package'], e['version']): e for e in entries}
+    assignments = image_assignments(ROOT)
     bound = []
     today = datetime.datetime.now(datetime.timezone.utc).date()
     failed = False
     with tempfile.TemporaryDirectory(prefix='moed-scan-') as folder:
+        database = fresh_database(folder)
         archive = Path(folder) / 'image.tar'
         for image, names in inventory.items():
             if not DIGEST.fullmatch(image):
@@ -148,8 +193,7 @@ def scan_images(inventory, directory):
             for kind, fmt in [('vulnerabilities', 'json'), ('sbom', 'cyclonedx')]:
                 path = directory / (name + '.' + kind + '.json')
                 with path.open('wb') as stream:
-                    subprocess.run(['docker', 'run', '--rm', '-v', folder + ':/scan:ro', SCANNER, 'image',
-                        '--input', '/scan/image.tar', '--scanners', 'vuln', '--format', fmt], stdout=stream, check=True)
+                    scan_file(database, 'image', archive, fmt, stream)
             report = json.loads((directory / (name + '.vulnerabilities.json')).read_text())
             metadata = json.loads(output('docker', 'image', 'inspect', image))[0]
             verify_scanned_image(archive, metadata, report)

@@ -7,19 +7,38 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'scripts'))
-from deployment_backup import create_verified_backup, migrate_isolated_restore, query
+from deployment_backup import create_verified_backup, fingerprint, migrate_isolated_restore, query
 
 
 @unittest.skipUnless(os.getenv('DNR_INTEGRATION_TARGET') == 'disposable'
                      and os.getenv('DNR_DEPLOYMENT_BACKUP_CONTAINER'),
                      'requires the isolated deployment-backup fixture')
 class DeploymentBackupIntegration(unittest.TestCase):
+    def compare_fingerprints(self, container):
+        # Local benchmark only. Keep the slow reference queries out of release CI.
+        start = time.monotonic()
+        batched = fingerprint(container)
+        elapsed = time.monotonic() - start
+        start = time.monotonic()
+        tables = query(container, "SELECT TABLE_NAME FROM information_schema.tables "
+                       "WHERE TABLE_SCHEMA='dnr' AND TABLE_TYPE='BASE TABLE' ORDER BY TABLE_NAME").splitlines()
+        self.assertEqual(tables, list(batched['row_counts']))
+        counts = {name: int(query(container, f'SELECT COUNT(*) FROM dnr.`{name}`')) for name in tables}
+        checksums = {name: query(container, f'CHECKSUM TABLE dnr.`{name}`').split('\t')[-1] for name in tables}
+        self.assertEqual(counts, batched['row_counts'])
+        self.assertEqual(checksums, batched['table_checksums'])
+        print(f'{len(tables)} tables matched. Individual counts and checksums took {time.monotonic()-start:.2f}s. '
+              f'Full batched fingerprint took {elapsed:.2f}s.', flush=True)
+
     def test_restore_and_encryption_verification(self):
         container = os.environ['DNR_DEPLOYMENT_BACKUP_CONTAINER']
+        if os.getenv('DNR_DEPLOYMENT_BACKUP_BENCHMARK') == '1':
+            self.compare_fingerprints(container)
         image = subprocess.check_output(['docker', 'inspect', '--format', '{{.Image}}', container], text=True).strip()
         commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
         with tempfile.TemporaryDirectory(prefix='dnr-backup-rehearsal-') as directory:

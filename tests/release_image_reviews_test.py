@@ -23,6 +23,7 @@ class ReleaseReviews(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.path = self.root / reviews.REGISTER
         self.path.parent.mkdir()
+        (self.path.parent / 'image-advisories.json').write_text('[]')
         (self.root / 'Dockerfile').write_bytes(b'FROM test')
         self.commit = '1' * 40
         self.repo = 'ghcr.io/beneliath/dnr/app'
@@ -135,6 +136,64 @@ class ReleaseReviews(unittest.TestCase):
             release_s1.quick_preflight()
         self.assertIn(['php', 'tests/ui_label_title_case_test.php'], calls)
         git.assert_not_called()
+
+    def inventory(self, *, wrong_layer=False):
+        images = self.manifest['images']
+        for kind in ('ingress', 'bridge', 'database', 'scanner'):
+            images[kind] = self.image.replace('/app@', '/' + kind + '@')
+        self.evidence['manifest_sha256'] = hashlib.sha256(json.dumps(self.manifest, sort_keys=True).encode()).hexdigest()
+        file = self.root / 'release.zip'
+        with zipfile.ZipFile(file, 'w') as archive:
+            def write(name, obj):
+                archive.writestr(name + '.json', json.dumps(obj))
+            write('manifest', self.manifest)
+            write('images', images)
+            write('scans/inventory', {digest: [kind] for kind, digest in images.items()})
+            for kind in images:
+                metadata = dict(self.meta, ImageID=kind, DiffIDs=['layer'])
+                write(f'scans/{kind}.vulnerabilities', dict(Metadata=metadata))
+                props = {'ImageID': kind, 'DiffID': 'wrong' if wrong_layer else 'layer',
+                         'Labels:org.opencontainers.image.revision': self.commit,
+                         'Labels:org.opencontainers.image.version': self.manifest['version']}
+                properties = [dict(name='aquasecurity:trivy:' + k, value=v) for k, v in props.items()]
+                write(f'scans/{kind}.sbom', dict(metadata=dict(component=dict(properties=properties)),
+                                                 components=[dict(name='package')]))
+        return zipfile.ZipFile(file)
+
+    def test_screen_checks_all_five_inventories_and_never_edits_reviews(self):
+        def rescan(database, kind, source, fmt, stream):
+            self.assertEqual((database, kind, fmt), ('db', 'sbom', 'json'))
+            findings = [self.finding] if source.name == 'app.sbom.json' else []
+            stream.write(json.dumps(dict(Results=[dict(Vulnerabilities=findings)])).encode())
+        with self.inventory() as archive, patch.object(reviews, 'fresh_database', return_value='db') as fetch, \
+                patch.object(reviews, 'scan_file', side_effect=rescan) as scan:
+            reviews.screen_deployed_images(self.root, self.evidence, archive)
+            fetch.assert_called_once()
+            self.assertEqual(scan.call_count, 5)
+            for change in (dict(VulnerabilityID='CVE-new'), dict(Severity='CRITICAL'), dict(InstalledVersion='2.0')):
+                with self.subTest(change=change), patch.dict(self.finding, change), \
+                        self.assertRaisesRegex(ValueError, 'newly reported'):
+                    reviews.screen_deployed_images(self.root, self.evidence, archive)
+        self.assertEqual(self.path.read_text(), self.signed)
+
+    def test_mismatched_sbom_rejected_before_scanning(self):
+        with self.inventory(wrong_layer=True) as archive, patch.object(reviews, 'fresh_database'), \
+                patch.object(reviews, 'scan_file') as scan, self.assertRaisesRegex(ValueError, 'inventory does not match'):
+            reviews.screen_deployed_images(self.root, self.evidence, archive)
+        scan.assert_not_called()
+
+    def test_failed_advisory_screen_precedes_notice_and_version_changes(self):
+        with patch.object(release_s1, 'ROOT', self.root), patch.object(release_s1, 'require_tools'), \
+                patch.object(release_s1, 'validate_checkout'), \
+                patch.object(release_s1, 'run') as run, patch.object(release_s1, 'quick_preflight', return_value=self.evidence), \
+                patch.object(reviews, 'download_verified_scan', side_effect=self.download) as download, \
+                patch.object(release_s1, 'prepare_version') as prepare, patch.object(release_s1, 'write_receipt') as receipt, \
+                self.assertRaisesRegex(ValueError, 'Incomplete release image inventory'):
+            release_s1.main(['patch', '--summary', 'Fixture'])
+        download.assert_called_once()
+        prepare.assert_not_called()
+        self.assertFalse(any('scripts/deployment_notice.sh' in c.args[0] for c in run.call_args_list))
+        self.assertEqual(receipt.call_args.args[0]['stage'], 'screening deployed image inventories')
 
 
 if __name__ == '__main__':

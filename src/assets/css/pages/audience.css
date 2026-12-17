@@ -277,6 +277,7 @@ body.audience-app:has(>.audience-content>.app-footer)>.audience-topbar{flex-shri
 html.dark-mode .audience-counts .audience-count-pill{background:#183f40}
 html.dark-mode .audience-counts .audience-count-pill:hover{background:#205253}
 .audience-table-card{border:1px solid var(--audience-border);border-radius:8px;overflow:hidden}
+#giving-recurring+.section-title{margin-top:12px}
 .person-giving-history>.mm-pagination{margin-top:0}
 .audience-table-tools{display:flex;justify-content:space-between;gap:15px;align-items:center;padding:12px 20px;min-height:48px}
 .audience-table-tools>span{font-size:calc(13px * var(--audience-font-scale, 1));color:var(--audience-muted)}
@@ -435,6 +436,8 @@ dialog .primary{margin-top:16px}
 .audience-wide-dialog{width:720px;max-width:min(720px,calc(100vw - 32px));max-height:90vh}
 .audience-edit-form{max-width:720px}
 /* Subsplash setup and monitoring share a responsive pair of panels. */
+.audience-page-body:has(>.audience-subsplash){padding-top:32px}
+@media(max-width:1000px){.audience-page-body:has(>.audience-subsplash){padding-top:20px}}
 .audience-subsplash{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:stretch;max-width:1600px}
 .audience-subsplash>.audience-panel{min-width:0;padding:24px}
 .audience-subsplash h2{margin:0;line-height:1.35}
