@@ -1,4 +1,5 @@
 import datetime
+import fcntl
 import io
 import json
 from pathlib import Path
@@ -12,6 +13,32 @@ import recovery_monitor
 
 
 class MonitorTests(unittest.TestCase):
+    def test_deployment_excludes_health_writes_but_not_freshness_alerts(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(Path, 'home', return_value=Path(folder)), \
+             patch.object(sys, 'argv', ['recovery_monitor.py', '--project', folder]), \
+             patch.object(recovery_monitor, 'account_directory', return_value=[{'key': 'primary'}]), \
+             patch.object(recovery_monitor, 'publish_health') as publish, \
+             patch.object(recovery_monitor, 'load_smtp_configuration', return_value={}), \
+             patch.object(recovery_monitor, 'send_alert') as send, patch('sys.stdout', new_callable=io.StringIO) as out:
+            path = Path(folder) / '.git/dnr-deploy/deploy.lock'
+            path.parent.mkdir(parents=True)
+            with path.open('a') as deployment:
+                fcntl.flock(deployment, fcntl.LOCK_EX)
+                self.assertEqual(recovery_monitor.main(), 1)
+                publish.assert_not_called()
+                send.assert_called_once_with({}, False)
+                self.assertIn('publication deferred', out.getvalue())
+                fcntl.flock(deployment, fcntl.LOCK_UN)
+                def check_lock(project, health):
+                    with self.assertRaises(BlockingIOError):
+                        fcntl.flock(deployment, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    return True
+                publish.side_effect = check_lock
+                self.assertEqual(recovery_monitor.main(), 1)
+                publish.assert_called_once()
+                self.assertIn('application health published', out.getvalue())
+                fcntl.flock(deployment, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
     def test_publication_reports_only_safe_client_error_codes(self):
         with patch.object(recovery_monitor, 'resolve_service', return_value='fixture-db'), \
              patch.object(recovery_monitor.subprocess, 'run') as run, patch('sys.stderr', new_callable=io.StringIO) as log:
@@ -29,7 +56,7 @@ class MonitorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, patch.object(Path, 'home', return_value=Path(folder)), \
              patch.object(sys, 'argv', ['recovery_monitor.py']), \
              patch.object(recovery_monitor, 'account_directory', return_value=[{'key': 'primary'}]), \
-             patch.object(recovery_monitor, 'publish_health', side_effect=TimeoutError('sensitive query')), \
+             patch.object(recovery_monitor, 'publish_when_idle', side_effect=TimeoutError('sensitive query')), \
              patch.object(recovery_monitor, 'load_smtp_configuration', return_value={}), \
              patch.object(recovery_monitor, 'send_alert') as send, patch('sys.stderr', new_callable=io.StringIO) as log, \
              patch('sys.stdout', new_callable=io.StringIO) as out:

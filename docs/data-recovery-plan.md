@@ -184,6 +184,11 @@ coverage without publishing. To confirm publication, check that the latest
 scheduled monitor log says `application health published` and that the
 **Checked** time advances in Operations.
 
+The monitor holds a shared deployment lock only while publishing the report.
+If the host holds the exclusive lock, publication waits for the next scheduled
+check. This keeps the health row stable while the deployment verifies database
+checksums. Freshness checks and email alerts continue during the pause.
+
 If publication fails, the monitor logs a MySQL error number, client exit code
 or exception type without printing the report or credentials. Backup checks and
 alerts continue independently. The monitor runs from the private s1 helper

@@ -124,6 +124,17 @@ def send_smtp_message(config, message):
         client.close()
 
 
+def publish_when_idle(root, project, health):
+    # Deployment compares every table before and after its dump. Hold a shared
+    # lock through the SQL write, including when a deployment starts mid-check.
+    with (root / '.git/dnr-deploy/deploy.lock').open('r') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return None
+        return publish_health(project, health)
+
+
 def publish_health(project, health):
     db = resolve_service(project, 'db')
     # Keep the report out of argv and restrict the SQL literal to base64.
@@ -173,7 +184,7 @@ def main():
             send_alert(load_smtp_configuration(args.compose_project, state/'smtp-connection.json'), healthy, verification=True)
             print('Backup alert delivery verification accepted by the SMTP server.'); return 0
         try:
-            published = publish_health(args.compose_project, health)
+            published = publish_when_idle(args.project, args.compose_project, health)
         except Exception as error:
             print('Recovery health publication failed (' + type(error).__name__ + ').', file=sys.stderr)
             published = False  # Alerts must still run when the database is unavailable.
@@ -188,7 +199,10 @@ def main():
             except Exception as error:
                 print('Backup alert delivery failed (' + type(error).__name__ + '); delivery will be retried.', file=sys.stderr)
                 return 2
-        print(health['Status'] + ('; application health published.' if published else '; application health publication unavailable.'))
+        if published is None:
+            print(health['Status'] + '. Application health publication deferred while the deployment lock is held.')
+        else:
+            print(health['Status'] + ('; application health published.' if published else '; application health publication unavailable.'))
         return 0 if healthy else 1
 
 
