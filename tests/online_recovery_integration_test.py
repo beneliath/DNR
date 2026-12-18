@@ -14,12 +14,32 @@ from online_recovery_backup import create_online_backup, inspect
 from deployment_backup import query
 from recovery_host_files import host_recovery_files
 from recovery_key_setup import protect_key
+from recovery_monitor import publish_health, resolve_service
 from replicate_verified_backup_test import FakeSMB
 from recovery_restore_drill import drill
 
 
 @unittest.skipUnless(os.getenv('DNR_INTEGRATION_TARGET') == 'disposable', 'isolated recovery fixture required')
 class OnlineRecoveryTests(unittest.TestCase):
+    def test_recovery_report_is_a_json_object_and_refreshes_in_place(self):
+        db = os.environ['DNR_RECOVERY_TEST_DB']
+        labels = inspect(db)['Config']['Labels']
+        self.assertEqual(labels['org.dnr.disposable-test'], os.environ['DNR_ISOLATION_TOKEN'])
+        project = labels['com.docker.compose.project']
+        self.assertEqual(inspect(resolve_service(project, 'db'))['Id'], inspect(db)['Id'])
+        read = ("SET NAMES utf8mb4; SELECT JSON_TYPE(state_json),checked_at,state_json "
+                "FROM dnr.data_management_health WHERE name='recovery'")
+        self.assertEqual(query(db, read), '')
+        previous = ''
+        for report in [{'Status': 'Attention required', 'Accounts covered': 1, 'Detail': "L'été 🔐"},
+                       {'Status': 'Healthy', 'Accounts covered': 2, 'Last failure': None}]:
+            self.assertTrue(publish_health(project, report))
+            kind, checked_at, stored = query(db, read).split('\t', 2)
+            self.assertEqual(kind, 'OBJECT')
+            self.assertEqual(json.loads(stored), report)
+            self.assertGreater(checked_at, previous)
+            previous = checked_at
+
     def test_snapshot_while_writes_continue_and_files_restore(self):
         db, web = os.environ['DNR_RECOVERY_TEST_DB'], os.environ['DNR_RECOVERY_TEST_WEB']
         for container in (db, web):

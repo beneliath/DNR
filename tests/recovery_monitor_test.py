@@ -1,4 +1,5 @@
 import datetime
+import io
 import json
 from pathlib import Path
 import sys
@@ -11,6 +12,32 @@ import recovery_monitor
 
 
 class MonitorTests(unittest.TestCase):
+    def test_publication_reports_only_safe_client_error_codes(self):
+        with patch.object(recovery_monitor, 'resolve_service', return_value='fixture-db'), \
+             patch.object(recovery_monitor.subprocess, 'run') as run, patch('sys.stderr', new_callable=io.StringIO) as log:
+            run.return_value.returncode = 1
+            run.return_value.stderr = 'ERROR 3144 (22032) at line 1: sensitive query text'
+            self.assertFalse(recovery_monitor.publish_health('fixture', {'Status': 'Health report'}))
+            self.assertEqual(log.getvalue(), 'Recovery health publication failed (MySQL error 3144).\n')
+            self.assertNotIn('Health report', str(run.call_args.args[0]))
+            run.return_value.stderr = 'Docker failure with sensitive information'
+            self.assertFalse(recovery_monitor.publish_health('fixture', {}))
+            self.assertIn('client exit 1', log.getvalue())
+            self.assertNotIn('sensitive', log.getvalue())
+
+    def test_publication_exception_does_not_prevent_backup_alerts(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(Path, 'home', return_value=Path(folder)), \
+             patch.object(sys, 'argv', ['recovery_monitor.py']), \
+             patch.object(recovery_monitor, 'account_directory', return_value=[{'key': 'primary'}]), \
+             patch.object(recovery_monitor, 'publish_health', side_effect=TimeoutError('sensitive query')), \
+             patch.object(recovery_monitor, 'load_smtp_configuration', return_value={}), \
+             patch.object(recovery_monitor, 'send_alert') as send, patch('sys.stderr', new_callable=io.StringIO) as log, \
+             patch('sys.stdout', new_callable=io.StringIO) as out:
+            self.assertEqual(recovery_monitor.main(), 1)
+            send.assert_called_once_with({}, False)
+            self.assertIn('application health publication unavailable', out.getvalue())
+            self.assertEqual(log.getvalue(), 'Recovery health publication failed (TimeoutError).\n')
+
     def test_paused_directory_uses_receipt_but_backup_failures_and_age_still_alert(self):
         now = datetime.datetime.now(datetime.timezone.utc)
         status = {'expected_account_keys': ['primary'], 'last_success': {

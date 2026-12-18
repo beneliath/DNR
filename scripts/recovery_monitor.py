@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """External recovery freshness monitor, deduplicated SMTP alerts and sanitized DB health."""
 import argparse
+import base64
 import datetime
 from email.message import EmailMessage
 import fcntl
 import json
 import os
 from pathlib import Path
+import re
 import smtplib
 import ssl
 import subprocess
@@ -124,14 +126,20 @@ def send_smtp_message(config, message):
 
 def publish_health(project, health):
     db = resolve_service(project, 'db')
-    # No secrets in argv, status, SQL literals, or diagnostics. The JSON is base64
-    # encoded so generated SQL has a restricted alphabet.
-    import base64
-    encoded = base64.b64encode(json.dumps(health).encode()).decode()
-    sql = "INSERT INTO dnr.data_management_health (name,state_json) VALUES ('recovery',FROM_BASE64('%s')) ON DUPLICATE KEY UPDATE state_json=VALUES(state_json),checked_at=UTC_TIMESTAMP(6);" % encoded
+    # Keep the report out of argv and restrict the SQL literal to base64.
+    # FROM_BASE64 returns binary bytes. MySQL needs text to parse a JSON object.
+    encoded = base64.b64encode(json.dumps(health, ensure_ascii=False).encode('utf-8')).decode('ascii')
+    sql = ("INSERT INTO dnr.data_management_health (name,state_json) "
+           f"VALUES ('recovery',CAST(CONVERT(FROM_BASE64('{encoded}') USING utf8mb4) AS JSON)) AS report "
+           "ON DUPLICATE KEY UPDATE state_json=report.state_json,checked_at=UTC_TIMESTAMP(6);")
     command = ['docker', 'exec', '-i', db, 'sh', '-c',
                'MYSQL_PWD=$(cat "$MYSQL_MAINTENANCE_PASSWORD_FILE"); export MYSQL_PWD; exec mysql -udnrmaintenance -NBr', 'recovery-health']
-    result = subprocess.run(command, input=sql, text=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+    result = subprocess.run(command, input=sql, text=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=20)
+    if result.returncode:
+        # Never log raw client output, which can include the query or account details.
+        code = re.search(r'^ERROR ([0-9]{4,5}) \(', result.stderr, re.MULTILINE)
+        reason = 'MySQL error ' + code[1] if code else 'client exit ' + str(result.returncode)
+        print('Recovery health publication failed (' + reason + ').', file=sys.stderr)
     return result.returncode == 0
 
 
@@ -166,7 +174,8 @@ def main():
             print('Backup alert delivery verification accepted by the SMTP server.'); return 0
         try:
             published = publish_health(args.compose_project, health)
-        except Exception:
+        except Exception as error:
+            print('Recovery health publication failed (' + type(error).__name__ + ').', file=sys.stderr)
             published = False  # Alerts must still run when the database is unavailable.
         alerts = state / 'alert-status.json'; previous = json.loads(alerts.read_text()) if alerts.exists() else {}
         now = datetime.datetime.now(datetime.timezone.utc)

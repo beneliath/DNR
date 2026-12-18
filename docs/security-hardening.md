@@ -91,6 +91,23 @@ The final build still scans all five immutable images. A fixable high or
 critical issue blocks publication, as does an unassigned finding at either
 severity. Never edit a deadline just to pass a build.
 
+#### 3.1.7 app and ingress review, December 18, 2026 UTC
+
+The pinned scanner rechecked the verified Debian 13.8 inventories from
+[run 50261073522](https://github.com/beneliath/DNR/actions/runs/50261073522).
+Both reported [CVE-2026-146838](https://security-tracker.debian.org/tracker/CVE-2026-146838)
+for `libc-bin` and `libc6` at `2.41-12+deb13u6`, with no Debian 13 fix.
+The affected conversion uses CP1255 in the `yi_US` locale or CP1258, which
+has no corresponding glibc locale. The image IDs on s1 matched the scans.
+Both had only `C`, `C.utf8` and `POSIX`. PHP used `C.UTF-8` for character
+handling. None of the 28 app or four ingress containers had locale overrides
+or locale mounts. The release changes neither image recipe nor locale selection.
+
+The affected locale is unavailable in this deployment. Reassess before adding
+locales or custom character conversion settings. The register retains the
+existing owner and December 20 deadline. The refreshed high and critical
+findings no longer included CVE-2026-137717 for either inventory.
+
 #### 3.1.1 app and ingress review, December 16, 2026 UTC
 
 The pinned scanner reproduced [CVE-2026-137717](https://security-tracker.debian.org/tracker/CVE-2026-137717)
