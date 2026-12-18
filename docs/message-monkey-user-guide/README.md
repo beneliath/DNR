@@ -1,5 +1,12 @@
 # MessageMonkey Comprehensive User Guide
 
+## Transfer Pending gifts
+
+Chapters 3 and 12 explain when processed gifts count. The import examples
+show which statuses qualify. The Giving Dashboard example shows gross and
+net giving together. Subsplash Sync uses the gift ID to count each gift
+once as it moves from Transfer Pending to Paid.
+
 ## December 17, 2026 · MOED 3.1.4
 
 Chapter 1 covers sidebar tooltips and the Control + Command + S shortcut

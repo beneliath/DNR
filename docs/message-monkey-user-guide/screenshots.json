@@ -761,13 +761,13 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-14",
+      "captured_at": "2026-12-17",
       "dpi": 460,
       "native_pixels": [
         6133,
         4792
       ],
-      "sha256": "a5e37563a8ddac4dae5bf970a17107ed8e801b1c96706b553e5de5d1fdc36383"
+      "sha256": "6153337ff0cf8706e42b838910d7653cd3435c000a45d603935f2c8fba674bfe"
     },
     "crop": [
       1150,
@@ -783,7 +783,7 @@
     "route": "audience.php?view=import&id=5&step=match",
     "steps": [
       "Map Email Address, Donation Date / Timestamp, and Donation Amount (USD). A separate time column maps to Donation Time (Separate Column).",
-      "Review the suggested Net Amount mapping and map Donation Status. Only paid and batched values add gifts.",
+      "Check the Net Amount mapping. Map Donation Status to count Paid, Batched, and Transfer Pending gifts.",
       "Repeated email rows can add different donations. A matching date, time, and amount counts once, even across imports."
     ],
     "clip": {
@@ -808,13 +808,13 @@
         "height": 820
       },
       "theme": "light",
-      "captured_at": "2026-12-14",
+      "captured_at": "2026-12-17",
       "dpi": 460,
       "native_pixels": [
         4983,
         3929
       ],
-      "sha256": "6f6636c1c70d9ac9a730fc7b8286d428770a478f6dc2249dc4c3ab75ac4c0b43"
+      "sha256": "f2728e0ed07127bb3efb5ce7db366583386ce2a61935370a0e7cbd9cd232d305"
     }
   },
   {
@@ -824,7 +824,7 @@
     "route": "audience.php?view=import&id=5&step=match",
     "steps": [
       "Choose Donation Time Zone for timestamps without an explicit UTC offset. A date without a time means midnight in that zone.",
-      "If Donation Status is not mapped, confirm that all donation rows are paid or batched before continuing.",
+      "If you skip Donation Status, confirm that all gifts are Paid, Batched, or Transfer Pending.",
       "Check consent for new connections separately. Existing subscription status and archived state remain unchanged; mapped gifts can be added even when Update Existing Connections is unchecked."
     ],
     "clip": {
@@ -849,13 +849,13 @@
         "height": 820
       },
       "theme": "light",
-      "captured_at": "2026-12-14",
+      "captured_at": "2026-12-17",
       "dpi": 460,
       "native_pixels": [
         4983,
         3929
       ],
-      "sha256": "8be558bbb667a93332683c6edd242a980a08f71a967cf1227f01a6c0531ed851"
+      "sha256": "0a3c709c7f66f7c6f969cad0d8778e994240f8a9c2f266243207d9f1a60317e2"
     }
   },
   {
@@ -865,7 +865,7 @@
     "route": "audience.php?view=job&id=4",
     "steps": [
       "Wait for the final job state and read the updated, skipped, and error counts. Counts describe rows, not unique connections or total giving.",
-      "Review row errors and sample Giving History records. Duplicate gifts and donations with statuses other than paid or batched do not add to the total.",
+      "Check row errors and Giving History. A Transfer Pending gift counts once, even if a later file lists the same date, time, and amount as Paid.",
       "Undo Import archives eligible newly created connections. It does not remove donations added to existing connections."
     ],
     "file": "screenshots/import-job.png",
@@ -2569,13 +2569,13 @@
         "height": 890
       },
       "theme": "light",
-      "captured_at": "2026-12-15",
+      "captured_at": "2026-12-17",
       "dpi": 460,
       "native_pixels": [
         6181,
         4265
       ],
-      "sha256": "6065a8e0ef705845e6010dd34ba82e8cbc1d4d5aa20eac683c4dfcf94790be9c"
+      "sha256": "6b71df440afa358ed655d0bb231cf1b05e52845ad3e567314b69fbb7f3ff06a7"
     }
   },
   {

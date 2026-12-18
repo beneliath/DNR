@@ -4,8 +4,8 @@ require_once __DIR__.'/audience_subsplash_client.php';
 require_once __DIR__.'/audience_subsplash_details.php';
 use Dnr\Security\ApplicationKey;
 
-// Version 3 retains amounts and dates for settled gifts without a profile.
-const SUBSPLASH_SNAPSHOT_VERSION = 3;
+// Older snapshots discarded the date, amount and donor for Transfer Pending gifts.
+const SUBSPLASH_SNAPSHOT_VERSION = 4;
 
 function subsplashInstalled(mysqli $db): bool
 {
@@ -347,13 +347,15 @@ function subsplashPublish(AudienceStore $store, array $state): void
         $after=$store->one("SELECT MIN(JSON_UNQUOTE(JSON_EXTRACT(cursor_json,'$.giving_after.at'))) since_at
             FROM marketing_flows WHERE audience_id=? AND state='running' AND deleted_at IS NULL",[$store->audienceId])['since_at'];
     }
-    // Publish events only for genuinely new gifts. Never replay the baseline, refunds, edits or reassigned gifts.
+    // A pending payment becomes a new gift when processed. A pending transfer
+    // already counted, so its later Paid status must not trigger a second event.
     if ($added && $after) {
         $store->write("INSERT INTO marketing_contact_events(contact_id,actor_label,actor_type,event_type,details_json)
             SELECT d.contact_id,'Subsplash Sync','system','donation_added',JSON_OBJECT('donation_id',d.id)
             FROM marketing_donations d JOIN marketing_contacts c ON c.id=d.contact_id
             WHERE c.audience_id=? AND d.source='Subsplash' AND d.created_at>=? AND d.donated_at>? AND d.donated_at<=UTC_TIMESTAMP(6)
-            AND NOT EXISTS (SELECT 1 FROM marketing_subsplash_gifts old WHERE old.audience_id=c.audience_id AND old.run_key=? AND old.remote_id=d.subsplash_id)
+            AND NOT EXISTS (SELECT 1 FROM marketing_subsplash_gifts old WHERE old.audience_id=c.audience_id AND old.run_key=?
+                AND old.remote_id=d.subsplash_id AND old.source_status<>'pending')
             ORDER BY d.donated_at,d.id",[$store->audienceId,$state['started_at'],$after,$checkpoint['run']]);
     }
     subsplashPublishGiving($store,$run,$active,$state['started_at'],$after);
@@ -362,7 +364,7 @@ function subsplashPublish(AudienceStore $store, array $state): void
         'added'=>$added,'updated'=>(int)$updated['n'],'profiles'=>(int)$refreshed['n'],
         'funds'=>$active['funds'] ?? false,'schedules'=>$active['schedules'] ?? false,
         'mode'=>$active['mode'],'fetched'=>$active['fetched'],
-        'checkpoint'=>['version'=>SUBSPLASH_SNAPSHOT_VERSION,'run'=>$run,'watermark'=>$state['started_at'],
+        'checkpoint'=>['version'=>$active['version']??null,'run'=>$run,'watermark'=>$state['started_at'],
             'full_at'=>$active['mode']==='full'?$state['started_at']:$active['full_at']]], JSON_THROW_ON_ERROR);
     $store->write("UPDATE marketing_subsplash_state SET managed=1,phase='idle',last_success_at=UTC_TIMESTAMP(),last_error='',failures=0,stats_json=?,
         next_run_at=DATE_ADD(UTC_TIMESTAMP(),INTERVAL (SELECT interval_minutes FROM marketing_subsplash_settings WHERE audience_id=?) MINUTE) WHERE audience_id=?", [$stats,$store->audienceId,$store->audienceId]);

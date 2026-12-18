@@ -19,12 +19,12 @@ $partial = $g['known'] > 0 && $g['known'] < $g['count'] ? ' (Partial)' : '';
 $coverage = number_format($g['known']).' of '.number_format($g['count']).' '.($g['count']===1?'gift':'gifts').' with fee details';
 $cards = [
     ['Net Giving',givingUsd($g['net']),givingUsd($g['previous']).' prior'],
-    ['Donations',number_format($g['count']),number_format($g['priorCount']).' prior'],
+    ['Gross Giving'.$partial,givingUsd($g['known'] ? $g['gross'] : null),$coverage],
     ['Average Gift',givingUsd($g['count'] ? (int)round($g['net']/$g['count']) : null),'Net per donation'],
     ['Donor Retention',$g['retention']===null?'—':$g['retention'].'%',count($g['cohorts']['retained']).' of '.$g['priorDonors'].' prior donors'],
     ['Month to Date',givingUsd((int)$g['summary']['mtd']),'Net giving'],
     ['Year to Date',givingUsd((int)$g['summary']['ytd']),'Net giving'],
-    ['Gross Giving'.$partial,givingUsd($g['known'] ? $g['gross'] : null),$coverage],
+    ['Donations',number_format($g['count']),number_format($g['priorCount']).' prior'],
     ['Processing Fees'.$partial,givingUsd($g['known'] ? $g['fees'] : null),$coverage],
 ];
 ?>
@@ -45,7 +45,7 @@ $cards = [
         <button class="primary" type="submit" name="scope" value="<?= $w['scope'] ?>">Apply</button>
         <button class="giving-scope" role="switch" type="submit" formaction="audience.php"
             name="scope" value="<?= $hideUnmatched?'subsplash':'audience' ?>" aria-checked="<?= $hideUnmatched?'true':'false' ?>"
-            aria-description="Both views include all gifts linked to audience contacts. Turn off to also include settled Subsplash gifts without a matching audience email.">
+            aria-description="Both views include all gifts linked to audience contacts. Turn off to also include processed Subsplash gifts without a matching audience email.">
             Hide Non-Attributable Gifts
         </button>
     </form>

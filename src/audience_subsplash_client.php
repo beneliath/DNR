@@ -117,17 +117,21 @@ function subsplashProfileDetails(array $row): array
     return $details;
 }
 
-/** Match existing CSV semantics: completed USD gifts, net of fees; no guessed FX or refund accounting. */
+/** Processed USD gifts, net of fees, including gifts awaiting bank transfer. */
 function subsplashGift(array $row, string $org): array
 {
     $id = subsplashUuid($row['id'] ?? null);
     if (($row['org_key'] ?? null) !== $org) throw new SubsplashException('Subsplash returned data for a different organization.');
-    $status = $row['status'] ?? '';
-    if (!in_array($status, ['paid','batched','pending','transfer pending','transfer_pending','failed','refunded','partial refund','disputed','deleted'], true)) throw new SubsplashException('Subsplash returned an unknown donation status.');
+    $status = is_string($row['status'] ?? null) ? strtolower(trim($row['status'])) : '';
     $gift = ['id'=>$id, 'profile_id'=>null, 'donated_at'=>null, 'amount'=>null, 'status'=>$status, 'reason'=>''];
-    if (!in_array($status, ['paid','batched'], true)) return $gift;
+    if (!in_array($status, AUDIENCE_PROCESSED_DONATION_STATUSES, true)) {
+        if (!in_array($status, ['pending','failed','refunded','partial refund','disputed','deleted'], true)) {
+            throw new SubsplashException('Subsplash returned an unknown donation status.');
+        }
+        return $gift;
+    }
     // Subsplash omits this optional HAL relationship when a donation has no refunds,
-    // even with include=refunds. Present refunds still exclude a paid gift; malformed
+    // even with include=refunds. Present refunds still exclude a processed gift. Malformed
     // relationship data must never be treated as an empty refund list.
     $embedded = $row['_embedded'] ?? [];
     if (!is_array($embedded)) throw new SubsplashException('Subsplash returned invalid donation details.');
@@ -143,7 +147,7 @@ function subsplashGift(array $row, string $org): array
     $net = $money['value'] - $fee['value'];
     if ($net === 0) { $gift['reason'] = 'The donation has no positive net amount.'; return $gift; }
     $profile = $row['_embedded']['profile']['id'] ?? null;
-    // A settled gift can lack a donor. Keep its financial details in the snapshot.
+    // A processed gift can lack a donor. Keep its financial details in the snapshot.
     // Publication to a connection still requires a matched profile.
     if ($profile !== null) $gift['profile_id'] = subsplashUuid($profile);
     $date = $row['auth_date'] ?? '';

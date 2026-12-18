@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 const AUDIENCE_RESPONSE_WINDOWS = [1=>'24 Hours',3=>'3 Days',7=>'7 Days',14=>'14 Days',30=>'30 Days'];
 const AUDIENCE_CONTACT_GIVING_UNPAGED_LIMIT = 25;
+// A pending transfer has already been processed. A pending payment has not.
+const AUDIENCE_PROCESSED_DONATION_STATUSES = ['paid', 'batched', 'transfer pending', 'transfer_pending'];
 
 function audienceResponseDays(array $input): int
 {
@@ -76,7 +78,7 @@ function audienceImportDonation(array $mapped, array $params): ?array
 {
     if (!array_key_exists('donation_amount', $mapped)) return null;
     if (array_key_exists('donation_status', $mapped)
-        && !in_array(strtolower(trim($mapped['donation_status'])), ['paid', 'batched'], true)) return null;
+        && !in_array(strtolower(trim($mapped['donation_status'])), AUDIENCE_PROCESSED_DONATION_STATUSES, true)) return null;
     $date = trim($mapped['donation_date'] ?? '');
     $amount = trim($mapped['donation_amount']);
     if ($date === '' && $amount === '' && trim($mapped['donation_time'] ?? '') === '') return null;

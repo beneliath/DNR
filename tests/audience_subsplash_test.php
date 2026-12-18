@@ -19,9 +19,14 @@ unset($anonymous['_embedded']['profile']);
 subsplashExpect(subsplashGift($anonymous,'TEST0001')===array_replace($parsed,['profile_id'=>null]),
     'Settled gifts without a profile retain their financial details without creating an identity.');
 subsplashExpect($parsed['amount']==='120.00' && $parsed['donated_at']==='2026-11-01 18:00:00.000000','Exact minor-unit net amounts and UTC dates.');
-foreach (['pending','transfer pending','transfer_pending','failed','refunded','partial refund','disputed','deleted'] as $status) subsplashExpect(subsplashGift(array_replace($gift,['status'=>$status]),'TEST0001')['amount']===null,'Only settled gifts count.');
+foreach (['batched','transfer pending','transfer_pending'] as $status) {
+    subsplashExpect(subsplashGift(array_replace($gift,['status'=>$status]),'TEST0001')===array_replace($parsed,['status'=>$status]),
+        'Processed gifts keep the original ID, donation date, net, fees and donor regardless of transfer status.');
+}
+foreach (['pending','failed','refunded','partial refund','disputed','deleted'] as $status) subsplashExpect(subsplashGift(array_replace($gift,['status'=>$status]),'TEST0001')['amount']===null,'Unprocessed and reversed gifts must not count.');
 $refunded=$gift; $refunded['_embedded']['refunds']=[['id'=>subsplashFixtureId(9),'amount'=>100]];
 subsplashExpect(subsplashGift($refunded,'TEST0001')['amount']===null,'Paid gifts with refunds must also be excluded.');
+subsplashExpect(subsplashGift(array_replace($refunded,['status'=>'transfer pending']),'TEST0001')['amount']===null,'Transfer Pending gifts with refunds must also be excluded.');
 subsplashReject(fn()=>subsplashGift($gift,'OTHERORG'));
 subsplashReject(fn()=>subsplashGift(array_replace($gift,['status'=>'new-status']),'TEST0001'));
 $bad=$gift;$bad['total_amount']['value']=1.2;subsplashReject(fn()=>subsplashGift($bad,'TEST0001'));
