@@ -110,7 +110,7 @@ trait AudienceJobs
                     throw new InvalidArgumentException('Match both Donation Date / Timestamp and Donation Amount to import giving.');
                 }
                 if (!in_array('donation_status', $mapping, true) && !$donationsConcluded) {
-                    throw new InvalidArgumentException('Map Donation Status or confirm that the donations are paid or batched.');
+                    throw new InvalidArgumentException('Map Donation Status or confirm that all gifts are Paid, Batched, or Transfer Pending.');
                 }
             }
             $status=audienceText($input,'import_status')?:($job['params']['status']??'non-subscribed');if(!in_array($status,['non-subscribed','subscribed','unsubscribed'],true))throw new InvalidArgumentException('Choose a valid import subscription status.');

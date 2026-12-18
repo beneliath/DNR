@@ -26,8 +26,8 @@ foreach (['2026-02-30', 'tomorrow', '16:33:42', '2026-12-03 25:01', '2026-12-03T
 givingReject(fn()=>audienceDonationTimestamp('2026-03-08 02:30:00', '', 'America/Chicago'));
 givingReject(fn()=>audienceDonationTimestamp('2026-12-03', '', 'Imaginary/Place'));
 $mapped = ['donation_date'=>'2026-12-03', 'donation_time'=>'16:33:42 -0600 CST', 'donation_amount'=>'$206.47'];
-foreach (['paid', 'batched', ' PAID '] as $status) givingExpect(audienceImportDonation($mapped + ['donation_status'=>$status], ['donation_timezone'=>'UTC'])['amount'] === '206.47', 'Concluded gifts must import.');
-foreach (['pending', 'transfer pending', 'failed', 'refunded', 'disputed', '', 'complete'] as $status) givingExpect(audienceImportDonation($mapped + ['donation_status'=>$status], ['donation_timezone'=>'UTC']) === null, 'Other statuses must never enter giving history.');
+foreach (['paid', 'batched', ' PAID ', ' Transfer Pending ', 'transfer_pending'] as $status) givingExpect(audienceImportDonation($mapped + ['donation_status'=>$status], ['donation_timezone'=>'UTC'])['amount'] === '206.47', 'Processed gifts must import.');
+foreach (['pending', 'failed', 'refunded', 'disputed', '', 'complete'] as $status) givingExpect(audienceImportDonation($mapped + ['donation_status'=>$status], ['donation_timezone'=>'UTC']) === null, 'Other statuses must never enter giving history.');
 givingExpect(audienceImportDonation([], []) === null, 'Existing contact-only imports remain supported.');
 givingExpect(audienceImportDonation(['donation_amount'=>'','donation_date'=>''], ['donation_timezone'=>'UTC']) === null, 'Rows without giving remain valid contact imports.');
 givingReject(fn()=>audienceImportDonation(['donation_amount'=>'10','donation_date'=>''], ['donation_timezone'=>'UTC']));

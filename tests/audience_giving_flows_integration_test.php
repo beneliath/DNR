@@ -38,6 +38,8 @@ try {
     processAudienceFlows($worker,10,$now);
     $check(!$taskCount(),'Draft ran before activation');
     $s->flowOperation($id,1,'activate');
+    // Anchor simulated gifts to activation even when the draft checks take several seconds.
+    $now=time();
     $save($person,$now-7200,'2000');
     $save($person,$now+1,'2100',true);
     processAudienceFlows($worker,10,$now+2);

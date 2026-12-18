@@ -23,8 +23,7 @@ function processSubsplashSync(mysqli $db, mixed $transport = null): int
                 if (!$state) return;
                 $stats = audienceJson((string)($state['stats_json'] ?? '{}'));
                 $checkpoint = $stats['checkpoint'] ?? [];
-                // A legacy snapshot can lack fees, allocations or recurring IDs. Backfill it
-                // at the next authorized sync, without starting a paused schedule.
+                // Re-fetch older snapshots at the next authorized sync, without starting a paused schedule.
                 $incremental = $state['managed'] && ($checkpoint['version'] ?? null) === SUBSPLASH_SNAPSHOT_VERSION
                     && preg_match('/^[a-f0-9]{32}$/D', (string)($checkpoint['run'] ?? ''))
                     && isset($checkpoint['watermark'],$checkpoint['full_at'])
@@ -37,7 +36,8 @@ function processSubsplashSync(mysqli $db, mixed $transport = null): int
                         FROM marketing_subsplash_gifts WHERE audience_id=? AND run_key=?', [$store->audienceId,$checkpoint['run']]);
                     $incremental = !(int)$baseline['legacy'] && (int)$baseline['n'] === (int)($stats['downloaded'] ?? -1);
                 }
-                $stats['active_run'] = ['mode'=>$incremental?'incremental':'full','baseline'=>$incremental?$checkpoint['run']:null,
+                // Stamp the download at its start so a run spanning an upgrade cannot skip the backfill.
+                $stats['active_run'] = ['version'=>SUBSPLASH_SNAPSHOT_VERSION,'mode'=>$incremental?'incremental':'full','baseline'=>$incremental?$checkpoint['run']:null,
                     'since'=>$incremental?gmdate('Y-m-d H:i:s',strtotime($checkpoint['watermark'].' UTC')-120):null,
                     'full_at'=>$incremental?$checkpoint['full_at']:null];
                 $settings['stats_json'] = json_encode($stats,JSON_THROW_ON_ERROR);

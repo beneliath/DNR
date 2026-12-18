@@ -14,7 +14,7 @@ $rows = [
     [$email, '2026-12-03', '16:34:42 -0600 CST', '$20', 'batched'],
     [$email, '2026-12-03', '16:33:42 -0600 CST', '$30', 'paid'],
 ];
-foreach (['failed','pending','transfer pending','refunded','disputed',''] as $status) $rows[] = [$email, 'invalid date', '', '$400', $status];
+foreach (['failed','pending','refunded','disputed',''] as $status) $rows[] = [$email, 'invalid date', '', '$400', $status];
 $params = ['mapping'=>['email','donation_date','donation_time','donation_amount','donation_status'], 'donation_timezone'=>'America/Chicago'];
 $import = function(array $rows, array $options, string $name = 'Fictional giving regression') use ($store): array {
     $job = $store->createImport(['headers'=>['Email','Date','Time','Amount','Status'], 'rows'=>$rows], $name);
@@ -31,9 +31,10 @@ givingExpect((int)$store->givingSummary($person)['total'] === 3, 'Repeated files
 $overlapEmail = 'giving-overlap-'.$suffix.'@example.invalid';
 $import([
     [$overlapEmail,'2026-11-01','10:00:00 -0600 CST','$25.00','paid'],
-    [$overlapEmail,'2026-11-02','10:00:00 -0600 CST','$30.00','batched'],
+    [$overlapEmail,'2026-11-02','10:00:00 -0600 CST','$30.00','Transfer Pending'],
 ], $params, 'Fictional November export.csv');
 $overlapPerson = (int)$store->one('SELECT id FROM marketing_contacts WHERE email=?', [$overlapEmail])['id'];
+givingExpect($store->givingSummary($overlapPerson)['amount'] === '55.00', 'Transfer Pending counts before Paid appears in a later file.');
 $overlapRows = [
     [$overlapEmail,'2026-11-02','16:00:00 +0000 UTC','30','paid'],
     [$overlapEmail,'2026-11-03','10:00:00 -0600 CST','$40','batched'],

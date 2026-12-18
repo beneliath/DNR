@@ -128,6 +128,7 @@ function givingDashboardSource(AudienceStore $store, bool $includeUnmatched, boo
 
     // Match by published gift ID within this audience. Equal dates and amounts
     // can be distinct gifts, and profile links may already be staging the next run.
+    $statuses = implode(',', array_fill(0, count(AUDIENCE_PROCESSED_DONATION_STATUSES), '?'));
     $source = "FROM (
         SELECT d.contact_id,NULL AS profile_id,d.donated_at,d.amount $columns $linked
         UNION ALL
@@ -135,10 +136,10 @@ function givingDashboardSource(AudienceStore $store, bool $includeUnmatched, boo
         FROM marketing_subsplash_gifts d
         LEFT JOIN (SELECT DISTINCT d.subsplash_id $linked AND d.subsplash_id IS NOT NULL) posted
             ON posted.subsplash_id=d.remote_id
-        WHERE d.audience_id=? AND d.run_key=? AND d.source_status IN ('paid','batched')
+        WHERE d.audience_id=? AND d.run_key=? AND d.source_status IN ($statuses)
             AND d.reason='' AND d.amount>0 AND d.donated_at IS NOT NULL AND posted.subsplash_id IS NULL
     ) d LEFT JOIN marketing_contacts c ON c.id=d.contact_id WHERE 1=1";
-    return [$source,[$store->audienceId,$store->audienceId,$store->audienceId,$run],'d.profile_id',$columns];
+    return [$source,[$store->audienceId,$store->audienceId,$store->audienceId,$run,...AUDIENCE_PROCESSED_DONATION_STATUSES],'d.profile_id',$columns];
 }
 
 function givingDashboard(AudienceStore $store, array $w): array

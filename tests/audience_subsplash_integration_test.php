@@ -29,6 +29,8 @@ $profiles[subsplashFixtureId(6)]['_embedded']['address']=['street'=>'123 Example
 
 for($n=1;$n<=103;$n++)$gifts[]=subsplashFixtureGift($n,1+($n%7))+['updated_at'=>'2026-11-01T18:00:00Z'];
 unset($gifts[5]['_embedded']['profile']); // One of the 14 unmatched gifts has no profile at all.
+$gifts[5]['status']='transfer pending'; // Anonymous.
+$gifts[12]['status']='transfer_pending'; // Unmatched profile.
 $gifts[]=array_replace(subsplashFixtureGift(104),['status'=>'pending','updated_at'=>'2026-11-01T18:00:00Z']);
 $s->saveDonation($ids[0],['amount'=>'999.00','donated_at'=>'2026-01-01']);
 $original=$s->all('SELECT * FROM marketing_donations WHERE contact_id=?',[$ids[0]]);
@@ -99,6 +101,7 @@ $extraSchedule=null;
 $scheduledAmount=4500;
 $denySchedules=false;
 $gifts[0]['frequency']='recurring';
+$gifts[0]['status']='transfer_pending';
 $gifts[0]['_embedded']['recurring']=['id'=>subsplashFixtureId(910)];
 $gifts[0]['designations']=[
     ['fund'=>subsplashFixtureId(808),'amount'=>['currency'=>'USD','value'=>2345]],
@@ -164,7 +167,7 @@ $allWindow=givingWindow(['scope'=>'subsplash'],new DateTimeImmutable('2026-11-01
 $allGifts=givingDashboard($s,$allWindow);
 subsplashExpect($allGifts['count']===103 && $allGifts['net']===103*12000 && $allGifts['gross']===103*12345 && $allGifts['fees']===103*345
     && $allGifts['unmatchedCount']===14 && $allGifts['unmatchedNet']===14*12000 && $allGifts['anonymousCount']===1,
-    'Each settled Subsplash gift counts once, including unlinked gifts and excluding pending gifts.');
+    'Processed gifts count once, including unlinked Transfer Pending gifts and excluding pending payments.');
 subsplashExpect($allGifts['timeline']['2026-11-01']===[103,103*12000] && (int)$allGifts['summary']['mtd']===103*12000
     && (int)$allGifts['summary']['ytd']===103*12000 && array_sum($allGifts['groups']['Gift Type'])===$allGifts['net']
     && array_sum($allGifts['groups']['Funds and Sub-Funds'])===$allGifts['gross'],
@@ -302,6 +305,35 @@ foreach ([array_slice($completeProfiles,1,null,true),[],$withoutStatus] as $prof
 $profiles=$completeProfiles;subsplashQueue($s,false);$finish();
 subsplashExpect($readGifts()===$unchanged && $readVersions()===$versions,'No-op sync retains gift IDs and connection versions.');
 
+// Version 3 stored only the status and ID of a transfer awaiting payout. It may
+// never change inside the next incremental window, so re-read it on upgrade.
+$stats=audienceJson(subsplashSettings($s)['stats_json']);
+$stats['checkpoint']['version']=3;
+$s->write('UPDATE marketing_subsplash_state SET stats_json=? WHERE audience_id=?',[json_encode($stats,JSON_THROW_ON_ERROR),$s->audienceId]);
+$s->write("UPDATE marketing_subsplash_gifts SET source_status='transfer pending' WHERE audience_id=? AND run_key=? AND remote_id=?",
+    [$s->audienceId,$stats['checkpoint']['run'],subsplashFixtureId(104)]);
+$gifts[103]['status']='transfer pending';
+$gifts[103]['updated_at']='2026-11-01T18:00:00Z';
+$beforeTransfer=$s->givingSummary($ids[0]);
+subsplashQueue($s,false);$finish();
+$stats=audienceJson(subsplashSettings($s)['stats_json']);
+$awaiting=$s->givingSummary($ids[0]);
+subsplashExpect($stats['mode']==='full' && $stats['added']===1 && (int)$awaiting['total']===(int)$beforeTransfer['total']+1
+    && (int)$awaiting['amount']===(int)$beforeTransfer['amount']+120,'An existing Transfer Pending gift enters lifetime giving during the upgrade refresh.');
+$pendingRows=$readGifts();
+$pendingTotals=givingDashboard($s,$allWindow);
+foreach ([5,12,103] as $index) {
+    $gifts[$index]['status']='paid';
+    $gifts[$index]['updated_at']=gmdate('Y-m-d\TH:i:s\Z',time()-90);
+}
+subsplashQueue($s,false);$finish();
+$stats=audienceJson(subsplashSettings($s)['stats_json']);
+subsplashExpect($stats['mode']==='incremental' && $stats['added']===0 && $stats['updated']===0
+    && (int)$s->one("SELECT COUNT(*) n FROM marketing_subsplash_gifts WHERE audience_id=? AND run_key=? AND source_status='paid' AND remote_id IN (?,?,?)",
+        [$s->audienceId,$stats['checkpoint']['run'],subsplashFixtureId(6),subsplashFixtureId(13),subsplashFixtureId(104)])['n']===3
+    && $s->givingSummary($ids[0])===$awaiting && $readGifts()===$pendingRows && givingDashboard($s,$allWindow)===$pendingTotals,
+    'Paid replaces Transfer Pending by gift ID without changing donation rows, lifetime giving or inclusive dashboard totals.');
+
 // Legacy checkpoints have donation amounts but no pre-fee breakdown. A fresh delta would miss unchanged gifts.
 $legacyKey=audienceJson(subsplashSettings($s)['stats_json'])['checkpoint']['run'];
 $s->write('UPDATE marketing_subsplash_gifts SET gross_cents=NULL,fee_cents=NULL WHERE audience_id=? AND run_key=? AND amount>0',[$s->audienceId,$legacyKey]);
@@ -341,15 +373,19 @@ $cutoff=['at'=>gmdate('Y-m-d H:i:s',time()-3600),'contact'=>(int)$s->one('SELECT
 $flowId=$s->saveFlow('Sync test '.$suffix,audienceFlowDefault('donor-large'));
 $s->write("UPDATE marketing_flows SET state='running',cursor_json=? WHERE id=?",[json_encode(['giving_after'=>$cutoff],JSON_THROW_ON_ERROR),$flowId]);
 $newAt=gmdate('Y-m-d\TH:i:s\Z',time()-90);
-$gifts[]=array_replace(subsplashFixtureGift(701,6),['updated_at'=>$newAt,'auth_date'=>$newAt]);
+$newIndex=count($gifts);
+$gifts[]=array_replace(subsplashFixtureGift(701,6),['updated_at'=>$newAt,'auth_date'=>$newAt,'status'=>'pending']);
+subsplashQueue($s,false);$finish();
+$gifts[$newIndex]['status']='transfer pending';
 $gifts[]=array_replace(subsplashFixtureGift(702,6),['updated_at'=>$newAt,'auth_date'=>gmdate('Y-m-d\TH:i:s\Z',time()-7200)]);
 $extraSchedule=['id'=>subsplashFixtureId(988),'created_at'=>$newAt,'status'=>'active','_embedded'=>['profile'=>['id'=>subsplashFixtureId(6)]]];
 $events=static fn()=>array_column($s->all("SELECT event_type FROM marketing_contact_events WHERE contact_id=? AND id>?
     AND event_type IN ('gift_recurring','gift_canceled','donation_added') ORDER BY id",[$new['id'],$cutoff['contact']]),'event_type');
 subsplashQueue($s,false);$finish();
 subsplashExpect($events()===['donation_added','gift_recurring'],'Only a new, post-activation gift and a fresh recurring commitment publish events.');
+$gifts[$newIndex]['status']='paid';
 subsplashQueue($s,false);$finish();
-subsplashExpect($events()===['donation_added','gift_recurring'],'A replayed snapshot does not repeat a giving event.');
+subsplashExpect($events()===['donation_added','gift_recurring'],'Pending to Transfer Pending to Paid produces one giving event.');
 $extraSchedule['status']='canceled';
 subsplashQueue($s,false);$finish();
 subsplashExpect($events()===['donation_added','gift_recurring','gift_canceled'],'Explicit cancellation publishes one event.');
