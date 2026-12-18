@@ -27,18 +27,18 @@ try{
     foreach (['admin','editor','reviewer'] as $role) {
         $report=$clients[$role]($dashboard);
         $expect($report['status']===($role==='reviewer'?403:200),'Giving Dashboard permission for '.$role);
-        $allReport=$clients[$role]($dashboard.'&scope=subsplash');
-        $expect($allReport['status']===$report['status'],'Both giving scopes require the same permission.');
+        $matchedReport=$clients[$role]($dashboard.'&scope=audience');
+        $expect($matchedReport['status']===$report['status'],'Both giving scopes require the same permission.');
         $givingChat=$clients[$role]('audience.php?view=assistant&mode=analytics&dataset=giving&start=2024-01-01&end=2024-01-31&compare=year&scope=subsplash&prompt=How+did+net+giving+change%3F');
         $expect($givingChat['status']===$report['status'],'Giving analysis requires dashboard permission for '.$role);
         if ($role!=='reviewer') $expect(str_contains($givingChat['body'],'>How did net giving change?</textarea>')
             && substr_count($givingChat['body'],'data-ai-starter')===3
             && str_contains($givingChat['body'],'"scope":"subsplash"') && str_contains($givingChat['body'],'"compare":"year"')
             && str_contains($givingChat['body'],'section=giving&amp;range=custom'),'Giving chat preserves the prompt and selected filters.');
-        if ($role!=='reviewer') $expect(str_contains($report['body'],'value="subsplash" aria-checked="true"')
-            && str_contains($allReport['body'],'value="audience" aria-checked="false"')
-            && str_contains($allReport['body'],'Hide Non-Attributable Gifts')
-            && str_contains($allReport['body'],'giving-scope-note'),'Unmatched gifts are hidden by default and can be included.');
+        if ($role!=='reviewer') $expect(str_contains($report['body'],'value="audience" aria-checked="false"')
+            && str_contains($matchedReport['body'],'value="subsplash" aria-checked="true"')
+            && str_contains($report['body'],'Hide Non-Attributable Gifts')
+            && str_contains($report['body'],'giving-scope-note'),'Unmatched gifts are included by default and can be hidden.');
         if ($role!=='reviewer') $expect(str_contains($report['body'],'Giving Dashboard') && str_contains($report['body'],'Donor Retention')
             && str_contains($report['body'],'id="giving-donor-list" hidden')
             && str_contains($report['body'],'id="giving-schedule-list" hidden')

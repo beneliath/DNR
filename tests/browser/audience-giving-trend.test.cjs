@@ -15,7 +15,8 @@ function fixture(period) {
         $start = $end->modify($monthly ? '-4 months' : '-2 days');
         $w = ['start'=>$start, 'today'=>$end, 'end'=>$end, 'days'=>$start->diff($end)->days+1];
         $fmtDay = static fn($date) => $date->format('M j, Y');
-        $g['timeline'] = $monthly
+        $basis = $monthly ? 'gross' : 'net';
+        $g[$monthly ? 'grossTimeline' : 'timeline'] = $monthly
             ? ['2026-07'=>[1,100000], '2026-08'=>[8,58400], '2026-09'=>[2,4200], '2026-10'=>[1,800], '2026-11'=>[0,0]]
             : ['2026-11-01'=>[1,100000], '2026-11-02'=>[8,58400], '2026-11-03'=>[0,0]];
         echo '<!doctype html><html lang="en">';
@@ -58,14 +59,15 @@ function fixture(period) {
             const labels = period === 'Month' ? ['July 2026', 'August 2026', 'November 2026']
                 : ['Sun, Nov 1, 2026', 'Mon, Nov 2, 2026', 'Tue, Nov 3, 2026'];
             // The first bin peaks in dollars, the second in gifts, and the last is empty.
-            for (const [i, date, count, net] of [[0, labels[0], '1 gift', '$1,000.00 net'],
-                [1, labels[1], '8 gifts', '$584.00 net'], [bins-1, labels[2], '0 gifts', '$0.00 net']]) {
+            const basis = period === 'Month' ? 'gross' : 'net';
+            for (const [i, date, count, amount] of [[0, labels[0], '1 gift', '$1,000.00 ' + basis],
+                [1, labels[1], '8 gifts', '$584.00 ' + basis], [bins-1, labels[2], '0 gifts', '$0.00 ' + basis]]) {
                 const x = plot.x + plot.width * (i + .5) / bins;
                 if (touch) await page.touchscreen.tap(x, plot.y + 8);
                 else await page.mouse.move(x, plot.y + 8);
                 assert.ok(await tip.isVisible());
-                assert.deepEqual(await tip.locator('strong, span').allTextContents(), [date, count, net]);
-                assert.equal(await slider.getAttribute('aria-valuetext'), [date, count, net].join(', '));
+                assert.deepEqual(await tip.locator('strong, span').allTextContents(), [date, count, amount]);
+                assert.equal(await slider.getAttribute('aria-valuetext'), [date, count, amount].join(', '));
                 const box = await tip.boundingBox();
                 firstBox ??= box;
                 assert.deepEqual(box, firstBox, 'Data box stays fixed across peaks and empty intervals');

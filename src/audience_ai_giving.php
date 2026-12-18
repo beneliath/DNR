@@ -31,6 +31,10 @@ function audienceAiGivingReport(string $topic,array $g,array $w): array
     $current = $g['net'];
     $count = $g['count'];
     $limitations = [];
+    if (!empty($g['pendingCount'])) {
+        $limitations[] = 'The selected period includes '.number_format($g['pendingCount']).' pending ACH '
+            .($g['pendingCount']===1?'gift':'gifts').' totaling '.givingUsd($g['pendingNet']).' net, subject to bank clearance.';
+    }
     if ($topic==='change') {
         $prior = $g['previous'];
         $diff = $current-$prior;

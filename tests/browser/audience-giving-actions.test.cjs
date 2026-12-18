@@ -28,9 +28,44 @@ function dashboard(query) {
         $error = '';
         try { $givingWindow = givingWindow($_GET, $now); }
         catch (InvalidArgumentException $e) { $error = $e->getMessage(); $givingWindow = givingWindow([], $now); }
-        $givingData = ['known'=>0, 'count'=>0, 'net'=>0, 'previous'=>0, 'priorCount'=>0, 'priorDonors'=>0, 'retention'=>null, 'unmatchedCount'=>0,
+        $givingData = ['known'=>0, 'count'=>0, 'net'=>0, 'previous'=>0, 'priorCount'=>0, 'priorDonors'=>0, 'retention'=>null, 'unmatchedCount'=>0, 'grossPaymentMethods'=>[],
             'cohorts'=>array_fill_keys(['all','first','returning','retained','lapsed'], []), 'summary'=>['mtd'=>0, 'ytd'=>0],
             'schedules'=>['available'=>false], 'groups'=>['Gift Type'=>[], 'Donor History'=>[]]];
+        if ($givingWindow['range']==='30') {
+            $inclusive=$givingWindow['scope']==='subsplash';
+            $count=$inclusive?2:1;
+            $net=$inclusive?126755:50000;
+            $givingData=array_replace($givingData,['count'=>$count,'net'=>$net,'pendingCount'=>$count,'pendingNet'=>$net,
+                'known'=>$count,'gross'=>$net+505,'fees'=>505,'grossPaymentMethods'=>['ach'=>$net+505],
+                'unmatchedCount'=>$inclusive?1:0,'unmatchedNet'=>$inclusive?76755:0,
+                'summary'=>['mtd'=>$net,'ytd'=>$net,'pending_mtd'=>$net,'pending_ytd'=>$net],
+                'grossTimeline'=>['2026-12-14'=>[0,0],'2026-12-15'=>[$count,$net+505]],
+                'timeline'=>['2026-12-14'=>[0,0],'2026-12-15'=>[$count,$net]],'paymentMethods'=>['ach'=>$net]]);
+        }
+        $methods=match ($givingWindow['range']) {
+            '365'=>['card'=>500700,'check'=>441100,'ach'=>40900,'other'=>17300],
+            'ytd'=>['card'=>474000,'check'=>455400,'ach'=>41600,'other'=>24300,'cash'=>4700],
+            'mtd'=>['card'=>500000,'check'=>499997,'ach'=>2,'other'=>1],
+            default=>[],
+        };
+        if ($methods) {
+            $net=array_sum($methods);
+            $day=$givingWindow['days']>120 ? '2026-12' : '2026-12-15';
+            $givingData=array_replace($givingData,['count'=>count($methods),'net'=>$net,'paymentMethods'=>$methods,
+                'timeline'=>[$day=>[count($methods),$net]]]);
+            if ($givingWindow['range']!=='mtd') {
+                $grossMethods=$methods;
+                $grossMethods['card']+=15000;
+                if ($givingWindow['range']==='365') {
+                    unset($grossMethods['other']);
+                    $givingData['timeline']=['2026-11'=>[1,$methods['other']],$day=>[3,$net-$methods['other']]];
+                }
+                $givingData=array_replace($givingData,['known'=>count($grossMethods),'gross'=>array_sum($grossMethods),
+                    'grossTimeline'=>array_replace(array_fill_keys(array_keys($givingData['timeline']),[0,0]),
+                        [$day=>[count($grossMethods),array_sum($grossMethods)]]),
+                    'fees'=>15000,'grossPaymentMethods'=>$grossMethods]);
+            }
+        }
         echo '<!doctype html><html lang="en">';
         renderPageHead('Giving Dashboard', ['styles'=>['assets/css/pages/audience.min.css','assets/css/pages/audience-analytics.min.css'],
             'scripts'=>['assets/js/audience.min.js']]);
@@ -113,6 +148,15 @@ function dashboard(query) {
         await Promise.all([page.waitForURL(/giving_days=14#giving-response/),apply.click()]);
         assert.equal(await windowField.inputValue(),'14');
         assert.equal(await apply.getAttribute('aria-description'),null);
+        const paymentCard=page.locator('.giving-methods');
+        const net=paymentCard.getByRole('radio',{name:'Net',exact:true});
+        const gross=paymentCard.getByRole('radio',{name:'Gross',exact:true});
+        const trendCard=page.locator('.giving-time');
+        const trendNet=trendCard.getByRole('radio',{name:'Net',exact:true});
+        const trendGross=trendCard.getByRole('radio',{name:'Gross',exact:true});
+        const trendCursor=trendCard.getByRole('slider');
+        const trendView=trendCard.locator('.giving-chart-view:visible');
+        const chart=page.locator('.giving-method-chart:visible');
         for (const width of [1500,390]) {
             await page.setViewportSize({width,height:800});
             await page.goto('https://giving.test/audience.php?view=analytics&section=giving&cohort=all#giving-donors');
@@ -127,14 +171,16 @@ function dashboard(query) {
                         dataset:'giving',start,end:'2026-12-15',compare:'previous',scope,prompt});
                 }
             };
-            await checkQuestions('audience','2026-09-17');
+            await checkQuestions('subsplash','2026-09-17');
+            assert.match(await page.locator('.giving-methods').innerText(),/No gifts in this period/);
+            assert.match(await trendCard.innerText(),/No gifts in this period/);
             const prompts=await page.locator('.analytics-report-prompts').boundingBox();
             const reportArea=await page.locator('.giving-dashboard').boundingBox();
             assert.ok(width===390 ? prompts.y+prompts.height<=reportArea.y : prompts.x+prompts.width<=reportArea.x);
             assert.ok(await questions.evaluateAll(items=>items.every(el=>el.scrollWidth<=el.clientWidth)));
             const toggle=page.getByRole('switch',{name:'Hide Non-Attributable Gifts'});
-            assert.equal(await toggle.getAttribute('aria-checked'),'true');
-            assert.equal(await page.locator('.giving-scope-note').innerText(),'');
+            assert.equal(await toggle.getAttribute('aria-checked'),'false');
+            assert.match(await page.locator('.giving-scope-note').innerText(),/No unmatched/);
             assert.ok(await toggle.evaluate(el=>Math.abs(el.getBoundingClientRect().right-el.form.getBoundingClientRect().right)<2));
             const original=await toggle.elementHandle();
             const position=await toggle.boundingBox();
@@ -152,29 +198,70 @@ function dashboard(query) {
             await toggle.click();
             await page.locator('.page-loading-indicator').waitFor({state:'visible'});
             assert.deepEqual(await toggle.boundingBox(),position);
-            assert.equal(await toggle.getAttribute('aria-checked'),'false');
+            assert.equal(await toggle.getAttribute('aria-checked'),'true');
+            // Keep the viewport on the filters for the position checks below.
+            await gross.evaluate(input=>input.click());
+            assert.ok(await trendGross.isChecked());
             release();
-            await page.waitForURL(/scope=subsplash/);
+            await page.waitForURL(/scope=audience/);
             await page.locator('.page-loading-indicator').waitFor({state:'detached'});
+            assert.ok(await gross.isChecked() && await trendGross.isChecked());
+            await trendNet.evaluate(input=>input.click());
+            assert.ok(await net.isChecked());
             assert.ok(await original.evaluate(el=>el.isConnected));
             assert.deepEqual(await toggle.boundingBox(),position);
             assert.equal((await page.locator('#giving-summary').boundingBox()).y,cards.y);
-            assert.match(await page.locator('.giving-scope-note').innerText(),/No unmatched/);
+            assert.equal(await page.locator('.giving-scope-note').innerText(),'');
             await page.locator('[data-giving-filters] select[name=range]').selectOption('30');
-            await checkQuestions('subsplash','2026-09-17');
-            await Promise.all([page.waitForURL(/range=30.*#giving-summary$/),apply.click()]);
+            await checkQuestions('audience','2026-09-17');
+            await page.evaluate(()=>window.scrollTo({top:120,behavior:'instant'}));
+            await Promise.all([page.waitForURL(/range=30/),apply.click()]);
+            assert.equal(new URL(page.url()).hash,'');
+            assert.equal(await page.evaluate(()=>window.scrollY),0, `Apply should return to the top at ${width}px`);
+            assert.equal(await toggle.getAttribute('aria-checked'),'true');
+            assert.equal(await chart.locator('.giving-method-label strong').innerText(),'$500.00');
+            await checkQuestions('audience','2026-11-16');
+            await Promise.all([page.waitForURL(/scope=subsplash/),toggle.click()]);
+            // Keep the hover tooltip from covering the legend as keyboard focus scrolls to the charts.
+            await page.mouse.move(0,0);
+            assert.equal(await toggle.getAttribute('aria-checked'),'false');
             await checkQuestions('subsplash','2026-11-16');
+            assert.deepEqual(await chart.locator('.giving-method-label > *').allTextContents(),['ACH','$1,267.55','(100.00%)']);
+            const note=page.locator('.giving-scope-note');
+            assert.match(await note.innerText(),/1 gift · \$767\.55 net without a matching audience email/);
+            assert.match(await note.innerText(),/Includes 2 pending ACH gifts totaling \$1,267\.55 net, subject to bank clearance\./);
+            assert.ok(await note.evaluate(el=>el.scrollWidth<=el.clientWidth));
+            assert.equal(await page.locator('#giving-summary small').filter({hasText:'$1,267.55 pending ACH'}).count(),2);
             assert.equal(new URL(page.url()).searchParams.get('scope'),'subsplash');
             assert.ok(await page.locator('a[href*="cohort=retained"][href*="scope=subsplash"]').count());
-            const gap=await page.evaluate(()=>document.querySelector('.giving-cards').getBoundingClientRect().top
-                - document.querySelector('.audience-sticky-heading').getBoundingClientRect().bottom);
-            assert.ok(gap>0 && gap<24, `Unexpected gap of ${gap}px above results at ${width}px`);
+            assert.ok(await trendNet.isChecked());
+            assert.match(await trendView.innerText(),/Net giving · peak \$1,267\.55/);
+            await trendNet.press('ArrowRight');
+            assert.ok(await trendGross.isChecked());
+            assert.ok(await gross.isChecked());
+            assert.match(await trendView.innerText(),/Gross giving · peak \$1,272\.60/);
+            await trendCursor.focus();
+            assert.equal(await trendCursor.getAttribute('aria-valuetext'),'Tue, Dec 15, 2026, 2 gifts, $1,272.60 gross');
+            assert.equal(await chart.locator('.giving-method-label strong').innerText(),'$1,272.60');
             await Promise.all([page.waitForURL(/scope=audience/),toggle.press('Space')]);
+            assert.ok(await gross.isChecked());
+            assert.ok(await trendGross.isChecked());
+            await trendCursor.focus();
+            assert.equal(await trendView.locator('[data-giving-amount]').innerText(),'$505.05 gross');
+            assert.equal(await chart.locator('.giving-method-label strong').innerText(),'$505.05');
+            await gross.press('ArrowLeft');
+            assert.ok(await trendNet.isChecked());
+            assert.ok(await net.isChecked());
+            await trendCursor.focus();
+            assert.equal(await trendView.locator('[data-giving-amount]').innerText(),'$500.00 net');
+            assert.equal(await chart.locator('.giving-method-label strong').innerText(),'$500.00');
+            assert.equal(await note.innerText(),'Includes 1 pending ACH gift totaling $500.00 net, subject to bank clearance.');
             assert.equal(await toggle.getAttribute('aria-checked'),'true');
             assert.equal(new URL(page.url()).searchParams.get('range'),'30');
             failGiving=true;
             await toggle.click();
             await page.locator('[data-giving-error]').waitFor({state:'visible'});
+            assert.equal(await note.innerText(),'Includes 1 pending ACH gift totaling $500.00 net, subject to bank clearance.');
             assert.equal(await toggle.getAttribute('aria-checked'),'true');
             assert.equal(new URL(page.url()).searchParams.get('scope'),'audience');
             await checkQuestions('audience','2026-11-16');
@@ -183,6 +270,76 @@ function dashboard(query) {
             await Promise.all([page.waitForURL(/range=custom/),apply.click()]);
             assert.ok(await page.getByRole('alert').evaluate(el=>el.getBoundingClientRect().top
                 >= document.querySelector('.audience-sticky-heading').getBoundingClientRect().bottom));
+        }
+        for (const [range,lines] of [['365',4],['ytd',5],['mtd',0]]) {
+            await page.setViewportSize({width:2100,height:900});
+            await page.goto('https://giving.test/audience.php?view=analytics&section=giving&range='+range);
+            const trend=await page.locator('.giving-time').boundingBox();
+            const methods=await page.locator('.giving-methods').boundingBox();
+            assert.ok(Math.abs(trend.width-2*methods.width)<1 && trend.y===methods.y);
+            const boxes=await chart.locator('path:visible').evaluateAll(paths=>paths.map(path=>path.getBoundingClientRect().toJSON()));
+            assert.equal(boxes.length,lines);
+            for (const [i,a] of boxes.entries()) for (const b of boxes.slice(i+1)) {
+                assert.ok(Math.max(a.left-b.right,b.left-a.right,a.top-b.bottom,b.top-a.bottom)>5,
+                    'All payment connectors have separate bounds with visible space between strokes');
+            }
+            assert.equal(await chart.locator('.giving-method-label').count(),range==='ytd'?5:4);
+            if (lines) {
+                assert.ok(Math.abs((await chart.locator('svg').boundingBox()).width-120)<1);
+                assert.ok(await chart.locator('path').evaluateAll(paths=>paths.every(p=>p.getAttribute('d').includes('C')
+                    && getComputedStyle(p).strokeWidth==='1.5px')));
+            }
+            assert.ok(await net.isChecked());
+            assert.ok(await trendNet.isChecked());
+            const points=await trendView.locator('.amount-line').getAttribute('points');
+            await gross.check();
+            assert.ok(await trendGross.isChecked());
+            if (range==='mtd') {
+                assert.equal(await chart.count(),0);
+                assert.match(await page.locator('.giving-methods').innerText(),/Gross amounts are unavailable/);
+                assert.match(await trendView.innerText(),/Gross amounts are unavailable/);
+                assert.equal(await trendCursor.count(),0);
+                continue;
+            }
+            if (range==='365') {
+                assert.equal(await chart.locator('.giving-method-label').count(),3);
+                assert.match(await paymentCard.locator('.giving-chart-view:visible small').innerText(),/Partial · 3 of 4 gifts/);
+                assert.match(await trendView.innerText(),/Partial · 3 of 4 gifts/);
+                assert.notEqual(await trendView.locator('.amount-line').getAttribute('points'),points);
+                await trendCursor.focus();
+                assert.equal(await trendCursor.getAttribute('aria-valuetext'),'December 2026, 3 gifts, $9,977.00 gross');
+                await page.locator('[data-giving-filters] select[name=range]').selectOption('ytd');
+                await Promise.all([page.waitForURL(/range=ytd/),apply.click()]);
+                assert.ok(await gross.isChecked());
+                assert.ok(await trendGross.isChecked());
+                assert.match(await trendView.innerText(),/Gross giving · peak \$10,150\.00/);
+                continue;
+            }
+            assert.deepEqual(await chart.locator('.giving-method-label.giving-method-card > *').allTextContents(),['Card','$4,890.00','(48.18%)']);
+            await trendNet.check();
+            assert.ok(await net.isChecked());
+            assert.deepEqual(await chart.locator('.giving-method-label.giving-method-cash > *').allTextContents(),['Cash','$47.00','(0.47%)']);
+            for (const dark of [false,true]) {
+                await page.evaluate(dark=>document.documentElement.classList.toggle('dark-mode',dark),dark);
+                const colors=await chart.evaluate(el=>({
+                    lines:[...el.querySelectorAll('path')].map(path=>getComputedStyle(path).stroke),
+                    labels:[...el.querySelectorAll('.giving-method-label')].map(label=>
+                        [...label.children].map(item=>getComputedStyle(item).color).join(' '))
+                }));
+                assert.equal(new Set(colors.lines).size,5);
+                assert.equal(new Set(colors.labels).size,1,'All legend text follows the theme, regardless of payment method');
+            }
+            for (const width of [1440,390,320]) {
+                await page.setViewportSize({width,height:850});
+                assert.ok(await chart.evaluate(el=>el.scrollWidth<=el.clientWidth));
+                assert.ok(await trendCard.locator('header').evaluate(el=>el.scrollWidth<=el.clientWidth));
+                if (width<=390) {
+                    if (width===320) assert.equal(await chart.locator('path:visible').count(),0);
+                    assert.ok(await page.locator('.giving-charts').evaluate(charts=>
+                        charts.querySelector('.giving-methods').getBoundingClientRect().top
+                        >=charts.querySelector('.giving-time').getBoundingClientRect().bottom));
+                }
+            }
         }
         assert.deepEqual(errors,[]);
     } finally { await browser.close(); }

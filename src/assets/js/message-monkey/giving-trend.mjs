@@ -1,7 +1,9 @@
 export function initializeGivingTrend() {
-    const chart = document.querySelector('.giving-trend');
-    if (!chart) return;
+    const disposers = Array.from(document.querySelectorAll('.giving-trend'), initializeChart);
+    return () => disposers.forEach(dispose => dispose());
+}
 
+function initializeChart(chart) {
     const svg = chart.querySelector('.giving-plot');
     const bins = svg.querySelectorAll('.giving-hit');
     const points = svg.querySelector('.amount-line').points;
@@ -9,7 +11,7 @@ export function initializeGivingTrend() {
     const overlay = chart.querySelector('.giving-inspect');
     const date = overlay.querySelector('[data-giving-date]');
     const gifts = overlay.querySelector('[data-giving-gifts]');
-    const net = overlay.querySelector('[data-giving-net]');
+    const amount = overlay.querySelector('[data-giving-amount]');
     let active;
 
     function show(index) {
@@ -21,8 +23,8 @@ export function initializeGivingTrend() {
         cursor.valueAsNumber = index;
         date.textContent = bin.dataset.date;
         gifts.textContent = bin.dataset.gifts;
-        net.textContent = bin.dataset.net + ' net';
-        cursor.setAttribute('aria-valuetext', [date.textContent, gifts.textContent, net.textContent].join(', '));
+        amount.textContent = bin.dataset.amount;
+        cursor.setAttribute('aria-valuetext', [date.textContent, gifts.textContent, amount.textContent].join(', '));
 
         const point = points.getItem(index);
         const {width, height} = svg.viewBox.baseVal;

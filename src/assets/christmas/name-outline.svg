@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <!-- Outline the joined letters as one shape so the cream edge never cuts through a stroke. -->
+  <filter id="edge" x="-10%" y="-25%" width="120%" height="155%" color-interpolation-filters="sRGB">
+    <feMorphology in="SourceAlpha" operator="dilate" radius="1.1" result="rim"/>
+    <feFlood flood-color="#fff7ec"/>
+    <feComposite in2="rim" operator="in" result="cream"/>
+    <feFlood flood-color="#8f0b26"/>
+    <feComposite in2="rim" operator="in"/>
+    <feOffset dy="1.3"/>
+    <feMerge>
+      <feMergeNode/>
+      <feMergeNode in="cream"/>
+      <feMergeNode in="SourceGraphic"/>
+    </feMerge>
+  </filter>
+</svg>

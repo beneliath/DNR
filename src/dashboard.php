@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/dashboard_helpers.php';
+require_once __DIR__ . '/shared/christmas.php';
 require_once __DIR__ . '/follow_up_task_helpers.php';
 require_once __DIR__ . '/booking_inquiry_helpers.php';
 require_once __DIR__ . '/notification_helpers.php';
@@ -123,7 +124,7 @@ $task_status_labels = followUpTaskStatuses();
     <div class="page-heading dashboard-heading">
         <?php include 'templates/landscape.php'; ?>
         <div class="dashboard-greeting">
-            <h1>Good day, <?php echo htmlspecialchars($display_name, ENT_QUOTES, 'UTF-8'); ?></h1>
+            <h1><?= christmasDecorationsActive() ? '<span class="christmas-greeting">Merry Christmas</span>' : 'Good day' ?><span class="dashboard-name"><?= ', ' . htmlspecialchars($display_name, ENT_QUOTES, 'UTF-8') ?></span></h1>
             <p class="page-intro"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg><?php echo htmlspecialchars($business_date_label, ENT_QUOTES, 'UTF-8'); ?></p>
         </div>
         <div class="page-heading-actions">

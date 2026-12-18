@@ -10,7 +10,7 @@ function givingWindow(array $input, DateTimeImmutable $now): array
     $today = $now->setTime(0,0);
     $range = audienceText($input,'range',12) ?: '90';
     $compare = audienceText($input,'compare',12) ?: 'previous';
-    $scope = audienceText($input,'scope',16) ?: 'audience';
+    $scope = audienceText($input,'scope',16) ?: 'subsplash';
     if (!in_array($scope,['audience','subsplash'],true)) throw new InvalidArgumentException('Choose a giving scope.');
     if (!in_array($compare,['previous','year'],true)) throw new InvalidArgumentException('Choose a comparison period.');
     $end = $today;
@@ -114,39 +114,54 @@ function givingSchedules(AudienceStore $store, ?int $contact = null, bool $inclu
     return compact('available','active','forecast','unknown','rows');
 }
 
-/** Keep the published ledger in both views. Only a completed sync can add unmatched gifts. */
+/** Supplement the ledger only from the last completed Subsplash snapshot. */
 function givingDashboardSource(AudienceStore $store, bool $includeUnmatched, bool $details): array
 {
     $linked = 'FROM marketing_donations d JOIN marketing_contacts c ON c.id=d.contact_id
         WHERE c.audience_id=? AND c.deleted_at IS NULL';
     $params = [$store->audienceId];
     $columns = $details ? ',d.gross_cents,d.fee_cents,d.frequency,d.designations' : '';
-    $state = $includeUnmatched && subsplashInstalled($store->db) ? $store->one(
+    $methods = $details && audienceGivingPaymentMethodsInstalled($store->db);
+    if ($methods) $columns .= ',d.payment_method';
+    $state = ($includeUnmatched || $methods) && subsplashInstalled($store->db) ? $store->one(
         'SELECT stats_json FROM marketing_subsplash_state WHERE audience_id=? AND managed=1',$params) : null;
     $run = audienceJson($state['stats_json'] ?? '{}')['checkpoint']['run'] ?? null;
-    if (!$run) return [$linked,$params,'NULL',$columns];
+    if (!$run) return [$linked,$params,'NULL',$columns,'0'];
 
-    // Match by published gift ID within this audience. Equal dates and amounts
-    // can be distinct gifts, and profile links may already be staging the next run.
-    $statuses = implode(',', array_fill(0, count(AUDIENCE_PROCESSED_DONATION_STATUSES), '?'));
+    // A pending ACH payment has no ledger amount. Use the exact cents only here.
+    // Both views count matched payments, grouping them with the same contact's
+    // posted gifts. The profile's run_key may already refer to the next download.
+    $eligible = $methods ? "(d.source_status='pending' AND d.payment_method='ach'
+        AND d.amount IS NULL AND d.gross_cents>d.fee_cents)" : '0';
+    $amount = $methods ? 'COALESCE(d.amount,(d.gross_cents-d.fee_cents)*0.01)' : 'd.amount';
+    $params = [$store->audienceId,$store->audienceId,$store->audienceId,$run];
+    if ($includeUnmatched) {
+        $statuses = implode(',', array_fill(0, count(AUDIENCE_PROCESSED_DONATION_STATUSES), '?'));
+        $eligible .= " OR (d.source_status IN ($statuses) AND d.amount>0)";
+        array_push($params,...AUDIENCE_PROCESSED_DONATION_STATUSES);
+    } else $eligible .= ' AND matched.id IS NOT NULL';
+    // A posted ID wins even if a snapshot still shows that gift as pending.
     $source = "FROM (
-        SELECT d.contact_id,NULL AS profile_id,d.donated_at,d.amount $columns $linked
+        SELECT d.contact_id,NULL AS profile_id,d.donated_at,d.amount,0 AS pending_ach $columns $linked
         UNION ALL
-        SELECT NULL,d.profile_id,d.donated_at,d.amount $columns
+        SELECT matched.id,IF(matched.id IS NULL,d.profile_id,NULL),d.donated_at,$amount,d.source_status='pending' $columns
         FROM marketing_subsplash_gifts d
+        LEFT JOIN marketing_subsplash_profiles p ON d.source_status='pending'
+            AND p.audience_id=d.audience_id AND p.remote_id=d.profile_id
+        LEFT JOIN marketing_contacts matched ON matched.id=p.contact_id AND matched.audience_id=d.audience_id AND matched.deleted_at IS NULL
         LEFT JOIN (SELECT DISTINCT d.subsplash_id $linked AND d.subsplash_id IS NOT NULL) posted
             ON posted.subsplash_id=d.remote_id
-        WHERE d.audience_id=? AND d.run_key=? AND d.source_status IN ($statuses)
-            AND d.reason='' AND d.amount>0 AND d.donated_at IS NOT NULL AND posted.subsplash_id IS NULL
+        WHERE d.audience_id=? AND d.run_key=? AND ($eligible)
+            AND d.reason='' AND d.donated_at IS NOT NULL AND posted.subsplash_id IS NULL
     ) d LEFT JOIN marketing_contacts c ON c.id=d.contact_id WHERE 1=1";
-    return [$source,[$store->audienceId,$store->audienceId,$store->audienceId,$run,...AUDIENCE_PROCESSED_DONATION_STATUSES],'d.profile_id',$columns];
+    return [$source,$params,'d.profile_id',$columns,'d.pending_ach'];
 }
 
 function givingDashboard(AudienceStore $store, array $w): array
 {
     $includeUnmatched = $w['scope']==='subsplash';
     $details = audienceGivingAnalyticsInstalled($store->db);
-    [$source,$params,$profile,$columns] = givingDashboardSource($store,$includeUnmatched,$details);
+    [$source,$params,$profile,$columns,$pending] = givingDashboardSource($store,$includeUnmatched,$details);
     $funds = $details ? givingFundNames($store) : [];
     $schedules = $details ? givingSchedules($store,includeUnmatched:$includeUnmatched) : ['available'=>false,'rows'=>[]];
     $zone = $w['today']->getTimezone();
@@ -155,18 +170,22 @@ function givingDashboard(AudienceStore $store, array $w): array
         $w['today']->modify('first day of this month'),$w['today']->modify('first day of January this year'),$w['now']->modify('+1 second')]);
     $end = min($end,$now);
     $summary = $store->one("SELECT COALESCE(SUM(IF(d.donated_at>=?,d.amount,0)),0)*100 mtd,
-        COALESCE(SUM(d.amount),0)*100 ytd $source AND d.donated_at>=? AND d.donated_at<?",[$month,...$params,$year,$now]);
+        COALESCE(SUM(d.amount),0)*100 ytd,
+        COALESCE(SUM(IF($pending AND d.donated_at>=?,d.amount,0)),0)*100 pending_mtd,
+        COALESCE(SUM(IF($pending,d.amount,0)),0)*100 pending_ytd
+        $source AND d.donated_at>=? AND d.donated_at<?",[$month,$month,...$params,$year,$now]);
     $fields = array_column(array_filter($store->fields(),static fn($f)=>$f['field_type']==='address'),'id');
     $donors = []; $cohorts = array_fill_keys(['all','first','returning','retained','lapsed'],[]);
     $net = $count = $previous = $priorCount = $priorDonors = $gross = $fees = $known = 0;
-    $unmatchedCount = $unmatchedNet = $anonymousCount = 0;
+    $unmatchedCount = $unmatchedNet = $anonymousCount = $pendingCount = $pendingNet = 0;
     $groups = ['Gift Type'=>[],'Donor History'=>[],'Funds and Sub-Funds'=>[],'Donor Region'=>[],
         'Day of Week'=>array_fill_keys(['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],0),
         'Hour of Day'=>array_fill_keys(array_map(static fn($n)=>sprintf('%02d:00',$n),range(0,23)),0),
         'Net Gift Size'=>array_fill_keys(['Under $25','$25–49','$50–99','$100–249','$250–499','$500–999','$1,000+'],0)];
-    $timeline = [];
+    $timeline = $paymentMethods = $grossPaymentMethods = [];
     $step = $w['days']>120 ? 'Y-m' : 'Y-m-d';
     for ($day=$w['start'];$day<=$w['end'];$day=$day->modify('+1 day')) $timeline[$day->format($step)] = [0,0];
+    $grossTimeline = $timeline;
     $increase = static function (array &$map,string $label,int $value=1): void { $map[$label] = ($map[$label] ?? 0)+$value; };
     // First-ever gift uses all history. Retention uses only the two selected windows.
     $result = $store->db->execute_query("SELECT c.id,c.first_name,c.last_name,c.email,c.custom_json,c.is_archived,$profile AS unmatched_profile,
@@ -210,13 +229,16 @@ function givingDashboard(AudienceStore $store, array $w): array
             'archived'=>$row['is_archived'],'gifts'=>$current,'net'=>(int)$row['net'],'prior'=>(int)$row['prior_net']];
     }
     $result->free();
-    $gifts = $store->db->execute_query("SELECT d.donated_at,CAST(d.amount*100 AS UNSIGNED) cents $columns
+    $gifts = $store->db->execute_query("SELECT d.donated_at,CAST(d.amount*100 AS UNSIGNED) cents,$pending AS pending_ach $columns
         $source AND d.donated_at>=? AND d.donated_at<?",[...$params,$start,$end]);
     foreach ($gifts as $gift) {
         $at = (new DateTimeImmutable($gift['donated_at'],new DateTimeZone('UTC')))->setTimezone($zone);
         $cents = (int)$gift['cents'];
+        if ($gift['pending_ach']) { ++$pendingCount; $pendingNet += $cents; }
         $key = $at->format($step);
         ++$timeline[$key][0]; $timeline[$key][1]+=$cents;
+        $method = $gift['payment_method'] ?? 'unknown';
+        $increase($paymentMethods,$method,$cents);
         ++$groups['Day of Week'][$at->format('D')];
         ++$groups['Hour of Day'][$at->format('H:00')];
         $bucket = match(true) {
@@ -227,12 +249,16 @@ function givingDashboard(AudienceStore $store, array $w): array
         $increase($groups['Gift Type'],match($gift['frequency']??null){'recurring'=>'Recurring','one_time'=>'One-time',default=>'Unspecified'},$cents);
         if (!isset($gift['gross_cents'],$gift['fee_cents'])) continue;
         ++$known; $gross+=(int)$gift['gross_cents']; $fees+=(int)$gift['fee_cents'];
+        ++$grossTimeline[$key][0]; $grossTimeline[$key][1]+=(int)$gift['gross_cents'];
+        $increase($grossPaymentMethods,$method,(int)$gift['gross_cents']);
         $parts = isset($gift['designations']) ? audienceJson($gift['designations']) : [];
         if (!$parts) $increase($groups['Funds and Sub-Funds'],'Unallocated',(int)$gift['gross_cents']);
         foreach ($parts as $fund=>$amount) $increase($groups['Funds and Sub-Funds'],$funds[$fund] ?? 'Unknown fund',$amount);
     }
+    arsort($paymentMethods); arsort($grossPaymentMethods);
     arsort($groups['Donor Region']); arsort($groups['Funds and Sub-Funds']);
     $retention = $priorDonors ? round(count($cohorts['retained'])*100/$priorDonors,1) : null;
-    return compact('summary','net','count','previous','priorCount','priorDonors','retention','cohorts','donors','timeline',
-        'groups','gross','fees','known','funds','schedules','unmatchedCount','unmatchedNet','anonymousCount');
+    return compact('summary','net','count','previous','priorCount','priorDonors','retention','cohorts','donors','timeline','grossTimeline',
+        'paymentMethods','grossPaymentMethods','groups','gross','fees','known','funds','schedules','unmatchedCount','unmatchedNet','anonymousCount',
+        'pendingCount','pendingNet');
 }

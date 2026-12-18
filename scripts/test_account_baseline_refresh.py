@@ -53,7 +53,8 @@ inbound_email_quarantine inbound_mail_reconciliation notification_outbox'''.spli
 CLEAR_TABLES += ['marketing_ses_alert_outbox']
 # Preserve encrypted Subsplash configuration; discard donor links, downloads and
 # sync checkpoints. Discard all request history before inserting only the
-# generated API Activity examples. Test Account cannot run a live sync.
+# generated API Activity examples. Published payment methods travel with
+# marketing_donations. Their staging copies are cleared with the gifts.
 CLEAR_TABLES += ['marketing_subsplash_state','marketing_subsplash_profiles','marketing_subsplash_gifts','marketing_subsplash_requests']
 # Bulk replacement disables foreign key checks, so clear these explicitly even
 # though individual source deletions cascade to their attachment parts and receipts.
@@ -359,6 +360,19 @@ def giving_period_totals(db,anchor):
   WHERE c.audience_id=1 AND c.deleted_at IS NULL AND d.donated_at>='{boundary(-364)}' AND d.donated_at<'{boundary(0,2)}'""")
  return tuple(map(int,totals.split('\t')))
 
+def check_giving_payment_methods(db,chart):
+ columns=int(query(db,"""SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='dnr'
+  AND table_name IN ('marketing_donations','marketing_subsplash_gifts') AND column_name='payment_method'"""))
+ require(columns in (0,2),'Giving payment method schema is incomplete')
+ if not columns:return
+ amounts=query(db,"""SELECT payment_method,CAST(SUM(amount)*100 AS UNSIGNED) FROM dnr.marketing_donations
+  WHERE subsplash_id IS NOT NULL GROUP BY payment_method ORDER BY payment_method""")
+ expected=chart['payment_method_cents']
+ require(amounts=='\n'.join(f'{method}\t{expected[method]}' for method in sorted(expected))
+         and sum(expected.values())==chart['history_cents'],'Incorrect giving payment methods')
+ require(query(db,"SELECT COUNT(*) FROM dnr.marketing_donations WHERE subsplash_id IS NULL AND payment_method IS NOT NULL")=='0',
+         'Unexpected method on an unclassified donor-care sample')
+
 def validate_message_monkey(db,anchor,chart):
  require(chart['account']==KEY and chart['anchor']==anchor.isoformat() and chart['active_days']>=85
          and chart['donations']>0 and chart['total_cents']>0,'Invalid Subsplash sample window')
@@ -410,6 +424,7 @@ def validate_message_monkey(db,anchor,chart):
   AND c.is_archived=1 AND c.email_status='non-subscribed' AND c.deleted_at IS NULL
   AND d.source='Subsplash' AND d.subsplash_id IS NOT NULL""")
  require(totals=='\t'.join(map(str,[chart['history_donations'],chart['history_donations'],chart['history_cents']])),'Subsplash sample count, contact or total mismatch')
+ check_giving_payment_methods(db,chart)
  recent,net,annual,annual_net=giving_period_totals(db,anchor)
  require((recent,net)==(chart['donations']+37,chart['total_cents']+729500)
          and (annual,annual_net)==(4*recent,4*net)==(chart['annual_donations'],chart['annual_net_cents']),

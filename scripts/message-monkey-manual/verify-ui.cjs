@@ -13,7 +13,7 @@ async function verifyGivingShares(page) {
       return {text:share.textContent,amount:bar.value,total:bar.max,color:getComputedStyle(share).color};
     })
   })));
-  const orange=await page.locator('.giving-plot .amount-line').evaluate(line=>getComputedStyle(line).stroke);
+  const orange=await page.locator('.giving-plot:visible .amount-line').evaluate(line=>getComputedStyle(line).stroke);
   assert.deepEqual(shares.map(group=>group.title),['Gift Type','Donor History','Funds and Sub-Funds','Net Gift Size']);
   for(const {title,rows} of shares){
     const denominator=rows.reduce((sum,row)=>sum+row.amount,0);

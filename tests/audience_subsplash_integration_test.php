@@ -28,6 +28,13 @@ $profiles[subsplashFixtureId(6)]['phone_number']=['country'=>['calling_code'=>'+
 $profiles[subsplashFixtureId(6)]['_embedded']['address']=['street'=>'123 Example Street','city'=>'Example City','state'=>'TN','postal_code'=>'37024','country'=>'US'];
 
 for($n=1;$n<=103;$n++)$gifts[]=subsplashFixtureGift($n,1+($n%7))+['updated_at'=>'2026-11-01T18:00:00Z'];
+$gifts[0]['_embedded']['instrument']=['type'=>'visa'];
+$gifts[3]['instrument_type']='Check';
+$gifts[3]['status']='batched';
+$gifts[4]['instrument_type']='Cash';
+$gifts[5]['instrument_type']='ACH';
+$gifts[12]['instrument_type']='MasterCard';
+$gifts[14]['instrument_type']='DAF';
 unset($gifts[5]['_embedded']['profile']); // One of the 14 unmatched gifts has no profile at all.
 $gifts[5]['status']='transfer pending'; // Anonymous.
 $gifts[12]['status']='transfer_pending'; // Unmatched profile.
@@ -47,16 +54,23 @@ try {
     $s->write("INSERT INTO marketing_donations (contact_id,donated_at,amount,source,actor_label,subsplash_id,gross_cents,fee_cents)
         VALUES (?,'2026-01-01 10:00:00',10.25,'Subsplash','Fixture',?,1100,75)",[$ids[0],subsplashFixtureId(800)]);
     $now=new DateTimeImmutable('2026-01-02 12:00:00 UTC');
-    $linked=givingDashboard($s,givingWindow([],$now));
-    $inclusive=givingDashboard($s,givingWindow(['scope'=>'subsplash'],$now));
+    $linked=givingDashboard($s,givingWindow(['scope'=>'audience'],$now));
+    $inclusive=givingDashboard($s,givingWindow([],$now));
+    subsplashExpect($linked['paymentMethods']===['unknown'=>103525] && $linked['grossPaymentMethods']===['unknown'=>1100],
+        'Gifts without a method stay unclassified. Only the gift with fee details contributes to gross giving.');
     subsplashExpect($inclusive===$linked && $inclusive['count']===4 && $inclusive['net']===103525
         && $inclusive['unmatchedCount']===0 && $inclusive['unmatchedNet']===0,
         'Without a checkpoint, both views retain every linked manual, imported and Subsplash gift.');
     subsplashExpect($inclusive['priorCount']===1 && $inclusive['previous']===5000 && $inclusive['retention']===100.0
         && (int)$inclusive['summary']['mtd']===101950 && (int)$inclusive['summary']['ytd']===101950
         && $inclusive['timeline']['2026-01-01']===[3,101950] && $inclusive['known']===1
+        && $inclusive['grossTimeline']['2026-01-01']===[1,1100] && $inclusive['grossTimeline']['2025-12-01']===[0,0]
         && $inclusive['gross']===1100 && $inclusive['fees']===75,
         'Comparison, retention, calendar totals, trend and partial fee coverage reconcile to the mixed ledger.');
+    $annual=givingDashboard($s,givingWindow(['range'=>'365'],$now));
+    subsplashExpect(array_keys($annual['grossTimeline'])===array_keys($annual['timeline'])
+        && $annual['grossTimeline']['2026-01']===[1,1100] && $annual['grossTimeline']['2025-12']===[0,0],
+        'Monthly gross giving keeps the same dates as net giving and includes only gifts with fee details.');
 } finally { $db->rollback(); }
 $until = strtotime('2026-12-14 21:30:00 UTC');
 subsplashExpect(subsplashDonationChart($s,strtotime('2026-01-02 UTC'),$zone)['bins']===array_fill(0,90,0),
@@ -158,17 +172,26 @@ $finish();
 $stats=audienceJson(subsplashSettings($s)['stats_json']);
 subsplashExpect(($s->one('SELECT recurring_id FROM marketing_donations WHERE subsplash_id=?',[$gifts[0]['id']])['recurring_id']??null)===subsplashFixtureId(910),'Published gift retains its recurring plan.');
 subsplashExpect($stats['mode']==='full' && $stats['fetched']===104 && $stats['checkpoint']['version']===SUBSPLASH_SNAPSHOT_VERSION,'The first successful full download establishes a checkpoint.');
-$dashboard=givingDashboard($s,givingWindow([],new DateTimeImmutable('2026-11-01 23:30:00',$zone)));
+$allWindow=givingWindow([],new DateTimeImmutable('2026-11-01 23:30:00',$zone));
+$linkedWindow=givingWindow(['scope'=>'audience'],$allWindow['now']);
+$dashboard=givingDashboard($s,$linkedWindow);
 subsplashExpect($dashboard['count']===89 && $dashboard['net']===89*12000 && $dashboard['fees']===89*345,'Published fee and net totals reconcile.');
 subsplashExpect($dashboard['groups']['Funds and Sub-Funds']['Missions › Pantry']===10000 && $dashboard['groups']['Funds and Sub-Funds']['Missions']===2345,'Splits and sub-funds are allocated only once.');
 subsplashExpect($dashboard['schedules']['active']===1 && $dashboard['schedules']['forecast']===4500*26 && count($dashboard['schedules']['rows'])===4,'Only active schedules count toward projections.');
 subsplashExpect(count(givingSchedules($s,$ids[1])['rows'])===4 && !givingSchedules($other)['rows'],'Profiles and audiences isolate schedules.');
-$allWindow=givingWindow(['scope'=>'subsplash'],new DateTimeImmutable('2026-11-01 23:30:00',$zone));
 $allGifts=givingDashboard($s,$allWindow);
+subsplashExpect($dashboard['paymentMethods']==['card'=>12000,'check'=>12000,'cash'=>12000,'other'=>12000,'unknown'=>85*12000]
+    && $allGifts['paymentMethods']==['card'=>24000,'check'=>12000,'cash'=>12000,'other'=>12000,'ach'=>12000,'unknown'=>97*12000],
+    'Net payment categories count each linked, anonymous and unmatched gift once under the selected scope.');
+subsplashExpect($dashboard['grossPaymentMethods']['card']===12345 && $allGifts['grossPaymentMethods']['card']===24690
+    && $allGifts['grossPaymentMethods']['ach']===12345 && array_sum($dashboard['grossPaymentMethods'])===$dashboard['gross']
+    && array_sum($allGifts['grossPaymentMethods'])===$allGifts['gross'],
+    'Both gross payment breakdowns include fees and follow the same scope as Gross Giving.');
 subsplashExpect($allGifts['count']===103 && $allGifts['net']===103*12000 && $allGifts['gross']===103*12345 && $allGifts['fees']===103*345
     && $allGifts['unmatchedCount']===14 && $allGifts['unmatchedNet']===14*12000 && $allGifts['anonymousCount']===1,
-    'Processed gifts count once, including unlinked Transfer Pending gifts and excluding pending payments.');
+    'The default dashboard counts processed gifts once, including unlinked Transfer Pending gifts and excluding pending payments.');
 subsplashExpect($allGifts['timeline']['2026-11-01']===[103,103*12000] && (int)$allGifts['summary']['mtd']===103*12000
+    && $allGifts['grossTimeline']['2026-11-01']===[103,103*12345]
     && (int)$allGifts['summary']['ytd']===103*12000 && array_sum($allGifts['groups']['Gift Type'])===$allGifts['net']
     && array_sum($allGifts['groups']['Funds and Sub-Funds'])===$allGifts['gross'],
     'The trend, calendar totals and breakdowns use the same gift population.');
@@ -242,7 +265,10 @@ subsplashExpect(array_filter(subsplashDonationChart($s,strtotime('2026-11-02 06:
     'The chart counts each included donation once at the provider time, regardless of the date of the sync.');
 $requests=[];subsplashQueue($s,false);$finish();subsplashExpect((int)$s->one('SELECT COUNT(*) n FROM marketing_donations d JOIN marketing_contacts c ON c.id=d.contact_id WHERE c.audience_id=?',[$s->audienceId])['n']===$total,'An empty incremental download preserves all prior gifts.');
 $stats=audienceJson(subsplashSettings($s)['stats_json']);
-$again=givingDashboard($s,givingWindow([],new DateTimeImmutable('2026-11-01 23:30:00',$zone)));
+$again=givingDashboard($s,$linkedWindow);
+subsplashExpect($again['paymentMethods']===$dashboard['paymentMethods']
+    && givingDashboard($s,$allWindow)['paymentMethods']===$allGifts['paymentMethods'],
+    'Incremental copies preserve payment methods in both scopes.');
 subsplashExpect($again['groups']===$dashboard['groups'] && $again['schedules']['forecast']===5500*26 && $stats['updated']===0 && $stats['added']===0,'Incremental copies preserve metadata and refresh commitments.');
 foreach (['active','increased','canceled','failed','long_term'] as $op) {
     [$sql,$params]=audienceCompileRules(['field'=>'giving:schedule','operator'=>$op],audienceRuleCatalog([],[],[]));
@@ -313,6 +339,7 @@ $s->write('UPDATE marketing_subsplash_state SET stats_json=? WHERE audience_id=?
 $s->write("UPDATE marketing_subsplash_gifts SET source_status='transfer pending' WHERE audience_id=? AND run_key=? AND remote_id=?",
     [$s->audienceId,$stats['checkpoint']['run'],subsplashFixtureId(104)]);
 $gifts[103]['status']='transfer pending';
+$gifts[3]['instrument_type']='Cash';
 $gifts[103]['updated_at']='2026-11-01T18:00:00Z';
 $beforeTransfer=$s->givingSummary($ids[0]);
 subsplashQueue($s,false);$finish();
@@ -322,6 +349,8 @@ subsplashExpect($stats['mode']==='full' && $stats['added']===1 && (int)$awaiting
     && (int)$awaiting['amount']===(int)$beforeTransfer['amount']+120,'An existing Transfer Pending gift enters lifetime giving during the upgrade refresh.');
 $pendingRows=$readGifts();
 $pendingTotals=givingDashboard($s,$allWindow);
+subsplashExpect(!isset($pendingTotals['paymentMethods']['check']) && $pendingTotals['paymentMethods']['cash']===24000,
+    'A payment method correction alone updates the published gift.');
 foreach ([5,12,103] as $index) {
     $gifts[$index]['status']='paid';
     $gifts[$index]['updated_at']=gmdate('Y-m-d\TH:i:s\Z',time()-90);
@@ -340,7 +369,7 @@ $s->write('UPDATE marketing_subsplash_gifts SET gross_cents=NULL,fee_cents=NULL 
 $s->write('UPDATE marketing_donations d JOIN marketing_contacts c ON d.contact_id=c.id SET d.gross_cents=NULL,d.fee_cents=NULL
     WHERE c.audience_id=? AND d.subsplash_id IS NOT NULL',[$s->audienceId]);
 subsplashQueue($s,false);$finish();
-$backfill=givingDashboard($s,givingWindow([],new DateTimeImmutable('2026-11-01 23:30:00',$zone)));
+$backfill=givingDashboard($s,$linkedWindow);
 subsplashExpect(audienceJson(subsplashSettings($s)['stats_json'])['mode']==='full'
     && $backfill['count']>0 && $backfill['known']===$backfill['count'] && $backfill['gross']-$backfill['fees']===$backfill['net'],
     'The first authorized sync backfills unchanged gifts and reconciles all gross amounts and fees.');
@@ -373,25 +402,103 @@ $cutoff=['at'=>gmdate('Y-m-d H:i:s',time()-3600),'contact'=>(int)$s->one('SELECT
 $flowId=$s->saveFlow('Sync test '.$suffix,audienceFlowDefault('donor-large'));
 $s->write("UPDATE marketing_flows SET state='running',cursor_json=? WHERE id=?",[json_encode(['giving_after'=>$cutoff],JSON_THROW_ON_ERROR),$flowId]);
 $newAt=gmdate('Y-m-d\TH:i:s\Z',time()-90);
-$newIndex=count($gifts);
-$gifts[]=array_replace(subsplashFixtureGift(701,6),['updated_at'=>$newAt,'auth_date'=>$newAt,'status'=>'pending']);
-subsplashQueue($s,false);$finish();
-$gifts[$newIndex]['status']='transfer pending';
-$gifts[]=array_replace(subsplashFixtureGift(702,6),['updated_at'=>$newAt,'auth_date'=>gmdate('Y-m-d\TH:i:s\Z',time()-7200)]);
-$extraSchedule=['id'=>subsplashFixtureId(988),'created_at'=>$newAt,'status'=>'active','_embedded'=>['profile'=>['id'=>subsplashFixtureId(6)]]];
 $events=static fn()=>array_column($s->all("SELECT event_type FROM marketing_contact_events WHERE contact_id=? AND id>?
     AND event_type IN ('gift_recurring','gift_canceled','donation_added') ORDER BY id",[$new['id'],$cutoff['contact']]),'event_type');
+$gifts[]=array_replace(subsplashFixtureGift(702,6),['updated_at'=>$newAt,'auth_date'=>gmdate('Y-m-d\TH:i:s\Z',time()-7200)]);
+subsplashQueue($s,false);$finish();
+$achNow=(new DateTimeImmutable($newAt))->setTimezone($zone);
+$achWindow=givingWindow(['range'=>'30','scope'=>'audience'],$achNow);
+$inclusiveWindow=givingWindow(['range'=>'30'],$achNow);
+$baseline=givingDashboard($s,$achWindow);
+$lifetime=$s->givingSummary((int)$new['id']);
+$newIndex=count($gifts);
+$ach=['updated_at'=>$newAt,'auth_date'=>$newAt,'status'=>'pending','instrument_type'=>'ACH',
+    'total_amount'=>['value'=>50505,'currency'=>'USD'],'total_fee'=>['value'=>505,'currency'=>'USD']];
+$gifts[]=$ach+subsplashFixtureGift(701,6);
+subsplashQueue($s,false);$finish();
+$processing=givingDashboard($s,$achWindow);
+subsplashExpect($processing['count']===$baseline['count']+1 && $processing['net']===$baseline['net']+50000
+    && $processing['gross']===$baseline['gross']+50505 && $processing['fees']===$baseline['fees']+505
+    && $processing['pendingCount']===1 && $processing['pendingNet']===50000
+    && (int)$processing['summary']['pending_mtd']===50000 && (int)$processing['summary']['pending_ytd']===50000
+    && $processing['donors'][$new['id']]['net']===($baseline['donors'][$new['id']]['net']??0)+50000
+    && $processing['paymentMethods']['ach']===($baseline['paymentMethods']['ach']??0)+50000
+    && array_sum(array_column($processing['timeline'],1))===$processing['net']
+    && array_sum(array_column($processing['grossTimeline'],1))===$processing['gross']
+    && $s->givingSummary((int)$new['id'])===$lifetime && $events()===[],
+    'Matched pending ACH is provisional across the dashboard and has no impact on lifetime giving or flows.');
+$gifts[$newIndex]['status']='transfer pending';
+$extraSchedule=['id'=>subsplashFixtureId(988),'created_at'=>$newAt,'status'=>'active','_embedded'=>['profile'=>['id'=>subsplashFixtureId(6)]]];
 subsplashQueue($s,false);$finish();
 subsplashExpect($events()===['donation_added','gift_recurring'],'Only a new, post-activation gift and a fresh recurring commitment publish events.');
+$transferring=givingDashboard($s,$achWindow);
+$processedLifetime=$s->givingSummary((int)$new['id']);
+subsplashExpect($transferring['pendingCount']===0 && $transferring['pendingNet']===0
+    && $transferring['net']===$processing['net'] && $transferring['count']===$processing['count']
+    && $transferring['gross']===$processing['gross'] && $transferring['fees']===$processing['fees']
+    && $transferring['timeline']===$processing['timeline'] && $transferring['donors']===$processing['donors']
+    && (int)$processedLifetime['total']===(int)$lifetime['total']+1,
+    'Transfer Pending moves ACH into history without changing the dashboard amounts, counts or attribution.');
 $gifts[$newIndex]['status']='paid';
 subsplashQueue($s,false);$finish();
-subsplashExpect($events()===['donation_added','gift_recurring'],'Pending to Transfer Pending to Paid produces one giving event.');
+subsplashExpect($events()===['donation_added','gift_recurring'] && givingDashboard($s,$achWindow)===$transferring
+    && $s->givingSummary((int)$new['id'])===$processedLifetime,
+    'Pending ACH to Transfer Pending to Paid produces one gift and one giving event.');
 $extraSchedule['status']='canceled';
 subsplashQueue($s,false);$finish();
 subsplashExpect($events()===['donation_added','gift_recurring','gift_canceled'],'Explicit cancellation publishes one event.');
 $extraSchedule=null;
 subsplashQueue($s,false);$finish();
 subsplashExpect(count($events())===3,'A missing schedule is not a cancellation.');
+
+// A previous release kept only the IDs of pending payments. The next authorized
+// full refresh must restore unchanged ACH payments even outside the delta window.
+$oldCheckpoint=audienceJson(subsplashSettings($s)['stats_json']);
+$oldCheckpoint['checkpoint']['version']=SUBSPLASH_SNAPSHOT_VERSION-1;
+$s->write('UPDATE marketing_subsplash_state SET stats_json=? WHERE audience_id=?',[json_encode($oldCheckpoint,JSON_THROW_ON_ERROR),$s->audienceId]);
+$beforeLinked=givingDashboard($s,$achWindow);
+$beforeInclusive=givingDashboard($s,$inclusiveWindow);
+$achEmail="ach-existing-$suffix@example.invalid";
+$achContact=$s->savePerson(['email'=>$achEmail,'email_status'=>'non-subscribed']);
+foreach ([8=>$achEmail,9=>"ach-new-$suffix@example.invalid"] as $profileId=>$mail) {
+    $profiles[subsplashFixtureId($profileId)]=['id'=>subsplashFixtureId($profileId),'org_key'=>'TEST0001',
+        'email'=>$mail,'phone'=>'2535550155','status'=>'active'];
+}
+$beforePerson=$s->person($achContact);
+$achStart=count($gifts);
+$unchangedAch=['updated_at'=>'2020-01-01T00:00:00Z']+$ach;
+foreach ([6,8,9,7] as $i=>$profileId) $gifts[]=$unchangedAch+subsplashFixtureGift(703+$i,$profileId);
+unset($gifts[$achStart+3]['_embedded']['profile']);
+subsplashQueue($s,false);$finish();
+$linkedAch=givingDashboard($s,$achWindow);
+$allAch=givingDashboard($s,$inclusiveWindow);
+subsplashExpect($linkedAch['pendingCount']===2 && $linkedAch['pendingNet']===100000
+    && $linkedAch['count']===$beforeLinked['count']+2 && $linkedAch['donors'][$achContact]['net']===50000
+    && $allAch['pendingCount']===4 && $allAch['pendingNet']===200000 && $allAch['count']===$beforeInclusive['count']+4
+    && $allAch['unmatchedCount']===$beforeInclusive['unmatchedCount']+2 && $allAch['anonymousCount']===$beforeInclusive['anonymousCount']+1
+    && !$s->one('SELECT id FROM marketing_contacts WHERE email=?',[$profiles[subsplashFixtureId(9)]['email']])
+    && $s->person($achContact)===$beforePerson && count($events())===3,
+    'Equal pending ACH payments retain distinct IDs, respect the visibility switch and never create or enrich contacts.');
+$yesterday=$achNow->modify('-1 day')->format('Y-m-d');
+$historic=givingDashboard($s,givingWindow(['range'=>'custom','start'=>$yesterday,'end'=>$yesterday,'scope'=>'audience'],$achNow));
+subsplashExpect(!$historic['pendingCount'] && !$historic['pendingNet'] && (int)$historic['summary']['pending_ytd']===100000,
+    'The selected-period notice is independent of year-to-date pending amounts.');
+subsplashQueue($s,false);$finish();
+subsplashExpect(givingDashboard($s,$inclusiveWindow)===$allAch,'An unchanged incremental sync keeps pending ACH once.');
+foreach (['paid','failed','failed','failed'] as $i=>$status) {
+    $gifts[$achStart+$i]['updated_at']=$newAt;
+    $gifts[$achStart+$i]['status']=$status;
+}
+subsplashQueue($s,false);processSubsplashSync($db,$transport);
+subsplashExpect(givingDashboard($s,$inclusiveWindow)===$allAch,'Staged status changes cannot alter published dashboard totals.');
+$finish();
+$afterAch=givingDashboard($s,$inclusiveWindow);
+subsplashExpect(!$afterAch['pendingCount'] && !$afterAch['pendingNet'] && $afterAch['count']===$beforeInclusive['count']+1
+    && $afterAch['net']===$beforeInclusive['net']+50000 && $afterAch['gross']===$beforeInclusive['gross']+50505
+    && $afterAch['fees']===$beforeInclusive['fees']+505 && $afterAch['unmatchedCount']===$beforeInclusive['unmatchedCount']
+    && (int)$s->givingSummary((int)$new['id'])['total']===(int)$processedLifetime['total']+1
+    && (int)$s->givingSummary($achContact)['total']===0 && $events()===['donation_added','gift_recurring','gift_canceled','donation_added'],
+    'Direct Pending to Paid posts one gift and one event. Failed payments disappear and never enter lifetime giving.');
 $s->write("UPDATE marketing_flows SET state='paused' WHERE id=?",[$flowId]);
 
 $before=$s->givingSummary($ids[0]);$pauseDuringRequest=true;subsplashQueue($s,false);processSubsplashSync($db,$transport);

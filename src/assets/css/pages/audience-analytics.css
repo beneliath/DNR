@@ -218,6 +218,80 @@ html:has(.analytics-report-layout){scrollbar-gutter:stable}
 .giving-dashboard{container-type:inline-size;min-width:0;grid-template-columns:minmax(0,1fr)}
 @container(min-width:1040px) and (max-width:1220px){.giving-dashboard .analytics-filters .date-picker-field{width:178px}}
 .giving-results{display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
+.giving-charts{display:grid;gap:16px;grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+@container(min-width:701px) and (max-width:950px){.giving-charts .giving-methods{padding-inline:14px}}
+@container(max-width:700px){.giving-charts{grid-template-columns:minmax(0,1fr)}}
+.giving-time,.giving-methods{container-type:inline-size}
+.giving-methods{display:flex;flex-direction:column}
+.giving-dashboard .giving-charts header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
+.giving-charts h2{text-wrap:balance}
+.giving-time>header span{grid-column:1/-1;grid-row:2}
+@container(min-width:410px){
+  .giving-dashboard .giving-time>header{grid-template-columns:minmax(0,1fr) auto auto}
+  .giving-time>header span{grid-area:auto}
+}
+.giving-basis-toggle{
+  position:relative;display:grid;grid-template-columns:repeat(2,1fr);padding:3px;border-radius:99px;
+  border:1px solid var(--audience-border);background:var(--audience-hover);font-size:var(--analytics-note-size)
+}
+.giving-basis-toggle::before{
+  content:"";position:absolute;inset:3px auto 3px 3px;width:calc(50% - 3px);
+  background:var(--audience-primary);border-radius:inherit
+}
+.giving-basis-toggle:has([value=gross]:checked)::before{transform:translateX(100%)}
+@media(prefers-reduced-motion:no-preference){.giving-basis-toggle::before{transition:transform .16s ease}}
+.giving-basis-toggle label{
+  position:relative;display:grid;place-items:center;min-height:28px;margin:0;padding:0 10px;
+  color:var(--audience-muted);font-weight:600;cursor:pointer
+}
+.giving-basis-toggle input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.giving-basis-toggle label:has(:checked){color:var(--audience-primary-text)}
+.giving-basis-toggle:has(:focus-visible){outline:2px solid var(--audience-link);outline-offset:3px}
+.giving-methods .giving-chart-view{margin:auto 0}
+.giving-chart-view small{display:block;margin-top:10px;text-align:center;color:var(--audience-muted)}
+.giving-charts>section:has([value=net]:checked) [data-giving-basis=gross],
+.giving-charts>section:has([value=gross]:checked) [data-giving-basis=net]{display:none}
+.giving-method-chart{
+  display:grid;gap:7px 10px;align-items:center;grid-template-columns:1fr auto auto;
+  width:100%;max-width:400px;margin:auto;line-height:1.35;
+  font-size:var(--analytics-note-size);font-variant-numeric:tabular-nums
+}
+.giving-method-card{--method-color:#3072ef}
+.giving-method-check{--method-color:#79a6fa}
+.giving-method-ach{--method-color:#80bc46}
+.giving-method-cash{--method-color:#e61950}
+html.dark-mode .giving-method-cash{--method-color:#ff5072}
+.giving-method-other{--method-color:#f7b40b}
+.giving-method-unknown{--method-color:#9296a5}
+.giving-method-chart svg{grid-column:1/-1;width:min(100%,144px);margin:0 auto 10px;overflow:visible}
+.giving-method-chart g{stroke:var(--method-color)}
+.giving-method-chart path{display:none;stroke-linecap:round}
+.giving-method-label{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:baseline;overflow-wrap:anywhere}
+.giving-method-label span:first-child{display:flex;align-items:center;gap:7px;font-weight:600}
+.giving-method-label span:first-child::before{content:"";flex:none;width:10px;height:10px;border-radius:50%;background:var(--method-color)}
+.giving-method-label strong,.giving-method-label span:last-child{text-align:right}
+.giving-method-label span:last-child{color:var(--audience-muted)}
+@container(max-width:260px){
+  .giving-method-chart{grid-template-columns:auto minmax(0,1fr) auto;column-gap:6px}
+  .giving-basis-toggle label{padding-inline:6px}
+  .giving-method-chart svg{width:min(100%,126px)}
+}
+@container(max-width:200px){
+  .giving-method-chart{grid-template-columns:minmax(0,1fr) auto}
+  .giving-method-label strong{grid-column:1/-1;grid-row:2;text-align:left;padding-left:17px}
+}
+/* The SVG is 120 units wide in a 400 × 252 layout. Its leaders meet three rows of HTML labels. */
+@container(min-width:22em){
+  .giving-method-callouts{grid-template-columns:27% 8% 30% 8% 27%;grid-template-rows:repeat(3,1fr);aspect-ratio:400/252;gap:0}
+  .giving-method-callouts svg{grid-column:3;grid-row:1/-1;width:100%;margin:0}
+  .giving-method-callouts path{display:block}
+  .giving-method-callouts .giving-method-label{display:flex;flex-direction:column;align-items:flex-start;grid-column:5}
+  .giving-method-callouts .giving-method-label span:first-child::before{display:none}
+  .giving-method-callouts [data-side=left]{grid-column:1;align-items:flex-end}
+  .giving-method-callouts [data-row="1"]{grid-row:1}
+  .giving-method-callouts [data-row="2"]{grid-row:2}
+  .giving-method-callouts [data-row="3"]{grid-row:3}
+}
 /* Leave room for the pinned dashboard title and a gap above the first row. */
 #giving-summary{scroll-margin-top:calc(var(--audience-shell-offset) + var(--audience-topbar-height,68px) + var(--analytics-heading-height,88px) + 16px)}
 .giving-dashboard .analytics-card{min-width:0}
@@ -266,9 +340,9 @@ html:has(.analytics-report-layout){scrollbar-gutter:stable}
 .giving-tooltip strong{width:100%;text-align:center}
 .giving-tooltip span{display:flex;align-items:center;gap:6px}
 .giving-tooltip [data-giving-gifts]{color:var(--audience-link)}
-.giving-tooltip [data-giving-net]{color:var(--amount-color)}
+.giving-tooltip [data-giving-amount]{color:var(--amount-color)}
 .giving-tooltip span::before{content:"";background:currentColor;border-radius:2px;width:7px;height:11px}
-.giving-tooltip [data-giving-net]::before{width:14px;height:3px}
+.giving-tooltip [data-giving-amount]::before{width:14px;height:3px}
 /* On narrow cards the readout shares the legend's space without moving the plot. */
 @container(max-width:800px){
   .giving-key:first-of-type{min-height:60px;margin-bottom:12px}

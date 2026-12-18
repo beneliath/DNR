@@ -117,14 +117,30 @@ function subsplashProfileDetails(array $row): array
     return $details;
 }
 
-/** Processed USD gifts, net of fees, including gifts awaiting bank transfer. */
+/** Only retain the reporting category, never an instrument ID, description or digits. */
+function subsplashPaymentMethod(array $row): ?string
+{
+    foreach ([$row['instrument_type'] ?? null, $row['_embedded']['instrument']['type'] ?? null] as $type) {
+        if (!is_string($type) || trim($type)==='') continue;
+        return match (strtolower(trim($type))) {
+            'visa','mastercard','american express','discover','jcb','diners club','card'=>'card',
+            'ach'=>'ach', 'check'=>'check', 'cash'=>'cash',
+            default=>'other',
+        };
+    }
+    return null;
+}
+
+/** Processed USD gifts and the dashboard-only details of pending ACH payments. */
 function subsplashGift(array $row, string $org): array
 {
     $id = subsplashUuid($row['id'] ?? null);
     if (($row['org_key'] ?? null) !== $org) throw new SubsplashException('Subsplash returned data for a different organization.');
     $status = is_string($row['status'] ?? null) ? strtolower(trim($row['status'])) : '';
     $gift = ['id'=>$id, 'profile_id'=>null, 'donated_at'=>null, 'amount'=>null, 'status'=>$status, 'reason'=>''];
-    if (!in_array($status, AUDIENCE_PROCESSED_DONATION_STATUSES, true)) {
+    $method = subsplashPaymentMethod($row);
+    $pendingAch = $status === 'pending' && $method === 'ach';
+    if (!$pendingAch && !in_array($status, AUDIENCE_PROCESSED_DONATION_STATUSES, true)) {
         if (!in_array($status, ['pending','failed','refunded','partial refund','disputed','deleted'], true)) {
             throw new SubsplashException('Subsplash returned an unknown donation status.');
         }
@@ -147,16 +163,19 @@ function subsplashGift(array $row, string $org): array
     $net = $money['value'] - $fee['value'];
     if ($net === 0) { $gift['reason'] = 'The donation has no positive net amount.'; return $gift; }
     $profile = $row['_embedded']['profile']['id'] ?? null;
-    // A processed gift can lack a donor. Keep its financial details in the snapshot.
+    // A gift can lack a donor. Keep its financial details in the snapshot.
     // Publication to a connection still requires a matched profile.
     if ($profile !== null) $gift['profile_id'] = subsplashUuid($profile);
     $date = $row['auth_date'] ?? '';
     if (!is_string($date) || !preg_match('/(?:Z|[+-]\d{2}:?\d{2})$/D', $date)) throw new SubsplashException('Subsplash returned a donation timestamp without a UTC offset.');
     try { $gift['donated_at'] = audienceDonationTimestamp($date, '', 'UTC'); }
     catch (InvalidArgumentException) { throw new SubsplashException('Subsplash returned an invalid donation timestamp.'); }
-    $gift['amount'] = intdiv($net, 100).'.'.str_pad((string)($net % 100), 2, '0', STR_PAD_LEFT);
+    // Only positive posted amounts enter contact history and trigger donation events.
+    // Keep pending ACH in the snapshot with exact gross and fee cents until it clears.
+    if (!$pendingAch) $gift['amount'] = intdiv($net, 100).'.'.str_pad((string)($net % 100), 2, '0', STR_PAD_LEFT);
     $gift['gross_cents'] = $money['value'];
     $gift['fee_cents'] = $fee['value'];
+    $gift['payment_method'] = $method;
     $gift['frequency'] = in_array($row['frequency'] ?? '', ['one_time','recurring'], true) ? $row['frequency'] : null;
     // A donor may have multiple independent recurring plans, including ones for the same amount.
     $gift['recurring_id'] = $gift['frequency'] === 'recurring' && isset($embedded['recurring']['id'])

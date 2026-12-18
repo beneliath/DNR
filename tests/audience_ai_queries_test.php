@@ -566,6 +566,8 @@ $expect(str_contains($unknown['summary'],'unknown') && !str_contains($unknown['s
 $mixed=audienceAiGivingReport('recurring',array_replace($noFees,['groups'=>['Gift Type'=>['Recurring'=>3500,'Unspecified'=>6500]]]),$dates);
 $expect(str_contains($mixed['summary'],'35.0%') && str_contains($mixed['summary'],'$65.00'),'Unknown gift types stay in the denominator and are disclosed.');
 foreach(array_keys(AUDIENCE_AI_GIVING_QUESTIONS) as $topic) {
+    $pending=audienceAiGivingReport($topic,['pendingCount'=>1,'pendingNet'=>2550]+$noFees,$dates);
+    $expect(str_contains($pending['limitations'][0],'1 pending ACH gift totaling $25.50 net'),'Each report discloses pending ACH in the selected totals.');
     $empty=audienceAiGivingReport($topic,array_replace($noFees,['net'=>0,'count'=>0,'groups'=>['Gift Type'=>[]]]),$dates);
     $expect(str_contains($empty['summary'],'No donations'),'Each report explains an empty period.');
 }

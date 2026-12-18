@@ -7,6 +7,9 @@ $schedulesOpen = isset($_GET['schedule_page']);
 $projected = $schedules['available'] && (!$schedules['active'] || $schedules['unknown']<$schedules['active']);
 $fmtDay = static fn($date)=>$date->format('M j, Y');
 $givingParams = givingDashboardParams($w);
+$givingCharts = ['trend_basis'=>'Giving Over Time','payment_basis'=>'Gifts by Payment Method'];
+$chartBasis = ($_GET['trend_basis'] ?? $_GET['payment_basis'] ?? '')==='gross' ? 'gross' : 'net';
+if ($chartBasis==='gross') $givingParams['trend_basis'] = $givingParams['payment_basis'] = 'gross';
 $analyticsAiQuery = ['view'=>'assistant','mode'=>'analytics','dataset'=>'giving']
     + array_intersect_key($givingParams,array_flip(['start','end','compare','scope']));
 $hideUnmatched = $w['scope']==='audience';
@@ -17,13 +20,14 @@ $donorsOpen = isset($_GET['cohort']) || isset($_GET['giving_page']);
 if ($donorsOpen) $givingParams['cohort'] = $selected;
 $partial = $g['known'] > 0 && $g['known'] < $g['count'] ? ' (Partial)' : '';
 $coverage = number_format($g['known']).' of '.number_format($g['count']).' '.($g['count']===1?'gift':'gifts').' with fee details';
+$netNote = static fn(int $pending) => $pending ? 'Net giving · '.givingUsd($pending).' pending ACH' : 'Net giving';
 $cards = [
     ['Net Giving',givingUsd($g['net']),givingUsd($g['previous']).' prior'],
     ['Gross Giving'.$partial,givingUsd($g['known'] ? $g['gross'] : null),$coverage],
     ['Average Gift',givingUsd($g['count'] ? (int)round($g['net']/$g['count']) : null),'Net per donation'],
     ['Donor Retention',$g['retention']===null?'—':$g['retention'].'%',count($g['cohorts']['retained']).' of '.$g['priorDonors'].' prior donors'],
-    ['Month to Date',givingUsd((int)$g['summary']['mtd']),'Net giving'],
-    ['Year to Date',givingUsd((int)$g['summary']['ytd']),'Net giving'],
+    ['Month to Date',givingUsd((int)$g['summary']['mtd']),$netNote((int)($g['summary']['pending_mtd'] ?? 0))],
+    ['Year to Date',givingUsd((int)$g['summary']['ytd']),$netNote((int)($g['summary']['pending_ytd'] ?? 0))],
     ['Donations',number_format($g['count']),number_format($g['priorCount']).' prior'],
     ['Processing Fees'.$partial,givingUsd($g['known'] ? $g['fees'] : null),$coverage],
 ];
@@ -34,7 +38,7 @@ $cards = [
 </aside>
 <div class="analytics-workspace giving-dashboard">
 <section class="analytics-card">
-    <form method="get" action="audience.php#giving-summary" class="analytics-filters" data-giving-filters>
+    <form method="get" action="audience.php" id="giving-filters" class="analytics-filters" data-giving-filters>
         <?php audienceInputs(['view'=>'analytics','section'=>'giving']); ?>
         <?php if ($donorsOpen) audienceInputs(['cohort'=>$selected]); ?>
         <label>Period<select name="range"><?php foreach ($rangeNames as $key=>$name): ?><option value="<?= $key ?>"<?= $w['range']===(string)$key?' selected':'' ?>><?= $name ?></option><?php endforeach; ?></select></label>
@@ -43,9 +47,9 @@ $cards = [
         <?php endforeach; ?>
         <label>Compare With<select name="compare"><option value="previous">Previous Period</option><option value="year"<?= $w['compare']==='year'?' selected':'' ?>>Same Dates Last Year</option></select></label>
         <button class="primary" type="submit" name="scope" value="<?= $w['scope'] ?>">Apply</button>
-        <button class="giving-scope" role="switch" type="submit" formaction="audience.php"
+        <button class="giving-scope" role="switch" type="submit"
             name="scope" value="<?= $hideUnmatched?'subsplash':'audience' ?>" aria-checked="<?= $hideUnmatched?'true':'false' ?>"
-            aria-description="Both views include all gifts linked to audience contacts. Turn off to also include processed Subsplash gifts without a matching audience email.">
+            aria-description="Both views include linked gifts, including pending ACH payments. Turn off to include Subsplash gifts without a matching audience email.">
             Hide Non-Attributable Gifts
         </button>
     </form>
@@ -57,6 +61,10 @@ $cards = [
                 Includes <strong><?= number_format($g['unmatchedCount']) ?> <?= $g['unmatchedCount']===1?'gift':'gifts' ?> · <?= givingUsd($g['unmatchedNet']) ?> net</strong> without a matching audience email.
                 <?php else: ?>No unmatched Subsplash gifts in this period.<?php endif; ?>
             <?php endif; ?>
+            <?php if (!empty($g['pendingCount'])): ?>
+                <?php if (!$hideUnmatched): ?><br><?php endif; ?>
+                Includes <strong><?= number_format($g['pendingCount']) ?> pending ACH <?= $g['pendingCount']===1?'gift':'gifts' ?> totaling <?= givingUsd($g['pendingNet']) ?> net</strong>, subject to bank clearance.
+            <?php endif; ?>
         </span>
     </p>
     <p class="audience-help" role="alert" data-giving-error hidden>Couldn’t update giving totals. Your previous results are still shown. Try again.</p>
@@ -67,12 +75,42 @@ $cards = [
     <section class="analytics-card"><h2><?= $label ?></h2><strong><?= $h($value) ?></strong><small><?= $h($note) ?></small></section>
     <?php endforeach; ?>
 </div>
-<section class="analytics-card">
-    <header><h2>Giving Over Time</h2><span><?= $w['days']>120?'Monthly':'Daily' ?> · USD</span></header>
-    <?php if ($g['count']): ?>
-    <?php require __DIR__.'/giving-trend.php'; ?>
-    <?php else: ?><p>No gifts in this period. Choose a longer period to see earlier donations.</p><?php endif; ?>
+<div class="giving-charts">
+<?php foreach ($givingCharts as $field=>$title): $isTrend = $field==='trend_basis'; ?>
+<section class="analytics-card <?= $isTrend?'giving-time':'giving-methods' ?>">
+    <header>
+        <h2><?= $title ?></h2>
+        <?php if ($isTrend): ?><span><?= $w['days']>120?'Monthly':'Daily' ?> · USD</span><?php endif; ?>
+        <div class="giving-basis-toggle" role="radiogroup" aria-label="<?= $title ?> in USD">
+            <?php foreach (['net'=>'Net','gross'=>'Gross'] as $basis=>$caption): ?>
+            <label><input type="radio" form="giving-filters" name="<?= $field ?>" value="<?= $basis ?>"<?= $chartBasis===$basis?' checked':'' ?>><?= $caption ?></label>
+            <?php endforeach; ?>
+        </div>
+    </header>
+    <?php if (!$g['count']): ?>
+    <p>No gifts in this period.<?= $isTrend?' Choose a longer period to see earlier donations.':'' ?></p>
+    <?php else: ?>
+    <?php foreach (['net','gross'] as $basis): ?>
+    <div class="giving-chart-view" data-giving-basis="<?= $basis ?>">
+        <?php if ($basis==='gross' && !$g['known']): ?>
+        <p>Gross amounts are unavailable for these gifts.</p>
+        <?php else: ?>
+        <?php if ($isTrend): ?>
+            <?php require __DIR__.'/giving-trend.php'; ?>
+        <?php else: ?>
+            <?php $methods = $basis==='gross' ? $g['grossPaymentMethods'] : $g['paymentMethods']; ?>
+            <?php require __DIR__.'/giving-payment-methods.php'; ?>
+        <?php endif; ?>
+        <?php if ($basis==='gross' && $partial): ?>
+        <small>Partial · <?= $coverage ?></small>
+        <?php endif; ?>
+        <?php endif; ?>
+    </div>
+    <?php endforeach; ?>
+    <?php endif; ?>
 </section>
+<?php endforeach; ?>
+</div>
 <?php require __DIR__.'/giving-donors.php'; ?>
 <section class="analytics-card giving-disclosure" id="giving-recurring">
     <header><h2><button type="button" aria-controls="giving-schedule-list" aria-expanded="<?= $schedulesOpen?'true':'false' ?>">Recurring Gifts</button></h2><span><?= $schedules['available']?'Current schedules':'Schedules unavailable' ?></span></header>

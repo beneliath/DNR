@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -7 650 136">
+  <defs>
+    <linearGradient id="ruby" x2="0" y2="82" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#e5092e"/><stop offset=".32" stop-color="#ff3640"/><stop offset=".66" stop-color="#ed1230"/><stop offset="1" stop-color="#bd0327"/>
+    </linearGradient>
+    <pattern id="mint" patternUnits="userSpaceOnUse" width="28" height="28" patternTransform="rotate(31)">
+      <path fill="#e4102b" d="M0 0h28v28H0z"/><path fill="#fff8ed" d="M0 0h10v28H0zM14 0h3v28h-3z"/>
+    </pattern>
+    <path id="r" d="M3 51L4 42C0 30 15 28 16 37Q17 43 12 48C18 45 23 32 32 34C43 36 30 55 45 45L45 52C32 64 22 58 24 44Q18 49 15 64L14 80Q8 84 1 81L3 58Z"/>
+    <path id="s" d="M0 56C3 51 5 45 6 38C7 32 20 29 21 34C20 49 42 59 30 74Q39 69 47 51L49 57C41 76 28 82 16 83C2 84 -5 72 2 66C9 60 16 71 8 74Q20 83 17 63L12 46Q8 55 1 61Z"/>
+    <g id="script" transform="matrix(1 0 -.3 1 25 0)" fill-rule="evenodd">
+      <!-- Merry -->
+      <path d="M-9 31C-19 9 9 -5 28 4Q31 7 30 15L31 52L56 6Q62 0 73 4L70 54L96 6Q101 -1 114 4C104 30 98 78 110 73L123 55L125 61C107 99 81 84 88 52L93 25L65 79Q59 84 51 79L53 27L25 80Q21 85 14 79L16 11C5 9 -6 22 6 31Q-1 43 -9 31Z"/>
+      <path transform="translate(114)" d="M16 64C14 84 34 77 46 56L49 60C28 98 -8 85 1 53C8 25 49 26 36 51C32 59 22 63 16 64ZM16 58C33 52 32 30 23 43Q17 49 16 58Z"/>
+      <use href="#r" x="157"/><use href="#r" x="197"/>
+      <path transform="translate(238)" d="M1 53Q2 49 3 37Q10 32 18 35C13 52 10 82 20 70Q28 61 29 37Q37 32 44 35L39 80Q53 76 53 68Q55 79 38 87C34 123 -8 130 -5 106Q-4 94 22 85L25 70C13 92 -3 84 0 53ZM21 92Q-1 103 5 110Q15 114 21 92Z"/>
+      <!-- Christmas -->
+      <path transform="translate(310)" d="M57 34C34 43 42 13 53 16C48 -3 13 36 19 62C24 80 52 77 76 45L77 51C50 99 -8 89 1 41C8 0 66 -15 65 12Q65 26 57 34Z"/>
+      <path transform="translate(384)" d="M1 81L5 33C8 -15 57 -12 19 40L16 53Q26 31 38 34C55 37 31 96 57 51L58 59C47 91 23 89 28 64C37 20 16 56 15 80Q9 84 1 81ZM20 30Q37 3 29 9Q23 14 20 30Z"/>
+      <use href="#r" x="437"/>
+      <path transform="translate(477)" d="M0 50Q1 47 3 37Q11 32 18 35C13 61 10 90 32 49L34 56C23 88 -5 94 0 54Z"/>
+      <use href="#s" x="505"/>
+      <path transform="translate(549)" d="M0 57Q2 51 3 37L-9 37L-7 32L4 31L7 16Q16 10 23 13L19 30L28 29L26 35L18 36C12 73 10 91 36 52L36 60C23 90 -4 93 0 58Z"/>
+      <path transform="translate(581)" d="M1 56L3 36Q11 32 17 35L15 53Q26 24 38 37Q41 42 39 53Q50 28 62 35C78 44 52 96 78 55L80 60C66 94 45 87 51 60C59 22 40 58 38 80Q31 83 24 81C34 13 16 57 14 80Q7 83 0 81L1 58Z"/>
+      <path transform="translate(657)" d="M30 40L32 36Q39 32 46 35C41 58 38 93 62 49L65 56C50 85 35 91 29 72C19 91 -7 86 1 55Q10 23 30 40ZM28 47C20 27 8 76 19 73Q26 70 28 47Z"/>
+      <use href="#s" x="715"/>
+    </g>
+    <path id="swash" d="M286 112C442 76 586 113 710 97Q748 92 768 81Q736 108 667 111C517 116 456 86 286 112Z"/>
+    <path id="star" d="M0 -13Q1 -2 10 0Q1 2 0 13Q-1 2 -10 0Q-1 -2 0 -13"/>
+  </defs>
+  <g transform="scale(.81 1)" stroke-linejoin="round">
+    <use href="#script" stroke="#8f0b26" stroke-width="8" transform="translate(0 2.5)" fill="#8f0b26"/>
+    <use href="#script" stroke="#fff7ec" stroke-width="7.5" fill="#fff7ec"/>
+    <use href="#script" fill="url(#ruby)"/>
+    <!-- Peppermint bands follow the broad strokes of M and C. -->
+    <g transform="matrix(1 0 -.3 1 25 0)" fill="#fff9f1">
+      <path d="M15.5 23Q24 30 30.5 30L30.6 39Q23 38 15.3 32ZM15.2 36Q24 43 30.6 43V46Q23 46 15.2 39Z"/>
+      <path d="M54.6 33Q62 39 71.4 40L70.8 49Q61 48 52.4 41ZM52.4 45Q61 52 70.6 53L70.4 56Q61 55 52.2 48Z"/>
+      <path d="M89 44Q95 50 104.3 51L103.8 60Q95 59 87.8 53ZM87.4 57Q95 63 103.8 64L104 67Q95 66 87.2 60Z"/>
+      <path d="M320.5 19Q328 29 335 30L331 39Q322 37 315.1 28ZM313.5 32Q320 41 330 43L329.1 46Q319 44 312.5 35Z"/>
+    </g>
+    <use href="#swash" stroke="#fff7ec" stroke-width="4" fill="url(#mint)" paint-order="stroke"/>
+    <g fill="#ffd55d" stroke="#fff5cc" stroke-width="1.5">
+      <use href="#star" x="506" y="16"/><use href="#star" x="304" y="18"/><use href="#star" x="754" y="12"/>
+    </g>
+  </g>
+</svg>
