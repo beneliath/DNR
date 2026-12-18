@@ -52,7 +52,8 @@ if ($childPid === 0) {
     }
     stream_set_timeout($connection, 5);
     fwrite($connection, "* OK DNR test IMAP ready\r\n");
-    $expectedCommands = ['LOGIN', 'SELECT', 'UID SEARCH', 'UID SEARCH', 'UID FETCH', 'UID STORE', 'LOGOUT'];
+    $expectedCommands = ['LOGIN', 'SELECT', 'UID SEARCH', 'UID SEARCH', 'UID FETCH', 'UID STORE',
+        'LIST', 'LIST', 'EXAMINE', 'UID FETCH', 'LOGOUT'];
     foreach ($expectedCommands as $expectedCommand) {
         $line = fgets($connection);
         if (!is_string($line)
@@ -65,6 +66,13 @@ if ($childPid === 0) {
         $tag = $matches[1];
         if ($expectedCommand === 'SELECT') {
             fwrite($connection, "* 1 EXISTS\r\n* OK [UIDVALIDITY 918273] UIDs valid\r\n* OK [UIDNEXT 10] Predicted next UID\r\n");
+        } elseif ($expectedCommand === 'LIST') {
+            if (trim($matches[2]) === 'LIST "" "Labels/MOED Correspondence"') {
+                fwrite($connection, "* LIST (\\HasNoChildren) \"/\" \"Labels/MOED Correspondence\"\r\n");
+            }
+        } elseif ($expectedCommand === 'EXAMINE') {
+            if (trim($matches[2]) !== 'EXAMINE "Labels/MOED Correspondence"') exit(6);
+            fwrite($connection, "* 1 EXISTS\r\n* OK [UIDVALIDITY 123] UIDs valid\r\n* OK [UIDNEXT 8] Predicted next UID\r\n");
         } elseif ($expectedCommand === 'UID SEARCH') {
             if (!in_array(trim($matches[2]), ['UID SEARCH UNSEEN', 'UID SEARCH UID 7:9'], true)) exit(4);
             fwrite($connection, "* SEARCH 9 7 9\r\n");
@@ -98,6 +106,10 @@ try {
         'an IMAP literal should be returned without changing its bytes.'
     );
     $client->markSeen(7);
+    expectImapClient(!$client->examineIfPresent('Labels/Missing'), 'A missing label should not interrupt regular polling.');
+    expectImapClient($client->examineIfPresent('Labels/MOED Correspondence'), 'A present label should open read-only.');
+    expectImapClient($client->uidValidity() === 123 && $client->uidNext() === 8, 'The label must have its own UID generation.');
+    expectImapClient($client->fetchRawMessage(7) === $rawMessage, 'The label fetch must preserve the original bytes and flags.');
     $client->close();
 } finally {
     $client->close();

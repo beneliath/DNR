@@ -7,6 +7,7 @@ use Dnr\Infrastructure\ImapMessageRejectedException;
 
 require_once __DIR__ . '/inbound_email_helpers.php';
 require_once __DIR__ . '/account_mail_helpers.php';
+require_once __DIR__ . '/moed/inbound/correspondence.php';
 
 function inboundMailboxKey(string $host, int $port, string $username, string $mailbox): string
 {
@@ -56,8 +57,9 @@ function inboundImportWasRecorded(mysqli $conn, string $fingerprint): bool
  * durable outcome commit together. Routing is performed by the existing queue.
  * The connection must not already be inside a transaction.
  */
-function syncInboundMailbox(mysqli $conn, InboundMailbox $mailbox, string $key, string $label, int $batchSize = 20): int
+function syncInboundMailbox(mysqli $conn, InboundMailbox $mailbox, string $key, string $label, int $batchSize = 20, bool $correspondenceLabel = false): int
 {
+    if ($correspondenceLabel && !protonCorrespondenceEnabled($conn)) return 0;
     $lock = inboundMailboxLockName($key);
     if ((int) (inboundSyncRow($conn, 'SELECT GET_LOCK(?, 0) AS acquired', [$lock])['acquired'] ?? 0) !== 1) {
         return 0;
@@ -119,7 +121,7 @@ function syncInboundMailbox(mysqli $conn, InboundMailbox $mailbox, string $key, 
             }
             if (!$rejection) {
                 try {
-                    $parsed = parseInboundEmail($raw);
+                    $parsed = parseInboundEmail($raw, retainInboxAttachments: $correspondenceLabel);
                 } catch (Throwable $error) {
                     $rejection = $error;
                 }
@@ -129,6 +131,9 @@ function syncInboundMailbox(mysqli $conn, InboundMailbox $mailbox, string $key, 
                 $imported = false;
                 if ($rejection) {
                     quarantineInboundEmailMessage($conn, $key . ':' . $validity . ':' . $uid, $rejection);
+                } elseif ($correspondenceLabel) {
+                    // An existing label is already an explicit selection, including on the first poll.
+                    $imported = importProtonCorrespondence($conn, $parsed);
                 } elseif (!inboundImportWasRecorded($conn, $parsed['deduplication_hash'])) {
                     if (!accountMailEnabled() && $uid <= (int) $state['reconcile_through_uid']) {
                         $conn->execute_query(

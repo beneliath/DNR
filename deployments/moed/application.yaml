@@ -20,6 +20,8 @@ defaults:
 inbound_email:
   emitted_marker_prefix: MOED
   accepted_marker_prefixes: [MOED]
+  proton_correspondence_account: shalom-in-messiah
+  proton_correspondence_recipient: info@shalominmessiah.com
 
 map:
   tile_url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'

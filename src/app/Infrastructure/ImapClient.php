@@ -33,7 +33,8 @@ final class ImapClient implements InboundMailbox
         }
     }
 
-    public function connect(string $username, string $password, string $mailbox = 'INBOX'): void
+    /** Pass null to authenticate without selecting a mailbox before a read-only EXAMINE. */
+    public function connect(string $username, string $password, ?string $mailbox = 'INBOX'): void
     {
         if ($this->stream !== null) {
             return;
@@ -80,21 +81,45 @@ final class ImapClient implements InboundMailbox
                     'LOGIN ' . $this->quote($username) . ' ' . $this->quote($password)
                 );
             }
-            $response = $this->command('SELECT ' . $this->quote($mailbox));
-            foreach ($response['lines'] as $line) {
-                if (preg_match('/\[UIDVALIDITY\s+(\d+)\]/i', $line, $match) === 1) {
-                    $this->uidValidity = (int) $match[1];
-                }
-                if (preg_match('/\[UIDNEXT\s+(\d+)\]/i', $line, $match) === 1) {
-                    $this->uidNext = (int) $match[1];
-                }
-            }
-            if ($this->uidValidity < 1) {
-                throw new RuntimeException('The IMAP mailbox did not report UIDVALIDITY.');
+            if ($mailbox !== null) {
+                $this->selectMailbox($mailbox, false);
             }
         } catch (\Throwable $exception) {
             $this->close();
             throw $exception;
+        }
+    }
+
+    /** An optional label may not exist yet. Never create it or change message flags. */
+    public function examineIfPresent(string $mailbox): bool
+    {
+        if ($this->stream === null || strpbrk($mailbox, '*%') !== false) {
+            return false;
+        }
+        $response = $this->command('LIST "" ' . $this->quote($mailbox));
+        foreach ($response['lines'] as $line) {
+            if (stripos($line, '* LIST ') === 0 && stripos($line, '\\Noselect') === false) {
+                $this->selectMailbox($mailbox, true);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private function selectMailbox(string $mailbox, bool $readOnly): void
+    {
+        $this->uidValidity = $this->uidNext = 0;
+        $response = $this->command(($readOnly ? 'EXAMINE ' : 'SELECT ') . $this->quote($mailbox));
+        foreach ($response['lines'] as $line) {
+            if (preg_match('/\[UIDVALIDITY\s+(\d+)\]/i', $line, $match) === 1) {
+                $this->uidValidity = (int) $match[1];
+            }
+            if (preg_match('/\[UIDNEXT\s+(\d+)\]/i', $line, $match) === 1) {
+                $this->uidNext = (int) $match[1];
+            }
+        }
+        if ($this->uidValidity < 1) {
+            throw new RuntimeException('The IMAP mailbox did not report UIDVALIDITY.');
         }
     }
 

@@ -187,10 +187,16 @@ if ($view === 'contacts') {
 }
 $query=$filters+['rules'=>json_encode($rules,JSON_THROW_ON_ERROR),'sort'=>$sort,'direction'=>$direction,'per_page'=>$pageSize];if($segment)$query['segment']=(int)$segment['id'];
 $contact=['id'=>0,'version'=>0,'email'=>'','first_name'=>'','last_name'=>'','email_status'=>'non-subscribed','source'=>'Manual Entry','custom'=>[],'tag_ids'=>[],'group_ids'=>[],'language'=>'','timezone'=>'','is_archived'=>0,'consent_note'=>''];
-$events=[];$notes=[];$interactionHistory=[];$eventTotal=0;$eventSize=audiencePageSize($_GET,'activity_size');$eventPage=max(1,(int)($_GET['activity_page']??1));$tab=\Dnr\Http\RequestInput::enum($_GET,'tab',['overview','insights','notes','giving','settings'],'overview');
+$events=[];$notes=[];$interactionHistory=[];$eventTotal=0;$eventSize=audiencePageSize($_GET,'activity_size');$eventPage=max(1,(int)($_GET['activity_page']??1));
+$tab=\Dnr\Http\RequestInput::enum($_GET,'tab',array_keys(audienceProfileTabs($canManage)),'overview');
 if($view==='contact'&&$id){try{$contact=array_replace($contact,$store->person($id));$eventFilter=audienceText($_GET,'activity_type');$days=(int)($_GET['activity_days']??30);if(!in_array($days,[0,7,30,90,365],true))$days=30;$activityYear=(int)($_GET['activity_year']??0);$activityRange=audienceText($_GET,'activity_range');if(preg_match('/^year:(20[0-9]{2})$/D',$activityRange,$rangeMatch))$activityYear=(int)$rangeMatch[1];elseif(in_array($activityRange,['30','90','0'],true)){$days=(int)$activityRange;$activityYear=0;}if($activityYear<2000||$activityYear>(int)gmdate('Y'))$activityYear=0;$notes=$store->all('SELECT * FROM marketing_notes WHERE contact_id=? ORDER BY id DESC',[$id]);}catch(InvalidArgumentException $e){http_response_code(404);exit($h($e->getMessage()));}}
 if($view==='contact'&&$id){
-    $profileActivity=$store->personActivity($id,$eventFilter,$days,$activityYear,$eventPage,$canManage,$eventSize);$eventPage=$profileActivity['page'];$events=$profileActivity['rows'];$eventTotal=$profileActivity['total'];$activityYears=$profileActivity['years'];
+    if ($tab === 'overview') {
+        $profileActivity=$store->personActivity($id,$eventFilter,$days,$activityYear,$eventPage,$canManage,$eventSize);$eventPage=$profileActivity['page'];$events=$profileActivity['rows'];$eventTotal=$profileActivity['total'];$activityYears=$profileActivity['years'];
+    } elseif ($tab === 'correspondence') {
+        $correspondence = $store->personCorrespondence($id,
+            \Dnr\Http\RequestInput::positiveInt($_GET,'message_page') ?? 1, audiencePageSize($_GET,'message_size'));
+    }
     $givingSummary = $store->givingSummary($id);
     $givingManaged = subsplashGivingManaged($store);
     $givingRows = [];

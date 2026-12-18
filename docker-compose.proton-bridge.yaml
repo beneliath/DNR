@@ -1,5 +1,5 @@
 services:
-  proton-bridge:
+  proton-bridge: &bridge
     image: ${DNR_BRIDGE_IMAGE:-dnr-proton-bridge:local}
     platform: linux/amd64
     build:
@@ -46,5 +46,77 @@ services:
       DNR_IMAP_SECURITY: starttls
       DNR_IMAP_VERIFY_PEER: "0"
 
+  # Personal correspondence uses a different Proton account. Keep its login,
+  # encrypted cache and loopback IMAP listener separate from the gateway.
+  correspondence-bridge:
+    <<: *bridge
+    profiles: [correspondence]
+    logging: {driver: none}
+    volumes:
+      - proton_correspondence_data:/home/proton-bridge
+
+  correspondence-ingest:
+    profiles: [correspondence]
+    image: ${DNR_APP_IMAGE:-dnr-app:local}
+    entrypoint: ["php", "/opt/dnr/bin/process_inbound_mail.php", "--correspondence-only", "--loop"]
+    restart: unless-stopped
+    read_only: true
+    user: www-data
+    mem_limit: 768m
+    cpus: 1.0
+    pids_limit: 128
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=16m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: {driver: local, options: {max-size: "10m", max-file: "5"}}
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+    network_mode: "service:correspondence-bridge"
+    depends_on:
+      migrator:
+        condition: service_completed_successfully
+      correspondence-bridge:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "php", "/opt/dnr/bin/check_worker_health.php", "correspondence-ingest"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+    secrets:
+      - dnr_mysql_mail_ingest_password
+      - dnr_2fa_encryption_key
+      - dnr_correspondence_imap_password
+      - dnr_inbound_routing_key
+    environment:
+      DB_HOST: db
+      MYSQL_DATABASE: dnr
+      MYSQL_USER: dnrmailingest
+      MYSQL_PASSWORD_FILE: /run/secrets/dnr_mysql_mail_ingest_password
+      DNR_2FA_ENCRYPTION_KEY_FILE: /run/secrets/dnr_2fa_encryption_key
+      DNR_INBOUND_ROUTING_KEY_FILE: /run/secrets/dnr_inbound_routing_key
+      DNR_ACCOUNTS_ENABLED: "1"
+      DNR_ACCOUNT_MAIL_ENABLED: "1"
+      DNR_ACCOUNT_MODE: primary
+      DNR_ACCOUNT_KEY: ${DNR_ACCOUNT_KEY:-shalom-in-messiah}
+      DNR_CONFIG_FILE: /run/dnr/config/application.yaml
+      DNR_TIMEZONE: ${DNR_TIMEZONE:-}
+      DNR_IMAP_HOST: 127.0.0.1
+      DNR_IMAP_PORT: 1143
+      DNR_IMAP_SECURITY: starttls
+      DNR_IMAP_VERIFY_PEER: "0"
+      DNR_CORRESPONDENCE_IMAP_USERNAME: ${DNR_CORRESPONDENCE_IMAP_USERNAME:-}
+      DNR_CORRESPONDENCE_IMAP_PASSWORD_FILE: /run/secrets/dnr_correspondence_imap_password
+      DNR_INBOUND_MAX_BYTES: ${DNR_INBOUND_MAX_BYTES:-10485760}
+      DNR_INBOUND_BATCH_SIZE: ${DNR_INBOUND_BATCH_SIZE:-20}
+      DNR_INBOUND_IDLE_SECONDS: ${DNR_INBOUND_IDLE_SECONDS:-30}
+    volumes:
+      - ${DNR_CONFIG_FILE_HOST:-./deployments/moed/application.yaml}:/run/dnr/config/application.yaml:ro
+
 volumes:
   proton_bridge_data:
+  proton_correspondence_data:
+
+secrets:
+  dnr_correspondence_imap_password:
+    file: ${DNR_CORRESPONDENCE_IMAP_PASSWORD_FILE:-./secrets/correspondence_imap_password}

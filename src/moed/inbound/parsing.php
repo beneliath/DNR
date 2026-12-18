@@ -155,7 +155,7 @@ function inboundEmailUtcDate(mixed $value): ?string
  *   _inbox_attachments: list<array{filename: string, data_base64: string}>
  * }
  */
-function parseInboundEmail(string $rawMessage, ?string $receivedAt = null): array
+function parseInboundEmail(string $rawMessage, ?string $receivedAt = null, bool $retainInboxAttachments = false): array
 {
     $rawLength = strlen($rawMessage);
     if ($rawLength < 1) {
@@ -193,7 +193,7 @@ function parseInboundEmail(string $rawMessage, ?string $receivedAt = null): arra
 
     $attachmentNames = [];
     $inboxParts = []; $inboxBytes = 0;
-    $inboxMessage = preg_match('/\+mm\./i', implode(' ', array_merge($to, $cc)))
+    $inboxMessage = $retainInboxAttachments || preg_match('/\+mm\./i', implode(' ', array_merge($to, $cc)))
         || preg_match('/\[MOED@[^\]]{1,100}#M/', $subject);
     foreach ($message->getAllAttachmentParts() as $attachment) {
         $filename = trim((string) ($attachment->getFilename() ?? 'unnamed attachment'));

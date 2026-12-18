@@ -676,6 +676,49 @@ private key outside DNR, and copy only the public certificate to `secrets/smtp_c
 mail workers with `./scripts/compose_with_provenance.sh production-mail-smtp-ca`. Do not publish the
 Bridge IMAP or SMTP ports to the LAN or Internet.
 
+### Filing personal email from Proton Mail
+
+Create **MOED Correspondence** as a label in the Proton account that receives
+`info@shalominmessiah.com`. Apply it to the original email. In **MessageMonkey → Inbox →
+Manage Sources**, confirm Email Routing and check the last successful label check.
+The first poll includes messages already bearing the label. Remove the label from
+any test messages you want to exclude before enabling production imports.
+
+The optional `correspondence` profile uses a separate Bridge and worker on the primary
+host. Bridge syncs the account into its own [encrypted cache](https://proton.me/support/comprehensive-guide-to-bridge-settings)
+in `proton_correspondence_data`. Allow disk space for the entire mailbox. Only the
+[label folder](https://proton.me/support/labels-in-bridge) is opened by the worker.
+It preserves read flags, never forwards a copy, and keeps import alerts in the app.
+The existing gateway retains its login, cache, inbox and routing settings.
+
+Set up the second login on the primary host once the release includes these services.
+
+1. Run `scripts/proton_bridge_cli.sh configure-correspondence` in a private terminal.
+   This opens the dedicated Bridge with the existing release image. Disable automatic
+   updates with `updates autoupdates disable`, then use `login` for the account
+   receiving the labeled mail. Use `info` privately for the generated IMAP settings.
+2. Store only the second Bridge's generated IMAP password in the mode-`600` file
+   `secrets/correspondence_imap_password`. Give the worker UID 33 read access using
+   the host's existing secret ACL procedure. Keep `secrets/imap_password` unchanged.
+   Allow the first sync to finish. Use `exit` to keep this production login saved.
+3. Set `DNR_CORRESPONDENCE_IMAP_USERNAME` in the host's `.env` to that Bridge's IMAP
+   username. This enables the separate services on subsequent releases. Run
+   `scripts/proton_bridge_cli.sh start-correspondence`, then
+   `scripts/proton_bridge_cli.sh status-correspondence`. These commands target the
+   correspondence services only. Check **Manage Sources** for a recent timestamp.
+
+The tracked MOED profile pins `inbound_email.proton_correspondence_account` to the
+owning primary account and `inbound_email.proton_correspondence_recipient` to the
+address that must appear in To or Cc. Leave both settings empty to disable this source.
+Automatic replies and mail with existing MOED routing markers are skipped by this importer.
+Only a verified Bridge sender matching one active connection links automatically.
+Use **Inbox → Needs Review → Review Sender** for other senders. Filing mail leaves
+subscription and one-to-one opt-out preferences in place.
+
+Open **Connection Profile → Correspondence** to follow the linked conversation, including
+replies and conversations moved to Trash. Removing or reapplying the label leaves the
+imported copy in place. Permanently deleting the Inbox conversation removes its profile link.
+
 ### Inbound email to Chron
 
 DNR can poll a dedicated IMAP mailbox and turn messages copied to it into Contact, Organization, and

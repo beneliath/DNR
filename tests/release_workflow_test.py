@@ -401,7 +401,7 @@ class CandidateMigrationRehearsal(unittest.TestCase):
 
 class DeploymentBackupGate(unittest.TestCase):
     def exercise(self, backup_fails, seed_fails=False, photo_fails=False, qr_fails=False, guard_fails=False,
-                 complete_release=False, withdraw_fails=False, rehearsal_fails=False):
+                 complete_release=False, withdraw_fails=False, rehearsal_fails=False, correspondence=False):
         import datetime, hashlib, os
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory); (root/'.git').mkdir()
@@ -443,6 +443,10 @@ class DeploymentBackupGate(unittest.TestCase):
                     return json.dumps({'status': 'ready' if args[-1].endswith('/ready.php') else 'ok', 'version': '1.11.7'})
                 if args[:3]==['sh','scripts/compose_with_provenance.sh','production-ubuntu-proton-mattermost']:
                     self.assertEqual(kwargs['env']['DNR_BUILD_TIMESTAMP'], '2026-09-05T13:51:40Z')
+                    if correspondence and args[3:]==['config','--services']:
+                        return 'correspondence-bridge\ncorrespondence-ingest'
+                    if correspondence and args[3:5]==['ps','-aq'] and args[-1].startswith('correspondence-'):
+                        return ('d' if args[-1]=='correspondence-bridge' else 'e')*64
                     if args[3:5]==['ps','-aq']: return args[-1]
                     if args[3]=='stop': self.assertGreaterEqual(clock[0],1480.0)
                     if args[3:5]==['run','--rm'] and not complete_release:
@@ -494,6 +498,15 @@ class DeploymentBackupGate(unittest.TestCase):
                     deploy_release_host.main()
                 record=json.loads((root/'.git/dnr-deploy'/f'{expected}.json').read_text())
                 if complete_release and not withdraw_fails:
+                    if correspondence:
+                        pause = next(event for event in events if 'stop' in event)
+                        self.assertIn('correspondence-ingest', pause)
+                        self.assertNotIn('correspondence-bridge', pause)
+                        self.assertLess(events.index(pause), events.index(['backup']))
+                        for service in ('correspondence-bridge', 'correspondence-ingest'):
+                            self.assertIn(service, record['previous_images'])
+                            self.assertTrue(any(event[-3:] == ['ps', '-aq', service]
+                                                for event in events[events.index(['backup']):]))
                     self.assertEqual(record['outcome'], 'success')
                     self.assertTrue(record['backup']['restore_qualification']['schema_rehearsed'])
                     self.assertEqual(notice.read()['phase'], 'complete')
@@ -541,6 +554,8 @@ class DeploymentBackupGate(unittest.TestCase):
     def test_backup_failure_prevents_checkout_and_database_upgrade(self): self.exercise(True)
     def test_missing_maintenance_route_never_stops_writers(self): self.exercise(False, guard_fails=True)
     def test_success_drains_routes_before_recording_login_and_releasing_browsers(self): self.exercise(False, complete_release=True)
+    def test_correspondence_pauses_for_backup_and_is_verified_after_release(self):
+        self.exercise(False, complete_release=True, correspondence=True)
     def test_failed_handoff_reactivates_maintenance_and_never_announces_completion(self): self.exercise(False, complete_release=True, withdraw_fails=True)
     def test_migration_failure_retains_verified_recovery_record(self): self.exercise(False)
     def test_schema_rehearsal_failure_blocks_checkout_and_live_migrations(self):
