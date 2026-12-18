@@ -107,6 +107,8 @@ function renderPageHead($title, array $options = []) {
             $styles[] = 'assets/css/pages/workspace-marketing.min.css';
         }
         $scripts[] = 'assets/js/workspace.min.js';
+        require_once __DIR__ . '/christmas.php';
+        if (christmasDecorationsActive()) $styles[] = 'assets/css/pages/christmas.min.css';
     }
     foreach ($styles as $style) {
         echo '    <link rel="stylesheet" href="'

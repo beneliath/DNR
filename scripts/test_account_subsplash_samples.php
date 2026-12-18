@@ -148,7 +148,18 @@ foreach ($selected as [$id,$at,$share,$donor,$fund,$withFee]) {
     $historyCents += $amount;
     $fees += $fee;
 }
-$plan = ['account'=>'test-account','anchor'=>$anchor,'donations'=>array_sum($bins),
+// Keep each fictional gift's method stable as the reporting window moves.
+$methodCents = array_fill_keys(['ach','card','cash','check','other'],0);
+foreach ($rows as &$row) {
+    [$id,,,,$gross,$fee,$frequency] = $row;
+    $sample = crc32($id) % 100;
+    $method = ($fee || $frequency==='recurring') ? ($sample<15?'ach':'card')
+        : match (true) { $sample<65=>'check', $sample<80=>'card', $sample<92=>'cash', default=>'other' };
+    $row[] = $method;
+    $methodCents[$method] += $gross - $fee;
+}
+unset($row);
+$plan = ['account'=>'test-account','anchor'=>$anchor,'donations'=>array_sum($bins),'payment_method_cents'=>$methodCents,
     'presentation_gifts'=>count($presentationGifts),
     'annual_donations'=>$recentCount+$olderCount,'annual_net_cents'=>$recentCents+$olderCents,
     'history_donations'=>count($rows),'history_cents'=>$historyCents,'fee_cents'=>$fees,
@@ -213,15 +224,20 @@ $store->transaction(function () use ($store, $rows, $bins, $cents, $today, $zone
             $term['rule'],$term['began']->setTimezone($utc)->format('Y-m-d H:i:s'),$term['next']?->setTimezone($utc)->format('Y-m-d H:i:s'),
             json_encode([$fundIds[$n%5]=>$term['amount']],JSON_THROW_ON_ERROR)]);
     }
+    // The scheduled operator can also rehearse against the previous deployed schema.
+    $methods = function_exists('audienceGivingPaymentMethodsInstalled') && audienceGivingPaymentMethodsInstalled($store->db);
+    $methodColumn = $methods ? ',payment_method' : '';
+    $methodValue = $methods ? ',?' : '';
     foreach (array_chunk($rows,200) as $chunk) {
         $params = [];
-        foreach ($chunk as [$id,$at,$amount,$donor,$gross,$fee,$frequency,$parts]) {
+        foreach ($chunk as [$id,$at,$amount,$donor,$gross,$fee,$frequency,$parts,$method]) {
             $recurringId = $frequency === 'recurring' ? sprintf('de000003-0000-4000-8000-%012d',$donor) : null;
             array_push($params,$contacts[$donor],$at,$amount,$store->actorLabel,$id,$at,$at,$gross,$fee,$frequency,$parts,$recurringId);
+            if ($methods) $params[] = $method;
         }
-        $store->write('INSERT INTO marketing_donations
-            (contact_id,donated_at,amount,source,actor_label,subsplash_id,created_at,updated_at,gross_cents,fee_cents,frequency,designations,recurring_id) VALUES '.
-            implode(',',array_fill(0,count($chunk),"(?,?,?,'Subsplash',?,?,?,?,?,?,?,?,?)")),$params);
+        $store->write("INSERT INTO marketing_donations
+            (contact_id,donated_at,amount,source,actor_label,subsplash_id,created_at,updated_at,gross_cents,fee_cents,frequency,designations,recurring_id$methodColumn) VALUES ".
+            implode(',',array_fill(0,count($chunk),"(?,?,?,'Subsplash',?,?,?,?,?,?,?,?,?$methodValue)")),$params);
     }
     $chart = subsplashDonationChart($store, $today->setTime(2,0)->getTimestamp(), $zone);
     if ($chart['bins'] !== $bins || $chart['cents'] !== $cents) throw new RuntimeException('Daily chart counts or amounts differ.');

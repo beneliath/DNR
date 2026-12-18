@@ -24,6 +24,22 @@ export function initializeGivingDashboard() {
     const results = dashboard.querySelector('.giving-results');
     const note = dashboard.querySelector('.giving-scope-note');
     const error = dashboard.querySelector('[data-giving-error]');
+    // Each card keeps its own keyboard-accessible radio group. Both show the same amounts.
+    const basisFields = ['trend_basis', 'payment_basis'];
+    const syncBasis = value => {
+        for (const field of basisFields) toggle.form.elements.namedItem(field).value = value;
+    };
+    results.addEventListener('change', event => {
+        if (event.target.matches('.giving-basis-toggle input')) syncBasis(event.target.value);
+    });
+    const setBasisParams = url => {
+        const basis = toggle.form.elements.trend_basis.value;
+        for (const field of basisFields) {
+            if (basis === 'gross') url.searchParams.set(field, basis);
+            else url.searchParams.delete(field);
+        }
+        return basis;
+    };
     let request;
     const selectScope = scope => {
         toggle.setAttribute('aria-checked', String(scope === 'audience'));
@@ -43,6 +59,7 @@ export function initializeGivingDashboard() {
 
         const url = new URL(location.href);
         url.searchParams.set('scope', scope);
+        setBasisParams(url);
         url.hash = '';
         request = new AbortController();
         const {signal} = request;
@@ -62,9 +79,12 @@ export function initializeGivingDashboard() {
                 next.querySelector(`[aria-controls="${id}"]`).setAttribute('aria-expanded', expanded);
                 parsed.getElementById(id).hidden = expanded !== 'true';
             }
+            // The user can still change the sliders while the new scope loads.
+            const basis = setBasisParams(url);
             history.replaceState(history.state, '', url);
             disposeTrend?.();
             results.replaceChildren(...next.childNodes);
+            syncBasis(basis);
             results.dataset.givingScope = scope;
             note.replaceChildren(...nextNote.childNodes);
             // Use the applied dates and scope, even while the filter form has pending edits.

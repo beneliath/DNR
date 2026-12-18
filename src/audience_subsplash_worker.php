@@ -7,7 +7,8 @@ use Dnr\Security\ApplicationKey;
 /** One bounded request per tick; no transaction spans an HTTP request. */
 function processSubsplashSync(mysqli $db, mixed $transport = null): int
 {
-    if (!accountSecurityAccessAllowed() || !subsplashInstalled($db) || !audienceGivingAnalyticsInstalled($db)) return 0;
+    if (!accountSecurityAccessAllowed() || !subsplashInstalled($db) || !audienceGivingAnalyticsInstalled($db)
+        || !audienceGivingPaymentMethodsInstalled($db)) return 0;
     if ((int)$db->query("SELECT GET_LOCK('marketing_subsplash_sync',0)")->fetch_row()[0] !== 1) return 0;
     $settings = null; $store = null;
     try {
@@ -143,8 +144,8 @@ function processSubsplashSync(mysqli $db, mixed $transport = null): int
                 foreach ($rows as $row) {
                     $gift = subsplashGift($row,$settings['org_key']);
                     if ($store->one('SELECT id FROM marketing_subsplash_gifts WHERE audience_id=? AND run_key=? AND remote_id=?', [$store->audienceId,$settings['run_key'],$gift['id']])) throw new SubsplashException('Subsplash returned a repeated page. Existing history is unchanged.');
-                    $store->write('INSERT INTO marketing_subsplash_gifts (audience_id,run_key,remote_id,profile_id,donated_at,amount,source_status,reason,gross_cents,fee_cents,frequency,designations,recurring_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
-                        [$store->audienceId,$settings['run_key'],$gift['id'],$gift['profile_id'],$gift['donated_at'],$gift['amount'],$gift['status'],$gift['reason'],$gift['gross_cents']??null,$gift['fee_cents']??null,$gift['frequency']??null,$gift['designations']??null,$gift['recurring_id']??null]);
+                    $store->write('INSERT INTO marketing_subsplash_gifts (audience_id,run_key,remote_id,profile_id,donated_at,amount,source_status,reason,gross_cents,fee_cents,frequency,designations,recurring_id,payment_method) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                        [$store->audienceId,$settings['run_key'],$gift['id'],$gift['profile_id'],$gift['donated_at'],$gift['amount'],$gift['status'],$gift['reason'],$gift['gross_cents']??null,$gift['fee_cents']??null,$gift['frequency']??null,$gift['designations']??null,$gift['recurring_id']??null,$gift['payment_method']??null]);
                     if ($gift['profile_id'] !== null) {
                         $store->write('INSERT INTO marketing_subsplash_profiles (audience_id,remote_id,run_key) VALUES (?,?,?) ON DUPLICATE KEY UPDATE
                             profile_ciphertext=IF(run_key=VALUES(run_key),profile_ciphertext,NULL),reason=IF(run_key=VALUES(run_key),reason,\'\'),run_key=VALUES(run_key)', [$store->audienceId,$gift['profile_id'],$settings['run_key']]);

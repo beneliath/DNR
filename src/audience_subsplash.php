@@ -4,8 +4,8 @@ require_once __DIR__.'/audience_subsplash_client.php';
 require_once __DIR__.'/audience_subsplash_details.php';
 use Dnr\Security\ApplicationKey;
 
-// Older snapshots discarded the date, amount and donor for Transfer Pending gifts.
-const SUBSPLASH_SNAPSHOT_VERSION = 4;
+// Older snapshots lack payment methods or discarded the details of pending ACH gifts.
+const SUBSPLASH_SNAPSHOT_VERSION = 6;
 
 function subsplashInstalled(mysqli $db): bool
 {
@@ -237,7 +237,14 @@ function subsplashAddContactDetails(AudienceStore $store, int $contactId, array 
 /** Resolve stable identities and fill missing contact details without changing consent. */
 function subsplashResolveProfiles(AudienceStore $store, string $run): void
 {
-    $profiles = $store->all('SELECT * FROM marketing_subsplash_profiles WHERE audience_id=? AND run_key=? ORDER BY id FOR UPDATE', [$store->audienceId,$run]);
+    // Pending ACH alone can match an existing email for the dashboard. Only a
+    // processed donation or an independent schedule can create or update a contact.
+    $profiles = $store->all("SELECT p.*,
+        (EXISTS (SELECT 1 FROM marketing_subsplash_gifts g
+            WHERE g.audience_id=p.audience_id AND g.run_key=p.run_key AND g.profile_id=p.remote_id AND g.amount>0)
+         OR EXISTS (SELECT 1 FROM marketing_giving_schedules r
+            WHERE r.audience_id=p.audience_id AND r.run_key=p.run_key AND r.profile_id=p.remote_id)) AS publish_contact
+        FROM marketing_subsplash_profiles p WHERE p.audience_id=? AND p.run_key=? ORDER BY p.id FOR UPDATE", [$store->audienceId,$run]);
     $fields = $store->fields();
     foreach ($profiles as $profile) {
         $id = (int)$profile['id']; $reason = $profile['reason']; $contact = null;
@@ -252,20 +259,21 @@ function subsplashResolveProfiles(AudienceStore $store, string $run): void
             } else {
                 $contact = $store->one('SELECT id,deleted_at FROM marketing_contacts WHERE audience_id=? AND email=? FOR UPDATE', [$store->audienceId,$email]);
                 if ($contact && $contact['deleted_at'] !== null) { $contact = null; $reason = 'This connection was deleted; automatic recreation is blocked.'; }
-                if (!$contact && $reason === '') {
+                if (!$contact && $reason === '' && $profile['publish_contact']) {
                     try {
                         $contact = ['id'=>$store->savePerson(['email'=>$email,'first_name'=>$data['first_name'],'last_name'=>$data['last_name'],'email_status'=>'non-subscribed'],0,0,'Subsplash')];
                     } catch (InvalidArgumentException) { $reason = 'The donor could not be added. Check required audience fields or deleted-email restrictions.'; }
                 }
             }
         }
-        if ($contact && $profile['linked_at'] === null) {
+        $publish = $contact && $profile['publish_contact'];
+        if ($publish && $profile['linked_at'] === null) {
             // Import Undo must not remove a newly linked donor, even one without posted gifts.
             $store->write('UPDATE marketing_contacts SET version=version+1 WHERE audience_id=? AND id=?', [$store->audienceId,$contact['id']]);
         }
-        if ($contact && $reason === '') subsplashAddContactDetails($store,(int)$contact['id'],$data,$fields);
-        $store->write('UPDATE marketing_subsplash_profiles SET contact_id=?,linked_at=IF(? IS NOT NULL,COALESCE(linked_at,UTC_TIMESTAMP()),linked_at),reason=? WHERE id=?',
-            [$contact['id'] ?? null,$contact['id'] ?? null,$reason,$id]);
+        if ($publish && $reason === '') subsplashAddContactDetails($store,(int)$contact['id'],$data,$fields);
+        $store->write('UPDATE marketing_subsplash_profiles SET contact_id=?,linked_at=IF(?,COALESCE(linked_at,UTC_TIMESTAMP()),linked_at),reason=? WHERE id=?',
+            [$contact['id'] ?? null,(int)$publish,$reason,$id]);
     }
 }
 
@@ -281,8 +289,8 @@ function subsplashPrepareProfileDownload(AudienceStore $store, array $settings, 
         if ($count !== (int)$stats['downloaded']) throw new SubsplashException('The previous sync snapshot is unavailable. A full refresh is required.');
         // A changed/refunded/deleted gift replaces the old row by remote ID. All
         // unchanged gifts remain available for the same atomic publication path.
-        $store->write('INSERT INTO marketing_subsplash_gifts (audience_id,run_key,remote_id,profile_id,donated_at,amount,source_status,reason,gross_cents,fee_cents,frequency,designations,recurring_id)
-            SELECT old.audience_id,?,old.remote_id,old.profile_id,old.donated_at,old.amount,old.source_status,old.reason,old.gross_cents,old.fee_cents,old.frequency,old.designations,old.recurring_id
+        $store->write('INSERT INTO marketing_subsplash_gifts (audience_id,run_key,remote_id,profile_id,donated_at,amount,source_status,reason,gross_cents,fee_cents,frequency,designations,recurring_id,payment_method)
+            SELECT old.audience_id,?,old.remote_id,old.profile_id,old.donated_at,old.amount,old.source_status,old.reason,old.gross_cents,old.fee_cents,old.frequency,old.designations,old.recurring_id,old.payment_method
             FROM marketing_subsplash_gifts old LEFT JOIN marketing_subsplash_gifts changed
                 ON changed.audience_id=old.audience_id AND changed.remote_id=old.remote_id AND changed.run_key=?
             WHERE old.audience_id=? AND old.run_key=? AND changed.id IS NULL', [$settings['run_key'],$settings['run_key'],$store->audienceId,$baseline]);
@@ -325,16 +333,17 @@ function subsplashPublish(AudienceStore $store, array $state): void
     $store->write("UPDATE $existing SET c.version=c.version+1 WHERE $removed", [$run,$store->audienceId]);
     $store->write("DELETE d FROM $existing WHERE $removed", [$run,$store->audienceId]);
     $difference = "c.audience_id=? AND p.id IS NOT NULL AND (d.amount<>g.amount OR d.donated_at<>g.donated_at
-        OR NOT (d.gross_cents<=>g.gross_cents AND d.fee_cents<=>g.fee_cents AND d.frequency<=>g.frequency AND d.designations<=>g.designations AND d.recurring_id<=>g.recurring_id))";
+        OR NOT (d.gross_cents<=>g.gross_cents AND d.fee_cents<=>g.fee_cents AND d.frequency<=>g.frequency AND d.designations<=>g.designations
+            AND d.recurring_id<=>g.recurring_id AND d.payment_method<=>g.payment_method))";
     $updated = $store->one("SELECT COUNT(*) n FROM $existing WHERE $difference", [$run,$store->audienceId]);
     $store->write("UPDATE $existing SET c.version=c.version+1, d.version=d.version+1,
             d.amount=g.amount, d.donated_at=g.donated_at,d.gross_cents=g.gross_cents,d.fee_cents=g.fee_cents,
-            d.frequency=g.frequency,d.designations=g.designations,d.recurring_id=g.recurring_id WHERE $difference", [$run,$store->audienceId]);
+            d.frequency=g.frequency,d.designations=g.designations,d.recurring_id=g.recurring_id,d.payment_method=g.payment_method WHERE $difference", [$run,$store->audienceId]);
     $new = $eligible." AND NOT EXISTS (SELECT 1 FROM marketing_donations d WHERE d.contact_id=c.id AND d.subsplash_id=g.remote_id)";
     $store->write("UPDATE marketing_contacts target JOIN (SELECT DISTINCT c.id $new) added ON added.id=target.id
         SET target.version=target.version+1", [$store->audienceId,$run]);
-    $store->write("INSERT INTO marketing_donations (contact_id,donated_at,amount,source,actor_label,subsplash_id,gross_cents,fee_cents,frequency,designations,recurring_id)
-        SELECT c.id,g.donated_at,g.amount,'Subsplash','Subsplash Sync',g.remote_id,g.gross_cents,g.fee_cents,g.frequency,g.designations,g.recurring_id $new", [$store->audienceId,$run]);
+    $store->write("INSERT INTO marketing_donations (contact_id,donated_at,amount,source,actor_label,subsplash_id,gross_cents,fee_cents,frequency,designations,recurring_id,payment_method)
+        SELECT c.id,g.donated_at,g.amount,'Subsplash','Subsplash Sync',g.remote_id,g.gross_cents,g.fee_cents,g.frequency,g.designations,g.recurring_id,g.payment_method $new", [$store->audienceId,$run]);
     $added = $store->db->affected_rows;
     $unassigned = (int)$store->one("SELECT COUNT(*) n FROM marketing_subsplash_gifts g LEFT JOIN marketing_subsplash_profiles p ON p.audience_id=g.audience_id AND p.remote_id=g.profile_id AND p.run_key=g.run_key
         WHERE g.audience_id=? AND g.run_key=? AND (g.reason<>'' OR (g.amount>0 AND (p.contact_id IS NULL OR p.reason<>'')))", [$store->audienceId,$run])['n'];

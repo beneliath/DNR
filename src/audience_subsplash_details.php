@@ -11,6 +11,12 @@ function audienceGivingAnalyticsInstalled(mysqli $db): bool
         AND table_name IN ('marketing_giving_schedules','marketing_giving_funds','marketing_subsplash_requests')")->fetch_row()[0] === 3;
 }
 
+function audienceGivingPaymentMethodsInstalled(mysqli $db): bool
+{
+    return (int)$db->query("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE()
+        AND table_name IN ('marketing_donations','marketing_subsplash_gifts') AND column_name='payment_method'")->fetch_row()[0] === 2;
+}
+
 function subsplashScheduleDate(mixed $date): ?string
 {
     if (!$date) return null;

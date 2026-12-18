@@ -1148,12 +1148,8 @@
       ]
     },
     "dashboard.php": {
-      "sha256": "b06216b2cd37188f70aa3e262586b05fbe01b15cafab20d3bae5975717bcfe04",
+      "sha256": "6130dd68100d5ec3e15f9482a45615815d15fa6ed3f5e0c968c60501cc7bd905",
       "controls": [
-        {
-          "kind": "h1",
-          "label": "Good day,"
-        },
         {
           "kind": "a",
           "label": "+ New Inquiry",

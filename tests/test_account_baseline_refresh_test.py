@@ -147,6 +147,9 @@ class BaselineRefreshTest(unittest.TestCase):
                 self.assertEqual((current['donors'],current['schedules'],current['funds']),(180,18,5))
                 self.assertGreater(current['history_donations'],current['donations']*5)
                 self.assertGreater(current['history_cents'],current['total_cents'])
+                self.assertEqual(set(current['payment_method_cents']),{'card','ach','check','cash','other'})
+                self.assertGreater(min(current['payment_method_cents'].values()),0)
+                self.assertEqual(sum(current['payment_method_cents'].values()),current['history_cents'])
                 self.assertTrue(all(current[key]>0 for key in ['recurring_gifts','split_gifts','fee_cents']))
                 self.assertEqual(len(current['bins']),90)
                 self.assertEqual(len(current['cents']),90)
@@ -163,6 +166,15 @@ class BaselineRefreshTest(unittest.TestCase):
                     self.assertLessEqual(current[key][-1],following[key][-2])
         self.assertEqual(plan(datetime.date(2026,12,23))['today'],0)
         self.assertNotEqual(subprocess.run(['php',script,'--as-of=2028-02-30'],capture_output=True).returncode,0)
+
+    def test_giving_methods_validate_both_columns_and_every_net_amount(self):
+        chart={'payment_method_cents':{'card':12000,'cash':5000},'history_cents':17000}
+        for replies in [['0'],['2','card\t12000\ncash\t5000','0']]:
+            with patch.object(refresh_operator,'query',side_effect=replies):
+                refresh_operator.check_giving_payment_methods('staged',chart)
+        for replies in [['1'],['2','card\t17000'],['2','card\t12000\ncash\t5000','1']]:
+            with patch.object(refresh_operator,'query',side_effect=replies), self.assertRaises(RuntimeError):
+                refresh_operator.check_giving_payment_methods('staged',chart)
 
     def test_giving_periods_use_inclusive_chicago_days(self):
         with patch.object(refresh_operator,'query',return_value='10\t9000\t40\t36000') as query:

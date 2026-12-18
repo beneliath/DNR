@@ -14,6 +14,19 @@ function subsplashFixtureGift(int $n, int $profile = 1): array {
 }
 $gift = subsplashFixtureGift(1);
 $parsed = subsplashGift($gift,'TEST0001');
+subsplashExpect($parsed['payment_method']===null,'Missing payment methods remain unclassified.');
+foreach (['Visa','MasterCard','American Express','Discover','JCB','Diners Club','card'] as $brand) {
+    $card=$gift;
+    $card['_embedded']['instrument']=['type'=>$brand,'last_four'=>'4242','id'=>subsplashFixtureId(51)];
+    subsplashExpect(subsplashGift($card,'TEST0001')===array_replace($parsed,['payment_method'=>'card']),
+        'Only the category is retained for an embedded card instrument.');
+}
+foreach ([' ACH '=>'ach','Cash'=>'cash','Check'=>'check','QCD'=>'other','Cash equivalent'=>'other','Other'=>'other'] as $type=>$category) {
+    subsplashExpect(subsplashGift(['instrument_type'=>$type]+$gift,'TEST0001')['payment_method']===$category,
+        'Group the reported payment method for '.$type);
+}
+subsplashExpect(subsplashPaymentMethod(['instrument_type'=>[],'_embedded'=>['instrument'=>['type'=>'']]])===null,
+    'Malformed optional payment details do not imply a method.');
 $anonymous=$gift;
 unset($anonymous['_embedded']['profile']);
 subsplashExpect(subsplashGift($anonymous,'TEST0001')===array_replace($parsed,['profile_id'=>null]),
@@ -25,6 +38,21 @@ foreach (['batched','transfer pending','transfer_pending'] as $status) {
 }
 foreach (['pending','failed','refunded','partial refund','disputed','deleted'] as $status) subsplashExpect(subsplashGift(array_replace($gift,['status'=>$status]),'TEST0001')['amount']===null,'Unprocessed and reversed gifts must not count.');
 $refunded=$gift; $refunded['_embedded']['refunds']=[['id'=>subsplashFixtureId(9),'amount'=>100]];
+$pendingAch = ['status'=>'pending','instrument_type'=>' ACH '];
+$pendingGift = subsplashGift($pendingAch+$gift,'TEST0001');
+subsplashExpect($pendingGift===array_replace($parsed,['status'=>'pending','payment_method'=>'ach','amount'=>null]),
+    'Pending ACH retains the date, donor and exact dashboard cents without a posted amount.');
+foreach (['Visa','unknown',null] as $method) {
+    $otherPending = subsplashGift(['status'=>'pending','instrument_type'=>$method]+$gift,'TEST0001');
+    subsplashExpect(!isset($otherPending['gross_cents']) && $otherPending['donated_at']===null,
+        'A pending payment must be explicitly identified as ACH.');
+}
+foreach ([$pendingAch+$refunded, ['status'=>'failed','instrument_type'=>'ACH']+$gift,
+    $pendingAch+['total_amount'=>['value'=>345,'currency'=>'USD']]+$gift,
+    $pendingAch+['total_amount'=>['value'=>10000,'currency'=>'CAD']]+$gift] as $excluded) {
+    subsplashExpect(!isset(subsplashGift($excluded,'TEST0001')['gross_cents']),
+        'Failed, refunded, zero-net and non-USD payments never enter provisional giving.');
+}
 subsplashExpect(subsplashGift($refunded,'TEST0001')['amount']===null,'Paid gifts with refunds must also be excluded.');
 subsplashExpect(subsplashGift(array_replace($refunded,['status'=>'transfer pending']),'TEST0001')['amount']===null,'Transfer Pending gifts with refunds must also be excluded.');
 subsplashReject(fn()=>subsplashGift($gift,'OTHERORG'));
