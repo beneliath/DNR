@@ -238,7 +238,7 @@ body :is(.dashboard-summary-card strong, .summary-card strong, .qr-giving-metric
     margin: 0;
     border: 0;
     overflow: visible;
-    max-width: min(310px, calc(100vw - 16px));
+    max-width: min(295px, calc(100vw - 16px));
     padding: 12px 14px;
     border-radius: 8px;
     background: var(--audience-tooltip-bg, var(--tooltip-bg));
