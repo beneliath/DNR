@@ -8,8 +8,9 @@ trait AudienceInbox
 {
     use AudienceInboxCompose, AudienceInboxForward;
     // Linking a connection or marking a conversation done resolves the review without changing sender verification.
-    private const UNREVIEWED_CAMPAIGN_SENDER = "t.source='email' AND t.sender_verified=0 AND t.contact_id IS NULL";
-    private const INBOX_FOLDER_SQL = "CASE WHEN t.status='todo' AND ".self::UNREVIEWED_CAMPAIGN_SENDER." THEN 'review' ELSE t.status END";
+    private const UNREVIEWED_SENDER = "t.contact_id IS NULL AND ((t.source='email' AND t.sender_verified=0)
+        OR (t.source='direct' AND t.source_ref=".AUDIENCE_INBOX_PROTON_LABEL."))";
+    private const INBOX_FOLDER_SQL = "CASE WHEN t.status='todo' AND ".self::UNREVIEWED_SENDER." THEN 'review' ELSE t.status END";
     public function inboxAvailable():bool{return audienceInboxInstalled($this->db);}
     public function inboxSettings():array
     {
@@ -43,6 +44,11 @@ trait AudienceInbox
     public function inboxRoutingStatus():array
     {
         $status=['configured'=>false,'address'=>'','latest'=>null,'verified_at'=>null];
+        if ($this->audienceId === 1 && ($recipient = protonCorrespondenceRecipient()) !== null) {
+            $status['proton_recipient'] = $recipient;
+            $status['proton_checked_at'] = $this->one('SELECT MAX(last_checked_at) checked_at
+                FROM inbound_mailbox_state WHERE mailbox_label=?', [PROTON_CORRESPONDENCE_MAILBOX])['checked_at'] ?? null;
+        }
         $gateway=(string)(getenv('DNR_INBOUND_ADDRESS')?:'');
         try{audienceInboxAddress($gateway,currentAccountKey(),1,accountMailSigningKey());}catch(InvalidArgumentException){return $status;}
         $status['configured']=true;
@@ -144,7 +150,7 @@ trait AudienceInbox
             $where .= ' AND t.status=?';
             $p[] = $status === 'review' ? 'todo' : $status;
             if ($status === 'todo' || $status === 'review') {
-                $where .= ($status === 'todo' ? ' AND NOT (' : ' AND (').self::UNREVIEWED_CAMPAIGN_SENDER.')';
+                $where .= ($status === 'todo' ? ' AND NOT (' : ' AND (').self::UNREVIEWED_SENDER.')';
             }
         }
         if($source!==''){$where.=' AND t.source=?';$p[]=$source;}
@@ -291,9 +297,11 @@ trait AudienceInbox
         $this->transaction(function()use($versions){foreach($versions as$id=>$version)$this->inboxThreadOperation($id,$version,'purge');});
         return count($versions);
     }
-    private function inboxNotify(int $thread,int $message,string $kind):void
+    private function inboxNotify(int $thread,int $message,string $kind,bool $inAppOnly=false):void
     {
-        $this->write("INSERT IGNORE INTO marketing_inbox_notifications(audience_id,user_id,thread_id,message_id,kind) SELECT ?,id,?,?,? FROM users WHERE role IN ('admin','editor') AND account_status='active' AND id<>?",[$this->audienceId,$thread,$message,$kind,$this->actorId]);
+        $this->write("INSERT IGNORE INTO marketing_inbox_notifications(audience_id,user_id,thread_id,message_id,kind,email_checked_at)
+            SELECT ?,id,?,?,?,IF(?,UTC_TIMESTAMP(),NULL) FROM users WHERE role IN ('admin','editor') AND account_status='active' AND id<>?",
+            [$this->audienceId,$thread,$message,$kind,(int)$inAppOnly,$this->actorId]);
     }
     public function inboxComment(int $id,string $html,int $parent=0):int
     {
@@ -316,10 +324,21 @@ trait AudienceInbox
         foreach([...$references,...($rfcMessageId!==''?[$rfcMessageId]:[])]as$ref)if(!is_string($ref)||!preg_match('/\A<[A-Za-z0-9.!#$%&\x27*+\/=?^_`{|}~@-]{1,500}>\z/D',$ref))throw new InvalidArgumentException('Invalid message reference.');
         $perform=function()use($source,$reference,$email,$name,$subject,$text,$key,$verified,$references,$thread,$attachments,$rfcMessageId,$receivedAt):int{
             $old=$this->one('SELECT thread_id FROM marketing_inbox_messages WHERE audience_id=? AND source_key=?',[$this->audienceId,$key]);if($old)return (int)$old['thread_id'];
-            $contact=$verified?$this->one('SELECT id FROM marketing_contacts WHERE audience_id=? AND LOWER(email)=? AND deleted_at IS NULL AND is_archived=0',[$this->audienceId,$email]):null;
+            $labelled = $source === 'direct' && $reference === AUDIENCE_INBOX_PROTON_LABEL;
+            $contacts = $verified ? $this->all('SELECT id FROM marketing_contacts WHERE audience_id=? AND LOWER(email)=? AND deleted_at IS NULL AND is_archived=0 LIMIT 2',[$this->audienceId,$email]) : [];
+            $contact = count($contacts) === 1 ? $contacts[0] : null;
             $target=$thread;
             if($target){$t=$this->inboxThread($target,true);if(strtolower($t['sender_email'])!==$email)throw new InvalidArgumentException('The sender does not match this conversation.');}
-            if(!$target&&$references){$matches=$this->all('SELECT DISTINCT t.id FROM marketing_inbox_threads t JOIN marketing_inbox_messages m ON m.thread_id=t.id AND m.audience_id=t.audience_id WHERE t.audience_id=? AND LOWER(t.sender_email)=? AND (JSON_OVERLAPS(m.references_json,CAST(? AS JSON)) OR m.rfc_message_id IN ('.implode(',',array_fill(0,count($references),'?')).')) LIMIT 2',[$this->audienceId,$email,json_encode($references,JSON_THROW_ON_ERROR),...$references]);if(count($matches)===1)$target=(int)$matches[0]['id'];}
+            if (!$target && $references && (!$labelled || $contact)) {
+                $scope = $labelled ? " AND t.source='direct' AND t.contact_id=?" : '';
+                $matches = $this->all("SELECT DISTINCT t.id FROM marketing_inbox_threads t
+                    JOIN marketing_inbox_messages m ON m.thread_id=t.id AND m.audience_id=t.audience_id
+                    WHERE t.audience_id=? AND LOWER(t.sender_email)=? $scope
+                    AND (JSON_OVERLAPS(m.references_json,CAST(? AS JSON)) OR m.rfc_message_id IN ("
+                    .implode(',',array_fill(0,count($references),'?')).')) LIMIT 2',
+                    [$this->audienceId,$email,...($labelled ? [$contact['id']] : []),json_encode($references,JSON_THROW_ON_ERROR),...$references]);
+                if (count($matches)===1) $target=(int)$matches[0]['id'];
+            }
             if(!$target){$this->write('INSERT INTO marketing_inbox_threads(audience_id,contact_id,sender_email,sender_name,subject,source,source_ref,sender_verified) VALUES (?,?,?,?,?,?,?,?)',[$this->audienceId,$contact['id']??null,$email,$name,$subject,$source,$reference,(int)$verified]);$target=(int)$this->db->insert_id;}
             $messageId=$rfcMessageId;
             $row=['audience_id'=>$this->audienceId,'thread_id'=>$target,'direction'=>'inbound','source_key'=>$key,'rfc_message_id'=>$messageId,
@@ -329,9 +348,16 @@ trait AudienceInbox
             $this->write('INSERT INTO marketing_inbox_messages('.implode(',',array_keys($row)).') VALUES ('.implode(',',array_fill(0,count($row),'?')).')',array_values($row));
             $message=(int)$this->db->insert_id;
             $total=0;foreach($attachments as$a){$total+=strlen($a['data']);if($total>AUDIENCE_INBOX_ATTACHMENTS_BYTES||count($attachments)>10)throw new InvalidArgumentException('Attachments exceed the Inbox message limit.');$this->write('INSERT INTO marketing_inbox_attachments(audience_id,message_id,filename,mime_type,byte_size,sha256,content) VALUES (?,?,?,?,?,?,?)',[$this->audienceId,$message,$a['filename'],$a['content_type'],strlen($a['data']),hash('sha256',$a['data']),$a['data']]);}
-            $this->write("UPDATE marketing_inbox_threads SET last_message_id=?,last_inbound_id=?,last_activity_at=COALESCE(?,UTC_TIMESTAMP(6)),status='todo',sender_verified=GREATEST(sender_verified,?),version=version+1 WHERE audience_id=? AND id=?",[$message,$message,$receivedAt,(int)$verified,$this->audienceId,$target]);
-            if($verified)$this->write('INSERT INTO marketing_inbox_preferences(audience_id,email_hash,last_inbound_at) VALUES (?,?,UTC_TIMESTAMP(6)) ON DUPLICATE KEY UPDATE last_inbound_at=UTC_TIMESTAMP(6)',[$this->audienceId,hash('sha256',$email)]);
-            if ($source !== 'email' || $verified) $this->inboxNotify($target,$message,'inbound');
+            // An older message labeled later must not move the conversation's activity backwards.
+            $this->write("UPDATE marketing_inbox_threads SET
+                last_activity_at=COALESCE(IF(last_message_id=0,?,GREATEST(last_activity_at,?)),UTC_TIMESTAMP(6)),
+                last_message_id=?,last_inbound_id=?,status='todo',sender_verified=GREATEST(sender_verified,?),version=version+1
+                WHERE audience_id=? AND id=?",[$receivedAt,$receivedAt,$message,$message,(int)$verified,$this->audienceId,$target]);
+            // Filing historical correspondence must never reset an existing one-to-one opt-out.
+            if($verified && !$labelled)$this->write('INSERT INTO marketing_inbox_preferences(audience_id,email_hash,last_inbound_at) VALUES (?,?,UTC_TIMESTAMP(6)) ON DUPLICATE KEY UPDATE last_inbound_at=UTC_TIMESTAMP(6)',[$this->audienceId,hash('sha256',$email)]);
+            if ($labelled ? $contact !== null : ($source !== 'email' || $verified)) {
+                $this->inboxNotify($target, $message, 'inbound', inAppOnly: $labelled);
+            }
             return $target;
         };
         return $inTransaction?$perform():$this->transaction($perform);

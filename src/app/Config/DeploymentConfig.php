@@ -33,6 +33,8 @@ final class DeploymentConfig
         'inbound_email' => [
             'emitted_marker_prefix' => 'DNR',
             'accepted_marker_prefixes' => ['DNR'],
+            'proton_correspondence_account' => '',
+            'proton_correspondence_recipient' => '',
         ],
         'map' => [
             'provider' => 'openstreetmap',
@@ -303,6 +305,12 @@ final class DeploymentConfig
             throw new InvalidArgumentException('map.amazon_style must be Standard, Monochrome, Hybrid, or Satellite.');
         }
 
+        $account = self::pathValue($data, 'inbound_email.proton_correspondence_account');
+        $recipient = self::pathValue($data, 'inbound_email.proton_correspondence_recipient');
+        if (($account !== '' || $recipient !== '') && (!is_string($account) || !preg_match('/\A[a-z][a-z0-9-]{2,63}\z/D', $account)
+            || !is_string($recipient) || strlen($recipient) > 254 || !filter_var($recipient, FILTER_VALIDATE_EMAIL))) {
+            throw new InvalidArgumentException('Proton correspondence requires both an account key and a valid recipient address.');
+        }
         $prefixes = self::pathValue($data, 'inbound_email.accepted_marker_prefixes');
         if (!is_array($prefixes) || !array_is_list($prefixes) || $prefixes === []) {
             throw new InvalidArgumentException('inbound_email.accepted_marker_prefixes must be a non-empty list.');

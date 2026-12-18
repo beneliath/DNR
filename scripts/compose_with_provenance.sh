@@ -160,6 +160,15 @@ fi
 # A provisioned tunnel identity opts this host into ai coach on every release.
 # The key is never mounted into web or database workers.
 coach_compose_environment=$(docker compose -f docker-compose.yaml config --environment)
+case "$mode" in
+    production-ubuntu-proton*|prod-ubuntu-proton*)
+        # A second login opts in only on the host that owns the correspondence account.
+        correspondence_user=$(printf '%s\n' "$coach_compose_environment" | sed -n 's/^DNR_CORRESPONDENCE_IMAP_USERNAME=//p')
+        if [ -n "$correspondence_user" ]; then
+            set -- --profile correspondence "$@"
+        fi
+        ;;
+esac
 coach_key_file=$(printf '%s\n' "$coach_compose_environment" | sed -n 's/^DNR_AI_COACH_SSH_KEY_FILE=//p')
 coach_hosts_file=$(printf '%s\n' "$coach_compose_environment" | sed -n 's/^DNR_AI_COACH_KNOWN_HOSTS_FILE=//p')
 unset coach_compose_environment

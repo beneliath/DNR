@@ -4,6 +4,7 @@ if(getenv('DNR_INTEGRATION_TEST')!=='1'||getenv('DNR_INTEGRATION_TARGET')!=='dis
 require_once '/var/www/html/bootstrap.php';
 require_once '/var/www/html/inbound_ingestion_helpers.php';
 require_once '/var/www/html/audience_inbox_runtime.php';
+restore_exception_handler(); // Report failing assertions in this disposable suite.
 $db=applicationDatabaseConnection();
 if(!str_starts_with($db->query('SELECT CURRENT_USER() u')->fetch_assoc()['u'],'dnrmailingest@'))throw new RuntimeException('Restricted ingestion identity required.');
 $checks=0;
@@ -13,7 +14,8 @@ if(!$thread)throw new RuntimeException('Inbox association fixture missing.');
 $address=audienceInboxAddress(inboundEmailGatewayAddress(),currentAccountKey(),(int)$thread['route_id'],accountMailSigningKey());
 $mailbox=new class implements Dnr\Infrastructure\InboundMailbox {
     public array $messages=[];
-    public function uidValidity():int{return 1729;}
+    public int $generation=1729;
+    public function uidValidity():int{return $this->generation;}
     public function uidNext():int{return count($this->messages)+1;}
     public function uidsBetween(int $first,int $last):array{return array_values(array_filter(array_keys($this->messages),static fn($uid)=>$uid>=$first&&$uid<=$last));}
     public function fetchRawMessage(int $uid):string{return $this->messages[$uid];}
@@ -21,8 +23,8 @@ $mailbox=new class implements Dnr\Infrastructure\InboundMailbox {
 };
 $key=inboundMailboxKey('inbox-qualification.example.test',993,'fixture','INBOX');
 syncInboundMailbox($db,$mailbox,$key,'Disposable Inbox gateway');
-$make=static function(string $name,string $to,string $kind='dmarc',string $extra='')use($address):string{
-    $sender='inbox-person@example.test';$id='gateway-'.$name.'@example.test';
+$make=static function(string $name,string $to,string $kind='dmarc',string $extra='',string $sender='inbox-person@example.test'):string{
+    $id='gateway-'.$name.'@example.test';
     $payload=json_encode(['kind'=>$kind,'from'=>$sender,'id'=>hash('sha256',$id)],JSON_THROW_ON_ERROR);
     $key=hash_hmac('sha256','dnr:proton-sender-auth:key:v1',Dnr\Security\InboundRoutingKey::bytes(),true);
     $assertion='v1.'.rtrim(strtr(base64_encode($payload),'+/','-_'),'=').'.'.hash_hmac('sha256',"dnr:proton-sender-auth:v1\n".$payload,$key);
@@ -65,4 +67,137 @@ $receiptCount=(int)$db->query('SELECT COUNT(*) n FROM marketing_inbox_route_rece
 $m=$db->execute_query('SELECT id FROM inbound_email_messages WHERE rfc_message_id=?',['gateway-valid@example.test'])->fetch_assoc();processInboundEmailMessage($db,(int)$m['id']);
 $expect((int)$db->query('SELECT COUNT(*) n FROM marketing_inbox_route_receipts WHERE audience_id=1')->fetch_assoc()['n']===$receiptCount,'Repeated processing does not duplicate receiving evidence');
 try{$db->query("UPDATE marketing_inbox_route_receipts SET sender_verified=0");throw new RuntimeException('Receiving worker rewrote immutable evidence');}catch(mysqli_sql_exception $e){$expect($e->getCode()===1142,'Receiving worker can insert evidence but cannot rewrite it');}
-echo "Inbox gateway qualification passed ($checks checks): authenticated MIME intake, signed routes, exact thread, attachment, duplicate UID, unverified sender and automatic reply rejection.\n";
+// Correspondence is polled independently of the shared routing mailbox.
+$recipient = protonCorrespondenceRecipient();
+$expect($recipient === 'info@shalominmessiah.com' && protonCorrespondenceEnabled($db), 'Confirmed routing for the configured owner enables the label');
+$sender = 'inbox-worker-ready@example.test';
+$person = (int)$db->execute_query('SELECT id FROM marketing_contacts WHERE audience_id=1 AND email=?',[$sender])->fetch_column();
+$expect($person > 0, 'Active connection fixture missing');
+$store = new AudienceStore($db,1,0,'Inbox gateway');
+$preference = static fn() => $db->execute_query('SELECT * FROM marketing_inbox_preferences WHERE audience_id=1 AND email_hash=?',[hash('sha256',$sender)])->fetch_assoc();
+$before = $preference();
+$find = static fn($name) => $db->execute_query("SELECT * FROM marketing_inbox_messages WHERE source_key=?",
+    [hash('sha256','message-id:gateway-'.$name.'@example.test')])->fetch_assoc();
+$label = clone $mailbox;
+$labelKey = inboundMailboxKey('inbox-qualification.example.test',993,'correspondence-fixture',PROTON_CORRESPONDENCE_MAILBOX);
+$poll = static fn() => syncInboundMailbox($db,$label,$labelKey,PROTON_CORRESPONDENCE_MAILBOX,correspondenceLabel:true);
+$first = $make('first',$recipient,'dmarc',"Date: Wed, 10 Jan 2024 15:04:05 -0600\r\n",$sender);
+$mailbox->messages[] = $first;
+syncInboundMailbox($db,$mailbox,$key,'Disposable Inbox gateway');
+$expect(!$find('first'), 'An ordinary mailbox sighting alone cannot start correspondence');
+$firstId = (int)$db->query("SELECT id FROM inbound_email_messages WHERE rfc_message_id='gateway-first@example.test'")->fetch_column();
+$expect(processInboundEmailMessage($db,$firstId)==='review','An unmarked original initially stays in Incoming Mail review');
+$label->messages = [
+    1=>$first, $first,
+    $make('next','other@example.test','internal',"Cc: $recipient\r\nIn-Reply-To: <gateway-first@example.test>\r\n",$sender),
+    $make('unknown',$recipient,'dmarc','', 'unknown-sender@example.test'),
+    $make('unsafe',$recipient,'unverified',"References: <gateway-first@example.test>\r\n",$sender),
+    $make('different','other@example.test','dmarc','',$sender),
+    $make('auto',$recipient,'internal',"Auto-Submitted: auto-replied\r\n",$sender),
+    $make('routed',$recipient,'dmarc',"Cc: $address\r\n",$sender),
+    str_replace('Gateway qualification content','[MOED@another-account#E13.invalid]', $make('marker',$recipient,'dmarc','',$sender)),
+    $make('self',$recipient,'internal','',$recipient),
+];
+putenv('DNR_ACCOUNTS_ENABLED=1');
+putenv('DNR_ACCOUNT_MODE=member');
+$expect($poll()===0 && !$find('first'), 'Member accounts cannot claim the shared label');
+putenv('DNR_ACCOUNT_MODE=primary');
+putenv('DNR_ACCOUNTS_ENABLED=0');
+$expect($poll()===count($label->messages), 'The first label poll handles already labeled mail without reconciliation');
+$original = $find('first');
+$conversation = $store->inboxThread((int)$original['thread_id']);
+$expect((int)$conversation['contact_id']===$person && $conversation['folder']==='todo' && $conversation['source']==='direct'
+    && (int)$conversation['source_ref']===AUDIENCE_INBOX_PROTON_LABEL, 'Verified original links to the exact connection');
+$expect(str_starts_with($original['occurred_at'],'2024-01-10 21:04:05') && $original['sender_email']===$sender
+    && $original['email_subject']==='Gateway qualification' && $original['body_text']==='Gateway qualification content',
+    'Original time, sender, subject and text survive filing');
+$expect((int)$db->execute_query('SELECT COUNT(*) FROM marketing_inbox_attachments WHERE message_id=?',[$original['id']])->fetch_column()===1,'Label import keeps validated files');
+$expect($db->execute_query('SELECT status FROM inbound_email_messages WHERE id=?',[$firstId])->fetch_column()==='processed',
+    'Label filing resolves the earlier unassigned incoming message');
+$expect($find('next')['thread_id']===$original['thread_id'], 'A verified Cc reply with matching references joins the conversation');
+$expect($preference()===$before, 'Historical imports do not renew consent or opt-out dates');
+foreach (['unknown'=>1,'unsafe'=>0] as $name=>$verified) {
+    $held = $find($name);
+    $review = $store->inboxThread((int)$held['thread_id']);
+    $expect($review['folder']==='review' && $review['contact_id']===null && (int)$review['sender_verified']===$verified
+        && $held['thread_id']!==$original['thread_id'], 'Isolated for sender review: '.$name);
+    if (!$verified) $expect($held['rfc_message_id']==='' && $held['references_json']==='[]','Untrusted references cannot select a thread');
+}
+foreach (['different','auto','routed','marker','self'] as $name) $expect(!$find($name), 'Skipped label item: '.$name);
+$expect($poll()===0,'Second label poll is idle');
+$label->messages[] = $make('older',$recipient,'dmarc',"Date: Tue, 9 Jan 2024 15:04:05 -0600\r\nReferences: <gateway-first@example.test>\r\n",$sender);
+$poll();
+$expect($find('older')['thread_id']===$original['thread_id'] && $store->inboxThread((int)$original['thread_id'])['last_activity_at']===$conversation['last_activity_at'],
+    'Filing an earlier message preserves the latest activity time');
+$label->generation++;
+$poll();
+$expect((int)$db->execute_query('SELECT COUNT(*) FROM marketing_inbox_messages WHERE thread_id=?',[$original['thread_id']])->fetch_column()===3,
+    'Duplicate UID, relabeling and UID generation reset preserve a single copy');
+
+// In the multi-account configuration only untouched, unassigned IMAP review can be claimed.
+putenv('DNR_ACCOUNTS_ENABLED=1');
+putenv('DNR_ACCOUNT_MAIL_ENABLED=1');
+foreach (['unassigned','assigned','collision'] as $name) {
+    $raw = $make($name,$recipient,'dmarc','',$sender);
+    $stored = receiveAccountInboundMail($db,'imap','label-test-'.$name,parseInboundEmail($raw));
+    if ($name==='assigned') $db->execute_query("UPDATE platform_inbound_mail SET status='pending',account_key='other-account' WHERE id=?",[$stored['id']]);
+    $label->messages[] = $name==='collision' ? str_replace('Gateway qualification content','Different body',$raw) : $raw;
+}
+$poll();
+$expect($find('unassigned') && !$find('assigned') && !$find('collision'), 'Only an identical, unassigned shared review can be claimed');
+$shared = $db->query("SELECT account_key,status,payload FROM platform_inbound_mail WHERE transport_key='label-test-unassigned'")->fetch_assoc();
+$expect($shared['account_key']===currentAccountKey() && $shared['status']==='delivered' && $shared['payload']===null,
+    'Shared review loses its copy after delivery to the owner');
+
+// Run the actual secondary worker against loopback. A SELECT, flag mutation,
+// main gateway login, or request for a different mailbox fails the transcript.
+$personalRaw = $make('secondary', $recipient, 'dmarc', '', $sender);
+$server = stream_socket_server('tcp://127.0.0.1:0', $errno, $error);
+if (!$server) throw new RuntimeException('Cannot start the disposable correspondence fixture.');
+$port = (int)explode(':', stream_socket_get_name($server, false))[1];
+$env = array_replace(getenv(), [
+    'DNR_IMAP_HOST'=>'127.0.0.1', 'DNR_IMAP_PORT'=>(string)$port, 'DNR_IMAP_SECURITY'=>'none',
+    'DNR_IMAP_USERNAME'=>'gateway-fixture', 'DNR_IMAP_PASSWORD'=>'unused', 'DNR_IMAP_PASSWORD_FILE'=>'',
+    'DNR_CORRESPONDENCE_IMAP_USERNAME'=>'second-fixture', 'DNR_CORRESPONDENCE_IMAP_PASSWORD'=>'synthetic',
+    'DNR_CORRESPONDENCE_IMAP_PASSWORD_FILE'=>'', 'DNR_ACCOUNT_MODE'=>'primary',
+    'DNR_ACCOUNTS_ENABLED'=>'1', 'DNR_ACCOUNT_MAIL_ENABLED'=>'1',
+]);
+$beforeQueue = $db->query('SELECT id,status,attempts FROM platform_inbound_mail ORDER BY id')->fetch_all();
+foreach ([false,true] as $present) {
+    $process = proc_open([PHP_BINARY,'/opt/dnr/bin/process_inbound_mail.php','--correspondence-only'],
+        [0=>['file','/dev/null','r'],1=>['file','/dev/null','w'],2=>STDERR], $pipes, null, $env);
+    if (!is_resource($process)) throw new RuntimeException('Cannot start correspondence worker.');
+    $socket = stream_socket_accept($server, 10);
+    if (!$socket) throw new RuntimeException('The correspondence worker did not connect.');
+    stream_set_timeout($socket, 5);
+    fwrite($socket,"* OK private IMAP fixture\r\n");
+    $commands = [
+        'LOGIN "second-fixture" "synthetic"'=>'',
+        'LIST "" "Labels/MOED Correspondence"'=>$present ? "* LIST (\\HasNoChildren) \"/\" \"Labels/MOED Correspondence\"\r\n" : '',
+    ];
+    if ($present) $commands += [
+        'EXAMINE "Labels/MOED Correspondence"'=>"* OK [UIDVALIDITY 41] valid\r\n* OK [UIDNEXT 2] next\r\n",
+        'UID SEARCH UID 1:1'=>"* SEARCH 1\r\n",
+        'UID FETCH 1 (UID RFC822.SIZE BODY.PEEK[])'=>"* 1 FETCH (UID 1 BODY[] {".strlen($personalRaw)."}\r\n".$personalRaw.")\r\n",
+    ];
+    $commands['LOGOUT'] = "* BYE\r\n";
+    foreach ($commands as $command=>$response) {
+        $line = fgets($socket);
+        $expect(is_string($line) && preg_match('/^(DNR\d+) (.*)\r\n$/D',$line,$parts) && $parts[2]===$command,
+            'Dedicated worker should issue only the expected read-only commands');
+        fwrite($socket, $response.$parts[1]." OK done\r\n");
+    }
+    fclose($socket);
+    $expect(proc_close($process)===0 && (bool)$find('secondary')===$present,'Only labeled mail enters the second worker');
+}
+fclose($server);
+$personal = $find('secondary');
+$expect((int)$store->inboxThread((int)$personal['thread_id'])['contact_id']===$person, 'Secondary Bridge links the existing connection');
+$expect($beforeQueue===$db->query('SELECT id,status,attempts FROM platform_inbound_mail ORDER BY id')->fetch_all(),
+    'The correspondence worker never drains or forwards through the platform queue');
+$expect((int)$db->execute_query('SELECT COUNT(*) FROM marketing_inbox_notifications WHERE message_id=?
+    AND (email_checked_at IS NULL OR email_mail_id IS NOT NULL)',[$personal['id']])->fetch_column()===0,
+    'A correspondence import cannot queue an outbound notification');
+$expect((int)$db->query("SELECT COUNT(*) FROM inbound_email_messages WHERE rfc_message_id='gateway-secondary@example.test'")->fetch_column()===0,
+    'The correspondence copy stays out of general Incoming Mail');
+echo "Inbox gateway qualification passed ($checks checks) including signed routes and Proton label imports.\n";

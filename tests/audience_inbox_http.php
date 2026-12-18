@@ -6,6 +6,7 @@ audienceHttpExpect($inboxPage['status']===200&&str_contains($inboxPage['body'],'
 foreach(['','&panel=sources','&panel=labels','&panel=templates','&panel=compose','&panel=notifications','&inbox_api=notifications','&inbox_api=recipients&q=fixture']as$tail)audienceHttpExpect($reviewer($inboxPath.$tail)['status']===403,'Reviewer cannot access Inbox private surfaces '.$tail);
 foreach(['sources','labels','templates','compose','notifications','drafts']as$panel){$page=$editor($inboxPath.'&panel='.$panel);audienceHttpExpect($page['status']===200&&!preg_match('/(?:Warning|Deprecated|Fatal error):/',$page['body']),'Inbox panel renders '.$panel);}
 $sourcePanel=$editor($inboxPath.'&panel=sources');
+audienceHttpExpect(!str_contains($sourcePanel['body'],'MOED Correspondence'),'Only source administrators see the Bridge setup');
 audienceHttpExpect(!str_contains($sourcePanel['body'],'aria-label="Conversations"')&&str_contains($sourcePanel['body'],'inbox-has-panel'),'Settings use the full work area without a conversation-list column');
 audienceHttpExpect($editor($inboxPath,['csrf_token'=>$inboxCsrf,'format'=>'json','action'=>'inbox_prepare_route'])['status']===403,'Editors cannot prepare receiving addresses');
 $settingsInput=['version'=>1,'title'=>'Contact us','intro'=>'Get in touch','button'=>'Send Message','success'=>'Message received','contact_enabled'=>'1','survey_replies'=>'1'];
@@ -16,10 +17,13 @@ $beforeRouteSettings=$conn->query('SELECT gateway_confirmed,campaign_replies,sur
 audienceHttpExpect($admin($inboxPath,['csrf_token'=>$adminInboxCsrf,'action'=>'inbox_prepare_route'])['status']===302,'Administrator prepares an account receiving address');
 audienceHttpExpect($conn->query('SELECT gateway_confirmed,campaign_replies,survey_replies FROM marketing_inbox_settings WHERE audience_id=1')->fetch_assoc()===$beforeRouteSettings,'Preparing a route does not connect sources');
 $sourcePanel=$admin($inboxPath.'&panel=sources');
+audienceHttpExpect(str_contains($sourcePanel['body'],'MOED Correspondence') && str_contains($sourcePanel['body'],'Confirm Email Routing below'),
+    'The administrator sees how to label messages and that import requires confirmed routing');
 audienceHttpExpect(str_contains($sourcePanel['body'],'+mm.')&&str_contains($sourcePanel['body'],'Waiting for a receiving test'),'Sources displays the account-bound test address and honest receiving status');
 try{$conn->query("UPDATE marketing_inbox_route_receipts SET sender_verified=1 WHERE 1=0");throw new RuntimeException('Web identity rewrote receiving evidence');}catch(mysqli_sql_exception $e){audienceHttpExpect($e->getCode()===1142,'Web identity cannot rewrite existing receiving evidence');}
 require_once $source.'/inbound_ingestion_helpers.php';require_once $source.'/audience_inbox_runtime.php';
 $probeStore=new AudienceStore($conn,1,0,'Receiving test');$probeAddress=$probeStore->inboxRoutingStatus()['address'];
+audienceHttpExpect(!protonCorrespondenceEnabled($conn),'Label import waits for an administrator to confirm routing');
 $probeThreads=(int)$conn->query('SELECT COUNT(*) n FROM marketing_inbox_threads WHERE audience_id=1')->fetch_assoc()['n'];
 $priorAuthServers=getenv('DNR_INBOUND_TRUSTED_AUTH_SERVERS');putenv('DNR_INBOUND_TRUSTED_AUTH_SERVERS=mx.qualification.test');
 try{
@@ -85,10 +89,22 @@ audienceHttpExpect($discarded['status']===302&&str_contains($discarded['headers'
 $conn->query('UPDATE marketing_ses_settings SET production_access=0 WHERE audience_id=1');$beforeMail=(int)$ib->one('SELECT COUNT(*) n FROM marketing_service_mail')['n'];$gated=false;try{$ib->queueInboxDraft($privateDraft,1,$inboxAudience,'https://inbox.example.test');}catch(InvalidArgumentException){$gated=true;}audienceHttpExpect($gated&&(int)$ib->one('SELECT COUNT(*) n FROM marketing_service_mail')['n']===$beforeMail,'AWS gate prevents queue creation');
 $conn->query("UPDATE marketing_ses_settings SET enabled=1,production_access=1,sending_enabled=1,max_daily=100000,max_rate=10,check_state='ready',checked_at=UTC_TIMESTAMP(),subscription_arn='arn:fixture-confirmed' WHERE audience_id=1");$conn->query('UPDATE marketing_inbox_settings SET gateway_confirmed=1 WHERE audience_id=1');
 $queued=$ib->queueInboxDraft($privateDraft,1,$inboxAudience,'https://inbox.example.test');$again=$ib->queueInboxDraft($privateDraft,1,$inboxAudience,'https://inbox.example.test');audienceHttpExpect($queued===$again,'Double submission yields one encrypted queue item');
+$correspondencePath='audience.php?view=contact&id='.$inboxPerson.'&tab=correspondence';
+$pendingHistory=$editor($correspondencePath);
+audienceHttpExpect(str_contains($pendingHistory['body'],'panel=compose&amp;contact='.$inboxPerson.'" target="_blank" rel="noopener"'),
+    'Send an Inbox Message opens the selected connection’s composer in a separate tab');
+audienceHttpExpect($pendingHistory['status']===200 && str_contains($pendingHistory['body'],'aria-current="page">Correspondence</a>')
+    && str_contains($pendingHistory['body'],'Thread subject') && str_contains($pendingHistory['body'],'Received from')
+    && !str_contains($pendingHistory['body'],'Original message') && !str_contains($pendingHistory['body'],'Hello Inbox'),
+    'Correspondence links an incoming conversation before a reply and hides bodies and unsent mail');
 $job=$ib->one('SELECT * FROM marketing_service_mail WHERE id=?',[$queued['service_mail_id']]);$frozen=json_decode(\Dnr\Security\ApplicationKey::open($job['payload_ciphertext']),true)['message'];audienceHttpExpect(str_contains($frozen['text'],'Personal message')&&$frozen['subject']==='Hello Inbox'&&str_contains($frozen['reply_to'],'+mm.'),'Queue freezes resolved personalization and signed thread route');
 $ready=false;audienceInboxServiceReady($conn,$job,$frozen);$ready=true;audienceHttpExpect($ready,'Worker revalidates eligible recipient and staff');
 $conn->execute_query("UPDATE marketing_contacts SET email_status='unsubscribed' WHERE id=?",[$inboxPerson]);$denied=false;try{audienceInboxServiceReady($conn,$job,$frozen);}catch(DomainException){$denied=true;}audienceHttpExpect($denied,'Worker blocks consent revoked after queue creation');$conn->execute_query("UPDATE marketing_contacts SET email_status='subscribed' WHERE id=?",[$inboxPerson]);
 $thread=$ib->inboxThread($queued['thread_id']);$ib->inboxThreadOperation((int)$thread['id'],(int)$thread['version'],'trash');audienceHttpExpect($ib->one('SELECT state FROM marketing_service_mail WHERE id=?',[$job['id']])['state']==='cancelled','Moving thread to Trash cancels unsent queue entries');$thread=$ib->inboxThread((int)$thread['id']);$ib->inboxThreadOperation((int)$thread['id'],(int)$thread['version'],'restore');
+audienceHttpExpect(!in_array((int)$queued['thread_id'],array_map('intval',array_column($ib->personCorrespondence($inboxPerson,1,25)['rows'],'thread_id')),true),'A cancelled send stays out of Correspondence after restore');
+$replyDraft=$ib->saveInboxDraft(['thread_id'=>$queued['thread_id'],'subject'=>'Re: Hello Inbox',
+    'from_name'=>'Reply sender','body_html'=>'<p>Private follow-up</p>']);
+$queuedReply=$ib->queueInboxDraft($replyDraft,1,$inboxAudience,'https://inbox.example.test');
 $token=bin2hex(random_bytes(32));$conn->execute_query('INSERT INTO marketing_inbox_optout_tokens(token_hash,audience_id,email_hash,expires_at) VALUES (?,1,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 DAY))',[hash('sha256',$token),hash('sha256','inbox-person@example.test')]);audienceHttpExpect(audienceInboxOptout($conn,$token,false)&&!$ib->one('SELECT optout_at FROM marketing_inbox_preferences WHERE audience_id=1 AND email_hash=?',[hash('sha256','inbox-person@example.test')])['optout_at'],'GET opt-out confirmation is read only');audienceInboxOptout($conn,$token,true);audienceHttpExpect(count($ib->inboxRecipientEligibility(['contact_id'=>$inboxPerson,'thread_id'=>0])['reasons'])===1&&$ib->person($inboxPerson)['email_status']==='subscribed','Inbox opt-out is independent from newsletter consent');
 // The receiving gateway authenticates the sender; test fixtures never contact a provider.
 putenv('DNR_INBOUND_TRUSTED_AUTH_SERVERS=mx.inbox.test');$gateway=$ib->inboxReplyRoute('direct');
@@ -137,6 +153,20 @@ foreach ([
 }
 $ib->inboxThreadOperation((int)$reviewThread['id'],(int)$reviewThread['version'],'done');
 audienceHttpExpect($ib->inboxList(['status'=>'review','q'=>'Held campaign reply'])['total']===0 && !(int)$ib->inboxThread((int)$reviewThread['id'])['sender_verified'],'Completing review keeps the sender unverified');
+// The label cannot associate an unverified From, even when that email is in the audience.
+$labelThread=$ib->inboxReceive('direct',AUDIENCE_INBOX_PROTON_LABEL,'inbox-person@example.test','Sender',
+    'Review labeled mail','Unverified text',hash('sha256','review-proton-sender'),false);
+$heldLabel=$ib->inboxThread($labelThread);
+$labelPage=$editor($inboxPath.'&status=review&thread='.$labelThread);
+audienceHttpExpect($heldLabel['folder']==='review' && str_contains($labelPage['body'],'MOED Correspondence')
+    && str_contains($labelPage['body'],'Unverified sender.') && !str_contains($editor($correspondencePath)['body'],'Review labeled mail'),
+    'Needs Review shows the source and holds an unverified message off the profile');
+$linkedLabel=$editor($inboxPath.'&status=review&thread='.$labelThread,['action'=>'inbox_link','csrf_token'=>$inboxCsrf,
+    'thread_id'=>$labelThread,'version'=>$heldLabel['version']]);
+$resolved=$ib->inboxThread($labelThread);
+audienceHttpExpect($linkedLabel['status']===302 && $resolved['folder']==='todo' && !(int)$resolved['sender_verified']
+    && (int)$resolved['contact_id']===$inboxPerson && str_contains($editor($correspondencePath)['body'],'Review labeled mail'),
+    'Linking the reviewed sender adds the thread to Correspondence without asserting verification');
 // MIME bytes survive ingestion only through the private, validated attachment path.
 $png=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=');
 $multipart=str_replace(['gateway-inbox@example.test',"Content-Type: text/plain; charset=UTF-8\r\n\r\nAuthenticated gateway message"],['gateway-attachment@example.test',"MIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=stage6\r\n\r\n--stage6\r\nContent-Type: text/plain\r\n\r\nAttachment message\r\n--stage6\r\nContent-Type: image/png\r\nContent-Disposition: attachment; filename=pixel.png\r\nContent-Transfer-Encoding: base64\r\n\r\n".base64_encode($png)."\r\n--stage6--\r\n"],$raw);
@@ -172,6 +202,19 @@ $conn->execute_query('UPDATE marketing_inbox_notifications SET read_at=NULL WHER
 $conn->execute_query("UPDATE marketing_service_mail SET delivery_started_at=UTC_TIMESTAMP(),state='uncertain',ses_correlation=?,provider_account_id=?,provider_region=?,recipient_hash=? WHERE id=?",[str_repeat('a',64),$ib->sesSettings()['aws_account_id'],$ib->sesSettings()['region'],hash('sha256','inbox-person@example.test'),$job['id']]);
 $mail=['destination'=>['inbox-person@example.test']];$event=fn($destination,$receipt)=>$ib->transaction(fn()=>audienceServiceMailProviderEvent($ib,$ib->sesSettings(),['MessageId'=>$receipt],['destination'=>[$destination]],str_repeat('a',64),'inbox-provider-receipt','delivered',gmdate('Y-m-d H:i:s')));
 audienceHttpExpect($event('wrong@example.test','inbox-wrong')==='ignored','Provider event rejects wrong recipient');audienceHttpExpect($event('inbox-person@example.test','inbox-delivered')==='accepted'&&$ib->one('SELECT state FROM marketing_service_mail WHERE id=?',[$job['id']])['state']==='accepted','Signed delivery receipt resolves uncertainty without replay');audienceHttpExpect($event('inbox-person@example.test','inbox-delivered')==='duplicate','Provider event replay is idempotent');
+$ib->write("UPDATE marketing_service_mail SET state='accepted',delivery_started_at=UTC_TIMESTAMP() WHERE id=?",[$queuedReply['service_mail_id']]);
+$sentHistory=$editor($correspondencePath);
+$sentHref='href="'.htmlspecialchars($inboxPath.'&status=todo&thread='.$queued['thread_id']).'"';
+audienceHttpExpect($sentHistory['status']===200 && substr_count($sentHistory['body'],$sentHref)===1
+    && str_contains($sentHistory['body'],'Hello Inbox') && str_contains($sentHistory['body'],'Last sent by Reply sender')
+    && !str_contains($sentHistory['body'],'Personal message') && !str_contains($sentHistory['body'],'audience_inbox_optout.php')
+    && !str_contains($sentHistory['body'],'Private follow-up'),'Two accepted sends share one link with the latest sender and no message bodies');
+audienceHttpExpect(str_contains($sentHistory['body'],$sentHref.' target="_blank" rel="noopener"'),
+    'Opening an Inbox conversation leaves the connection profile in its own tab');
+$reviewHistory=$reviewer($correspondencePath);
+audienceHttpExpect(!str_contains($reviewHistory['body'],'>Correspondence</a>') && !str_contains($reviewHistory['body'],'Hello Inbox')
+    && !str_contains($reviewHistory['body'],$sentHref),'Reviewers cannot read Inbox history via the profile URL');
+audienceHttpExpect($otherStore->personCorrespondence($inboxPerson,1,25)['total']===0,'Correspondence is scoped to the current audience');
 // Exercise the actual signature-validation-to-Inbox boundary, rather than only
 // calling the Inbox helper with a hand-built array.
 $inboxSes=$ib->sesSettings();$inboxSigningKey=openssl_pkey_new(['private_key_bits'=>2048,'private_key_type'=>OPENSSL_KEYTYPE_RSA]);$inboxCsr=openssl_csr_new(['commonName'=>'Inbox SNS boundary fixture'],$inboxSigningKey);$inboxX509=openssl_csr_sign($inboxCsr,null,$inboxSigningKey,1);openssl_x509_export($inboxX509,$inboxCertificate);
@@ -271,6 +314,7 @@ require __DIR__.'/audience_inbox_forward_http.php';
 $workerDraft=$ib->saveInboxDraft(['thread_id'=>$workerThread,'subject'=>'Restricted worker reply','body_html'=>'<p>Disposable delivery fixture</p>']);
 $conn->query("UPDATE marketing_ses_settings SET production_access=1,check_state='ready',checked_at=UTC_TIMESTAMP() WHERE audience_id=1");
 $workerQueued=$ib->queueInboxDraft($workerDraft,1,$inboxAudience,'https://inbox.example.test');
+audienceHttpExpect(array_map('intval',array_column($ib->personCorrespondence($workerPerson,1,25)['rows'],'thread_id'))===[$workerThread],'A separate connection only sees its own direct conversations');
 $conn->execute_query("UPDATE marketing_service_mail SET next_attempt_at=DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 DAY) WHERE id=?",[$workerQueued['service_mail_id']]);
 $conn->query('UPDATE marketing_ses_settings SET production_access=0 WHERE audience_id=1');
 $purgeAttachment=audienceInboxAttachment('purge.png',$png,false);
@@ -332,8 +376,18 @@ audienceHttpExpect($bulkDeleted['status']===302&&str_contains($bulkDeleted['head
 audienceHttpExpect(!$ib->one('SELECT id FROM marketing_inbox_messages WHERE audience_id=1 AND thread_id IN (?,?)',[$purgeOne,$purgeTwo])&&!$ib->one('SELECT id FROM marketing_inbox_drafts WHERE audience_id=1 AND id=?',[$purgeDraft])&&!$ib->one('SELECT id FROM marketing_inbox_attachments WHERE audience_id=1 AND id=?',[$purgeAttachmentId]),'Bulk purge removes messages, linked drafts, and attachments');
 audienceHttpExpect(!$ib->one('SELECT thread_id FROM marketing_inbox_read_state WHERE audience_id=1 AND thread_id=?',[$purgeOne])&&!$ib->one('SELECT thread_id FROM marketing_inbox_notifications WHERE audience_id=1 AND thread_id=?',[$purgeOne])&&(int)$ib->one("SELECT enabled FROM marketing_inbox_routes WHERE audience_id=1 AND source='thread' AND reference_id=?",[$purgeOne])['enabled']===0,'Bulk purge clears state and disables reply routing');
 $queuedThread=$ib->inboxThread((int)$queued['thread_id']);$ib->inboxThreadOperation((int)$queuedThread['id'],(int)$queuedThread['version'],'trash');$queuedThread=$ib->inboxThread((int)$queued['thread_id']);
+$trashHistory=$admin($correspondencePath);
+$trashLink=$inboxPath.'&status=trash&thread='.$queuedThread['id'];
+audienceHttpExpect($trashHistory['status']===200 && substr_count($trashHistory['body'],'href="'.htmlspecialchars($trashLink).'"')===1
+    && str_contains($trashHistory['body'],'Hello Inbox') && str_contains($trashHistory['body'],'>Trash</span>'),
+    'The profile keeps a single link to the conversation in Trash');
+$openedFromProfile=$admin($trashLink);
+audienceHttpExpect($openedFromProfile['status']===200 && str_contains($openedFromProfile['body'],'Personal message')
+    && str_contains($openedFromProfile['body'],'Restore Conversation'),'The Trash link opens the original message in Inbox');
 $singleDeleted=$admin($inboxPath.'&status=trash&thread='.$queuedThread['id'],['csrf_token'=>$adminInboxCsrf,'action'=>'inbox_thread','thread_id'=>$queuedThread['id'],'version'=>$queuedThread['version'],'operation'=>'purge']);
 audienceHttpExpect($singleDeleted['status']===302&&!$ib->one('SELECT id FROM marketing_inbox_threads WHERE audience_id=1 AND id=?',[$queuedThread['id']])&&$ib->one('SELECT id FROM marketing_inbox_delivery_events WHERE service_mail_id=?',[$job['id']])&&$ib->one('SELECT payload_ciphertext FROM marketing_service_mail WHERE id=?',[$job['id']])['payload_ciphertext']==='','Single purge keeps delivery receipts but erases frozen mail content');
+audienceHttpExpect(!str_contains($editor($correspondencePath)['body'],'Hello Inbox'),
+    'Permanent deletion removes the conversation link even though delivery receipts remain');
 // The later restricted-ingest suite needs an active route for this sender.
 $ib->inboxReplyRoute('thread',$tid);
 $inboxComplaintRules=['match'=>'all','rules'=>[['field'=>'email_complaint','operator'=>'ever','value'=>'']]];

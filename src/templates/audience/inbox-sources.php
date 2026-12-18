@@ -16,6 +16,18 @@
 <?php endif; ?>
 <?php else: ?><p>An unrestricted administrator manages receiving addresses and sources.</p><?php endif; ?>
 </section>
+<?php if ($canSources && isset($routing['proton_recipient'])): ?>
+<section class="inbox-routing-card" aria-labelledby="inbox-proton-title">
+    <h2 id="inbox-proton-title">Proton Mail Correspondence</h2>
+    <p>In Proton Mail, apply the <strong>MOED Correspondence</strong> label to an original message addressed to <strong><?= $h($routing['proton_recipient']) ?></strong>. A separate Bridge files a copy in Audience Inbox. The original stays in Proton Mail. No email is forwarded.</p>
+    <p>Verified senders with a matching connection appear in that profile’s Correspondence tab. Other senders go to Needs Review. Removing the label leaves the Inbox conversation in place.</p>
+    <div class="inbox-routing-result" role="status">
+        <?php if (!$settings['gateway_confirmed']): ?>Confirm Email Routing below to enable label imports.
+        <?php elseif ($routing['proton_checked_at']): ?>Last checked <?= $h(formatUserTimestamp($routing['proton_checked_at'],'Y-m-d H:i:s')) ?>.
+        <?php else: ?>Waiting for the dedicated Proton Mail Bridge to find the label.<?php endif; ?>
+    </div>
+</section>
+<?php endif; ?>
 <h2 class="inbox-sources-heading">Add Sources to Help Your Audience Reach You</h2>
 <form method="post" class="inbox-settings inbox-sources-form"><?php $form('inbox_sources',['version'=>$settings['version']]); ?>
 <fieldset<?= !$canSources?' disabled':'' ?>><legend class="sr-only">Inbox Sources</legend>

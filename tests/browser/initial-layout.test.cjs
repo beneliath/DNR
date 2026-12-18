@@ -64,7 +64,11 @@ const fixtures = [
                         if (reload) await page.reload({waitUntil: 'commit'});
                         else await page.goto(url, {waitUntil: 'commit'});
                         await page.locator('[data-initial-layout-parsed]').waitFor({state: 'attached'});
-                        await page.evaluate(() => new Promise(requestAnimationFrame));
+                        // Compare deferred-script effects with the same fonts on both sides.
+                        await page.evaluate(async () => {
+                            await new Promise(requestAnimationFrame);
+                            await document.fonts.ready;
+                        });
                         const initial = await geometry();
                         const fields = name === 'inquiry' ? await page.locator('.inquiry-form [id]').evaluateAll(nodes => Object.fromEntries(nodes.map(node => {
                             const rect = node.getBoundingClientRect();

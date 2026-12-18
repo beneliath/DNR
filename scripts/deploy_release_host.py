@@ -134,7 +134,7 @@ def main():
             return run(['sh', 'scripts/compose_with_provenance.sh', mode, *args], env=env)
         def application_writers():
             configured = set(compose('config', '--services').splitlines())
-            return [name for name in ('web', 'backup', 'receipt-previews', 'document-scans', 'audience-jobs', 'data-maintenance', 'file-monitor', 'downloads', 'geocoder', 'mail-ingest', 'mail-dispatch', 'notes-cache', 'ai-coach-worker')
+            return [name for name in ('web', 'backup', 'receipt-previews', 'document-scans', 'audience-jobs', 'data-maintenance', 'file-monitor', 'downloads', 'geocoder', 'mail-ingest', 'correspondence-ingest', 'mail-dispatch', 'notes-cache', 'ai-coach-worker')
                     if name in configured]
         def container(service):
             return compose('ps', '-aq', service).splitlines()[-1]
@@ -164,11 +164,13 @@ def main():
                            action, '/run/dnr/initial-speaker.json')
         previous = {service: inspect(container(service))['Config']['Image']
                     for service in ('db', 'web', 'ingress', 'geocoder', 'mail-ingest', 'mail-dispatch', 'proton-bridge')}
-        if 'notes-cache' in application_writers():
-            existing_cache_worker = [line for line in compose('ps', '-aq', 'notes-cache').splitlines()
-                                     if re.fullmatch('[0-9a-f]{12,64}', line)]
-            if existing_cache_worker:
-                previous['notes-cache'] = inspect(existing_cache_worker[-1])['Config']['Image']
+        configured_services = set(compose('config', '--services').splitlines())
+        for optional in ('notes-cache', 'correspondence-bridge', 'correspondence-ingest'):
+            if optional in configured_services:
+                existing = [line for line in compose('ps', '-aq', optional).splitlines()
+                            if re.fullmatch('[0-9a-f]{12,64}', line)]
+                if existing:
+                    previous[optional] = inspect(existing[-1])['Config']['Image']
         previous_database_image_id = inspect(container('db'))['Image']
         for image in images.values():
             run(['docker', 'pull', image])
@@ -275,6 +277,9 @@ def main():
                     raise ValueError('Document scanning readiness failed for ' + service)
             for service in application_writers():
                 verify_app_replicas(service, compose('ps', '-aq', service), inspect(images['app'])['Id'], inspect)
+            if 'correspondence-bridge' in compose('config', '--services').splitlines():
+                verify_app_replicas('correspondence-bridge', compose('ps', '-aq', 'correspondence-bridge'),
+                                    inspect(images['bridge'])['Id'], inspect)
             if 'ai-coach-tunnel' in compose('config', '--services').splitlines():
                 tunnel = inspect(container('ai-coach-tunnel'))
                 if tunnel['Image'] != inspect(images['app'])['Id'] or tunnel['State'].get('Health', {}).get('Status') != 'healthy':

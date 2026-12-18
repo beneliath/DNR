@@ -18,22 +18,25 @@ if (accountsEnabled() && !accountIsPrimary()) {
 }
 
 $loop = in_array('--loop', $argv, true);
+$correspondenceOnly = in_array('--correspondence-only', $argv, true);
+$worker = $correspondenceOnly ? 'correspondence-ingest' : 'mail-ingest';
 $host = trim((string) (getenv('DNR_IMAP_HOST') ?: ''));
 $security = strtolower(trim((string) (getenv('DNR_IMAP_SECURITY') ?: 'starttls')));
 $port = (int) (getenv('DNR_IMAP_PORT') ?: ($security === 'tls' ? 993 : 1143));
-$username = trim((string) (getenv('DNR_IMAP_USERNAME') ?: ''));
-$password = configurationSecret('DNR_IMAP_PASSWORD');
-$mailbox = trim((string) (getenv('DNR_IMAP_MAILBOX') ?: 'INBOX'));
+$credentials = $correspondenceOnly ? 'DNR_CORRESPONDENCE_IMAP' : 'DNR_IMAP';
+$username = trim((string) (getenv($credentials . '_USERNAME') ?: ''));
+$password = configurationSecret($credentials . '_PASSWORD');
+$mailbox = $correspondenceOnly ? PROTON_CORRESPONDENCE_MAILBOX : trim((string) (getenv('DNR_IMAP_MAILBOX') ?: 'INBOX'));
 $verifyPeerSetting = getenv('DNR_IMAP_VERIFY_PEER');
 $verifyPeer = ($verifyPeerSetting === false ? '1' : trim($verifyPeerSetting)) !== '0';
 $batchSize = max(1, min(100, (int) (getenv('DNR_INBOUND_BATCH_SIZE') ?: 20)));
 $idleSeconds = max(5, min(300, (int) (getenv('DNR_INBOUND_IDLE_SECONDS') ?: 30)));
-$lockPath = sys_get_temp_dir() . '/dnr-inbound-mail-worker.lock';
+$lockPath = sys_get_temp_dir() . ($correspondenceOnly ? '/dnr-correspondence-worker.lock' : '/dnr-inbound-mail-worker.lock');
 $mailboxKey = inboundMailboxKey($host, $port, $username, $mailbox);
-$mailboxLabel = $username . ' / ' . $mailbox;
+$mailboxLabel = $correspondenceOnly ? $mailbox : $username . ' / ' . $mailbox;
 
 if ($host === '' || $username === '' || $password === '') {
-    fwrite(STDERR, "DNR_IMAP_HOST, DNR_IMAP_USERNAME, and an IMAP password value or file are required.\n");
+    fwrite(STDERR, "DNR_IMAP_HOST, {$credentials}_USERNAME, and an IMAP password value or file are required.\n");
     exit(1);
 }
 
@@ -43,7 +46,7 @@ if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
     exit(0);
 }
 
-setDatabaseAuditContext($conn, null, 'Email Gateway');
+setDatabaseAuditContext($conn, null, $correspondenceOnly ? 'Proton Correspondence' : 'Email Gateway');
 
 do {
     $pass_succeeded = true;
@@ -58,9 +61,14 @@ do {
     );
     $synchronizing = false;
     try {
-        $client->connect($username, $password, $mailbox);
-        $synchronizing = true;
-        $activity += syncInboundMailbox($conn, $client, $mailboxKey, $mailboxLabel, $batchSize);
+        if (!$correspondenceOnly || protonCorrespondenceEnabled($conn)) {
+            // The correspondence login must never open the account's ordinary Inbox.
+            $client->connect($username, $password, $correspondenceOnly ? null : $mailbox);
+            if (!$correspondenceOnly || $client->examineIfPresent($mailbox)) {
+                $synchronizing = true;
+                $activity += syncInboundMailbox($conn, $client, $mailboxKey, $mailboxLabel, $batchSize, $correspondenceOnly);
+            }
+        }
     } catch (Throwable $exception) {
         $pass_succeeded = false;
         if (!$synchronizing) {
@@ -70,9 +78,16 @@ do {
                 applicationLog('error', 'Unable to record mailbox failure', ['error' => $stateException->getMessage()]);
             }
         }
-        applicationLog('error', 'Inbound IMAP polling failed', ['error' => $exception->getMessage()]);
+        applicationLog('error', 'Inbound IMAP polling failed', ['worker' => $worker, 'error' => $exception->getMessage()]);
     } finally {
         $client->close();
+    }
+
+    // Only the original gateway delivers platform mail or claims the general inbound queue.
+    if ($correspondenceOnly) {
+        recordWorkerHeartbeat($worker, $pass_succeeded);
+        if ($loop && $activity === 0) sleep($idleSeconds);
+        continue;
     }
 
     if (accountMailEnabled() && accountIsPrimary()) {

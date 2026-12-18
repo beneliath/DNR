@@ -236,6 +236,14 @@ function audienceMarketingDetails(array $person, ?array $permissionEvent, ?array
     return ['label'=>$label,'date'=>$date,'datetime'=>$datetime,'source'=>$source,'note'=>$note];
 }
 
+/** Use the same Inbox permissions for profile navigation and direct tab requests. */
+function audienceProfileTabs(bool $canManage): array
+{
+    $tabs = ['overview'=>'Overview', 'insights'=>'Insights', 'notes'=>'Notes'];
+    if ($canManage) $tabs['correspondence'] = 'Correspondence';
+    return $tabs + ['giving'=>'Giving', 'settings'=>'Settings'];
+}
+
 /** Native history is stored in UTC; do not guess a zone for imported permission dates. */
 function audienceProfileDate(string $value): string
 {

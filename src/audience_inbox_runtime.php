@@ -27,6 +27,22 @@ function audienceInboxHasCampaignRecipient(array $message, array $source): bool
         || in_array($address, inboundEmailDecodeAddressList($message['cc_addresses']), true);
 }
 
+/** Apply the same content, size and scanner checks to queued mail and Bridge label imports. */
+function audienceInboxInboundContent(string $text, array $names, array $parts): array
+{
+    $attachments = [];
+    foreach ($parts as $part) {
+        try {
+            $attachments[] = audienceInboxAttachment($part['filename'], $part['content']);
+        } catch (InvalidArgumentException) {
+            // Keep a missing-file notice in place of an unsafe download.
+        }
+    }
+    $missing = array_diff($names, array_column($attachments, 'filename'));
+    if ($missing) $text .= "\n\nAttachments not retained (unsupported type or size): ".implode(', ', $missing);
+    return [$text, $attachments];
+}
+
 /** Consume a signed Inbox route before the ordinary Engagement/Inquiry filing path. */
 function processAudienceInboxInbound(mysqli $db,int $id):?string
 {
@@ -47,10 +63,8 @@ function processAudienceInboxInbound(mysqli $db,int $id):?string
     if(!$source['gateway_confirmed'])return $review('The receiving test passed. An administrator must connect Inbox email routing in Sources before this message can be filed.');
     if(audienceInboxAutoReply($m['raw_headers'])){$db->execute_query("UPDATE inbound_email_messages SET status='rejected',review_reason='Automatic reply filtered from MessageMonkey Inbox.',processing_started_at=NULL WHERE id=? AND status IN ('pending','processing','review')",[$id]);return 'rejected';}
     $thread=$source['source']==='thread'?(int)$source['reference_id']:0;
-    $attachments=[];$retained=[];
-    // Parts have already passed the receiving parser's raw and aggregate size bounds.
-    foreach($db->execute_query('SELECT filename,content FROM marketing_inbox_inbound_parts WHERE inbound_id=? ORDER BY part_number',[$id])->fetch_all(MYSQLI_ASSOC)as$a){try{$file=audienceInboxAttachment($a['filename'],$a['content']);$attachments[]=$file;$retained[]=$file['filename'];}catch(InvalidArgumentException){/* Retain the explicit missing-file notice, never an unsafe download. */}}
-    $missing=array_diff(inboundEmailDecodeStringList($m['attachment_names']),$retained);$text=$m['body_text'];if($missing)$text.="\n\nAttachments not retained (unsupported type or size): ".implode(', ',$missing);
+    $parts = $db->execute_query('SELECT filename,content FROM marketing_inbox_inbound_parts WHERE inbound_id=? ORDER BY part_number',[$id])->fetch_all(MYSQLI_ASSOC);
+    [$text, $attachments] = audienceInboxInboundContent($m['body_text'], inboundEmailDecodeStringList($m['attachment_names']), $parts);
     if (!$verified && strlen($text) > AUDIENCE_INBOX_TEXT_BYTES) {
         $notice = "\n\n[Long reply shortened here. The full text is retained in inbound message #".$id.'.]';
         $text = mb_strcut($text, 0, AUDIENCE_INBOX_TEXT_BYTES - strlen($notice), 'UTF-8').$notice;
