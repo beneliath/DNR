@@ -19,8 +19,11 @@ $directions=$sort==='oldest'?[-1=>'Older',1=>'Newer']:[-1=>'Newer',1=>'Older'];
     <div class="inbox-conversation-toolbar">
         <details class="inbox-labels-picker"><summary><?php $icon('label'); ?>Labels<?php foreach($labels as$l)if(in_array((int)$l['id'],$thread['labels'],true)): ?><span class="inbox-label-tag"><?= $h($l['name']) ?></span><?php endif; ?></summary><div class="inbox-toolbar-popover"><form method="post"><?php $form('inbox_thread',['thread_id'=>$threadId,'version'=>$thread['version'],'operation'=>'labels']); ?><?php if(!$labels): ?><p>No labels yet. <a href="<?= $h($url(['panel'=>'labels','new'=>1])) ?>">Create a Label</a></p><?php else: ?><?php foreach($labels as$l): ?><label class="inbox-check"><input type="checkbox" name="labels[]" value="<?= (int)$l['id'] ?>"<?= in_array((int)$l['id'],$thread['labels'],true)?' checked':'' ?>><?= $h($l['name']) ?></label><?php endforeach; ?><button class="primary">Apply Labels</button><?php endif; ?></form></div></details>
         <form method="post"><?php $form('inbox_read',['thread_id'=>$threadId,'read'=>0]); ?><button type="submit" class="inbox-mark-unread"><?php $icon('email'); ?>Mark as Unread</button></form>
-        <?php if($thread['status']!=='trash'): ?><a class="button inbox-jump-reply" href="<?= $h($replyUrl) ?>"><?php $icon('reply'); ?>Jump to Reply</a><?php endif; ?>
-        <?php if($forwardMessages): ?><button type="button" class="inbox-forward-button" data-open-dialog="inbox-forward-dialog" aria-haspopup="dialog"><?php $icon('forward'); ?>Forward Email</button><?php endif; ?>
+        <?php if($thread['status']!=='trash'): ?><a class="button inbox-email-action inbox-jump-reply" href="<?= $h($replyUrl) ?>"><?php $icon('reply-message'); ?>Reply</a><?php endif; ?>
+        <?php if($forwardMessages): ?>
+            <button type="button" class="inbox-email-action" data-open-dialog="inbox-forward-dialog" aria-haspopup="dialog"><?php $icon('forward'); ?>Forward Email</button>
+            <button type="button" class="inbox-email-action" data-open-dialog="inbox-reply-task-dialog" aria-haspopup="dialog"><?php $icon('task'); ?>Assign Reply Task</button>
+        <?php endif; ?>
         <span class="inbox-top-spacer"></span>
         <?php if($thread['status']!=='trash'): ?><form method="post"><?php $form('inbox_thread',['thread_id'=>$threadId,'version'=>$thread['version'],'operation'=>'trash']); ?><button class="action-icon-button inbox-icon-button inbox-move-to-trash" aria-label="Move to Trash" data-tooltip="Move to Trash"><?php $icon('move-to-trash'); ?></button></form><?php elseif($canDelete): ?><form method="post" data-admin-unlock-required data-confirm="Permanently delete this conversation and all its messages, drafts, and attachments from Inbox? This cannot be undone. Delivery receipts are kept."><?php $form('inbox_thread',['thread_id'=>$threadId,'version'=>$thread['version'],'operation'=>'purge']); ?><button type="submit" class="action-icon-button inbox-icon-button inbox-purge-button" data-admin-unlock-required aria-label="Permanently Delete Conversation" data-tooltip="Delete Permanently (Admin Unlock Required)"><?= actionIconSvg('delete') ?></button></form><?php endif; ?>
         <?php if ($activeIndex!==false): ?>
@@ -40,7 +43,10 @@ $directions=$sort==='oldest'?[-1=>'Older',1=>'Newer']:[-1=>'Newer',1=>'Older'];
     </div>
     <span class="inbox-presence" role="status" data-inbox-presence></span>
 </header>
-<?php if($forwardMessages) include __DIR__.'/inbox-forward-dialog.php'; ?>
+<?php if($forwardMessages): ?>
+    <?php include __DIR__.'/inbox-forward-dialog.php'; ?>
+    <?php include __DIR__.'/inbox-reply-task-dialog.php'; ?>
+<?php endif; ?>
 <div class="inbox-conversation-content">
     <?php if($messageTotal>$messageSize): ?><?php audiencePagination(['total'=>$messageTotal,'page'=>$messagePage,'size'=>$messageSize,'page_key'=>'message_page','size_key'=>'message_size','label'=>'Conversation Message Pages','params'=>['thread'=>$threadId,'page'=>$list['page'],'per_page'=>$list['per_page']??25,'before'=>$before],'url'=>$filterUrl]); ?><?php endif; ?>
     <div class="inbox-history-label"><span>Conversation History</span><span><?= $messageCount($messageTotal) ?></span></div>

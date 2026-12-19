@@ -1,7 +1,49 @@
 (function () {
-    document.documentElement.classList.add('has-js');
-    let savedTheme;
-    try { savedTheme = localStorage.getItem('theme'); } catch { /* Follow the system preference if storage is unavailable. */ }
-    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-    document.documentElement.classList.toggle('dark-mode', savedTheme === 'dark' || (!savedTheme && prefersDark));
+    const root = document.documentElement;
+    root.classList.add('has-js');
+
+    // Capture the screen before any list, editor or Inbox script rewrites the URL.
+    // Records, searches, pagination and report dates all share their screen's choice.
+    function screen() {
+        const page = location.pathname.split('/').pop();
+        if (page !== 'audience.php') return page;
+        const params = new URLSearchParams(location.search);
+        const part = (name, fallback) => {
+            const value = params.get(name);
+            return /^[a-z][a-z0-9-]{0,39}$/.test(value || '') ? value : fallback;
+        };
+        const view = part('view', 'contacts');
+        if (view === 'analytics') return 'analytics:' + part('section', 'email');
+        if (view === 'inbox') return 'inbox:' + part('panel', 'messages');
+        if (view === 'assistant') return 'assistant:' + part('mode', 'content');
+        return view;
+    }
+
+    const user = document.querySelector('meta[name="moed-theme-user"]')?.content;
+    const key = user ? 'moed:theme:' + user + ':' + screen() : 'theme';
+    const system = window.matchMedia?.('(prefers-color-scheme: dark)');
+    let temporary;
+    function syncTheme() {
+        let saved = temporary;
+        try {
+            saved ??= localStorage.getItem(key);
+            // Preserve the old browser preference for screens the user hasn't customized.
+            if (user && !saved) saved = localStorage.getItem('theme');
+        } catch { /* Follow the system preference when storage is unavailable. */ }
+        root.classList.toggle('dark-mode', saved === 'dark' || (saved !== 'light' && !!system?.matches));
+    }
+    syncTheme();
+
+    window.toggleTheme = function () {
+        const value = root.classList.toggle('dark-mode') ? 'dark' : 'light';
+        try {
+            localStorage.setItem(key, value);
+            temporary = undefined;
+        } catch { temporary = value; }
+    };
+    window.addEventListener('storage', event => {
+        if (event.key === key || event.key === 'theme' || event.key === null) syncTheme();
+    });
+    window.addEventListener('pageshow', syncTheme);
+    system?.addEventListener('change', syncTheme);
 })();

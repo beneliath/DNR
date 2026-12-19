@@ -46,5 +46,17 @@ $expect(str_contains($raw,'multipart/alternative')&&!str_contains($raw,'Content-
 $expect(count(audienceInboxAlertInlineImages([emailBrandInlineImage()]))===1,'Older queued notifications can still deliver their embedded artwork');
 $real=audienceInboxAlertEmail($url,false,'comment');
 $expect(!str_contains($real['subject'],'[Sample]')&&str_contains($real['text'],'internal note'),'Actual note notifications use the branded renderer without sample copy');
+$task=audienceInboxReplyTaskEmail(248,'Alex <Morgan>','2026-12-21','high','America/Chicago',new DateTimeImmutable('2026-12-19T20:00:00Z'));
+$expect(str_contains($task['html'],'Alex &lt;Morgan&gt;')&&!str_contains($task['html'],'<Morgan>'),'The assigning user is escaped');
+$expect(str_contains($task['html'],'daily-email-landscape-light.png')&&str_contains($task['html'],'dnr-logo-email.svg')
+    &&str_contains($task['html'],dailyTaskDigestPriorityStyle('high')['background']),'Assignments use the Inbox masthead and task digest priority badge');
+foreach(['html','text'] as $part){
+    $body=html_entity_decode($task[$part],ENT_QUOTES,'UTF-8');
+    $expect(str_contains($body,'Monday, December 21, 2026')&&str_contains($body,'High')&&str_contains($body,'reply to an email')
+        &&str_contains($body,'https://example.test/a/shalom-in-messiah/tasks.php?scope=mine&view=all&task_id=248'),'Both assignment alternatives identify the task, due date and urgency');
+}
+$undated=audienceInboxReplyTaskEmail(249,'Alex',null,'normal','America/Chicago',new DateTimeImmutable('2026-12-20T02:00:00Z'));
+$expect(str_contains($undated['text'],'No due date')&&str_contains($undated['html'],'No due date')&&str_contains($undated['html'],'Normal')
+    &&str_contains($undated['html'],'daily-email-landscape.png'),'Undated assignments and nighttime branding');
 try{audienceInboxAlertEmail('javascript:alert(1)');throw new RuntimeException('Unsafe URL accepted');}catch(InvalidArgumentException){$checks++;}
 echo "Inbox HTML notification passed ($checks checks).\n";

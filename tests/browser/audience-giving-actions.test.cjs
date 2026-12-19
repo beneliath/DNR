@@ -172,6 +172,9 @@ function dashboard(query) {
                 }
             };
             await checkQuestions('subsplash','2026-09-17');
+            const period=page.locator('[data-giving-filters] select[name=range]');
+            assert.equal(await period.locator('option').first().textContent(),'Today');
+            assert.equal(await period.inputValue(),'90');
             assert.match(await page.locator('.giving-methods').innerText(),/No gifts in this period/);
             assert.match(await trendCard.innerText(),/No gifts in this period/);
             const prompts=await page.locator('.analytics-report-prompts').boundingBox();
@@ -212,7 +215,7 @@ function dashboard(query) {
             assert.deepEqual(await toggle.boundingBox(),position);
             assert.equal((await page.locator('#giving-summary').boundingBox()).y,cards.y);
             assert.equal(await page.locator('.giving-scope-note').innerText(),'');
-            await page.locator('[data-giving-filters] select[name=range]').selectOption('30');
+            await period.selectOption('30');
             await checkQuestions('audience','2026-09-17');
             await page.evaluate(()=>window.scrollTo({top:120,behavior:'instant'}));
             await Promise.all([page.waitForURL(/range=30/),apply.click()]);
@@ -266,6 +269,11 @@ function dashboard(query) {
             assert.equal(new URL(page.url()).searchParams.get('scope'),'audience');
             await checkQuestions('audience','2026-11-16');
             failGiving=false;
+            await period.selectOption('today');
+            await Promise.all([page.waitForURL(/range=today/),apply.click()]);
+            assert.equal(await period.inputValue(),'today');
+            await checkQuestions('audience','2026-12-15');
+            assert.match(await page.locator('.giving-context').innerText(),/Dec 15, 2026 – Dec 15, 2026 compared with Dec 14, 2026 – Dec 14, 2026/);
             await page.getByRole('textbox',{name:/Custom End/}).fill('11/01/2026');
             await Promise.all([page.waitForURL(/range=custom/),apply.click()]);
             assert.ok(await page.getByRole('alert').evaluate(el=>el.getBoundingClientRect().top

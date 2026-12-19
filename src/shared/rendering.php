@@ -79,6 +79,10 @@ function renderPageHead($title, array $options = []) {
     echo '    <meta charset="UTF-8">' . PHP_EOL;
     echo '    <meta name="viewport" content="width=device-width, initial-scale=1">' . PHP_EOL;
     echo '    <meta name="user-timezone" content="'.htmlspecialchars(userDisplayTimezoneName(),ENT_QUOTES,'UTF-8').'">' . PHP_EOL;
+    if (!empty($_SESSION['user_id'])) {
+        $themeUser = hash('sha256', currentAccountKey().':'.(int) $_SESSION['user_id']);
+        echo '    <meta name="moed-theme-user" content="'.$themeUser.'">' . PHP_EOL;
+    }
     echo '    <title>' . htmlspecialchars($full_title, ENT_QUOTES, 'UTF-8') . '</title>' . PHP_EOL;
     if ($audienceWorkspace) {
         // Start the main sheet before head scripts compete for connections; its cascade order stays unchanged.

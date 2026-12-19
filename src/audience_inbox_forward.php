@@ -1,11 +1,13 @@
 <?php
 declare(strict_types=1);
 
+const AUDIENCE_INBOX_FORWARD_NOTE_MAX = 4000;
+
 /** The web process knows the mail mode. Only the dispatch worker has the relay credentials. */
-function audienceInboxForwardSmtpRequirement(): ?string
+function audienceInboxSmtpRequirement(): ?string
 {
     return strtolower(trim((string)getenv('DNR_MAIL_TRANSPORT'))) === 'smtp'
-        ? null : 'Forwarding requires MOED SMTP mail delivery to be enabled for this account.';
+        ? null : 'Enable MOED SMTP mail delivery for this account to send internal emails.';
 }
 
 trait AudienceInboxForward
@@ -27,19 +29,22 @@ trait AudienceInboxForward
             if (!$ids) return [];
             $where .= ' AND u.id IN ('.implode(',', array_fill(0, count($ids), '?')).')';
         }
-        return $this->all("SELECT u.id,u.username,u.email FROM users u WHERE $where ORDER BY u.username,u.id", $ids ?? []);
+        return $this->all("SELECT u.id,u.username,u.email,u.role FROM users u WHERE $where ORDER BY u.username,u.id", $ids ?? []);
     }
 
-    public function queueInboxForward(int $threadId, int $messageId, mixed $selected, string $requestKey): void
+    public function queueInboxForward(int $threadId, int $messageId, mixed $selected, string $requestKey, mixed $note = ''): void
     {
         if (!$this->inboxForwardingInstalled()) throw new InvalidArgumentException('Forwarding requires the Inbox database update.');
         $ids = audienceIds($selected);
         if (!$ids || count($ids) > 25) throw new InvalidArgumentException('Choose between 1 and 25 MOED users.');
         if (!preg_match('/\A[a-f0-9]{32}\z/D', $requestKey)) throw new InvalidArgumentException('Reopen the email and try forwarding again.');
+        // Browsers submit textarea line breaks as CRLF but count each as one character.
+        if (is_string($note)) $note = str_replace(["\r\n", "\r"], "\n", $note);
+        $note = audienceText(['forward_note' => $note], 'forward_note', AUDIENCE_INBOX_FORWARD_NOTE_MAX);
         sort($ids, SORT_NUMERIC);
         $batch = hash('sha256', "inbox-forward:$this->actorId:$messageId:$requestKey");
 
-        $this->transaction(function () use ($threadId, $messageId, $ids, $batch) {
+        $this->transaction(function () use ($threadId, $messageId, $ids, $batch, $note) {
             $thread = $this->inboxThread($threadId, true);
             if ($thread['status'] === 'trash') throw new InvalidArgumentException('Restore the conversation before forwarding an email.');
             $original = $this->one("SELECT email_subject,sender_name,sender_email,occurred_at,body_text FROM marketing_inbox_messages
@@ -56,13 +61,15 @@ trait AudienceInboxForward
             }
             $users = $this->inboxForwardUsers($ids);
             if (count($users) !== count($ids)) throw new InvalidArgumentException('Choose active MOED users with verified email addresses in this account.');
-            $requirement = audienceInboxForwardSmtpRequirement();
+            $requirement = audienceInboxSmtpRequirement();
             if ($requirement !== null) throw new InvalidArgumentException($requirement);
 
             $sender = $original['sender_name'] === '' ? $original['sender_email'] : $original['sender_name'].' <'.$original['sender_email'].'>';
             $mail = [
                 'subject' => 'Fwd: '.$original['email_subject'], 'inbox_thread_id' => $threadId,
-                'text' => "Forwarded by $this->actorLabel\n\n---------- Forwarded email ----------\nFrom: $sender\n"
+                'text' => "Forwarded by $this->actorLabel\n\n"
+                    .($note === '' ? '' : $note."\n\n")
+                    ."---------- Forwarded email ----------\nFrom: $sender\n"
                     .'Date: '.formatUserTimestamp($original['occurred_at'], 'M j, Y, g:i A T')."\nSubject: ".$original['email_subject']."\n\n".$original['body_text'],
                 'attachments' => $this->inboxMailAttachments($messageId, fromDraft: false),
             ];

@@ -205,6 +205,8 @@
     window.addEventListener('pageshow', update);
     update();
   }
+  const taskDialog = document.getElementById('inbox-reply-task-dialog');
+  taskDialog?.addEventListener('close', () => taskDialog.querySelector('form').reset());
   const status = document.getElementById('inbox-live-status');
   const announce = message => { status.hidden = false; status.textContent = message; };
   const dialog = document.getElementById('inbox-action-dialog');

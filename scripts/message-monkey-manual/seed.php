@@ -7,6 +7,35 @@ $db=applicationDatabaseConnection();$user=$db->query("SELECT id FROM users WHERE
 if(!$user)throw new RuntimeException('Create the guide account first.');
 $_SESSION=['user_id'=>(int)$user['id'],'role'=>'admin','username'=>'avery.guide'];
 $s=new AudienceStore($db,1,(int)$user['id'],'Guide example');
+if (($argv[1] ?? '') === '--inbox-examples') {
+    // Run after both guide seeds. Create the linked task without queuing an email.
+    require_once '/var/www/html/follow_up_task_helpers.php';
+    $owner = $s->one("SELECT id FROM users WHERE username='casey.manual' AND email_verified_at IS NOT NULL");
+    $contact = $s->one("SELECT id,email FROM marketing_contacts WHERE email='person001@audience.example.test'");
+    if (!$owner || !$contact || $s->one('SELECT id FROM marketing_inbox_threads WHERE contact_id=?', [$contact['id']])) {
+        throw new RuntimeException('Start with the original guide data and the MOED task examples.');
+    }
+    $thread = 0;
+    foreach (['Where should volunteers meet on Saturday?', 'We have two more volunteers. Can they join the welcome team?'] as $i => $body) {
+        $thread = $s->inboxReceive('email', 0, $contact['email'], 'Avery Rivera', 'Saturday volunteer meeting',
+            $body, hash('sha256', 'guide-meeting-'.$i), true, thread: $thread,
+            receivedAt: gmdate('Y-m-d H:i:s', time() - (1 - $i) * 3600));
+    }
+    $email = $s->inboxThread($thread)['last_inbound_id'];
+    $task = insertFollowUpTask($db, normalizeFollowUpTaskInput($db, [
+        'title'=>'Reply to MessageMonkey email #'.$email, 'details'=>'audience.php?view=inbox&reply_email='.$email,
+        'assigned_to'=>$owner['id'], 'priority'=>'high', 'due_date'=>gmdate('Y-m-d', strtotime('+2 days')),
+    ]), (int)$user['id']);
+    foreach (['done'=>['Volunteer schedule', 'Newsletter feedback'], 'trash'=>['Earlier event question', 'Updated reading list']] as $folder=>$subjects) {
+        foreach ($subjects as $subject) {
+            $id = $s->inboxReceive('direct', 0, $contact['email'], 'Avery Rivera', $subject,
+                'Thanks for the update. I have everything I need.', hash('sha256', 'guide-'.$subject), true);
+            $s->inboxThreadOperation($id, (int)$s->inboxThread($id)['version'], $folder);
+        }
+    }
+    echo json_encode(compact('thread','email','task'), JSON_THROW_ON_ERROR), PHP_EOL;
+    exit;
+}
 if (($argv[1] ?? '') === '--giving-response') {
     // Both guides use the same disposable account. Only touch its named fictional examples.
     require_once '/var/www/html/short_link_helpers.php';
@@ -126,12 +155,15 @@ if (($argv[1] ?? '') === '--giving-dashboard') {
                 $gross = [2500,5000,7500,10000,12500,25000,50000][($ago*11+$i*5)%7];
                 $fee = (int)round($gross*.029)+30;
                 $parts = $i===2 ? [$funds[0]=>$gross-1000,$funds[2]=>1000] : [$funds[$n%4]=>$gross];
+                // Include one current gift for Today and a mix of payment methods for both charts.
+                $when = $ago===1 && $i===0 ? gmdate('Y-m-d H:i:s') : $date($day->setTime(8+($i*5+$ago)%13,15));
+                $method = ['card','ach','card','check','cash','card','ach','other'][$gift % 8];
                 $s->write("INSERT INTO marketing_donations
-                    (contact_id,donated_at,amount,source,actor_label,subsplash_id,gross_cents,fee_cents,frequency,designations)
-                    VALUES (?,?,?,'Subsplash','Guide example',?,?,?,?,?)",
-                    [$people[$n],$date($day->setTime(8+($i*5+$ago)%13,15)),number_format(($gross-$fee)/100,2,'.',''),
+                    (contact_id,donated_at,amount,source,actor_label,subsplash_id,gross_cents,fee_cents,frequency,designations,payment_method)
+                    VALUES (?,?,?,'Subsplash','Guide example',?,?,?,?,?,?)",
+                    [$people[$n],$when,number_format(($gross-$fee)/100,2,'.',''),
                     sprintf('f0020000-0000-4000-8000-%012d',++$gift),$gross,$fee,$n<8?'recurring':'one_time',
-                    json_encode($parts,JSON_THROW_ON_ERROR)]);
+                    json_encode($parts,JSON_THROW_ON_ERROR),$method]);
             }
         }
         foreach (['active','active','active','active','active','paused','failed','canceled'] as $n=>$status) {

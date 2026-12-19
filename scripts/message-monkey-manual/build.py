@@ -282,7 +282,7 @@ def story(known):
         ('Match the task to your access','Reviewer, Editor, and Administrator controls differ. Demo restrictions, role preview, security requirements, and Admin Unlock may further limit actions. The screenshots use an administrator in an isolated preview; your account may show fewer controls.'),
         ('Distinguish save, publish, and send','Save preserves a draft. Publish makes a supported resource available to visitors. Sending or activating an automation can contact people. Read the final confirmation, recipients, timing, and result for the action you are taking.'),
         ('Use the online guide for quick lookup','Open User Manual beneath Write with AI in the MessageMonkey sidebar. The online guide provides task search and role-aware links to the application. This PDF adds illustrated walkthroughs and offline navigation.'),
-        ('About this edition',f'This guide covers the redesigned MessageMonkey workspace based on version {VERSION}, updated {EDITION}. It explains Quick Jump, audience totals, Email Snapshot, Connection Notes and the Daily Audience Summary. Examples use fictional records in isolated previews. The guide source records each capture date. Screenshots are native {CAPTURE_DPI} DPI PNGs embedded without lossy compression or pixel resizing. Each displayed screenshot meets a minimum of {CAPTURE_DPI} effective DPI. PDF text and diagrams remain searchable or vector-based.')]:
+        ('About this edition',f'This guide covers MessageMonkey {VERSION}, updated {EDITION}. It explains how to find correspondence, track replies, assign work in MOED and compare giving by payment method. Examples use fictional records in isolated previews. The guide source records each capture date. Screenshots are native {CAPTURE_DPI} DPI PNGs embedded without lossy compression or pixel resizing. Each displayed screenshot meets a minimum of {CAPTURE_DPI} effective DPI. PDF text and diagrams remain searchable or vector-based.')]:
         out.extend([p(esc(title),'h2'),p(esc(body))])
     out.extend([PageBreak(),heading('Quick reference','quick-reference',chapter=0),p('Three distinctions prevent many common mistakes.','intro')])
     for title,body in [
@@ -318,6 +318,8 @@ for pass_number in range(4):
     if doc.locations==known:break
     known=doc.locations
 else:raise RuntimeError('PDF page references did not converge')
+# pypdf follows the linked pages and outline recursively when cloning this guide.
+sys.setrecursionlimit(max(sys.getrecursionlimit(), 3000))
 writer=PdfWriter(clone_from=layout)
 compress_large_figures(writer)
 writer.write(OUT)

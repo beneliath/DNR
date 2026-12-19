@@ -56,7 +56,7 @@ def verify_inbox_forward_smtp(compose, env, values):
         '-e','MYSQL_PASSWORD_FILE=/run/secrets/test_dispatch_password',
         '-v',values['DNR_MYSQL_MAIL_DISPATCH_PASSWORD_FILE']+':/run/secrets/test_dispatch_password:ro',
         'web','-ec','''mkfifo /tmp/forward-receipts
-php /opt/dnr/tests/fixtures/inbox_forward_smtp_capture.php accept disconnect > /tmp/forward-receipts &
+php /opt/dnr/tests/fixtures/inbox_forward_smtp_capture.php accept disconnect accept > /tmp/forward-receipts &
 relay=$!
 trap 'kill "$relay" 2>/dev/null || true' EXIT
 php /opt/dnr/tests/audience_inbox_forward_worker.php < /tmp/forward-receipts

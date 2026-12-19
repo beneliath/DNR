@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/audience_inbox_tasks.php';
 
 function renderAudienceInbox(AudienceStore $store,array $audience,string $message,string $error,bool $canManage,bool $canDelete,string $displayName,int $actor):void
 {
@@ -19,6 +20,11 @@ function renderAudienceInbox(AudienceStore $store,array $audience,string $messag
     $templateView=['panel'=>'templates','template_status'=>$templateArchived?'archived':'active'];
     try{
         if(!$available)throw new InvalidArgumentException('Inbox requires the qualified database update.');
+        if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['reply_email'])) {
+            $emailId = \Dnr\Http\RequestInput::positiveInt($_GET, 'reply_email') ?? 0;
+            header('Location: '.inboxReplyEmailLocation($store, $emailId, audiencePageSize($_GET, 'message_size', 100)));
+            return;
+        }
         if($_SERVER['REQUEST_METHOD']==='POST'){
             requireValidCsrfToken();$action=audienceText($_POST,'action',40);$id=max(0,(int)($_POST['id']??0));$version=max(0,(int)($_POST['version']??0));$redirect=$url($threadId?['thread'=>$threadId]:[]);$payload=[];
             switch($action){
@@ -61,8 +67,15 @@ function renderAudienceInbox(AudienceStore $store,array $audience,string $messag
                     (int)($_POST['through']??0),(int)($_POST['observed']??-1));if(($_POST['read']??'')!=='1')$redirect=$url(['selection'=>'none']);$message='Read status updated.';break;
                 case 'inbox_forward':
                     if(!$canSend){http_response_code(403);throw new InvalidArgumentException('Forwarding is unavailable in this access mode.');}
-                    $store->queueInboxForward($threadId, (int)($_POST['message_id']??0), $_POST['recipient_ids']??[], audienceText($_POST,'forward_key',32));
+                    $store->queueInboxForward($threadId, (int)($_POST['message_id']??0), $_POST['recipient_ids']??[],
+                        audienceText($_POST,'forward_key',32), $_POST['forward_note']??'');
                     $message='Email queued for forwarding.';
+                    break;
+                case 'inbox_assign_reply':
+                    if (!$canSend) { http_response_code(403); throw new InvalidArgumentException('Reply assignment is unavailable in this access mode.'); }
+                    $taskId = assignInboxReplyTask($store, $threadId, $_POST);
+                    $payload = ['task_id'=>$taskId];
+                    $message = 'Reply task #'.$taskId.' assigned. Email notification queued.';
                     break;
                 case 'inbox_comment':$store->inboxComment($threadId,audienceText($_POST,'body_html',30000),max(0,(int)($_POST['parent_id']??0)));$message='Internal comment added.';break;
                 case 'inbox_link':$t=$store->inboxThread($threadId);$p=$store->one('SELECT id FROM marketing_contacts WHERE audience_id=? AND LOWER(email)=LOWER(?) AND deleted_at IS NULL AND is_archived=0',[$store->audienceId,$t['sender_email']]);if(!$p)throw new InvalidArgumentException('Add this address as a connection with its appropriate consent before replying.');$store->write('UPDATE marketing_inbox_threads SET contact_id=?,version=version+1 WHERE audience_id=? AND id=? AND version=?',[$p['id'],$store->audienceId,$threadId,$version]);if($store->db->affected_rows!==1)throw new InvalidArgumentException('This conversation changed. Reload before linking.');$message='Connection linked. Sending still checks its email consent.';break;
@@ -121,7 +134,8 @@ function renderAudienceInbox(AudienceStore $store,array $audience,string $messag
         }
     }
     $forwardUsers=$forwardMessages?$store->inboxForwardUsers():[];
-    $forwardRequirement=audienceInboxForwardSmtpRequirement();
+    $replyTaskUsers=array_filter($forwardUsers, static fn(array $user):bool=>canManageFollowUpTasks($user['role']));
+    $forwardRequirement=audienceInboxSmtpRequirement();
     $notificationRecipient=$panel==='notifications'?$store->one('SELECT email,email_verified_at FROM users WHERE id=?',[$actor]):null;
     $routing=$available&&$panel==='sources'&&$canSources?$store->inboxRoutingStatus():['configured'=>false,'address'=>'','latest'=>null,'verified_at'=>null];
     $replyReasons=$draft?$store->inboxRecipientEligibility($draft)['reasons']:($thread?$store->inboxRecipientEligibility(['contact_id'=>$thread['contact']['id']??0,'thread_id'=>$threadId])['reasons']:[]);

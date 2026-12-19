@@ -15,19 +15,7 @@
         });
     }
 
-    window.toggleTheme = function () {
-        document.documentElement.classList.toggle('dark-mode');
-        const isDark = document.documentElement.classList.contains('dark-mode');
-        try { localStorage.setItem('theme', isDark ? 'dark' : 'light'); } catch { /* Keep the choice on this page. */ }
-        updateThemeControls();
-    };
-
     new MutationObserver(updateThemeControls).observe(document.documentElement, {attributes:true, attributeFilter:['class']});
-
-    let savedTheme;
-    try { savedTheme = localStorage.getItem('theme'); } catch { /* Follow the system preference. */ }
-    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-    document.documentElement.classList.toggle('dark-mode', savedTheme === 'dark' || (!savedTheme && prefersDark));
     updateThemeControls();
 
     if (document.readyState === 'loading') {

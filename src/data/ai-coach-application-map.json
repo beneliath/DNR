@@ -4396,7 +4396,7 @@
       ]
     },
     "tasks.php": {
-      "sha256": "e6122a1f839742d5b5190141d4754f2f1821c8be4221d870182e04e225ad1c86",
+      "sha256": "8d3897af073be8bd1ed0befc4b12892ea5cec16260347090c94908ae3009c0ad",
       "controls": [
         {
           "kind": "h1",
@@ -4433,6 +4433,11 @@
         {
           "kind": "a",
           "label": "Clear Record Filter",
+          "href": ""
+        },
+        {
+          "kind": "a",
+          "label": "Open Email in MessageMonkey",
           "href": ""
         },
         {
