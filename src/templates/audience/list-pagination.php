@@ -3,7 +3,7 @@
     <form class="mm-pagination-size" method="get" action="<?= $escape(parse_url($base,PHP_URL_PATH)??'') ?>">
         <?php audienceInputs($params); ?>
         <input type="hidden" name="page_size_change" value="<?= $escape($sizeKey) ?>">
-        <label>Items Per Page <select name="<?= $escape($sizeKey) ?>" data-mm-page-size><?php foreach([10,25,50,100]as$value): ?><option value="<?= $value ?>"<?= $size===$value?' selected':'' ?>><?= $value ?></option><?php endforeach; ?></select></label>
+        <label>Items Per Page <select name="<?= $escape($sizeKey) ?>" data-mm-page-size><?php foreach(AUDIENCE_PAGE_SIZES as $value): ?><option value="<?= $value ?>"<?= $size===$value?' selected':'' ?>><?= $value ?></option><?php endforeach; ?></select></label>
         <noscript><button type="submit">Apply</button></noscript>
     </form>
     <span class="mm-pagination-range" aria-live="polite"><?= $total?number_format(($page-1)*$size+1).'–'.number_format(min($page*$size,$total)):'0' ?> of <?= number_format($total) ?></span>

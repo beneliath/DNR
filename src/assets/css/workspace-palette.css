@@ -21,8 +21,8 @@
   --rail-active: #5a50d9;
   --rail-hover: #ffffff13;
 }
-/* Coach keeps the dark navigation palette even when the page is light. */
-html.dark-mode, .coach-panel, .coach-launcher {
+/* Coach and the MessageMonkey top bars stay dark in both themes. */
+html.dark-mode, .coach-panel, .coach-launcher, .audience-topbar, .inbox-top, .designer-topbar {
   color-scheme: dark;
   --paper: #1c2034;
   --canvas: #121524;
@@ -40,7 +40,7 @@ html.dark-mode, .coach-panel, .coach-launcher {
   --float: 0 18px 42px #07091870;
   --rail: linear-gradient(168deg, #1b1e38, #111324);
 }
-html:root, html:root.dark-mode, .coach-panel, .coach-launcher {
+html:root, html:root.dark-mode, .coach-panel, .coach-launcher, .audience-topbar, .inbox-top, .designer-topbar {
   --app-bg: var(--canvas);
   --surface: var(--paper);
   --surface-subtle: var(--wash);

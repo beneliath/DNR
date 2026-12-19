@@ -105,6 +105,11 @@ $expect(count($contacts['tables'][0]['rows'])===2,'Ambiguous contact lookups ret
 $expect($contacts['tables'][0]['total']===2&&$contacts['tables'][0]['shown']===2&&!$contacts['tables'][0]['truncated'],'Contact evidence distinguishes the full match count from the displayed subset.');
 $page=audienceAiContactPage($tools,$contacts,'query_0_contacts',1);
 $expect($page['id']==='query_0_contacts'&&str_ends_with($store->reads[array_key_last($store->reads)][0],'LIMIT 100 OFFSET 1'),'Pagination reuses the saved query with a bounded page size.');
+audienceAiContactPage($tools,$contacts,'query_0_contacts',1,200);
+$expect(str_ends_with($store->reads[array_key_last($store->reads)][0],'LIMIT 200 OFFSET 1'),'An explicit results page accepts 200 contacts.');
+audienceAiContactPage($tools,$contacts,'query_0_contacts',1,201);
+$expect(str_ends_with($store->reads[array_key_last($store->reads)][0],'LIMIT 100 OFFSET 1'),'Unsupported page sizes fall back to the default.');
+$reject(static fn()=>$tools->validate(['queries'=>[array_replace($lookup,['limit'=>200])]]),'Initial AI queries retain their own result limit.');
 $reject(static fn()=>audienceAiContactPage($tools,$contacts,'query_9_contacts',0),'Pagination cannot select a different, unavailable table.');
 $reject(static fn()=>audienceAiContactPage($tools,$contacts,'query_0_contacts',-1),'Pagination rejects invalid offsets.');
 $large=$contacts;$large['tables'][0]['rows']=array_fill(0,30,$contacts['tables'][0]['rows'][0]);$preview=audienceAiModelEvidence($large);

@@ -92,8 +92,8 @@ try{
     }
     $expect($filteredDom->query('//form[.//select[@name="per_page"]]//input[@name="page" and @value="1"]')->length===1,'Changing page size resets to page one');
     $sizes=$filteredDom->query('//select[@name="per_page"]/option');
-    $expect(array_map(static fn(DOMElement $option):string=>$option->getAttribute('value'),iterator_to_array($sizes))===['10','25','50','100'],'Shared page sizes are available');
-    foreach([25,50,100,999]as$size)$expect(count($ids($admin(['note_search'=>$prefix,'per_page'=>$size])))===min(27,$size===999?25:$size),'Valid sizes are respected and invalid size defaults to 25');
+    $expect(array_map(static fn(DOMElement $option):string=>$option->getAttribute('value'),iterator_to_array($sizes))===['10','25','50','100','200'],'Shared page sizes are available');
+    foreach([25,50,100,200,999]as$size)$expect(count($ids($admin(['note_search'=>$prefix,'per_page'=>$size])))===min(27,$size===999?25:$size),'Valid sizes are respected and invalid size defaults to 25');
     $preference=$admin(['note_search'=>$prefix,'per_page'=>10,'page_size_change'=>'per_page']);
     preg_match('/Set-Cookie: (dnr_rows_per_page_[^=]+=[^;]+)/i',$preference['headers'],$cookieMatch);
     $expect(isset($cookieMatch[1])&&count($ids($admin(['note_search'=>$prefix],$cookieMatch[1])))===10,'Notes page size is remembered');

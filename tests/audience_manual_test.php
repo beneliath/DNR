@@ -27,7 +27,7 @@ foreach(['reviewer','editor','admin'] as $role){
         && str_contains($html, 'Press <kbd>Esc</kbd> to dismiss the tooltip.')
         && str_contains($html, 'keys beside the menu label'), 'The guide explains sidebar tooltips and shortcuts');
     manualExpect(str_contains($html, 'set up Subsplash API access under <strong>Connect Subsplash Giving</strong>'), 'The guide identifies where authorized administrators configure Subsplash');
-    foreach (['Command + Shift + Period', 'Command + Shift + Z', 'Command + Shift + Comma', 'Control + Command + R', 'Control + Command + S', 'Control + Command + L'] as $shortcut) {
+    foreach (['Command + Shift + Period', 'Command + Shift + I', 'Command + Shift + Z', 'Command + Shift + Comma', 'Control + Command + R', 'Control + Command + S', 'Control + Command + L'] as $shortcut) {
         manualExpect(str_contains($html, "<kbd>$shortcut</kbd>"), "Missing keyboard shortcut for $shortcut");
     }
     manualExpect($xpath->query('//figure[contains(@class,"manual-visual")]')->length===9,'Nine workflows have visual summaries');

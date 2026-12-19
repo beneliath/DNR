@@ -167,8 +167,8 @@ foreach (['editor', 'reviewer'] as $non_admin_role) {
     include __DIR__ . '/../src/templates/header.php';
     $non_admin_markup = ob_get_clean();
     expectHeaderScope(
-        str_contains($non_admin_markup, 'data-giving-shortcut') === ($non_admin_role === 'editor'),
-        'Giving Dashboard shortcuts must follow the effective role.'
+        str_contains($non_admin_markup, 'data-can-manage-audience') === ($non_admin_role === 'editor'),
+        'Inbox, Subsplash Sync and Giving Dashboard shortcuts must follow the effective role.'
     );
     expectHeaderScope(
         !str_contains($non_admin_markup, 'class="role-preview-control"'),

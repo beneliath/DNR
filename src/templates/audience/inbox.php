@@ -20,10 +20,16 @@ $icon=static function(string $name)use($h):void{
     $paths['review']='M12 3 2 20h20L12 3z M12 9v5 M12 17h.01';
     ?><svg class="inbox-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="<?= $h($paths[$name]??$paths['email']) ?>"/></svg><?php
 };
-$time=static function(string $value,bool $short=false)use($h):void{$iso=str_replace(' ','T',$value).'Z';?><time datetime="<?= $h($iso) ?>" data-inbox-time="<?= $short?'short':'full' ?>" title="<?= $h(formatUserTimestamp($value,'Y-m-d H:i:s')) ?>"><?= $h(formatUserTimestamp($value,$short?'M j, H:i':'Y-m-d H:i:s')) ?></time><?php };
+$time=static function(string $value)use($h,$icon):void{
+    $local=userDisplayInstant($value);
+    if(!$local){echo $h($value);return;}
+    $iso=str_replace(' ','T',$value).'Z';
+    ?><time datetime="<?= $h($iso) ?>" data-inbox-time="full" title="<?= $h($local->format('l, F j, Y, g:i:s A T')) ?>"><span class="inbox-date"><?= $h($local->format('Y-m-d')) ?></span> <span class="inbox-clock"><?php $icon('clock'); ?><span><?= $h($local->format('g:i A T')) ?></span></span></time><?php
+};
 $filtered=!empty($list['q'])||!empty($list['label'])||!empty($list['source'])||!empty($list['unread']);
 ?>
 <body class="audience-app audience-inbox-app" data-mm-workspace="inbox" data-audience-key="<?= $h($themeKey) ?>">
+<?php renderScript('assets/js/audience-layout-init.min.js',false); ?>
 <?php include __DIR__.'/../deployment-notice.php';include __DIR__.'/../role-preview-banner.php';include __DIR__.'/../admin-unlock-banner.php'; ?>
 <a class="audience-skip" href="#inbox-main">Skip to Inbox</a>
 <header class="inbox-top"><a class="inbox-back" href="audience.php" aria-label="Back to Audience">←</a><button type="button" class="mm-mobile-only mm-mobile-tools-button" data-mm-menu-open aria-haspopup="dialog" aria-controls="mm-mobile-menu" aria-label="Open MessageMonkey Tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><a class="audience-logo-wrap" href="audience.php?view=home" data-audience-logo data-dashboard-url="dashboard.php" aria-label="MessageMonkey Home" title="MessageMonkey Home (Ctrl-Click for MOED Dashboard)"><?php readfile(__DIR__.'/../../assets/audience-logo-transparent.svg'); ?></a><div class="inbox-brand"><strong>Inbox</strong><span>Audience conversations</span></div><button type="button" class="inbox-mobile-nav" aria-controls="inbox-sidebar" aria-expanded="false">Menu</button><span class="inbox-top-spacer"></span><?php include __DIR__.'/account-tools.php'; ?></header>

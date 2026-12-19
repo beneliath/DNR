@@ -23,6 +23,7 @@ HTML],
 <p>When a shortcut is available, hovering shows the keys beside the menu label. You can use the keys without hovering. On a Mac, click outside the editor or search field and close any open dialog before using these navigation shortcuts.</p>
 <ul>
 <li><strong>Home</strong> opens with <kbd>Command + Shift + Period</kbd>. Use <kbd>Command + Period</kbd> for <strong>Audience</strong>.</li>
+<li>Editors and administrators can press <kbd>Command + Shift + I</kbd> in MOED or MessageMonkey to open the <strong>MessageMonkey Inbox</strong>.</li>
 <li>Editors and administrators can press <kbd>Control + Command + S</kbd> in MOED or MessageMonkey to open <strong>Audience → Subsplash Sync</strong>.</li>
 <li>Press <kbd>Command + C</kbd> for <strong>Campaigns</strong>. If you have selected text, the same keys copy it.</li>
 <li>Editors and administrators can press <kbd>Command + Shift + Z</kbd> for the <strong>Giving Dashboard</strong>. The email designer keeps its Redo shortcut while you edit.</li>

@@ -39,6 +39,9 @@ try{
 }finally{putenv($priorAuthServers===false?'DNR_INBOUND_TRUSTED_AUTH_SERVERS':'DNR_INBOUND_TRUSTED_AUTH_SERVERS='.$priorAuthServers);}
 $actor=(int)$conn->execute_query('SELECT id FROM users WHERE username=?',['audience-editor-'.$suffix])->fetch_assoc()['id'];$ib=new AudienceStore($conn,1,$actor,'Inbox editor');
 $conn->query("INSERT INTO marketing_contacts(audience_id,email,first_name,email_status,notes) VALUES (1,'inbox-person@example.test','Inbox','subscribed','')");$inboxPerson=(int)$conn->insert_id;$inboxAudience=$ib->one('SELECT * FROM marketing_audiences WHERE id=1');
+$profilePath='audience.php?view=contact&id='.$inboxPerson;
+audienceHttpExpect(str_contains($editor($profilePath)['body'],'>Correspondence <span class="list-count-badge">0</span>'),
+    'Overview shows a zero correspondence count for a new connection');
 $key=hash('sha256','inbox-fixture');$tid=$ib->inboxReceive('direct',0,'inbox-person@example.test','Inbox sender','Thread subject','Original message',$key,true,[],0,[],false,'<inbox-original@example.test>');
 audienceHttpExpect($ib->inboxReceive('direct',0,'inbox-person@example.test','','Changed duplicate','Duplicate',$key,true)===$tid&&count($ib->inboxMessages($tid))===1,'Replay does not append or modify inbound message');
 $seen=(int)$ib->inboxThread($tid)['last_message_id'];
@@ -66,7 +69,7 @@ $filteredInbox=$inboxPath.'&source=direct&label='.$label;
 $workspace=$editor($filteredInbox);
 audienceHttpExpect($workspace['status']===200&&str_contains($workspace['body'],'"thread":0')&&!str_contains($workspace['body'],'data-inbox-inline')&&str_contains($workspace['body'],'Choose a Conversation'),'Filtered Inbox leaves conversations unselected until the user chooses one');
 $openedWorkspace=$editor($filteredInbox.'&thread='.$tid);audienceHttpExpect(str_contains($openedWorkspace['body'],'data-inbox-inline')&&str_contains($openedWorkspace['body'],'Mark as Unread'),'An explicitly chosen conversation opens with reply and unread controls');
-audienceHttpExpect(str_contains($workspace['body'],'inbox-label-tag">Stage6 label')&&str_contains($workspace['body'],'data-inbox-time="short"'),'Conversation list shows assigned labels and machine-readable message times');
+audienceHttpExpect(str_contains($workspace['body'],'inbox-label-tag">Stage6 label')&&preg_match('/<span class="inbox-date">\d{4}-\d{2}-\d{2}<\/span> <span class="inbox-clock"><svg .*?<\/svg><span>\d{1,2}:\d\d [AP]M /',$workspace['body']),'Conversation list shows assigned labels and full year-first timestamps with a clock');
 $thread=$ib->inboxThread($tid);$completed=$editor($filteredInbox,['csrf_token'=>$inboxCsrf,'action'=>'inbox_thread','thread_id'=>$tid,'version'=>$thread['version'],'operation'=>'done']);
 audienceHttpExpect($completed['status']===302&&str_contains($completed['headers'],'source=direct')&&str_contains($completed['headers'],'label='.$label)&&!str_contains($completed['headers'],'thread='),'Completing a conversation returns to its filtered queue');
 $thread=$ib->inboxThread($tid);$ib->inboxThreadOperation($tid,(int)$thread['version'],'todo');
@@ -93,11 +96,11 @@ audienceHttpExpect($discarded['status']===302&&str_contains($discarded['headers'
 $conn->query('UPDATE marketing_ses_settings SET production_access=0 WHERE audience_id=1');$beforeMail=(int)$ib->one('SELECT COUNT(*) n FROM marketing_service_mail')['n'];$gated=false;try{$ib->queueInboxDraft($privateDraft,1,$inboxAudience,'https://inbox.example.test');}catch(InvalidArgumentException){$gated=true;}audienceHttpExpect($gated&&(int)$ib->one('SELECT COUNT(*) n FROM marketing_service_mail')['n']===$beforeMail,'AWS gate prevents queue creation');
 $conn->query("UPDATE marketing_ses_settings SET enabled=1,production_access=1,sending_enabled=1,max_daily=100000,max_rate=10,check_state='ready',checked_at=UTC_TIMESTAMP(),subscription_arn='arn:fixture-confirmed' WHERE audience_id=1");$conn->query('UPDATE marketing_inbox_settings SET gateway_confirmed=1 WHERE audience_id=1');
 $queued=$ib->queueInboxDraft($privateDraft,1,$inboxAudience,'https://inbox.example.test');$again=$ib->queueInboxDraft($privateDraft,1,$inboxAudience,'https://inbox.example.test');audienceHttpExpect($queued===$again,'Double submission yields one encrypted queue item');
-$correspondencePath='audience.php?view=contact&id='.$inboxPerson.'&tab=correspondence';
+$correspondencePath=$profilePath.'&tab=correspondence';
 $pendingHistory=$editor($correspondencePath);
 audienceHttpExpect(str_contains($pendingHistory['body'],'panel=compose&amp;contact='.$inboxPerson.'" target="_blank" rel="noopener"'),
     'Send an Inbox Message opens the selected connection’s composer in a separate tab');
-audienceHttpExpect($pendingHistory['status']===200 && str_contains($pendingHistory['body'],'aria-current="page">Correspondence</a>')
+audienceHttpExpect($pendingHistory['status']===200 && str_contains($pendingHistory['body'],'aria-current="page">Correspondence <span class="list-count-badge">1</span>')
     && str_contains($pendingHistory['body'],'Thread subject') && str_contains($pendingHistory['body'],'Received from')
     && !str_contains($pendingHistory['body'],'Original message') && !str_contains($pendingHistory['body'],'Hello Inbox'),
     'Correspondence links an incoming conversation before a reply and hides bodies and unsent mail');
@@ -170,9 +173,11 @@ $ib->inboxReceive('email',0,'inbox-person@example.test','Newsletter reader',
 foreach (['done'=>'done','trash'=>'trash','restore'=>'done'] as $operation=>$folder) {
     $ib->inboxThreadOperation($newsletterThread,(int)$ib->inboxThread($newsletterThread)['version'],$operation);
     $newsletterHistory=$editor($correspondencePath)['body'];
-    $newsletterHref='href="'.htmlspecialchars($inboxPath.'&status='.$folder.'&thread='.$newsletterThread).'" target="_blank" rel="noopener"';
+    $newsletterHref='href="'.htmlspecialchars($inboxPath.'&status='.$folder.'&thread='.$newsletterThread).'">';
     audienceHttpExpect(substr_count($newsletterHistory,'Re: Monthly newsletter')===1 && str_contains($newsletterHistory,$newsletterHref),
-        'One newsletter link opens the correct Inbox folder after '.$operation);
+        'One newsletter link opens the correct Inbox folder in the same tab after '.$operation);
+    audienceHttpExpect(str_contains($newsletterHistory,'>Correspondence <span class="list-count-badge">3</span>'),
+        'The newsletter thread and two direct threads each count once after '.$operation);
 }
 // The label cannot associate an unverified From, even when that email is in the audience.
 $labelThread=$ib->inboxReceive('direct',AUDIENCE_INBOX_PROTON_LABEL,'inbox-person@example.test','Sender',
@@ -260,10 +265,10 @@ audienceHttpExpect($sentHistory['status']===200 && substr_count($sentHistory['bo
     && str_contains($sentHistory['body'],'Hello Inbox') && str_contains($sentHistory['body'],'Last sent by Reply sender')
     && !str_contains($sentHistory['body'],'Personal message') && !str_contains($sentHistory['body'],'audience_inbox_optout.php')
     && !str_contains($sentHistory['body'],'Private follow-up'),'Two accepted sends share one link with the latest sender and no message bodies');
-audienceHttpExpect(str_contains($sentHistory['body'],$sentHref.' target="_blank" rel="noopener"'),
-    'Opening an Inbox conversation leaves the connection profile in its own tab');
+audienceHttpExpect(str_contains($sentHistory['body'],$sentHref.'>'),
+    'Opening an Inbox conversation uses the current tab');
 $reviewHistory=$reviewer($correspondencePath);
-audienceHttpExpect(!str_contains($reviewHistory['body'],'>Correspondence</a>') && !str_contains($reviewHistory['body'],'Hello Inbox')
+audienceHttpExpect(!str_contains($reviewHistory['body'],'tab=correspondence') && !str_contains($reviewHistory['body'],'Hello Inbox')
     && !str_contains($reviewHistory['body'],'Re: Monthly newsletter')
     && !str_contains($reviewHistory['body'],$sentHref),'Reviewers cannot read Inbox history via the profile URL');
 audienceHttpExpect($otherStore->personCorrespondence($inboxPerson,1,25)['total']===0,'Correspondence is scoped to the current audience');

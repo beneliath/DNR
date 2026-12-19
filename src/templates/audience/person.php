@@ -70,7 +70,11 @@
         </section>
     </aside>
     <section class="audience-panel audience-person-main">
-        <nav class="audience-tabs" aria-label="Connection Profile"><?php foreach(audienceProfileTabs($canManage) as $key=>$label): ?><a href="<?= $h($url(['view'=>'contact','id'=>$id,'tab'=>$key])) ?>"<?= $tab===$key?' aria-current="page"':'' ?>><?= $label ?></a><?php endforeach; ?></nav>
+        <nav class="audience-tabs" aria-label="Connection Profile">
+            <?php foreach(audienceProfileTabs($canManage) as $key=>$label): ?>
+                <a href="<?= $h($url(['view'=>'contact','id'=>$id,'tab'=>$key])) ?>"<?= $tab===$key?' aria-current="page"':'' ?>><?= $label ?><?= $key==='correspondence' ? ' '.listCountBadge($correspondence['total'] ?? 0) : '' ?></a>
+            <?php endforeach; ?>
+        </nav>
         <?php if($tab==='overview'): ?>
             <form method="get" class="section-title activity-filters"><?php audienceInputs($baseForm+['view'=>'contact','id'=>$id]); ?><h2>Activity</h2><label>Filtered By <select name="activity_type" data-auto-submit><option value="">All Activity</option><?php foreach($catalog as$key=>$definition): if(!str_starts_with($key,'event:'))continue; ?><option value="<?= $h(substr($key,6)) ?>"<?= ($eventFilter??'')===substr($key,6)?' selected':'' ?>><?= $h($definition['label']) ?></option><?php endforeach; ?><?php foreach(['email_accepted'=>'Email Accepted','email_delivered'=>'Email Delivered','email_open'=>'Email Opened','email_click'=>'Email Clicked','email_hard-bounce'=>'Hard Bounce','email_soft-bounce'=>'Soft Bounce','email_complaint'=>'Complaint']+($canManage?['inbox_inbound'=>'Inbox Received','inbox_outbound'=>'Inbox Outbound','inbox_comment'=>'Inbox Comment','inbox_forward'=>'Email Forwards']:[])as$key=>$label): ?><option value="<?= $h($key) ?>"<?= ($eventFilter??'')===$key?' selected':'' ?>><?= $h($label) ?></option><?php endforeach; ?></select></label><label>Date <select name="activity_range" data-auto-submit><?php foreach([30=>'Last 30 Days',90=>'Last 90 Days']as$n=>$label): ?><option value="<?= $n ?>"<?= !($activityYear??0)&&($days??30)===$n?' selected':'' ?>><?= $label ?></option><?php endforeach; ?><?php foreach(($activityYears??[])as$year): ?><option value="year:<?= $year ?>"<?= ($activityYear??0)===$year?' selected':'' ?>><?= $year ?></option><?php endforeach; ?><option value="0"<?= !($activityYear??0)&&($days??30)===0?' selected':'' ?>>All Time</option></select></label></form>
             <div class="audience-timeline"><?php foreach($events as $event):

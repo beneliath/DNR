@@ -3,6 +3,8 @@ declare(strict_types=1);
 require_once __DIR__.'/pagination_helpers.php';
 require_once __DIR__.'/app/Domain/ReferenceData.php';
 
+const AUDIENCE_PAGE_SIZES = [10, 25, 50, 100, 200];
+
 /** Each account, signed-in user, list and pagination parameter owns its preference. */
 function audienceRememberPageSizes(array $input,string $view,int $userId): array
 {
@@ -15,11 +17,11 @@ function audienceRememberPageSizes(array $input,string $view,int $userId): array
         $requested=$input[$key]??null;
         // Filter links and old tabs may contain a stale size. Only the size selector
         // replaces an existing Connections preference.
-        if($view==='contacts'&&$key==='per_page'&&$changed!==$key&&paginationPageSize($_COOKIE['dnr_rows_per_page_'.$preference]??null,0,[10,25,50,100])>0)$requested=null;
+        if($view==='contacts'&&$key==='per_page'&&$changed!==$key&&paginationPageSize($_COOKIE['dnr_rows_per_page_'.$preference]??null,0,AUDIENCE_PAGE_SIZES)>0)$requested=null;
         // These names already include account and user identity. A primary-account
         // preference must also reach its supported root URLs on localhost.
         $cookiePath=accountIsPrimary()?'/':accountCookiePath();
-        $size=paginationPageSizePreference($preference,$requested,0,[10,25,50,100],$cookiePath);
+        $size=paginationPageSizePreference($preference,$requested,0,AUDIENCE_PAGE_SIZES,$cookiePath);
         if($size>0)$input[$key]=$size;
     }
     return $input;
@@ -29,7 +31,7 @@ function audienceRememberPageSizes(array $input,string $view,int $userId): array
 function audiencePageSize(array $input, string $key='per_page', int $default=25): int
 {
     $size=filter_var($input[$key]??$default,FILTER_VALIDATE_INT);
-    return in_array($size,[10,25,50,100],true)?$size:$default;
+    return in_array($size,AUDIENCE_PAGE_SIZES,true)?$size:$default;
 }
 
 /** Render nested form values using PHP's bracket notation. */

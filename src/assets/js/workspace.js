@@ -115,15 +115,21 @@
     }
 
     const trigger = document.querySelector('[data-jump-open]');
-    if (!trigger || !window.HTMLDialogElement) return;
-    const mac = /Mac|iPhone|iPad/.test(navigator.platform);
-    trigger.hidden = false;
-    trigger.setAttribute('aria-keyshortcuts', 'Meta+K Control+K');
-    trigger.querySelector('kbd').textContent = mac ? '⌘ K' : 'Ctrl K';
+    // Inbox and the email designer use the All Tools menu instead of the workspace sidebar.
+    const toolsMenu = document.querySelector('body[data-mm-workspace] > #mm-mobile-menu');
+    const shortcutScope = trigger || toolsMenu;
+    if (!shortcutScope || !window.HTMLDialogElement) return;
+    if (trigger) {
+        const mac = /Mac|iPhone|iPad/.test(navigator.platform);
+        trigger.hidden = false;
+        trigger.setAttribute('aria-keyshortcuts', 'Meta+K Control+K');
+        trigger.querySelector('kbd').textContent = mac ? '⌘ K' : 'Ctrl K';
+        trigger.addEventListener('click', open);
+    }
 
     // Use server-rendered navigation, including links in closed disclosure groups.
     // Never infer a role, store a search term or inject a destination from user input.
-    const links = document.querySelectorAll([
+    const links = toolsMenu ? toolsMenu.querySelectorAll('nav a[href]') : document.querySelectorAll([
         '.site-navigation a.nav-link', '.utility-navigation a.nav-link', '.sidebar-account-link',
         '.dashboard-heading .page-heading-actions a', '.audience-nav-item[href]',
         '.audience-subnav a', '.audience-return', 'a.audience-create'
@@ -133,27 +139,28 @@
     for (const link of links) {
         if (link.origin !== location.origin || link.matches('[aria-disabled="true"]') ||
             link.closest('[data-admin-locked-only][hidden], [data-admin-unlocked-only][hidden]')) continue;
-        if (link.matches('.site-navigation .nav-link, .utility-navigation .nav-link, .audience-nav-item, .audience-return, .audience-subnav a')) {
+        if (toolsMenu || link.matches('.site-navigation .nav-link, .utility-navigation .nav-link, .audience-nav-item, .audience-return, .audience-subnav a')) {
             navigation.set(link.pathname.split('/').pop() + link.search, link);
         }
         const name = link.matches('.sidebar-account-link') ? 'My Profile' :
             link.getAttribute('aria-label') || link.querySelector('span:not([aria-hidden])')?.textContent || link.textContent;
         const group = link.closest('details')?.querySelector('.nav-group-heading')?.textContent ||
             (link.closest('.audience-subnav') ? 'Audience' : link.closest('.page-heading-actions') ? 'Create' :
-                link.closest('.audience-sidebar') ? 'MessageMonkey' : 'MOED');
+                toolsMenu || link.closest('.audience-sidebar') ? 'MessageMonkey' : 'MOED');
         if (name.trim()) destinations.set(link.href, {
-            link, name: name.trim().replace(/^\+\s*/, ''), group: group.trim()
+            link, name: name.trim().replace(/^[+＋←]\s*|\s*›$/g, ''), group: group.trim()
         });
     }
 
     const shortcuts = new Map();
     function showShortcut(control, keys, hint) {
+        control.setAttribute('aria-keyshortcuts', keys);
+        if (toolsMenu) return; // Keep key badges out of compact menu links and icon buttons.
         const badge = document.createElement('kbd');
         badge.className = 'nav-shortcut';
         badge.setAttribute('aria-hidden', 'true');
         badge.textContent = hint;
         control.append(badge);
-        control.setAttribute('aria-keyshortcuts', keys);
     }
     function bindShortcut(control, keys, hint) {
         showShortcut(control, keys, hint);
@@ -165,8 +172,10 @@
         // Some destinations only have a sidebar link in their own workspace.
         else if (crossWorkspace) shortcuts.set(keys, () => location.assign(path));
     }
-    const themeButton = trigger.closest('.app-sidebar, .audience-sidebar')?.querySelector('[data-theme-toggle]');
+    const themeButton = toolsMenu ? document.querySelector('.audience-account-tools [data-theme-toggle]') :
+        trigger.closest('.app-sidebar, .audience-sidebar')?.querySelector('[data-theme-toggle]');
     if (themeButton) bindShortcut(themeButton, 'Control+Meta+L', '⌃ ⌘ L');
+    else if (toolsMenu) shortcuts.set('Control+Meta+L', () => window.toggleTheme());
     const coach = document.querySelector('[data-coach]');
     const coachKeys = 'Control+Meta+A';
     if (coach) {
@@ -182,10 +191,11 @@
     }
     addShortcut('dashboard.php', 'Meta+Shift+,', '⌘ ⇧ ,');
     addShortcut('reimbursements.php', 'Control+Meta+R', '⌃ ⌘ R', true);
-    addShortcut('audience.php', 'Meta+.', '⌘ .');
+    addShortcut(toolsMenu ? 'audience.php?view=contacts' : 'audience.php', 'Meta+.', '⌘ .');
     addShortcut('audience.php?view=home', 'Meta+Shift+.', '⌘ ⇧ .');
     addShortcut('audience.php?view=campaigns', 'Meta+C', '⌘ C', true);
-    if (trigger.hasAttribute('data-giving-shortcut')) {
+    if (shortcutScope.hasAttribute('data-can-manage-audience')) {
+        addShortcut('audience.php?view=inbox', 'Meta+Shift+I', '⌘ ⇧ I', true);
         addShortcut('audience.php?view=analytics&section=giving', 'Meta+Shift+Z', '⌘ ⇧ Z', true);
         addShortcut('audience.php?view=subsplash', 'Control+Meta+S', '⌃ ⌘ S', true);
     }
@@ -242,7 +252,7 @@
         select(list.firstElementChild);
     }
     function open() {
-        trigger.closest('[aria-modal="true"]')?.querySelector('[data-nav-close],[data-audience-nav-close]')?.click();
+        trigger?.closest('[aria-modal="true"]')?.querySelector('[data-nav-close],[data-audience-nav-close]')?.click();
         input.value = '';
         dialog.showModal();
         refresh();
@@ -262,7 +272,6 @@
         event.preventDefault();
     });
     dialog.querySelector('button').addEventListener('click', () => dialog.close());
-    trigger.addEventListener('click', open);
     shortcuts.set('Meta+K', open);
     shortcuts.set('Control+K', open);
     // Let page handlers such as the email designer's Redo take precedence.

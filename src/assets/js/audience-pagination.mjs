@@ -1,5 +1,5 @@
 // Connections is the single pagination pattern for MessageMonkey, including async lists.
-export const audiencePageSizes = [10, 25, 50, 100];
+export const audiencePageSizes = [10, 25, 50, 100, 200];
 const preferenceKey = label => {
   const identity = document.body?.dataset.audienceKey;
   if (!identity) return '';
@@ -12,7 +12,73 @@ function rememberedSize(key) {
   catch { return null; }
 }
 
+// Keep each preview at its own natural height. Choose the number of complete
+// previews that comes closest to the usual 10px padding above and below.
+function previewPadding(previews, height) {
+  let used = 0, best = null;
+  for (let i = 0; i < previews.length; i++) {
+    used += Math.max(34, previews[i].getBoundingClientRect().height) + 1; // Avatar or text, plus divider.
+    const padding = (height - used) / (2 * (i + 1));
+    if (padding < 6) break;
+    if (i === previews.length - 1 && padding >= 10) return null;
+    if (best === null || Math.abs(padding - 10) < Math.abs(best - 10)) best = padding;
+    if (padding <= 10) break;
+  }
+  return best;
+}
+
+// Distribute spare room across complete rows without moving the pager.
+// Short lists and phone layouts keep their natural content height.
+function fitListRows(host) {
+  const inbox = host.matches('.inbox-thread-list');
+  let viewport, table, previews;
+  const measure = () => {
+    if (!viewport) return;
+    const height = viewport.clientHeight; // Excludes any horizontal scrollbar.
+    if (inbox) {
+      const padding = height && getComputedStyle(host.closest('.inbox-layout')).display === 'grid'
+        ? previewPadding(previews, height) : null;
+      viewport.style.setProperty('--inbox-row-padding', padding === null ? '' : padding + 'px');
+      viewport.toggleAttribute('data-mm-whole-rows', padding !== null);
+    } else {
+      let count = 0;
+      const heading = table.tHead.getBoundingClientRect().height;
+      const room = height - heading;
+      // Single-line Connections rows normally match the column header height.
+      if (heading && room >= heading * 0.85 && viewport.scrollHeight > height && getComputedStyle(viewport).overflowY === 'auto') {
+        count = Math.min(Math.round(room / heading), Math.floor(room / (heading * 0.85)));
+      }
+      viewport.style.setProperty('--mm-row-height', count ? room / count + 'px' : '');
+      viewport.style.scrollPaddingTop = count ? heading + 'px' : '';
+      viewport.toggleAttribute('data-mm-whole-rows', count > 0);
+    }
+  };
+  // Only observe the available space and intrinsic content, never the padded
+  // rows. Fit during resize delivery, before paint, without an extra frame.
+  const sizes = new ResizeObserver(measure);
+  const observe = () => {
+    sizes.disconnect();
+    table = host.querySelector('[data-people-table]');
+    viewport = inbox ? host : table?.parentElement;
+    if (!viewport) return;
+    sizes.observe(viewport);
+    if (inbox) {
+      previews = viewport.querySelectorAll('.inbox-thread-copy');
+      for (const copy of previews) sizes.observe(copy);
+    } else {
+      sizes.observe(table.tHead);
+    }
+    measure();
+  };
+  // Filtering swaps the Connections table. Inbox adds adjacent pages in place.
+  new MutationObserver(observe).observe(host, {childList: true});
+  observe();
+}
+
 export function wireAudiencePagination(root = document) {
+  if ('ResizeObserver' in window) {
+    root.querySelectorAll('.audience-connections-mode [data-audience-results], .inbox-thread-list').forEach(fitListRows);
+  }
   root.addEventListener('change', event => {
     if (event.target.matches('[data-mm-page-size]')) event.target.closest('form')?.requestSubmit();
   });

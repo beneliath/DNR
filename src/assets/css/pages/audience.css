@@ -276,7 +276,7 @@ body.audience-app:has(>.audience-content>.app-footer)>.audience-topbar{flex-shri
 .audience-counts .audience-count-pill:hover{background:#c8eae6;text-decoration:none}
 html.dark-mode .audience-counts .audience-count-pill{background:#183f40}
 html.dark-mode .audience-counts .audience-count-pill:hover{background:#205253}
-.audience-table-card{border:1px solid var(--audience-border);border-radius:8px;overflow:hidden}
+.audience-table-card{border:1px solid var(--audience-border);border-radius:8px;overflow:hidden;background:var(--audience-surface)}
 #giving-recurring+.section-title{margin-top:12px}
 .person-giving-history>.mm-pagination{margin-top:0}
 .audience-table-tools{display:flex;justify-content:space-between;gap:15px;align-items:center;padding:12px 20px;min-height:48px}
@@ -1954,18 +1954,23 @@ html.dark-mode .campaign-calendar{--campaign-grid-line:#71818b}
 .audience-app [data-audience-lifecycle]>a{min-height:44px;padding-block:8px}
 
 /* Keep the Connections controls in place; only the list scrolls. */
+body[data-mm-list-pending] :is([data-audience-results],.inbox-list){visibility:hidden}
 body.audience-app.audience-connections-mode{display:flex;flex-direction:column;height:100dvh;min-height:0;overflow:hidden}
 .audience-connections-mode>.audience-topbar{flex-shrink:0}
 .audience-connections-mode>.audience-content{display:flex;flex:1;flex-direction:column;min-height:0}
 .audience-connections-mode .audience-page-heading{flex-shrink:0}
 .audience-connections-mode .audience-page-body{display:flex;flex:1;flex-direction:column;min-height:0;overflow:clip;padding-bottom:0}
 .audience-connections-controls{flex-shrink:0;min-height:0;max-height:clamp(88px,calc(100% - var(--audience-connections-reserve,320px)),45dvh);overflow:auto;overscroll-behavior:contain;padding:6px;margin:-6px -6px 0}
-.audience-connections-mode [data-audience-results]{display:flex;flex:1;flex-direction:column;min-height:0}
+.audience-connections-mode [data-audience-results]{display:flex;flex:0 1 auto;flex-direction:column;min-height:0}
 .audience-connections-mode [data-audience-results]>.audience-table-tools,
 .audience-connections-mode [data-audience-results]>.audience-bulk-toolbar,
 .audience-connections-mode [data-audience-results]>.mm-pagination{flex-shrink:0}
-.audience-connections-mode [data-audience-results]>.audience-table-scroll{flex:1;min-height:0;overscroll-behavior:contain}
+.audience-connections-mode [data-audience-results]>.audience-table-scroll{flex:1 1 auto;min-height:0;overscroll-behavior:contain}
 .audience-connections-mode [data-people-table] thead{position:sticky;top:0;z-index:1}
+.audience-connections-mode [data-mm-whole-rows] [data-connection-row] td{height:var(--mm-row-height);padding-block:8px}
+[data-mm-whole-rows]{scroll-snap-type:y mandatory}
+[data-mm-whole-rows]>table>tbody>tr,
+[data-mm-whole-rows]>:is(.inbox-thread-item,.inbox-trash-row){scroll-snap-align:end none}
 
 html .audience-app .audience-actions:has(>.action-icon-button,>form>.action-icon-button){column-gap:var(--audience-action-gap)}
 

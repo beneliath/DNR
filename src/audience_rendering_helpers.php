@@ -164,6 +164,7 @@ function audienceNavIcon(string $name): void
         'list' => '<path d="M8 5h13M8 12h13M8 19h13M3 5h1M3 12h1M3 19h1"/>',
         'calendar' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M7 2v6M17 2v6"/>',
         'chevron' => '<path d="m7 10 5 5 5-5"/>',
+        'chevron-right' => '<path d="m9 5 7 7-7 7"/>',
         'close' => '<path d="m6 6 12 12M6 18 18 6"/>',
         'undo' => '<path d="M3 10h11a7 7 0 0 1 7 7M3 10l6-6m-6 6 6 6"/>',
         'redo' => '<path d="M21 10H10a7 7 0 0 0-7 7m18-7-6-6m6 6-6 6"/>',

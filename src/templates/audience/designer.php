@@ -1,4 +1,5 @@
 <body class="audience-app email-designer" data-mm-workspace="designer" data-audience-key="<?= $h($themeKey) ?>">
+<?php renderScript('assets/js/theme.min.js'); ?>
 <?php include __DIR__.'/../deployment-notice.php'; ?>
 <?php include __DIR__.'/../admin-unlock-banner.php'; ?>
 <?php include __DIR__.'/../role-preview-banner.php'; ?>

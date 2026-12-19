@@ -12,7 +12,6 @@ import {initializeAudienceDefaults} from './message-monkey/settings.mjs';
 import {initializeGivingDashboard} from './message-monkey/giving-dashboard.mjs';
 
 wireMessageMonkeyUiStandards();
-wireAudiencePagination();
 initializeGivingDashboard();
 
 for (const givingFilters of document.querySelectorAll('[data-giving-filters]')) {
@@ -57,4 +56,5 @@ for (const givingFilters of document.querySelectorAll('[data-giving-filters]')) 
     initializeContentWorkspace(show);
     initializeAudienceDefaults();
     wireAudienceMobile();
+    wireAudiencePagination();
 })();

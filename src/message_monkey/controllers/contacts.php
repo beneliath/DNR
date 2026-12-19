@@ -193,9 +193,11 @@ if($view==='contact'&&$id){try{$contact=array_replace($contact,$store->person($i
 if($view==='contact'&&$id){
     if ($tab === 'overview') {
         $profileActivity=$store->personActivity($id,$eventFilter,$days,$activityYear,$eventPage,$canManage,$eventSize);$eventPage=$profileActivity['page'];$events=$profileActivity['rows'];$eventTotal=$profileActivity['total'];$activityYears=$profileActivity['years'];
-    } elseif ($tab === 'correspondence') {
+    }
+    if ($canManage) {
         $correspondence = $store->personCorrespondence($id,
-            \Dnr\Http\RequestInput::positiveInt($_GET,'message_page') ?? 1, audiencePageSize($_GET,'message_size'));
+            \Dnr\Http\RequestInput::positiveInt($_GET,'message_page') ?? 1, audiencePageSize($_GET,'message_size'),
+            includeRows: $tab === 'correspondence');
     }
     $givingSummary = $store->givingSummary($id);
     $givingManaged = subsplashGivingManaged($store);

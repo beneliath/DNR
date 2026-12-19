@@ -233,7 +233,8 @@
   html:not(.has-js) body[data-mm-workspace] [data-home-explanation-toggle]{display:none!important}
   body[data-mm-workspace] .mm-mobile-explanation-toggle{align-items:center;padding:8px 0;border:0;background:transparent;color:var(--audience-link);font-size:13px}
   body[data-mm-workspace] .inbox-top{height:auto;min-height:60px;flex-wrap:wrap;gap:6px;padding:8px 12px}
-  body[data-mm-workspace] :is(.inbox-list-heading,.inbox-library-heading,.inbox-conversation-heading,.inbox-page-body>h1){position:sticky;top:calc(var(--audience-shell-offset) + var(--audience-topbar-height,60px));z-index:5;background:var(--inbox-surface)}
+  body[data-mm-workspace] :is(.inbox-list-heading,.inbox-library-heading,.inbox-conversation-heading,.inbox-page-body>h1){position:sticky;top:calc(var(--audience-shell-offset) + var(--audience-topbar-height,60px));z-index:5}
+  body[data-mm-workspace] :is(.inbox-list-heading,.inbox-conversation-heading){background:var(--inbox-surface)}
   body[data-mm-workspace] .inbox-brand>span{display:none}
   body[data-mm-workspace] .inbox-top .audience-logo-wrap{display:none}
   body[data-mm-workspace] .inbox-layout{height:auto;min-height:calc(100dvh - 200px);display:block}
