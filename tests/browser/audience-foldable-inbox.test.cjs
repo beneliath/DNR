@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {execFileSync} = require('node:child_process');
 const {webkit} = require(process.env.DNR_PLAYWRIGHT_MODULE || 'playwright');
+const checkListReload = require('./helpers/list-reload.cjs');
 const root = path.resolve(__dirname, '../..');
 const render = state => execFileSync('php', ['tests/browser/audience-mobile-inbox-fixture.php', state], {cwd:root, encoding:'utf8'});
 const views = {list:render(''), thread:render('thread')};
@@ -100,13 +101,33 @@ async function fits(page, selector) {
         });
         await page.goto('https://windows.test/audience.php?view=inbox&q=newsletter&sort=oldest&per_page=10');
         const list = page.locator('.inbox-thread-list');
+        await page.evaluate(() => {
+            const key = document.body.dataset.audienceKey;
+            localStorage.setItem('moed:inbox:list-width:' + key, '710');
+            sessionStorage.setItem('inbox-visible:' + key, JSON.stringify({thread:'7',top:160}));
+        });
+        await checkListReload(page, '.inbox-thread-list');
+        assert.equal(await list.evaluate(el => el.scrollTop), 0, 'Reload does not scroll to an old selection');
+        assert.equal(await page.locator('.inbox-list').evaluate(el => el.offsetWidth), 710, 'Restored pane width');
+        const checkRows = async () => {
+            await settle(page);
+            const {cut, gap} = await list.evaluate(el => {
+                const end = el.getBoundingClientRect().top + el.clientTop + el.clientHeight;
+                const rows = Array.from(el.children, row => row.getBoundingClientRect());
+                const last = rows.filter(row => row.top < end - 1).at(-1);
+                const pager = el.parentElement.querySelector('.mm-pagination');
+                return {cut:last.bottom - end, gap:el.parentElement.getBoundingClientRect().bottom - pager.getBoundingClientRect().bottom};
+            });
+            assert.ok(Math.abs(cut) < 1.5 && Math.abs(gap) < 1, 'Whole previews fill the area above the bottom pager ' + JSON.stringify({cut,gap}));
+        };
+        await checkRows();
         for (const [edge,target] of [['end',20],['end',30],['end',40],['start',1]]) {
             await list.evaluate((el,edge) => {el.scrollTop=edge==='end'?el.scrollHeight:0;},edge);
             await list.locator('[data-thread="'+target+'"]').waitFor({state:'attached'});
             const ids=await list.locator('[data-thread]').evaluateAll(items=>items.map(item=>Number(item.dataset.thread)));
             assert.ok(ids.length<=30);
             assert.deepEqual(ids,Array.from({length:ids.length},(_,i)=>i+ids[0]));
-            await settle(page);
+            await checkRows();
         }
         assert.deepEqual(edges.map(params=>params.get('inbox_edge').split(':').at(-1)),['10','20','30','11']);
         assert(edges.every(params=>params.get('q')==='newsletter' && params.get('sort')==='oldest' && !params.has('thread')));

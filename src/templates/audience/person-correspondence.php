@@ -6,7 +6,7 @@
     <ul class="person-correspondence">
         <?php foreach ($correspondence['rows'] as $conversation): ?>
             <li>
-                <a href="<?= $h($url(['view'=>'inbox', 'status'=>$conversation['status'], 'thread'=>(int)$conversation['thread_id']])) ?>" target="_blank" rel="noopener">
+                <a href="<?= $h($url(['view'=>'inbox', 'status'=>$conversation['status'], 'thread'=>(int)$conversation['thread_id']])) ?>">
                     <span>
                         <strong><?= $h($conversation['subject'] !== '' ? $conversation['subject'] : '(No subject)') ?></strong>
                         <span class="audience-help">
@@ -15,8 +15,7 @@
                         </span>
                     </span>
                     <span class="audience-status"><?= $h(AUDIENCE_INBOX_FOLDERS[$conversation['status']]) ?></span>
-                    <span class="sr-only">Opens in a New Tab</span>
-                    <?php audienceNavIcon('external'); ?>
+                    <?php audienceNavIcon('chevron-right'); ?>
                 </a>
             </li>
         <?php endforeach; ?>

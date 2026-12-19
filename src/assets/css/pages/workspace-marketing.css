@@ -25,7 +25,7 @@
     font-family: var(--workspace-font);
     -webkit-font-smoothing: antialiased;
   }
-  html body.audience-app.audience-inbox-app {
+  html body.audience-app.audience-inbox-app, .inbox-top {
     --inbox-panel: var(--wash);
     --inbox-sidebar: var(--canvas);
     --inbox-ink: var(--ink);
@@ -36,14 +36,34 @@
     --inbox-tint: var(--iris-tint);
     --inbox-nav-active: var(--iris-tint);
   }
-  body.audience-app .audience-topbar {
+  /* Leave the notification popover on the page theme. */
+  :is(.audience-topbar,.inbox-top) > :is(button,.audience-brand),
+  .audience-account-tools > :is(button,a), .designer-topbar {
+    --audience-surface: var(--paper);
+    --audience-text: var(--ink);
+    --audience-muted: var(--quiet);
+    --audience-border: var(--line);
+    --audience-control-border: var(--strong-line);
+    --audience-hover: var(--iris-tint);
+  }
+  body.audience-app :is(.audience-topbar,.inbox-top,.designer-topbar) {
     --audience-action-hover-bg: var(--control-hover-bg);
     --audience-action-hover-color: var(--control-hover-fg);
     --audience-accent: var(--iris);
     background: var(--paper);
     color: var(--ink);
-    box-shadow: var(--lift);
     border-color: var(--line);
+  }
+  body.audience-app :is(.audience-topbar,.designer-topbar) { box-shadow: var(--lift); }
+  .audience-account-tools > :is(button,a), .inbox-top .inbox-back {
+    --audience-action-hover-bg: var(--iris);
+    --audience-action-hover-color: #21185f;
+  }
+  body.audience-app .inbox-top .inbox-back { color: var(--iris); }
+  body.audience-app .inbox-top .inbox-back:is(:hover,:focus-visible) {
+    border-color: var(--audience-action-hover-bg);
+    background: var(--audience-action-hover-bg);
+    color: var(--audience-action-hover-color);
   }
   body.audience-app .audience-topbar :is(.audience-global-search,.audience-global-search button) {
     background: var(--wash);
@@ -397,14 +417,13 @@
   body.audience-inbox-app .inbox-sidebar :is(.inbox-folders, .inbox-nav-group, .inbox-bottom-nav) a { color: var(--rail-text); border-radius: 10px; }
   body.audience-inbox-app .inbox-sidebar a[aria-current="page"] { background: var(--rail-active); color: white; box-shadow: none; }
   body.audience-inbox-app .inbox-sidebar .inbox-compose { background: #e8e6ff; color: #322989; border: none; border-radius: 11px; }
-  body.audience-inbox-app .inbox-sidebar .inbox-compose:hover { background: #fff; }
+  body.audience-inbox-app .inbox-sidebar .inbox-compose:is(:hover,:focus-visible) { background: #b5aeff; color: #21185f; }
   body.audience-inbox-app .inbox-onboarding .inbox-empty-icon { border: 0; background: var(--iris-tint); color: var(--iris); border-radius: 20px; }
   body.audience-app.email-designer .designer-stage {
     background-color: var(--canvas);
     background-image: radial-gradient(circle, var(--line) 1px, transparent 1px);
     background-size: 18px 18px;
   }
-  .email-designer .designer-topbar { box-shadow: var(--lift); background: var(--paper); }
   .email-designer .designer-inspector .designer-rail { gap: 6px; background: var(--wash); }
   .email-designer .designer-inspector .designer-rail button { border-radius: 10px; color: var(--quiet); border: 1px solid transparent; background: transparent; }
   .email-designer .designer-inspector .designer-rail button:is([aria-selected="true"],[aria-pressed="true"],.active,.selected,:hover) {
@@ -422,9 +441,22 @@
     border-radius: 14px;
   }
   body.audience-app :is(.audience-table-tools,.mm-pagination) { background: var(--paper); border-color: var(--line); }
-  body.audience-app .audience-table-tools { border-radius: 14px 14px 0 0; }
-  body.audience-app .audience-table-tools + .audience-table-scroll { border-radius: 0; }
-  body.audience-app .audience-table-scroll + .mm-pagination { border-radius: 0 0 14px 14px; }
+  /* Only the outside of a table gets rounded corners. The optional bulk bar
+     can sit between the toolbar and the scroll area, even when hidden. */
+  body.audience-app :is(.audience-table-card,.audience-table-scroll,.campaign-table-scroll) > table.data-table {
+    border-radius: 0;
+    box-shadow: none;
+  }
+  body.audience-app .audience-table-card > .audience-table-scroll { border-radius: 0; }
+  body.audience-app :is(.audience-table-card,.audience-table-scroll,.campaign-table-scroll):has(+ .mm-pagination) {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+  body.audience-app :is(.audience-table-card,.audience-table-scroll,.campaign-table-scroll) + .mm-pagination {
+    margin-top: 0;
+    border-radius: 0 0 14px 14px;
+  }
+  body.audience-app .audience-table-card > .mm-pagination { border-radius: 0; }
   body.audience-app :is(.audience-table-tools,.mm-pagination,.mm-search-row,.audience-actions,.analytics-range-actions) :is(button,summary,a.audience-button) { border-radius: 10px; }
   /* The menu draws a 1px border around the summary with a 4px outer radius. */
   body.audience-app .audience-actions .audience-menu > summary { border-radius: 3px; }

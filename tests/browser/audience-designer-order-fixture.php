@@ -4,6 +4,7 @@ declare(strict_types=1);
 require __DIR__.'/../../src/functions.php';
 require __DIR__.'/../../src/audience_store.php';
 $_SESSION=['user_id'=>11,'username'=>'order-fixture','role'=>'admin','_csrf_token'=>'fixture-token'];
+$canManage=true;
 $_SERVER['PHP_SELF']='audience.php';
 $h=static fn($value)=>htmlspecialchars((string)$value,ENT_QUOTES,'UTF-8');
 $url=static fn(array $params=[])=>'audience.php?'.http_build_query($params);

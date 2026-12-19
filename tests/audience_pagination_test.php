@@ -4,8 +4,8 @@ require_once __DIR__.'/../src/functions.php';
 require_once __DIR__.'/../src/audience_pagination.php';
 $checks=0;
 function paginationExpect(bool $ok,string $message):void{global $checks;if(!$ok)throw new RuntimeException($message);$checks++;}
-foreach([10,25,50,100]as$size)paginationExpect(audiencePageSize(['per_page'=>(string)$size])===$size,'Standard sizes are accepted');
-foreach([0,-1,20,101,'25x',[],null]as$invalid)paginationExpect(audiencePageSize(['per_page'=>$invalid])===25,'Invalid size falls back safely');
+foreach([10,25,50,100,200]as$size)paginationExpect(audiencePageSize(['per_page'=>(string)$size])===$size,'Standard sizes are accepted');
+foreach([0,-1,20,101,201,'25x',[],null]as$invalid)paginationExpect(audiencePageSize(['per_page'=>$invalid])===25,'Invalid size falls back safely');
 ob_start();
 audienceInputs(['zero'=>0,'blank'=>'','null'=>null,'false'=>false,'nested'=>['tags'=>[7,9],'q'=>'"><script>&'],'empty'=>[]], 'filters');
 $inputHtml=ob_get_clean();
@@ -21,7 +21,7 @@ $base=['view'=>'contact','id'=>7,'activity_type'=>'email_click','activity_days'=
 foreach([0,1,70]as$total)foreach([1,2,999]as$page){
  ob_start();audiencePagination(['total'=>$total,'page'=>$page,'size'=>25,'page_key'=>'activity_page','size_key'=>'activity_size','label'=>'Connection activity pages','url'=>static fn(array $p=[])=>'audience.php?'.http_build_query(array_replace($base,$p))]);$html=ob_get_clean();
  $doc=new DOMDocument();@$doc->loadHTML('<?xml encoding="UTF-8">'.$html);$xpath=new DOMXPath($doc);$pages=max(1,(int)ceil($total/25));$current=min($pages,$page);
- paginationExpect($xpath->query('//select/option')->length===4,'One standard size selector');
+ paginationExpect($xpath->query('//select/option')->length===5 && $xpath->query('//select/option[last()]/@value')->item(0)->value==='200','The size selector offers up to 200 items');
  paginationExpect($xpath->query('//nav[@aria-label="Connection Activity Pages"]')->length===1,'Generated pagination labels use Title Case');
  paginationExpect($xpath->query('//input[@name="activity_page"]')->item(0)->getAttribute('value')==='1','Size changes reset the correct page parameter');
  paginationExpect($xpath->query('//input[@name="tags[1]"]')->item(0)->getAttribute('value')==='2','Nested filters are retained');
@@ -41,7 +41,8 @@ foreach([['status'=>['pending']],['status'=>['unsubscribed']],['status'=>['subsc
  paginationExpect($remembered['per_page']===50&&array_intersect_key($remembered,$filter)===$filter,'Every filter permutation retains the selected size despite stale link parameters');
 }
 paginationExpect(audienceRememberPageSizes(['per_page'=>100,'page_size_change'=>'per_page'],'contacts',31)['per_page']===100&&audienceRememberPageSizes([],'contacts',31)['per_page']===100,'A later explicit selection replaces the preference');
-paginationExpect(audienceRememberPageSizes(['per_page'=>20,'page_size_change'=>'per_page'],'contacts',31)['per_page']===100,'An invalid explicit selection cannot erase the preference');
+paginationExpect(audienceRememberPageSizes(['per_page'=>200,'page_size_change'=>'per_page'],'contacts',31)['per_page']===200,'Connections accepts 200 items per page');
+paginationExpect(audienceRememberPageSizes(['per_page'=>20,'page_size_change'=>'per_page'],'contacts',31)['per_page']===200,'An invalid explicit selection cannot erase the preference');
 paginationExpect(audienceRememberPageSizes([],'segments',31)['segment_size']===10,'Segments restores a separate choice');
 paginationExpect(audienceRememberPageSizes([],'segments',32)===[],'Users do not share list preferences');
 audienceRememberPageSizes(['client_size'=>10,'os_size'=>50],'analytics',31);

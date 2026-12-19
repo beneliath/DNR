@@ -5,7 +5,7 @@ const {execFileSync} = require('node:child_process');
 const path = require('node:path');
 const {chromium, webkit} = require(process.env.DNR_PLAYWRIGHT_MODULE || 'playwright');
 const root = path.resolve(__dirname, '../..');
-const fixture = (...args) => execFileSync('php', args, {cwd: root, encoding: 'utf8'});
+const fixture = (...args) => execFileSync('php', args, {cwd: root, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024});
 const pages = {
     '/dashboard.php': fixture('tests/browser/workspace-fixture.php', 'coach'),
     '/help.php': fixture('tests/browser/workspace-fixture.php', 'manual'),
@@ -14,6 +14,10 @@ const pages = {
     '/viewer.php': fixture('tests/browser/workspace-fixture.php', 'viewer'),
     '/reimbursements.php': fixture('tests/browser/workspace-fixture.php', 'coach'),
     '/audience.php?view=contacts': fixture('tests/browser/audience-mobile-workspace-fixture.php', 'view=contacts'),
+    '/audience.php?view=inbox': fixture('tests/browser/audience-mobile-inbox-fixture.php'),
+    '/audience.php?view=inbox&panel=labels': fixture('tests/browser/audience-mobile-inbox-fixture.php', 'labels'),
+    '/audience.php?view=inbox&thread=1': fixture('tests/browser/audience-mobile-inbox-fixture.php', 'thread'),
+    '/audience.php?view=designer': fixture('tests/browser/audience-designer-order-fixture.php'),
     '/audience.php?view=flow': fixture('tests/browser/audience-mobile-flow-fixture.php', 'editor'),
     '/audience.php?view=analytics&section=giving': fixture('tests/browser/audience-home-fixture.php', 'giving'),
     '/audience.php': fixture('tests/browser/audience-home-fixture.php')
@@ -30,6 +34,7 @@ async function exercise(engine, width, theme) {
         page.setDefaultTimeout(5000);
         page.on('pageerror', e => errors.push(e.message));
         await page.addInitScript(value => {
+            if (window !== window.top) return; // The designer preview is a sandboxed frame.
             if (localStorage.getItem('theme') === null) localStorage.setItem('theme', value);
             // The banner checks the session even during page teardown. Answer
             // synchronously in this offline fixture to avoid a canceled fetch.
@@ -41,6 +46,9 @@ async function exercise(engine, width, theme) {
         await page.route('**/*', route => {
             const url = new URL(route.request().url());
             if (url.origin !== 'https://workspace.test') return route.abort();
+            if (url.searchParams.has('inbox_api') || (url.searchParams.get('view') === 'inbox' && route.request().method() === 'POST')) {
+                return route.fulfill({json: {items: [], ok: true}});
+            }
             if (url.pathname === '/ai_coach.php' && url.search === '?walkthroughs=1') {
                 return route.fulfill({contentType: 'application/json', body: walkthroughs});
             }
@@ -95,6 +103,27 @@ async function exercise(engine, width, theme) {
                 swatch.style.color = style.getPropertyValue('--iris-tint');
                 return style.backgroundColor === swatch.style.color;
             }, await locator.elementHandle());
+        };
+        const expectPeriwinkle = async locator => {
+            assert.deepEqual(await locator.evaluate(el => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color]),
+                ['rgb(181, 174, 255)', 'rgb(33, 24, 95)'], 'Periwinkle control with a dark icon');
+        };
+        const expectDarkHeader = async selector => {
+            assert.equal(await page.locator(selector).first().evaluate(el => getComputedStyle(el).backgroundColor),
+                'rgb(28, 32, 52)', selector + ' stays dark in both themes');
+        };
+        const expectInboxControls = async wide => {
+            const [heading, count, refresh, unread, sort, search] = await page.evaluate(() =>
+                ['.inbox-list-heading h1', '.inbox-list-heading h1 > span', '.inbox-list-heading .inbox-icon-button', '.inbox-unread-filter', '#inbox-sort', '#inbox-search'].map(selector => {
+                    const {top, bottom} = document.querySelector(selector).getBoundingClientRect();
+                    return {top, bottom, center:(top+bottom)/2};
+                }));
+            assert.ok(Math.max(unread.bottom, sort.bottom) <= search.top, 'Both filters precede Search');
+            const rows = wide ? [[heading, count, unread, sort, refresh]] : [[heading, count, refresh], [unread, sort]];
+            for (const row of rows) {
+                const centers = row.map(el => el.center);
+                assert.ok(Math.max(...centers) - Math.min(...centers) < 1, 'Inbox controls share a vertical center ' + centers);
+            }
         };
         await visit('/login.php');
         const scene = page.locator('.auth-scene .landscape');
@@ -314,9 +343,11 @@ async function exercise(engine, width, theme) {
         await page.waitForURL('**/audience.php?view=home');
         await checkThemeShortcut('#audience-sidebar');
         if (!mobile) {
-            const themeButton = page.locator('.audience-theme-trigger');
-            await themeButton.hover();
-            await expectIrisTint(themeButton);
+            for (const selector of ['.audience-theme-trigger', '.audience-notification-trigger']) {
+                const trigger = page.locator(selector);
+                await trigger.hover();
+                await expectPeriwinkle(trigger);
+            }
         }
         assert.equal(await page.locator('.audience-overview .ridge-flock').isVisible(), theme === 'light');
         assert.equal(await page.locator('.audience-overview .analytics-audience dd').first().innerText(), '10,000');
@@ -365,6 +396,8 @@ async function exercise(engine, width, theme) {
             };
             await openSubsplash();
             await visit('/audience.php?view=contacts');
+            await expectDarkHeader('.audience-topbar');
+            await checkHoverShortcut(link('Meta+Shift+I'), '⌘ ⇧ I');
             const sync = link('Control+Meta+S');
             assert.equal(await sync.getAttribute('href'), 'audience.php?view=subsplash');
             await checkHoverShortcut(sync, '⌃ ⌘ S');
@@ -405,8 +438,110 @@ async function exercise(engine, width, theme) {
             await page.waitForURL(url => url.pathname === '/audience.php' && !url.search);
             await page.keyboard.press('Meta+c');
             await page.waitForURL('**/audience.php?view=campaigns');
+
+            const openInbox = async () => {
+                await page.keyboard.press('Meta+Shift+i');
+                await page.waitForURL('**/audience.php?view=inbox');
+                await page.locator('.inbox-top').waitFor();
+            };
+            await openInbox();
+            await page.locator('.inbox-layout').evaluate(el => el.style.setProperty('--inbox-list-width', '710px'));
+            await expectInboxControls(true);
+            const back = page.locator('.inbox-back');
+            assert.equal(await back.evaluate(el => getComputedStyle(el).color), 'rgb(181, 174, 255)');
+            await back.hover();
+            await expectPeriwinkle(back);
+            const compose = page.locator('a.inbox-compose');
+            await compose.hover();
+            await expectPeriwinkle(compose);
+            await page.keyboard.press('/');
+            assert.equal(await page.evaluate(() => document.activeElement.id), 'inbox-search');
+            await page.keyboard.press('Meta+Shift+,');
+            assert.ok(page.url().endsWith('?view=inbox'), 'Search retains keyboard input');
+            await page.locator('#inbox-search').blur();
+            await page.keyboard.press('Meta+k');
+            await search.fill('Campaigns');
+            assert.equal(await jump.getByRole('option').first().evaluate(el => el.firstChild.textContent), 'Campaigns');
+            await page.keyboard.press('Enter');
+            await page.waitForURL('**/audience.php?view=campaigns');
+            await visit('/audience.php?view=inbox&thread=1');
+            await page.locator('.inbox-layout').evaluate(el => el.style.setProperty('--inbox-list-width', '710px'));
+            const selected = page.locator('.inbox-thread-item.selected');
+            const other = page.locator('.inbox-thread-item:not(.selected)').first();
+            assert.equal(await selected.locator('.inbox-thread-tags .inbox-source-tag').textContent(), 'Email Reply');
+            assert.equal(await other.locator('.inbox-thread-tags .inbox-source-tag:only-child').textContent(), 'Direct Message');
+            for (const item of [selected, other]) {
+                assert.ok(await item.locator('.inbox-thread-tags').evaluate(row => {
+                    const source = row.querySelector('.inbox-source-tag').getBoundingClientRect();
+                    const tag = row.querySelector('.inbox-label-tag')?.getBoundingClientRect();
+                    return Math.abs(row.getBoundingClientRect().right - source.right) < 1 &&
+                        (!tag || (tag.right < source.left && Math.abs(tag.top - source.top) < 4));
+                }), 'The source is flush right below the preview, alongside any label');
+            }
+            assert.equal(await other.locator('time').textContent(), '2026-10-28 2:00 PM UTC');
+            assert.ok(await other.locator('time .inbox-clock svg[aria-hidden="true"]').isVisible());
+            const note = page.locator('.inbox-message-comment');
+            assert.equal(await note.evaluate(el => getComputedStyle(el).backgroundColor),
+                theme === 'dark' ? 'rgb(28, 56, 62)' : 'rgb(230, 246, 244)');
+            assert.notEqual(await page.locator('.inbox-send-explainer').evaluate(el => getComputedStyle(el).backgroundColor),
+                await note.evaluate(el => getComputedStyle(el).backgroundColor));
+            await other.hover();
+            const background = el => getComputedStyle(el).backgroundColor;
+            const highlight = await selected.evaluate(background);
+            assert.notEqual(highlight, await other.evaluate(background));
+            assert.match(await selected.evaluate(el => getComputedStyle(el).boxShadow), /inset/);
+            await selected.hover();
+            assert.equal(await selected.evaluate(background), highlight, 'Hover preserves the selected conversation');
+            const reply = page.locator('.inbox-reply-composer .inbox-editor');
+            await reply.focus();
+            await page.keyboard.press('Meta+Shift+i');
+            assert.ok(await reply.evaluate(el => el === document.activeElement), 'The Inbox shortcut never interrupts editing a reply');
+            await reply.blur();
+            await page.keyboard.press('Meta+Shift+,');
+            await page.waitForURL('**/dashboard.php');
+            await openInbox();
+            await page.keyboard.press('Meta+.');
+            await page.waitForURL('**/audience.php?view=contacts');
+            await visit('/audience.php?view=designer');
+            await expectDarkHeader('.designer-topbar');
+            await page.keyboard.press('Meta+Shift+z');
+            assert.ok(page.url().endsWith('?view=designer'), 'Designer keeps Redo');
+            await page.keyboard.press('Control+Meta+l');
+            assert.equal(await page.locator('html.dark-mode').count(), theme === 'light' ? 1 : 0);
+            await page.keyboard.press('Control+Meta+l');
+            await openInbox();
+            await openSubsplash();
         }
+        await visit('/audience.php?view=inbox&panel=labels');
+        const [labelsHeader, labelsPanel, labelCard] = await page.evaluate(() =>
+            ['.inbox-labels-library .inbox-library-heading', '.inbox-main', '.inbox-label-card']
+                .map(selector => getComputedStyle(document.querySelector(selector)).backgroundColor));
+        assert.equal(labelsHeader, labelsPanel, 'Labels heading matches the panel behind it');
+        assert.notEqual(labelCard, labelsPanel, 'Label cards remain visually separate');
+        await visit('/audience.php?view=inbox');
+        await expectDarkHeader('.inbox-top');
+        await expectInboxControls(false);
+        const inboxColors = () => page.locator('.inbox-top').evaluate(header => {
+            const style = selector => getComputedStyle(header.querySelector(selector));
+            return [getComputedStyle(header).backgroundColor, style('.inbox-back').backgroundColor,
+                style('.inbox-brand').color, style('.inbox-brand > span').color,
+                style('.audience-theme-trigger').color, style('.audience-notification-trigger').color];
+        });
+        const before = await inboxColors();
+        const panel = page.locator('.inbox-list');
+        const panelColor = await panel.evaluate(el => getComputedStyle(el).backgroundColor);
+        await page.keyboard.press('Control+Meta+l');
+        assert.equal(await page.locator('html.dark-mode').count(), theme === 'light' ? 1 : 0);
+        assert.deepEqual(await inboxColors(), before, 'Inbox header colors stay fixed when the theme changes');
+        assert.notEqual(await panel.evaluate(el => getComputedStyle(el).backgroundColor), panelColor);
+        await page.keyboard.press('Control+Meta+l');
+        await page.keyboard.press('Control+k');
+        await search.fill('Connections');
+        await page.keyboard.press('Enter');
+        await page.waitForURL('**/audience.php?view=contacts');
         await visit('/viewer.php');
+        await page.keyboard.press('Meta+Shift+i');
+        assert.ok(page.url().endsWith('/viewer.php'), 'MessageMonkey Inbox requires an Editor or Administrator');
         await page.keyboard.press('Control+Meta+s');
         assert.ok(page.url().endsWith('/viewer.php'), 'Subsplash Sync requires an Editor or Administrator');
         await page.keyboard.press('Meta+Shift+z');

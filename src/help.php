@@ -150,6 +150,7 @@ $manual_access_summary = match ($manual_role) {
                                 <tr><td>Reimbursements</td><td><kbd>Control + Command + R</kbd></td></tr>
                                 <tr><td>MessageMonkey Home</td><td><kbd>Command + Shift + Period</kbd></td></tr>
                                 <tr><td>Audience</td><td><kbd>Command + Period</kbd></td></tr>
+                                <tr><td>MessageMonkey Inbox</td><td><kbd>Command + Shift + I</kbd></td></tr>
                                 <tr><td>Audience → Subsplash Sync</td><td><kbd>Control + Command + S</kbd></td></tr>
                                 <tr><td>Campaigns</td><td><kbd>Command + C</kbd></td></tr>
                                 <tr><td>Giving Dashboard</td><td><kbd>Command + Shift + Z</kbd></td></tr>

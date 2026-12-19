@@ -85,7 +85,7 @@ trait AudienceContent
     }
     public function contentList(array $input):array
     {
-        $search=audienceText($input,'search',100);$folder=audienceText($input,'folder',100);$type=audienceText($input,'type');$trash=($input['trash']??'')==='1';$sort=in_array($input['sort']??'',['name','updated_at','created_at','size'],true)?$input['sort']:'updated_at';$direction=($input['direction']??'desc')==='asc'?'asc':'desc';$pageSize=in_array((int)($input['per_page']??25),[10,25,50,100],true)?(int)($input['per_page']??25):25;
+        $search=audienceText($input,'search',100);$folder=audienceText($input,'folder',100);$type=audienceText($input,'type');$trash=($input['trash']??'')==='1';$sort=in_array($input['sort']??'',['name','updated_at','created_at','size'],true)?$input['sort']:'updated_at';$direction=($input['direction']??'desc')==='asc'?'asc':'desc';$pageSize=audiencePageSize($input);
         $where='audience_id=? AND deleted_at IS '.($trash?'NOT ':'').'NULL AND LOCATE(?,name)>0';$params=[$this->audienceId,$search];
         if(in_array($type,['image','section','file'],true)){$where.=' AND item_type=?';$params[]=$type;}
         if($folder!==''){$where.=" AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data_json,'$.folder')),'')=?";$params[]=$folder==='unfiled'?'':$folder;}

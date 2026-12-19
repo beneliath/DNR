@@ -14,7 +14,7 @@ trait AudienceProfileEngagement
     }
 
     /** One link per direct conversation or newsletter reply thread, including those in Trash. */
-    public function personCorrespondence(int $person, int $page, int $size): array
+    public function personCorrespondence(int $person, int $page, int $size, bool $includeRows = true): array
     {
         $size = audiencePageSize(['per_page'=>$size]);
         // Use the recipient at send time, even if the connection's email changes later.
@@ -25,9 +25,9 @@ trait AudienceProfileEngagement
                 AND (((m.direction='inbound' OR (".self::PROTON_REPLY_SQL.")) AND t.contact_id=?)
                     OR (m.direction='outbound' AND s.contact_id=? AND s.kind='inbox' AND s.state='accepted'))";
         $params = [$this->audienceId, $person, $person];
-        $total = (int)$this->one("SELECT COUNT(DISTINCT t.id) n $from", $params)['n'];
+        $total = $this->inboxAvailable() ? (int)$this->one("SELECT COUNT(DISTINCT t.id) n $from", $params)['n'] : 0;
         $page = max(1, min($page, (int)ceil($total / $size)));
-        $rows = $total ? $this->all("SELECT thread_id, subject, source, status, direction, sender, sent_at FROM (
+        $rows = $includeRows && $total ? $this->all("SELECT thread_id, subject, source, status, direction, sender, sent_at FROM (
                 SELECT t.id thread_id, t.subject, t.source, t.status, m.direction,
                     COALESCE(NULLIF(m.sender_name,''), NULLIF(m.sender_email,''), s.actor_label) sender,
                     COALESCE(s.delivery_started_at,m.occurred_at) sent_at,

@@ -180,8 +180,7 @@ function audienceAiContactPage(AudienceAiQueries $queries,array $evidence,string
         if($query['tool']!=='count'||$query['field']!==''||!in_array($tableId,array_column($evidence['facts']??[],'id'),true))throw new DomainException('Contact results not found.');
         $query['tool']='contacts';
     }
-    $query['limit']=audiencePageSize(['per_page'=>$size],'per_page',100);
-    return $queries->contactPage($query,$offset)+['id'=>$tableId];
+    return $queries->contactPage($query,$offset,$size)+['id'=>$tableId];
 }
 
 function audienceAiPayload(array $request):array

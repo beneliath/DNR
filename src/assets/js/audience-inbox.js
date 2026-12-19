@@ -40,8 +40,8 @@
   if (divider) {
     const layout = divider.closest('.inbox-layout'), list = divider.closest('.inbox-list'), sidebar = document.getElementById('inbox-sidebar');
     const widthKey = `moed:inbox:list-width:${document.body.dataset.audienceKey}`;
-    let preferred = null, drag = null;
-    try { const stored = Number(localStorage.getItem(widthKey)); if (stored >= 280 && stored <= 840) preferred = stored; } catch { /* Resizing still works without browser storage. */ }
+    // The synchronous layout initializer applied the preference before parsing the list.
+    let preferred = parseFloat(document.body.style.getPropertyValue('--inbox-list-width')) || null, drag = null;
     const resize = (requested, persist = false) => {
       if (!window.matchMedia('(min-width:721px)').matches) return;
       const sidebarWidth = getComputedStyle(sidebar).position === 'fixed' ? 0 : sidebar.getBoundingClientRect().width;
@@ -55,7 +55,12 @@
       if (preferred === null) layout.style.removeProperty('--inbox-list-width');
       resize(preferred ?? list.getBoundingClientRect().width);
     };
-    const resetWidth = () => { preferred = null; try { localStorage.removeItem(widthKey); } catch { /* Optional preference storage. */ } refreshWidth(); };
+    const resetWidth = () => {
+      preferred = null;
+      document.body.style.removeProperty('--inbox-list-width');
+      try { localStorage.removeItem(widthKey); } catch { /* Optional preference storage. */ }
+      refreshWidth();
+    };
     divider.addEventListener('pointerdown',event => {
       if (event.button !== 0) return;
       event.preventDefault(); drag = {x:event.clientX,width:list.getBoundingClientRect().width};
@@ -78,19 +83,15 @@
     });
     window.addEventListener('resize',refreshWidth); refreshWidth();
   }
-  // Use the profile timezone, including for same-day and year comparisons.
+  // The list and appended pages are already formatted by PHP. Match them
+  // when an autosave changes a draft timestamp without a page load.
   const renderTime = time => {
     const date = new Date(time.dateTime);
     if (Number.isNaN(date.getTime())) return;
-    const today = new Date();
-    const sameDay = window.DnrUserTime.dateKey(date) === window.DnrUserTime.dateKey(today);
-    const short = time.dataset.inboxTime === 'short';
-    time.textContent = window.DnrUserTime.format(date,short
-      ? (sameDay ? {hour:'numeric',minute:'2-digit'} : {month:'short',day:'numeric',...(window.DnrUserTime.dateKey(date).slice(0,4) !== window.DnrUserTime.dateKey(today).slice(0,4) ? {year:'numeric'} : {})})
-      : {month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+    time.querySelector('.inbox-date').textContent = window.DnrUserTime.dateKey(date);
+    time.querySelector('.inbox-clock span').textContent = window.DnrUserTime.format(date,{hour:'numeric',minute:'2-digit',timeZoneName:'short'});
     time.title = window.DnrUserTime.format(date,{dateStyle:'full',timeStyle:'long'});
   };
-  document.querySelectorAll('[data-inbox-time]').forEach(renderTime);
   // Keep standard paging for keyboard/navigation and for Trash selections.
   // Scroll within the regular list by adjoining one window on either side.
   const threadList = document.querySelector('.inbox-thread-list[data-page]');
@@ -101,14 +102,16 @@
     const tag = (items, page) => items.forEach(row => { row.dataset.window = page; });
     tag(rows(), threadList.dataset.page);
     const selected = threadList.querySelector('.selected');
+    // The click position belongs to the next visit to that conversation only.
+    // Reloading the unselected Inbox must not replay an earlier selection.
+    let last;
     try {
-      const last = JSON.parse(sessionStorage.getItem(restoreKey) || 'null');
-      const anchor = rows().find(row => row.dataset.thread === last?.thread);
-      if (anchor && (!selected || anchor === selected)) {
-        threadList.scrollTop += anchor.getBoundingClientRect().top - threadList.getBoundingClientRect().top - last.top;
-      }
-      else if (selected) selected.scrollIntoView({block:'nearest'});
+      last = JSON.parse(sessionStorage.getItem(restoreKey) || 'null');
+      sessionStorage.removeItem(restoreKey);
     } catch (_) { /* Storage is optional. */ }
+    if (selected && selected.dataset.thread === last?.thread && Number.isFinite(last.top)) {
+      threadList.scrollTop += selected.getBoundingClientRect().top - threadList.getBoundingClientRect().top - last.top;
+    } else if (selected) selected.scrollIntoView({block:'nearest'});
     threadList.addEventListener('click', event => {
       const link = event.target.closest('.inbox-thread-item');
       if (!link) return;
@@ -145,7 +148,6 @@
         tag(added, page);
         const y = edge.getBoundingClientRect().top;
         added.forEach(row => {
-          row.querySelectorAll('[data-inbox-time]').forEach(renderTime);
           if (Number(row.dataset.thread)===config.thread) { row.classList.add('selected'); row.setAttribute('aria-current','page'); }
         });
         if (before) threadList.prepend(...added);

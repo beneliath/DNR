@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 /** The model supplies arguments to these read-only tools, never SQL or account identifiers. */
 require_once __DIR__.'/audience_ai_dialogue.php';
+require_once __DIR__.'/audience_pagination.php';
 require_once __DIR__.'/shared/addresses.php';
 
 final class AudienceAiQueries
@@ -433,10 +434,12 @@ final class AudienceAiQueries
     }
 
     /** A page is re-read from a validated, server-owned query; the client cannot supply SQL. */
-    public function contactPage(array $query,int $offset):array
+    public function contactPage(array $query,int $offset,?int $pageSize=null):array
     {
         $query=$this->validate(['queries'=>[$query]])[0];
         if($query['tool']!=='contacts'||$offset<0||$offset>1000000)throw new InvalidArgumentException('Choose a valid contact results page.');
+        // Only explicit UI pagination may exceed the initial AI query limit.
+        if($pageSize!==null)$query['limit']=audiencePageSize(['per_page'=>$pageSize],'per_page',100);
         [$where,$params]=$this->scope($query);
         $total=(int)$this->store->one("SELECT /*+ MAX_EXECUTION_TIME(1500) */ COUNT(*) n FROM marketing_contacts c WHERE $where",$params)['n'];
         if($offset>=$total)$offset=max(0,(int)ceil($total/$query['limit'])-1)*$query['limit'];
