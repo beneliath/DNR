@@ -8,13 +8,12 @@ const root=path.resolve(__dirname,'../..');
  for(const mode of ['send-html','send-html-scheduled','send-text','send-html-large'])for(const width of [390,1518]){
   const html=execFileSync('php',['tests/browser/audience-campaign-checklist-fixture.php',mode],{cwd:root,encoding:'utf8',maxBuffer:8*1024*1024});
   const page=await browser.newPage({viewport:{width,height:1000}}),errors=[],posts=[];
-  let releaseSend;
-  const sendGate=new Promise(resolve=>{releaseSend=resolve;});
+  await page.clock.install();
   page.on('pageerror',error=>errors.push(error.message));
   await page.route('**/*',async route=>{
    const request=route.request(),url=new URL(request.url());
    if(url.origin!=='http://send-preview.test')return route.abort();
-   if(request.method()==='POST'){posts.push(request.postData());await sendGate;return route.fulfill({contentType:'text/html',body:'Send accepted'});}
+   if(request.method()==='POST'){posts.push(request.postData());return route.fulfill({contentType:'text/html',body:'Send accepted'});}
    if(url.pathname==='/audience.php')return route.fulfill({contentType:'text/html',body:html});
    const file=path.join(root,'src',url.pathname);
    return fs.existsSync(file)?route.fulfill({body:fs.readFileSync(file),contentType:file.endsWith('.css')?'text/css':file.endsWith('.js')?'text/javascript':'image/svg+xml'}):route.fulfill({status:404,body:''});
@@ -55,6 +54,9 @@ const root=path.resolve(__dirname,'../..');
   assert.deepEqual(posts,[],'A backdrop click cancels the send confirmation');
   await openConfirmation.click();
   if(large)assert.equal(await confirmation.locator('[data-campaign-size-warning]').isVisible(),true,'Clipping warning stays visible before confirmation');
+  // Hold the form's dispatch timer while exercising the modal. Holding the
+  // navigation response instead can block the very actions that release it.
+  await page.clock.pauseAt(new Date(Date.now()+1000));
   await sendButton.evaluate(button=>{button.click();button.closest('form').requestSubmit();});
   const scheduled=mode==='send-html-scheduled';
   const progress=page.getByRole('dialog',{name:scheduled?'Scheduling your campaign':'Preparing to send your campaign',exact:true});
@@ -74,8 +76,10 @@ const root=path.resolve(__dirname,'../..');
    await page.screenshot({path:path.join(directory,(scheduled?'schedule':'send-now')+'-'+(width===390?'mobile':'desktop')+'.png'),
     clip:{x:Math.floor(box.x)-pad,y:Math.floor(box.y)-pad,width:Math.ceil(box.width)+2*pad,height:Math.ceil(box.height)+2*pad}});
   }
-  await page.waitForTimeout(150);assert.equal(posts.length,1,'One send request is made while progress is visible');
-  releaseSend();await page.getByText('Send accepted').waitFor();
+  assert.deepEqual(posts,[],'Progress appears before the send request');
+  await page.clock.resume();
+  await page.getByText('Send accepted').waitFor();
+  assert.equal(posts.length,1,'The two submit attempts produce one send request');
   assert.deepEqual(errors,[]);await page.close();
  }
  console.log('Send-review previews and send progress passed for HTML/plain text on desktop/mobile.');
