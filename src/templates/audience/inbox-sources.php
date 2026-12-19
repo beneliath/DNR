@@ -21,12 +21,42 @@
     <h2 id="inbox-proton-title">Proton Mail Correspondence</h2>
     <p>In Proton Mail, apply the <strong>MOED Correspondence</strong> label to an original message addressed to <strong><?= $h($routing['proton_recipient']) ?></strong>. A separate Bridge files a copy in Audience Inbox. The original stays in Proton Mail. No email is forwarded.</p>
     <p>Verified senders with a matching connection appear in that profile’s Correspondence tab. Other senders go to Needs Review. Removing the label leaves the Inbox conversation in place.</p>
-    <p>Reply directly to the connection from <strong><?= $h($routing['proton_recipient']) ?></strong> in Proton Mail. Your one-to-one replies appear in the same conversation automatically. Only the incoming email needs the label.</p>
+    <p>Use <strong>Send Reply</strong> in MessageMonkey to keep the conversation together. With <?= $h($routing['proton_recipient']) ?> as your sending address, MessageMonkey uses it for both From and Reply-To.</p>
+    <details>
+        <summary>Set Up Automatic Reply Tracking</summary>
+        <p>Create a label named <strong>MessageMonkey Replies</strong> in Proton Mail. Under Settings → All settings → Filters, add this Sieve filter for new mail. Keep the separate MOED Correspondence label for messages you select yourself.</p>
+        <pre style="white-space:pre-wrap;overflow-wrap:anywhere"><code>require ["fileinto", "include", "environment", "variables", "relational", "comparator-i;ascii-numeric", "spamtest"];
+
+if allof (environment :matches "vnd.proton.spam-threshold" "*",
+          spamtest :value "ge" :comparator "i;ascii-numeric" "${1}") {
+    return;
+}
+
+if allof (
+    address :is "To" <?= $h(json_encode($routing['proton_recipient'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)) ?>,
+    address :count "eq" :comparator "i;ascii-numeric" "To" "1",
+    not address :is "From" <?= $h(json_encode($routing['proton_recipient'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)) ?>,
+    not exists "Cc",
+    not exists "Bcc",
+    header :contains "References" "@replies.message-monkey.invalid&gt;",
+    anyof (
+        header :contains "In-Reply-To" [".amazonses.com&gt;", "@amazonses.com&gt;"],
+        allof (not exists "In-Reply-To", header :contains "References" [".amazonses.com&gt;", "@amazonses.com&gt;"])
+    )
+) {
+    fileinto "MessageMonkey Replies";
+}</code></pre>
+        <p>This rule only labels replies that carry a MessageMonkey reference. MessageMonkey verifies the sender and matches the reference to the original delivery before importing. If the sender’s email app drops the reference, use MOED Correspondence to file the message manually.</p>
+    </details>
     <div class="inbox-routing-result" role="status">
         <?php if (!$settings['gateway_confirmed']): ?>Confirm Email Routing below to enable label imports.
-        <?php elseif ($routing['proton_checked_at']): ?>Label last checked <?= $h(formatUserTimestamp($routing['proton_checked_at'],'Y-m-d H:i:s')) ?>.
+        <?php else: ?>
+            <?php if ($routing['proton_replies_checked_at']): ?>MessageMonkey Replies last checked <?= $h(formatUserTimestamp($routing['proton_replies_checked_at'],'Y-m-d H:i:s')) ?>.
+            <?php else: ?>Waiting for the MessageMonkey Replies label.<?php endif; ?>
+            <?php if ($routing['proton_checked_at']): ?>MOED Correspondence last checked <?= $h(formatUserTimestamp($routing['proton_checked_at'],'Y-m-d H:i:s')) ?>.
+            <?php else: ?>Waiting for the MOED Correspondence label.<?php endif; ?>
             <?php if ($routing['proton_sent_checked_at']): ?>Sent last checked <?= $h(formatUserTimestamp($routing['proton_sent_checked_at'],'Y-m-d H:i:s')) ?>.<?php endif; ?>
-        <?php else: ?>Waiting for the dedicated Proton Mail Bridge to find the label.<?php endif; ?>
+        <?php endif; ?>
     </div>
 </section>
 <?php endif; ?>

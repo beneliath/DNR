@@ -13,7 +13,7 @@ trait AudienceProfileEngagement
         return ['totals'=>$this->analyticsTotals($rows),'campaigns'=>$campaigns];
     }
 
-    /** One link per direct conversation, including incoming mail and conversations in Trash. */
+    /** One link per direct conversation or newsletter reply thread, including those in Trash. */
     public function personCorrespondence(int $person, int $page, int $size): array
     {
         $size = audiencePageSize(['per_page'=>$size]);
@@ -21,14 +21,14 @@ trait AudienceProfileEngagement
         $from = "FROM marketing_inbox_threads t
             JOIN marketing_inbox_messages m ON m.audience_id=t.audience_id AND m.thread_id=t.id
             LEFT JOIN marketing_service_mail s ON s.audience_id=m.audience_id AND s.id=m.service_mail_id
-            WHERE t.audience_id=? AND t.source='direct'
+            WHERE t.audience_id=? AND t.source IN ('direct','email')
                 AND (((m.direction='inbound' OR (".self::PROTON_REPLY_SQL.")) AND t.contact_id=?)
                     OR (m.direction='outbound' AND s.contact_id=? AND s.kind='inbox' AND s.state='accepted'))";
         $params = [$this->audienceId, $person, $person];
         $total = (int)$this->one("SELECT COUNT(DISTINCT t.id) n $from", $params)['n'];
         $page = max(1, min($page, (int)ceil($total / $size)));
-        $rows = $total ? $this->all("SELECT thread_id, subject, status, direction, sender, sent_at FROM (
-                SELECT t.id thread_id, t.subject, t.status, m.direction,
+        $rows = $total ? $this->all("SELECT thread_id, subject, source, status, direction, sender, sent_at FROM (
+                SELECT t.id thread_id, t.subject, t.source, t.status, m.direction,
                     COALESCE(NULLIF(m.sender_name,''), NULLIF(m.sender_email,''), s.actor_label) sender,
                     COALESCE(s.delivery_started_at,m.occurred_at) sent_at,
                     ROW_NUMBER() OVER (PARTITION BY t.id ORDER BY COALESCE(s.delivery_started_at,m.occurred_at) DESC, m.id DESC) latest

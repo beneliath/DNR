@@ -31,7 +31,7 @@ function processAudienceLifecycle(mysqli $db,?callable $progress=null):void
                 $rows=$db->execute_query("SELECT r.* FROM marketing_campaign_recipients r WHERE r.delivery_id=? AND r.state='accepted' AND r.phase<>'resend' $engagementWhere AND r.id>? ORDER BY r.id LIMIT 200",[...($membershipOnly?[$job['id']]:[$job['id'],$kind]),$last])->fetch_all(MYSQLI_ASSOC);
                 foreach($rows as$r){$last=(int)$r['id'];if(isset($snapshot['resend_allowed_ids'])&&!in_array((int)$r['contact_id'],$snapshot['resend_allowed_ids'],true))continue;$sealed=json_decode(\Dnr\Security\ApplicationKey::open($r['context_ciphertext']),true,64,JSON_THROW_ON_ERROR);
                     if(!empty($snapshot['resend_membership_frozen'])&&empty($sealed['resend_allowed']))continue;
-                    $sealed['token']=bin2hex(random_bytes(32));$mid='<resend-'.bin2hex(random_bytes(20)).'@message-monkey.invalid>';
+                    $sealed['token']=bin2hex(random_bytes(32));$mid=audienceCampaignMessageId($snapshot,'resend');
                     $db->execute_query("INSERT IGNORE INTO marketing_campaign_recipients(audience_id,delivery_id,contact_id,email_hash,context_ciphertext,token_hash,message_id,next_attempt_at,variant_key,phase,original_recipient_id) VALUES (1,?,?,?,?,?,?,UTC_TIMESTAMP(),?,'resend',?)",[$job['id'],$r['contact_id'],$r['email_hash'],\Dnr\Security\ApplicationKey::seal(json_encode($sealed,JSON_THROW_ON_ERROR)),hash('sha256',$sealed['token']),$mid,$r['variant_key'],$r['id']]);$n+=$db->affected_rows;
                 }
                 }while(count($rows)===200);

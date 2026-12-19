@@ -5,6 +5,7 @@ require_once __DIR__ . '/audience_inbox_routing.php';
 
 const ACCOUNT_MAIL_MARKER_START = '/\[MOED@|\[[A-Z][A-Z0-9_-]{1,19}#/i';
 const PROTON_CORRESPONDENCE_MAILBOX = 'Labels/MOED Correspondence';
+const PROTON_CORRESPONDENCE_REPLIES_MAILBOX = 'Labels/MessageMonkey Replies';
 const PROTON_CORRESPONDENCE_SENT_MAILBOX = 'Sent';
 
 /** Only the configured primary account can receive labeled correspondence. */

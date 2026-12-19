@@ -115,7 +115,9 @@ parameters:
         - src/audience_export.php
         - src/worker_health_helpers.php
         - src/account_mail_helpers.php
+        - src/audience_dispatch.php
         - src/audience_inbox.php
+        - src/audience_inbox_routing.php
         - src/audience_inbox_store.php
         - src/audience_inbox_runtime.php
         - src/engagement_view_helpers.php

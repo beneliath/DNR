@@ -363,6 +363,9 @@ GRANT INSERT ON \`${MYSQL_DATABASE}\`.mattermost_reply_notifications TO '${mail_
 
 GRANT SELECT ON \`${MYSQL_DATABASE}\`.marketing_inbox_settings TO '${mail_ingest_user}'@'%';
 GRANT SELECT ON \`${MYSQL_DATABASE}\`.marketing_inbox_routes TO '${mail_ingest_user}'@'%';
+-- Match genuine MessageMonkey replies without access to frozen mail, credentials or sending.
+GRANT SELECT (id,audience_id,kind,state,contact_id,recipient_hash,provider_region,provider_message_id) ON \`${MYSQL_DATABASE}\`.marketing_service_mail TO '${mail_ingest_user}'@'%';
+GRANT SELECT (id,audience_id,state,contact_id,email_hash,message_id,provider,provider_region,provider_message_id) ON \`${MYSQL_DATABASE}\`.marketing_campaign_recipients TO '${mail_ingest_user}'@'%';
 GRANT SELECT, INSERT ON \`${MYSQL_DATABASE}\`.marketing_inbox_route_receipts TO '${mail_ingest_user}'@'%';
 GRANT SELECT ON \`${MYSQL_DATABASE}\`.marketing_inbox_thread_labels TO '${mail_ingest_user}'@'%';
 GRANT SELECT (id) ON \`${MYSQL_DATABASE}\`.marketing_audiences TO '${mail_ingest_user}'@'%';

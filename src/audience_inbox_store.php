@@ -50,10 +50,11 @@ trait AudienceInbox
         if ($this->audienceId === 1 && ($recipient = protonCorrespondenceRecipient()) !== null) {
             $status['proton_recipient'] = $recipient;
             $checks = array_column($this->all('SELECT mailbox_label, MAX(last_checked_at) checked_at
-                FROM inbound_mailbox_state WHERE mailbox_label IN (?,?) GROUP BY mailbox_label',
-                [PROTON_CORRESPONDENCE_MAILBOX, PROTON_CORRESPONDENCE_SENT_MAILBOX]), 'checked_at', 'mailbox_label');
+                FROM inbound_mailbox_state WHERE mailbox_label IN (?,?,?) GROUP BY mailbox_label',
+                [PROTON_CORRESPONDENCE_MAILBOX, PROTON_CORRESPONDENCE_SENT_MAILBOX, PROTON_CORRESPONDENCE_REPLIES_MAILBOX]), 'checked_at', 'mailbox_label');
             $status['proton_checked_at'] = $checks[PROTON_CORRESPONDENCE_MAILBOX] ?? null;
             $status['proton_sent_checked_at'] = $checks[PROTON_CORRESPONDENCE_SENT_MAILBOX] ?? null;
+            $status['proton_replies_checked_at'] = $checks[PROTON_CORRESPONDENCE_REPLIES_MAILBOX] ?? null;
         }
         $gateway=(string)(getenv('DNR_INBOUND_ADDRESS')?:'');
         try{audienceInboxAddress($gateway,currentAccountKey(),1,accountMailSigningKey());}catch(InvalidArgumentException){return $status;}
@@ -71,7 +72,9 @@ trait AudienceInbox
     {
         if(!$this->inboxAvailable())return '';
         $settings=$this->inboxSettings();
-        return $settings['gateway_confirmed']&&($settings['campaign_replies']||!empty($draft['tracking']['inbox']))?$this->inboxReplyRoute('email'):'';
+        if (!$settings['gateway_confirmed'] || (!$settings['campaign_replies'] && empty($draft['tracking']['inbox']))) return '';
+        $route = $this->inboxReplyRoute('email');
+        return $this->audienceId === 1 ? audienceInboxReplyAddress($draft['from_email'] ?? '', $route) : $route;
     }
     public function inboxSurveyResponse(array $resource,array $answers,?array $contact,int $response):void
     {
@@ -356,7 +359,7 @@ trait AudienceInbox
     }
 
     /** The caller may join a collection/inbound transaction, retaining exactly-once effects. */
-    public function inboxReceive(string $source,int $reference,string $email,string $name,string $subject,string $text,string $key,bool $verified,array $references=[],int $thread=0,array $attachments=[],bool $inTransaction=false,string $rfcMessageId='',?string $receivedAt=null):int
+    public function inboxReceive(string $source,int $reference,string $email,string $name,string $subject,string $text,string $key,bool $verified,array $references=[],int $thread=0,array $attachments=[],bool $inTransaction=false,string $rfcMessageId='',?string $receivedAt=null,bool $protonReply=false):int
     {
         if(!in_array($source,['email','contact','survey','direct'],true))throw new InvalidArgumentException('Invalid message source.');
         $email=audienceInboxEmail($email);$name=mb_substr(trim($name),0,100);$subject=audienceInboxSubject(mb_substr(preg_replace('/[\x00-\x1f\x7f]/',' ',$subject)??'',0,250))?:'(No subject)';
@@ -364,14 +367,15 @@ trait AudienceInbox
         if(!preg_match('/\A[a-f0-9]{64}\z/D',$key))throw new InvalidArgumentException('Invalid message receipt.');
         if(count($references)>20)throw new InvalidArgumentException('The message has too many references.');
         foreach([...$references,...($rfcMessageId!==''?[$rfcMessageId]:[])]as$ref)if(!is_string($ref)||!preg_match('/\A<[A-Za-z0-9.!#$%&\x27*+\/=?^_`{|}~@-]{1,500}>\z/D',$ref))throw new InvalidArgumentException('Invalid message reference.');
-        $perform=function()use($source,$reference,$email,$name,$subject,$text,$key,$verified,$references,$thread,$attachments,$rfcMessageId,$receivedAt):int{
+        $perform=function()use($source,$reference,$email,$name,$subject,$text,$key,$verified,$references,$thread,$attachments,$rfcMessageId,$receivedAt,$protonReply):int{
             $old=$this->one('SELECT thread_id FROM marketing_inbox_messages WHERE audience_id=? AND source_key=?',[$this->audienceId,$key]);if($old)return (int)$old['thread_id'];
             $labelled = $source === 'direct' && $reference === AUDIENCE_INBOX_PROTON_LABEL;
             $contacts = $verified ? $this->all('SELECT id FROM marketing_contacts WHERE audience_id=? AND LOWER(email)=? AND deleted_at IS NULL AND is_archived=0 LIMIT 2',[$this->audienceId,$email]) : [];
             $contact = count($contacts) === 1 ? $contacts[0] : null;
             $target=$thread;
             if($target){$t=$this->inboxThread($target,true);if(strtolower($t['sender_email'])!==$email)throw new InvalidArgumentException('The sender does not match this conversation.');}
-            if (!$target && $references && (!$labelled || $contact)) {
+            // A matched first newsletter reply starts its own thread. Quoted IDs cannot redirect it.
+            if (!$target && !$protonReply && $references && (!$labelled || $contact)) {
                 $scope = $labelled ? " AND t.source='direct' AND t.contact_id=?" : '';
                 $matches = $this->all("SELECT DISTINCT t.id FROM marketing_inbox_threads t
                     JOIN marketing_inbox_messages m ON m.thread_id=t.id AND m.audience_id=t.audience_id
@@ -395,9 +399,9 @@ trait AudienceInbox
                 last_inbound_id=?,status='todo',sender_verified=GREATEST(sender_verified,?),version=version+1
                 WHERE audience_id=? AND id=?",[$receivedAt,$receivedAt,$receivedAt,$receivedAt,$message,$message,(int)$verified,$this->audienceId,$target]);
             // Filing historical correspondence must never reset an existing one-to-one opt-out.
-            if($verified && !$labelled)$this->write('INSERT INTO marketing_inbox_preferences(audience_id,email_hash,last_inbound_at) VALUES (?,?,UTC_TIMESTAMP(6)) ON DUPLICATE KEY UPDATE last_inbound_at=UTC_TIMESTAMP(6)',[$this->audienceId,hash('sha256',$email)]);
+            if($verified && !$labelled && !$protonReply)$this->write('INSERT INTO marketing_inbox_preferences(audience_id,email_hash,last_inbound_at) VALUES (?,?,UTC_TIMESTAMP(6)) ON DUPLICATE KEY UPDATE last_inbound_at=UTC_TIMESTAMP(6)',[$this->audienceId,hash('sha256',$email)]);
             if ($labelled ? $contact !== null : ($source !== 'email' || $verified)) {
-                $this->inboxNotify($target, $message, 'inbound', inAppOnly: $labelled);
+                $this->inboxNotify($target, $message, 'inbound', inAppOnly: $labelled || $protonReply);
             }
             return $target;
         };

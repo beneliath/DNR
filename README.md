@@ -684,17 +684,40 @@ Manage Sources**, confirm Email Routing and check the last successful label chec
 The first poll includes messages already bearing the label. Remove the label from
 any test messages you want to exclude before enabling production imports.
 
-Once the original appears in a verified connection's conversation, use **Reply**
-in Proton Mail from `info@shalominmessiah.com` to that connection alone. Leave the
+Use **Send Reply** inside the MessageMonkey conversation. For the configured
+correspondence account, set the verified SES sender to `info@shalominmessiah.com`.
+New Inbox messages and newsletters sent from this address use it for both From
+and Reply-To. Other accounts and Engagement routing keep their existing addresses.
+Already sent mail retains its original routing.
+
+Before switching to the public reply address, create a separate **MessageMonkey
+Replies** label in Proton Mail. In **Inbox → Manage Sources → Set Up Automatic
+Reply Tracking**, copy the [Sieve filter](https://proton.me/support/sieve-advanced-custom-filters)
+into Proton Mail under **Settings → All settings → Filters**. Apply it to new mail.
+Enable **Connect Email Replies** for newsletters and flows, or enable Inbox
+tracking on the individual campaign. Confirm that Manage Sources shows a recent
+check for MessageMonkey Replies. Test an Inbox conversation and newsletter by
+replying from a connection and checking its profile.
+
+The filter looks for both the unique MessageMonkey reference on a tracked send
+and a matching provider domain. Ordinary email and unrelated Amazon SES threads
+do not qualify. It only adds a label. The separate Bridge worker verifies the
+sender and checks both the reference and the SES message ID against the same
+accepted delivery to that connection before reading the body. A personal reply
+reopens the matching conversation.
+Replies to a particular newsletter delivery share an Email Reply conversation.
+Unmatched candidates stay in Proton. If a mail client drops the reference or
+original message ID, use **MOED Correspondence** for manual filing.
+
+If you reply in Proton Mail to a verified conversation started with the manual
+label, send from `info@shalominmessiah.com` to the connection alone. Leave your
 reply unlabeled. MessageMonkey adds it to the same conversation as **Sent via
-Proton Mail**, even if you have since removed the original label. Continue labeling
-incoming messages you want to file. A new message with the same subject, an
-automatic reply, or a reply with additional recipients does not qualify.
+Proton Mail**, even if you have since removed the original label.
 
 The optional `correspondence` profile uses a separate Bridge and worker on the primary
 host. Bridge syncs the account into its own [encrypted cache](https://proton.me/support/comprehensive-guide-to-bridge-settings)
 in `proton_correspondence_data`. Allow disk space for the entire mailbox. The worker
-checks the [label folder](https://proton.me/support/labels-in-bridge) and Sent
+checks the two [label folders](https://proton.me/support/labels-in-bridge) and Sent
 read-only, with independent checkpoints. The first Sent check includes existing
 replies. The worker searches by the configured sending address and reads selected
 headers first. It retrieves a body and attachments only when the recipient and

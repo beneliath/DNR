@@ -69,9 +69,20 @@ do {
                 $activity += syncInboundMailbox($conn, $client, $mailboxKey, $mailboxLabel, $batchSize, $correspondenceOnly);
                 $synchronizing = false;
             }
+            // Only the correspondence Bridge can see the optional Proton filter's label.
+            $originalKey = $mailboxKey;
+            if ($correspondenceOnly) {
+                $mailboxLabel = PROTON_CORRESPONDENCE_REPLIES_MAILBOX;
+                $mailboxKey = inboundMailboxKey($host, $port, $username, $mailboxLabel);
+                if ($client->examineIfPresent($mailboxLabel)) {
+                    $synchronizing = true;
+                    $activity += syncInboundMailbox($conn, $client, $mailboxKey, $mailboxLabel, $batchSize, correspondenceLabel: true);
+                    $synchronizing = false;
+                }
+            }
             // Drain labeled originals first so a reply cannot cross the Sent cursor before its parent.
             if ($correspondenceOnly && protonHasCorrespondenceThreads($conn)
-                && !inboundSyncRow($conn, 'SELECT 1 FROM inbound_mailbox_state WHERE mailbox_key=? AND scanned_uid<observed_uid', [$mailboxKey])) {
+                && !inboundSyncRow($conn, 'SELECT 1 FROM inbound_mailbox_state WHERE mailbox_key=? AND scanned_uid<observed_uid', [$originalKey])) {
                 $mailboxLabel = PROTON_CORRESPONDENCE_SENT_MAILBOX;
                 $mailboxKey = inboundMailboxKey($host, $port, $username, $mailboxLabel);
                 if (!$client->examineIfPresent($mailboxLabel)) {

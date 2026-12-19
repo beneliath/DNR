@@ -91,6 +91,24 @@ The final build still scans all five immutable images. A fixable high or
 critical issue blocks publication, as does an unassigned finding at either
 severity. Never edit a deadline just to pass a build.
 
+#### 3.1.10 app and ingress review, December 19, 2026 UTC
+
+The pinned scanner reproduced two HIGH findings on the verified Debian 13.8
+inventories from [run 50444469165](https://github.com/beneliath/DNR/actions/runs/50444469165).
+[CVE-2026-154739](https://security-tracker.debian.org/tracker/CVE-2026-154739)
+and [CVE-2026-154740](https://security-tracker.debian.org/tracker/CVE-2026-154740)
+affect SQLite full-text search (FTS5). The scanner reported no fixed version
+for the installed [Debian package](https://packages.debian.org/trixie/libsqlite3-0).
+
+PHP has SQLite support in both images. The application uses MySQL. Review of
+the application source and enabled Apache configuration found no use of SQLite
+or FTS5. Reassess before introducing SQLite queries or opening SQLite files.
+
+The approved [temporary exceptions](../operations/release-image-reviews.json)
+cover only those two findings on `libsqlite3-0` version `3.46.1-7+deb13u2` in
+the app and ingress images through December 20, 2026 UTC. The owner and deadline
+remain unchanged. A fixable finding still requires an upgrade.
+
 #### 3.1.7 app and ingress review, December 18, 2026 UTC
 
 The pinned scanner rechecked the verified Debian 13.8 inventories from

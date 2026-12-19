@@ -20,6 +20,9 @@ audienceHttpExpect($conn->query('SELECT gateway_confirmed,campaign_replies,surve
 $sourcePanel=$admin($inboxPath.'&panel=sources');
 audienceHttpExpect(str_contains($sourcePanel['body'],'MOED Correspondence') && str_contains($sourcePanel['body'],'Confirm Email Routing below'),
     'The administrator sees how to label messages and that import requires confirmed routing');
+audienceHttpExpect(str_contains($sourcePanel['body'],'MessageMonkey Replies') && str_contains($sourcePanel['body'],'fileinto')
+    && str_contains($sourcePanel['body'],'In-Reply-To') && str_contains($sourcePanel['body'],'header :contains "References" "@replies.message-monkey.invalid&gt;"'),
+    'The administrator sees the separate Proton reply filter requiring a MessageMonkey reference');
 audienceHttpExpect(str_contains($sourcePanel['body'],'+mm.')&&str_contains($sourcePanel['body'],'Waiting for a receiving test'),'Sources displays the account-bound test address and honest receiving status');
 try{$conn->query("UPDATE marketing_inbox_route_receipts SET sender_verified=1 WHERE 1=0");throw new RuntimeException('Web identity rewrote receiving evidence');}catch(mysqli_sql_exception $e){audienceHttpExpect($e->getCode()===1142,'Web identity cannot rewrite existing receiving evidence');}
 require_once $source.'/inbound_ingestion_helpers.php';require_once $source.'/audience_inbox_runtime.php';
@@ -154,6 +157,23 @@ foreach ([
 }
 $ib->inboxThreadOperation((int)$reviewThread['id'],(int)$reviewThread['version'],'done');
 audienceHttpExpect($ib->inboxList(['status'=>'review','q'=>'Held campaign reply'])['total']===0 && !(int)$ib->inboxThread((int)$reviewThread['id'])['sender_verified'],'Completing review keeps the sender unverified');
+// Existing newsletter replies follow their linked connection through folder changes.
+$newsletterThread=$ib->inboxReceive('email',0,'inbox-person@example.test','Newsletter reader',
+    'Re: Monthly newsletter','Private reader response',hash('sha256','newsletter-response'),true,
+    rfcMessageId:'<newsletter-response@example.test>');
+$newsletterHistory=$editor($correspondencePath)['body'];
+audienceHttpExpect(str_contains($newsletterHistory,'Re: Monthly newsletter') && str_contains($newsletterHistory,'Email Reply')
+    && !str_contains($newsletterHistory,'Private reader response') && !str_contains($newsletterHistory,'Held campaign reply'),
+    'Only linked newsletter replies appear in Correspondence, without exposing bodies or matching on address alone');
+$ib->inboxReceive('email',0,'inbox-person@example.test','Newsletter reader',
+    'Re: Monthly newsletter','Another reply',hash('sha256','newsletter-follow-up'),true,['<newsletter-response@example.test>']);
+foreach (['done'=>'done','trash'=>'trash','restore'=>'done'] as $operation=>$folder) {
+    $ib->inboxThreadOperation($newsletterThread,(int)$ib->inboxThread($newsletterThread)['version'],$operation);
+    $newsletterHistory=$editor($correspondencePath)['body'];
+    $newsletterHref='href="'.htmlspecialchars($inboxPath.'&status='.$folder.'&thread='.$newsletterThread).'" target="_blank" rel="noopener"';
+    audienceHttpExpect(substr_count($newsletterHistory,'Re: Monthly newsletter')===1 && str_contains($newsletterHistory,$newsletterHref),
+        'One newsletter link opens the correct Inbox folder after '.$operation);
+}
 // The label cannot associate an unverified From, even when that email is in the audience.
 $labelThread=$ib->inboxReceive('direct',AUDIENCE_INBOX_PROTON_LABEL,'inbox-person@example.test','Sender',
     'Review labeled mail','Unverified text',hash('sha256','review-proton-sender'),false);
@@ -244,6 +264,7 @@ audienceHttpExpect(str_contains($sentHistory['body'],$sentHref.' target="_blank"
     'Opening an Inbox conversation leaves the connection profile in its own tab');
 $reviewHistory=$reviewer($correspondencePath);
 audienceHttpExpect(!str_contains($reviewHistory['body'],'>Correspondence</a>') && !str_contains($reviewHistory['body'],'Hello Inbox')
+    && !str_contains($reviewHistory['body'],'Re: Monthly newsletter')
     && !str_contains($reviewHistory['body'],$sentHref),'Reviewers cannot read Inbox history via the profile URL');
 audienceHttpExpect($otherStore->personCorrespondence($inboxPerson,1,25)['total']===0,'Correspondence is scoped to the current audience');
 // Exercise the actual signature-validation-to-Inbox boundary, rather than only
@@ -440,5 +461,58 @@ audienceHttpExpect($ib->flowMatches($inboxPerson,$inboxComplaintRules)
     &&(int)$ib->one('SELECT COUNT(*) n FROM marketing_flow_runs WHERE flow_id=?',[$inboxComplaintFlowId])['n']===1,
     'A complaint matches the segment and tags an already-unsubscribed Inbox contact once');
 $ib->flowOperation($inboxComplaintFlowId,(int)$ib->flow($inboxComplaintFlowId)['version'],'pause');
+// Prepare accepted SES deliveries for the restricted IMAP worker. No network send is involved.
+require_once $source.'/audience_ses_worker.php';
+$publicAddress=protonCorrespondenceRecipient();
+$priorSes=$ib->sesSettings();
+$conn->execute_query("UPDATE marketing_ses_settings SET from_email=?,production_access=1,check_state='ready',checked_at=UTC_TIMESTAMP() WHERE audience_id=1",[$publicAddress]);
+try {
+    $reader='reply-reader@example.test';
+    $conn->execute_query("INSERT INTO marketing_contacts(audience_id,email,first_name,email_status,notes) VALUES (1,?,'Reply reader','subscribed','')",[$reader]);
+    $readerId=(int)$conn->insert_id;
+    $newThread=0;
+    foreach (['personal','followup','separate'] as $sample) {
+        $draftId=$ib->saveInboxDraft(['thread_id'=>$sample==='followup' ? $newThread : 0,'contact_id'=>$readerId,
+            'subject'=>'Public reply address','body_html'=>'<p>Personal note</p>']);
+        $prepared=$ib->queueInboxDraft($draftId,1,$inboxAudience,'https://inbox.example.test');
+        $fixtureJob=$ib->one('SELECT payload_ciphertext FROM marketing_service_mail WHERE id=?',[$prepared['service_mail_id']]);
+        $outgoing=json_decode(\Dnr\Security\ApplicationKey::open($fixtureJob['payload_ciphertext']),true,64,JSON_THROW_ON_ERROR)['message'];
+        $headers=audienceSesHeaders($outgoing,'inbox');
+        $mime=smtpMessageData($outgoing['from_email'],$outgoing['from_name'],$reader,$outgoing['subject'],$outgoing['text'],$outgoing['reply_to'],listHeaders:$headers);
+        audienceHttpExpect(str_contains($mime,'References: '.audienceInboxReplyReference($outgoing['message_id']))
+            && str_ends_with($headers['References'],$outgoing['in_reply_to']), 'Tracked email carries a per-delivery reference and preserves the parent');
+        audienceHttpExpect($publicAddress==='info@shalominmessiah.com' && $outgoing['from_email']===$publicAddress
+            && $outgoing['reply_to']===$publicAddress && str_contains($mime,'Reply-To: <'.$publicAddress.'>') && !str_contains($mime,'+mm.'),
+            'A new Inbox message and subsequent replies present the same public sender and reply address');
+        if ($sample==='personal') $newThread=$prepared['thread_id'];
+        if ($sample==='followup') audienceHttpExpect($outgoing['in_reply_to']==='<receipt-personal@us-east-1.amazonses.com>',
+            'Follow-up references the actual SES message delivered to the reader');
+        $conn->execute_query("UPDATE marketing_service_mail SET state='accepted',provider_message_id=?,provider_region='us-east-1',
+            recipient_hash=?,delivery_started_at=UTC_TIMESTAMP() WHERE id=?",['receipt-'.$sample,audienceDispatchEmailHash($reader),$prepared['service_mail_id']]);
+    }
+    $conn->execute_query("UPDATE marketing_inbox_threads SET status='done' WHERE id=?",[$newThread]);
+    $campaignDraft=['from_email'=>$publicAddress,'tracking'=>['inbox'=>true]];
+    $replySnapshot=['draft'=>$campaignDraft,'base'=>'https://inbox.example.test','reply_to'=>$ib->inboxCampaignReplyTo($campaignDraft)];
+    audienceHttpExpect($replySnapshot['reply_to']===$publicAddress
+        && str_starts_with(audienceCampaignMessageId($replySnapshot,'flow'),'<mm-reply-')
+        && str_starts_with(audienceCampaignMessageId($replySnapshot,'resend'),'<mm-reply-'),
+        'Newsletters, flow sends and resends preserve the public reply choice');
+    $fixtureDelivery=(int)$conn->query("SELECT id FROM marketing_campaign_deliveries WHERE audience_id=1 AND state='completed' LIMIT 1")->fetch_column();
+    foreach (['main'=>'tracked','resend'=>'disabled'] as $phase=>$tracking) {
+        if ($tracking==='disabled') $replySnapshot['reply_to']='';
+        $campaignMid=audienceCampaignMessageId($replySnapshot,'mm');
+        $envelope=['message_id'=>$campaignMid,'from_email'=>$publicAddress,'reply_to'=>$publicAddress];
+        audienceHttpExpect((audienceSesHeaders($envelope,'campaign')['References']??null)===
+            ($tracking==='tracked' ? audienceInboxReplyReference($campaignMid) : null)
+            && !isset(audienceSesHeaders($envelope,'test')['References']), 'Only tracked campaign sends request the Proton label');
+        $conn->execute_query("INSERT INTO marketing_campaign_recipients
+            (audience_id,delivery_id,contact_id,email_hash,context_ciphertext,token_hash,message_id,state,next_attempt_at,phase,provider,provider_region,provider_message_id)
+            VALUES (1,?,?,?,'',?,?,'accepted',UTC_TIMESTAMP(),?,'ses','us-east-1',?)",
+            [$fixtureDelivery,$readerId,audienceDispatchEmailHash($reader),hash('sha256','reply-'.$tracking),$campaignMid,$phase,'newsletter-'.$tracking]);
+    }
+} finally {
+    $conn->execute_query('UPDATE marketing_ses_settings SET from_email=?,production_access=?,check_state=?,checked_at=? WHERE audience_id=1',
+        [$priorSes['from_email'],$priorSes['production_access'],$priorSes['check_state'],$priorSes['checked_at']]);
+}
 session_id($adminSessionId);startSecureSession();unset($_SESSION['_admin_elevated_at'],$_SESSION['_admin_elevation_expires_at']);session_write_close();
 echo 'Inbox HTTP/storage qualification passed ('.($checks-$inboxStart)." checks); no external messages sent.\n";
