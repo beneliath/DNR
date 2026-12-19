@@ -94,10 +94,27 @@ trait AudienceInboxCompose
             if(preg_match('/\*\|[^|]{1,300}\|\*/',$subject.$html))throw new InvalidArgumentException('Replace unresolved personalization tags before sending.');
             $thread=(int)$d['thread_id'];
             if(!$thread){$this->write("INSERT INTO marketing_inbox_threads(audience_id,contact_id,sender_email,sender_name,subject,source) VALUES (?,?,?,?,?,'direct')",[$this->audienceId,$person['id'],$person['email'],trim($person['first_name'].' '.$person['last_name']),$subject]);$thread=(int)$this->db->insert_id;}
-            $replyTo=$this->inboxReplyRoute('thread',$thread);$s=$this->sesSettings();$messageId='<inbox-'.bin2hex(random_bytes(24)).'@message-monkey.invalid>';
+            $s=$this->sesSettings();
+            $route=$this->inboxReplyRoute('thread',$thread);
+            $replyTo=$this->audienceId===1 ? audienceInboxReplyAddress($s['from_email'],$route) : $route;
+            $messageId=($replyTo === $route ? '<inbox-' : '<mm-reply-').bin2hex(random_bytes(24)).'@message-monkey.invalid>';
             // A historical email may have been filed after the most recent reply.
-            $references=[];$reply='';$previous=$this->one("SELECT rfc_message_id,references_json FROM marketing_inbox_messages WHERE audience_id=? AND thread_id=? AND direction<>'comment' ORDER BY occurred_at DESC,id DESC LIMIT 1",[$this->audienceId,$thread]);
-            if($previous){$references=audienceJson($previous['references_json']);$reply=$previous['rfc_message_id'];if($reply!=='')$references[]=$reply;$references=array_slice(array_values(array_unique($references)),-20);while(strlen(implode(' ',$references))>900)array_shift($references);}
+            $references=[];$reply='';
+            $previous=$this->one("SELECT m.rfc_message_id,m.references_json,s.provider_message_id,s.provider_region
+                FROM marketing_inbox_messages m LEFT JOIN marketing_service_mail s
+                    ON s.audience_id=m.audience_id AND s.id=m.service_mail_id AND s.kind='inbox' AND s.state='accepted'
+                WHERE m.audience_id=? AND m.thread_id=? AND m.direction<>'comment'
+                ORDER BY m.occurred_at DESC,m.id DESC LIMIT 1",[$this->audienceId,$thread]);
+            if ($previous) {
+                $references=audienceJson($previous['references_json']);
+                $reply=$previous['rfc_message_id'];
+                if ($replyTo !== $route) {
+                    $reply=audienceSesReplyId((string)$previous['provider_message_id'],(string)$previous['provider_region']) ?: $reply;
+                }
+                if($reply!=='')$references[]=$reply;
+                $references=array_slice(array_values(array_unique($references)),-20);
+                while(strlen(implode(' ',$references))>900)array_shift($references);
+            }
             $token='';$optout='';
             if($d['include_optout']){$token=bin2hex(random_bytes(32));$optout=rtrim(audienceDispatchBase($base),'/').'/audience_inbox_optout.php?token='.$token;$this->write('INSERT INTO marketing_inbox_optout_tokens(token_hash,audience_id,email_hash,expires_at) VALUES (?,?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 YEAR))',[hash('sha256',$token),$this->audienceId,hash('sha256',strtolower($person['email']))]);$text.="\n\nStop receiving one-to-one messages: ".$optout;$html.='<p><small><a href="'.htmlspecialchars($optout,ENT_QUOTES,'UTF-8').'">Stop receiving one-to-one messages</a></small></p>';}
             $files=$this->inboxMailAttachments($id, fromDraft: true);

@@ -149,7 +149,7 @@ $shared = $db->query("SELECT account_key,status,payload FROM platform_inbound_ma
 $expect($shared['account_key']===currentAccountKey() && $shared['status']==='delivered' && $shared['payload']===null,
     'Shared review loses its copy after delivery to the owner');
 
-// The dedicated worker may read only the label and Sent. An unexpected body fetch,
+// The dedicated worker may read only the two labels and Sent. An unexpected body fetch,
 // SELECT, flag mutation, or login to the shared gateway fails this transcript.
 $personalRaw = $make('secondary', $recipient, 'dmarc', "Date: Mon, 15 Jan 2024 10:00:00 -0600\r\n", $sender);
 $parent = "In-Reply-To: <gateway-secondary@example.test>\r\n";
@@ -171,6 +171,46 @@ $sent = [
 $fetch = static fn(int $uid, string $section, string $data): string =>
     "* $uid FETCH (UID $uid BODY[$section] {".strlen($data)."}\r\n".$data.")\r\n";
 $fields = 'HEADER.FIELDS (FROM TO CC BCC MESSAGE-ID IN-REPLY-TO REFERENCES AUTO-SUBMITTED X-AUTOREPLY X-AUTORESPOND PRECEDENCE)';
+$replyFields = substr($fields,0,-1).' X-DNR-SENDER-AUTHENTICATION)';
+$reader = 'reply-reader@example.test';
+$readerThread = (int)$db->execute_query("SELECT id FROM marketing_inbox_threads WHERE status='done' AND sender_email=?",[$reader])->fetch_column();
+$expect($readerThread>0, 'The public address fixture has a Done conversation');
+$references = [];
+foreach ($db->query("SELECT s.provider_message_id, m.rfc_message_id FROM marketing_service_mail s
+    JOIN marketing_inbox_messages m ON m.service_mail_id=s.id WHERE s.provider_message_id LIKE 'receipt-%'
+    UNION ALL SELECT provider_message_id, message_id FROM marketing_campaign_recipients WHERE provider_message_id LIKE 'newsletter-%'") as $row) {
+    $references[$row['provider_message_id']] = audienceInboxReplyReference($row['rfc_message_id']);
+}
+$receipt = "In-Reply-To: <receipt-personal@us-east-1.amazonses.com>\r\n";
+$directParent = $receipt."References: ".$references['receipt-personal']." <receipt-personal@us-east-1.amazonses.com>\r\n";
+$newsletterParent = "References:\r\n ".$references['newsletter-tracked']." <newsletter-tracked@us-east-1.amazonses.com>\r\n";
+$candidate = static fn($name,$chain,$auth='dmarc')=>$make($name,$recipient,$auth,$chain,$reader);
+$incoming = [
+    1=>$candidate('direct-match',$directParent),
+    2=>$candidate('direct-match',$directParent),
+    3=>$candidate('news-match',$newsletterParent),
+    4=>$candidate('news-again',$newsletterParent),
+    5=>$candidate('wrong-region',str_replace('us-east-1','us-west-2',$directParent)),
+    6=>$candidate('wrong-domain',str_replace('amazonses.com','amazonses.com.invalid',$directParent)),
+    7=>$candidate('disabled-tracking',str_replace('newsletter-tracked','newsletter-disabled',$newsletterParent)),
+    8=>$candidate('sender-failed',$directParent,'unverified'),
+    9=>$make('wrong-connection',$recipient,'dmarc',$directParent,$sender),
+    10=>$candidate('conflicting',$directParent."References: <receipt-separate@us-east-1.amazonses.com>\r\n"),
+    11=>$candidate('autoresponder',$directParent."Auto-Submitted: auto-replied\r\n"),
+    12=>$candidate('extra-address',$directParent."Cc: other@example.test\r\n"),
+    13=>$make('wrong-alias','other@example.test','dmarc',$directParent,$reader),
+    14=>$candidate('ordinary-inbound',''),
+    15=>str_replace('Gateway qualification content','[MOED@another-account#E13.invalid]', $candidate('moed-marker',$directParent)),
+    16=>$candidate('second-reply',"References: <receipt-personal@us-east-1.amazonses.com> ".$references['receipt-followup']." <receipt-followup@us-east-1.amazonses.com>\r\n"),
+    17=>$candidate('ses-without-marker',$receipt),
+    18=>$candidate('wrong-marker',str_replace($references['receipt-personal'],$references['receipt-separate'],$directParent)),
+    19=>$candidate('unrelated-parent',"In-Reply-To: <different@elsewhere.test>\r\n".$newsletterParent),
+    20=>$candidate('unrelated-ses',"In-Reply-To: <unrelated@us-east-1.amazonses.com>\r\n".$newsletterParent),
+];
+foreach (['SELECT payload_ciphertext FROM marketing_service_mail LIMIT 0','SELECT context_ciphertext FROM marketing_campaign_recipients LIMIT 0'] as $forbidden) {
+    try { $db->query($forbidden); throw new RuntimeException('Reply matching exposed encrypted messages'); }
+    catch (mysqli_sql_exception $e) { $expect(in_array($e->getCode(),[1142,1143],true),'Only delivery metadata is available'); }
+}
 $server = stream_socket_server('tcp://127.0.0.1:0', $errno, $error);
 if (!$server) throw new RuntimeException('Cannot start the disposable correspondence fixture.');
 $port = (int)explode(':', stream_socket_get_name($server, false))[1];
@@ -179,6 +219,7 @@ $env = array_replace(getenv(), [
     'DNR_IMAP_USERNAME'=>'gateway-fixture', 'DNR_IMAP_PASSWORD'=>'unused', 'DNR_IMAP_PASSWORD_FILE'=>'',
     'DNR_CORRESPONDENCE_IMAP_USERNAME'=>'second-fixture', 'DNR_CORRESPONDENCE_IMAP_PASSWORD'=>'synthetic',
     'DNR_CORRESPONDENCE_IMAP_PASSWORD_FILE'=>'', 'DNR_ACCOUNT_MODE'=>'primary',
+    'DNR_INBOUND_BATCH_SIZE'=>(string)max(count($incoming), count($sent)),
     'DNR_ACCOUNTS_ENABLED'=>'1', 'DNR_ACCOUNT_MAIL_ENABLED'=>'1',
 ]);
 $beforeQueue = $db->query('SELECT id,status,attempts FROM platform_inbound_mail ORDER BY id')->fetch_all();
@@ -202,6 +243,23 @@ foreach (['missing', 'original', 'unlabeled', 'repeat', 'reindexed'] as $pass) {
         if ($count) {
             $commands['UID SEARCH UID 1:1'] = "* SEARCH 1\r\n";
             $commands['UID FETCH 1 (UID RFC822.SIZE BODY.PEEK[])'] = $fetch(1, '', $personalRaw);
+        }
+    }
+    $autoPresent = in_array($pass,['unlabeled','repeat','reindexed'],true);
+    $commands['LIST "" "Labels/MessageMonkey Replies"']=$autoPresent ? "* LIST (\\HasNoChildren) \"/\" \"Labels/MessageMonkey Replies\"\r\n" : '';
+    if ($autoPresent) {
+        $autoGeneration=$pass==='reindexed' ? 56 : 55;
+        $total = count($incoming);
+        $commands['EXAMINE "Labels/MessageMonkey Replies"']="* $total EXISTS\r\n* OK [UIDVALIDITY $autoGeneration] valid\r\n* OK [UIDNEXT ".($total+1)."] next\r\n";
+        if ($pass!=='repeat') {
+            $commands["UID SEARCH UID 1:$total"]='* SEARCH '.implode(' ',array_keys($incoming))."\r\n";
+            foreach ($incoming as $uid=>$raw) {
+                preg_match_all('/^(?:From|To|Cc|Bcc|Message-ID|In-Reply-To|References|Auto-Submitted|X-Dnr-Sender-Authentication):[^\r\n]*(?:\r\n[ \t]+[^\r\n]*)*/mi',$raw,$headers);
+                $commands["UID FETCH $uid (UID BODY.PEEK[$replyFields])"]=$fetch($uid,$replyFields,implode("\r\n",$headers[0])."\r\n\r\n");
+                if ($uid===15 || ($pass==='unlabeled' && in_array($uid,[1,3,4,16],true))) {
+                    $commands["UID FETCH $uid (UID RFC822.SIZE BODY.PEEK[])"]=$fetch($uid,'',$raw);
+                }
+            }
         }
     }
     // First reply is available on the same poll as its parent. The next reply
@@ -249,6 +307,26 @@ foreach (['missing', 'original', 'unlabeled', 'repeat', 'reindexed'] as $pass) {
     }
 }
 fclose($server);
+$news=$find('news-match');
+$expect((int)$find('direct-match')['thread_id']===$readerThread && (int)$find('second-reply')['thread_id']===$readerThread
+    && $store->inboxThread($readerThread)['status']==='todo','Verified incoming replies reopen the exact Done conversation');
+$expect($news && $news['thread_id']===$find('news-again')['thread_id'] && (int)$news['thread_id']!==$readerThread
+    && $store->inboxThread((int)$news['thread_id'])['source']==='email','Repeated newsletter replies form a separate linked email thread');
+$expect((int)$db->execute_query("SELECT COUNT(*) FROM marketing_inbox_messages WHERE direction='inbound' AND sender_email=?",[$reader])->fetch_column()===4,
+    'Only the four verified replies survive duplicate UIDs and a reindex');
+$expect((int)$db->execute_query('SELECT COUNT(*) FROM marketing_inbox_attachments WHERE message_id=?',[$news['id']])->fetch_column()===1,
+    'A validated attachment is retained for a tracked newsletter reply');
+$manualTarget = messageMonkeyReplyTarget($db, parseInboundEmail($incoming[17]), manual: true);
+$expect(($manualTarget['thread'] ?? 0) === $readerThread,
+    'Manual filing can still match a verified delivery when a mail client removes the marker');
+foreach (['wrong-region','wrong-domain','disabled-tracking','sender-failed','wrong-connection','conflicting','autoresponder','extra-address','wrong-alias','moed-marker',
+    'ses-without-marker','wrong-marker','unrelated-parent','unrelated-ses','ordinary-inbound'] as $ignored) {
+    $expect(!$find($ignored) && !inboundImportWasRecorded($db,hash('sha256','message-id:gateway-'.$ignored.'@example.test',true)),
+        'An unmatched candidate stays in Proton without a receipt for '.$ignored);
+}
+$expect((int)$db->query('SELECT COUNT(*) FROM engagement_chron_entries')->fetch_column()===$chronBefore,'The reply filter leaves Chron unchanged');
+$expect((int)$db->query("SELECT COUNT(*) FROM inbound_mailbox_state WHERE mailbox_label='Labels/MessageMonkey Replies'
+    AND uid_validity=56 AND scanned_uid=".count($incoming)." AND consecutive_failures=0")->fetch_column()===1,'Independent read-only reply label cursor');
 $personal = $find('secondary');
 $expect((int)$store->inboxThread((int)$personal['thread_id'])['contact_id']===$person, 'Secondary Bridge links the existing connection');
 $expect($beforeQueue===$db->query('SELECT id,status,attempts FROM platform_inbound_mail ORDER BY id')->fetch_all(),

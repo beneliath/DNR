@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/message-monkey-replies.php';
 
 /** The operator selects mail in Proton. An email header can never select this source. */
 function protonCorrespondenceEnabled(mysqli $db): bool
@@ -80,6 +81,10 @@ function importProtonCorrespondence(mysqli $db, array $message): bool
 
     $auth = inboundEmailSenderAuthentication($message, true);
     $verified = $auth['trusted'] && in_array($auth['method'], ['proton-internal', 'proton-dmarc'], true);
+    // A reader may apply the manual label before the automatic one has been polled.
+    if ($verified && ($target = messageMonkeyReplyTarget($db, $message, lock: true, manual: true)) !== null) {
+        return storeMessageMonkeyReply($db, $message, $target);
+    }
     $references = $verified ? audienceInboxReferences($message['raw_headers']) : [];
     $rfc = '<'.$message['rfc_message_id'].'>';
     [$text, $attachments, $date] = protonCorrespondenceContent($message);
@@ -156,15 +161,15 @@ function protonSentReplyTarget(mysqli $db, array $message, bool $lock = false): 
 }
 
 /** Perform both IMAP reads outside the database transaction. Transport errors must be retried. */
-function fetchProtonSentReply(mysqli $db, Dnr\Infrastructure\ImapClient $mailbox, int $uid): ?array
+function fetchProtonReply(mysqli $db, Dnr\Infrastructure\ImapClient $mailbox, int $uid, bool $incoming): ?array
 {
-    $headers = $mailbox->fetchReplyHeaders($uid);
+    $headers = $mailbox->fetchReplyHeaders($uid, $incoming);
     try {
         $envelope = parseInboundEmail($headers);
     } catch (Throwable) {
         return null;
     }
-    $target = protonSentReplyTarget($db, $envelope);
+    $target = $incoming ? messageMonkeyReplyTarget($db, $envelope) : protonSentReplyTarget($db, $envelope);
     if ($target === null) return null;
 
     $raw = $mailbox->fetchRawMessage($uid);

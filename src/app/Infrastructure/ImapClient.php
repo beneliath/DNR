@@ -201,10 +201,11 @@ final class ImapClient implements InboundMailbox
         return $this->fetchMessageSection($uid, 'RFC822.SIZE BODY.PEEK[]');
     }
 
-    /** Check the envelope and reply chain before reading any Sent body or attachment. */
-    public function fetchReplyHeaders(int $uid): string
+    /** Check the envelope and reply chain before reading any body or attachment. */
+    public function fetchReplyHeaders(int $uid, bool $authenticateSender = false): string
     {
-        return $this->fetchMessageSection($uid, 'BODY.PEEK[HEADER.FIELDS (FROM TO CC BCC MESSAGE-ID IN-REPLY-TO REFERENCES AUTO-SUBMITTED X-AUTOREPLY X-AUTORESPOND PRECEDENCE)]');
+        $extra = $authenticateSender ? ' X-DNR-SENDER-AUTHENTICATION' : '';
+        return $this->fetchMessageSection($uid, 'BODY.PEEK[HEADER.FIELDS (FROM TO CC BCC MESSAGE-ID IN-REPLY-TO REFERENCES AUTO-SUBMITTED X-AUTOREPLY X-AUTORESPOND PRECEDENCE'.$extra.')]');
     }
 
     private function fetchMessageSection(int $uid, string $section): string

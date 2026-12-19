@@ -1,6 +1,26 @@
 <?php
 declare(strict_types=1);
 
+/** Only the configured correspondence owner can replace a MessageMonkey reply address. */
+function audienceInboxReplyAddress(string $from, string $route): string
+{
+    $address = protonCorrespondenceRecipient();
+    return $address !== null && $address !== '' && strtolower(trim($from)) === $address ? $address : $route;
+}
+
+/** SES replaces the local Message-ID. The recipient replies to the delivered ID. */
+function audienceSesReplyId(string $id, string $region): string
+{
+    if (!preg_match('/\A[a-zA-Z0-9-]{1,256}\z/D', $id) || !preg_match('/\A[a-z0-9-]{1,40}\z/D', $region)) return '';
+    return '<'.$id.'@'.$region.'.amazonses.com>';
+}
+
+/** A unique thread reference for Proton's filter. It conveys no routing authority. */
+function audienceInboxReplyReference(string $messageId): string
+{
+    return '<'.substr(hash('sha256', $messageId), 0, 40).'@replies.message-monkey.invalid>';
+}
+
 /** A signed plus-address selects an Account, never a sender/name/database parameter. */
 function audienceInboxAddress(string $gateway,string $account,int $route,string $secret):string
 {
