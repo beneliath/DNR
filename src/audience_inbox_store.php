@@ -11,6 +11,9 @@ trait AudienceInbox
     private const UNREVIEWED_SENDER = "t.contact_id IS NULL AND ((t.source='email' AND t.sender_verified=0)
         OR (t.source='direct' AND t.source_ref=".AUDIENCE_INBOX_PROTON_LABEL."))";
     private const INBOX_FOLDER_SQL = "CASE WHEN t.status='todo' AND ".self::UNREVIEWED_SENDER." THEN 'review' ELSE t.status END";
+    // External replies have a real Message-ID but no local sender or queued delivery.
+    private const PROTON_REPLY_SQL = "m.direction='outbound' AND m.service_mail_id IS NULL
+        AND m.actor_id IS NULL AND m.rfc_message_id<>'' AND m.sender_email<>''";
     public function inboxAvailable():bool{return audienceInboxInstalled($this->db);}
     public function inboxSettings():array
     {
@@ -46,8 +49,11 @@ trait AudienceInbox
         $status=['configured'=>false,'address'=>'','latest'=>null,'verified_at'=>null];
         if ($this->audienceId === 1 && ($recipient = protonCorrespondenceRecipient()) !== null) {
             $status['proton_recipient'] = $recipient;
-            $status['proton_checked_at'] = $this->one('SELECT MAX(last_checked_at) checked_at
-                FROM inbound_mailbox_state WHERE mailbox_label=?', [PROTON_CORRESPONDENCE_MAILBOX])['checked_at'] ?? null;
+            $checks = array_column($this->all('SELECT mailbox_label, MAX(last_checked_at) checked_at
+                FROM inbound_mailbox_state WHERE mailbox_label IN (?,?) GROUP BY mailbox_label',
+                [PROTON_CORRESPONDENCE_MAILBOX, PROTON_CORRESPONDENCE_SENT_MAILBOX]), 'checked_at', 'mailbox_label');
+            $status['proton_checked_at'] = $checks[PROTON_CORRESPONDENCE_MAILBOX] ?? null;
+            $status['proton_sent_checked_at'] = $checks[PROTON_CORRESPONDENCE_SENT_MAILBOX] ?? null;
         }
         $gateway=(string)(getenv('DNR_INBOUND_ADDRESS')?:'');
         try{audienceInboxAddress($gateway,currentAccountKey(),1,accountMailSigningKey());}catch(InvalidArgumentException){return $status;}
@@ -205,8 +211,11 @@ trait AudienceInbox
     }
     public function inboxMessages(int $thread,int $before=0,int $page=1,int $size=100):array
     {
-        $this->inboxThread($thread);$size=audiencePageSize(['per_page'=>$size],'per_page',100);$page=max(1,$page);
-        $messages=$this->all('SELECT m.*,s.state delivery_state,s.error_message delivery_error,s.provider_message_id FROM marketing_inbox_messages m LEFT JOIN marketing_service_mail s ON s.id=m.service_mail_id AND s.audience_id=m.audience_id WHERE m.audience_id=? AND m.thread_id=?'.($before?' AND m.id<?':'').' ORDER BY m.id DESC LIMIT ? OFFSET ?',[...($before?[$this->audienceId,$thread,$before]:[$this->audienceId,$thread]),$size,($page-1)*$size]);
+        $conversation=$this->inboxThread($thread);$size=audiencePageSize(['per_page'=>$size],'per_page',100);$page=max(1,$page);
+        // The two read-only mailboxes can deliver the same conversation out of order.
+        $order = $conversation['source']==='direct' && (int)$conversation['source_ref']===AUDIENCE_INBOX_PROTON_LABEL
+            ? 'm.occurred_at DESC, m.id DESC' : 'm.id DESC';
+        $messages=$this->all('SELECT m.*,('.self::PROTON_REPLY_SQL.') proton_reply,s.state delivery_state,s.error_message delivery_error,s.provider_message_id FROM marketing_inbox_messages m LEFT JOIN marketing_service_mail s ON s.id=m.service_mail_id AND s.audience_id=m.audience_id WHERE m.audience_id=? AND m.thread_id=?'.($before?' AND m.id<?':'').' ORDER BY '.$order.' LIMIT ? OFFSET ?',[...($before?[$this->audienceId,$thread,$before]:[$this->audienceId,$thread]),$size,($page-1)*$size]);
         $events=[];$attachments=[];
         $mailIds=array_values(array_unique(array_filter(array_column($messages,'service_mail_id'))));
         if($mailIds)foreach($this->all('SELECT service_mail_id,event_type,event_at FROM marketing_inbox_delivery_events WHERE audience_id=? AND service_mail_id IN ('.implode(',',array_fill(0,count($mailIds),'?')).') ORDER BY id',[$this->audienceId,...$mailIds])as$row){$id=$row['service_mail_id'];unset($row['service_mail_id']);$events[$id][]=$row;}
@@ -313,6 +322,39 @@ trait AudienceInbox
             $this->write('UPDATE marketing_inbox_threads SET last_message_id=?,last_activity_at=UTC_TIMESTAMP(6),version=version+1 WHERE audience_id=? AND id=?',[$message,$this->audienceId,$id]);$this->inboxNotify($id,$message,'comment');return $message;
         });
     }
+    private function inboxStoreEmail(array $row, array $attachments): int
+    {
+        $this->write('INSERT INTO marketing_inbox_messages('.implode(',',array_keys($row)).') VALUES ('.implode(',',array_fill(0,count($row),'?')).')', array_values($row));
+        $message = (int)$this->db->insert_id;
+        $total = 0;
+        foreach ($attachments as $a) {
+            $total += strlen($a['data']);
+            if ($total > AUDIENCE_INBOX_ATTACHMENTS_BYTES || count($attachments) > 10) {
+                throw new InvalidArgumentException('Attachments exceed the Inbox message limit.');
+            }
+            $this->write('INSERT INTO marketing_inbox_attachments(audience_id,message_id,filename,mime_type,byte_size,sha256,content) VALUES (?,?,?,?,?,?,?)',
+                [$this->audienceId,$message,$a['filename'],$a['content_type'],strlen($a['data']),hash('sha256',$a['data']),$a['data']]);
+        }
+        return $message;
+    }
+
+    /** The caller holds the matched thread lock and commits the Sent cursor with this copy. */
+    public function inboxRecordProtonReply(int $thread, array $message, array $references, string $text, array $attachments, string $sentAt): void
+    {
+        $row = [
+            'audience_id'=>$this->audienceId, 'thread_id'=>$thread, 'direction'=>'outbound',
+            'source_key'=>bin2hex($message['deduplication_hash']), 'rfc_message_id'=>'<'.$message['rfc_message_id'].'>',
+            'references_json'=>json_encode($references, JSON_THROW_ON_ERROR), 'sender_email'=>$message['sender_address'],
+            'sender_name'=>mb_substr($message['sender_name'], 0, 100), 'body_text'=>$text, 'body_html'=>'', 'occurred_at'=>$sentAt,
+        ];
+        if ($this->inboxForwardingInstalled()) $row['email_subject'] = mb_substr($message['subject'], 0, 250);
+        $id = $this->inboxStoreEmail($row, $attachments);
+        // A copy of an already-sent reply must not queue delivery, mark incoming mail read or reopen Trash.
+        $this->write('UPDATE marketing_inbox_threads SET last_message_id=IF(last_activity_at<=?, ?, last_message_id),
+            last_activity_at=GREATEST(last_activity_at,?),version=version+1 WHERE audience_id=? AND id=?',
+            [$sentAt,$id,$sentAt,$this->audienceId,$thread]);
+    }
+
     /** The caller may join a collection/inbound transaction, retaining exactly-once effects. */
     public function inboxReceive(string $source,int $reference,string $email,string $name,string $subject,string $text,string $key,bool $verified,array $references=[],int $thread=0,array $attachments=[],bool $inTransaction=false,string $rfcMessageId='',?string $receivedAt=null):int
     {
@@ -345,14 +387,13 @@ trait AudienceInbox
                 'references_json'=>json_encode($references,JSON_THROW_ON_ERROR),'sender_email'=>$email,'sender_name'=>$name,'body_text'=>$text,'body_html'=>''];
             if ($receivedAt !== null) $row['occurred_at'] = $receivedAt;
             if(in_array($source,['email','direct'],true)&&$this->inboxForwardingInstalled())$row['email_subject']=$subject;
-            $this->write('INSERT INTO marketing_inbox_messages('.implode(',',array_keys($row)).') VALUES ('.implode(',',array_fill(0,count($row),'?')).')',array_values($row));
-            $message=(int)$this->db->insert_id;
-            $total=0;foreach($attachments as$a){$total+=strlen($a['data']);if($total>AUDIENCE_INBOX_ATTACHMENTS_BYTES||count($attachments)>10)throw new InvalidArgumentException('Attachments exceed the Inbox message limit.');$this->write('INSERT INTO marketing_inbox_attachments(audience_id,message_id,filename,mime_type,byte_size,sha256,content) VALUES (?,?,?,?,?,?,?)',[$this->audienceId,$message,$a['filename'],$a['content_type'],strlen($a['data']),hash('sha256',$a['data']),$a['data']]);}
-            // An older message labeled later must not move the conversation's activity backwards.
+            $message=$this->inboxStoreEmail($row, $attachments);
+            // Keep the preview and activity time together when older mail is labeled later.
             $this->write("UPDATE marketing_inbox_threads SET
                 last_activity_at=COALESCE(IF(last_message_id=0,?,GREATEST(last_activity_at,?)),UTC_TIMESTAMP(6)),
-                last_message_id=?,last_inbound_id=?,status='todo',sender_verified=GREATEST(sender_verified,?),version=version+1
-                WHERE audience_id=? AND id=?",[$receivedAt,$receivedAt,$message,$message,(int)$verified,$this->audienceId,$target]);
+                last_message_id=IF(last_message_id=0 OR ? IS NULL OR last_activity_at<=?, ?, last_message_id),
+                last_inbound_id=?,status='todo',sender_verified=GREATEST(sender_verified,?),version=version+1
+                WHERE audience_id=? AND id=?",[$receivedAt,$receivedAt,$receivedAt,$receivedAt,$message,$message,(int)$verified,$this->audienceId,$target]);
             // Filing historical correspondence must never reset an existing one-to-one opt-out.
             if($verified && !$labelled)$this->write('INSERT INTO marketing_inbox_preferences(audience_id,email_hash,last_inbound_at) VALUES (?,?,UTC_TIMESTAMP(6)) ON DUPLICATE KEY UPDATE last_inbound_at=UTC_TIMESTAMP(6)',[$this->audienceId,hash('sha256',$email)]);
             if ($labelled ? $contact !== null : ($source !== 'email' || $verified)) {

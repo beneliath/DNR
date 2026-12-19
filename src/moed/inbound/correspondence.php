@@ -47,6 +47,23 @@ function claimProtonCorrespondence(mysqli $db, array $message): bool
     return true;
 }
 
+// Both directions share the same attachment, text and timestamp limits.
+function protonCorrespondenceContent(array $message): array
+{
+    require_once dirname(__DIR__, 2) . '/audience_inbox_runtime.php';
+    $parts = array_map(static fn(array $part): array => [
+        'filename' => $part['filename'], 'content' => base64_decode($part['data_base64'], true)
+    ], $message['_inbox_attachments']);
+    [$text, $attachments] = audienceInboxInboundContent($message['body_text'], $message['attachment_names'], $parts);
+    if (strlen($text) > AUDIENCE_INBOX_TEXT_BYTES) {
+        $notice = "\n\n[Long message shortened here. The full text is available in Proton Mail.]";
+        $text = mb_strcut($text, 0, AUDIENCE_INBOX_TEXT_BYTES - strlen($notice), 'UTF-8').$notice;
+    }
+    $date = $message['sent_at'];
+    if ($date === null || strlen($date) !== 19 || $date < '1000-01-01' || $date > $message['received_at']) $date = $message['received_at'];
+    return [$text, $attachments, $date];
+}
+
 /** Called inside the mailbox cursor transaction, only for the separate, read-only label. */
 function importProtonCorrespondence(mysqli $db, array $message): bool
 {
@@ -65,16 +82,7 @@ function importProtonCorrespondence(mysqli $db, array $message): bool
     $verified = $auth['trusted'] && in_array($auth['method'], ['proton-internal', 'proton-dmarc'], true);
     $references = $verified ? audienceInboxReferences($message['raw_headers']) : [];
     $rfc = '<'.$message['rfc_message_id'].'>';
-    $parts = array_map(static fn(array $part): array => [
-        'filename' => $part['filename'], 'content' => base64_decode($part['data_base64'], true)
-    ], $message['_inbox_attachments']);
-    [$text, $attachments] = audienceInboxInboundContent($message['body_text'], $message['attachment_names'], $parts);
-    if (strlen($text) > AUDIENCE_INBOX_TEXT_BYTES) {
-        $notice = "\n\n[Long message shortened here. The full text is available in Proton Mail.]";
-        $text = mb_strcut($text, 0, AUDIENCE_INBOX_TEXT_BYTES - strlen($notice), 'UTF-8').$notice;
-    }
-    $date = $message['sent_at'];
-    if ($date === null || strlen($date) !== 19 || $date < '1000-01-01' || $date > $message['received_at']) $date = $message['received_at'];
+    [$text, $attachments, $date] = protonCorrespondenceContent($message);
     $hash = $message['deduplication_hash'];
     $store = new AudienceStore($db, 1, 0, 'Inbox gateway');
     $thread = $store->inboxReceive('direct', AUDIENCE_INBOX_PROTON_LABEL, $message['sender_address'],
@@ -94,5 +102,91 @@ function importProtonCorrespondence(mysqli $db, array $message): bool
             processed_at=UTC_TIMESTAMP(),last_error=NULL WHERE deduplication_hash=? AND status IN ('pending','review')",
             [$details, $hash]);
     }
+    return true;
+}
+
+/** Avoid opening Sent at all until this account has a linked, trusted Proton conversation. */
+function protonHasCorrespondenceThreads(mysqli $db): bool
+{
+    return (bool)$db->execute_query("SELECT 1 FROM marketing_inbox_threads t
+        JOIN marketing_contacts c ON c.audience_id=t.audience_id AND c.id=t.contact_id
+        WHERE t.audience_id=1 AND t.source='direct' AND t.source_ref=? AND t.sender_verified=1
+        AND c.deleted_at IS NULL AND c.is_archived=0 AND c.email=t.sender_email LIMIT 1",
+        [AUDIENCE_INBOX_PROTON_LABEL])->fetch_column();
+}
+
+/**
+ * Sent is a shared mailbox. Require a one-to-one reply to a real message in exactly
+ * one linked conversation. A subject, address or quoted reference alone is insufficient.
+ * @return array{thread:int,references:list<string>,key:string}|null
+ */
+function protonSentReplyTarget(mysqli $db, array $message, bool $lock = false): ?array
+{
+    $from = protonCorrespondenceRecipient();
+    $headers = $message['raw_headers'];
+    $id = '<'.$message['rfc_message_id'].'>';
+    if ($from === null || $message['sender_address'] !== $from
+        || count($message['to_addresses']) !== 1 || $message['to_addresses'][0] === $from
+        || $message['cc_addresses'] || preg_match('/^(?:Cc|Bcc|Resent-[^:]+):/mi', $headers)
+        || preg_match_all('/^From:/mi', $headers) !== 1 || preg_match_all('/^To:/mi', $headers) !== 1
+        || preg_match_all('/^Message-ID:/mi', $headers) !== 1 || !str_contains($id, '@')
+        || audienceInboxReferences('Message-ID: '.$id) !== [$id] || audienceInboxAutoReply($headers)) {
+        return null;
+    }
+    // Bridge can append its own internal Message-ID to References for mail clients.
+    $references = array_values(array_diff(audienceInboxReferences($headers, includeMessageId: false), [$id]));
+    if (!$references || inboundImportWasRecorded($db, $message['deduplication_hash'])) return null;
+
+    $email = $message['to_addresses'][0];
+    $contacts = $db->execute_query('SELECT id FROM marketing_contacts WHERE audience_id=1 AND LOWER(email)=?
+        AND deleted_at IS NULL AND is_archived=0 LIMIT 2', [$email])->fetch_all();
+    if (count($contacts) !== 1) return null;
+
+    // Match stored Message-IDs only. References supplied by another sender cannot create a link.
+    $slots = implode(',', array_fill(0, count($references), '?'));
+    $threads = $db->execute_query("SELECT t.id FROM marketing_inbox_threads t
+        WHERE t.audience_id=1 AND t.source='direct' AND t.source_ref=? AND t.sender_verified=1
+        AND t.contact_id=? AND LOWER(t.sender_email)=?
+        AND EXISTS (SELECT 1 FROM marketing_inbox_messages m
+            WHERE m.audience_id=t.audience_id AND m.thread_id=t.id AND m.direction<>'comment'
+            AND CAST(m.rfc_message_id AS BINARY) IN ($slots))
+        LIMIT 2".($lock ? ' FOR UPDATE' : ''), [AUDIENCE_INBOX_PROTON_LABEL, $contacts[0][0], $email, ...$references])->fetch_all();
+    if (count($threads) !== 1) return null;
+    return ['thread'=>(int)$threads[0][0], 'references'=>$references, 'key'=>$message['deduplication_hash']];
+}
+
+/** Perform both IMAP reads outside the database transaction. Transport errors must be retried. */
+function fetchProtonSentReply(mysqli $db, Dnr\Infrastructure\ImapClient $mailbox, int $uid): ?array
+{
+    $headers = $mailbox->fetchReplyHeaders($uid);
+    try {
+        $envelope = parseInboundEmail($headers);
+    } catch (Throwable) {
+        return null;
+    }
+    $target = protonSentReplyTarget($db, $envelope);
+    if ($target === null) return null;
+
+    $raw = $mailbox->fetchRawMessage($uid);
+    try {
+        return ['target'=>$target, 'message'=>parseInboundEmail($raw, retainInboxAttachments: true)];
+    } catch (Throwable) {
+        return null;
+    }
+}
+
+/** Only matched replies get a receipt. Unrelated Sent mail never enters an inbound queue or review. */
+function importProtonSentReply(mysqli $db, array $message, array $expected): bool
+{
+    $target = protonSentReplyTarget($db, $message, lock: true);
+    if ($target === null || $target !== $expected
+        || preg_match(ACCOUNT_MAIL_MARKER_START, accountMailMessageText($message))) return false;
+
+    $db->execute_query('INSERT IGNORE INTO inbound_email_import_receipts (deduplication_hash, imported_at)
+        VALUES (?,UTC_TIMESTAMP())', [$target['key']]);
+    if (!$db->affected_rows) return false;
+    [$text, $attachments, $date] = protonCorrespondenceContent($message);
+    $store = new AudienceStore($db, 1, 0, 'Proton Mail');
+    $store->inboxRecordProtonReply($target['thread'], $message, $target['references'], $text, $attachments, $date);
     return true;
 }

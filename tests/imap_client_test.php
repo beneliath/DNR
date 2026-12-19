@@ -53,7 +53,7 @@ if ($childPid === 0) {
     stream_set_timeout($connection, 5);
     fwrite($connection, "* OK DNR test IMAP ready\r\n");
     $expectedCommands = ['LOGIN', 'SELECT', 'UID SEARCH', 'UID SEARCH', 'UID FETCH', 'UID STORE',
-        'LIST', 'LIST', 'EXAMINE', 'UID FETCH', 'LOGOUT'];
+        'LIST', 'LIST', 'EXAMINE', 'UID FETCH', 'LIST', 'EXAMINE', 'LOGOUT'];
     foreach ($expectedCommands as $expectedCommand) {
         $line = fgets($connection);
         if (!is_string($line)
@@ -67,12 +67,16 @@ if ($childPid === 0) {
         if ($expectedCommand === 'SELECT') {
             fwrite($connection, "* 1 EXISTS\r\n* OK [UIDVALIDITY 918273] UIDs valid\r\n* OK [UIDNEXT 10] Predicted next UID\r\n");
         } elseif ($expectedCommand === 'LIST') {
-            if (trim($matches[2]) === 'LIST "" "Labels/MOED Correspondence"') {
-                fwrite($connection, "* LIST (\\HasNoChildren) \"/\" \"Labels/MOED Correspondence\"\r\n");
+            if (in_array(trim($matches[2]), ['LIST "" "Labels/MOED Correspondence"', 'LIST "" "Labels/Empty"'], true)) {
+                fwrite($connection, "* LIST (\\HasNoChildren) \"/\" ".substr(trim($matches[2]),8)."\r\n");
             }
         } elseif ($expectedCommand === 'EXAMINE') {
-            if (trim($matches[2]) !== 'EXAMINE "Labels/MOED Correspondence"') exit(6);
-            fwrite($connection, "* 1 EXISTS\r\n* OK [UIDVALIDITY 123] UIDs valid\r\n* OK [UIDNEXT 8] Predicted next UID\r\n");
+            $count = match (trim($matches[2])) {
+                'EXAMINE "Labels/MOED Correspondence"' => 1,
+                'EXAMINE "Labels/Empty"' => 0,
+                default => exit(6),
+            };
+            fwrite($connection, "* $count EXISTS\r\n* OK [UIDVALIDITY 123] UIDs valid\r\n* OK [UIDNEXT 8] Predicted next UID\r\n");
         } elseif ($expectedCommand === 'UID SEARCH') {
             if (!in_array(trim($matches[2]), ['UID SEARCH UNSEEN', 'UID SEARCH UID 7:9'], true)) exit(4);
             fwrite($connection, "* SEARCH 9 7 9\r\n");
@@ -110,6 +114,8 @@ try {
     expectImapClient($client->examineIfPresent('Labels/MOED Correspondence'), 'A present label should open read-only.');
     expectImapClient($client->uidValidity() === 123 && $client->uidNext() === 8, 'The label must have its own UID generation.');
     expectImapClient($client->fetchRawMessage(7) === $rawMessage, 'The label fetch must preserve the original bytes and flags.');
+    expectImapClient($client->examineIfPresent('Labels/Empty') && $client->uidsBetween(1, 7) === [],
+        'An empty label with a previous UID must not issue a range search that Bridge rejects.');
     $client->close();
 } finally {
     $client->close();

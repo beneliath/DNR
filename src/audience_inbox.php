@@ -34,11 +34,12 @@ function audienceInboxPlain(string $html):string
 {
     return trim(html_entity_decode(strip_tags(preg_replace('/<\/(?:p|div|li|h[1-6])>|<br\s*\/?\s*>/i',"\n",$html)??$html),ENT_QUOTES|ENT_HTML5,'UTF-8'));
 }
-function audienceInboxReferences(string $headers):array
+function audienceInboxReferences(string $headers, bool $includeMessageId = true):array
 {
     $out=[];
     $headers=preg_replace('/\r?\n[ \t]+/',' ',$headers)??'';
-    if(preg_match_all('/^(?:Message-ID|In-Reply-To|References):([^\r\n]{1,8000})/mi',$headers,$matches))foreach($matches[1]as$value){
+    $fields = $includeMessageId ? 'Message-ID|In-Reply-To|References' : 'In-Reply-To|References';
+    if(preg_match_all('/^(?:'.$fields.'):([^\r\n]{1,8000})/mi',$headers,$matches))foreach($matches[1]as$value){
         if(preg_match_all('/<[A-Za-z0-9.!#$%&\x27*+\/=?^_`{|}~@-]{1,500}>/',$value,$ids))foreach($ids[0]as$id)$out[$id]=true;
     }
     return array_slice(array_keys($out),-20);

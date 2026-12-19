@@ -1,5 +1,6 @@
 <?php
 if(getenv('DNR_INTEGRATION_TEST')!=='1'||getenv('DNR_INTEGRATION_TARGET')!=='disposable')exit("Disposable suite required.\n");
+restore_exception_handler(); // Show the failing assertion in the disposable CLI suite.
 require_once $source.'/audience_inbox_runtime.php';require_once $source.'/audience_inbox_public.php';require_once $source.'/inbound_email_helpers.php';
 $inboxStart=$checks;$inboxPath='audience.php?view=inbox';$inboxPage=$editor($inboxPath);$inboxCsrf=audienceHttpCsrf($inboxPage);
 audienceHttpExpect($inboxPage['status']===200&&str_contains($inboxPage['body'],'Choose a Conversation'),'Standalone Inbox renders without selecting a conversation');
@@ -167,6 +168,36 @@ $resolved=$ib->inboxThread($labelThread);
 audienceHttpExpect($linkedLabel['status']===302 && $resolved['folder']==='todo' && !(int)$resolved['sender_verified']
     && (int)$resolved['contact_id']===$inboxPerson && str_contains($editor($correspondencePath)['body'],'Review labeled mail'),
     'Linking the reviewed sender adds the thread to Correspondence without asserting verification');
+// Already-sent Proton text is inert and the profile keeps a single link to the whole conversation.
+$protonUiThread = $ib->inboxReceive('direct', AUDIENCE_INBOX_PROTON_LABEL, 'inbox-person@example.test', 'Original sender',
+    'Proton conversation title', 'Original labeled email', hash('sha256','proton-ui-parent'), true,
+    ['<proton-ui-parent@example.test>'], rfcMessageId: '<proton-ui-parent@example.test>', receivedAt: '2024-01-01 10:00:00');
+$protonCopy = parseInboundEmail("From: Sent Identity <info@shalominmessiah.com>\r\nTo: inbox-person@example.test\r\n"
+    ."Message-ID: <proton-ui-copy@example.test>\r\nIn-Reply-To: <proton-ui-parent@example.test>\r\nSubject: Re: Proton conversation title\r\n\r\nArchived <b>plain text</b>");
+$ib->transaction(fn()=>$ib->inboxRecordProtonReply($protonUiThread, $protonCopy, ['<proton-ui-parent@example.test>'],
+    $protonCopy['body_text'], [], '2024-01-03 10:00:00'));
+$ib->inboxReceive('direct', AUDIENCE_INBOX_PROTON_LABEL, 'inbox-person@example.test', 'Original sender',
+    'Proton conversation title', 'Earlier message labeled later', hash('sha256','proton-ui-older'), true,
+    ['<proton-ui-parent@example.test>'], receivedAt: '2024-01-02 10:00:00');
+$protonPreview = $ib->inboxList(['q'=>'Proton conversation title'])['items'][0];
+audienceHttpExpect($protonPreview['direction']==='outbound' && $protonPreview['preview']===$protonCopy['body_text'],
+    'An older message labeled later cannot displace a newer sent reply in the Inbox preview');
+$protonConversation = strstr($editor($inboxPath.'&status=todo&thread='.$protonUiThread)['body'], '<div class="inbox-messages">');
+audienceHttpExpect($protonConversation !== false && str_contains($protonConversation,'Sent via Proton Mail')
+    && str_contains($protonConversation,'Archived &lt;b&gt;plain text&lt;/b&gt;')
+    && !str_contains($protonConversation,'Not queued')
+    && str_contains($protonConversation,'Earlier message labeled later')
+    && strpos($protonConversation,'Earlier message labeled later') < strpos($protonConversation,'Archived &lt;b&gt;'),
+    'Externally sent mail shows safe text, correct provenance and chronological history');
+$profileCopies = $editor($correspondencePath)['body'];
+audienceHttpExpect(substr_count($profileCopies,'Proton conversation title')===1
+    && str_contains($profileCopies,'Last sent by Sent Identity') && !str_contains($profileCopies,'Archived &lt;b&gt;'),
+    'The profile reports the last Proton reply without copying its body or duplicating the conversation');
+foreach (['trash','purge'] as $operation) {
+    $ib->inboxThreadOperation($protonUiThread, (int)$ib->inboxThread($protonUiThread)['version'], $operation);
+    audienceHttpExpect(str_contains($editor($correspondencePath)['body'],'Proton conversation title')===($operation==='trash'),
+        'Proton history follows the existing Trash and permanent removal behavior');
+}
 // MIME bytes survive ingestion only through the private, validated attachment path.
 $png=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=');
 $multipart=str_replace(['gateway-inbox@example.test',"Content-Type: text/plain; charset=UTF-8\r\n\r\nAuthenticated gateway message"],['gateway-attachment@example.test',"MIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=stage6\r\n\r\n--stage6\r\nContent-Type: text/plain\r\n\r\nAttachment message\r\n--stage6\r\nContent-Type: image/png\r\nContent-Disposition: attachment; filename=pixel.png\r\nContent-Transfer-Encoding: base64\r\n\r\n".base64_encode($png)."\r\n--stage6--\r\n"],$raw);

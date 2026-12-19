@@ -32,8 +32,6 @@ $verifyPeer = ($verifyPeerSetting === false ? '1' : trim($verifyPeerSetting)) !=
 $batchSize = max(1, min(100, (int) (getenv('DNR_INBOUND_BATCH_SIZE') ?: 20)));
 $idleSeconds = max(5, min(300, (int) (getenv('DNR_INBOUND_IDLE_SECONDS') ?: 30)));
 $lockPath = sys_get_temp_dir() . ($correspondenceOnly ? '/dnr-correspondence-worker.lock' : '/dnr-inbound-mail-worker.lock');
-$mailboxKey = inboundMailboxKey($host, $port, $username, $mailbox);
-$mailboxLabel = $correspondenceOnly ? $mailbox : $username . ' / ' . $mailbox;
 
 if ($host === '' || $username === '' || $password === '') {
     fwrite(STDERR, "DNR_IMAP_HOST, {$credentials}_USERNAME, and an IMAP password value or file are required.\n");
@@ -60,6 +58,8 @@ do {
         inboundEmailMaximumRawBytes()
     );
     $synchronizing = false;
+    $mailboxKey = inboundMailboxKey($host, $port, $username, $mailbox);
+    $mailboxLabel = $correspondenceOnly ? $mailbox : $username . ' / ' . $mailbox;
     try {
         if (!$correspondenceOnly || protonCorrespondenceEnabled($conn)) {
             // The correspondence login must never open the account's ordinary Inbox.
@@ -67,6 +67,18 @@ do {
             if (!$correspondenceOnly || $client->examineIfPresent($mailbox)) {
                 $synchronizing = true;
                 $activity += syncInboundMailbox($conn, $client, $mailboxKey, $mailboxLabel, $batchSize, $correspondenceOnly);
+                $synchronizing = false;
+            }
+            // Drain labeled originals first so a reply cannot cross the Sent cursor before its parent.
+            if ($correspondenceOnly && protonHasCorrespondenceThreads($conn)
+                && !inboundSyncRow($conn, 'SELECT 1 FROM inbound_mailbox_state WHERE mailbox_key=? AND scanned_uid<observed_uid', [$mailboxKey])) {
+                $mailboxLabel = PROTON_CORRESPONDENCE_SENT_MAILBOX;
+                $mailboxKey = inboundMailboxKey($host, $port, $username, $mailboxLabel);
+                if (!$client->examineIfPresent($mailboxLabel)) {
+                    throw new RuntimeException('The correspondence Bridge could not open Sent read-only.');
+                }
+                $synchronizing = true;
+                $activity += syncInboundMailbox($conn, $client, $mailboxKey, $mailboxLabel, $batchSize, correspondenceLabel: true);
             }
         }
     } catch (Throwable $exception) {
