@@ -22,7 +22,7 @@ trait AudienceProfileEngagement
             JOIN marketing_inbox_messages m ON m.audience_id=t.audience_id AND m.thread_id=t.id
             LEFT JOIN marketing_service_mail s ON s.audience_id=m.audience_id AND s.id=m.service_mail_id
             WHERE t.audience_id=? AND t.source='direct'
-                AND ((m.direction='inbound' AND t.contact_id=?)
+                AND (((m.direction='inbound' OR (".self::PROTON_REPLY_SQL.")) AND t.contact_id=?)
                     OR (m.direction='outbound' AND s.contact_id=? AND s.kind='inbox' AND s.state='accepted'))";
         $params = [$this->audienceId, $person, $person];
         $total = (int)$this->one("SELECT COUNT(DISTINCT t.id) n $from", $params)['n'];

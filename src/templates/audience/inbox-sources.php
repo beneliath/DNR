@@ -21,9 +21,11 @@
     <h2 id="inbox-proton-title">Proton Mail Correspondence</h2>
     <p>In Proton Mail, apply the <strong>MOED Correspondence</strong> label to an original message addressed to <strong><?= $h($routing['proton_recipient']) ?></strong>. A separate Bridge files a copy in Audience Inbox. The original stays in Proton Mail. No email is forwarded.</p>
     <p>Verified senders with a matching connection appear in that profile’s Correspondence tab. Other senders go to Needs Review. Removing the label leaves the Inbox conversation in place.</p>
+    <p>Reply directly to the connection from <strong><?= $h($routing['proton_recipient']) ?></strong> in Proton Mail. Your one-to-one replies appear in the same conversation automatically. Only the incoming email needs the label.</p>
     <div class="inbox-routing-result" role="status">
         <?php if (!$settings['gateway_confirmed']): ?>Confirm Email Routing below to enable label imports.
-        <?php elseif ($routing['proton_checked_at']): ?>Last checked <?= $h(formatUserTimestamp($routing['proton_checked_at'],'Y-m-d H:i:s')) ?>.
+        <?php elseif ($routing['proton_checked_at']): ?>Label last checked <?= $h(formatUserTimestamp($routing['proton_checked_at'],'Y-m-d H:i:s')) ?>.
+            <?php if ($routing['proton_sent_checked_at']): ?>Sent last checked <?= $h(formatUserTimestamp($routing['proton_sent_checked_at'],'Y-m-d H:i:s')) ?>.<?php endif; ?>
         <?php else: ?>Waiting for the dedicated Proton Mail Bridge to find the label.<?php endif; ?>
     </div>
 </section>

@@ -684,11 +684,22 @@ Manage Sources**, confirm Email Routing and check the last successful label chec
 The first poll includes messages already bearing the label. Remove the label from
 any test messages you want to exclude before enabling production imports.
 
+Once the original appears in a verified connection's conversation, use **Reply**
+in Proton Mail from `info@shalominmessiah.com` to that connection alone. Leave the
+reply unlabeled. MessageMonkey adds it to the same conversation as **Sent via
+Proton Mail**, even if you have since removed the original label. Continue labeling
+incoming messages you want to file. A new message with the same subject, an
+automatic reply, or a reply with additional recipients does not qualify.
+
 The optional `correspondence` profile uses a separate Bridge and worker on the primary
 host. Bridge syncs the account into its own [encrypted cache](https://proton.me/support/comprehensive-guide-to-bridge-settings)
-in `proton_correspondence_data`. Allow disk space for the entire mailbox. Only the
-[label folder](https://proton.me/support/labels-in-bridge) is opened by the worker.
-It preserves read flags, never forwards a copy, and keeps import alerts in the app.
+in `proton_correspondence_data`. Allow disk space for the entire mailbox. The worker
+checks the [label folder](https://proton.me/support/labels-in-bridge) and Sent
+read-only, with independent checkpoints. The first Sent check includes existing
+replies. The worker searches by the configured sending address and reads selected
+headers first. It retrieves a body and attachments only when the recipient and
+`In-Reply-To` or `References` identify one verified, linked Proton conversation.
+It preserves read flags, never resends a reply, and keeps import alerts in the app.
 The existing gateway retains its login, cache, inbox and routing settings.
 
 Set up the second login on the primary host once the release includes these services.

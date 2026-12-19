@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Dnr\Infrastructure\InboundMailbox;
+use Dnr\Infrastructure\ImapClient;
 use Dnr\Infrastructure\ImapMessageRejectedException;
 
 require_once __DIR__ . '/inbound_email_helpers.php';
@@ -60,6 +61,10 @@ function inboundImportWasRecorded(mysqli $conn, string $fingerprint): bool
 function syncInboundMailbox(mysqli $conn, InboundMailbox $mailbox, string $key, string $label, int $batchSize = 20, bool $correspondenceLabel = false): int
 {
     if ($correspondenceLabel && !protonCorrespondenceEnabled($conn)) return 0;
+    $sent = $correspondenceLabel && $label === PROTON_CORRESPONDENCE_SENT_MAILBOX ? $mailbox : null;
+    if ($sent !== null && !$sent instanceof ImapClient) {
+        throw new LogicException('Sent discovery requires read-only IMAP header fetching.');
+    }
     $lock = inboundMailboxLockName($key);
     if ((int) (inboundSyncRow($conn, 'SELECT GET_LOCK(?, 0) AS acquired', [$lock])['acquired'] ?? 0) !== 1) {
         return 0;
@@ -104,14 +109,26 @@ function syncInboundMailbox(mysqli $conn, InboundMailbox $mailbox, string $key, 
             SET candidate.decision = 'duplicate', candidate.resolved_at = UTC_TIMESTAMP()
             WHERE candidate.mailbox_key = ? AND candidate.decision = 'pending'", [$key]);
         $through = min($newest, $cursor + 1000);
-        $uids = $mailbox->uidsBetween($cursor + 1, $through);
+        $uids = $sent !== null
+            ? $sent->uidsBetween($cursor + 1, $through, protonCorrespondenceRecipient())
+            : $mailbox->uidsBetween($cursor + 1, $through);
         $activity = 0;
         $aborted = false;
         foreach (array_slice($uids, 0, $batchSize) as $uid) {
             $rejection = null;
             $parsed = null;
+            $reply = null;
             try {
-                $raw = $mailbox->fetchRawMessage($uid);
+                if ($sent !== null) {
+                    $reply = fetchProtonSentReply($conn, $sent, $uid);
+                } else {
+                    $raw = $mailbox->fetchRawMessage($uid);
+                    try {
+                        $parsed = parseInboundEmail($raw, retainInboxAttachments: $correspondenceLabel);
+                    } catch (Throwable $error) {
+                        $rejection = $error;
+                    }
+                }
             } catch (ImapMessageRejectedException $error) {
                 // A rejected literal may still be on the wire. Close before any
                 // other IMAP command, including LOGOUT, and reconnect next pass.
@@ -119,17 +136,15 @@ function syncInboundMailbox(mysqli $conn, InboundMailbox $mailbox, string $key, 
                 $aborted = true;
                 $rejection = $error;
             }
-            if (!$rejection) {
-                try {
-                    $parsed = parseInboundEmail($raw, retainInboxAttachments: $correspondenceLabel);
-                } catch (Throwable $error) {
-                    $rejection = $error;
-                }
-            }
             $conn->begin_transaction();
             try {
                 $imported = false;
-                if ($rejection) {
+                if ($sent !== null) {
+                    // Never copy unrelated or malformed Sent items into general mail or quarantine.
+                    if ($reply !== null) {
+                        $imported = importProtonSentReply($conn, $reply['message'], $reply['target']);
+                    }
+                } elseif ($rejection) {
                     quarantineInboundEmailMessage($conn, $key . ':' . $validity . ':' . $uid, $rejection);
                 } elseif ($correspondenceLabel) {
                     // An existing label is already an explicit selection, including on the first poll.

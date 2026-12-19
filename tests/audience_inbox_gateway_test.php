@@ -149,9 +149,28 @@ $shared = $db->query("SELECT account_key,status,payload FROM platform_inbound_ma
 $expect($shared['account_key']===currentAccountKey() && $shared['status']==='delivered' && $shared['payload']===null,
     'Shared review loses its copy after delivery to the owner');
 
-// Run the actual secondary worker against loopback. A SELECT, flag mutation,
-// main gateway login, or request for a different mailbox fails the transcript.
-$personalRaw = $make('secondary', $recipient, 'dmarc', '', $sender);
+// The dedicated worker may read only the label and Sent. An unexpected body fetch,
+// SELECT, flag mutation, or login to the shared gateway fails this transcript.
+$personalRaw = $make('secondary', $recipient, 'dmarc', "Date: Mon, 15 Jan 2024 10:00:00 -0600\r\n", $sender);
+$parent = "In-Reply-To: <gateway-secondary@example.test>\r\n";
+$reply = $make('sent-reply', $sender, 'internal', $parent."Date: Tue, 16 Jan 2024 10:00:00 -0600\r\n", $recipient);
+$followUp = $make('sent-follow-up', $sender, 'internal',
+    "References:\r\n <gateway-sent-reply@example.test> <gateway-sent-follow-up@example.test>\r\nDate: Wed, 17 Jan 2024 10:00:00 -0600\r\n", $recipient);
+$sent = [
+    1=>$make('sent-unrelated', $sender, 'internal', '', $recipient),
+    2=>$make('sent-other-recipient', 'inbox-person@example.test', 'internal', $parent, $recipient),
+    3=>$make('sent-auto', $sender, 'internal', $parent."Auto-Submitted: auto-replied\r\n", $recipient),
+    4=>$make('sent-alias', $sender, 'internal', $parent, 'other@example.test'),
+    5=>$make('sent-group', $sender, 'internal', $parent."Cc: other@example.test\r\n", $recipient),
+    6=>$make('sent-ambiguous', $sender, 'internal', $parent."References: <gateway-first@example.test>\r\n", $recipient),
+    7=>$make('sent-blind', $sender, 'internal', $parent."Bcc: other@example.test\r\n", $recipient),
+    8=>$make('sent-multiple', $sender.', other@example.test', 'internal', $parent, $recipient),
+    9=>$make('sent-unverified', $sender, 'internal', "In-Reply-To: <gateway-unsafe@example.test>\r\n", $recipient),
+    10=>$reply, 11=>$reply,
+];
+$fetch = static fn(int $uid, string $section, string $data): string =>
+    "* $uid FETCH (UID $uid BODY[$section] {".strlen($data)."}\r\n".$data.")\r\n";
+$fields = 'HEADER.FIELDS (FROM TO CC BCC MESSAGE-ID IN-REPLY-TO REFERENCES AUTO-SUBMITTED X-AUTOREPLY X-AUTORESPOND PRECEDENCE)';
 $server = stream_socket_server('tcp://127.0.0.1:0', $errno, $error);
 if (!$server) throw new RuntimeException('Cannot start the disposable correspondence fixture.');
 $port = (int)explode(':', stream_socket_get_name($server, false))[1];
@@ -163,7 +182,9 @@ $env = array_replace(getenv(), [
     'DNR_ACCOUNTS_ENABLED'=>'1', 'DNR_ACCOUNT_MAIL_ENABLED'=>'1',
 ]);
 $beforeQueue = $db->query('SELECT id,status,attempts FROM platform_inbound_mail ORDER BY id')->fetch_all();
-foreach ([false,true] as $present) {
+$beforeOutbox = (int)$db->query('SELECT COUNT(*) FROM marketing_inbox_notifications WHERE email_checked_at IS NULL')->fetch_column();
+foreach (['missing', 'original', 'unlabeled', 'repeat', 'reindexed'] as $pass) {
+    $present = $pass !== 'missing';
     $process = proc_open([PHP_BINARY,'/opt/dnr/bin/process_inbound_mail.php','--correspondence-only'],
         [0=>['file','/dev/null','r'],1=>['file','/dev/null','w'],2=>STDERR], $pipes, null, $env);
     if (!is_resource($process)) throw new RuntimeException('Cannot start correspondence worker.');
@@ -175,20 +196,57 @@ foreach ([false,true] as $present) {
         'LOGIN "second-fixture" "synthetic"'=>'',
         'LIST "" "Labels/MOED Correspondence"'=>$present ? "* LIST (\\HasNoChildren) \"/\" \"Labels/MOED Correspondence\"\r\n" : '',
     ];
-    if ($present) $commands += [
-        'EXAMINE "Labels/MOED Correspondence"'=>"* OK [UIDVALIDITY 41] valid\r\n* OK [UIDNEXT 2] next\r\n",
-        'UID SEARCH UID 1:1'=>"* SEARCH 1\r\n",
-        'UID FETCH 1 (UID RFC822.SIZE BODY.PEEK[])'=>"* 1 FETCH (UID 1 BODY[] {".strlen($personalRaw)."}\r\n".$personalRaw.")\r\n",
-    ];
+    if ($present) {
+        $count = (int)($pass === 'original');
+        $commands['EXAMINE "Labels/MOED Correspondence"'] = "* $count EXISTS\r\n* OK [UIDVALIDITY 41] valid\r\n* OK [UIDNEXT 2] next\r\n";
+        if ($count) {
+            $commands['UID SEARCH UID 1:1'] = "* SEARCH 1\r\n";
+            $commands['UID FETCH 1 (UID RFC822.SIZE BODY.PEEK[])'] = $fetch(1, '', $personalRaw);
+        }
+    }
+    // First reply is available on the same poll as its parent. The next reply
+    // arrives after the original loses its label and the conversation is trashed.
+    [$generation,$next,$candidates,$full] = match ($pass) {
+        'missing' => [91,1,[],[]],
+        'original' => [91,12,$sent,[10]],
+        'unlabeled' => [91,13,[12=>$followUp],[12]],
+        'repeat' => [91,13,[],[]],
+        'reindexed' => [92,3,[1=>$reply,2=>$followUp],[]],
+    };
+    $commands['LIST "" "Sent"'] = "* LIST (\\HasNoChildren \\Sent) \"/\" \"Sent\"\r\n";
+    $commands['EXAMINE "Sent"'] = '* '.($next-1)." EXISTS\r\n* OK [UIDVALIDITY $generation] valid\r\n* OK [UIDNEXT $next] next\r\n";
+    if ($candidates) {
+        $range = array_key_first($candidates).':'.($next-1);
+        $commands['UID SEARCH UID '.$range.' FROM "'.$recipient.'"'] = '* SEARCH '.implode(' ',array_keys($candidates))."\r\n";
+        foreach ($candidates as $uid=>$raw) {
+            preg_match_all('/^(?:From|To|Cc|Bcc|Message-ID|In-Reply-To|References|Auto-Submitted):[^\r\n]*(?:\r\n[ \t]+[^\r\n]*)*/mi', $raw, $headers);
+            $commands["UID FETCH $uid (UID BODY.PEEK[$fields])"] = $fetch($uid, $fields, implode("\r\n",$headers[0])."\r\n\r\n");
+            if (in_array($uid, $full, true)) $commands["UID FETCH $uid (UID RFC822.SIZE BODY.PEEK[])"] = $fetch($uid, '', $raw);
+        }
+    }
     $commands['LOGOUT'] = "* BYE\r\n";
     foreach ($commands as $command=>$response) {
         $line = fgets($socket);
         $expect(is_string($line) && preg_match('/^(DNR\d+) (.*)\r\n$/D',$line,$parts) && $parts[2]===$command,
-            'Dedicated worker should issue only the expected read-only commands');
+            'Worker pass '.$pass.' expected '.strtok($command,' ').' in the read-only transcript, got '.(isset($parts[2])?strtok($parts[2],' '):'no command'));
         fwrite($socket, $response.$parts[1]." OK done\r\n");
     }
     fclose($socket);
-    $expect(proc_close($process)===0 && (bool)$find('secondary')===$present,'Only labeled mail enters the second worker');
+    $expect(proc_close($process)===0 && (bool)$find('secondary')===$present,'The original must be labeled before its reply can be filed');
+    if ($pass === 'original') {
+        $personal = $find('secondary');
+        $outgoing = $find('sent-reply');
+        $expect($outgoing && $outgoing['thread_id']===$personal['thread_id'] && $outgoing['direction']==='outbound'
+            && $outgoing['sender_email']===$recipient && $outgoing['service_mail_id']===null && $outgoing['actor_id']===null,
+            'A Sent reply joins the linked thread without a local delivery or sender');
+        $expect($outgoing['body_text']==='Gateway qualification content' && $outgoing['occurred_at']==='2024-01-16 16:00:00.000000'
+            && $outgoing['rfc_message_id']==='<gateway-sent-reply@example.test>'
+            && json_decode($outgoing['references_json'],true)===['<gateway-secondary@example.test>'],
+            'Sent time, reply body, parent and actual Message-ID survive filing');
+        $expect((int)$db->execute_query('SELECT COUNT(*) FROM marketing_inbox_attachments WHERE message_id=?',[$outgoing['id']])->fetch_column()===1,
+            'Validated reply attachment is retained');
+        $db->execute_query("UPDATE marketing_inbox_threads SET status='trash' WHERE id=?",[$personal['thread_id']]);
+    }
 }
 fclose($server);
 $personal = $find('secondary');
@@ -200,4 +258,23 @@ $expect((int)$db->execute_query('SELECT COUNT(*) FROM marketing_inbox_notificati
     'A correspondence import cannot queue an outbound notification');
 $expect((int)$db->query("SELECT COUNT(*) FROM inbound_email_messages WHERE rfc_message_id='gateway-secondary@example.test'")->fetch_column()===0,
     'The correspondence copy stays out of general Incoming Mail');
+$continued = $find('sent-follow-up');
+$after = $store->inboxThread((int)$personal['thread_id']);
+$expect($continued && $continued['thread_id']===$personal['thread_id'] && $after['status']==='trash'
+    && json_decode($continued['references_json'],true)===['<gateway-sent-reply@example.test>']
+    && (int)$after['last_inbound_id']===(int)$personal['id'] && (int)$after['last_message_id']===(int)$continued['id'],
+    'References-only reply in Sent preserves Trash and the inbound boundary after removing the label');
+$expect((int)$db->execute_query('SELECT COUNT(*) FROM marketing_inbox_messages WHERE thread_id=?',[$personal['thread_id']])->fetch_column()===3,
+    'Duplicate UID, polling again and recreating the Sent mailbox each preserve a single copy');
+foreach (['sent-unrelated','sent-other-recipient','sent-auto','sent-alias','sent-group','sent-ambiguous',
+    'sent-blind','sent-multiple','sent-unverified'] as $skipped) {
+    $expect(!$find($skipped) && !inboundImportWasRecorded($db,hash('sha256','message-id:gateway-'.$skipped.'@example.test',true)),
+        'No message or import receipt for '.$skipped);
+}
+$expect($preference()===$before && (int)$db->query('SELECT COUNT(*) FROM marketing_inbox_notifications WHERE email_checked_at IS NULL')->fetch_column()===$beforeOutbox,
+    'Sent archival leaves opt-outs and queued notifications untouched');
+$expect((int)$db->query("SELECT COUNT(*) FROM inbound_email_messages WHERE rfc_message_id LIKE 'gateway-sent-%'")->fetch_column()===0,
+    'No Sent mail enters Incoming Mail');
+$expect((int)$db->query("SELECT COUNT(*) FROM inbound_mailbox_state WHERE mailbox_label='Sent' AND scanned_uid=2 AND uid_validity=92 AND last_imported_at IS NOT NULL AND consecutive_failures=0")->fetch_column()===1,
+    'Sent has an independent durable cursor and handles replay after UID validity changes');
 echo "Inbox gateway qualification passed ($checks checks) including signed routes and Proton label imports.\n";

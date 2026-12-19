@@ -112,7 +112,7 @@ function renderAudienceInbox(AudienceStore $store,array $audience,string $messag
     $replyReasons=$draft?$store->inboxRecipientEligibility($draft)['reasons']:($thread?$store->inboxRecipientEligibility(['contact_id'=>$thread['contact']['id']??0,'thread_id'=>$threadId])['reasons']:[]);
     $csrf=csrfInput();$themeKey=currentAccountKey().':'.$actor.':'.$store->audienceId;
     $visibleMessage = $thread && $panel==='' && $messages && !$before && $messagePage===1
-        ? (int)$messages[array_key_last($messages)]['id'] : 0;
+        ? (int)max(array_column($messages, 'id')) : 0;
     $observedRead = $visibleMessage ? $store->one('SELECT last_read_id FROM marketing_inbox_read_state
         WHERE audience_id=? AND thread_id=? AND user_id=?',[$store->audienceId,$threadId,$actor]) : null;
     $config=['endpoint'=>$draftWorkspace?$draftUrl():$url(),'thread'=>$threadId,'draftWorkspace'=>$draftWorkspace,'lastMessage'=>$visibleMessage,'observedRead'=>(int)($observedRead['last_read_id']??-1),'draft'=>$draftId,'draftVersion'=>(int)($draft['version']??0),'browserAlerts'=>(bool)$preferences['browser_alerts'],'notifications'=>$available?$store->inboxNotifications():[]];
