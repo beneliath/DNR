@@ -88,13 +88,13 @@ async function exercise(engine, width, theme) {
             ), 'All sidebar shortcuts, including Quick Jump, use 75% opacity');
             const other = theme === 'dark' ? 'light' : 'dark';
             await page.keyboard.press('Control+Meta+l');
-            assert.equal(await page.evaluate(() => localStorage.getItem('theme')), other);
+            assert.equal(await page.evaluate(() => localStorage.getItem('theme')), theme, 'Changing one screen preserves the browser default');
             if (reload) await page.reload();
             assert.equal(await page.locator('html.dark-mode').count(), other === 'dark' ? 1 : 0);
             assert.equal(await button.locator('.theme-label').textContent(), theme === 'light' ? 'Light Theme' : 'Dark Theme');
             assert.equal(await badge.textContent(), '⌃ ⌘ L');
             await page.keyboard.press('Control+Meta+l');
-            assert.equal(await page.evaluate(() => localStorage.getItem('theme')), theme);
+            assert.equal(await page.locator('html.dark-mode').count(), theme === 'dark' ? 1 : 0);
         };
         const expectIrisTint = async locator => {
             await page.waitForFunction(element => {
@@ -337,7 +337,7 @@ async function exercise(engine, width, theme) {
         await page.keyboard.press('Control+Meta+a');
         assert.equal(await coach.isVisible(), false, 'Quick Jump keeps Coach closed');
         await page.keyboard.press('Control+Meta+l');
-        assert.equal(await page.evaluate(() => localStorage.getItem('theme')), theme, 'Quick Jump keeps keyboard focus');
+        assert.equal(await page.locator('html.dark-mode').count(), theme === 'dark' ? 1 : 0, 'Quick Jump keeps keyboard focus');
         assert.equal(await jump.getByRole('option').count(), 1);
         await page.keyboard.press('Enter');
         await page.waitForURL('**/audience.php?view=home');
@@ -536,6 +536,10 @@ async function exercise(engine, width, theme) {
         assert.equal(await page.locator('html.dark-mode').count(), theme === 'light' ? 1 : 0);
         assert.deepEqual(await inboxColors(), before, 'Inbox header colors stay fixed when the theme changes');
         assert.notEqual(await panel.evaluate(el => getComputedStyle(el).backgroundColor), panelColor);
+        await visit('/audience.php?view=analytics&section=giving');
+        await page.goto('https://workspace.test/audience.php?view=inbox&thread=1');
+        assert.equal(await page.locator('html.dark-mode').count(), theme === 'light' ? 1 : 0,
+            'Opening a conversation restores the Inbox theme independently of Giving');
         await page.keyboard.press('Control+Meta+l');
         await page.keyboard.press('Control+k');
         await search.fill('Connections');

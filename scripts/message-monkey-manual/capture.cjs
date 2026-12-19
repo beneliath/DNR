@@ -97,6 +97,10 @@ function totp() {
         if (action.op === 'fill') await locator.fill(action.value);
         else if (action.op === 'select') await locator.selectOption(action.value);
         else if (action.op === 'check') await locator.check();
+        else if (action.op === 'scroll' && action.offset !== undefined) {
+          // Position the chart before hovering so scrolling cannot dismiss its tooltip.
+          await locator.evaluate((el, offset) => { el.scrollIntoView({block:'start'}); window.scrollBy(0,-offset); }, action.offset);
+        }
         else if (action.op === 'scroll') await locator.scrollIntoViewIfNeeded();
         else if (action.op === 'hover') await locator.hover();
         else await locator.click();

@@ -38,14 +38,6 @@ export function initializeMessageMonkeyShell() {
     });
     // Never reuse browser form history from the rest of MOED. Explicit credential hints remain intact.
     $$('form:not([autocomplete]), input:not([autocomplete]), textarea:not([autocomplete])').forEach(control => control.setAttribute('autocomplete', 'off'));
-    const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
-    const syncTheme = () => {
-        let savedTheme; try { savedTheme = localStorage.getItem('theme'); } catch (_) { /* Storage can be disabled. */ }
-        document.documentElement.classList.toggle('dark-mode', savedTheme === 'dark' || (!savedTheme && systemTheme.matches));
-    };
-    window.addEventListener('storage', event => { if (event.key === 'theme' || event.key === null) syncTheme(); });
-    window.addEventListener('pageshow', syncTheme);
-    systemTheme.addEventListener('change', syncTheme);
     const sidebarToggle = $('[data-sidebar-toggle]');
     const sidebarKey = 'moed:audience:sidebar-collapsed';
     const mobileNavigation = window.matchMedia(audienceMobileQuery);

@@ -96,6 +96,28 @@ function audienceInboxAlertUrl(int $threadId): string
 function audienceInboxServiceReady(mysqli $db, array $job, array $message, ?DateTimeImmutable $sentAt = null): array
 {
     if (!audienceInboxInstalled($db)) throw new DomainException('Inbox is unavailable.');
+    if ($job['kind'] === 'inbox-alert' && isset($message['inbox_reply_task_id'])) {
+        // An explicit assignment is independent of the recipient's optional Inbox activity digest.
+        $task = $db->execute_query(
+            "SELECT f.due_date,f.priority,u.email,u.display_timezone
+             FROM follow_up_tasks f JOIN users u ON u.id=f.assigned_to
+             JOIN marketing_inbox_threads t ON t.id=? AND t.audience_id=1 AND t.status<>'trash'
+             JOIN marketing_inbox_messages m ON m.audience_id=t.audience_id AND m.thread_id=t.id
+             JOIN users creator ON creator.id=? AND creator.account_status='active' AND creator.role IN ('admin','editor')
+             WHERE f.id=? AND f.is_archived=0 AND f.status IN ('open','in_progress','waiting')
+               AND m.id=? AND m.direction='inbound' AND m.email_subject IS NOT NULL
+               AND u.id=? AND u.account_status='active' AND u.role IN ('admin','editor') AND u.email_verified_at IS NOT NULL",
+            [$message['inbox_thread_id'], $job['actor_id'], $message['inbox_reply_task_id'],
+                $message['inbox_email_id'], $message['inbox_notification_user']]
+        )->fetch_assoc();
+        if (!$task || strtolower($task['email']) !== $message['email']) {
+            throw new DomainException('This reply task or its assigned recipient is no longer eligible.');
+        }
+        return array_replace($message, audienceInboxReplyTaskEmail(
+            $message['inbox_reply_task_id'], $job['actor_label'], $task['due_date'], $task['priority'],
+            $task['display_timezone'], $sentAt
+        ));
+    }
     if ($job['kind'] === 'inbox-alert') {
         $notification = $db->execute_query(
             "SELECT u.email, u.display_timezone, n.thread_id, n.kind
@@ -145,10 +167,10 @@ function audienceInboxDeliveryMessage(array $message):array
     $message['attachments']=[...$files,...audienceInboxAlertInlineImages($message['inline_images']??[])];return $message;
 }
 
-/** Forward one immutable copy through the same configured relay and budget as MOED operational mail. */
-function audienceInboxForwardViaSmtp(mysqli $db, array $message): string
+/** Send internal forwards and task assignments using MOED's operational relay and budget. */
+function audienceInboxInternalViaSmtp(mysqli $db, array $message): string
 {
-    $requirement = audienceInboxForwardSmtpRequirement();
+    $requirement = audienceInboxSmtpRequirement();
     if ($requirement !== null) throw new DomainException($requirement);
     try {
         $smtp = new SmtpSession($db);
@@ -159,7 +181,7 @@ function audienceInboxForwardViaSmtp(mysqli $db, array $message): string
         throw new SmtpPreDataException('Unable to connect to the MOED SMTP relay.', 0, $e);
     }
     try {
-        $smtp->send($message['email'], $message['subject'], $message['text'],
+        $smtp->send($message['email'], $message['subject'], $message['text'], htmlBody: $message['html'] ?? null,
             messageId: $message['message_id'], attachments: $message['attachments'],
             progress: smtpDeliveryProgress($db, 'marketing_service_mail', (int) $message['native_service_id'], $message['claim_token']));
         return 'accepted';

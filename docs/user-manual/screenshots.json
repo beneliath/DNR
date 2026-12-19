@@ -74,12 +74,12 @@
     "route": "dashboard.php",
     "steps": [
       "Hover over the theme button to read its tooltip and see the Mac shortcut. Choose Dark Theme or press Control + Command + L. The sun in the logo changes to a moon.",
-      "In dark mode, the button reads Light Theme. Select it or use the same keys to switch back. This browser remembers your choice in MOED and MessageMonkey."
+      "The button now reads Light Theme. Switch back on this screen whenever you like. This browser saves a separate choice for each screen, user and account."
     ],
     "action": "dark",
     "shell": true,
     "file": "screenshots/dark.png",
-    "captured_at": "2026-12-17",
+    "captured_at": "2026-12-19",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
       "device_scale_factor": 4.791666666666667,
@@ -99,7 +99,7 @@
         6133,
         4792
       ],
-      "sha256": "af1b2c7186690184b1df5614627272f6ee709031a2ef14a2efbeeab3777e3305"
+      "sha256": "1077989fea391d9fc4e85cfe1bc8182d36f14e97ebf7a18c606249c744333b22"
     }
   },
   {
@@ -2063,6 +2063,41 @@
     }
   },
   {
+    "id": "reply-task",
+    "chapter": 7,
+    "title": "Open the email linked to a task",
+    "route": "tasks.php?scope=everyone&view=all&task_id=12",
+    "steps": [
+      "Choose Open Task in the assignment email, or open Tasks and find the task by its number. This example shows the team queue.",
+      "Check the owner, priority and due date. Select Open Email in MessageMonkey beneath the title to read the selected message in context.",
+      "Reply in Inbox. Return to Tasks and confirm completion once you have handled the request."
+    ],
+    "web_example": true,
+    "file": "screenshots/reply-task.png",
+    "captured_at": "2026-12-19",
+    "capture": {
+      "device_scale_factor": 4.791666666666667,
+      "viewport": {
+        "width": 1580,
+        "height": 1000
+      },
+      "clip": {
+        "x": 270,
+        "y": 0,
+        "width": 1310,
+        "height": 573
+      },
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 460,
+      "native_pixels": [
+        6277,
+        2746
+      ],
+      "sha256": "7328d7765c8f449676038c7be82f2f9cb94bf9feb06d0b9bbc618ea5900f4294"
+    },
+    "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
+  },
+  {
     "id": "engagement-task-panel",
     "chapter": 7,
     "title": "Open a specific engagement task",
@@ -3095,11 +3130,12 @@
     "title": "Review data and recovery health",
     "route": "operations.php",
     "steps": [
-      "Administrators can inspect workload, Mail Ingestion, and Data and Recovery Health.",
-      "No report received means no reported result. A downloaded database backup is tracked separately; an operator must verify recovery before treating it as ready."
+      "Open Operations and check the time of the latest mailbox scan alongside the last import. A successful scan can find no new mail.",
+      "Read Data and Recovery Health for the NAS job and its read-back check. An overdue report needs investigation. This preview has received no report.",
+      "Last Encrypted Backup under Deployment State tracks a separate backup download. Ask your operator to investigate a missing report or an interrupted job."
     ],
     "file": "screenshots/operations.png",
-    "captured_at": "2026-12-14",
+    "captured_at": "2026-12-19",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
       "device_scale_factor": 4.791666666666667,
@@ -3119,8 +3155,9 @@
         4840,
         4073
       ],
-      "sha256": "30e6e446c89ceb7540dc707ecc5fb304a96e9eaeda1acdabbb88e1e6d9b04f74"
-    }
+      "sha256": "c132d6c3f663e319b3cf30d1b22215849ee58af1c647ea12b22d8cc3c8d04e6c"
+    },
+    "focus": "section:has(> h2:text-is(\"Mail Ingestion\"))"
   },
   {
     "chapter": 13,

@@ -9,12 +9,16 @@ $manualExamples = [
     'home-numbers' => ['home', 'Current Audience Totals and Email Snapshot'],
     'quick-jump' => ['message-jump', 'Find Campaigns with Quick Jump'],
     'connection-notes' => ['connection-notes', 'Search and Sort Connection Notes'],
+    'find-connection' => ['correspondence', 'Conversations Linked to a Connection'],
+    'inbox-setup' => ['conversation', 'Newest Message and Reply Controls'],
+    'inbox-forward' => ['inbox-forward', 'Forward an Email with a Private Note'],
+    'inbox-assign' => ['inbox-assign', 'Choose a Reply Task Owner, Due Date and Urgency'],
 ];
 // Give the introduction, longer procedures and the Connection Notes example a full row.
 $manualWideTopics = [
     'workspace', 'audience-settings', 'connection-notes', 'import-donations', 'subsplash-sync',
     'donate-block', 'campaign-giving', 'giving-trigger', 'presentation-giving',
-    'giving-dashboard', 'delivery-results', 'build-flow', 'publish-form',
+    'giving-dashboard', 'delivery-results', 'build-flow', 'publish-form', 'inbox-setup', 'inbox-done',
 ];
 /** @var bool $canManage Permission supplied by renderAudienceManual(). */
 /** @var bool $canDelete Permission supplied by renderAudienceManual(). */

@@ -587,9 +587,15 @@ and `docs/daily-audience-summary-preview.html` using sample data and the product
 After changing the shared landscape artwork, run `node scripts/render_daily_email_landscape.cjs`
 and `npm run build:manifest` to refresh the static email banners. The Daily Digest and
 reimbursement emails use the daylight scene. The Daily Audience Summary uses the night scene.
-MessageMonkey Inbox alerts use daylight before 6 p.m. and the night scene from 6 p.m. until
+MessageMonkey Inbox alerts and reply task notifications use daylight before 6 p.m. and the night scene from 6 p.m. until
 midnight in the recipient’s **Display Timezone**. The worker checks the preference at delivery.
 With no selection, the scenery follows the application time zone (Chicago for MOED).
+
+The theme control saves a separate light or dark preference for each signed-in user,
+account and screen in the current browser. Inbox panels and Analytics sections each
+have their own preference. Filters, page numbers and record IDs share the screen’s
+setting. Unset screens use the browser’s earlier choice or the system preference.
+The app theme does not change email artwork.
 
 The MOED mountain forms the M. Keep the lighter OED lettering beside it and use the mountain
 alone for the favicon. The sidebar uses pale lettering in both themes, with an orange sun in
@@ -676,88 +682,162 @@ private key outside DNR, and copy only the public certificate to `secrets/smtp_c
 mail workers with `./scripts/compose_with_provenance.sh production-mail-smtp-ca`. Do not publish the
 Bridge IMAP or SMTP ports to the LAN or Internet.
 
+### Sharing and assigning MessageMonkey email
+
+In **MessageMonkey → Inbox**, open a received email outside Trash. Editors and
+administrators with unrestricted sending access can use either action with MOED SMTP
+and the mail dispatch worker configured.
+
+- **Forward Email** sends a separate copy with the original attachments to each of
+  up to 25 active users with verified addresses in the account. **Note to Recipients**
+  adds up to 4,000 characters above each copy. The note stays out of the conversation.
+- **Assign Reply Task** creates one open MOED task for an active editor or administrator
+  with a verified address. Select the email, owner, optional **Due Date** and **Urgency**
+  (Low, Normal, High or Urgent). Normal is the default. **Assign Task** queues a
+  transactional notification with the deadline and urgency. The task and notification
+  omit the original sender, subject and body. Follow **Open Task → Open Email in
+  MessageMonkey** to read the email. Complete the task separately after replying.
+
+Conversation history opens newest first. **Reply** moves focus to the reply box.
+In Done, **Reopen Selected** moves checked conversations to To Do. In Trash,
+**Restore Selected** returns each checked conversation to its previous folder.
+**Select All Shown** covers the current page only.
+
 ### Filing personal email from Proton Mail
 
-Create **MOED Correspondence** as a label in the Proton account that receives
-`info@shalominmessiah.com`. Apply it to the original email. In **MessageMonkey → Inbox →
-Manage Sources**, confirm Email Routing and check the last successful label check.
-The first poll includes messages already bearing the label. Remove the label from
-any test messages you want to exclude before enabling production imports.
+The team reads its shared **info mailbox** in Proton Mail. MessageMonkey lets
+the team handle selected correspondence and replies to tracked mail together
+in **Inbox**. Proton keeps the originals. Use `info@example.invalid` as a
+placeholder throughout this guide. Keep the actual address, login details and
+the account-specific filter out of shared documentation and screenshots.
 
-Use **Send Reply** inside the MessageMonkey conversation. For the configured
-correspondence account, set the verified SES sender to `info@shalominmessiah.com`.
-New Inbox messages and newsletters sent from this address use it for both From
-and Reply-To. Other accounts and Engagement routing keep their existing addresses.
-Already sent mail retains its original routing.
+The primary account has its own Proton Mail Bridge login for this mailbox.
+The correspondence worker reads two Proton labels and, for linked conversations,
+selected replies in **Sent**. It never opens the mailbox’s ordinary Inbox.
+The separate [inbound gateway](#inbound-email-to-chron) still handles signed
+Engagement mail and Chron routing. Other MOED accounts keep their own routing.
 
-Before switching to the public reply address, create a separate **MessageMonkey
-Replies** label in Proton Mail. In **Inbox → Manage Sources → Set Up Automatic
-Reply Tracking**, copy the [Sieve filter](https://proton.me/support/sieve-advanced-custom-filters)
-into Proton Mail under **Settings → All settings → Filters**. Apply it to new mail.
-Enable **Connect Email Replies** for newsletters and flows, or enable Inbox
-tracking on the individual campaign. Confirm that Manage Sources shows a recent
-check for MessageMonkey Replies. Test an Inbox conversation and newsletter by
-replying from a connection and checking its profile.
+#### How a message reaches the team
 
-For an existing installation, deploy the updated correspondence worker before
-replacing the MessageMonkey Sieve filter in Proton. The filter labels direct
-Amazon SES replies even when the sender’s mail app drops the MessageMonkey
-reference. Without an `In-Reply-To` header, the filter still requires both the
-tracking reference and an SES ID in `References`.
+- **MOED Correspondence** is the label a team member applies to an original
+  message in Proton. Use it for a personal inquiry, older mail or a reply that
+  did not appear automatically. The shared address must appear in **To** or
+  **Cc**. Label the original so MessageMonkey can check the sender and thread
+  headers. Forwarding it changes that evidence.
+- **MessageMonkey Replies** is the label a Proton filter applies to possible
+  replies to tracked mail. MessageMonkey checks the sender and delivery before
+  it retrieves the body or attachments. The label alone does not authorize import.
+- **Sent** supplies a copy of a reply already sent from Proton in a verified
+  conversation started with **MOED Correspondence**. Use Proton’s **Reply**
+  from the shared address to the connection alone, without Cc or Bcc. Leave
+  the sent message unlabeled. Its reply headers must identify exactly one
+  linked conversation. The copy appears as **Sent via Proton Mail**. It does
+  not resend mail, mark incoming messages read or reopen Trash.
 
-The Bridge worker checks the label every 30 seconds by default. Before fetching
-the body it verifies the sender and matches the delivery to that connection.
-Without a tracking reference, the single direct parent must match exactly one
-accepted, tracked SES delivery. A conflicting tracking reference or ambiguous
-conversation prevents automatic filing. Unrelated SES replies can receive the
-Proton label but stay out of Inbox. Verified replies reopen the conversation in
-**To Do**. Replies to the same newsletter delivery share an Email Reply
-conversation. For older mail or missing delivery IDs, use **MOED Correspondence**
-to file messages manually.
+For manual filing, a verified sender matching one active connection links to
+that profile. If the original also matches a tracked delivery, MessageMonkey
+files it with that conversation. For other senders, check **Inbox → Needs
+Review → Review Sender** before linking a connection. The importer skips
+automatic responses, mail from the shared address and messages already marked
+for other MOED routes. Filing preserves subscription and one-to-one opt-outs.
 
-If you reply in Proton Mail to a verified conversation started with the manual
-label, send from `info@shalominmessiah.com` to the connection alone. Leave your
-reply unlabeled. MessageMonkey adds it to the same conversation as **Sent via
-Proton Mail**, even if you have since removed the original label.
+Open **Connection Profile → Correspondence** to see linked messages, including
+conversations in Trash. The copy includes message text and supported attachments.
+Check Proton for the full original if a long message was shortened or a file
+was omitted. Import alerts stay in MOED. Removing a label leaves the copy in
+place. Applying both labels or reapplying a label does not create a second
+copy. Permanently deleting a conversation removes its profile link and leaves
+the original in Proton.
 
-The optional `correspondence` profile uses a separate Bridge and worker on the primary
-host. Bridge syncs the account into its own [encrypted cache](https://proton.me/support/comprehensive-guide-to-bridge-settings)
-in `proton_correspondence_data`. Allow disk space for the entire mailbox. The worker
-checks the two [label folders](https://proton.me/support/labels-in-bridge) and Sent
-read-only, with independent checkpoints. The first Sent check includes existing
-replies. The worker searches by the configured sending address and reads selected
-headers first. It retrieves a body and attachments only when the recipient and
-`In-Reply-To` or `References` identify one verified, linked Proton conversation.
-It preserves read flags, never resends a reply, and keeps import alerts in the app.
-The existing gateway retains its login, cache, inbox and routing settings.
+#### Sending and matching replies
 
-Set up the second login on the primary host once the release includes these services.
+Use **Reply** and **Send Reply** in MessageMonkey to keep the thread together.
+Amazon SES delivers outgoing MessageMonkey mail. When the verified SES sender
+matches the configured correspondence address, new Inbox messages and
+newsletters use that address for both **From** and **Reply-To**. A connection
+can reply directly to the shared mailbox. Previously delivered mail keeps its
+original reply address. Enable **Connect Email Replies** for newsletters and
+flows or turn on Inbox tracking for the individual campaign before sending.
 
-1. Run `scripts/proton_bridge_cli.sh configure-correspondence` in a private terminal.
-   This opens the dedicated Bridge with the existing release image. Disable automatic
-   updates with `updates autoupdates disable`, then use `login` for the account
-   receiving the labeled mail. Use `info` privately for the generated IMAP settings.
-2. Store only the second Bridge's generated IMAP password in the mode-`600` file
-   `secrets/correspondence_imap_password`. Give the worker UID 33 read access using
-   the host's existing secret ACL procedure. Keep `secrets/imap_password` unchanged.
-   Allow the first sync to finish. Use `exit` to keep this production login saved.
-3. Set `DNR_CORRESPONDENCE_IMAP_USERNAME` in the host's `.env` to that Bridge's IMAP
-   username. This enables the separate services on subsequent releases. Run
-   `scripts/proton_bridge_cli.sh start-correspondence`, then
-   `scripts/proton_bridge_cli.sh status-correspondence`. These commands target the
-   correspondence services only. Check **Manage Sources** for a recent timestamp.
+The Proton [Sieve filter](https://proton.me/support/sieve-advanced-custom-filters)
+skips spam, mail from the shared address and mail with additional recipients.
+It labels a direct reply to an SES message ID in `In-Reply-To`. If that header
+is absent, `References` must contain both an SES ID and a MessageMonkey
+tracking reference. A reply to unrelated SES mail can therefore get the
+Proton label without appearing in MessageMonkey.
 
-The tracked MOED profile pins `inbound_email.proton_correspondence_account` to the
-owning primary account and `inbound_email.proton_correspondence_recipient` to the
-address that must appear in To or Cc. Leave both settings empty to disable this source.
-Automatic replies and mail with existing MOED routing markers are skipped by this importer.
-Only a verified Bridge sender matching one active connection links automatically.
-Use **Inbox → Needs Review → Review Sender** for other senders. Filing mail leaves
-subscription and one-to-one opt-out preferences in place.
+The worker requires a [verified Proton sender](#proton-sender-authentication-incident-fix-and-verification)
+(internal mail or external mail that passed DMARC) matching exactly one active
+connection. It checks the original SES delivery ID against a tracked send
+accepted by SES for that same connection. The route must still be enabled.
+When the MessageMonkey reference is present it must match the delivery.
 
-Open **Connection Profile → Correspondence** to follow the linked conversation, including
-replies and conversations moved to Trash. Removing or reapplying the label leaves the
-imported copy in place. Permanently deleting the Inbox conversation removes its profile link.
+Some mail apps drop that extra reference. A single, explicit `In-Reply-To`
+can still identify exactly one accepted delivery. An old ID buried in a
+quoted thread, the subject, a familiar display name or a conflicting reference
+cannot establish a match. Unrelated and ambiguous candidates stay out of Inbox.
+
+A verified incoming reply moves the original conversation to **To Do**, even
+from **Done** or **Trash**. The first reply to a tracked newsletter delivery
+starts an **Email Reply** conversation. Further replies to that delivery join
+it. To assign follow-up, see [Sharing and assigning MessageMonkey email](#sharing-and-assigning-messagemonkey-email).
+
+#### Set up the correspondence mailbox
+
+1. In the deployment profile, set `inbound_email.proton_correspondence_account`
+   to the owning primary account and `inbound_email.proton_correspondence_recipient`
+   to the shared address. Leave both empty to disable this source. Verify the
+   matching sender in SES.
+2. In Proton Mail, create the **MOED Correspondence** and **MessageMonkey
+   Replies** labels. Check what is already labeled before enabling imports.
+   The first check includes existing labeled messages. The first eligible
+   Sent check also considers earlier replies.
+3. On the primary host, run `scripts/proton_bridge_cli.sh configure-correspondence`
+   in a private terminal. Run `updates autoupdates disable`, then `login` for
+   the shared mailbox. Use `info` privately to get the generated IMAP settings.
+   Allow the first sync to finish and use `exit` to retain the login.
+4. Put only the second Bridge’s generated IMAP password in the mode-`600` file
+   `secrets/correspondence_imap_password`. Give worker UID 33 read access
+   using the host’s secret ACL procedure. Leave `secrets/imap_password` for
+   the existing gateway. Set `DNR_CORRESPONDENCE_IMAP_USERNAME` in the host’s
+   private `.env` to the second Bridge’s IMAP username.
+5. Run `scripts/proton_bridge_cli.sh start-correspondence`, then
+   `scripts/proton_bridge_cli.sh status-correspondence`. These commands target
+   the separate `correspondence-bridge` and `correspondence-ingest` services.
+   In **MessageMonkey → Inbox → Manage Sources**, confirm **Email Routing**.
+6. For an upgrade, deploy the updated worker before replacing the filter.
+   In **Manage Sources → Set Up Automatic Reply Tracking**, copy the generated
+   filter directly into **Proton Mail → Settings → All settings → Filters**.
+   Add or replace the MessageMonkey Sieve filter for **new mail**. Keep the
+   manual label separate. The generated rule contains the real address.
+
+Bridge maintains its own [encrypted cache](https://proton.me/support/comprehensive-guide-to-bridge-settings)
+in `proton_correspondence_data`. Allow disk space for the entire mailbox.
+The worker opens the [label folders](https://proton.me/support/labels-in-bridge)
+and Sent read-only with independent checkpoints. It preserves read flags.
+It checks manually labeled originals before looking in Sent, and only fetches
+the content of a sent reply after its headers identify a verified thread.
+
+#### Verify tracking and investigate a missing reply
+
+The worker waits **30 seconds by default** between idle checks
+(`DNR_INBOUND_IDLE_SECONDS`). Proton sync, a backlog or a disconnected Bridge
+can add time. In **Manage Sources**, check the last successful time for each
+label. **Sent** checks start once there is a verified, linked personal thread.
+
+1. Test with a connection you control. Reply to a tracked message after moving
+   the conversation to **Done**. Confirm that Proton applies **MessageMonkey
+   Replies** and that **To Do** shows the new reply once in the same conversation.
+   Check the profile’s **Correspondence** tab. Test a newsletter separately.
+2. If the original is in Proton without the label, check its recipients, spam
+   status and reply headers. Confirm the filter is enabled for new mail.
+   If a label’s check time is stale, check the exact label name, Email Routing,
+   Bridge sync and `scripts/proton_bridge_cli.sh status-correspondence`.
+3. If the check is current, search **All Conversations** and clear any unread,
+   source or label filters. Check the sender’s connection and whether the
+   original send was tracked. For a legitimate message that could not be
+   matched, apply **MOED Correspondence** to the original in Proton and
+   check **Needs Review**. Keep sender verification enabled.
 
 ### Inbound email to Chron
 

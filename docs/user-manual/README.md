@@ -1,5 +1,20 @@
 # MOED comprehensive PDF manual
 
+## December 19, 2026 · MOED 3.2.2
+
+The 225-page manual includes 139 figures and six online examples at 460 dpi.
+Chapter 1 explains saved light and dark preferences for each screen and
+the seasonal display. Chapter 7 follows a MessageMonkey reply task from
+assignment and notification through the linked email and task completion.
+The mail and administration chapters distinguish the shared correspondence
+mailbox from Chron routing and explain how to check recovery reports.
+New captures show the theme switch, the linked reply task and Operations.
+
+The README appendix explains the two Proton labels, Sent checks, automatic
+matching and manual recovery. Use a fictional address in the source README.
+Check both the printed appendix and the attached Markdown file before
+publishing. The PDF contains a complete copy of the source.
+
 ## December 17, 2026 · MOED 3.1.4
 
 Chapter 1 explains how to show sidebar tooltips with the pointer or Tab,
@@ -128,7 +143,7 @@ presentations, actual chunk-upload progress, and receipt-photo reduction. The
 preview uses fictional records, a separate Docker network and volumes, log mail
 transport, and no mail dispatch worker. No production data was changed.
 
-## Current edition
+## Earlier November editions
 
 The **2.11.58** edition documents the red VOID badge and the read-only request
 history. The request owner or an administrator can archive or delete a VOID

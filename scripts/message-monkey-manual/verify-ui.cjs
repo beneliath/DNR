@@ -120,12 +120,15 @@ async function verifyGivingDashboard(page) {
  for(const theme of ['light','dark'])for(const width of [1280,390]){
   await page.goto(base+'/audience.php?view=manual');await page.evaluate(t=>localStorage.setItem('theme',t),theme);
   await page.setViewportSize({width,height:1000});await page.reload({waitUntil:'networkidle'});
-  for(const example of ['giving-dashboard','subsplash-activity','donate-block','campaign-giving','giving-trigger']){
+  for(const {id:example,capture} of shots.filter(shot=>shot.web_example)){
     const image=page.locator('.manual-screenshot img[src*="/'+example+'.png"]');
     await image.scrollIntoViewIfNeeded();
     await image.evaluate(img=>img.decode());
-    const expectedWidth=shots.find(shot=>shot.id===example).capture.native_pixels[0];
-    assert.equal(await image.evaluate(img=>img.naturalWidth),expectedWidth,example+' native screenshot width');
+    // Quick Jump uses a native capture of the dialog alone in the online manual.
+    const expected=example==='message-jump'
+      ? await image.evaluate(img=>['width','height'].map(name=>Number(img.getAttribute(name))))
+      : capture.native_pixels;
+    assert.deepEqual(await image.evaluate(img=>[img.naturalWidth,img.naturalHeight]),expected,example+' native screenshot dimensions');
   }
   assert.equal(await page.locator('html').evaluate(e=>e.classList.contains('dark-mode')),theme==='dark');
   const pdf=page.getByRole('link',{name:/^View Comprehensive User Guide \(PDF, Opens in a New Tab\)$/i});

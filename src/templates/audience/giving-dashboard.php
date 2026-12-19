@@ -13,7 +13,7 @@ if ($chartBasis==='gross') $givingParams['trend_basis'] = $givingParams['payment
 $analyticsAiQuery = ['view'=>'assistant','mode'=>'analytics','dataset'=>'giving']
     + array_intersect_key($givingParams,array_flip(['start','end','compare','scope']));
 $hideUnmatched = $w['scope']==='audience';
-$rangeNames = ['30'=>'Last 30 Days','90'=>'Last 90 Days','365'=>'Last 365 Days','mtd'=>'Month to Date','ytd'=>'Year to Date','custom'=>'Custom Dates'];
+$rangeNames = ['today'=>'Today','30'=>'Last 30 Days','90'=>'Last 90 Days','365'=>'Last 365 Days','mtd'=>'Month to Date','ytd'=>'Year to Date','custom'=>'Custom Dates'];
 $cohortNames = ['all'=>'All Donors','first'=>'First-Time Donors','returning'=>'Returning Donors','retained'=>'Retained Donors','lapsed'=>'Lapsed Donors'];
 $selected = is_string($_GET['cohort'] ?? null) && isset($cohortNames[$_GET['cohort']]) ? $_GET['cohort'] : 'all';
 $donorsOpen = isset($_GET['cohort']) || isset($_GET['giving_page']);

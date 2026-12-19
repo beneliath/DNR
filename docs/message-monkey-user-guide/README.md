@@ -1,5 +1,15 @@
 # MessageMonkey Comprehensive User Guide
 
+## December 19, 2026 · MOED 3.2.2
+
+The 134-page guide includes 92 figures and 12 online examples at 460 dpi.
+The updated chapters explain screen-specific themes, the Correspondence tab,
+Proton labels and reply matching, newest-first history, Reply, forwarding
+notes and assigning a MOED task with a due date and urgency. The walkthroughs
+show how to reopen conversations in Done and restore them from Trash.
+Chapter 12 covers Today, pending ACH gifts and comparing gross and net giving
+by payment method. Twenty-one native screenshots were captured for this edition.
+
 ## Transfer Pending gifts
 
 Chapters 3 and 12 explain when processed gifts count. The import examples
@@ -160,7 +170,7 @@ For the October screenshot captures, the project is `dnr-mm-guide-20261031`, the
    Run the same guide seed with `--giving-dashboard` after `--giving-examples`.
    It adds fictional gifts, mailing regions, funds, recurring schedules and
    hourly API measurements without connecting to Subsplash. Capture the new
-   panels with `DNR_MANUAL_ONLY=giving-history,subsplash-activity,giving-dashboard,giving-donors,giving-recurring,giving-breakdowns`.
+   panels with `DNR_MANUAL_ONLY=giving-history,subsplash-activity,giving-dashboard,giving-today,giving-donors,giving-recurring,giving-breakdowns`.
    The original contact keeps the three gifts totaling $400.
 
    For the shared Giving Response example, also run `scripts/manual/seed.php`
@@ -174,6 +184,14 @@ For the October screenshot captures, the project is `dnr-mm-guide-20261031`, the
    Capture `donate-block,campaign-giving,giving-trigger,giving-hover` in this
    guide. The flow remains a draft. No sync, delivery or activation is needed.
 
+   For Inbox and the linked MOED task, run the MessageMonkey guide seed
+   with `--inbox-examples` once after the base MessageMonkey and MOED seeds
+   in the same disposable account. Use the returned conversation, email and
+   task IDs for the capture routes. The fixture creates a fictional task
+   directly. Keep delivery workers off and point preview SMTP at an unused
+   loopback port so the dialogs are available without sending mail. Capture
+   the forwarding note and assignment before submitting either form. Use
+   only fictional addresses, including in the Proton routing example.
 
    The tag dialog figure shows an unsaved proposed tag. Capture the dialog
    before submitting the form.

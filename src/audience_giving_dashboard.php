@@ -20,6 +20,7 @@ function givingWindow(array $input, DateTimeImmutable $now): array
         $end = audienceGivingRuleDay(audienceText($input,'end',10),$tz);
         if ($start > $end || $end > $today || $start->diff($end)->days > 365) throw new InvalidArgumentException('Select up to 366 days ending today or earlier.');
     } else $start = match ($range) {
+        'today'=>$today,
         'mtd'=>$today->modify('first day of this month'), 'ytd'=>$today->modify('first day of January this year'),
         '30','90','365'=>$today->modify('-'.((int)$range-1).' days'),
         default=>throw new InvalidArgumentException('Choose a giving period.'),

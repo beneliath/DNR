@@ -36,7 +36,7 @@ foreach(['reviewer','editor','admin'] as $role){
     manualExpect($xpath->query('//*[contains(@class,"is-current-role")]')->length===1,'Role cards highlight the current role');
     manualExpect($xpath->query('//ol[contains(@class,"manual-steps")]')->length>=8,'Procedures use accessible numbered step trails');
     foreach(['assets/css/pages/audience-manual.min.css','assets/js/user-manual.min.js'] as $asset)manualExpect(str_contains($html,$asset),'Production manual assets are included');
-    foreach (['home', 'message-jump', 'connection-notes', 'subsplash-activity', 'giving-dashboard', 'donate-block', 'campaign-giving', 'giving-trigger'] as $example) {
+    foreach (['home', 'message-jump', 'connection-notes', 'correspondence', 'conversation', 'inbox-forward', 'inbox-assign', 'subsplash-activity', 'giving-dashboard', 'donate-block', 'campaign-giving', 'giving-trigger'] as $example) {
         $images = $xpath->query('//figure[@class="manual-screenshot"]/a[@target="_blank"]/img[contains(@src,"/' . $example . '.png") and @alt!="" and @loading="lazy"]');
         manualExpect($images->length === 1 && is_file(__DIR__ . "/../src/assets/docs/examples/$example.png"), "Illustrated $example topic for $role");
     }

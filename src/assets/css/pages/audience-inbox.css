@@ -219,10 +219,14 @@ html.dark-mode .inbox-main .inbox-purge-button { color: #fda29b; }
 .inbox-connection-link .inbox-icon { width: 14px; height: 14px; }
 .inbox-conversation-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; border-top: 1px solid var(--inbox-line); min-height: 48px; }
 .inbox-conversation-toolbar form { margin: 0; }
-.inbox-main :is(.inbox-mark-unread,.inbox-jump-reply,.inbox-forward-button) { font-size: var(--inbox-font-small); padding: 7px 10px; white-space: nowrap; }
-:is(.inbox-mark-unread,.inbox-jump-reply,.inbox-forward-button) .inbox-icon { width: 16px; height: 16px; }
-#inbox-forward-dialog form { margin: 0; }
-#inbox-forward-dialog .form-actions { justify-content: flex-end; margin-top: 18px; }
+.inbox-main .inbox-conversation-toolbar :is(.inbox-mark-unread,.inbox-email-action) { font-size: var(--inbox-font-small); padding: 7px 10px; white-space: nowrap; }
+:is(.inbox-mark-unread,.inbox-email-action) .inbox-icon { width: 16px; height: 16px; }
+.inbox-main .inbox-email-dialog form { margin: 0; }
+.inbox-email-dialog .form-actions { justify-content: flex-end; margin-top: 18px; }
+.inbox-email-dialog p { overflow-wrap: anywhere; }
+.inbox-task-schedule { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,170px),1fr)); column-gap: 16px; }
+.inbox-main .inbox-task-schedule > label { display: grid; align-content: end; row-gap: 8px; min-width: 0; }
+.inbox-main .inbox-task-schedule :is(input[type=date],input[type=text],select) { margin: 0; height: max(44px, calc(1lh + 22px)); }
 .inbox-forward-users { max-height: 35vh; overflow-y: auto; }
 .inbox-forward-users label { overflow-wrap: anywhere; }
 .inbox-forward-users small { display: block; color: var(--inbox-muted); }

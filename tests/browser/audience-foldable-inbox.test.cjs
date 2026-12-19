@@ -14,6 +14,18 @@ const views = {list:render(''), thread:render('thread')};
 const poses = [[382,580,618], [594,368,406], [669,867,902], [951,585,620], [385,571,609]];
 const settle = page => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 
+async function checkReplyAction(page) {
+    const reply = page.getByRole('link', {name:'Reply', exact:true});
+    const forward = page.getByRole('button', {name:'Forward Email', exact:true});
+    const appearance = action => action.evaluate(el => {
+        const style = getComputedStyle(el);
+        const icon = el.querySelector('svg[aria-hidden="true"]').getBoundingClientRect();
+        return [style.fontFamily, style.fontSize, style.fontWeight, style.lineHeight, el.offsetHeight, icon.width, icon.height];
+    });
+    assert.deepEqual(await appearance(reply), await appearance(forward), 'Reply matches the toolbar typography, height and icon size');
+    assert.notEqual(await reply.locator('svg path').getAttribute('d'), await forward.locator('svg path').getAttribute('d'), 'Reply and Forward have distinct icons');
+}
+
 async function fits(page, selector) {
     const box = await page.locator(selector).boundingBox();
     const viewport = page.viewportSize();
@@ -45,8 +57,9 @@ async function fits(page, selector) {
             await page.goto('https://foldable.test/audience.php?view=inbox&thread=1');
             const editor = page.locator('.inbox-editor').first();
             await page.locator('.inbox-reply-composer > summary').tap();
-            await page.getByRole('link',{name:'Jump to Reply'}).tap();
-            assert.ok(await editor.evaluate(el => el === document.activeElement),'Jump to Reply opens and focuses the collapsed editor');
+            await checkReplyAction(page);
+            await page.getByRole('link',{name:'Reply',exact:true}).tap();
+            assert.ok(await editor.evaluate(el => el === document.activeElement),'Reply opens and focuses the collapsed editor');
             await fits(page,'.inbox-inline-compose .inbox-editor');
             await editor.fill('Keep this unsent reply while folding and rotating.');
             for (const [width,small,large] of poses) {
@@ -66,13 +79,22 @@ async function fits(page, selector) {
             }
             // A dialog must remain reachable when the already-open screen folds.
             await page.setViewportSize({width:951,height:585});
-            await page.getByRole('button',{name:'Forward Email',exact:true}).tap();
-            for (const [width,height] of [[951,620],[669,867],[385,571],[594,368],[951,585]]) {
-                await page.setViewportSize({width,height});
-                await settle(page);
-                await fits(page, 'dialog[open]');
+            for (const action of ['Forward Email','Assign Reply Task']) {
+                await page.getByRole('button',{name:action,exact:true}).tap();
+                const dialog = page.getByRole('dialog',{name:action});
+                for (const [width,height] of [[951,620],[669,867],[385,571],[594,368],[951,585]]) {
+                    await page.setViewportSize({width,height});
+                    await settle(page);
+                    await fits(page, 'dialog[open]');
+                    if (action === 'Assign Reply Task') {
+                        const due = await dialog.getByRole('textbox',{name:/Due Date/}).boundingBox();
+                        const urgency = await dialog.getByRole('combobox',{name:'Urgency'}).boundingBox();
+                        assert.equal(due.height,urgency.height,'Date and urgency controls match in height');
+                        if (width >= 594) assert.equal(due.y,urgency.y,'Side-by-side controls line up');
+                    }
+                }
+                await dialog.getByRole('button',{name:'Cancel',exact:true}).tap();
             }
-            await page.getByRole('dialog',{name:'Forward Email'}).getByRole('button',{name:'Cancel',exact:true}).tap();
             await page.waitForLoadState('networkidle');
             assert.deepEqual(errors, []);
             // WebKit reports the old document's cancelled status request as an
@@ -174,6 +196,7 @@ async function fits(page, selector) {
         await submitBatch(reopen,'inbox_thread_bulk_reopen',['1:1','40:1']);
 
         await list.locator('[data-thread="1"]').click();
+        await checkReplyAction(page);
         await page.locator('.inbox-message-text').first().evaluate(el => { el.textContent = 'Long conversation.\n'.repeat(48); });
         assert.deepEqual(await page.locator('.inbox-messages > article').evaluateAll(nodes => nodes.map(el => el.id)),['message-2','message-1']);
         assert.deepEqual(await list.locator('.inbox-message-count').allTextContents(),['2 messages','1 message']);
@@ -187,16 +210,16 @@ async function fits(page, selector) {
         await page.locator('.inbox-main').hover();
         await page.mouse.wheel(0,300);
         await page.waitForFunction(() => document.querySelector('.inbox-main').scrollTop > 0);
-        await page.getByRole('link',{name:'Jump to Reply'}).click();
+        await page.getByRole('link',{name:'Reply',exact:true}).click();
         await page.waitForFunction(() => {
             const editor = document.querySelector('.inbox-inline-compose .inbox-editor');
             return document.activeElement === editor && editor.getBoundingClientRect().bottom <= innerHeight
                 && editor.getBoundingClientRect().top >= document.querySelector('.inbox-conversation-heading').getBoundingClientRect().bottom;
         });
-        assert.equal(await page.evaluate(() => scrollY),0,'Jump to Reply stays in the reader');
+        assert.equal(await page.evaluate(() => scrollY),0,'Reply stays in the reader');
 
         await page.goto('https://windows.test/audience.php?view=inbox&thread=1&saved=1');
-        await page.getByRole('link',{name:'Jump to Reply'}).click();
+        await page.getByRole('link',{name:'Reply',exact:true}).click();
         const savedEditor = page.locator('.inbox-draft-content .inbox-editor');
         await savedEditor.waitFor();
         assert.ok(await savedEditor.evaluate(el => el === document.activeElement && el.textContent === 'Saved reply'),

@@ -111,7 +111,7 @@
     "route": "audience.php?view=contacts",
     "steps": [
       "Choose the sidebar theme control, use the sun or moon in the top bar, or press Control + Command + L on a Mac.",
-      "The same navigation, filters, and actions remain available in either theme.",
+      "This browser remembers each screen’s theme separately for your user and account. Try switching Audience to dark mode and keeping the Giving Dashboard light.",
       "Check icon labels and status text as well as color when identifying an action."
     ],
     "theme": "dark",
@@ -125,13 +125,13 @@
       },
       "clip_css": null,
       "theme": "dark",
-      "captured_at": "2026-12-16",
+      "captured_at": "2026-12-19",
       "dpi": 460,
       "native_pixels": [
         6133,
         4792
       ],
-      "sha256": "7b05f52aa0524c5cd2986f7bafc5dec784786452960455adcb9f062c44a9bb98"
+      "sha256": "9b445640398b6e6a3c543a7ec041a17b56ed8633188c3cc3b0d9c9222a0e6b04"
     }
   },
   {
@@ -158,13 +158,13 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-16",
+      "captured_at": "2026-12-19",
       "dpi": 460,
       "native_pixels": [
         2060,
         4044
       ],
-      "sha256": "5cf5cb57590e4e0595440c9995df5e81913fede46de1f117b7f33b83af8bc325"
+      "sha256": "4965906babeaafed47eb719c9228edb77ce774baf00edde044ff0388a5c203af"
     }
   },
   {
@@ -174,7 +174,7 @@
     "route": "audience.php?view=manual",
     "theme": "dark",
     "steps": [
-      "Switch the account display to dark mode.",
+      "Switch the User Manual to dark mode. Other screens keep their own settings.",
       "Use the same chapter links and search controls; the current role remains visible.",
       "Open View Comprehensive User Guide to read or save the illustrated PDF."
     ],
@@ -249,34 +249,43 @@
     "title": "Find and filter connections",
     "route": "audience.php?view=contacts",
     "steps": [
-      "Search for a connection or narrow the list with filters.",
-      "Check the active or archived scope and matching count. All-Time Giving shows recorded USD totals and can be sorted or selected in the column chooser.",
-      "Open the email address or name to review a profile before making changes."
+      "Search for a name or email and check the matching count. Use Columns to choose fields and select a column heading to sort.",
+      "Scroll inside the table. Use Items Per Page to show up to 200 connections. This browser remembers the setting for this list.",
+      "Choose an email address to open its connection profile."
     ],
     "file": "screenshots/connections.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
       "device_scale_factor": 4.791666666666667,
       "viewport_css": {
-        "width": 1280,
-        "height": 1000
+        "width": 2360,
+        "height": 950
       },
-      "clip_css": null,
+      "clip_css": {
+        "x": 265,
+        "y": 287,
+        "width": 2070,
+        "height": 663
+      },
       "theme": "light",
-      "captured_at": "2026-12-14",
+      "captured_at": "2026-12-19",
       "dpi": 460,
       "native_pixels": [
-        6133,
-        4792
+        9919,
+        3177
       ],
-      "sha256": "8e5a5bf07e855f16f9fbd201da77451c70ad94bb00ea5256c0908f22b251ddd5"
+      "sha256": "0142447cdfcc241271e1383e6c453e12a03fe13460251143917fdb1df516c71c"
     },
-    "crop": [
-      1150,
-      537,
-      4983,
-      3833
-    ]
+    "viewport": {
+      "width": 2360,
+      "height": 950
+    },
+    "clip": {
+      "x": 265,
+      "y": 287,
+      "width": 2070,
+      "height": 663
+    }
   },
   {
     "id": "profile",
@@ -293,25 +302,79 @@
       "source": "Native browser PNG; no resizing or sharpening",
       "device_scale_factor": 4.791666666666667,
       "viewport_css": {
-        "width": 1280,
-        "height": 1000
+        "width": 1510,
+        "height": 1080
       },
-      "clip_css": null,
+      "clip_css": {
+        "x": 256,
+        "y": 71,
+        "width": 1240,
+        "height": 800
+      },
       "theme": "light",
-      "captured_at": "2026-12-14",
+      "captured_at": "2026-12-19",
       "dpi": 460,
       "native_pixels": [
-        6133,
-        4792
+        5942,
+        3833
       ],
-      "sha256": "df97bf93aa833ea39ce7dcfd6fd06a7f2c07774f7943136c5e2efc016aa54e63"
+      "sha256": "8e3f7b6c31460c396442be465ae5db4180bcb77c3768e6ebc843d13bc751e381"
     },
-    "crop": [
-      1150,
-      537,
-      4983,
-      3833
-    ]
+    "viewport": {
+      "width": 1510,
+      "height": 1080
+    },
+    "clip": {
+      "x": 256,
+      "y": 71,
+      "width": 1240,
+      "height": 800
+    }
+  },
+  {
+    "id": "correspondence",
+    "chapter": 3,
+    "title": "Find a conversation from a connection profile",
+    "route": "audience.php?view=contact&id=1&tab=correspondence",
+    "steps": [
+      "Open the connection and select Correspondence. Its count includes linked direct conversations and email replies.",
+      "Check the subject, last sender and folder. Select the subject to open the full history in Inbox.",
+      "Trash keeps a link here until permanent deletion. Restore the conversation in Inbox if you need to reply."
+    ],
+    "viewport": {
+      "width": 1510,
+      "height": 1080
+    },
+    "clip": {
+      "x": 789,
+      "y": 244,
+      "width": 700,
+      "height": 620
+    },
+    "file": "screenshots/correspondence.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1510,
+        "height": 1080
+      },
+      "clip_css": {
+        "x": 789,
+        "y": 244,
+        "width": 700,
+        "height": 620
+      },
+      "theme": "light",
+      "captured_at": "2026-12-19",
+      "dpi": 460,
+      "native_pixels": [
+        3354,
+        2971
+      ],
+      "sha256": "c2cc00900329f2fb9bb5242a593807b31beac463a2706ec48ce63cc7bbcfb907"
+    },
+    "web_example": true
   },
   {
     "chapter": 3,
@@ -2286,37 +2349,46 @@
   {
     "id": "inbox",
     "chapter": 11,
-    "title": "Triage incoming conversations",
-    "route": "audience.php?view=inbox",
+    "title": "Find a conversation in Inbox",
+    "route": "audience.php?view=inbox&thread=4",
     "steps": [
-      "Choose the conversation scope and use search or labels to find a thread.",
-      "Open a conversation and read its history before responding.",
-      "Use labels and Mark done to keep work organized."
+      "Choose To Do or another folder. Narrow the list by source or label. Use Unread Only to focus on new work.",
+      "Read the date and local time beside the sender. The card shows a message count at lower left and the source at lower right.",
+      "Select a conversation to read it. Use the page controls below the list to change the number of conversations shown."
     ],
     "file": "screenshots/inbox.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
       "device_scale_factor": 4.791666666666667,
       "viewport_css": {
-        "width": 1280,
-        "height": 1000
+        "width": 1700,
+        "height": 980
       },
-      "clip_css": null,
+      "clip_css": {
+        "x": 0,
+        "y": 0,
+        "width": 709,
+        "height": 980
+      },
       "theme": "light",
-      "captured_at": "2026-12-14",
+      "captured_at": "2026-12-19",
       "dpi": 460,
       "native_pixels": [
-        6133,
-        4792
+        3397,
+        4696
       ],
-      "sha256": "9abd20f016ecb2fb6eb1345a2f7855121765bf0335aa49dc7c33365c3658f45c"
+      "sha256": "dbb1b114c9f8faa10f0165620b91c6992c200b7113ba5bc86ab61384c845b2a0"
     },
-    "crop": [
-      0,
-      0,
-      6133,
-      4408
-    ]
+    "viewport": {
+      "width": 1700,
+      "height": 980
+    },
+    "clip": {
+      "x": 0,
+      "y": 0,
+      "width": 709,
+      "height": 980
+    }
   },
   {
     "id": "inbox-notifications",
@@ -2349,49 +2421,290 @@
         "height": 680
       },
       "theme": "light",
-      "captured_at": "2026-12-14",
+      "captured_at": "2026-12-19",
       "dpi": 460,
       "native_pixels": [
         6133,
         3258
       ],
-      "sha256": "ab0c263641b021af77e74aa41e53a88e12de6fd8c422853fb7e24d1c5cb0548f"
+      "sha256": "63db9f2c707a2900130b1d2a06304362bf7faf24db79fb4233e88f41517076cb"
     }
   },
   {
     "id": "conversation",
     "chapter": 11,
-    "title": "Review a conversation before replying",
-    "route": "audience.php?view=inbox&thread=1",
+    "title": "Read the latest reply first",
+    "route": "audience.php?view=inbox&thread=4",
     "steps": [
-      "Confirm the sender, subject, and conversation history.",
-      "Check the linked connection and any eligibility warning before composing a reply.",
-      "Save draft preserves work. Send reply is separate and checks eligibility and delivery readiness; this example shows the blocked state."
+      "Check the subject and linked connection. The newest message is at the top of Conversation History even when you sort the conversation list oldest first.",
+      "Select Reply to move the cursor to the reply box below the history. Review any saved draft, then choose Save Draft or Send Reply.",
+      "Use Add an Internal Note for context that should stay with your team."
     ],
     "file": "screenshots/conversation.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
       "device_scale_factor": 4.791666666666667,
       "viewport_css": {
-        "width": 1280,
-        "height": 1000
+        "width": 1700,
+        "height": 980
       },
-      "clip_css": null,
-      "theme": "light",
-      "captured_at": "2026-12-14",
+      "clip_css": {
+        "x": 710,
+        "y": 75,
+        "width": 990,
+        "height": 625
+      },
+      "theme": "dark",
+      "captured_at": "2026-12-19",
       "dpi": 460,
       "native_pixels": [
-        6133,
-        4792
+        4744,
+        2995
       ],
-      "sha256": "c0e39891d3989975b1663299af807ea20bfb0c9ebb7b2605cb218fffbc1239e4"
+      "sha256": "60c8a0d3c6d21a66f1440b645525b3cd08ffc37c407563e25b96bdd86fc2f65d"
     },
-    "crop": [
-      0,
-      0,
-      6133,
-      4408
-    ]
+    "viewport": {
+      "width": 1700,
+      "height": 980
+    },
+    "clip": {
+      "x": 710,
+      "y": 75,
+      "width": 990,
+      "height": 625
+    },
+    "theme": "dark",
+    "web_example": true
+  },
+  {
+    "id": "inbox-forward",
+    "chapter": 11,
+    "title": "Forward an email with a note",
+    "route": "audience.php?view=inbox&thread=4",
+    "actions": [
+      {
+        "op": "click",
+        "selector": "[data-open-dialog=\"inbox-forward-dialog\"]"
+      },
+      {
+        "op": "check",
+        "selector": "#inbox-forward-dialog input[value=\"2\"][type=checkbox]"
+      },
+      {
+        "op": "fill",
+        "selector": "#inbox-forward-note",
+        "value": "Casey, can we welcome two more volunteers on Saturday?"
+      }
+    ],
+    "steps": [
+      "Select Forward Email and check which received email you are sharing. Choose up to 25 verified users in this account.",
+      "Add an optional note. Each recipient gets a separate copy with your note above the original email and its attachments.",
+      "Choose Forward Email to send or Cancel to close. The note stays out of the conversation."
+    ],
+    "file": "screenshots/inbox-forward.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1700,
+        "height": 980
+      },
+      "clip_css": {
+        "x": 598,
+        "y": 157,
+        "width": 504,
+        "height": 666
+      },
+      "theme": "light",
+      "captured_at": "2026-12-19",
+      "dpi": 460,
+      "native_pixels": [
+        2415,
+        3191
+      ],
+      "sha256": "7f64776dda77cf0a17cb6719d71f1ebeec2573353b5b126c5a026ae7099eb58e"
+    },
+    "viewport": {
+      "width": 1700,
+      "height": 980
+    },
+    "focus": "#inbox-forward-dialog",
+    "frame_focus": true,
+    "web_example": true,
+    "clip": {
+      "x": 598,
+      "y": 157,
+      "width": 504,
+      "height": 666
+    }
+  },
+  {
+    "id": "inbox-assign",
+    "chapter": 11,
+    "title": "Assign a reply to one team member",
+    "route": "audience.php?view=inbox&thread=4",
+    "steps": [
+      "Select Assign Reply Task. Check the email, then select an active editor or administrator with a verified address.",
+      "Set an optional due date. Choose Low, Normal, High or Urgent. This example assigns a high-priority reply to Casey.",
+      "Select Assign Task. The email notification links to the MOED task, where Open Email in MessageMonkey leads back to the original email."
+    ],
+    "viewport": {
+      "width": 1700,
+      "height": 980
+    },
+    "theme": "dark",
+    "focus": "#inbox-reply-task-dialog",
+    "frame_focus": true,
+    "web_example": true,
+    "actions": [
+      {
+        "op": "click",
+        "selector": "[data-open-dialog=\"inbox-reply-task-dialog\"]"
+      },
+      {
+        "op": "select",
+        "selector": "#inbox-reply-task-dialog select[name=assigned_to]",
+        "value": "2"
+      },
+      {
+        "op": "fill",
+        "selector": "#inbox-reply-task-dialog .date-picker-box input[type=text]",
+        "value": "12/21/2026"
+      },
+      {
+        "op": "select",
+        "selector": "#inbox-reply-task-dialog select[name=priority]",
+        "value": "high"
+      }
+    ],
+    "file": "screenshots/inbox-assign.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1700,
+        "height": 980
+      },
+      "clip_css": {
+        "x": 598,
+        "y": 227,
+        "width": 504,
+        "height": 526
+      },
+      "theme": "dark",
+      "captured_at": "2026-12-19",
+      "dpi": 460,
+      "native_pixels": [
+        2415,
+        2520
+      ],
+      "sha256": "80b1be5ef9bf2b274066659f913c987db49b237ff5a08800c755c020791c7e49"
+    },
+    "clip": {
+      "x": 598,
+      "y": 227,
+      "width": 504,
+      "height": 526
+    }
+  },
+  {
+    "id": "inbox-done",
+    "chapter": 11,
+    "title": "Reopen completed conversations",
+    "route": "audience.php?view=inbox&status=done",
+    "steps": [
+      "In Done, check individual rows or choose Select All Shown for this page.",
+      "Review the selected count and choose Reopen Selected. Find reopened work in To Do."
+    ],
+    "viewport": {
+      "width": 1800,
+      "height": 920
+    },
+    "clip": {
+      "x": 249,
+      "y": 76,
+      "width": 461,
+      "height": 536
+    },
+    "actions": [
+      {
+        "op": "check",
+        "selector": "[data-inbox-select-all]"
+      }
+    ],
+    "file": "screenshots/inbox-done.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1800,
+        "height": 920
+      },
+      "clip_css": {
+        "x": 249,
+        "y": 76,
+        "width": 461,
+        "height": 536
+      },
+      "theme": "light",
+      "captured_at": "2026-12-19",
+      "dpi": 460,
+      "native_pixels": [
+        2209,
+        2568
+      ],
+      "sha256": "cd10622c40898e011b2d21b3bb8c515d50d90b57779926101824a6ac4a70fd0c"
+    }
+  },
+  {
+    "id": "inbox-trash",
+    "chapter": 11,
+    "title": "Restore conversations from Trash",
+    "route": "audience.php?view=inbox&status=trash",
+    "steps": [
+      "Choose Trash and check the conversations you need. Select All Shown covers the current page.",
+      "Choose Restore Selected. Each conversation returns to its previous folder. Reopen a conversation from Done if it needs attention.",
+      "Delete Selected Permanently removes the conversation and its profile link. This cannot be undone."
+    ],
+    "viewport": {
+      "width": 1800,
+      "height": 920
+    },
+    "clip": {
+      "x": 249,
+      "y": 76,
+      "width": 461,
+      "height": 564
+    },
+    "actions": [
+      {
+        "op": "check",
+        "selector": "[data-inbox-select-all]"
+      }
+    ],
+    "file": "screenshots/inbox-trash.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1800,
+        "height": 920
+      },
+      "clip_css": {
+        "x": 249,
+        "y": 76,
+        "width": 461,
+        "height": 564
+      },
+      "theme": "light",
+      "captured_at": "2026-12-19",
+      "dpi": 460,
+      "native_pixels": [
+        2209,
+        2702
+      ],
+      "sha256": "291da4073a5a8b4036c91569c4da4325a612ecd7be2cddc5a8fe52b2adb97786"
+    }
   },
   {
     "id": "compose",
@@ -2399,7 +2712,7 @@
     "title": "Write a direct message",
     "route": "audience.php?view=inbox&panel=compose&contact=1",
     "steps": [
-      "Check the selected connection and permitted sending address.",
+      "Choose Compose Message. Search for a subscribed connection by name or email, then check the selected recipient and sending address.",
       "Enter a clear subject and message, then review links and any template content.",
       "Save the draft before leaving; only send when the recipient and delivery checks allow it."
     ],
@@ -2413,13 +2726,13 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-14",
+      "captured_at": "2026-12-19",
       "dpi": 460,
       "native_pixels": [
         6133,
         4792
       ],
-      "sha256": "d3aaa0bc7f1c47aec50898a97827c2b521036e179550ab25c55df5b7d36f882e"
+      "sha256": "81eb076c2638dfd809a363640dd4b1ca6347809d02760b94fd967a6e3fe72652"
     },
     "crop": [
       0,
@@ -2448,13 +2761,13 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-14",
+      "captured_at": "2026-12-19",
       "dpi": 460,
       "native_pixels": [
         6133,
         4792
       ],
-      "sha256": "007521d8f9892199831f7f9a974be048ec768274f5fa98410819987a577022cc"
+      "sha256": "1a2e7fea0231eca83726dbf9bbdd87706c30333038738bc4b013a9c46de48bc8"
     },
     "crop": [
       0,
@@ -2469,9 +2782,9 @@
     "title": "Check Inbox receiving setup",
     "route": "audience.php?view=inbox&panel=sources",
     "steps": [
-      "An administrator reviews the inbound source and routing status.",
-      "Complete the instructed external test when configuring a real account.",
-      "Keep receiving and outgoing delivery checks separate; this guide uses fictional local messages."
+      "An unrestricted administrator checks Email Routing and follows the external test instructions. This preview has no live gateway.",
+      "On a configured Proton account, open Set Up Automatic Reply Tracking and follow the instructions for the MessageMonkey Replies label and filter.",
+      "Confirm a recent check in Manage Sources. Use MOED Correspondence to file an older message manually."
     ],
     "file": "screenshots/inbox-sources.png",
     "capture": {
@@ -2483,13 +2796,13 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-14",
+      "captured_at": "2026-12-19",
       "dpi": 460,
       "native_pixels": [
         6133,
         4792
       ],
-      "sha256": "67b874d327abdf34310db7c880878a8b2f464a44533257b5bd8e3d61e35c7997"
+      "sha256": "af82a8389c3697652c40c7e1618bb1218c9b075971bcf39de3ab50853b4523cc"
     },
     "crop": [
       0,
@@ -2536,22 +2849,22 @@
   {
     "id": "giving-dashboard",
     "chapter": 12,
-    "title": "Compare giving across two periods",
+    "title": "Check net and gross giving for a period",
     "route": "audience.php?view=analytics&section=giving",
     "steps": [
-      "Open Analytics → Giving Dashboard. Choose a period and comparison. For a specific date range, choose Custom Dates and set both dates. Select Apply when its outline appears.",
-      "Read the violet bars for donation counts and the orange line for net amounts. The previous period appears beneath the corresponding totals.",
+      "Choose a Period and comparison, then select Apply. Last 90 Days is the default. For a single day, choose Today or set matching Custom Dates.",
+      "Compare net and gross amounts with the period beneath each total. Check the notices for pending ACH gifts and gifts without a matching audience address.",
       "Check how many gifts have fee details. Partial indicates that gross giving and processing fees cover fewer gifts than net giving."
     ],
     "viewport": {
-      "width": 1570,
-      "height": 1120
+      "width": 1960,
+      "height": 1140
     },
     "clip": {
-      "x": 260,
+      "x": 568,
       "y": 198,
-      "width": 1290,
-      "height": 890
+      "width": 1358,
+      "height": 495
     },
     "web_example": true,
     "file": "screenshots/giving-dashboard.png",
@@ -2559,72 +2872,122 @@
       "source": "Native browser PNG; no resizing or sharpening",
       "device_scale_factor": 4.791666666666667,
       "viewport_css": {
-        "width": 1570,
-        "height": 1120
+        "width": 1960,
+        "height": 1140
       },
       "clip_css": {
-        "x": 260,
+        "x": 568,
         "y": 198,
-        "width": 1290,
-        "height": 890
+        "width": 1358,
+        "height": 495
       },
       "theme": "light",
-      "captured_at": "2026-12-17",
+      "captured_at": "2026-12-19",
       "dpi": 460,
       "native_pixels": [
-        6181,
-        4265
+        6507,
+        2372
       ],
-      "sha256": "6b71df440afa358ed655d0bb231cf1b05e52845ad3e567314b69fbb7f3ff06a7"
+      "sha256": "d9219b889007e52a355ef23c75834f03f6cbe8a5a26e88178c3d4a0d349a163b"
+    }
+  },
+  {
+    "id": "giving-today",
+    "chapter": 12,
+    "title": "Compare today’s giving with yesterday",
+    "route": "audience.php?view=analytics&section=giving&range=today&compare=previous",
+    "steps": [
+      "At the top of Period, choose Today. Under Compare With, choose Previous Period, then select Apply.",
+      "Check both dates and the reporting time zone. Today covers the day so far. Yesterday is a full day.",
+      "Use Same Dates Last Year for a year-over-year comparison."
+    ],
+    "viewport": {
+      "width": 1570,
+      "height": 1000
+    },
+    "clip": {
+      "x": 564,
+      "y": 197,
+      "width": 974,
+      "height": 427
+    },
+    "file": "screenshots/giving-today.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1570,
+        "height": 1000
+      },
+      "clip_css": {
+        "x": 564,
+        "y": 197,
+        "width": 974,
+        "height": 427
+      },
+      "theme": "light",
+      "captured_at": "2026-12-19",
+      "dpi": 460,
+      "native_pixels": [
+        4667,
+        2046
+      ],
+      "sha256": "35dc1b955d41b0f32752d920aab72cbf16e26aa8be29cdab65f3d5be2262cf80"
     }
   },
   {
     "id": "giving-hover",
     "chapter": 12,
-    "title": "Read one interval on Giving Over Time",
+    "title": "Compare giving by date and payment method",
     "route": "audience.php?view=analytics&section=giving",
     "steps": [
-      "Point anywhere in a time interval, or tap it, to see the date, gift count and net giving together above the plotted values.",
+      "Select Net or Gross on either chart to update both. Violet bars count gifts. The orange line shows the selected amount.",
+      "Hover or tap a date to see donation counts and amounts together. The ring shows how much came from each payment method. Unknown covers gifts without method details.",
       "With the keyboard, tab to the chart and use the arrow keys to move between intervals. Press Escape to dismiss the detail."
     ],
     "viewport": {
-      "width": 1430,
+      "width": 1960,
       "height": 1080
     },
     "actions": [
+      {
+        "op": "scroll",
+        "selector": ".giving-time",
+        "offset": 164
+      },
       {
         "op": "hover",
         "selector": ".giving-hit >> nth=39"
       }
     ],
     "clip": {
-      "x": 266,
-      "y": 700,
-      "width": 1145,
-      "height": 370
+      "x": 567,
+      "y": 147,
+      "width": 1359,
+      "height": 414
     },
     "file": "screenshots/giving-hover.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
       "device_scale_factor": 4.791666666666667,
       "viewport_css": {
-        "width": 1430,
+        "width": 1960,
         "height": 1080
       },
       "clip_css": {
-        "x": 266,
-        "y": 700,
-        "width": 1145,
-        "height": 370
+        "x": 567,
+        "y": 147,
+        "width": 1359,
+        "height": 414
       },
       "theme": "light",
-      "captured_at": "2026-12-15",
+      "captured_at": "2026-12-19",
       "dpi": 460,
       "native_pixels": [
-        5486,
-        1773
+        6512,
+        1984
       ],
-      "sha256": "c09f7b2b14b5638eb2b7094067a54a7e08c999d1583add9894a9c82ae57e716e"
+      "sha256": "36d9f4db5363592ddd2eed850498fe72a0c3a55b03f7b0725f1cf45227265fa3"
     }
   },
   {
@@ -2664,13 +3027,13 @@
         "height": 800
       },
       "theme": "light",
-      "captured_at": "2026-12-15",
+      "captured_at": "2026-12-19",
       "dpi": 460,
       "native_pixels": [
         6181,
         3833
       ],
-      "sha256": "5210d04991769b1b4e5934209253ba96d5e4892382530a62f82c6b47e55b8dbe"
+      "sha256": "64bcc5cf7e2830a8b36a31148fe64c645f1303a8643f4d16283bcfe4d2ae9476"
     }
   },
   {
@@ -2688,10 +3051,10 @@
       "height": 1100
     },
     "clip": {
-      "x": 260,
-      "y": 167,
-      "width": 1570,
-      "height": 834
+      "x": 564,
+      "y": 168,
+      "width": 1251,
+      "height": 818
     },
     "focus": "#giving-recurring",
     "focus_offset_css": 180,
@@ -2704,19 +3067,19 @@
         "height": 1100
       },
       "clip_css": {
-        "x": 260,
-        "y": 167,
-        "width": 1570,
-        "height": 834
+        "x": 564,
+        "y": 168,
+        "width": 1251,
+        "height": 818
       },
       "theme": "light",
-      "captured_at": "2026-12-15",
+      "captured_at": "2026-12-19",
       "dpi": 460,
       "native_pixels": [
-        7523,
-        3996
+        5994,
+        3920
       ],
-      "sha256": "a3755e6bf7c772cccf294c46a83d04b9f012174220902bedc43ff968e84d42f7"
+      "sha256": "c8e5e119fbf262191663e9d551029e1122f909b4b89069247434620cb5d4f057"
     },
     "frame_focus": true
   },
@@ -2731,14 +3094,14 @@
       "Net Gift Size shows each range’s share of the number of gifts. Compare counts by weekday and hour, or scroll through Donor Region to see where donors live."
     ],
     "viewport": {
-      "width": 1850,
-      "height": 910
+      "width": 2070,
+      "height": 1050
     },
     "clip": {
-      "x": 260,
-      "y": 327,
-      "width": 1570,
-      "height": 488
+      "x": 564,
+      "y": 406,
+      "width": 1471,
+      "height": 550
     },
     "focus": ".giving-breakdowns",
     "focus_offset_css": 0,
@@ -2747,23 +3110,23 @@
       "source": "Native browser PNG; no resizing or sharpening",
       "device_scale_factor": 4.791666666666667,
       "viewport_css": {
-        "width": 1850,
-        "height": 910
+        "width": 2070,
+        "height": 1050
       },
       "clip_css": {
-        "x": 260,
-        "y": 327,
-        "width": 1570,
-        "height": 488
+        "x": 564,
+        "y": 406,
+        "width": 1471,
+        "height": 550
       },
       "theme": "light",
-      "captured_at": "2026-12-15",
+      "captured_at": "2026-12-19",
       "dpi": 460,
       "native_pixels": [
-        7523,
-        2338
+        7049,
+        2635
       ],
-      "sha256": "507f54082bc3d1a66825686e8cd03306ce552dacee17900369a0ec926c3da1e2"
+      "sha256": "4ee0e96bf8b2f8b1ff057ebe18104062e5a3b7d1d692d7663aec7d168cae94fc"
     },
     "frame_focus": true
   },
@@ -3182,41 +3545,6 @@
         4792
       ],
       "sha256": "bd5d7ac1733c139140ef2c05d9291e51e82ae5083c45ec722f9ff63afdf75b46"
-    }
-  },
-  {
-    "id": "inbox-forward",
-    "chapter": 11,
-    "title": "Review an Inbox forward before sending",
-    "route": "audience.php?view=inbox&thread=1",
-    "actions": [
-      {
-        "selector": "[data-open-dialog=\"inbox-forward-dialog\"]",
-        "op": "click"
-      }
-    ],
-    "steps": [
-      "Open the conversation and choose Forward Email.",
-      "Check the forwarding recipients, subject and message before sending; the dialog identifies delivery requirements.",
-      "Cancel to leave the conversation unchanged. This illustration does not send an email."
-    ],
-    "file": "screenshots/inbox-forward.png",
-    "capture": {
-      "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 4.791666666666667,
-      "viewport_css": {
-        "width": 1280,
-        "height": 1000
-      },
-      "clip_css": null,
-      "theme": "light",
-      "captured_at": "2026-12-14",
-      "dpi": 460,
-      "native_pixels": [
-        6133,
-        4792
-      ],
-      "sha256": "befe41f4f9725a02ed3056db89d8e46528485d185c0f76d1a40fa0a5dc44d41c"
     }
   },
   {

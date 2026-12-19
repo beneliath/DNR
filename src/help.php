@@ -129,7 +129,7 @@ $manual_access_summary = match ($manual_role) {
                         <span class="manual-card-number">2</span>
                         <h3>Sign In and Switch the Theme</h3>
                         <p>On the sign-in screen, use the theme button in the top corner. To check a password in private, select the eye in the password field. Select it again to hide the text before signing in. Complete the usual verification step.</p>
-                        <p>Select <strong>Dark Theme</strong> or <strong>Light Theme</strong> near the bottom of the sidebar. <?php echo htmlspecialchars($manual_brand, ENT_QUOTES, 'UTF-8'); ?> remembers the choice in this browser.<?php if ($manual_brand === 'MOED'): ?> Look at the mountain M in the logo for an orange sun in light mode or a white moon in dark mode.<?php endif; ?></p>
+                        <p>Select <strong>Dark Theme</strong> or <strong>Light Theme</strong> near the bottom of the sidebar. This browser remembers your choice for each screen in your account. You can keep the Dashboard light and Tasks dark. Changing records or filters keeps that screen’s theme. Screens you have yet to customize use the previous browser choice or the system setting.<?php if ($manual_brand === 'MOED'): ?> Look at the mountain M in the logo for an orange sun in light mode or a white moon in dark mode.<?php endif; ?></p>
                         <p>On the sign-in and verification screens, select <strong>Pause Animation</strong> or <strong>Play Animation</strong> in the scenery. To keep the Dashboard still too, turn on reduced motion in your device settings.</p>
                     </article>
                     <article class="manual-card">
@@ -326,6 +326,7 @@ $manual_access_summary = match ($manual_role) {
                     <article class="manual-card">
                         <span class="manual-kicker">Act</span>
                         <h3>Primary Panels</h3>
+                        <p>The dashboard may show a seasonal greeting and decorations during the Christmas period. Your tasks and dates stay the same.</p>
                         <p><strong>My Tasks</strong> leads with assigned tasks by urgency and due date, alongside <strong>Upcoming Engagements</strong>. Open the <strong>Booking pipeline</strong> disclosure below Needs Attention for inquiry next actions and pipeline health.</p>
                         <p>My Tasks and Inquiry Next Actions show a short due date with a second line such as <strong>1 day overdue</strong>, <strong>Due today</strong>, <strong>Due tomorrow</strong>, or <strong>Upcoming</strong> for later dates. Items more than 3 days overdue pulse red in a repeating cascade to draw your attention. For inquiries, this is based on the next-action due date.</p>
                     </article>
@@ -671,7 +672,7 @@ $manual_access_summary = match ($manual_role) {
             <section class="manual-subsection"><h3 id="manual-topic-organizations-contacts-find-relationships-in-large-lists">Find Relationships in Large Lists</h3><p>Organization and related-record selectors show bounded search results. If the item is missing, type a more specific name and use the search controls rather than assuming it was deleted. Validation summaries link to fields needing attention; correct those fields and save again.</p></section><section class="manual-subsection"><h3 id="manual-topic-organizations-contacts-check-similar-records">Check Similar Records Before Creating Another</h3><p>If a new contact or organization looks similar to an existing one, review the suggested matches before saving. Open the existing record if it is the same person or organization; confirm that yours is a distinct record only when it really is. A shared name alone does not prove that two records are the same.</p><p>Administrators can review a contact or organization merge, choose the surviving record and field values, and confirm after checking the relationships that will move. The merge screen also offers <strong>Undo Merge</strong> for eligible merges for up to 90 days. Later changes to either record or its affected relationships can prevent undo. Ask an administrator to review a mistaken merge promptly.</p></section>
 </section>
 
-            <section class="manual-chapter" id="work-queue" data-manual-section data-keywords="work queue task follow up owner assigned caller creator engagement creation due overdue today next seven days waiting unassigned completed canceled priority low normal high urgent standard checklist digest reminder assign to me start complete reopen confirmation confirm cancel check mark duplicate copy another event destination pulsing blinking cascade orange hover reduced motion">
+            <section class="manual-chapter" id="work-queue" data-manual-section data-keywords="work queue MessageMonkey inbox assign reply email urgency follow up owner assigned caller creator engagement creation due overdue today next seven days waiting unassigned completed canceled priority low normal high urgent standard checklist digest reminder assign to me start complete reopen confirmation confirm cancel check mark duplicate copy another event destination pulsing blinking cascade orange hover reduced motion">
                 <header class="manual-chapter-heading">
                     <span>Chapter 07</span>
                     <h2>Work Queue</h2>
@@ -706,6 +707,19 @@ $manual_access_summary = match ($manual_role) {
                         <li><span>03</span><section><strong>Name an owner and due date.</strong><p>Tasks may be unassigned or have no date, but explicit ownership keeps them out of limbo.</p></section></li>
                         <li><span>04</span><section><strong>Set priority and status.</strong><p>Choose Low, Normal, High, or Urgent and one of the workflow states below.</p></section></li>
                     </ol>
+                </section>
+
+                <section class="manual-subsection">
+                    <h3 id="manual-topic-work-queue-reply-task">Assign and Complete a MessageMonkey Reply Task</h3>
+                    <p>For an audience email that needs a response, open <strong>MessageMonkey → Inbox</strong>. Editors and administrators with sending access can select <strong>Assign Reply Task</strong> on a received email. Restore a conversation from Trash first. Internal notifications require MOED SMTP delivery.</p>
+                    <ol class="manual-steps manual-steps-compact">
+                        <li><span>01</span><section><strong>Choose the email and owner.</strong><p>If the conversation contains several emails, check the date and preview. Choose one active editor or administrator in this account with a verified email address.</p></section></li>
+                        <li><span>02</span><section><strong>Set the deadline and urgency.</strong><p>Enter a <strong>Due Date</strong> or leave it blank. <strong>Urgency</strong> sets the task priority. Choose Low, Normal (the default), High or Urgent, then select <strong>Assign Task</strong>.</p></section></li>
+                        <li><span>03</span><section><strong>Open the assigned email.</strong><p>MOED queues a notification with the task number, who assigned it, the due date or <strong>No due date</strong>, and urgency. Choose <strong>Open Task</strong> in the email or find the task in <strong>My Tasks</strong>. Select <strong>Open Email in MessageMonkey</strong> to read the original message.</p></section></li>
+                        <li><span>04</span><section><strong>Reply and complete the work.</strong><p>Choose <strong>Reply</strong>, review the recipient and select <strong>Send Reply</strong>. Check delivery in Inbox. Mark the conversation done when appropriate and complete the task separately in MOED.</p></section></li>
+                    </ol>
+                    <p>For a colleague who only needs a copy, choose <strong>Forward Email</strong> and add an optional <strong>Note to Recipients</strong>. Forwarding creates no task. The original email stays out of the task and its notification.</p>
+                    <?php renderManualExample('reply-task', 'Open the Original Email from a MOED Task'); ?>
                 </section>
 
                 <section class="manual-subsection">
@@ -807,6 +821,7 @@ $manual_access_summary = match ($manual_role) {
 
                 <section class="manual-subsection">
                     <h3>Review the Inbound Queue</h3>
+                    <p>Use the MOED Inbox to file incoming mail in Chron. For audience replies, open <strong>MessageMonkey Inbox</strong> with <kbd>Command + Shift + I</kbd> on a Mac. Its manual covers automatic reply tracking, sender review and the <strong>Correspondence</strong> tab on a connection profile.</p>
                     <p>Editors and administrators see messages grouped as Needs review, Pending, Processing, Failed, Processed, or Rejected. Without a valid signed marker, every message requires review. Unknown or ambiguous senders, shared addresses, messages with no unique target, and invalid, conflicting, unknown, or archived engagement markers also require review.</p>
                     <ol class="manual-steps manual-steps-compact">
                         <li><span>01</span><section><strong>Inspect the source.</strong><p>Open Inbox in the sidebar. On a wide screen, the message list is on the left, the reader is in the middle, and the filing panel is on the right. Search by subject, sender, or content; use Order and the queue pages to find a message. Needs review starts oldest first. Selecting a message keeps Search messages visible at the same vertical position. Expand Message details for recipients, sent time, and attachment names, or Routing details for matching reasons. On a phone, use Back to messages to return to the list.</p></section></li>
@@ -1146,6 +1161,7 @@ $manual_access_summary = match ($manual_role) {
                         <h3>Operations</h3>
                         <p>The internal operations view summarizes task backlog, geocoding retries, inbound mail review/failures, recent authentication failures, migration readiness, and the last encrypted backup. Use it to identify operational work that needs attention before it becomes a user-facing problem.</p>
                         <p><strong>Mail Ingestion</strong> shows the latest mailbox check and import separately, plus failures and historical messages awaiting review. Ask the deployment operator to resolve a failing scan or review historical mail; use Inbox for messages already imported that need routing.</p>
+                        <p>Under <strong>Data and Recovery Health</strong>, check the report time and the result of the network storage (NAS) backup and read-back check. A recovery report older than 15 minutes is marked overdue. If the host restarts during a scheduled backup, the recovery job can retry the interrupted run. Ask the operator to investigate a missing, overdue or failed check. <strong>Last Encrypted Backup</strong> under <strong>Deployment State</strong> tracks a separate download.</p>
                         <?php if ($manual_is_admin): ?><a href="operations.php" class="manual-inline-link">Open Operations</a><?php endif; ?>
                     </article>
                 </section>
