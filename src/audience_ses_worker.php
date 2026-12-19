@@ -72,11 +72,12 @@ function audienceSesHeaders(array $message, string $lane): array
 function audienceSesDeliver(mysqli $db,array $m,string $lane='campaign',?callable $factory=null):string
 {
     requireAccountOutboundMailAllowed();
+    // Validate the recipient before inspecting sender fields. A policy-pinned reply address wins.
+    $m['reply_to'] = requireOutboundEmailRecipients($m['email'], null, $db) ?? ($m['reply_to'] ?? '');
     // An untracked newsletter still presents the public address. Its receipt stays ineligible.
     if ($lane === 'campaign' && empty($m['reply_to'])) {
         $m['reply_to'] = audienceInboxReplyAddress($m['from_email'], '');
     }
-    $m['reply_to'] = requireOutboundEmailRecipients($m['email'], null, $db) ?? ($m['reply_to'] ?? '');
     $lock='mm-ses-1';if((int)$db->execute_query('SELECT GET_LOCK(?,0) acquired',[$lock])->fetch_assoc()['acquired']!==1)audienceSesDeferred('SES delivery is busy.',2);
     try{
         $s=audienceSesWorkerReady($db,1,$m['from_email'],$m['ses_binding']??null,$factory);$factory??='audienceSesClient';try{$credentials=audienceSesCredentials($db,1);}catch(Throwable){$db->query("UPDATE marketing_ses_settings SET check_state='attention',error_message='The saved SES credentials are unavailable. Save the account credentials again.' WHERE audience_id=1");audienceSesDeferred('SES credentials need attention.',300);}$client=$factory('ses',$s,$credentials);
