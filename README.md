@@ -699,15 +699,21 @@ tracking on the individual campaign. Confirm that Manage Sources shows a recent
 check for MessageMonkey Replies. Test an Inbox conversation and newsletter by
 replying from a connection and checking its profile.
 
-The filter looks for both the unique MessageMonkey reference on a tracked send
-and a matching provider domain. Ordinary email and unrelated Amazon SES threads
-do not qualify. It only adds a label. The separate Bridge worker verifies the
-sender and checks both the reference and the SES message ID against the same
-accepted delivery to that connection before reading the body. A personal reply
-reopens the matching conversation.
-Replies to a particular newsletter delivery share an Email Reply conversation.
-Unmatched candidates stay in Proton. If a mail client drops the reference or
-original message ID, use **MOED Correspondence** for manual filing.
+For an existing installation, deploy the updated correspondence worker before
+replacing the MessageMonkey Sieve filter in Proton. The filter labels direct
+Amazon SES replies even when the sender’s mail app drops the MessageMonkey
+reference. Without an `In-Reply-To` header, the filter still requires both the
+tracking reference and an SES ID in `References`.
+
+The Bridge worker checks the label every 30 seconds by default. Before fetching
+the body it verifies the sender and matches the delivery to that connection.
+Without a tracking reference, the single direct parent must match exactly one
+accepted, tracked SES delivery. A conflicting tracking reference or ambiguous
+conversation prevents automatic filing. Unrelated SES replies can receive the
+Proton label but stay out of Inbox. Verified replies reopen the conversation in
+**To Do**. Replies to the same newsletter delivery share an Email Reply
+conversation. For older mail or missing delivery IDs, use **MOED Correspondence**
+to file messages manually.
 
 If you reply in Proton Mail to a verified conversation started with the manual
 label, send from `info@shalominmessiah.com` to the connection alone. Leave your

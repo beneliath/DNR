@@ -173,16 +173,21 @@ $fetch = static fn(int $uid, string $section, string $data): string =>
 $fields = 'HEADER.FIELDS (FROM TO CC BCC MESSAGE-ID IN-REPLY-TO REFERENCES AUTO-SUBMITTED X-AUTOREPLY X-AUTORESPOND PRECEDENCE)';
 $replyFields = substr($fields,0,-1).' X-DNR-SENDER-AUTHENTICATION)';
 $reader = 'reply-reader@example.test';
-$readerThread = (int)$db->execute_query("SELECT id FROM marketing_inbox_threads WHERE status='done' AND sender_email=?",[$reader])->fetch_column();
-$expect($readerThread>0, 'The public address fixture has a Done conversation');
-$references = [];
-foreach ($db->query("SELECT s.provider_message_id, m.rfc_message_id FROM marketing_service_mail s
+$references = $receiptThreads = [];
+foreach ($db->query("SELECT s.provider_message_id, m.rfc_message_id, m.thread_id FROM marketing_service_mail s
     JOIN marketing_inbox_messages m ON m.service_mail_id=s.id WHERE s.provider_message_id LIKE 'receipt-%'
-    UNION ALL SELECT provider_message_id, message_id FROM marketing_campaign_recipients WHERE provider_message_id LIKE 'newsletter-%'") as $row) {
+    UNION ALL SELECT provider_message_id, message_id, NULL FROM marketing_campaign_recipients WHERE provider_message_id LIKE 'newsletter-%'") as $row) {
     $references[$row['provider_message_id']] = audienceInboxReplyReference($row['rfc_message_id']);
+    if ($row['thread_id']) $receiptThreads[$row['provider_message_id']] = (int)$row['thread_id'];
 }
+$readerThread = $receiptThreads['receipt-personal'];
+$fallbackThread = $receiptThreads['receipt-separate'];
+$expect($readerThread!==$fallbackThread && $store->inboxThread($readerThread)['status']==='done'
+    && $store->inboxThread($fallbackThread)['status']==='done', 'Two Done conversations belong to the same reader');
 $receipt = "In-Reply-To: <receipt-personal@us-east-1.amazonses.com>\r\n";
 $directParent = $receipt."References: ".$references['receipt-personal']." <receipt-personal@us-east-1.amazonses.com>\r\n";
+$unmarkedParent = "In-Reply-To: <receipt-separate@us-east-1.amazonses.com>\r\n"
+    ."References: <older@example.test>\r\n <receipt-separate@us-east-1.amazonses.com>\r\n";
 $newsletterParent = "References:\r\n ".$references['newsletter-tracked']." <newsletter-tracked@us-east-1.amazonses.com>\r\n";
 $candidate = static fn($name,$chain,$auth='dmarc')=>$make($name,$recipient,$auth,$chain,$reader);
 $incoming = [
@@ -202,10 +207,21 @@ $incoming = [
     14=>$candidate('ordinary-inbound',''),
     15=>str_replace('Gateway qualification content','[MOED@another-account#E13.invalid]', $candidate('moed-marker',$directParent)),
     16=>$candidate('second-reply',"References: <receipt-personal@us-east-1.amazonses.com> ".$references['receipt-followup']." <receipt-followup@us-east-1.amazonses.com>\r\n"),
-    17=>$candidate('ses-without-marker',$receipt),
+    17=>$candidate('ses-without-marker',$unmarkedParent),
     18=>$candidate('wrong-marker',str_replace($references['receipt-personal'],$references['receipt-separate'],$directParent)),
     19=>$candidate('unrelated-parent',"In-Reply-To: <different@elsewhere.test>\r\n".$newsletterParent),
     20=>$candidate('unrelated-ses',"In-Reply-To: <unrelated@us-east-1.amazonses.com>\r\n".$newsletterParent),
+    21=>$candidate('ses-without-marker',$unmarkedParent),
+    22=>$candidate('news-without-marker',"In-Reply-To: <newsletter-tracked@us-east-1.amazonses.com>\r\n"),
+    23=>$candidate('no-parent',"References: <receipt-personal@us-east-1.amazonses.com>\r\n"),
+    24=>$candidate('untrusted-parent',$unmarkedParent,'unverified'),
+    25=>$make('other-connection',$recipient,'dmarc',$unmarkedParent,$sender),
+    26=>$candidate('ambiguous-parent',$receipt."References: <receipt-separate@us-east-1.amazonses.com>\r\n"),
+    27=>$candidate('multiple-parents',$receipt.$receipt),
+    28=>$candidate('invalid-marker',$receipt."References: <broken@replies.message-monkey.invalid>\r\n"),
+    29=>$candidate('untracked-parent',"In-Reply-To: <newsletter-disabled@us-east-1.amazonses.com>\r\n"),
+    30=>$candidate('unknown-parent',str_replace('In-Reply-To: <receipt-separate','In-Reply-To: <unknown',$unmarkedParent)),
+    31=>$candidate('other-region',str_replace('us-east-1','us-west-2',$unmarkedParent)),
 ];
 foreach (['SELECT payload_ciphertext FROM marketing_service_mail LIMIT 0','SELECT context_ciphertext FROM marketing_campaign_recipients LIMIT 0'] as $forbidden) {
     try { $db->query($forbidden); throw new RuntimeException('Reply matching exposed encrypted messages'); }
@@ -256,7 +272,7 @@ foreach (['missing', 'original', 'unlabeled', 'repeat', 'reindexed'] as $pass) {
             foreach ($incoming as $uid=>$raw) {
                 preg_match_all('/^(?:From|To|Cc|Bcc|Message-ID|In-Reply-To|References|Auto-Submitted|X-Dnr-Sender-Authentication):[^\r\n]*(?:\r\n[ \t]+[^\r\n]*)*/mi',$raw,$headers);
                 $commands["UID FETCH $uid (UID BODY.PEEK[$replyFields])"]=$fetch($uid,$replyFields,implode("\r\n",$headers[0])."\r\n\r\n");
-                if ($uid===15 || ($pass==='unlabeled' && in_array($uid,[1,3,4,16],true))) {
+                if ($uid===15 || ($pass==='unlabeled' && in_array($uid,[1,3,4,16,17,22],true))) {
                     $commands["UID FETCH $uid (UID RFC822.SIZE BODY.PEEK[])"]=$fetch($uid,'',$raw);
                 }
             }
@@ -310,17 +326,23 @@ fclose($server);
 $news=$find('news-match');
 $expect((int)$find('direct-match')['thread_id']===$readerThread && (int)$find('second-reply')['thread_id']===$readerThread
     && $store->inboxThread($readerThread)['status']==='todo','Verified incoming replies reopen the exact Done conversation');
-$expect($news && $news['thread_id']===$find('news-again')['thread_id'] && (int)$news['thread_id']!==$readerThread
+$fallback = $find('ses-without-marker');
+$expect($fallback && (int)$fallback['thread_id']===$fallbackThread && $store->inboxThread($fallbackThread)['status']==='todo'
+    && json_decode($fallback['references_json'],true)===['<receipt-separate@us-east-1.amazonses.com>'],
+    'An authenticated reply with only the direct SES delivery and older mail reopens the exact Done thread');
+$expect($news && $news['thread_id']===$find('news-again')['thread_id'] && $news['thread_id']===$find('news-without-marker')['thread_id']
+    && (int)$news['thread_id']!==$readerThread
     && $store->inboxThread((int)$news['thread_id'])['source']==='email','Repeated newsletter replies form a separate linked email thread');
-$expect((int)$db->execute_query("SELECT COUNT(*) FROM marketing_inbox_messages WHERE direction='inbound' AND sender_email=?",[$reader])->fetch_column()===4,
-    'Only the four verified replies survive duplicate UIDs and a reindex');
+$expect((int)$db->execute_query("SELECT COUNT(*) FROM marketing_inbox_messages WHERE direction='inbound' AND sender_email=?",[$reader])->fetch_column()===6,
+    'Only the six verified replies survive duplicate UIDs and a reindex');
 $expect((int)$db->execute_query('SELECT COUNT(*) FROM marketing_inbox_attachments WHERE message_id=?',[$news['id']])->fetch_column()===1,
     'A validated attachment is retained for a tracked newsletter reply');
-$manualTarget = messageMonkeyReplyTarget($db, parseInboundEmail($incoming[17]), manual: true);
+$manualTarget = messageMonkeyReplyTarget($db, parseInboundEmail($incoming[23]), manual: true);
 $expect(($manualTarget['thread'] ?? 0) === $readerThread,
     'Manual filing can still match a verified delivery when a mail client removes the marker');
 foreach (['wrong-region','wrong-domain','disabled-tracking','sender-failed','wrong-connection','conflicting','autoresponder','extra-address','wrong-alias','moed-marker',
-    'ses-without-marker','wrong-marker','unrelated-parent','unrelated-ses','ordinary-inbound'] as $ignored) {
+    'wrong-marker','unrelated-parent','unrelated-ses','ordinary-inbound','no-parent','untrusted-parent','other-connection',
+    'ambiguous-parent','multiple-parents','invalid-marker','untracked-parent','unknown-parent','other-region'] as $ignored) {
     $expect(!$find($ignored) && !inboundImportWasRecorded($db,hash('sha256','message-id:gateway-'.$ignored.'@example.test',true)),
         'An unmatched candidate stays in Proton without a receipt for '.$ignored);
 }

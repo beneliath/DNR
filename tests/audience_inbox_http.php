@@ -20,9 +20,13 @@ audienceHttpExpect($conn->query('SELECT gateway_confirmed,campaign_replies,surve
 $sourcePanel=$admin($inboxPath.'&panel=sources');
 audienceHttpExpect(str_contains($sourcePanel['body'],'MOED Correspondence') && str_contains($sourcePanel['body'],'Confirm Email Routing below'),
     'The administrator sees how to label messages and that import requires confirmed routing');
-audienceHttpExpect(str_contains($sourcePanel['body'],'MessageMonkey Replies') && str_contains($sourcePanel['body'],'fileinto')
-    && str_contains($sourcePanel['body'],'In-Reply-To') && str_contains($sourcePanel['body'],'header :contains "References" "@replies.message-monkey.invalid&gt;"'),
-    'The administrator sees the separate Proton reply filter requiring a MessageMonkey reference');
+$sieve=preg_replace('/\s+/',' ',html_entity_decode($sourcePanel['body'],ENT_QUOTES|ENT_HTML5,'UTF-8'));
+audienceHttpExpect(str_contains($sieve,'fileinto "MessageMonkey Replies"')
+    && str_contains($sieve,'anyof ( header :contains "In-Reply-To" [".amazonses.com>", "@amazonses.com>"], '
+        .'allof ( not exists "In-Reply-To", header :contains "References" "@replies.message-monkey.invalid>", '
+        .'header :contains "References" [".amazonses.com>", "@amazonses.com>"]')
+    && substr_count($sieve,'@replies.message-monkey.invalid>')===1,
+    'The Proton filter admits direct SES replies and requires a tracking reference for ancestor-only matches');
 audienceHttpExpect(str_contains($sourcePanel['body'],'+mm.')&&str_contains($sourcePanel['body'],'Waiting for a receiving test'),'Sources displays the account-bound test address and honest receiving status');
 try{$conn->query("UPDATE marketing_inbox_route_receipts SET sender_verified=1 WHERE 1=0");throw new RuntimeException('Web identity rewrote receiving evidence');}catch(mysqli_sql_exception $e){audienceHttpExpect($e->getCode()===1142,'Web identity cannot rewrite existing receiving evidence');}
 require_once $source.'/inbound_ingestion_helpers.php';require_once $source.'/audience_inbox_runtime.php';
@@ -46,6 +50,7 @@ $key=hash('sha256','inbox-fixture');$tid=$ib->inboxReceive('direct',0,'inbox-per
 audienceHttpExpect($ib->inboxReceive('direct',0,'inbox-person@example.test','','Changed duplicate','Duplicate',$key,true)===$tid&&count($ib->inboxMessages($tid))===1,'Replay does not append or modify inbound message');
 $seen=(int)$ib->inboxThread($tid)['last_message_id'];
 $beforeReply=$editor($inboxPath.'&thread='.$tid);
+audienceHttpExpect(str_contains($beforeReply['body'],'class="inbox-message-count">1 message</span>'),'The first message has a singular count');
 audienceHttpExpect(str_contains($beforeReply['body'],'"lastMessage":'.$seen.','),'Automatic read uses the newest visible item');
 $reply=$ib->inboxReceive('email',0,'inbox-person@example.test','','Re: subject','Thread reply',hash('sha256','reply'),true,['<inbox-original@example.test>']);audienceHttpExpect($reply===$tid,'Reference and exact sender join existing conversation');
 $later=(int)$ib->inboxThread($tid)['last_message_id'];
@@ -69,6 +74,11 @@ $filteredInbox=$inboxPath.'&source=direct&label='.$label;
 $workspace=$editor($filteredInbox);
 audienceHttpExpect($workspace['status']===200&&str_contains($workspace['body'],'"thread":0')&&!str_contains($workspace['body'],'data-inbox-inline')&&str_contains($workspace['body'],'Choose a Conversation'),'Filtered Inbox leaves conversations unselected until the user chooses one');
 $openedWorkspace=$editor($filteredInbox.'&thread='.$tid);audienceHttpExpect(str_contains($openedWorkspace['body'],'data-inbox-inline')&&str_contains($openedWorkspace['body'],'Mark as Unread'),'An explicitly chosen conversation opens with reply and unread controls');
+audienceHttpExpect(str_contains($workspace['body'],'class="inbox-message-count">4 messages</span>')
+    && str_contains($openedWorkspace['body'],'Conversation History</span><span>4 messages</span>')
+    && str_contains($openedWorkspace['body'],'href="#inbox-reply"')
+    && str_contains($openedWorkspace['body'],'id="inbox-reply"'),
+    'Conversation cards count the full history including notes and the toolbar links to the reply editor');
 audienceHttpExpect(str_contains($workspace['body'],'inbox-label-tag">Stage6 label')&&preg_match('/<span class="inbox-date">\d{4}-\d{2}-\d{2}<\/span> <span class="inbox-clock"><svg .*?<\/svg><span>\d{1,2}:\d\d [AP]M /',$workspace['body']),'Conversation list shows assigned labels and full year-first timestamps with a clock');
 $thread=$ib->inboxThread($tid);$completed=$editor($filteredInbox,['csrf_token'=>$inboxCsrf,'action'=>'inbox_thread','thread_id'=>$tid,'version'=>$thread['version'],'operation'=>'done']);
 audienceHttpExpect($completed['status']===302&&str_contains($completed['headers'],'source=direct')&&str_contains($completed['headers'],'label='.$label)&&!str_contains($completed['headers'],'thread='),'Completing a conversation returns to its filtered queue');
@@ -212,8 +222,9 @@ audienceHttpExpect($protonConversation !== false && str_contains($protonConversa
     && str_contains($protonConversation,'Archived &lt;b&gt;plain text&lt;/b&gt;')
     && !str_contains($protonConversation,'Not queued')
     && str_contains($protonConversation,'Earlier message labeled later')
-    && strpos($protonConversation,'Earlier message labeled later') < strpos($protonConversation,'Archived &lt;b&gt;'),
-    'Externally sent mail shows safe text, correct provenance and chronological history');
+    && strpos($protonConversation,'Archived &lt;b&gt;') < strpos($protonConversation,'Earlier message labeled later')
+    && strpos($protonConversation,'Earlier message labeled later') < strpos($protonConversation,'Original labeled email'),
+    'Externally sent mail shows safe text, correct provenance and newest-first history even after a late import');
 $profileCopies = $editor($correspondencePath)['body'];
 audienceHttpExpect(substr_count($profileCopies,'Proton conversation title')===1
     && str_contains($profileCopies,'Last sent by Sent Identity') && !str_contains($profileCopies,'Archived &lt;b&gt;'),
@@ -381,10 +392,36 @@ $purgeAttachmentId=(int)$ib->one('SELECT id FROM marketing_inbox_attachments WHE
 $purgeDraft=$ib->saveInboxDraft(['thread_id'=>$purgeOne,'subject'=>'Unsent purge draft','body_html'=>'<p>Remove this draft</p>']);
 $ib->inboxReplyRoute('thread',$purgeOne);
 $ib->inboxMarkRead($purgeOne,true);
+$bulkPair=static fn()=>[$purgeOne.':'.$ib->inboxThread($purgeOne)['version'],$purgeTwo.':'.$ib->inboxThread($purgeTwo)['version']];
+$ib->inboxThreadOperation($purgeOne,(int)$ib->inboxThread($purgeOne)['version'],'done');
+foreach([$purgeOne,$purgeTwo]as$purgeId)$ib->inboxThreadOperation($purgeId,(int)$ib->inboxThread($purgeId)['version'],'trash');
+$restore=['csrf_token'=>$inboxCsrf,'action'=>'inbox_thread_bulk_restore','threads'=>$bulkPair()];
+$staleRestore=$restore;
+$staleRestore['threads'][1]=$purgeTwo.':'.((int)$ib->inboxThread($purgeTwo)['version']-1);
+audienceHttpExpect($editor($inboxPath.'&status=trash',$staleRestore+['format'=>'json'])['status']===422
+    &&$ib->inboxThread($purgeOne)['status']==='trash','A stale selection rolls back the entire restore');
+$restored=$editor($inboxPath.'&status=trash&source=direct&thread='.$purgeOne,$restore);
+audienceHttpExpect($restored['status']===302&&str_contains($restored['headers'],'status=trash')&&str_contains($restored['headers'],'source=direct')
+    &&!str_contains($restored['headers'],'thread=')&&$ib->inboxThread($purgeOne)['status']==='done'&&$ib->inboxThread($purgeTwo)['status']==='todo',
+    'Editors can restore each conversation to its original folder and keep the Trash filters');
+$donePath=$inboxPath.'&status=done&sort=oldest';
+$editorDone=$editor($donePath)['body'];
+audienceHttpExpect(str_contains($editorDone,'inbox_thread_bulk_reopen')&&!str_contains($editorDone,'inbox_thread_bulk_restore')
+    &&!str_contains($editorDone,'inbox_thread_bulk_purge'),'Done offers only Reopen Selected');
+foreach(['inbox_thread_bulk_restore','inbox_thread_bulk_reopen']as$bulkAction){
+    $wrongFolder=$editor($donePath,['csrf_token'=>$inboxCsrf,'action'=>$bulkAction,'threads'=>$bulkPair(),'format'=>'json']);
+    audienceHttpExpect($wrongFolder['status']===422&&$ib->inboxThread($purgeOne)['status']==='done','Wrong-folder selections cannot change conversations via '.$bulkAction);
+}
+$ib->inboxThreadOperation($purgeTwo,(int)$ib->inboxThread($purgeTwo)['version'],'done');
+$reopened=$editor($donePath,['csrf_token'=>$inboxCsrf,'action'=>'inbox_thread_bulk_reopen','threads'=>$bulkPair()]);
+audienceHttpExpect($reopened['status']===302&&str_contains($reopened['headers'],'status=done')&&str_contains($reopened['headers'],'sort=oldest')
+    &&$ib->inboxThread($purgeOne)['status']==='todo'&&$ib->inboxThread($purgeTwo)['status']==='todo','Editors can reopen multiple Done conversations');
 foreach([$purgeOne,$purgeTwo]as$purgeId){$row=$ib->inboxThread($purgeId);$ib->inboxThreadOperation($purgeId,(int)$row['version'],'trash');}
 $purgeOneVersion=(int)$ib->inboxThread($purgeOne)['version'];$purgeTwoVersion=(int)$ib->inboxThread($purgeTwo)['version'];
 $editorTrash=$editor($inboxPath.'&status=trash&thread='.$purgeOne);$adminTrash=$admin($inboxPath.'&status=trash&thread='.$purgeOne);
-audienceHttpExpect(!str_contains($editorTrash['body'],'inbox-trash-bulk')&&!str_contains($editorTrash['body'],'inbox-purge-button')&&str_contains($adminTrash['body'],'inbox-trash-bulk')&&str_contains($adminTrash['body'],'inbox-purge-button'),'Only administrators see Trash purge controls');
+audienceHttpExpect(str_contains($editorTrash['body'],'inbox_thread_bulk_restore')&&str_contains($adminTrash['body'],'inbox_thread_bulk_restore')
+    &&!str_contains($editorTrash['body'],'inbox_thread_bulk_reopen'),'Both roles can restore selected conversations in Trash');
+audienceHttpExpect(!str_contains($editorTrash['body'],'inbox_thread_bulk_purge')&&!str_contains($editorTrash['body'],'inbox-purge-button')&&str_contains($adminTrash['body'],'inbox_thread_bulk_purge')&&str_contains($adminTrash['body'],'inbox-purge-button'),'Only administrators see Trash purge controls');
 $bulkPurge=['csrf_token'=>$adminInboxCsrf,'action'=>'inbox_thread_bulk_purge','threads'=>[$purgeOne.':'.$purgeOneVersion,$purgeTwo.':'.$purgeTwoVersion]];
 audienceHttpExpect($editor($inboxPath.'&status=trash',array_replace($bulkPurge,['csrf_token'=>$inboxCsrf]))['status']===403&&$ib->inboxThread($purgeOne),'Editors cannot purge Trash by direct request');
 $lockedPurge=$admin($inboxPath.'&status=trash',$bulkPurge);
@@ -495,7 +532,7 @@ try {
         $conn->execute_query("UPDATE marketing_service_mail SET state='accepted',provider_message_id=?,provider_region='us-east-1',
             recipient_hash=?,delivery_started_at=UTC_TIMESTAMP() WHERE id=?",['receipt-'.$sample,audienceDispatchEmailHash($reader),$prepared['service_mail_id']]);
     }
-    $conn->execute_query("UPDATE marketing_inbox_threads SET status='done' WHERE id=?",[$newThread]);
+    $conn->execute_query("UPDATE marketing_inbox_threads SET status='done' WHERE audience_id=1 AND contact_id=?",[$readerId]);
     $campaignDraft=['from_email'=>$publicAddress,'tracking'=>['inbox'=>true]];
     $replySnapshot=['draft'=>$campaignDraft,'base'=>'https://inbox.example.test','reply_to'=>$ib->inboxCampaignReplyTo($campaignDraft)];
     audienceHttpExpect($replySnapshot['reply_to']===$publicAddress

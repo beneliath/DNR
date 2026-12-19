@@ -41,7 +41,22 @@ function renderAudienceInbox(AudienceStore $store,array $audience,string $messag
                     break;
                 case 'inbox_template_operation':$operation=audienceText($_POST,'operation',20);if($operation==='delete'){if(!$canDelete){http_response_code(403);throw new InvalidArgumentException('Deleting message templates requires an administrator.');}requireRecentAdminElevation($url($templateView));}$store->inboxTemplateOperation($id,$version,$operation);$redirect=$url($templateView);$message=match($operation){'archive'=>'Template archived. It is no longer available when composing a message.','restore'=>'Template restored and ready to use.',default=>'Template permanently deleted. Conversation history was kept.'};break;
                 case 'inbox_thread':$operation=audienceText($_POST,'operation',20);if($operation==='purge'){if(!$canDelete){http_response_code(403);throw new InvalidArgumentException('Permanently deleting a conversation requires an administrator.');}requireRecentAdminElevation($url(['status'=>'trash','thread'=>$threadId]));}$store->inboxThreadOperation($threadId,$version,$operation,$_POST);if($operation!=='labels')$redirect=$url();$message=$operation==='purge'?'Conversation permanently deleted.':'Conversation updated.';break;
-                case 'inbox_thread_bulk_purge':if(!$canDelete){http_response_code(403);throw new InvalidArgumentException('Permanently deleting conversations requires an administrator.');}requireRecentAdminElevation($url(['status'=>'trash']));$count=$store->inboxPurgeThreads($_POST['threads']??[]);$redirect=$url(['status'=>'trash']);$message=$count.' conversations permanently deleted.';break;
+                case 'inbox_thread_bulk_restore':
+                case 'inbox_thread_bulk_reopen':
+                case 'inbox_thread_bulk_purge':
+                    [$operation,$folder,$result]=match($action){
+                        'inbox_thread_bulk_restore'=>['restore','trash','restored'],
+                        'inbox_thread_bulk_reopen'=>['todo','done','reopened'],
+                        'inbox_thread_bulk_purge'=>['purge','trash','permanently deleted'],
+                    };
+                    $redirect=$url(['status'=>$folder]);
+                    if($operation==='purge'){
+                        if(!$canDelete){http_response_code(403);throw new InvalidArgumentException('Permanently deleting conversations requires an administrator.');}
+                        requireRecentAdminElevation($redirect);
+                    }
+                    $count=$store->inboxBulkThreadOperation($_POST['threads']??[],$operation);
+                    $message=$count.($count===1?' conversation ':' conversations ').$result.'.';
+                    break;
                 case 'inbox_read':$store->inboxMarkRead($threadId,($_POST['read']??'')==='1',
                     (int)($_POST['through']??0),(int)($_POST['observed']??-1));if(($_POST['read']??'')!=='1')$redirect=$url(['selection'=>'none']);$message='Read status updated.';break;
                 case 'inbox_forward':
