@@ -1,6 +1,7 @@
 <?php
 $activeIndex=array_search($threadId,array_map('intval',array_column($list['items'],'id')),true);
 $threadDraft=null;foreach($drafts as$d)if((int)$d['thread_id']===$threadId){$threadDraft=$d;break;}
+$replyUrl=($threadDraft ? $url(['panel'=>'compose','draft'=>(int)$threadDraft['id']]) : '').'#inbox-reply';
 $sendBlocked=!$canSend||!$readiness['ready']||$replyReasons;
 $folder = $thread['folder'] ?? $thread['status'];
 $fromProtonLabel = $thread['source'] === 'direct' && (int)($thread['source_ref'] ?? 0) === AUDIENCE_INBOX_PROTON_LABEL;
@@ -18,6 +19,7 @@ $directions=$sort==='oldest'?[-1=>'Older',1=>'Newer']:[-1=>'Newer',1=>'Older'];
     <div class="inbox-conversation-toolbar">
         <details class="inbox-labels-picker"><summary><?php $icon('label'); ?>Labels<?php foreach($labels as$l)if(in_array((int)$l['id'],$thread['labels'],true)): ?><span class="inbox-label-tag"><?= $h($l['name']) ?></span><?php endif; ?></summary><div class="inbox-toolbar-popover"><form method="post"><?php $form('inbox_thread',['thread_id'=>$threadId,'version'=>$thread['version'],'operation'=>'labels']); ?><?php if(!$labels): ?><p>No labels yet. <a href="<?= $h($url(['panel'=>'labels','new'=>1])) ?>">Create a Label</a></p><?php else: ?><?php foreach($labels as$l): ?><label class="inbox-check"><input type="checkbox" name="labels[]" value="<?= (int)$l['id'] ?>"<?= in_array((int)$l['id'],$thread['labels'],true)?' checked':'' ?>><?= $h($l['name']) ?></label><?php endforeach; ?><button class="primary">Apply Labels</button><?php endif; ?></form></div></details>
         <form method="post"><?php $form('inbox_read',['thread_id'=>$threadId,'read'=>0]); ?><button type="submit" class="inbox-mark-unread"><?php $icon('email'); ?>Mark as Unread</button></form>
+        <?php if($thread['status']!=='trash'): ?><a class="button inbox-jump-reply" href="<?= $h($replyUrl) ?>"><?php $icon('reply'); ?>Jump to Reply</a><?php endif; ?>
         <?php if($forwardMessages): ?><button type="button" class="inbox-forward-button" data-open-dialog="inbox-forward-dialog" aria-haspopup="dialog"><?php $icon('forward'); ?>Forward Email</button><?php endif; ?>
         <span class="inbox-top-spacer"></span>
         <?php if($thread['status']!=='trash'): ?><form method="post"><?php $form('inbox_thread',['thread_id'=>$threadId,'version'=>$thread['version'],'operation'=>'trash']); ?><button class="action-icon-button inbox-icon-button inbox-move-to-trash" aria-label="Move to Trash" data-tooltip="Move to Trash"><?php $icon('move-to-trash'); ?></button></form><?php elseif($canDelete): ?><form method="post" data-admin-unlock-required data-confirm="Permanently delete this conversation and all its messages, drafts, and attachments from Inbox? This cannot be undone. Delivery receipts are kept."><?php $form('inbox_thread',['thread_id'=>$threadId,'version'=>$thread['version'],'operation'=>'purge']); ?><button type="submit" class="action-icon-button inbox-icon-button inbox-purge-button" data-admin-unlock-required aria-label="Permanently Delete Conversation" data-tooltip="Delete Permanently (Admin Unlock Required)"><?= actionIconSvg('delete') ?></button></form><?php endif; ?>
@@ -41,9 +43,9 @@ $directions=$sort==='oldest'?[-1=>'Older',1=>'Newer']:[-1=>'Newer',1=>'Older'];
 <?php if($forwardMessages) include __DIR__.'/inbox-forward-dialog.php'; ?>
 <div class="inbox-conversation-content">
     <?php if($messageTotal>$messageSize): ?><?php audiencePagination(['total'=>$messageTotal,'page'=>$messagePage,'size'=>$messageSize,'page_key'=>'message_page','size_key'=>'message_size','label'=>'Conversation Message Pages','params'=>['thread'=>$threadId,'page'=>$list['page'],'per_page'=>$list['per_page']??25,'before'=>$before],'url'=>$filterUrl]); ?><?php endif; ?>
-    <div class="inbox-history-label"><span>Conversation History</span><span><?= (int)$messageTotal ?> <?= $messageTotal===1?'message':'messages' ?></span></div>
+    <div class="inbox-history-label"><span>Conversation History</span><span><?= $messageCount($messageTotal) ?></span></div>
     <div class="inbox-messages">
-        <?php foreach($messages as$m): ?>
+        <?php foreach(array_reverse($messages) as$m): ?>
         <article class="inbox-message inbox-message-<?= $h($m['direction']) ?>" id="message-<?= (int)$m['id'] ?>">
             <header><span class="inbox-message-author"><?php if($m['direction']==='comment')$icon('note');elseif($m['direction']==='outbound')$icon('reply'); ?><strong><?= $h($m['sender_name']?:$m['sender_email']?:'Team member') ?></strong><span><?= $m['direction']==='comment'?'Internal note':($m['direction']==='outbound'?'Reply':'To your team') ?></span></span><?php $time($m['occurred_at']); ?></header>
             <?php if (!empty($m['forwards'])): ?>
@@ -63,9 +65,9 @@ $directions=$sort==='oldest'?[-1=>'Older',1=>'Newer']:[-1=>'Newer',1=>'Older'];
         <?php endforeach; ?>
     </div>
     <?php if($thread['status']!=='trash'): ?>
-    <details class="inbox-reply-composer" open>
+    <details class="inbox-reply-composer" id="inbox-reply" open>
         <summary><?php $icon('reply'); ?>Reply To <?= $h($thread['sender_name']?:$thread['sender_email']) ?></summary>
-        <?php if($threadDraft): ?><div class="inbox-resume-draft"><p>You have a saved draft for this conversation.</p><a class="button primary" href="<?= $h($url(['panel'=>'compose','draft'=>(int)$threadDraft['id']])) ?>">Continue Draft <?php $icon('arrow'); ?></a></div>
+        <?php if($threadDraft): ?><div class="inbox-resume-draft"><p>You have a saved draft for this conversation.</p><a class="button primary" href="<?= $h($replyUrl) ?>">Continue Draft <?php $icon('arrow'); ?></a></div>
         <?php else: ?>
         <form method="post" class="inbox-compose-form inbox-inline-compose" data-inbox-compose data-inbox-inline>
             <?php $form('inbox_draft_save',['draft_id'=>0,'version'=>0,'thread_id'=>$threadId,'contact_id'=>$thread['contact']['id']??0,'from_name'=>$displayName,'subject'=>mb_substr('Re: '.$thread['subject'],0,250),'include_optout'=>1]); ?>

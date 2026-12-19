@@ -27,9 +27,10 @@ function messageMonkeyReplyTarget(mysqli $db, array $message, bool $lock = false
 
     // A new reply to unrelated mail must not inherit an old match deeper in the chain.
     $parent = null;
-    if (preg_match_all('/^In-Reply-To:[^\r\n]*(?:\r?\n[ \t]+[^\r\n]*)*/mi', $headers, $fields)) {
-        $parents = audienceInboxReferences($fields[0][0], includeMessageId: false);
-        if (count($fields[0]) !== 1 || count($parents) !== 1) return null;
+    $parentFields = inboundEmailHeaderValues($headers, 'In-Reply-To');
+    if ($parentFields) {
+        $parents = audienceInboxReferences('In-Reply-To: '.$parentFields[0], includeMessageId: false);
+        if (count($parentFields) !== 1 || count($parents) !== 1) return null;
         $parent = $parents[0];
     }
     $ids = $markers = [];
@@ -39,8 +40,16 @@ function messageMonkeyReplyTarget(mysqli $db, array $message, bool $lock = false
             $ids[$ref] = $match[1];
         }
     }
-    if (!$ids || (!$manual && !$markers) || ($parent !== null && !isset($ids[$parent]))
-        || !protonCorrespondenceEnabled($db) || inboundImportWasRecorded($db, $message['deduplication_hash'])) return null;
+    if (!$ids || ($parent !== null && !isset($ids[$parent]))) return null;
+    $unmarked = !$manual && !$markers;
+    if ($unmarked) {
+        // A client may drop our marker. Require a single explicit SES parent, never an
+        // ancestor alone or a malformed marker skipped by the bounded reference parser.
+        $references = inboundEmailHeaderValues($headers, 'References');
+        if ($parent === null || $parentFields[0] !== $parent || count($references) > 1
+            || stripos($references[0] ?? '', '@replies.message-monkey.invalid') !== false) return null;
+    }
+    if (!protonCorrespondenceEnabled($db) || inboundImportWasRecorded($db, $message['deduplication_hash'])) return null;
 
     $share = $lock ? ' FOR SHARE' : '';
     $contacts = $db->execute_query('SELECT id FROM marketing_contacts WHERE audience_id=1
@@ -76,9 +85,9 @@ function messageMonkeyReplyTarget(mysqli $db, array $message, bool $lock = false
         if (!isset($ids[$ref]) && $region === 'us-east-1') $ref = '<'.$id.'@amazonses.com>';
         if (!isset($ids[$ref])) continue;
         $matched[$ref] = true;
-        // Manual filing also works when the sender's client strips the extra reference.
         if (($parent === null || $ref === $parent)
-            && ($manual || isset($markers[audienceInboxReplyReference($receipt['message_id'])]))) {
+            && ($manual || $unmarked || isset($markers[audienceInboxReplyReference($receipt['message_id'])]))) {
+            if ($unmarked && $confirmed) return null; // More than one receipt for this parent.
             $confirmed = true;
         }
         if (isset($receipt['thread'])) $threads[(int)$receipt['thread']] = true;

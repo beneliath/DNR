@@ -1970,7 +1970,7 @@ body.audience-app.audience-connections-mode{display:flex;flex-direction:column;h
 .audience-connections-mode [data-mm-whole-rows] [data-connection-row] td{height:var(--mm-row-height);padding-block:8px}
 [data-mm-whole-rows]{scroll-snap-type:y mandatory}
 [data-mm-whole-rows]>table>tbody>tr,
-[data-mm-whole-rows]>:is(.inbox-thread-item,.inbox-trash-row){scroll-snap-align:end none}
+[data-mm-whole-rows]>:is(.inbox-thread-item,.inbox-bulk-row){scroll-snap-align:end none}
 
 html .audience-app .audience-actions:has(>.action-icon-button,>form>.action-icon-button){column-gap:var(--audience-action-gap)}
 

@@ -469,7 +469,9 @@ async function exercise(engine, width, theme) {
             const selected = page.locator('.inbox-thread-item.selected');
             const other = page.locator('.inbox-thread-item:not(.selected)').first();
             assert.equal(await selected.locator('.inbox-thread-tags .inbox-source-tag').textContent(), 'Email Reply');
-            assert.equal(await other.locator('.inbox-thread-tags .inbox-source-tag:only-child').textContent(), 'Direct Message');
+            assert.equal(await other.locator('.inbox-thread-tags .inbox-source-tag').textContent(), 'Direct Message');
+            assert.equal(await selected.locator('.inbox-message-count').textContent(), '2 messages');
+            assert.equal(await other.locator('.inbox-message-count').textContent(), '1 message');
             for (const item of [selected, other]) {
                 assert.ok(await item.locator('.inbox-thread-tags').evaluate(row => {
                     const source = row.querySelector('.inbox-source-tag').getBoundingClientRect();

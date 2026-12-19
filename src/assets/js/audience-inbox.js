@@ -23,9 +23,11 @@
   const node = document.getElementById('inbox-config');
   if (!node) return;
   const config = JSON.parse(node.textContent);
+  const resumeReply = config.draftWorkspace && config.draft && location.hash === '#inbox-reply';
   // Selection belongs to the current visit. Reloading returns to an unselected list.
   if ((config.thread && !config.draftWorkspace) || (config.draftWorkspace && config.draft)) {
     const landing = new URL(location.href);
+    if (resumeReply) landing.hash = '';
     landing.searchParams.delete('thread'); landing.searchParams.delete('draft');
     landing.searchParams.delete('selection'); landing.searchParams.delete('before'); landing.searchParams.delete('message_page');
     if (config.draftWorkspace) landing.searchParams.set('panel','drafts');
@@ -92,13 +94,37 @@
     time.querySelector('.inbox-clock span').textContent = window.DnrUserTime.format(date,{hour:'numeric',minute:'2-digit',timeZoneName:'short'});
     time.title = window.DnrUserTime.format(date,{dateStyle:'full',timeStyle:'long'});
   };
+  const threadList = document.querySelector('.inbox-thread-list[data-page]');
+  const bulkForm = document.getElementById('inbox-thread-bulk');
+  const selections = () => threadList.querySelectorAll('input[name="threads[]"]');
+  function updateSelection() {
+    if (!bulkForm) return;
+    const boxes = selections();
+    const chosen = [...boxes].filter(input => input.checked).length;
+    const limit = Number(bulkForm.dataset.maxSelected);
+    const selectAll = bulkForm.querySelector('[data-inbox-select-all]');
+    selectAll.checked = chosen === boxes.length;
+    selectAll.indeterminate = chosen > 0 && chosen < boxes.length;
+    bulkForm.querySelector('[data-inbox-selected-count]').textContent = chosen > limit
+      ? `${chosen} Selected · Select up to ${limit}` : `${chosen} Selected`;
+    bulkForm.querySelectorAll('button[type="submit"]').forEach(button => { button.disabled = chosen === 0 || chosen > limit; });
+  }
+  if (bulkForm) {
+    bulkForm.querySelector('[data-inbox-select-all]').addEventListener('change',event => {
+      selections().forEach(input => { input.checked = event.target.checked; });
+      updateSelection();
+    });
+    threadList.addEventListener('change',updateSelection);
+    window.addEventListener('pageshow',updateSelection);
+    updateSelection();
+  }
   // Keep standard paging for keyboard/navigation and for Trash selections.
   // Scroll within the regular list by adjoining one window on either side.
-  const threadList = document.querySelector('.inbox-thread-list[data-page]');
   if (threadList && !['review','trash'].includes(threadList.dataset.folder)) {
     const pane = threadList.closest('.inbox-list');
     const restoreKey = 'inbox-visible:' + document.body.dataset.audienceKey;
     const rows = () => [...threadList.querySelectorAll('.inbox-thread-item')];
+    const listRow = link => link.closest('.inbox-bulk-row') || link;
     const tag = (items, page) => items.forEach(row => { row.dataset.window = page; });
     tag(rows(), threadList.dataset.page);
     const selected = threadList.querySelector('.selected');
@@ -150,9 +176,14 @@
         added.forEach(row => {
           if (Number(row.dataset.thread)===config.thread) { row.classList.add('selected'); row.setAttribute('aria-current','page'); }
         });
-        if (before) threadList.prepend(...added);
-        else threadList.append(...added);
-        current.filter(row => Math.abs(Number(row.dataset.window)-page)>=3 && !row.contains(document.activeElement)).forEach(row => row.remove());
+        if (before) threadList.prepend(...added.map(listRow));
+        else threadList.append(...added.map(listRow));
+        // Keep the loaded pages contiguous while a selection spans them.
+        const expired = current.filter(row => Math.abs(Number(row.dataset.window)-page)>=3).map(listRow);
+        if (!bulkForm || !expired.some(row => row.querySelector('input:checked'))) {
+          expired.filter(row => !row.contains(document.activeElement)).forEach(row => row.remove());
+        }
+        updateSelection();
         threadList.dataset.pages = next.dataset.pages;
         pager.replaceWith(nextPager);
         threadList.scrollTop += edge.getBoundingClientRect().top-y;
@@ -160,24 +191,6 @@
       } catch (_) { /* The shared page controls still work during a failed prefetch. */ }
       finally { loading = false; }
     }, {passive:true});
-  }
-  const trashBulk = document.getElementById('inbox-trash-bulk');
-  if (trashBulk) {
-    const selectAll = trashBulk.querySelector('[data-inbox-trash-all]');
-    const selections = [...document.querySelectorAll('[data-inbox-trash-select]')];
-    const count = trashBulk.querySelector('[data-inbox-trash-count]');
-    const submit = trashBulk.querySelector('[data-inbox-trash-delete]');
-    const update = () => {
-      const chosen = selections.filter(input => input.checked).length;
-      count.textContent = `${chosen} Selected`;
-      submit.disabled = chosen === 0;
-      selectAll.checked = chosen === selections.length;
-      selectAll.indeterminate = chosen > 0 && chosen < selections.length;
-    };
-    selectAll.addEventListener('change',() => { selections.forEach(input => { input.checked = selectAll.checked; }); update(); });
-    selections.forEach(input => input.addEventListener('change',update));
-    window.addEventListener('pageshow',update);
-    update();
   }
   const csrf = document.querySelector('input[name="csrf_token"]');
   const forwardSubmit = document.querySelector('[data-forward-submit]');
@@ -244,17 +257,39 @@
     root.closest('form').addEventListener('submit',() => { input.value = editor.innerHTML; });
   });
   const approvedForms = new WeakSet();
-  document.querySelectorAll('form[data-confirm]').forEach(form => form.addEventListener('submit',async event => {
+  document.querySelectorAll('form[data-confirm], #inbox-thread-bulk').forEach(form => form.addEventListener('submit',async event => {
+    const submitter = event.submitter;
+    const message = submitter?.dataset.confirm || form.dataset.confirm;
+    if (!message) return;
     // Inbox owns these confirmations; avoid the shared Audience form handler.
     event.stopImmediatePropagation();
     if (approvedForms.has(form)) { approvedForms.delete(form); return; }
-    event.preventDefault(); const submitter = event.submitter;
-    if (form.hasAttribute('data-admin-unlock-required') && !await window.DnrAdminUnlock?.request()) return;
-    if (await ask('Confirm Action',form.dataset.confirm,false,form.id === 'inbox-trash-bulk')) { approvedForms.add(form); form.requestSubmit(submitter || undefined); approvedForms.delete(form); }
+    event.preventDefault();
+    if ((form.hasAttribute('data-admin-unlock-required') || submitter?.hasAttribute('data-admin-unlock-required')) && !await window.DnrAdminUnlock?.request()) return;
+    if (await ask('Confirm Action',message,false,submitter?.value === 'inbox_thread_bulk_purge')) { approvedForms.add(form); form.requestSubmit(submitter || undefined); approvedForms.delete(form); }
   },true));
   const compose = document.querySelector('[data-inbox-compose]');
   let dirty = false, saving = false, lastTyped = 0;
   if (compose) {
+    const focusReply = () => {
+      const composer = compose.closest('.inbox-reply-composer');
+      if (composer) composer.open = true;
+      const editor = compose.querySelector('.inbox-editor');
+      editor.focus({preventScroll:true});
+      // Mobile scrolls the page. Desktop scrolls just the reader below its sticky toolbar.
+      const reader = compose.closest('.inbox-main');
+      const page = getComputedStyle(reader).overflowY === 'visible';
+      const top = document.querySelector(page ? '.inbox-top' : '.inbox-conversation-heading').getBoundingClientRect().bottom;
+      const bottom = page ? innerHeight : reader.getBoundingClientRect().bottom;
+      const offset = Math.max(0, (bottom - top - editor.offsetHeight) / 2);
+      (page ? window : reader).scrollBy({top:editor.getBoundingClientRect().top - top - offset,
+        behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+    };
+    document.querySelector('.inbox-jump-reply')?.addEventListener('click',event => {
+      event.preventDefault();
+      focusReply();
+    });
+    if (resumeReply) focusReply();
     compose.addEventListener('input',event => { if (event.target.matches('[data-inbox-template]')) return; dirty = true; lastTyped = Date.now(); });
     const save = async () => {
       if (saving) throw new Error('Wait for the current save to finish.'); saving = true;

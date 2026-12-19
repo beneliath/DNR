@@ -24,7 +24,7 @@
     <p>Use <strong>Send Reply</strong> in MessageMonkey to keep the conversation together. With <?= $h($routing['proton_recipient']) ?> as your sending address, MessageMonkey uses it for both From and Reply-To.</p>
     <details>
         <summary>Set Up Automatic Reply Tracking</summary>
-        <p>Create a label named <strong>MessageMonkey Replies</strong> in Proton Mail. Under Settings → All settings → Filters, add this Sieve filter for new mail. Keep the separate MOED Correspondence label for messages you select yourself.</p>
+        <p>In Proton Mail, create the <strong>MessageMonkey Replies</strong> label if needed. Under Settings → All settings → Filters, add this Sieve filter for new mail or replace the existing MessageMonkey filter. Keep the separate MOED Correspondence label for messages you select yourself.</p>
         <pre style="white-space:pre-wrap;overflow-wrap:anywhere"><code>require ["fileinto", "include", "environment", "variables", "relational", "comparator-i;ascii-numeric", "spamtest"];
 
 if allof (environment :matches "vnd.proton.spam-threshold" "*",
@@ -38,15 +38,18 @@ if allof (
     not address :is "From" <?= $h(json_encode($routing['proton_recipient'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)) ?>,
     not exists "Cc",
     not exists "Bcc",
-    header :contains "References" "@replies.message-monkey.invalid&gt;",
     anyof (
         header :contains "In-Reply-To" [".amazonses.com&gt;", "@amazonses.com&gt;"],
-        allof (not exists "In-Reply-To", header :contains "References" [".amazonses.com&gt;", "@amazonses.com&gt;"])
+        allof (
+            not exists "In-Reply-To",
+            header :contains "References" "@replies.message-monkey.invalid&gt;",
+            header :contains "References" [".amazonses.com&gt;", "@amazonses.com&gt;"]
+        )
     )
 ) {
     fileinto "MessageMonkey Replies";
 }</code></pre>
-        <p>This rule only labels replies that carry a MessageMonkey reference. MessageMonkey verifies the sender and matches the reference to the original delivery before importing. If the sender’s email app drops the reference, use MOED Correspondence to file the message manually.</p>
+        <p>Proton may label replies to other Amazon SES emails. MessageMonkey checks the authenticated sender and original delivery before reading the message body. If a mail app drops the tracking reference, a direct reply to a verified delivery can still reopen the conversation in To Do. Use MOED Correspondence to file older or unmatched replies manually.</p>
     </details>
     <div class="inbox-routing-result" role="status">
         <?php if (!$settings['gateway_confirmed']): ?>Confirm Email Routing below to enable label imports.

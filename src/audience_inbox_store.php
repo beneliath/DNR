@@ -186,7 +186,9 @@ trait AudienceInbox
             $offset=0;
         }
         $lead = (int)($withNeighbors && $offset>0);
-        $items = $this->all("SELECT t.*,$folder folder,t.last_message_id>$read unread,LEFT(m.body_text,180) preview,m.direction
+        $items = $this->all("SELECT t.*,$folder folder,t.last_message_id>$read unread,LEFT(m.body_text,180) preview,m.direction,
+            (SELECT COUNT(*) FROM marketing_inbox_messages history
+                WHERE history.audience_id=t.audience_id AND history.thread_id=t.id) message_count
             FROM marketing_inbox_threads t JOIN marketing_inbox_messages m ON m.id=t.last_message_id AND m.audience_id=t.audience_id
             WHERE $where ORDER BY t.last_activity_at $direction,t.id $direction LIMIT ? OFFSET ?",
             [...$p,$size+$lead+(int)$withNeighbors,$offset-$lead]);
@@ -214,11 +216,9 @@ trait AudienceInbox
     }
     public function inboxMessages(int $thread,int $before=0,int $page=1,int $size=100):array
     {
-        $conversation=$this->inboxThread($thread);$size=audiencePageSize(['per_page'=>$size],'per_page',100);$page=max(1,$page);
-        // The two read-only mailboxes can deliver the same conversation out of order.
-        $order = $conversation['source']==='direct' && (int)$conversation['source_ref']===AUDIENCE_INBOX_PROTON_LABEL
-            ? 'm.occurred_at DESC, m.id DESC' : 'm.id DESC';
-        $messages=$this->all('SELECT m.*,('.self::PROTON_REPLY_SQL.') proton_reply,s.state delivery_state,s.error_message delivery_error,s.provider_message_id FROM marketing_inbox_messages m LEFT JOIN marketing_service_mail s ON s.id=m.service_mail_id AND s.audience_id=m.audience_id WHERE m.audience_id=? AND m.thread_id=?'.($before?' AND m.id<?':'').' ORDER BY '.$order.' LIMIT ? OFFSET ?',[...($before?[$this->audienceId,$thread,$before]:[$this->audienceId,$thread]),$size,($page-1)*$size]);
+        $this->inboxThread($thread);$size=audiencePageSize(['per_page'=>$size],'per_page',100);$page=max(1,$page);
+        // Mail may arrive out of order. Page by message time, with a stable tie-breaker.
+        $messages=$this->all('SELECT m.*,('.self::PROTON_REPLY_SQL.') proton_reply,s.state delivery_state,s.error_message delivery_error,s.provider_message_id FROM marketing_inbox_messages m LEFT JOIN marketing_service_mail s ON s.id=m.service_mail_id AND s.audience_id=m.audience_id WHERE m.audience_id=? AND m.thread_id=?'.($before?' AND m.id<?':'').' ORDER BY m.occurred_at DESC, m.id DESC LIMIT ? OFFSET ?',[...($before?[$this->audienceId,$thread,$before]:[$this->audienceId,$thread]),$size,($page-1)*$size]);
         $events=[];$attachments=[];
         $mailIds=array_values(array_unique(array_filter(array_column($messages,'service_mail_id'))));
         if($mailIds)foreach($this->all('SELECT service_mail_id,event_type,event_at FROM marketing_inbox_delivery_events WHERE audience_id=? AND service_mail_id IN ('.implode(',',array_fill(0,count($mailIds),'?')).') ORDER BY id',[$this->audienceId,...$mailIds])as$row){$id=$row['service_mail_id'];unset($row['service_mail_id']);$events[$id][]=$row;}
@@ -264,6 +264,8 @@ trait AudienceInbox
         if((int)$this->one('SELECT GET_LOCK(?,0) acquired',[$lock])['acquired']!==1)throw new InvalidArgumentException('A message is being sent. Wait for its receipt before changing this conversation.');
         try{$this->transaction(function()use($id,$version,$operation,$input){
             $t=$this->inboxThread($id,true);if((int)$t['version']!==$version)throw new InvalidArgumentException('This conversation changed. Reload before continuing.');
+            if($operation==='restore'&&$t['status']!=='trash')throw new InvalidArgumentException('Only conversations in Trash can be restored.');
+            if($operation==='todo'&&$t['status']!=='done')throw new InvalidArgumentException('Only conversations in Done can be reopened.');
             if(in_array($operation,['trash','purge'],true)&&$this->inboxForwardingInstalled())$this->cancelInboxForwards($id,$operation==='purge');
             if(in_array($operation,['todo','done','trash','restore'],true)){
                 if($operation==='trash')$this->write("UPDATE marketing_service_mail s JOIN marketing_inbox_messages m ON m.service_mail_id=s.id AND m.audience_id=s.audience_id SET s.state='cancelled',s.error_message='The conversation was moved to Trash.' WHERE m.audience_id=? AND m.thread_id=? AND (s.state='queued' OR (s.state='processing' AND s.delivery_started_at IS NULL))",[$this->audienceId,$id]);
@@ -295,18 +297,21 @@ trait AudienceInbox
             }else throw new InvalidArgumentException('Choose a supported conversation action.');
         });if($operation==='purge'&&function_exists('recordAuditEvent'))recordAuditEvent($this->db,['event_type'=>'marketing_inbox_conversation_purged','actor_user_id'=>$this->actorId,'actor_username'=>$this->actorLabel,'entity_type'=>'marketing_inbox_threads','entity_id'=>$id,'details'=>'Conversation and Inbox content permanently deleted.']);}finally{$this->one('SELECT RELEASE_LOCK(?) released',[$lock]);}
     }
-    public function inboxPurgeThreads(mixed $selected):int
+    public function inboxBulkThreadOperation(mixed $selected,string $operation):int
     {
-        if(!is_array($selected)||!array_is_list($selected)||!$selected||count($selected)>1000)throw new InvalidArgumentException('Select up to 1,000 conversations from Trash.');
+        if(!in_array($operation,['restore','todo','purge'],true))throw new InvalidArgumentException('Choose a supported conversation action.');
+        if(!is_array($selected)||!array_is_list($selected)||!$selected||count($selected)>1000)throw new InvalidArgumentException('Select up to 1,000 conversations.');
         $versions=[];
         foreach($selected as$value){
-            if(!is_string($value)||!preg_match('/\A([1-9][0-9]*):([1-9][0-9]*)\z/D',$value,$match))throw new InvalidArgumentException('Reload Trash and select conversations again.');
+            if(!is_string($value)||!preg_match('/\A([1-9][0-9]*):([1-9][0-9]*)\z/D',$value,$match))throw new InvalidArgumentException('Reload the list and select conversations again.');
             $id=filter_var($match[1],FILTER_VALIDATE_INT);$version=filter_var($match[2],FILTER_VALIDATE_INT);
-            if($id===false||$version===false||isset($versions[$id]))throw new InvalidArgumentException('Reload Trash and select conversations again.');
+            if($id===false||$version===false||isset($versions[$id]))throw new InvalidArgumentException('Reload the list and select conversations again.');
             $versions[$id]=$version;
         }
         ksort($versions,SORT_NUMERIC);
-        $this->transaction(function()use($versions){foreach($versions as$id=>$version)$this->inboxThreadOperation($id,$version,'purge');});
+        $this->transaction(function()use($versions,$operation){
+            foreach($versions as$id=>$version)$this->inboxThreadOperation($id,$version,$operation);
+        });
         return count($versions);
     }
     private function inboxNotify(int $thread,int $message,string $kind,bool $inAppOnly=false):void

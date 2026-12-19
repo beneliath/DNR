@@ -9,7 +9,7 @@ const {execFileSync} = require('node:child_process');
 const {webkit} = require(process.env.DNR_PLAYWRIGHT_MODULE || 'playwright');
 const checkListReload = require('./helpers/list-reload.cjs');
 const root = path.resolve(__dirname, '../..');
-const render = state => execFileSync('php', ['tests/browser/audience-mobile-inbox-fixture.php', state], {cwd:root, encoding:'utf8'});
+const render = (state, folder = '') => execFileSync('php', ['tests/browser/audience-mobile-inbox-fixture.php', state, folder], {cwd:root, encoding:'utf8'});
 const views = {list:render(''), thread:render('thread')};
 const poses = [[382,580,618], [594,368,406], [669,867,902], [951,585,620], [385,571,609]];
 const settle = page => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -44,6 +44,10 @@ async function fits(page, selector) {
             page.on('pageerror', error => errors.push(error.message));
             await page.goto('https://foldable.test/audience.php?view=inbox&thread=1');
             const editor = page.locator('.inbox-editor').first();
+            await page.locator('.inbox-reply-composer > summary').tap();
+            await page.getByRole('link',{name:'Jump to Reply'}).tap();
+            assert.ok(await editor.evaluate(el => el === document.activeElement),'Jump to Reply opens and focuses the collapsed editor');
+            await fits(page,'.inbox-inline-compose .inbox-editor');
             await editor.fill('Keep this unsent reply while folding and rotating.');
             for (const [width,small,large] of poses) {
                 for (const height of [small,large]) {
@@ -96,8 +100,14 @@ async function fits(page, selector) {
             if (url.searchParams.has('inbox_api') || url.pathname==='/admin_unlock_status.php') {
                 return route.fulfill({json:{items:[],settings:{},unlocked:false}});
             }
+            if (route.request().method()==='POST') {
+                return route.request().isNavigationRequest() ? route.fulfill({status:204}) : route.fulfill({json:{presence:[]}});
+            }
             if (url.searchParams.has('inbox_edge')) edges.push(url.searchParams);
-            return route.fulfill({contentType:'text/html',body:render('window-'+(url.searchParams.get('page')||'1'))});
+            const folder = url.searchParams.get('status') || '';
+            const state = url.searchParams.has('draft') ? 'draft' : url.searchParams.has('saved') ? 'saved'
+                : url.searchParams.has('thread') ? 'thread' : folder==='trash' ? '' : 'window-'+(url.searchParams.get('page')||'1');
+            return route.fulfill({contentType:'text/html',body:render(state,folder)});
         });
         await page.goto('https://windows.test/audience.php?view=inbox&q=newsletter&sort=oldest&per_page=10');
         const list = page.locator('.inbox-thread-list');
@@ -132,6 +142,90 @@ async function fits(page, selector) {
         assert.deepEqual(edges.map(params=>params.get('inbox_edge').split(':').at(-1)),['10','20','30','11']);
         assert(edges.every(params=>params.get('q')==='newsletter' && params.get('sort')==='oldest' && !params.has('thread')));
         assert.equal(await page.locator('.inbox-list [data-mm-page-size]').inputValue(),'10');
+        assert.equal(await list.getByRole('checkbox').count(),0);
+
+        const bulk = page.locator('#inbox-thread-bulk');
+        const selectAll = bulk.getByRole('checkbox');
+        const boxes = list.getByRole('checkbox');
+        const submitBatch = async (button, action, ids) => {
+            const pending = page.waitForRequest(req => req.isNavigationRequest() && req.method()==='POST');
+            await button.click();
+            const data = new URLSearchParams((await pending).postData());
+            assert.equal(data.get('action'),action);
+            assert.deepEqual(data.getAll('threads[]'),ids);
+            assert.ok(data.get('csrf_token'));
+        };
+        await page.goto('https://windows.test/audience.php?view=inbox&status=done&per_page=10');
+        const reopen = bulk.getByRole('button',{name:'Reopen Selected'});
+        assert.ok(await reopen.isDisabled());
+        await bulk.evaluate(form => { form.dataset.maxSelected = '5'; });
+        await selectAll.check();
+        assert.ok(await reopen.isDisabled());
+        assert.match(await bulk.locator('[aria-live]').textContent(),/Select up to 5/);
+        await selectAll.uncheck();
+        await boxes.first().check();
+        assert.ok(await selectAll.evaluate(el => el.indeterminate));
+        for (const target of [20,30,40]) {
+            await list.evaluate(el => { el.scrollTop = el.scrollHeight; });
+            await list.locator('[data-thread="'+target+'"]').waitFor({state:'attached'});
+        }
+        await boxes.last().check();
+        assert.equal(await bulk.locator('[aria-live]').textContent(),'2 Selected');
+        await submitBatch(reopen,'inbox_thread_bulk_reopen',['1:1','40:1']);
+
+        await list.locator('[data-thread="1"]').click();
+        await page.locator('.inbox-message-text').first().evaluate(el => { el.textContent = 'Long conversation.\n'.repeat(48); });
+        assert.deepEqual(await page.locator('.inbox-messages > article').evaluateAll(nodes => nodes.map(el => el.id)),['message-2','message-1']);
+        assert.deepEqual(await list.locator('.inbox-message-count').allTextContents(),['2 messages','1 message']);
+        await settle(page);
+        const pager = page.locator('.inbox-list .mm-pagination');
+        await pager.hover();
+        await page.mouse.wheel(0,400);
+        await settle(page);
+        assert.equal(await page.evaluate(() => document.scrollingElement.scrollHeight),page.viewportSize().height,'Reply fields stay inside the reader');
+        assert.equal(await page.evaluate(() => scrollY),0,'Wheeling over the pager leaves the window in place');
+        await page.locator('.inbox-main').hover();
+        await page.mouse.wheel(0,300);
+        await page.waitForFunction(() => document.querySelector('.inbox-main').scrollTop > 0);
+        await page.getByRole('link',{name:'Jump to Reply'}).click();
+        await page.waitForFunction(() => {
+            const editor = document.querySelector('.inbox-inline-compose .inbox-editor');
+            return document.activeElement === editor && editor.getBoundingClientRect().bottom <= innerHeight
+                && editor.getBoundingClientRect().top >= document.querySelector('.inbox-conversation-heading').getBoundingClientRect().bottom;
+        });
+        assert.equal(await page.evaluate(() => scrollY),0,'Jump to Reply stays in the reader');
+
+        await page.goto('https://windows.test/audience.php?view=inbox&thread=1&saved=1');
+        await page.getByRole('link',{name:'Jump to Reply'}).click();
+        const savedEditor = page.locator('.inbox-draft-content .inbox-editor');
+        await savedEditor.waitFor();
+        assert.ok(await savedEditor.evaluate(el => el === document.activeElement && el.textContent === 'Saved reply'),
+            'The shortcut opens and focuses the existing reply draft without replacing its text');
+        await page.goto('https://windows.test/audience.php?view=inbox&thread=1&status=trash');
+        assert.equal(await page.locator('.inbox-jump-reply').count(),0,'Trash requires restore before replying');
+
+        const trashUrl = 'https://windows.test/audience.php?view=inbox&status=trash';
+        await page.goto(trashUrl);
+        const restore = bulk.getByRole('button',{name:'Restore Selected'});
+        const purge = bulk.getByRole('button',{name:'Delete Selected Permanently'});
+        assert.ok(await restore.isDisabled() && await purge.isDisabled());
+        await selectAll.check();
+        assert.equal(await list.locator('input:checked').count(),2);
+        await submitBatch(restore,'inbox_thread_bulk_restore',['1:1','2:1']);
+        // A real successful POST redirects to a fresh list.
+        await page.goto(trashUrl);
+        await page.evaluate(() => {
+            window.unlockRequests = 0;
+            window.DnrAdminUnlock = {request:async () => { window.unlockRequests++; return true; }};
+        });
+        await boxes.first().check();
+        await purge.click();
+        const confirmation = page.locator('#inbox-action-dialog');
+        await confirmation.getByRole('button',{name:'Cancel'}).click();
+        assert.equal(await page.evaluate(() => window.unlockRequests),1);
+        assert.ok(await boxes.first().isChecked());
+        await purge.click();
+        await submitBatch(confirmation.getByRole('button',{name:'Continue'}),'inbox_thread_bulk_purge',['1:1']);
         assert.deepEqual(errors,[]);
         await page.close();
         console.log(`Foldable Inbox passed (${checks} light/dark layouts, retained replies, resized dialogs, and return navigation).`);
