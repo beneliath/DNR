@@ -32,7 +32,7 @@ function code(step){let bits='';for(const ch of credentials.totp_secret.toUpperC
 function route(s){
  let u=new URL(s.route,base+'/');const file=u.pathname.slice(1);
  const ids={'view_inquiry.php':f.inquiry,'edit_inquiry.php':f.inquiry,'convert_inquiry.php':f.inquiry,'compose_inquiry_email.php':f.inquiry,'view_engagement.php':f.event,'edit_engagement.php':f.event,'close_engagement.php':f.event,'view_organization.php':f.org,'edit_organization.php':f.org,'view_contact.php':f.contact,'edit_contact.php':f.contact,'view_speaker.php':f.speaker,'edit_speaker.php':f.speaker,'edit_task.php':f.task,'inbound_mail.php':f.mail,'map_pin.php':f.event,'edit_email_template.php':x.template,'edit_user.php':x.target_user,'view_standard_task.php':x.standard,'reimbursement_request.php':x.request,'reimbursement_submit.php':x.request,'reimbursement_expense.php':(x.expenses || [])[2]};
- if(ids[file])u.searchParams.set('id',ids[file]);
+ if(ids[file] && s.id!=='reply-task-edit')u.searchParams.set('id',ids[file]);
  if(['final-report','financial-history','financial-correction'].includes(s.id))u.searchParams.set('id',x.past_event);
  if(s.id==='inquiry-archive')u.searchParams.set('id',x.archived_inquiry);
  if(s.id==='reimbursement-delivery')u.searchParams.set('id',x.submitted);
@@ -331,6 +331,12 @@ const targets={
     const last=rows.filter(bottom=>bottom>clip.y&&bottom<=clip.y+clip.height).pop();
     if(last&&rows.some(bottom=>bottom>clip.y+clip.height))clip.height=Math.floor(last-clip.y);
     else if(!last&&rows[0]>clip.y&&rows[0]<=page.viewportSize().height)clip.height=Math.ceil(rows[0]-clip.y);
+   }
+   if(s.id==='reply-task-edit'){
+    const panel=page.locator('.form-section:has(#task-details)');
+    await panel.getByRole('link',{name:'Open Message in MessageMonkey'}).waitFor({state:'visible'});
+    const box=await panel.boundingBox();
+    clip={x:Math.floor(box.x-8),y:Math.floor(box.y-8),width:Math.ceil(box.width+16),height:Math.ceil(box.height+16)};
    }
    if(s.id==='media-links'){
     const card=await page.locator('.presentation-qr-display').first().boundingBox();

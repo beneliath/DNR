@@ -366,13 +366,13 @@
         "height": 620
       },
       "theme": "light",
-      "captured_at": "2026-12-19",
+      "captured_at": "2026-12-20",
       "dpi": 460,
       "native_pixels": [
         3354,
         2971
       ],
-      "sha256": "c2cc00900329f2fb9bb5242a593807b31beac463a2706ec48ce63cc7bbcfb907"
+      "sha256": "2adeaeb2e99edf183cb94f4df9456062b9192235d5a9e288a06852c392f699b1"
     },
     "web_example": true
   },
@@ -2371,13 +2371,13 @@
         "height": 980
       },
       "theme": "light",
-      "captured_at": "2026-12-19",
+      "captured_at": "2026-12-20",
       "dpi": 460,
       "native_pixels": [
         3397,
         4696
       ],
-      "sha256": "dbb1b114c9f8faa10f0165620b91c6992c200b7113ba5bc86ab61384c845b2a0"
+      "sha256": "3a1ca43b57bb9efc832140b9cd986069957b024e8de3c5390fe7354109bdca3d"
     },
     "viewport": {
       "width": 1700,
@@ -2435,10 +2435,21 @@
     "chapter": 11,
     "title": "Read the latest reply first",
     "route": "audience.php?view=inbox&thread=4",
+    "actions": [
+      {
+        "op": "click",
+        "role": "switch",
+        "name": "Hide Internal Notes"
+      },
+      {
+        "op": "hover",
+        "selector": ".inbox-history-label"
+      }
+    ],
     "steps": [
-      "Check the subject and linked connection. The newest message is at the top of Conversation History even when you sort the conversation list oldest first.",
-      "Select Reply to move the cursor to the reply box below the history. Review any saved draft, then choose Save Draft or Send Reply.",
-      "Use Add an Internal Note for context that should stay with your team."
+      "Turn on Hide Internal Notes to see the two emails. The badges still count all three notes and both emails. Turn the switch off to see the full history.",
+      "Select the three dots below the reply to read the quoted message from your team. Select them again to hide it.",
+      "Choose Add an Internal Note to write to your team. Choose Reply to write to the audience connection. Check the recipient and any saved draft before you send."
     ],
     "file": "screenshots/conversation.png",
     "capture": {
@@ -2452,16 +2463,16 @@
         "x": 710,
         "y": 75,
         "width": 990,
-        "height": 625
+        "height": 580
       },
       "theme": "dark",
-      "captured_at": "2026-12-19",
+      "captured_at": "2026-12-20",
       "dpi": 460,
       "native_pixels": [
         4744,
-        2995
+        2779
       ],
-      "sha256": "60c8a0d3c6d21a66f1440b645525b3cd08ffc37c407563e25b96bdd86fc2f65d"
+      "sha256": "71558af0738bffc966010f70da464118ae75eafebaf1d47a67a931a0bdc7b0f2"
     },
     "viewport": {
       "width": 1700,
@@ -2471,7 +2482,7 @@
       "x": 710,
       "y": 75,
       "width": 990,
-      "height": 625
+      "height": 580
     },
     "theme": "dark",
     "web_example": true
@@ -2497,9 +2508,9 @@
       }
     ],
     "steps": [
-      "Select Forward Email and check which received email you are sharing. Choose up to 25 verified users in this account.",
-      "Add an optional note. Each recipient gets a separate copy with your note above the original email and its attachments.",
-      "Choose Forward Email to send or Cancel to close. The note stays out of the conversation."
+      "Choose Forward Email. Under Message to Forward, check the date and whether the message was sent or received.",
+      "Select up to 25 active MOED users with verified addresses. Use Note to Recipients to explain why you are sharing this message.",
+      "Select Forward Email. Each recipient gets a separate copy with the note and original attachments. The note stays out of the conversation."
     ],
     "file": "screenshots/inbox-forward.png",
     "capture": {
@@ -2516,13 +2527,13 @@
         "height": 666
       },
       "theme": "light",
-      "captured_at": "2026-12-19",
+      "captured_at": "2026-12-20",
       "dpi": 460,
       "native_pixels": [
         2415,
         3191
       ],
-      "sha256": "7f64776dda77cf0a17cb6719d71f1ebeec2573353b5b126c5a026ae7099eb58e"
+      "sha256": "517c7ff972826f7b9ddfb32944c586580dfca4791b8897f974ae97bcbacbf50a"
     },
     "viewport": {
       "width": 1700,
@@ -2544,9 +2555,9 @@
     "title": "Assign a reply to one team member",
     "route": "audience.php?view=inbox&thread=4",
     "steps": [
-      "Select Assign Reply Task. Check the email, then select an active editor or administrator with a verified address.",
-      "Set an optional due date. Choose Low, Normal, High or Urgent. This example assigns a high-priority reply to Casey.",
-      "Select Assign Task. The email notification links to the MOED task, where Open Email in MessageMonkey leads back to the original email."
+      "Choose Assign Reply Task. Check the message, then choose one editor or administrator with a verified email address.",
+      "Set a due date if needed, choose the urgency and use Note to Assignee to explain what the reply should cover.",
+      "Choose Assign Task. Casey gets a link to the open task. The note goes into the email, the task’s Notes field and an internal note in the conversation."
     ],
     "viewport": {
       "width": 1700,
@@ -2569,12 +2580,17 @@
       {
         "op": "fill",
         "selector": "#inbox-reply-task-dialog .date-picker-box input[type=text]",
-        "value": "12/21/2026"
+        "value": "12/22/2026"
       },
       {
         "op": "select",
         "selector": "#inbox-reply-task-dialog select[name=priority]",
         "value": "high"
+      },
+      {
+        "op": "fill",
+        "selector": "#inbox-reply-task-note",
+        "value": "Please confirm the meeting point and whether two more volunteers can join."
       }
     ],
     "file": "screenshots/inbox-assign.png",
@@ -2587,24 +2603,75 @@
       },
       "clip_css": {
         "x": 598,
-        "y": 227,
+        "y": 142,
         "width": 504,
-        "height": 526
+        "height": 695
       },
       "theme": "dark",
-      "captured_at": "2026-12-19",
+      "captured_at": "2026-12-20",
       "dpi": 460,
       "native_pixels": [
         2415,
-        2520
+        3330
       ],
-      "sha256": "80b1be5ef9bf2b274066659f913c987db49b237ff5a08800c755c020791c7e49"
+      "sha256": "34b9e2151c9fe8f3752483cdb73b390bb4dcd7cc5196135b42b7a8e779149870"
     },
     "clip": {
       "x": 598,
-      "y": 227,
+      "y": 142,
       "width": 504,
-      "height": 526
+      "height": 695
+    }
+  },
+  {
+    "id": "inbox-note-thread",
+    "chapter": 11,
+    "title": "Follow a discussion in internal notes",
+    "route": "audience.php?view=inbox&thread=4",
+    "steps": [
+      "Hover over Casey’s reply. The line connects it to the assignment, and the unrelated note between them shrinks to one line. Move away to expand it.",
+      "Select the dated “Re Internal Note on” link to jump to the original note. Choose Reply to Note on the card you want to answer.",
+      "Only the author or an administrator can edit or delete a note. Deleting the original keeps the replies."
+    ],
+    "viewport": {
+      "width": 1700,
+      "height": 1100
+    },
+    "clip": {
+      "x": 730,
+      "y": 325,
+      "width": 958,
+      "height": 495
+    },
+    "web_example": true,
+    "actions": [
+      {
+        "op": "hover",
+        "selector": ".inbox-message-comment:first-child .inbox-message-html"
+      }
+    ],
+    "file": "screenshots/inbox-note-thread.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1700,
+        "height": 1100
+      },
+      "clip_css": {
+        "x": 730,
+        "y": 325,
+        "width": 958,
+        "height": 495
+      },
+      "theme": "light",
+      "captured_at": "2026-12-20",
+      "dpi": 460,
+      "native_pixels": [
+        4590,
+        2372
+      ],
+      "sha256": "8815ac587c84563932a4e845c1ae103db8be1ba8c6b902451c4ee727556a009c"
     }
   },
   {
@@ -2712,9 +2779,9 @@
     "title": "Write a direct message",
     "route": "audience.php?view=inbox&panel=compose&contact=1",
     "steps": [
-      "Choose Compose Message. Search for a subscribed connection by name or email, then check the selected recipient and sending address.",
-      "Enter a clear subject and message, then review links and any template content.",
-      "Save the draft before leaving; only send when the recipient and delivery checks allow it."
+      "Choose Compose Message and search for a subscribed connection by name or email. Check the recipient and From Name.",
+      "Enter a subject and write your message. Review any template text, links and attachments. Personal messages have no automatic opt-out footer.",
+      "Save the draft if you need more time. Check any delivery warnings before sending."
     ],
     "file": "screenshots/compose.png",
     "capture": {
@@ -2722,24 +2789,33 @@
       "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
-        "height": 1000
+        "height": 1230
       },
-      "clip_css": null,
+      "clip_css": {
+        "x": 0,
+        "y": 0,
+        "width": 1280,
+        "height": 915
+      },
       "theme": "light",
-      "captured_at": "2026-12-19",
+      "captured_at": "2026-12-20",
       "dpi": 460,
       "native_pixels": [
         6133,
-        4792
+        4384
       ],
-      "sha256": "81eb076c2638dfd809a363640dd4b1ca6347809d02760b94fd967a6e3fe72652"
+      "sha256": "71cbaec3c0b6e749176448fc464921ff266648afe16bfaf8975bc66e384b860c"
     },
-    "crop": [
-      0,
-      0,
-      6133,
-      4408
-    ]
+    "viewport": {
+      "width": 1280,
+      "height": 1230
+    },
+    "clip": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 915
+    }
   },
   {
     "id": "inbox-templates",

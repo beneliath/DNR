@@ -691,7 +691,9 @@ Bridge IMAP or SMTP ports to the LAN or Internet.
 In **MessageMonkey → Inbox**, open a conversation outside Trash linked to an
 audience connection with an email address. Editors and
 administrators with unrestricted sending access can use either action with MOED SMTP
-and the mail dispatch worker configured.
+and the mail dispatch worker configured. You can select a received or sent
+message in an email, direct message, contact form or survey conversation.
+Internal notes stay with the team.
 
 - **Forward Email** sends a separate copy with the original attachments to each of
   up to 25 active users with verified addresses in the account. **Note to Recipients**
@@ -708,13 +710,30 @@ and the mail dispatch worker configured.
   separately after replying.
 
 Conversation history opens newest first. **Reply** moves focus to the reply box.
-Each reply to an internal note links to the original note by its date and time.
+If an incoming email quotes the configured team mailbox, select the three dots
+to read or hide the quoted text. Searches and forwarded copies keep the full text.
+New one-to-one messages and replies omit the automatic opt-out footer.
+Existing delivery restrictions and campaign unsubscribe controls still apply.
+
+**View Connection** opens the profile in a new tab and leaves the conversation
+and unsent text in the Inbox tab. **Hide Internal Notes** shows the email
+exchange. **Hide Emails** shows the team discussion. The badges count each
+type across the conversation, even when the current page has none. The selected
+switch stays on across history pages. Turn it off to show both types again.
+
+Use **Add an Internal Note** in the toolbar to start a standalone team note.
+This keeps any note text you typed and clears the previous reply target.
+Use **Reply to Note** on a card to continue that discussion. The dated
+**Re Internal Note on** link takes you to the original note.
 Hover over an internal note to highlight related notes on the same page.
 The left margin shows only that thread’s connecting lines while you hover.
+Unrelated notes and messages between the linked notes shrink to one line.
+Move the pointer away to restore the full conversation.
 **Internal note by** identifies the original author. Only that person or an
 administrator can use **Edit Note** and **Delete Note**. Editing preserves
 the author’s name. Deleting a note keeps its replies in the conversation.
 Changes to an assignment note in the conversation leave the task and its email intact.
+
 In Done, **Reopen Selected** moves checked conversations to To Do. In Trash,
 **Restore Selected** returns each checked conversation to its previous folder.
 **Select All Shown** covers the current page only.

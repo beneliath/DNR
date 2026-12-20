@@ -1,40 +1,40 @@
 {
-  "pages": 225,
-  "screenshots": 139,
-  "internal_links": 1934,
-  "bookmarks": 438,
+  "pages": 227,
+  "screenshots": 140,
+  "internal_links": 1950,
+  "bookmarks": 440,
   "chapter_targets": "14/14 valid",
   "walkthrough_layout": "all screenshots, captions, and steps remain on one page",
   "external_pdf_actions": 0,
   "readme_appendix": {
     "sections": 68,
-    "text_fragments_verified": 1515,
-    "attachment_bytes": 135822,
+    "text_fragments_verified": 1549,
+    "attachment_bytes": 138347,
     "attachment_matches_current_source": true,
-    "sha256": "de685b403241617af6a86243f7ad5983eb27536fdf4bd0d60296cf2481cbb29b"
+    "sha256": "f7da598b309dcd96482af48de9de25f185d32d74c71efdf77c9b912498032e35"
   },
   "format": {
     "reference_text": "two columns",
     "walkthrough_instructions": "two columns below spanning screenshots",
-    "readme_reverse_pages": 31,
+    "readme_reverse_pages": 32,
     "readme_colors": "white text on black",
     "cover_logo": "native SVG paths; no raster image or white backdrop",
     "column_gutters": "clear",
     "full_width_reference_blocks": 10,
     "automatic_word_breaks": 0,
-    "sparse_reference_pages_checked": 83,
+    "sparse_reference_pages_checked": 84,
     "stray_continuation_pages": 0,
     "paragraph_widows_and_orphans": "disabled",
     "screenshot_footer_policy": "Copyright line only; decorative footer artwork and text omitted"
   },
   "release": {
-    "version": "3.2.2",
-    "edition_date": "December 19, 2026",
+    "version": "3.2.4",
+    "edition_date": "December 20, 2026",
     "cover_and_metadata": "verified"
   },
   "screenshot_quality": {
-    "native_png_figures": 139,
-    "lossless_embedded_figures": 139,
+    "native_png_figures": 140,
+    "lossless_embedded_figures": 140,
     "source_capture_dpi": 460,
     "minimum_effective_dpi": 460.0,
     "source_pixels": "identical to included capture pixels",

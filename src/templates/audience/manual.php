@@ -10,15 +10,16 @@ $manualExamples = [
     'quick-jump' => ['message-jump', 'Find Campaigns with Quick Jump'],
     'connection-notes' => ['connection-notes', 'Search and Sort Connection Notes'],
     'find-connection' => ['correspondence', 'Conversations Linked to a Connection'],
-    'inbox-setup' => ['conversation', 'Newest Message and Reply Controls'],
-    'inbox-forward' => ['inbox-forward', 'Forward an Email with a Private Note'],
-    'inbox-assign' => ['inbox-assign', 'Choose a Reply Task Owner, Due Date and Urgency'],
+    'inbox-history' => ['conversation', 'Two Emails Visible with Three Internal Notes Hidden'],
+    'inbox-forward' => ['inbox-forward', 'Forward a Message with a Private Note'],
+    'inbox-assign' => ['inbox-assign', 'Assign a Reply with a Due Date, Urgency and Note'],
+    'inbox-notes' => ['inbox-note-thread', 'Linked Notes with an Unrelated Note Collapsed'],
 ];
 // Give the introduction, longer procedures and the Connection Notes example a full row.
 $manualWideTopics = [
     'workspace', 'audience-settings', 'connection-notes', 'import-donations', 'subsplash-sync',
     'donate-block', 'campaign-giving', 'giving-trigger', 'presentation-giving',
-    'giving-dashboard', 'delivery-results', 'build-flow', 'publish-form', 'inbox-setup', 'inbox-done',
+    'giving-dashboard', 'delivery-results', 'build-flow', 'publish-form', 'inbox-history', 'inbox-reply', 'inbox-notes', 'inbox-done',
 ];
 /** @var bool $canManage Permission supplied by renderAudienceManual(). */
 /** @var bool $canDelete Permission supplied by renderAudienceManual(). */

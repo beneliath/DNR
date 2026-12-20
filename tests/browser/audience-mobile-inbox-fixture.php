@@ -64,10 +64,18 @@ if ($threadId) {
                 'parent_note'=>$parent ? ['page'=>1, 'occurred_at'=>$messages[$parent-1]['occurred_at']] : null,
                 'body_html'=>"<p>Fixture note $id</p>"] + $messages[1];
         }
+        // Only the longer thread spans this exchange. Message 1 is outside both.
+        array_splice($messages, 2, 0, [
+            ['id'=>8, 'occurred_at'=>'2026-10-28 14:01:00'] + $messages[0],
+            ['id'=>9, 'occurred_at'=>'2026-10-28 14:02:00', 'direction'=>'outbound',
+                'sender_name'=>'Sample team', 'body_html'=>'<p>We will check.</p>', 'forwards'=>[]] + $messages[0],
+        ]);
+        $teamQuotes[8] = $teamQuotes[1];
         $list['items'][0]['message_count'] = count($messages);
     }
 }
 $messageTotal=count($messages);$messagePage=1;$messageSize=25;$before=0;
+$noteTotal=count(array_filter($messages, static fn($m) => $m['direction']==='comment'));
 $forwardMessages=$threadId?[$messages[0]+['email_subject'=>$items[0]['subject']]]:[];
 $forwardUsers=[['id'=>11,'username'=>'Alex','email'=>'alex@example.test'],['id'=>12,'username'=>'Sam','email'=>'sam@example.test']];
 $replyTaskUsers=$forwardUsers;

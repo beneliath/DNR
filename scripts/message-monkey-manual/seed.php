@@ -7,6 +7,7 @@ $db=applicationDatabaseConnection();$user=$db->query("SELECT id FROM users WHERE
 if(!$user)throw new RuntimeException('Create the guide account first.');
 $_SESSION=['user_id'=>(int)$user['id'],'role'=>'admin','username'=>'avery.guide'];
 $s=new AudienceStore($db,1,(int)$user['id'],'Guide example');
+$handoff = 'Please confirm the meeting point and whether two more volunteers can join.';
 if (($argv[1] ?? '') === '--inbox-examples') {
     // Run after both guide seeds. Create the linked task without queuing an email.
     require_once '/var/www/html/audience_inbox_tasks.php';
@@ -16,14 +17,16 @@ if (($argv[1] ?? '') === '--inbox-examples') {
         throw new RuntimeException('Start with the original guide data and the MOED task examples.');
     }
     $thread = 0;
-    foreach (['Where should volunteers meet on Saturday?', 'We have two more volunteers. Can they join the welcome team?'] as $i => $body) {
+    $reply = "We have two more volunteers. Can they join the welcome team?\n\n"
+        ."On Dec 18, 2026, at 9:00 AM, team@community.example.test wrote:\n\nWe will confirm the meeting point on Friday.";
+    foreach (['Where should volunteers meet on Saturday?', $reply] as $i => $body) {
         $thread = $s->inboxReceive('email', 0, $contact['email'], 'Avery Rivera', 'Saturday volunteer meeting',
             $body, hash('sha256', 'guide-meeting-'.$i), true, thread: $thread,
-            receivedAt: gmdate('Y-m-d H:i:s', time() - (1 - $i) * 3600));
+            receivedAt: gmdate('Y-m-d H:i:s', time() - (1 - $i) * 3600 - 1200));
     }
     $email = $s->inboxThread($thread)['last_inbound_id'];
     $task = $s->transaction(fn() => insertInboxReplyTask($s, normalizeFollowUpTaskInput($db, [
-        'title'=>inboxReplyTaskTitle($contact), 'details'=>'Please confirm where the volunteers should meet.',
+        'title'=>inboxReplyTaskTitle($contact), 'details'=>$handoff,
         'assigned_to'=>$owner['id'], 'priority'=>'high', 'due_date'=>gmdate('Y-m-d', strtotime('+2 days')),
     ]), (int)$email));
     foreach (['done'=>['Volunteer schedule', 'Newsletter feedback'], 'trash'=>['Earlier event question', 'Updated reading list']] as $folder=>$subjects) {
@@ -34,6 +37,24 @@ if (($argv[1] ?? '') === '--inbox-examples') {
         }
     }
     echo json_encode(compact('thread','email','task'), JSON_THROW_ON_ERROR), PHP_EOL;
+    exit;
+}
+if (($argv[1] ?? '') === '--inbox-notes') {
+    // Capture the two incoming messages first. Then show the same task in the team discussion.
+    $meeting = $s->one('SELECT thread_id FROM marketing_inbox_messages WHERE source_key=?', [hash('sha256','guide-meeting-1')]);
+    $owner = $s->one("SELECT id FROM users WHERE username='casey.manual'");
+    if (!$meeting || !$owner || $s->one("SELECT id FROM marketing_inbox_messages WHERE thread_id=? AND direction='comment'", [$meeting['thread_id']])) {
+        throw new RuntimeException('Run once after capturing the original Inbox examples.');
+    }
+    $thread = (int)$meeting['thread_id'];
+    $casey = new AudienceStore($db, 1, (int)$owner['id'], 'Casey Taylor');
+    $root = $s->inboxComment($thread, '<p>Reply task sent to <strong>casey.manual</strong>.</p><p>'.$handoff.'</p>', inAppOnly: true);
+    $other = $s->inboxComment($thread, '<p>The new badges are ready for pickup.</p>', inAppOnly: true);
+    $reply = $casey->inboxComment($thread, '<p>We have room for both. I will send directions to the east entrance.</p>', $root, true);
+    foreach ([$root=>12, $other=>7, $reply=>2] as $id=>$minutes) {
+        $s->write('UPDATE marketing_inbox_messages SET occurred_at=UTC_TIMESTAMP() - INTERVAL ? MINUTE WHERE id=?', [$minutes, $id]);
+    }
+    echo json_encode(compact('thread','root','other','reply'), JSON_THROW_ON_ERROR), PHP_EOL;
     exit;
 }
 if (($argv[1] ?? '') === '--giving-response') {

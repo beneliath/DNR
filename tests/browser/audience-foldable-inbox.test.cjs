@@ -17,12 +17,16 @@ const settle = page => page.evaluate(() => new Promise(resolve => requestAnimati
 async function checkReplyAction(page) {
     const reply = page.getByRole('link', {name:'Reply', exact:true});
     const forward = page.getByRole('button', {name:'Forward Email', exact:true});
+    const addNote = page.getByRole('button', {name:'Add an Internal Note', exact:true});
+    assert.ok(await addNote.evaluate(el => el.previousElementSibling.querySelector('.inbox-mark-unread')
+        && el.nextElementSibling.matches('.inbox-jump-reply')), 'Add an Internal Note sits between Mark as Unread and Reply');
     const appearance = action => action.evaluate(el => {
         const style = getComputedStyle(el);
         const icon = el.querySelector('svg[aria-hidden="true"]').getBoundingClientRect();
         return [style.fontFamily, style.fontSize, style.fontWeight, style.lineHeight, el.offsetHeight, icon.width, icon.height];
     });
     assert.deepEqual(await appearance(reply), await appearance(forward), 'Reply matches the toolbar typography, height and icon size');
+    assert.deepEqual(await appearance(addNote), await appearance(reply), 'The note shortcut matches the other actions');
     assert.notEqual(await reply.locator('svg path').getAttribute('d'), await forward.locator('svg path').getAttribute('d'), 'Reply and Forward have distinct icons');
 }
 
@@ -88,7 +92,22 @@ async function fits(page, selector) {
             const editor = page.locator('.inbox-editor').first();
             await page.locator('.inbox-reply-composer > summary').tap();
             await checkReplyAction(page);
+            const hideNote = page.getByRole('switch',{name:'Hide Internal Note',exact:true});
+            const hideEmail = page.getByRole('switch',{name:'Hide Email',exact:true});
+            assert.equal(await hideNote.locator('.inbox-history-badge').innerText(),'1');
+            assert.equal(await hideEmail.locator('.inbox-history-badge').innerText(),'1');
+            await hideNote.tap();
+            assert.ok(await page.locator('#message-2').isHidden());
+            assert.ok(await page.locator('#message-1').isVisible());
+            await page.getByRole('button',{name:'Add an Internal Note',exact:true}).tap();
+            const comment = page.locator('.inbox-comment-form .inbox-editor');
+            assert.equal(await hideNote.getAttribute('aria-checked'),'false');
+            assert.ok(await comment.evaluate(el => el === document.activeElement));
+            await fits(page, '.inbox-comment-form .inbox-editor');
+            await hideEmail.tap();
+            assert.ok(await page.locator('#message-1').isHidden());
             await page.getByRole('link',{name:'Reply',exact:true}).tap();
+            assert.equal(await hideEmail.getAttribute('aria-checked'),'false');
             assert.ok(await editor.evaluate(el => el === document.activeElement),'Reply opens and focuses the collapsed editor');
             await fits(page,'.inbox-inline-compose .inbox-editor');
             await editor.fill('Keep this unsent reply while folding and rotating.');
@@ -136,6 +155,24 @@ async function fits(page, selector) {
             assert.equal(await page.locator('.inbox-list').isVisible(), true, 'return link actually opens the message list');
             assert.equal(new URL(page.url()).searchParams.has('thread'), false);
             await page.goto('https://foldable.test/audience.php?view=inbox&thread=1&linked=1');
+            const hideNotes = page.getByRole('switch',{name:'Hide Internal Notes',exact:true});
+            const hideEmails = page.getByRole('switch',{name:'Hide Emails',exact:true});
+            assert.equal(await hideNotes.locator('.inbox-history-badge').innerText(),'6');
+            assert.equal(await hideEmails.locator('.inbox-history-badge').innerText(),'3');
+            await hideNotes.click();
+            assert.equal(await page.locator('.inbox-messages article:visible').count(),3);
+            assert.equal(await page.locator('.inbox-message-comment:visible').count(),0);
+            await hideEmails.click();
+            assert.equal(await hideNotes.getAttribute('aria-checked'),'false');
+            assert.equal(await page.locator('.inbox-messages article:visible').count(),6);
+            assert.equal(await page.locator('.inbox-message-outbound:visible,.inbox-message-inbound:visible').count(),0);
+            assert.equal(await page.locator('[data-inbox-history-count]').innerText(),'6 internal notes');
+            await page.locator('#message-7 .inbox-message-html').hover();
+            const lastNote = await page.locator('#message-2').boundingBox();
+            const connector = await page.locator('.inbox-note-connector:visible').first().boundingBox();
+            assert.ok(Math.abs(connector.y + connector.height - lastNote.y - 33) < 2, 'The connector skips hidden emails');
+            await hideEmails.click();
+            assert.equal(await page.locator('.inbox-messages article:visible').count(),9);
             for (const width of [382, 1440]) {
                 await page.setViewportSize({width,height:820});
                 await settle(page);
@@ -161,24 +198,53 @@ async function fits(page, selector) {
                 .evaluateAll(notes => notes.map(note => note.id));
             const visibleLines = () => page.locator('.inbox-note-connector:visible')
                 .evaluateAll(lines => lines.map(line => getComputedStyle(line).gridRowStart));
+            const collapsed = () => page.locator('.inbox-message.is-thread-collapsed')
+                .evaluateAll(cards => cards.map(card => card.id));
             assert.deepEqual(await visibleLines(), [], 'The margin is clear until a note is hovered');
+            await page.locator('#message-8 details').evaluate(quote => quote.open = true);
             await page.locator('#message-7 .inbox-message-html').hover();
             assert.deepEqual(await highlightedNotes(), ['message-5','message-4','message-2'], 'Hover includes the parent, sibling and nested reply');
             assert.deepEqual(await visibleLines(), ['1','3','4'], 'Only lines and branches of the hovered thread appear');
-            await page.locator('#message-6 .inbox-message-html').hover();
+            assert.deepEqual(await collapsed(), ['message-6','message-3','message-9','message-8'], 'Only unrelated notes and mail inside the thread span collapse');
+            assert.ok(await page.locator('.is-thread-collapsed').evaluateAll(cards => cards.every(card =>
+                card.offsetHeight < 50 && card.querySelector('header').offsetHeight > 0 &&
+                [...card.children].slice(1).every(child => !child.offsetHeight))), 'Collapsed cards show just a single header line');
+            await page.locator('#message-6 header').hover();
             assert.deepEqual(await highlightedNotes(), ['message-3'], 'Moving to another thread clears the previous one');
             assert.deepEqual(await visibleLines(), ['2']);
+            assert.deepEqual(await collapsed(), ['message-5','message-4']);
             await page.mouse.move(0,0);
             assert.deepEqual(await highlightedNotes(), []);
             assert.deepEqual(await visibleLines(), []);
+            assert.deepEqual(await collapsed(), []);
+            assert.ok(await page.locator('#message-8 details .inbox-message-text').isVisible(), 'Expanded quotes stay open');
+            const parent = page.locator('#message-2');
+            await parent.evaluate(card => card.scrollIntoView({block:'center',behavior:'instant'}));
+            const before = await parent.boundingBox();
+            await parent.hover();
+            await settle(page);
+            assert.equal((await collapsed()).length, 4);
+            assert.ok(Math.abs((await parent.boundingBox()).y - before.y) < 2, 'Collapsing cards above the parent keeps it under the pointer');
+            await page.mouse.move(0,0);
+            assert.ok(Math.abs((await parent.boundingBox()).y - before.y) < 2, 'Restoring the conversation preserves reading position');
+            await page.locator('#message-7').getByRole('link', {name:/^Re Internal Note on /}).click();
+            await page.waitForFunction(() => {
+                const parent = document.querySelector('#message-2').getBoundingClientRect();
+                const heading = document.querySelector('.inbox-conversation-heading').getBoundingClientRect();
+                return location.hash === '#message-2' && parent.top >= heading.bottom - 10 && parent.bottom <= innerHeight;
+            });
+            assert.deepEqual(await collapsed(), [], 'Parent links navigate in the full conversation');
             await context.close();
         }
         // Render actual templates and let the Inbox load adjacent pages in
         // both directions. All server requests are routed to local fixtures.
-        const page = await browser.newPage({viewport:{width:1440,height:850}});
+        const inboxContext = await browser.newContext({viewport:{width:1440,height:850}});
+        const page = await inboxContext.newPage();
         const edges = [], errors = [];
         page.on('pageerror', error => errors.push(error.message));
         page.setDefaultTimeout(6000);
+        await inboxContext.route(url => url.hostname === 'windows.test' && url.searchParams.get('view') === 'contact',
+            route => route.fulfill({contentType:'text/html',body:'Connection profile'}));
         await page.route('https://windows.test/**', route => {
             const url = new URL(route.request().url());
             if (url.pathname.startsWith('/assets/')) {
@@ -291,9 +357,23 @@ async function fits(page, selector) {
         await page.getByRole('button',{name:'Reply to Note',exact:true}).click();
         const parentLink = page.locator('[data-inbox-comment-parent] a');
         assert.equal(await parentLink.getAttribute('href'), '#message-2');
-        assert.match(await parentLink.innerText(), /^Reply to Internal Note on /);
+        assert.match(await parentLink.innerText(), /^Re Internal Note on /);
         assert.equal(await parentLink.locator('time').getAttribute('datetime'),
             await page.locator('#message-2 header time').getAttribute('datetime'));
+        const comment = page.locator('.inbox-comment-form .inbox-editor');
+        await comment.fill('Unsent team note');
+        const connection = page.getByRole('link',{name:'View Connection',exact:true});
+        const [profile] = await Promise.all([page.waitForEvent('popup'), connection.click()]);
+        await profile.waitForURL(url => url.searchParams.get('view') === 'contact' && url.searchParams.get('id') === '1');
+        assert.ok(await profile.evaluate(() => window.opener === null));
+        await profile.close();
+        assert.equal(await parentLink.getAttribute('href'), '#message-2');
+        await page.getByRole('button',{name:'Add an Internal Note',exact:true}).click();
+        assert.equal(await page.locator('.inbox-comment-form [name="parent_id"]').inputValue(),'0');
+        assert.ok(await parentLink.isHidden());
+        assert.ok(await page.getByRole('button',{name:'Cancel Note Reply'}).isHidden());
+        assert.ok(await comment.evaluate(el => el === document.activeElement && el.innerText === 'Unsent team note'));
+        await page.getByRole('button',{name:'Reply to Note',exact:true}).click();
         await page.getByRole('button',{name:'Cancel Note Reply'}).click();
         await page.getByRole('button',{name:'Edit Note'}).click();
         const noteDialog = page.locator('#inbox-note-editor');
@@ -339,7 +419,7 @@ async function fits(page, selector) {
         await purge.click();
         await submitBatch(confirmation.getByRole('button',{name:'Continue'}),'inbox_thread_bulk_purge',['1:1']);
         assert.deepEqual(errors,[]);
-        await page.close();
+        await inboxContext.close();
         console.log(`Foldable Inbox passed (${checks} light/dark layouts, retained replies, resized dialogs, and return navigation).`);
     } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

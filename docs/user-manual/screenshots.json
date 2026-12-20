@@ -2065,16 +2065,16 @@
   {
     "id": "reply-task",
     "chapter": 7,
-    "title": "Open the email linked to a task",
+    "title": "Open the original message from a reply task",
     "route": "tasks.php?scope=everyone&view=all&task_id=12",
     "steps": [
-      "Choose Open Task in the assignment email, or open Tasks and find the task by its number. This example shows the team queue.",
-      "Check the owner, priority and due date. Select Open Email in MessageMonkey beneath the title to read the selected message in context.",
-      "Reply in Inbox. Return to Tasks and confirm completion once you have handled the request."
+      "Choose Open Task in the assignment email or find the connection’s name in My Tasks. The task starts as Open.",
+      "Read the instructions, priority and due date. Select the task row or Open Message in MessageMonkey to go to the selected message.",
+      "Use the pencil to edit the task. After replying in Inbox, complete the task in MOED."
     ],
     "web_example": true,
     "file": "screenshots/reply-task.png",
-    "captured_at": "2026-12-19",
+    "captured_at": "2026-12-20",
     "capture": {
       "device_scale_factor": 4.791666666666667,
       "viewport": {
@@ -2085,15 +2085,50 @@
         "x": 270,
         "y": 0,
         "width": 1310,
-        "height": 573
+        "height": 617
       },
       "source": "native browser PNG; no resizing or sharpening",
       "dpi": 460,
       "native_pixels": [
         6277,
-        2746
+        2956
       ],
-      "sha256": "7328d7765c8f449676038c7be82f2f9cb94bf9feb06d0b9bbc618ea5900f4294"
+      "sha256": "a6df1e555ad5298eef148403b24946b2af3061fb98cdf6dc1db118677e55f705"
+    },
+    "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
+  },
+  {
+    "chapter": 7,
+    "id": "reply-task-edit",
+    "title": "Edit task notes without changing the linked message",
+    "route": "edit_task.php?id=12",
+    "steps": [
+      "Choose the pencil in the reply task’s Actions column. The title includes the connection’s name when available.",
+      "Under Original Message, the link always opens the message chosen at assignment. You can edit Notes without changing the link.",
+      "Save your changes. The original email notification and internal note keep the instructions that were sent."
+    ],
+    "web_example": true,
+    "file": "screenshots/reply-task-edit.png",
+    "captured_at": "2026-12-20",
+    "capture": {
+      "device_scale_factor": 4.791666666666667,
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "clip": {
+        "x": 472,
+        "y": 165,
+        "width": 580,
+        "height": 579
+      },
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 460,
+      "native_pixels": [
+        2779,
+        2774
+      ],
+      "sha256": "1bcb51fcb32bbb11849e892cdfc053c3b0e1632a52fa5810c6965c728f2426b9"
     },
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
   },

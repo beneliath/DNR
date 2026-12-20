@@ -130,7 +130,11 @@ function renderAudienceInbox(AudienceStore $store,array $audience,string $messag
     $drafts=$available?$store->inboxDrafts():[];
     $draftItems=$available&&$draftQuery!==''?$store->inboxDrafts($draftQuery):$drafts;
     try{if(!$available){$threadId=0;$draftId=0;}if($threadId&&!$draftWorkspace){$thread=$store->inboxThread($threadId);$messageSize=audiencePageSize($_GET,'message_size',100);$before=max(0,(int)($_GET['before']??0));
-            $messageTotal=(int)$store->one('SELECT COUNT(*) n FROM marketing_inbox_messages WHERE audience_id=? AND thread_id=?'.($before?' AND id<?':''),$before?[$store->audienceId,$threadId,$before]:[$store->audienceId,$threadId])['n'];
+            $historyCounts = $store->one("SELECT COUNT(*) AS total, COUNT(CASE WHEN direction='comment' THEN 1 END) AS notes
+                FROM marketing_inbox_messages WHERE audience_id=? AND thread_id=?".($before?' AND id<?':''),
+                $before?[$store->audienceId,$threadId,$before]:[$store->audienceId,$threadId]);
+            $messageTotal = (int)$historyCounts['total'];
+            $noteTotal = (int)$historyCounts['notes'];
             $messagePage=max(1,min(max(1,(int)ceil($messageTotal/$messageSize)),(int)($_GET['message_page']??1)));
             $messages=$store->inboxMessages($threadId,$before,$messagePage,$messageSize);}if($draftId){$draft=$store->inboxDraft($draftId);$threadId=(int)$draft['thread_id'];if($threadId)$thread=$store->inboxThread($threadId);if($draft['contact_id'])$recipient=$store->person((int)$draft['contact_id']);}elseif($panel==='compose'&&!empty($_GET['contact'])){$recipient=$store->person((int)$_GET['contact']);}elseif($panel==='compose'&&$thread){$recipient=$thread['contact'];}}catch(InvalidArgumentException $e){$error=$e->getMessage();}
     $preferences=$available?$store->inboxNotificationSettings():['version'=>0,'email_alerts'=>0,'browser_alerts'=>0];$readiness=$available?$store->inboxSendReadiness():['ready'=>false,'reasons'=>[]];

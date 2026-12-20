@@ -1,5 +1,21 @@
 # MessageMonkey Comprehensive User Guide
 
+## December 20, 2026 · MOED 3.2.4
+
+Chapter 11 shows how to open a connection in a new tab, switch between
+emails and internal notes and read the badges that count each type across
+all history pages. It also covers expanding a quoted reply, forwarding a
+sent or received message, assigning a reply with instructions and starting
+a standalone note from the toolbar.
+The hover example shows the line to the parent note and the single
+line that replaces an unrelated note. The guide also covers author and
+administrator controls, the visibility of each kind of note and the change
+to the footer on personal messages.
+
+Seven native 460 dpi captures show the Correspondence tab, Inbox list,
+conversation, forwarding and assignment dialogs, linked notes and composer.
+The 135-page guide includes 93 figures. Thirteen also appear in the online manual.
+
 ## December 19, 2026 · MOED 3.2.2
 
 The 134-page guide includes 92 figures and 12 online examples at 460 dpi.
@@ -190,8 +206,27 @@ For the October screenshot captures, the project is `dnr-mm-guide-20261031`, the
    task IDs for the capture routes. The fixture creates a fictional task
    directly. Keep delivery workers off and point preview SMTP at an unused
    loopback port so the dialogs are available without sending mail. Capture
-   the forwarding note and assignment before submitting either form. Use
+   the forwarding note and assignment without submitting either form. Use
    only fictional addresses, including in the Proton routing example.
+
+   To reproduce the quoted reply, copy the example application YAML into
+   the ignored preview work directory as `guide.yaml`. Under `inbound_email`
+   set `proton_correspondence_account` to `message-monkey-guide` and
+   `proton_correspondence_recipient` to `team@community.example.test`.
+   Set `DNR_CONFIG_FILE=/run/manual/guide.yaml` in the disposable web service
+   before starting it. This example needs no mailbox login or Bridge.
+   For the dialogs, set `DNR_MAIL_TRANSPORT=smtp`, `DNR_SMTP_HOST=127.0.0.1`
+   and `DNR_SMTP_PORT=9` in that service only. Keep the worker off.
+
+   First capture `correspondence,inbox,inbox-forward,inbox-assign,compose`.
+   Then run the same seed with `--inbox-notes` once and capture
+   `conversation,inbox-note-thread`. The first capture hides the three
+   notes. Check that the two emails and the three dots under the latest
+   reply are visible. The second opens the full history again.
+   The example uses a fictional assignment, a separate note and a reply by
+   the assignee. Confirm that the original and reply stay expanded, the
+   middle card shows only its header and the connector fits in the margin.
+   The [MOED manual](../user-manual/README.md) follows the same task.
 
    The tag dialog figure shows an unsaved proposed tag. Capture the dialog
    before submitting the form.

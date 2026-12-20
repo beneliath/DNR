@@ -203,7 +203,7 @@ html.dark-mode .inbox-main .inbox-purge-button { color: #fda29b; }
 .inbox-main .inbox-quiet-button { background: transparent; border-color: transparent; color: var(--inbox-muted); padding: 7px 8px; font-size: var(--inbox-font-caption); }
 .inbox-return { display: none; margin: 18px 24px; text-decoration: none; font-size: var(--inbox-font-small); }
 .inbox-has-panel .inbox-return { display: inline-block; margin: 0 0 20px; }
-.inbox-conversation-heading { position: sticky; top: 0; z-index: 5; padding: 20px 32px 0; background: var(--inbox-surface); border-bottom: 1px solid var(--inbox-line); overflow-wrap: anywhere; }
+.inbox-conversation-heading { container: inbox-heading / inline-size; position: sticky; top: 0; z-index: 5; padding: 20px 32px 0; background: var(--inbox-surface); border-bottom: 1px solid var(--inbox-line); overflow-wrap: anywhere; }
 .inbox-conversation-topline { display: flex; align-items: center; gap: 10px; min-height: 24px; }
 .inbox-status-tag { display: inline-flex; align-items: center; gap: 5px; font-size: var(--inbox-font-caption); background: var(--inbox-tint); color: var(--inbox-accent); padding: 3px 8px; border-radius: 4px; }
 .inbox-status-tag::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
@@ -212,15 +212,41 @@ html.dark-mode .inbox-main .inbox-purge-button { color: #fda29b; }
 .inbox-main .inbox-subject-row h1 { flex: 1; margin: 0 0 20px; font-size: calc(23px * var(--audience-font-scale, 1)); }
 .inbox-main .inbox-resolve-form { margin: 0; flex-shrink: 0; }
 .inbox-resolve-form .inbox-icon { width: 16px; height: 16px; }
-.inbox-person-row { position: relative; display: flex; align-items: center; gap: 10px; padding-bottom: 20px; }
+.inbox-person-row, .inbox-person, .inbox-person-tools, .inbox-history-switches { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.inbox-person-row { position: relative; padding-bottom: 20px; }
+.inbox-person { flex-wrap: nowrap; min-width: 0; }
+.inbox-person-tools { margin-left: auto; gap: 6px 28px; }
+.inbox-history-switches { gap: 4px 20px; }
+.inbox-main .inbox-history-switches button {
+    padding: 5px 4px; border-color: transparent; background: transparent; color: var(--inbox-ink);
+    font-size: var(--inbox-font-caption); white-space: nowrap;
+}
+.inbox-history-badge {
+    min-width: 1.7em; padding: 2px 5px; border-radius: 6px; line-height: 1.25;
+    font-weight: 650; font-variant-numeric: tabular-nums; background: var(--inbox-tint); color: var(--inbox-accent);
+}
+.inbox-main .inbox-history-switches [aria-checked="true"] { background: var(--inbox-tint); border-color: var(--inbox-line); }
+.inbox-history-switches [aria-checked="true"] .inbox-history-badge { background: var(--inbox-surface); }
+@container inbox-heading (max-width: 36rem) {
+    .inbox-person-tools { margin-left: 0; width: 100%; gap: 8px 18px; }
+    .inbox-history-switches { column-gap: 14px; }
+}
+@container inbox-heading (max-width: 22rem) {
+    .inbox-main .inbox-history-switches button { gap: 4px; padding-inline: 2px; }
+}
 .inbox-person-row strong { display: block; font-size: var(--inbox-font-small); font-weight: 650; }
 .inbox-person-email { display: block; font-size: var(--inbox-font-caption); margin-top: 3px; color: var(--inbox-muted); overflow-wrap: anywhere; }
 .inbox-connection-link { display: flex; gap: 4px; align-items: center; flex-shrink: 0; font-size: var(--inbox-font-caption); text-decoration: none; }
 .inbox-connection-link .inbox-icon { width: 14px; height: 14px; }
 .inbox-conversation-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; border-top: 1px solid var(--inbox-line); min-height: 48px; }
 .inbox-conversation-toolbar form { margin: 0; }
+.inbox-thread-controls { display: flex; align-items: center; gap: inherit; margin-left: auto; }
 .inbox-main .inbox-conversation-toolbar :is(.inbox-mark-unread,.inbox-email-action) { font-size: var(--inbox-font-small); padding: 7px 10px; white-space: nowrap; }
 :is(.inbox-mark-unread,.inbox-email-action) .inbox-icon { width: 16px; height: 16px; }
+@container inbox-heading (min-width: 55rem) and (max-width: 64rem) {
+    .inbox-conversation-toolbar { gap: 6px; }
+    .inbox-main .inbox-conversation-toolbar :is(.inbox-mark-unread,.inbox-email-action) { padding-inline: 6px; gap: 5px; }
+}
 .inbox-main .inbox-email-dialog form { margin: 0; }
 .inbox-email-dialog .form-actions { justify-content: flex-end; margin-top: 18px; }
 .inbox-email-dialog p { overflow-wrap: anywhere; }
@@ -256,7 +282,7 @@ html.dark-mode .inbox-main .inbox-purge-button { color: #fda29b; }
     font-size: var(--inbox-font-body);
 }
 /* Use the centered column's existing margin first, reserving space only where needed. */
-.inbox-conversation-content:has(.inbox-note-parent) {
+.inbox-conversation-content:has(.inbox-message-comment:not([hidden]) .inbox-note-parent) {
     --note-room: clamp(24px, 6vw, 56px);
     --outer-margin: max(0px, (100% - var(--history-width)) / 2);
     padding-left: max(32px, var(--note-room) + 8px - var(--outer-margin));
@@ -309,6 +335,18 @@ html.dark-mode .inbox-main .inbox-purge-button { color: #fda29b; }
 .inbox-message-author>span { font-size: var(--inbox-font-caption); color: var(--inbox-muted); }
 .inbox-message-author>.inbox-icon { width: 15px; height: 15px; color: var(--inbox-muted); }
 .inbox-message header time { margin-left: auto; font-size: var(--inbox-font-caption); color: var(--inbox-muted); }
+.inbox-message.is-thread-collapsed { container-type: inline-size; min-width: 0; padding-block: 7px; }
+.inbox-message.is-thread-collapsed > :not(header) { display: none; }
+.is-thread-collapsed > header { margin: 0; flex-wrap: nowrap; white-space: nowrap; }
+.is-thread-collapsed .inbox-message-author { min-width: 0; flex-wrap: nowrap; overflow: hidden; }
+.is-thread-collapsed .inbox-message-author strong { overflow: hidden; text-overflow: ellipsis; font-size: var(--inbox-font-caption); }
+.is-thread-collapsed > header time { flex: none; margin-left: auto; }
+@container (max-width: 480px) {
+    .is-thread-collapsed .inbox-message-author > span { display: none; }
+}
+@container (max-width: 320px) {
+    .is-thread-collapsed .inbox-date { display: none; }
+}
 .inbox-message-forwards { list-style: none; margin: 0 0 16px; padding: 0; font-size: var(--inbox-font-caption); color: var(--inbox-muted); }
 .inbox-message-forwards li + li { margin-top: 4px; }
 .inbox-message-text { white-space: pre-wrap; line-height: 1.8; font-size: var(--inbox-font-body); }
@@ -483,8 +521,6 @@ html.dark-mode .inbox-main .inbox-purge-button { color: #fda29b; }
     .inbox-page-body:has(.inbox-conversation-content)+.app-footer>p { padding-inline: 16px; }
     .inbox-main .inbox-subject-row h1 { flex-basis: 100%; margin-bottom: 2px; }
     .inbox-subject-row { flex-wrap: wrap; padding-bottom: 16px; gap: 8px; }
-    .inbox-person-row { flex-wrap: wrap; }
-    .inbox-connection-link { margin-left: 44px; }
     .inbox-message { padding: 18px; }
     .inbox-message header time { margin-left: 0; font-size: var(--inbox-font-caption); }
     .inbox-conversation-toolbar { flex-wrap: wrap; padding: 7px 0; }
@@ -622,8 +658,8 @@ html.dark-mode .inbox-error { background: #4b302c; border-color: #b27c73; }
 .inbox-switch-track { display: inline-flex; align-items: center; width: 27px; height: 16px; padding: 2px; border-radius: 12px; background: #aab6b7; transition: background .15s; flex-shrink: 0; }
 .inbox-switch-track>span { width: 12px; height: 12px; background: #fff; border-radius: 50%; box-shadow: 0 1px 2px #0002; transition: transform .15s; }
 .inbox-filter-state { min-width: 20px; font-size: var(--inbox-font-caption); color: var(--inbox-muted); font-weight: 650; }
-.inbox-unread-filter[aria-pressed="true"] .inbox-switch-track { background: var(--inbox-accent); }
-.inbox-unread-filter[aria-pressed="true"] .inbox-switch-track>span { transform: translateX(11px); }
+:is(.inbox-unread-filter[aria-pressed="true"], [data-inbox-hide][aria-checked="true"]) .inbox-switch-track { background: var(--inbox-accent); }
+:is(.inbox-unread-filter[aria-pressed="true"], [data-inbox-hide][aria-checked="true"]) .inbox-switch-track>span { transform: translateX(11px); }
 .inbox-unread-filter[aria-pressed="true"] .inbox-filter-state { color: var(--inbox-accent); }
 
 /* Explicit Inbox searches keep the field and its actions together. */

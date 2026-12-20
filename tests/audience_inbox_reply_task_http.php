@@ -72,7 +72,7 @@ audienceHttpExpect(str_contains($taskView['body'],'class="record-link" '.$messag
     'Inbox staff get a message row link, a separate edit action and an assignment preview');
 for ($i=1; $i<10; ++$i) $ib->inboxComment($workerThread, '<p>Later note</p>', $i===9 ? $commentId : 0);
 $replyHistory = $editor($inboxPath.'&thread='.$workerThread.'&message_size=10')['body'];
-audienceHttpExpect(preg_match('~class="inbox-note-parent"><a href="[^"]*message_page=2&amp;message_size=10[^"]*#message-'.$commentId.'">Reply to Internal Note on <time~', $replyHistory) === 1,
+audienceHttpExpect(preg_match('~class="inbox-note-parent"><a href="[^"]*message_page=2&amp;message_size=10[^"]*#message-'.$commentId.'">Re Internal Note on <time~', $replyHistory) === 1,
     'Replies to a note on an older page link to that page and its original timestamp');
 $jump = $editor($inboxPath.'&reply_email='.$workerMessage.'&message_size=10');
 audienceHttpExpect($jump['status']===302 && str_contains($jump['headers'],'thread='.$workerThread.'&message_size=10&message_page=2#message-'.$workerMessage),

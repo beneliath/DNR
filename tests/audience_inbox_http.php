@@ -219,7 +219,7 @@ $ib->inboxReceive('direct', AUDIENCE_INBOX_PROTON_LABEL, 'inbox-person@example.t
 $protonPreview = $ib->inboxList(['q'=>'Proton conversation title'])['items'][0];
 audienceHttpExpect($protonPreview['direction']==='outbound' && $protonPreview['preview']===$protonCopy['body_text'],
     'An older message labeled later cannot displace a newer sent reply in the Inbox preview');
-$protonConversation = strstr($editor($inboxPath.'&status=todo&thread='.$protonUiThread)['body'], '<div class="inbox-messages">');
+$protonConversation = strstr($editor($inboxPath.'&status=todo&thread='.$protonUiThread)['body'], '<div class="inbox-messages"');
 audienceHttpExpect(substr_count($protonConversation,'<details class="inbox-team-quote">')===1
     && str_contains($protonConversation,'class="inbox-message-text">Original labeled email</div>')
     && str_contains($protonConversation,'Quoted &lt;newsletter&gt;')

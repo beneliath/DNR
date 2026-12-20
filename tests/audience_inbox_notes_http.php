@@ -58,7 +58,7 @@ $adminReply = $admin($notePath, ['action'=>'inbox_comment','csrf_token'=>$adminI
 $childNote = (int)$ib->inboxThread($noteThread)['last_message_id'];
 $replyHistory = $editor($notePath)['body'];
 $parentInstant = str_replace(' ', 'T', $revised['occurred_at']).'Z';
-audienceHttpExpect(str_contains($replyHistory, 'href="#message-'.$ownNote.'">Reply to Internal Note on <time datetime="'.$parentInstant.'"')
+audienceHttpExpect(str_contains($replyHistory, 'href="#message-'.$ownNote.'">Re Internal Note on <time datetime="'.$parentInstant.'"')
     && preg_match('~class="inbox-note-parent".*?class="inbox-date".*?class="inbox-clock"><svg.*?</time></a>~', $replyHistory),
     'A note reply links to the parent using its original date, clock and time');
 $deleteNote = ['action'=>'inbox_comment_delete','version'=>$noteVersion()] + $noteInput;
