@@ -72,12 +72,13 @@ function audienceInboxReplyTaskEmail(
     ?string $displayTimezone = null, ?DateTimeImmutable $sentAt = null, string $note = '', bool $isEmail = true
 ): array {
     require_once __DIR__.'/moed/tasks/policy.php';
+    require_once __DIR__.'/moed/tasks/presentation.php';
     require_once __DIR__.'/daily_digest_email.php';
     $url = applicationPublicUrl('tasks.php', ['scope'=>'mine', 'view'=>'all', 'task_id'=>$taskId]);
     $action = $isEmail ? 'Reply to an email' : 'Follow up on a message';
     $subject = "New task #$taskId · ".$action;
     $intro = (trim($assignedBy) ?: 'A team member').' assigned you a task to '.lcfirst($action).' in MessageMonkey.';
-    $due = $dueDate ? (new DateTimeImmutable($dueDate))->format('l, F j, Y') : 'No due date';
+    $due = inboxReplyTaskDueLabel($dueDate);
     $urgency = followUpTaskPriorities()[$priority];
     $badge = dailyTaskDigestPriorityStyle($priority);
     $note = trim($note);

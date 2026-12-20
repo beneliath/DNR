@@ -92,7 +92,17 @@ function renderAudienceInbox(AudienceStore $store,array $audience,string $messag
                         $message = 'Internal note deleted.';
                     }
                     break;
-                case 'inbox_link':$t=$store->inboxThread($threadId);$p=$store->one('SELECT id FROM marketing_contacts WHERE audience_id=? AND LOWER(email)=LOWER(?) AND deleted_at IS NULL AND is_archived=0',[$store->audienceId,$t['sender_email']]);if(!$p)throw new InvalidArgumentException('Add this address as a connection with its appropriate consent before replying.');$store->write('UPDATE marketing_inbox_threads SET contact_id=?,version=version+1 WHERE audience_id=? AND id=? AND version=?',[$p['id'],$store->audienceId,$threadId,$version]);if($store->db->affected_rows!==1)throw new InvalidArgumentException('This conversation changed. Reload before linking.');$message='Connection linked. Sending still checks its email consent.';break;
+                case 'inbox_link':
+                case 'inbox_add_sender':
+                    $create = $action === 'inbox_add_sender';
+                    $store->linkInboxSender($threadId, $version, $create);
+                    if ($create) {
+                        $redirect = $url(['status'=>'todo', 'thread'=>$threadId, 'page'=>1, 'unread'=>null]);
+                        $message = 'Sender added to the audience as Non-Subscribed. This conversation is now in To Do.';
+                    } else {
+                        $message = 'Connection linked. Sending still checks its email consent.';
+                    }
+                    break;
                 case 'inbox_draft_save':$draftId=$store->saveInboxDraft($_POST,$draftId,$version);$redirect=$draftUrl(['draft'=>$draftId]);$payload=['draft'=>$store->inboxDraft($draftId),'redirect'=>$redirect];$message='Draft saved.';break;
                 case 'inbox_draft_discard':$store->discardInboxDraft($draftId,$version);$redirect=$draftUrl();$message='Draft discarded.';break;
                 case 'inbox_attachment':$store->inboxDraftAttachment($draftId,$version,$_FILES['attachment']??[],max(0,(int)($_POST['remove']??0)));$payload=['draft'=>$store->inboxDraft($draftId)];$redirect=$draftUrl(['draft'=>$draftId]);$message='Attachments updated.';break;
@@ -138,6 +148,7 @@ function renderAudienceInbox(AudienceStore $store,array $audience,string $messag
             $messagePage=max(1,min(max(1,(int)ceil($messageTotal/$messageSize)),(int)($_GET['message_page']??1)));
             $messages=$store->inboxMessages($threadId,$before,$messagePage,$messageSize);}if($draftId){$draft=$store->inboxDraft($draftId);$threadId=(int)$draft['thread_id'];if($threadId)$thread=$store->inboxThread($threadId);if($draft['contact_id'])$recipient=$store->person((int)$draft['contact_id']);}elseif($panel==='compose'&&!empty($_GET['contact'])){$recipient=$store->person((int)$_GET['contact']);}elseif($panel==='compose'&&$thread){$recipient=$thread['contact'];}}catch(InvalidArgumentException $e){$error=$e->getMessage();}
     $preferences=$available?$store->inboxNotificationSettings():['version'=>0,'email_alerts'=>0,'browser_alerts'=>0];$readiness=$available?$store->inboxSendReadiness():['ready'=>false,'reasons'=>[]];
+    $senderReview = $thread && $thread['folder'] === 'review' ? $store->inboxSenderReview($thread['sender_email']) : null;
     $teamQuotes = !empty($thread['contact']) && $messages ? $store->inboxTeamQuotes($messages) : [];
     $forwardMessages = $canSend && $thread && $panel === '' ? $store->inboxActionMessages($thread, $messages) : [];
     $forwardUsers=$forwardMessages?$store->inboxForwardUsers():[];

@@ -10,6 +10,11 @@ function inboxReplyTaskTitle(array $contact = []): string
     return $name === '' ? $title : rtrim(mb_strcut($title.': '.$name, 0, 255, 'UTF-8'));
 }
 
+function inboxReplyTaskDueLabel(?string $dueDate): string
+{
+    return $dueDate ? (new DateTimeImmutable($dueDate))->format('l, F j, Y') : 'No due date';
+}
+
 /** The target comes from the assignment, never the title, Notes or submitted form. */
 function followUpTaskInboxUrl(array $task, string $role): ?string
 {

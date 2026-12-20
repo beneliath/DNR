@@ -44,12 +44,13 @@ $comments = $assignmentComments();
 $threadAfter = $ib->inboxThread($workerThread);
 audienceHttpExpect(count($comments)===1 && (int)$comments[0]['actor_id']===$ib->actorId
     && (int)$threadAfter['last_message_id']===(int)$comments[0]['id'] && (int)$threadAfter['last_inbound_id']===$workerMessage
-    && $comments[0]['body_text']==="Reply task sent to forward-editor-$suffix.\n".str_replace("\r\n","\n",$assignmentNote),
-    'Retrying adds exactly one internal note by the assigning editor, preserving the assignee, original text and inbound message');
+    && $comments[0]['body_text']==="Reply task assigned to forward-editor-$suffix.\nDue date: Friday, June 14, 2030 · Urgency: Urgent\n".str_replace("\r\n","\n",$assignmentNote),
+    'Retrying creates one internal note with the original assignee, due date, urgency and instructions');
 $history = $editor($inboxPath.'&thread='.$workerThread)['body'];
 audienceHttpExpect(str_contains($history,'class="inbox-message inbox-message-comment" id="message-'.$comments[0]['id'].'"')
+    && str_contains($history, 'Reply task assigned to <strong>forward-editor-'.$suffix.'</strong>.<br>Due date: Friday, June 14, 2030 · Urgency: Urgent')
     && str_contains($history, 'Please confirm the date &amp; time.<br>Ask about &lt;accessibility&gt;.'),
-    'The conversation displays the assignment note with line breaks and literal markup');
+    'The conversation displays the assignment details and preserves multiline instructions with literal markup');
 $commentAlert = $ib->one("SELECT email_checked_at FROM marketing_inbox_notifications
     WHERE audience_id=? AND message_id=? AND user_id=? AND kind='comment'", [$ib->audienceId,$comments[0]['id'],$ids[0]]);
 audienceHttpExpect(!empty($commentAlert['email_checked_at']), 'The automatic comment does not queue an extra email');

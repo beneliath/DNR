@@ -11,10 +11,12 @@ $directions=$sort==='oldest'?[-1=>'Older',1=>'Newer']:[-1=>'Newer',1=>'Older'];
 ?>
 <header class="inbox-conversation-heading">
     <div class="inbox-conversation-topline"><span class="inbox-source-tag"><?php $icon($thread['source']); ?><?= $h($fromProtonLabel ? 'MOED Correspondence' : $sourceNames[$thread['source']]) ?></span><span class="inbox-status-tag inbox-status-<?= $h($folder) ?>"><?= $h($statusNames[$folder]) ?></span><span class="inbox-top-spacer"></span><a class="inbox-icon-button" href="<?= $h($filterUrl(['thread'=>$threadId])) ?>" aria-label="Refresh Conversation" title="Refresh"><?php $icon('refresh'); ?></a></div>
-    <?php if ($fromProtonLabel && $folder === 'review' && $thread['sender_verified']): ?>
-        <p class="inbox-notice"><strong>Unmatched sender.</strong> Check the address before linking this message to a connection.</p>
+    <?php if ($senderReview): ?>
+        <p class="inbox-notice"><strong><?= $thread['sender_verified'] ? 'Unmatched sender.' : 'Unverified sender.' ?></strong>
+            Check the sender’s identity, then choose <strong>Review Sender</strong> to <?= $senderReview['state'] === 'new' ? 'add a non-subscribed connection.' : 'see your options.' ?>
+        </p>
     <?php elseif (($thread['source'] === 'email' || $fromProtonLabel) && empty($thread['sender_verified'])): ?>
-        <p class="inbox-notice"><strong>Unverified sender.</strong><?php if ($folder === 'review'): ?> Check the sender’s identity before linking this message to a connection.<?php endif; ?></p>
+        <p class="inbox-notice"><strong>Unverified sender.</strong></p>
     <?php endif; ?>
     <div class="inbox-subject-row"><h1><?= $h($thread['subject']) ?></h1><form method="post" class="inbox-resolve-form"><?php $form('inbox_thread',['thread_id'=>$threadId,'version'=>$thread['version']]); ?><?php if($thread['status']==='trash'): ?><button class="primary" name="operation" value="restore">Restore Conversation</button><?php else: ?><button class="<?= $thread['status']==='todo'?'primary':'' ?>" name="operation" value="<?= $thread['status']==='done'?'todo':'done' ?>"><?php $icon($thread['status']==='done'?'todo':'done'); ?><?= $thread['status']==='done'?'Reopen':'Mark Done' ?></button><?php endif; ?></form></div>
     <div class="inbox-person-row">
@@ -32,8 +34,20 @@ $directions=$sort==='oldest'?[-1=>'Older',1=>'Newer']:[-1=>'Newer',1=>'Older'];
                 <details class="inbox-sender-details">
                     <summary>Review Sender</summary>
                     <div>
-                        <p><?= $thread['sender_verified']?'This sender is not linked to a connection.':'This sender’s identity is unverified. Review the address before linking or replying.' ?></p>
-                        <form method="post"><?php $form('inbox_link',['thread_id'=>$threadId,'version'=>$thread['version']]); ?><button>Link Matching Connection</button></form>
+                        <?php if (($senderReview['state'] ?? '') === 'new'): ?>
+                            <p>Add <?= $h($thread['sender_email']) ?> without subscribing them to email. This links the conversation and moves it to To Do.</p>
+                            <form method="post">
+                                <?php $form('inbox_add_sender',['thread_id'=>$threadId,'version'=>$thread['version']]); ?>
+                                <button type="submit">Add to Audience as Non-Subscribed</button>
+                            </form>
+                        <?php elseif (($senderReview['state'] ?? '') === 'archived'): ?>
+                            <p>This connection is archived. Restore it in Audience before linking this conversation.</p>
+                        <?php elseif (($senderReview['state'] ?? '') === 'deleted'): ?>
+                            <p>This address was permanently deleted. The sender must sign up and confirm their email before you can link this conversation.</p>
+                        <?php else: ?>
+                            <p><?= $thread['sender_verified']?'This sender is not linked to a connection.':'This sender’s identity is unverified. Review the address before linking or replying.' ?></p>
+                            <form method="post"><?php $form('inbox_link',['thread_id'=>$threadId,'version'=>$thread['version']]); ?><button>Link Matching Connection</button></form>
+                        <?php endif; ?>
                     </div>
                 </details>
             <?php endif; ?>

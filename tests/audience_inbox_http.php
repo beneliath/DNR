@@ -225,12 +225,43 @@ $labelPage=$editor($inboxPath.'&status=review&thread='.$labelThread);
 audienceHttpExpect($heldLabel['folder']==='review' && str_contains($labelPage['body'],'MOED Correspondence')
     && str_contains($labelPage['body'],'Unverified sender.') && !str_contains($editor($correspondencePath)['body'],'Review labeled mail'),
     'Needs Review shows the source and holds an unverified message off the profile');
+$addSender=['action'=>'inbox_add_sender','csrf_token'=>$inboxCsrf];
+audienceHttpExpect(str_contains($labelPage['body'],'Link Matching Connection') && !str_contains($labelPage['body'],'inbox_add_sender')
+    && $editor($inboxPath,$addSender+['thread_id'=>$labelThread,'version'=>$heldLabel['version'],'format'=>'json'])['status']===422
+    && $ib->person($inboxPerson)['email_status']==='subscribed' && !$ib->inboxThread($labelThread)['contact_id'],
+    'An existing connection must be linked explicitly and cannot be overwritten by Add to Audience');
 $linkedLabel=$editor($inboxPath.'&status=review&thread='.$labelThread,['action'=>'inbox_link','csrf_token'=>$inboxCsrf,
     'thread_id'=>$labelThread,'version'=>$heldLabel['version']]);
 $resolved=$ib->inboxThread($labelThread);
 audienceHttpExpect($linkedLabel['status']===302 && $resolved['folder']==='todo' && !(int)$resolved['sender_verified']
     && (int)$resolved['contact_id']===$inboxPerson && str_contains($editor($correspondencePath)['body'],'Review labeled mail'),
     'Linking the reviewed sender adds the thread to Correspondence without asserting verification');
+// The sender address, status and source come from the reviewed message and the server, never the form.
+$newSenderEmail='first-inquiry@example.test';
+$newSenderThread=$ib->inboxReceive('direct',AUDIENCE_INBOX_PROTON_LABEL,$newSenderEmail,'Taylor Reed',
+    'First inquiry','Please send details',hash('sha256','new-review-sender'),true);
+$newSenderPath=$inboxPath.'&status=review&thread='.$newSenderThread;
+$newSenderForm=$addSender+['thread_id'=>$newSenderThread,'version'=>$ib->inboxThread($newSenderThread)['version'],
+    'email'=>'forged@example.test','email_status'=>'subscribed','source'=>'Manual Entry','first_name'=>'Forged'];
+$newSenderPage=$editor($newSenderPath);
+audienceHttpExpect(str_contains($newSenderPage['body'],'Add to Audience as Non-Subscribed')
+    && !str_contains($newSenderPage['body'],'Link Matching Connection'), 'Needs Review offers to add a new sender without subscribing');
+audienceHttpExpect($reviewer($newSenderPath,$newSenderForm)['status']===403
+    && $editor($newSenderPath,['csrf_token'=>'invalid']+$newSenderForm)['status']===400
+    && $editor($newSenderPath,['version'=>0,'format'=>'json']+$newSenderForm)['status']===422
+    && $ib->inboxSenderReview($newSenderEmail)['state']==='new','Denied and stale submissions create no audience records');
+$newSenderResult=$editor($newSenderPath,$newSenderForm);
+$addedThread=$ib->inboxThread($newSenderThread);
+audienceHttpExpect($newSenderResult['status']===302 && str_contains($newSenderResult['headers'],'status=todo&thread='.$newSenderThread)
+    && $addedThread['folder']==='todo' && $addedThread['contact_id'], 'Adding the sender links the reviewed conversation and opens it in To Do');
+$addedSender=$ib->person((int)$addedThread['contact_id']);
+audienceHttpExpect($addedSender['email']===$newSenderEmail && $addedSender['first_name']==='Taylor' && $addedSender['last_name']==='Reed'
+    && $addedSender['email_status']==='non-subscribed' && !$addedSender['is_archived'] && $addedSender['source']==='sent message to info@'
+    && $ib->inboxRecipientEligibility(['contact_id'=>$addedSender['id'],'thread_id'=>$newSenderThread])['reasons'],
+    'The active profile records the original sender and exact source without enabling email');
+audienceHttpExpect($editor($newSenderPath,$newSenderForm+['format'=>'json'])['status']===422
+    && (int)$ib->one("SELECT COUNT(*) n FROM marketing_contact_events WHERE contact_id=? AND actor_user_id=? AND event_type='contact_added'",
+        [$addedSender['id'],$actor])['n']===1, 'A repeated submission cannot add the reviewed sender twice');
 // Already-sent Proton text is inert and the profile keeps a single link to the whole conversation.
 $protonUiThread = $ib->inboxReceive('direct', AUDIENCE_INBOX_PROTON_LABEL, 'inbox-person@example.test', 'Original sender',
     'Proton conversation title', "Original labeled email\n\nOn Dec 15, 2026, at 1:43 PM, team@correspondence.example.test wrote:\n\nQuoted <newsletter>",

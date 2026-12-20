@@ -87,13 +87,13 @@ function audienceInboxNoteAuthor(array $message): string
     return $name !== '' && $name !== $username ? $name.' ('.$username.')' : $username;
 }
 
-/** Hide the old generated task number in history and previews without rewriting saved notes. */
+/** Use the current assignment heading in history and previews without rewriting saved notes. */
 function audienceInboxNoteDisplay(string $content): string
 {
     $pattern = str_starts_with($content, '<p>')
-        ? '~\A(<p>Reply task) #\d+(?= sent to <strong>[^<]+</strong>\.</p>)~'
-        : '~\A(Reply task) #\d+(?= sent to [^\r\n]+\.(?:\n|$))~';
-    return preg_replace($pattern, '$1', $content) ?? $content;
+        ? '~\A(<p>Reply task)(?: #\d+)? sent to(?= <strong>[^<]+</strong>\.</p>)~'
+        : '~\A(Reply task)(?: #\d+)? sent to(?= [^\r\n]+\.(?:\r?\n|$))~';
+    return preg_replace($pattern, '$1 assigned to', $content) ?? $content;
 }
 
 /** @return array{string,string} Sanitized HTML and its searchable text. */
