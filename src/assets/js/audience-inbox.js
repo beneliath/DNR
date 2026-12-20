@@ -365,6 +365,17 @@
     });
   }
   function setupHistory(history) {
+    // A wrapping subject or toolbar changes how much of the reader the sticky heading covers.
+    const heading = document.querySelector('.inbox-conversation-heading');
+    if (heading) {
+      const sizeMessageOffset = () => {
+        if (getComputedStyle(heading).position === 'sticky') {
+          history.style.setProperty('--inbox-message-offset', (heading.offsetHeight + 12) + 'px');
+        } else history.style.removeProperty('--inbox-message-offset');
+      };
+      sizeMessageOffset();
+      new ResizeObserver(sizeMessageOffset).observe(heading);
+    }
     const cards = [...history.children];
     const layoutNotes = connectNoteReplies(history, cards);
     const switches = document.querySelectorAll('[data-inbox-hide]');

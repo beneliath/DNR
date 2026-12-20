@@ -176,6 +176,7 @@
 .inbox-list-empty a { color: var(--inbox-accent); font-size: var(--inbox-font-small); }
 /* Keep absolutely positioned reply labels inside the reader's scroll area. */
 .inbox-main { position: relative; display: flex; flex-direction: column; background: var(--inbox-panel); overflow: auto; scroll-behavior: smooth; overscroll-behavior: contain; }
+@media (prefers-reduced-motion: reduce) { .inbox-main { scroll-behavior: auto; } }
 .inbox-page-body { flex: 1 0 auto; min-width: 0; }
 .inbox-library-heading, .inbox-page-body>h1 { position: sticky; top: calc(-1 * var(--inbox-panel-padding, 0px)); z-index: 5; background: var(--inbox-panel); }
 .inbox-content-empty>.app-footer { display: none; }
@@ -339,7 +340,7 @@ html.dark-mode .inbox-main .inbox-purge-button { color: #fda29b; }
 .inbox-note-connector::after { bottom: -7px; }
 .inbox-note-connector.is-branch { bottom: auto; border-width: 4px 0 0; border-radius: 0; }
 .inbox-note-connector.is-thread-highlighted { visibility: visible; }
-.inbox-message { background: var(--inbox-surface); border: 1px solid var(--inbox-line); padding: 20px 22px; border-radius: 9px; overflow-wrap: anywhere; scroll-margin-top: 230px; }
+.inbox-message { background: var(--inbox-surface); border: 1px solid var(--inbox-line); padding: 20px 22px; border-radius: 9px; overflow-wrap: anywhere; scroll-margin-top: var(--inbox-message-offset, 230px); }
 .inbox-message header { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
 .inbox-message-author { display: inline-flex; gap: 7px; flex-wrap: wrap; align-items: center; }
 .inbox-message-author strong { font-size: var(--inbox-font-small); font-weight: 650; }
