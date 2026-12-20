@@ -251,13 +251,19 @@ async function fits(page, selector) {
             assert.ok(Math.abs((await parent.boundingBox()).y - before.y) < 2, 'Collapsing cards above the parent keeps it under the pointer');
             await page.mouse.move(0,0);
             assert.ok(Math.abs((await parent.boundingBox()).y - before.y) < 2, 'Restoring the conversation preserves reading position');
-            await page.locator('#message-7').getByRole('link', {name:/^Re Internal Note on /}).click();
-            await page.waitForFunction(() => {
-                const parent = document.querySelector('#message-2').getBoundingClientRect();
-                const heading = document.querySelector('.inbox-conversation-heading').getBoundingClientRect();
-                return location.hash === '#message-2' && parent.top >= heading.bottom - 10 && parent.bottom <= innerHeight;
-            });
-            assert.deepEqual(await collapsed(), [], 'Parent links navigate in the full conversation');
+            // Reduced motion lets us check the final position after the toolbar wraps.
+            for (const width of [1440, 1280]) {
+                await page.setViewportSize({width,height:820});
+                await settle(page);
+                await page.locator('#message-7').getByRole('link', {name:/^Re Internal Note on /}).click();
+                await page.waitForURL(/#message-2$/);
+                await settle(page);
+                const heading = await page.locator('.inbox-conversation-heading').boundingBox();
+                const landed = await parent.boundingBox();
+                assert.ok(landed.y >= heading.y + heading.height && landed.y + landed.height <= page.viewportSize().height,
+                    `Parent note lands below the sticky toolbar at ${width}px`);
+                assert.deepEqual(await collapsed(), [], 'Parent links navigate in the full conversation');
+            }
             await context.close();
         }
         // Render actual templates and let the Inbox load adjacent pages in
