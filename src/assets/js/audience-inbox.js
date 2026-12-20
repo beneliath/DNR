@@ -215,9 +215,10 @@
   const linkField = document.getElementById('inbox-link-field');
   const linkInput = document.getElementById('inbox-link-url');
   const linkError = document.getElementById('inbox-link-error');
-  function ask(title, message, link = false, trashPurge = false) {
+  function ask(title, message, {link = false, action = ''} = {}) {
     if (dialog.open) return Promise.resolve(null);
-    dialog.classList.toggle('inbox-trash-purge-confirmation',trashPurge);
+    dialog.classList.toggle('inbox-trash-purge-confirmation', action === 'inbox_thread_bulk_purge');
+    dialog.classList.toggle('inbox-note-delete-confirmation', action === 'inbox_comment_delete');
     document.getElementById('inbox-action-title').textContent = title;
     document.getElementById('inbox-action-message').textContent = message;
     linkField.hidden = !link; linkInput.value = ''; linkError.hidden = true;
@@ -253,7 +254,7 @@
       if (button.dataset.format === 'createLink') {
         const selection = window.getSelection();
         const range = selection.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
-        value = await ask('Add a Link','Enter the destination for the selected text.',true); if (!value) return;
+        value = await ask('Add a Link','Enter the destination for the selected text.',{link:true}); if (!value) return;
         editor.focus(); if (range) { selection.removeAllRanges(); selection.addRange(range); }
       }
       document.execCommand(button.dataset.format,false,value); input.value = editor.innerHTML;
@@ -270,7 +271,8 @@
     if (approvedForms.has(form)) { approvedForms.delete(form); return; }
     event.preventDefault();
     if ((form.hasAttribute('data-admin-unlock-required') || submitter?.hasAttribute('data-admin-unlock-required')) && !await window.DnrAdminUnlock?.request()) return;
-    if (await ask('Confirm Action',message,false,submitter?.value === 'inbox_thread_bulk_purge')) { approvedForms.add(form); form.requestSubmit(submitter || undefined); approvedForms.delete(form); }
+    const action = submitter?.name === 'action' ? submitter.value : form.elements.namedItem('action')?.value;
+    if (await ask('Confirm Action',message,{action})) { approvedForms.add(form); form.requestSubmit(submitter || undefined); approvedForms.delete(form); }
   },true));
   const historyList = document.querySelector('.inbox-messages');
   const filterHistory = historyList && setupHistory(historyList);

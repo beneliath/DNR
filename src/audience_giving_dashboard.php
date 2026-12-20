@@ -5,6 +5,8 @@ require_once __DIR__.'/audience_subsplash.php';
 require_once __DIR__.'/audience_giving_rules.php';
 require_once __DIR__.'/shared/addresses.php';
 
+const GIVING_SCHEDULE_REVIEW_YEARS = 5;
+
 function givingWindow(array $input, DateTimeImmutable $now): array
 {
     $today = $now->setTime(0,0);
@@ -93,7 +95,38 @@ function givingFundList(?string $json, array $names): string
     return implode(', ',$labels) ?: '—';
 }
 
-function givingSchedules(AudienceStore $store, ?int $contact = null, bool $includeUnmatched = false): array
+/** Check the current snapshot, independent of the reporting period. Keep provider dates and statuses intact. */
+function givingScheduleProjections(array $rows, DateTimeImmutable $now): array
+{
+    $latestDay = $now->setTimezone(new DateTimeZone('UTC'))->modify('+'.GIVING_SCHEDULE_REVIEW_YEARS.' years')->format('Y-m-d');
+    $forecast = $active = $unknown = $excludedDates = 0;
+    $review = $regular = [];
+    foreach ($rows as $row) {
+        // Subsplash's creation date and the first payment in its recurrence rule can differ.
+        $dates = ['started_at'=>substr((string)$row['started_at'],0,10), 'next_at'=>substr((string)$row['next_at'],0,10)];
+        if (preg_match('/^DTSTART(?:;[^:\r\n]+)?:(\d{4})(\d{2})(\d{2})/im',trim($row['cadence']),$start)) {
+            $dates['recurrence_start'] = "$start[1]-$start[2]-$start[3]";
+        }
+        $row['date_warnings'] = array_filter($dates,static fn(string $date): bool => $date > $latestDay);
+        [$row['frequency'],$rate] = givingCadence($row['cadence']);
+        $row['annual'] = null;
+        if ($row['status']==='active') {
+            ++$active;
+            if ($row['date_warnings']) ++$excludedDates;
+            elseif ($rate===null || $row['amount_cents']===null) ++$unknown;
+            else {
+                $row['annual'] = (int)round($row['amount_cents']*$rate);
+                $forecast += $row['annual'];
+            }
+        }
+        // Surface exceptions on the first page even when a far-future date sorts last.
+        if ($row['date_warnings']) $review[] = $row;
+        else $regular[] = $row;
+    }
+    return compact('active','forecast','unknown','excludedDates') + ['rows'=>array_merge($review,$regular)];
+}
+
+function givingSchedules(AudienceStore $store, ?int $contact = null, bool $includeUnmatched = false, ?DateTimeImmutable $now = null): array
 {
     $rows = $store->all("SELECT r.status,r.amount_cents,r.cadence,r.started_at,r.next_at,r.designations,r.previous_cents,r.changed_at,
         c.id contact_id,COALESCE(NULLIF(TRIM(CONCAT(c.first_name,' ',c.last_name)),''),c.email) donor
@@ -101,18 +134,9 @@ function givingSchedules(AudienceStore $store, ?int $contact = null, bool $inclu
         WHERE r.audience_id=? AND r.published=1 AND r.fresh=1".
         ($includeUnmatched ? '' : ' AND c.id IS NOT NULL').
         ($contact ? ' AND c.id=?' : '')." ORDER BY r.status,r.next_at,r.remote_id",$contact ? [$store->audienceId,$contact] : [$store->audienceId]);
-    $forecast = 0; $active = $unknown = 0;
-    foreach ($rows as &$row) {
-        [$row['frequency'],$rate] = givingCadence($row['cadence']);
-        $row['annual'] = $rate === null || $row['amount_cents'] === null ? null : (int)round($row['amount_cents']*$rate);
-        if ($row['status']!=='active') continue;
-        ++$active;
-        if ($row['annual'] === null) ++$unknown;
-        else $forecast += $row['annual'];
-    }
     $state = $store->one('SELECT stats_json FROM marketing_subsplash_state WHERE audience_id=?',[$store->audienceId]);
     $available = $rows || !empty(audienceJson($state['stats_json'] ?? '{}')['schedules']);
-    return compact('available','active','forecast','unknown','rows');
+    return ['available'=>$available] + givingScheduleProjections($rows,$now ?? new DateTimeImmutable());
 }
 
 /** Supplement the ledger only from the last completed Subsplash snapshot. */
@@ -164,7 +188,7 @@ function givingDashboard(AudienceStore $store, array $w): array
     $details = audienceGivingAnalyticsInstalled($store->db);
     [$source,$params,$profile,$columns,$pending] = givingDashboardSource($store,$includeUnmatched,$details);
     $funds = $details ? givingFundNames($store) : [];
-    $schedules = $details ? givingSchedules($store,includeUnmatched:$includeUnmatched) : ['available'=>false,'rows'=>[]];
+    $schedules = $details ? givingSchedules($store,includeUnmatched:$includeUnmatched,now:$w['now']) : ['available'=>false,'rows'=>[]];
     $zone = $w['today']->getTimezone();
     [$start,$end,$from,$to,$month,$year,$now] = array_map('audienceGivingRuleInstant',[
         $w['start'],$w['end']->modify('+1 day'),$w['from'],$w['to']->modify('+1 day'),

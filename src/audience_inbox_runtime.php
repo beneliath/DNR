@@ -22,9 +22,7 @@ function audienceInboxInboundTarget(mysqli $db, array $m): ?array
 function audienceInboxHasCampaignRecipient(array $message, array $source): bool
 {
     if ($source['source'] !== 'email' || (int)$source['reference_id'] !== 0 || !$source['gateway_confirmed']) return false;
-    $address = audienceInboxAddress($message['gateway_address'], currentAccountKey(), (int)$source['id'], accountMailSigningKey());
-    return in_array($address, inboundEmailDecodeAddressList($message['to_addresses']), true)
-        || in_array($address, inboundEmailDecodeAddressList($message['cc_addresses']), true);
+    return audienceInboxHasRouteRecipient($message, (int)$source['id']);
 }
 
 /** Apply the same content, size and scanner checks to queued mail and Bridge label imports. */

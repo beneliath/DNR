@@ -228,13 +228,23 @@ trait AudienceInbox
         }
         if (!$quotes) return [];
 
-        // Mail routed through the regular gateway can have a different destination.
+        // A conversation can mix delivery routes. Check each gateway message against
+        // the team mailbox or the audience's signed campaign reply address.
         $slots = implode(',', array_fill(0, count($quotes), '?'));
-        $otherRecipients = $this->all("SELECT m.id FROM marketing_inbox_messages m
+        $otherRecipients = $this->all("SELECT m.id,e.gateway_address,e.to_addresses,e.cc_addresses,r.id AS campaign_route_id
+            FROM marketing_inbox_messages m
             JOIN inbound_email_messages e ON e.deduplication_hash=UNHEX(m.source_key)
+            LEFT JOIN marketing_inbox_routes r ON r.audience_id=m.audience_id AND r.source='email' AND r.reference_id=0
             WHERE m.audience_id=? AND m.id IN ($slots) AND NOT JSON_CONTAINS(e.to_addresses,JSON_QUOTE(?))",
             [$this->audienceId, ...array_keys($quotes), $mailbox]);
-        foreach ($otherRecipients as $row) unset($quotes[(int)$row['id']]);
+        foreach ($otherRecipients as $row) {
+            try {
+                if ($row['campaign_route_id'] !== null && audienceInboxHasRouteRecipient($row, (int)$row['campaign_route_id'])) continue;
+            } catch (InvalidArgumentException|RuntimeException) {
+                // Leave the full message visible if the gateway or signing key is unavailable.
+            }
+            unset($quotes[(int)$row['id']]);
+        }
         return $quotes;
     }
 

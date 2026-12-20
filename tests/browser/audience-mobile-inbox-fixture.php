@@ -65,12 +65,13 @@ if ($threadId) {
                 'body_html'=>"<p>Fixture note $id</p>"] + $messages[1];
         }
         // Only the longer thread spans this exchange. Message 1 is outside both.
+        $markedReply = "Thank you!\n\n> On Dec 18, 2026, at 1:03 PM, $mailbox wrote:\n>\n> Sample team message\n\nOne more question";
         array_splice($messages, 2, 0, [
-            ['id'=>8, 'occurred_at'=>'2026-10-28 14:01:00'] + $messages[0],
+            ['id'=>8, 'occurred_at'=>'2026-10-28 14:01:00', 'body_text'=>$markedReply] + $messages[0],
             ['id'=>9, 'occurred_at'=>'2026-10-28 14:02:00', 'direction'=>'outbound',
                 'sender_name'=>'Sample team', 'body_html'=>'<p>We will check.</p>', 'forwards'=>[]] + $messages[0],
         ]);
-        $teamQuotes[8] = $teamQuotes[1];
+        $teamQuotes[8] = audienceInboxTeamQuote($markedReply,$mailbox);
         $list['items'][0]['message_count'] = count($messages);
     }
 }

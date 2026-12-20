@@ -13,6 +13,8 @@
     --inbox-tint: #e9f3f1;
     --inbox-note: #e6f6f4;
     --inbox-note-accent: #126b68;
+    --inbox-delete-fill: #d12e36;
+    --inbox-delete-hover: #ad101a;
     --inbox-note-line: color-mix(in srgb, var(--inbox-note-accent) 32%, var(--inbox-note));
     --inbox-nav-active: #d1e7e3;
     --audience-action-hover-bg: color-mix(in srgb, var(--inbox-accent) 35%, var(--inbox-surface));
@@ -40,6 +42,15 @@
     color: var(--paper);
 }
 #inbox-action-dialog .confirmation-dialog-actions { display: flex; flex-wrap: wrap; gap: 10px var(--audience-action-gap); }
+#inbox-action-dialog.inbox-note-delete-confirmation .save-button {
+    background: var(--inbox-delete-fill);
+    border-color: var(--inbox-delete-fill);
+    color: var(--audience-surface);
+    font-weight: 600;
+}
+#inbox-action-dialog.inbox-note-delete-confirmation .save-button:is(:hover, :focus-visible) {
+    --inbox-delete-fill: var(--inbox-delete-hover);
+}
 #inbox-action-dialog.inbox-trash-purge-confirmation .confirmation-dialog-actions { gap: 24px; margin-top: 20px; }
 #inbox-action-dialog.inbox-trash-purge-confirmation .confirmation-dialog-actions > .save-button:is(:hover, :focus-visible) { background: var(--audience-action-hover-bg) !important; border-color: var(--audience-action-hover-color) !important; color: var(--audience-action-hover-color) !important; }
 .inbox-icon { display: inline-block; flex: 0 0 auto; vertical-align: middle; }
@@ -565,6 +576,8 @@ html.dark-mode .audience-inbox-app, body.dark-mode.audience-inbox-app {
     --inbox-tint: #2b4141;
     --inbox-note: #1c383e;
     --inbox-note-accent: #82dbd2;
+    --inbox-delete-fill: #ff8787;
+    --inbox-delete-hover: #ff6060;
     --inbox-nav-active: #355653;
 }
 html.dark-mode .inbox-sort-form select {

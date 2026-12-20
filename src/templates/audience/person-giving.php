@@ -12,6 +12,7 @@ $donationZone = userDisplayTimezoneName();
 <?php if (!empty($schedules['rows'])): ?>
 <section id="giving-recurring">
     <h2>Recurring Gifts</h2>
+    <?php require __DIR__.'/giving-schedule-warning.php'; ?>
     <?php $scheduleParams=['view'=>'contact','id'=>$id,'tab'=>'giving']; require __DIR__.'/giving-schedules.php'; ?>
 </section>
 <?php endif; ?>
