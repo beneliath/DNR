@@ -4,6 +4,7 @@ import ipaddress
 import json
 import os
 from pathlib import Path
+import re
 import stat
 import statistics
 import subprocess
@@ -15,6 +16,16 @@ def command(*args):
     if result.returncode:
         raise ValueError('Cannot run ' + ' '.join(args[:2]) + '; check host access and service health')
     return result.stdout.strip()
+
+
+def require_compose_version():
+    # docker/compose#12150 fixed concurrent writes while recreating dependent services.
+    version = command('docker', 'compose', 'version', '--short')
+    match = re.fullmatch(r'v?(\d+)\.(\d+)\.(\d+)(?:\+[\w.-]+)?', version)
+    if not match or tuple(map(int, match.groups())) < (2, 30, 0):
+        raise ValueError('Install stable Docker Compose 2.30.0 or newer for the deployment user '
+                         f'before deployment (found {version!r})')
+    return version
 
 
 def network_issues(networks, containers, routes=()):
@@ -156,6 +167,7 @@ def release_timings(records, member_count):
 
 def check_host(root, password):
     os.chdir(root)
+    compose_version = require_compose_version()
     if command('git', 'branch', '--show-current') != 'main' or command(
             'git', 'status', '--porcelain', '--untracked-files=normal', '--', '.',
             ':!var/deployment/notice.json', ':!var/deployment/notice.lock', ':!var/deployment/notice.tmp'):
@@ -198,7 +210,7 @@ def check_host(root, password):
     if issues:
         raise ValueError('\n'.join(dict.fromkeys(issues)))
     return {'accounts': len(projects), 'networks': len(networks), 'containers_including_stopped': len(containers),
-            'status': 'passed', 'commit': expected, **qualified_scan(root, expected),
+            'status': 'passed', 'commit': expected, 'compose_version': compose_version, **qualified_scan(root, expected),
             'timings': release_timings(root / '.git/dnr-deploy', len(members))}
 
 

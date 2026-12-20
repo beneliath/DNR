@@ -49,6 +49,10 @@ s1_project_directory=${DNR_S1_PROJECT_DIR:-/home/dgilmore/moed}
 backup_password_file=${DNR_S1_BACKUP_PASSWORD_FILE:-$s1_project_directory/secrets/deployment_backup_password}
 public_base_url=${DNR_S1_PUBLIC_BASE_URL:-https://moed.beneliath.com}
 maintenance_estimate_minutes=${DNR_MAINTENANCE_ESTIMATE_MINUTES:-}
+save_start=${DNR_SAVE_WINDOW_NOT_BEFORE:-}
+case "$save_start" in
+    *[!0-9]*) echo 'The earliest save window must be a Unix timestamp.' >&2; exit 64 ;;
+esac
 if [ -n "$maintenance_estimate_minutes" ]; then
     printf '%s\n' "$maintenance_estimate_minutes" | grep -Eq '^[0-9]{1,3}$' || { echo 'Maintenance estimate must be 5–240 minutes.' >&2; exit 64; }
     [ "$maintenance_estimate_minutes" -ge 5 ] && [ "$maintenance_estimate_minutes" -le 240 ] || { echo 'Maintenance estimate must be 5–240 minutes.' >&2; exit 64; }
@@ -62,7 +66,7 @@ printf '%s\n' "$public_base_url" | grep -Eq '^https://[A-Za-z0-9.:/_-]+$'
 remote="$s1_user@$s1_host"
 incoming="$s1_project_directory/.git/dnr-deploy/incoming/$expected_commit"
 ssh -o BatchMode=yes -o ConnectTimeout=10 "$remote" "umask 077; mkdir -p '$incoming'"
-scp -q "$release_directory/manifest.json" "$release_directory/mirrors.json" scripts/deploy_release_host.py scripts/account_release.py scripts/deployment_backup.py scripts/release_migration_rehearsal.py scripts/storage_encryption_preflight.py scripts/deployment_notice.py scripts/deployment_guard.py scripts/release_timestamp.py "$remote:$incoming/"
+scp -q "$release_directory/manifest.json" "$release_directory/mirrors.json" scripts/deploy_release_host.py scripts/deployment_preflight.py scripts/account_release.py scripts/deployment_backup.py scripts/release_migration_rehearsal.py scripts/storage_encryption_preflight.py scripts/deployment_notice.py scripts/deployment_guard.py scripts/release_timestamp.py "$remote:$incoming/"
 speaker_seed_sha256=''
 if [ -n "${DNR_S1_SPEAKER_SEED_FILE:-}" ]; then
     cp "$DNR_S1_SPEAKER_SEED_FILE" "$release_directory/speaker-seed.json"
@@ -82,5 +86,5 @@ PY
     ssh -o BatchMode=yes -o ConnectTimeout=10 "$remote" \
         "mv -f '$incoming/speaker-seed.upload.json' '$incoming/speaker-seed.json'"
 fi
-ssh -o BatchMode=yes -o ConnectTimeout=10 "$remote" env "DNR_MAINTENANCE_ESTIMATE_MINUTES=$maintenance_estimate_minutes" python3 "$incoming/deploy_release_host.py" \
+ssh -o BatchMode=yes -o ConnectTimeout=10 "$remote" env "DNR_MAINTENANCE_ESTIMATE_MINUTES=$maintenance_estimate_minutes" "DNR_SAVE_WINDOW_NOT_BEFORE=$save_start" python3 "$incoming/deploy_release_host.py" \
     "$s1_project_directory" "$expected_commit" "$incoming/manifest.json" "$backup_password_file" "${public_base_url%/}" "$notice_id" "$speaker_seed_sha256"

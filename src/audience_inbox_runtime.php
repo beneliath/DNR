@@ -99,13 +99,14 @@ function audienceInboxServiceReady(mysqli $db, array $job, array $message, ?Date
     if ($job['kind'] === 'inbox-alert' && isset($message['inbox_reply_task_id'])) {
         // An explicit assignment is independent of the recipient's optional Inbox activity digest.
         $task = $db->execute_query(
-            "SELECT f.due_date,f.priority,u.email,u.display_timezone
+            "SELECT f.due_date,f.priority,u.email,u.display_timezone,m.direction,m.email_subject
              FROM follow_up_tasks f JOIN users u ON u.id=f.assigned_to
              JOIN marketing_inbox_threads t ON t.id=? AND t.audience_id=1 AND t.status<>'trash'
+             ".AudienceStore::INBOX_ACTION_CONTACT_JOIN."
              JOIN marketing_inbox_messages m ON m.audience_id=t.audience_id AND m.thread_id=t.id
              JOIN users creator ON creator.id=? AND creator.account_status='active' AND creator.role IN ('admin','editor')
              WHERE f.id=? AND f.is_archived=0 AND f.status IN ('open','in_progress','waiting')
-               AND m.id=? AND m.direction='inbound' AND m.email_subject IS NOT NULL
+               AND m.id=? AND m.direction IN ('inbound','outbound')
                AND u.id=? AND u.account_status='active' AND u.role IN ('admin','editor') AND u.email_verified_at IS NOT NULL",
             [$message['inbox_thread_id'], $job['actor_id'], $message['inbox_reply_task_id'],
                 $message['inbox_email_id'], $message['inbox_notification_user']]
@@ -115,7 +116,8 @@ function audienceInboxServiceReady(mysqli $db, array $job, array $message, ?Date
         }
         return array_replace($message, audienceInboxReplyTaskEmail(
             $message['inbox_reply_task_id'], $job['actor_label'], $task['due_date'], $task['priority'],
-            $task['display_timezone'], $sentAt
+            $task['display_timezone'], $sentAt, $message['inbox_reply_task_note'] ?? '',
+            $task['direction'] === 'inbound' && isset($task['email_subject'])
         ));
     }
     if ($job['kind'] === 'inbox-alert') {

@@ -10,7 +10,7 @@ $forwardKey = $forwardFailed && is_string($_POST['forward_key'] ?? null) && preg
     <form method="post" action="<?= $h($filterUrl(['thread'=>$threadId,'message_page'=>$messagePage,'message_size'=>$messageSize,'before'=>$before])) ?>">
         <?php $form('inbox_forward',['thread_id'=>$threadId,'forward_key'=>$forwardKey]); ?>
         <div class="dialog-heading"><h2 id="inbox-forward-title">Forward Email</h2><button type="button" data-close-dialog aria-label="Close">×</button></div>
-        <?php $emailLabel='Email to Forward'; include __DIR__.'/inbox-email-picker.php'; ?>
+        <?php $emailLabel='Message to Forward'; include __DIR__.'/inbox-email-picker.php'; ?>
         <fieldset><legend>Recipients</legend>
             <?php if($forwardUsers): ?>
                 <p>Choose up to 25 MOED users. Each receives a separate copy with the original attachments.</p>
@@ -22,7 +22,7 @@ $forwardKey = $forwardFailed && is_string($_POST['forward_key'] ?? null) && preg
             <?php else: ?><p>No active MOED users in this account have a verified email address.</p><?php endif; ?>
         </fieldset>
         <label for="inbox-forward-note">Note to Recipients (Optional)</label>
-        <textarea id="inbox-forward-note" name="forward_note" rows="3" maxlength="<?= AUDIENCE_INBOX_FORWARD_NOTE_MAX ?>"><?= $h($forwardNote) ?></textarea>
+        <textarea id="inbox-forward-note" name="forward_note" rows="3" maxlength="<?= AUDIENCE_INBOX_INTERNAL_NOTE_MAX ?>"><?= $h($forwardNote) ?></textarea>
         <?php if($forwardRequirement!==null): ?><p class="inbox-error"><?= $h($forwardRequirement) ?></p><?php endif; ?>
         <?php if($forwardFailed): ?><p class="inbox-error" role="alert"><?= $h($error) ?></p><?php endif; ?>
         <div class="form-actions"><button type="button" data-close-dialog>Cancel</button>

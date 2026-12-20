@@ -31,7 +31,7 @@ require_once $source.'/audience_delivery_lifecycle.php';
     $post=static fn(array $changes=[])=>$editor($inboxPath,array_replace($form,$changes));
     audienceHttpExpect($reviewer($inboxPath,$form)['status']===403&&$post(['csrf_token'=>'bad'])['status']===400,'Forward requires Inbox permission and CSRF');
     foreach([['recipient_ids'=>[]],['recipient_ids'=>[$ids[0],$ids[2]]],['recipient_ids'=>['external@example.test']],['message_id'=>$note],
-        ['forward_note'=>['invalid']],['forward_note'=>str_repeat('x',AUDIENCE_INBOX_FORWARD_NOTE_MAX+1)]] as $invalid){
+        ['forward_note'=>['invalid']],['forward_note'=>str_repeat('x',AUDIENCE_INBOX_INTERNAL_NOTE_MAX+1)]] as $invalid){
         audienceHttpExpect($post($invalid)['status']===422,'Invalid recipient sets and private notes cannot be forwarded');
     }
     $retry=$post(['format'=>'','recipient_ids'=>[]]);
@@ -109,5 +109,6 @@ require_once $source.'/audience_delivery_lifecycle.php';
         $ib->queueInboxForward($workerThread,$workerMessage,[$ids[0],$ids[1]],bin2hex(random_bytes(16)),"Please review.\nThanks!");
         $ib->write('UPDATE marketing_service_mail s JOIN marketing_inbox_forwards f ON f.service_mail_id=s.id SET s.next_attempt_at=DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 DAY) WHERE f.audience_id=1 AND f.message_id=?',[$workerMessage]);
         require __DIR__.'/audience_inbox_reply_task_http.php';
+        require __DIR__.'/audience_inbox_conversation_actions_http.php';
     }finally{putenv($priorMode===false?'DNR_MAIL_TRANSPORT':'DNR_MAIL_TRANSPORT='.$priorMode);}
 })();

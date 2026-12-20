@@ -17,6 +17,16 @@ DEFAULT_MAINTENANCE_SECONDS = 7 * 60
 MIN_ESTIMATE_SAMPLES = 5
 
 
+def earliest_save_window():
+    """Optional UTC epoch for this release's warning, never the maintenance deadline."""
+    value = os.environ.get('DNR_SAVE_WINDOW_NOT_BEFORE', '')
+    if not value:
+        return 0
+    if not re.fullmatch(r'[1-9][0-9]{9}', value):
+        raise ValueError('DNR_SAVE_WINDOW_NOT_BEFORE must be a 10-digit Unix timestamp')
+    return int(value)
+
+
 def login_restoration_estimate(records, member_count):
     """Average the latest comparable, successful public-login restoration times."""
     samples = []
@@ -109,9 +119,18 @@ class DeploymentNotice:
         """Called only after host preflight and image downloads have succeeded."""
         if not re.fullmatch(r'[a-f0-9]{40}', expected):
             raise ValueError('Expected a full deployment commit SHA')
+        earliest = earliest_save_window()
+        # Keep the site live and the preparation notice cancellable while waiting.
+        while self.clock() < earliest:
+            notice = self.current(identifier)
+            if notice['phase'] != 'preparing' or earliest >= notice['expires_at']:
+                raise ValueError('Preparation notice cannot cover the requested save window')
+            self.sleep(max(0, min(30, earliest - self.clock())))
         with self.locked():
             notice = self.current(identifier)
             now = self.clock()
+            if now < earliest:
+                raise ValueError('Host clock moved before the scheduled save window')
             if notice['phase'] not in ('preparing', 'pending') or notice['expires_at'] <= now:
                 raise ValueError('Deployment notice was cancelled or expired; no writers were stopped')
             if notice.get('countdown_commit', expected) != expected:

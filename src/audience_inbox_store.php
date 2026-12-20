@@ -216,15 +216,18 @@ trait AudienceInbox
     }
     public function inboxMessages(int $thread,int $before=0,int $page=1,int $size=100):array
     {
-        $this->inboxThread($thread);$size=audiencePageSize(['per_page'=>$size],'per_page',100);$page=max(1,$page);
+        // Validate audience ownership without loading the contact and labels for every history page.
+        if (!$this->one('SELECT 1 FROM marketing_inbox_threads WHERE audience_id=? AND id=?', [$this->audienceId,$thread])) {
+            throw new InvalidArgumentException('This conversation is unavailable in this audience.');
+        }
+        $size=audiencePageSize(['per_page'=>$size],'per_page',100);$page=max(1,$page);
         // Mail may arrive out of order. Page by message time, with a stable tie-breaker.
         $messages=$this->all('SELECT m.*,('.self::PROTON_REPLY_SQL.') proton_reply,s.state delivery_state,s.error_message delivery_error,s.provider_message_id FROM marketing_inbox_messages m LEFT JOIN marketing_service_mail s ON s.id=m.service_mail_id AND s.audience_id=m.audience_id WHERE m.audience_id=? AND m.thread_id=?'.($before?' AND m.id<?':'').' ORDER BY m.occurred_at DESC, m.id DESC LIMIT ? OFFSET ?',[...($before?[$this->audienceId,$thread,$before]:[$this->audienceId,$thread]),$size,($page-1)*$size]);
         $events=[];$attachments=[];
         $mailIds=array_values(array_unique(array_filter(array_column($messages,'service_mail_id'))));
         if($mailIds)foreach($this->all('SELECT service_mail_id,event_type,event_at FROM marketing_inbox_delivery_events WHERE audience_id=? AND service_mail_id IN ('.implode(',',array_fill(0,count($mailIds),'?')).') ORDER BY id',[$this->audienceId,...$mailIds])as$row){$id=$row['service_mail_id'];unset($row['service_mail_id']);$events[$id][]=$row;}
         if($messages)foreach($this->all('SELECT message_id,id,filename,mime_type,byte_size FROM marketing_inbox_attachments WHERE audience_id=? AND message_id IN ('.implode(',',array_fill(0,count($messages),'?')).') ORDER BY id',[$this->audienceId,...array_column($messages,'id')])as$row){$id=$row['message_id'];unset($row['message_id']);$attachments[$id][]=$row;}
-        $emailIds = array_column(array_filter($messages, static fn($m) => $m['direction']==='inbound' && isset($m['email_subject'])), 'id');
-        $forwards = $this->inboxAcceptedForwards($emailIds);
+        $forwards = $this->inboxAcceptedForwards(array_column($messages, 'id'));
         foreach ($messages as &$m) {
             $m['delivery_events'] = $events[(int)$m['service_mail_id']] ?? [];
             $m['attachments'] = $attachments[$m['id']] ?? [];

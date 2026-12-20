@@ -12,6 +12,7 @@ $script = file_get_contents($script_path);
 $s1_deploy_path = __DIR__ . '/../scripts/deploy_s1.sh';
 $s1_deploy = file_get_contents($s1_deploy_path);
 $s1_host = file_get_contents(__DIR__ . '/../scripts/deploy_release_host.py');
+$account_release = file_get_contents(__DIR__ . '/../scripts/account_release.py');
 $readme = file_get_contents(__DIR__ . '/../README.md');
 $secure_existing = file_get_contents(__DIR__ . '/../scripts/secure_existing_deployment.sh');
 $dockerfile = file_get_contents(__DIR__ . '/../Dockerfile');
@@ -102,7 +103,10 @@ expectBuildProvenanceScript(
         && str_contains($s1_host, "'merge', '--ff-only', expected")
         && str_contains($s1_host, 'fcntl.flock(lock, fcntl.LOCK_EX)')
         && str_contains($s1_host, 'DNR_BUILD_COMMIT')
-        && str_contains($s1_host, "'--no-build', '--wait'")
+        && str_contains($s1_deploy, 'scripts/deployment_preflight.py')
+        && str_contains($s1_host, 'require_compose_version()')
+        && str_contains($s1_host, 'start_services(compose, before_retry)')
+        && str_contains($account_release, "'up', '-d', '--no-build', '--wait'")
         && str_contains($s1_host, "compose('run', '--rm', '--no-deps', 'migrator')")
         && str_contains($s1_host, '/ready.php')
         && str_contains($s1_host, '/health.php'),

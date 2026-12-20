@@ -75,12 +75,16 @@ def main():
                    for service, octet in [('traefik', 2), ('primary-ingress', 3), ('primary-control', 4)]]
         dynamics = [create(f'account-{account}-{service}') for account in range(3)
                     for service in ('ingress', 'control')]
+        # The deployment guard stays on the edge while Compose recovers services.
+        guard = create('maintenance-guard')
+        run('docker', 'start', guard)
+        guard_ip = address(guard)
         for cycle in range(2):
             for container in dynamics:
                 run('docker', 'start', container)
             probe = create(f'new-account-{cycle}')
             run('docker', 'start', probe)
-            allocated = [address(c) for c in dynamics + [probe]]
+            allocated = [address(c) for c in dynamics + [probe, guard]]
             assert len(set(allocated)) == len(allocated), allocated
             assert all(ipaddress.ip_address(ip) in pool for ip in allocated), allocated
             assert not set(allocated).intersection(ip for c, ip in statics), allocated
@@ -88,6 +92,7 @@ def main():
             for container, expected in statics:
                 run('docker', 'start', container)
                 assert address(container) == expected, (container, address(container))
+            assert address(guard) == guard_ip
             print(f'PASS cycle {cycle + 1}: three Account pairs and a new endpoint started '
                   'before Traefik/primary services; all static IPs remained available', flush=True)
             run('docker', 'stop', '-t', '1', *dynamics, *(c for c, ip in statics))
