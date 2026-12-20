@@ -157,6 +157,9 @@ audienceHttpExpect($reviewThread['folder']==='review' && !(int)$reviewThread['se
     && $reviewMessages[0]['body_text']==='Campaign reply for review','Review isolates the original reply with its received time and no claimed connection');
 audienceHttpExpect($preferencesBefore===$ib->one('SELECT * FROM marketing_inbox_preferences WHERE audience_id=1 AND email_hash=?',[audienceDispatchEmailHash('inbox-person@example.test')])
     && !$ib->one('SELECT id FROM marketing_inbox_notifications WHERE audience_id=1 AND thread_id=?',[$reviewThread['id']]),'A held reply cannot change consent or trigger a new-mail alert');
+$reviewJump = $editor($inboxPath.'&reply_email='.$reviewMessages[0]['id']);
+audienceHttpExpect($reviewJump['status']===302 && str_contains($reviewJump['headers'],'status=all&'),
+    'Reply links keep held mail out of To Do even when its stored status is todo');
 $reviewPage = $editor($inboxPath.'&status=review&thread='.$reviewThread['id']);
 audienceHttpExpect($reviewPage['status']===200 && str_contains($reviewPage['body'],'Needs Review') && str_contains($reviewPage['body'],'Unverified sender.')
     && str_contains($reviewPage['body'],'Campaign reply for review'),'Editor can read the flagged reply in the Needs Review folder');
@@ -341,6 +344,11 @@ audienceHttpExpect(count($window['items'])<=10 && $window['page']===(int)ceil($w
 $scrollPage=$editor($inboxPath.'&per_page=10&page=99');
 audienceHttpExpect(substr_count($scrollPage['body'],'class="inbox-thread-item')===count($window['items'])
     && str_contains($scrollPage['body'],'aria-label="Conversation Pages"'),'Inbox returns one bounded window with accessible pagination');
+$secondPageThread = $ib->inboxList(['status'=>'todo','per_page'=>10,'page'=>2])['items'][0];
+$pageJump = $editor($inboxPath.'&per_page=10&reply_email='.$secondPageThread['last_inbound_id']);
+audienceHttpExpect($pageJump['status']===302
+    && str_contains($pageJump['headers'],'status=todo&per_page=10&page=2&thread='.$secondPageThread['id'].'&'),
+    'A reply link selects the correct To Do page with tied activity times');
 $oldestIds=[...array_slice($scrollIds,1),$scrollIds[0]];
 $sortFilters=['source'=>'direct','q'=>'Scroll queue'];
 $firstPage=$ib->inboxList($sortFilters+['per_page'=>10],true);
@@ -404,6 +412,9 @@ audienceHttpExpect($sortedTrash['status']===302&&str_contains($sortedTrash['head
 $trashOrder=$ib->inboxList($sortFilters+['status'=>'trash','sort'=>'oldest'],true);
 audienceHttpExpect(array_map('intval',array_column($trashOrder['items'],'id'))===[$scrollIds[0]],
     'Sorting respects the Trash folder');
+$trashJump = $editor($inboxPath.'&reply_email='.$sortThread['last_inbound_id']);
+audienceHttpExpect($trashJump['status']===302 && str_contains($trashJump['headers'],'status=trash&'),
+    'Reply links to trashed conversations remain in Trash');
 // Leave one eligible, labelled reply for the actual restricted worker qualification.
 $conn->query("INSERT INTO marketing_contacts(audience_id,email,first_name,email_status,notes) VALUES (1,'inbox-worker-ready@example.test','Worker','subscribed','')");$workerPerson=(int)$conn->insert_id;
 $workerThread=$ib->inboxReceive('direct',0,'inbox-worker-ready@example.test','Worker','Restricted worker fixture','Synthetic inbound',hash('sha256','restricted-worker-ready'),true);

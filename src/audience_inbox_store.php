@@ -144,15 +144,9 @@ trait AudienceInbox
         $this->write('UPDATE marketing_inbox_labels SET deleted_at=UTC_TIMESTAMP(),version=version+1 WHERE audience_id=? AND id=? AND version=? AND deleted_at IS NULL',[$this->audienceId,$id,$version]);
         if($this->db->affected_rows!==1)throw new InvalidArgumentException('This item changed. Reload before removing it.');
     }
-    public function inboxList(array $input,bool $withNeighbors=false):array
+    private function inboxFolderFilter(string $status): array
     {
-        $status=in_array($input['status']??'todo',['todo','review','done','trash','all'],true)?($input['status']??'todo'):'todo';
-        $source=in_array($input['source']??'',['email','contact','survey','direct'],true)?$input['source']:'';
-        $sort=($input['sort']??'')==='oldest'?'oldest':'newest';
-        $direction=$sort==='oldest'?'ASC':'DESC';
-        $q=audienceText($input,'q',100);$label=max(0,(int)($input['label']??0));$unread=($input['unread']??'')==='1';
         $where='t.audience_id=? AND t.last_message_id>0';$p=[$this->audienceId];
-        $folder = self::INBOX_FOLDER_SQL;
         if ($status === 'all') {
             $where .= " AND t.status<>'trash'";
         } else {
@@ -162,6 +156,17 @@ trait AudienceInbox
                 $where .= ($status === 'todo' ? ' AND NOT (' : ' AND (').self::UNREVIEWED_SENDER.')';
             }
         }
+        return [$where, $p];
+    }
+    public function inboxList(array $input,bool $withNeighbors=false):array
+    {
+        $status=in_array($input['status']??'todo',['todo','review','done','trash','all'],true)?($input['status']??'todo'):'todo';
+        $source=in_array($input['source']??'',['email','contact','survey','direct'],true)?$input['source']:'';
+        $sort=($input['sort']??'')==='oldest'?'oldest':'newest';
+        $direction=$sort==='oldest'?'ASC':'DESC';
+        $q=audienceText($input,'q',100);$label=max(0,(int)($input['label']??0));$unread=($input['unread']??'')==='1';
+        [$where, $p] = $this->inboxFolderFilter($status);
+        $folder = self::INBOX_FOLDER_SQL;
         if($source!==''){$where.=' AND t.source=?';$p[]=$source;}
         if($label){$where.=' AND EXISTS(SELECT 1 FROM marketing_inbox_thread_labels tl JOIN marketing_inbox_labels l ON l.audience_id=tl.audience_id AND l.id=tl.label_id AND l.deleted_at IS NULL WHERE tl.audience_id=t.audience_id AND tl.thread_id=t.id AND tl.label_id=?)';$p[]=$label;}
         if($q!==''){$where.=' AND (LOCATE(?,t.subject)>0 OR LOCATE(?,t.sender_email)>0 OR LOCATE(?,t.sender_name)>0 OR EXISTS(SELECT 1 FROM marketing_inbox_messages sm WHERE sm.audience_id=t.audience_id AND sm.thread_id=t.id AND LOCATE(?,sm.body_text)>0))';array_push($p,$q,$q,$q,$q);}
@@ -206,6 +211,28 @@ trait AudienceInbox
         $counts=['todo'=>0,'review'=>0,'done'=>0,'trash'=>0,'all'=>0];foreach($this->all("SELECT $folder folder,COUNT(*) n FROM marketing_inbox_threads t WHERE t.audience_id=? AND t.last_message_id>0 GROUP BY folder",[$this->audienceId])as$r){$counts[$r['folder']]=(int)$r['n'];if($r['folder']!=='trash')$counts['all']+=(int)$r['n'];}
         $sources=['email'=>0,'contact'=>0,'survey'=>0,'direct'=>0];foreach($this->all("SELECT source,COUNT(*) n FROM marketing_inbox_threads WHERE audience_id=? AND last_message_id>0 AND status<>'trash' GROUP BY source",[$this->audienceId])as$r)$sources[$r['source']]=(int)$r['n'];
         return ['per_page'=>$size]+compact('items','previousId','nextId','total','page','status','source','q','label','unread','sort','counts','sources');
+    }
+    /** Resolve both positions in the Inbox's default newest-first order at click time. */
+    public function inboxReplyEmailPosition(int $messageId): array
+    {
+        $folder = self::INBOX_FOLDER_SQL;
+        $email = $this->one("SELECT m.thread_id,t.last_activity_at,$folder AS folder,
+            (SELECT COUNT(*) FROM marketing_inbox_messages newer
+                WHERE newer.audience_id=m.audience_id AND newer.thread_id=m.thread_id
+                AND (newer.occurred_at,newer.id) > (m.occurred_at,m.id)) AS newer_messages
+            FROM marketing_inbox_messages m JOIN marketing_inbox_threads t ON t.audience_id=m.audience_id AND t.id=m.thread_id
+            WHERE m.audience_id=? AND m.id=? AND m.direction IN ('inbound','outbound')",
+            [$this->audienceId, $messageId]);
+        if (!$email) throw new InvalidArgumentException('This message is no longer available in Inbox.');
+
+        // Needs Review also has a stored status of todo, but isn't in the To Do list.
+        $status = in_array($email['folder'], ['todo', 'trash'], true) ? $email['folder'] : 'all';
+        [$where, $params] = $this->inboxFolderFilter($status);
+        $newer = $this->one("SELECT COUNT(*) AS n FROM marketing_inbox_threads t
+            WHERE $where AND (t.last_activity_at,t.id) > (?,?)",
+            [...$params, $email['last_activity_at'], $email['thread_id']]);
+        return ['status'=>$status, 'thread_id'=>$email['thread_id'],
+            'newer_threads'=>(int)$newer['n'], 'newer_messages'=>(int)$email['newer_messages']];
     }
     public function inboxThread(int $id,bool $lock=false):array
     {

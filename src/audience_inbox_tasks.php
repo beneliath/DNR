@@ -73,19 +73,12 @@ function insertInboxReplyTask(AudienceStore $store, array $task, int $messageId)
     return $taskId;
 }
 
-/** Resolve the current page rather than freezing a page number when the task is created. */
-function inboxReplyEmailLocation(AudienceStore $store, int $messageId, int $size): string
+function inboxReplyEmailLocation(AudienceStore $store, int $messageId, int $size, int $perPage): string
 {
-    $email = $store->one("SELECT m.thread_id,t.status,
-        (SELECT COUNT(*) FROM marketing_inbox_messages newer
-            WHERE newer.audience_id=m.audience_id AND newer.thread_id=m.thread_id
-            AND (newer.occurred_at,newer.id) > (m.occurred_at,m.id)) AS newer_count
-        FROM marketing_inbox_messages m JOIN marketing_inbox_threads t ON t.audience_id=m.audience_id AND t.id=m.thread_id
-        WHERE m.audience_id=? AND m.id=? AND m.direction IN ('inbound','outbound')",
-        [$store->audienceId, $messageId]);
-    if (!$email) throw new InvalidArgumentException('This message is no longer available in Inbox.');
+    $email = $store->inboxReplyEmailPosition($messageId);
     return 'audience.php?'.http_build_query([
-        'view'=>'inbox', 'status'=>$email['status']==='trash'?'trash':'all', 'thread'=>$email['thread_id'],
-        'message_size'=>$size, 'message_page'=>1 + intdiv((int)$email['newer_count'], $size),
+        'view'=>'inbox', 'status'=>$email['status'],
+        'per_page'=>$perPage, 'page'=>1 + intdiv($email['newer_threads'], $perPage),
+        'thread'=>$email['thread_id'], 'message_size'=>$size, 'message_page'=>1 + intdiv($email['newer_messages'], $size),
     ]).'#message-'.$messageId;
 }
