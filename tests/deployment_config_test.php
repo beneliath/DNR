@@ -33,11 +33,11 @@ expectDeploymentConfig(
         && $moed->string('brand.logo_email') === 'assets/dnr-logo-email.png'
         && $moed->string('defaults.speaker') === 'Olivier Melnick'
         && $moed->string('inbound_email.emitted_marker_prefix') === 'MOED'
-        && $moed->string('inbound_email.proton_correspondence_account') === 'shalom-in-messiah'
-        && $moed->string('inbound_email.proton_correspondence_recipient') === 'info@shalominmessiah.com'
+        && $moed->string('inbound_email.proton_correspondence_account') === ''
+        && $moed->string('inbound_email.proton_correspondence_recipient') === ''
         && $moed->integer('workflow.pdf_max_tasks') === 250
         && count($moed->list('standard_event_tasks')) === 9,
-    'the tracked MOED profile should preserve current production behavior.'
+    'the shared MOED profile must leave the private correspondence mailbox unconfigured.'
 );
 expectDeploymentConfig(
     $example->string('brand.display_name') === 'Example Ministry'

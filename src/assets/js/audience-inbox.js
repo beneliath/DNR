@@ -24,12 +24,14 @@
   if (!node) return;
   const config = JSON.parse(node.textContent);
   const resumeReply = config.draftWorkspace && config.draft && location.hash === '#inbox-reply';
+  const hiddenHistory = new URLSearchParams(location.search).get('hide_history');
   // Selection belongs to the current visit. Reloading returns to an unselected list.
   if ((config.thread && !config.draftWorkspace) || (config.draftWorkspace && config.draft)) {
     const landing = new URL(location.href);
     if (resumeReply) landing.hash = '';
     landing.searchParams.delete('thread'); landing.searchParams.delete('draft');
     landing.searchParams.delete('selection'); landing.searchParams.delete('before'); landing.searchParams.delete('message_page');
+    landing.searchParams.delete('hide_history');
     if (config.draftWorkspace) landing.searchParams.set('panel','drafts');
     if (performance.getEntriesByType('navigation')[0]?.type === 'reload') {
       location.replace(landing.href); return;
@@ -270,28 +272,31 @@
     if ((form.hasAttribute('data-admin-unlock-required') || submitter?.hasAttribute('data-admin-unlock-required')) && !await window.DnrAdminUnlock?.request()) return;
     if (await ask('Confirm Action',message,false,submitter?.value === 'inbox_thread_bulk_purge')) { approvedForms.add(form); form.requestSubmit(submitter || undefined); approvedForms.delete(form); }
   },true));
+  const historyList = document.querySelector('.inbox-messages');
+  const filterHistory = historyList && setupHistory(historyList);
+  function focusComposer(form) {
+    const composer = form.closest('.inbox-reply-composer, .inbox-internal-composer');
+    if (composer?.hidden) filterHistory('');
+    if (composer) composer.open = true;
+    const editor = form.querySelector('.inbox-editor');
+    editor.focus({preventScroll:true});
+    // Mobile scrolls the page. Desktop scrolls just the reader below its sticky toolbar.
+    const reader = form.closest('.inbox-main');
+    const page = getComputedStyle(reader).overflowY === 'visible';
+    const top = document.querySelector(page ? '.inbox-top' : '.inbox-conversation-heading').getBoundingClientRect().bottom;
+    const bottom = page ? innerHeight : reader.getBoundingClientRect().bottom;
+    const offset = Math.max(0, (bottom - top - editor.offsetHeight) / 2);
+    (page ? window : reader).scrollBy({top:editor.getBoundingClientRect().top - top - offset,
+      behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+  }
   const compose = document.querySelector('[data-inbox-compose]');
   let dirty = false, saving = false, lastTyped = 0;
   if (compose) {
-    const focusReply = () => {
-      const composer = compose.closest('.inbox-reply-composer');
-      if (composer) composer.open = true;
-      const editor = compose.querySelector('.inbox-editor');
-      editor.focus({preventScroll:true});
-      // Mobile scrolls the page. Desktop scrolls just the reader below its sticky toolbar.
-      const reader = compose.closest('.inbox-main');
-      const page = getComputedStyle(reader).overflowY === 'visible';
-      const top = document.querySelector(page ? '.inbox-top' : '.inbox-conversation-heading').getBoundingClientRect().bottom;
-      const bottom = page ? innerHeight : reader.getBoundingClientRect().bottom;
-      const offset = Math.max(0, (bottom - top - editor.offsetHeight) / 2);
-      (page ? window : reader).scrollBy({top:editor.getBoundingClientRect().top - top - offset,
-        behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
-    };
     document.querySelector('.inbox-jump-reply')?.addEventListener('click',event => {
       event.preventDefault();
-      focusReply();
+      focusComposer(compose);
     });
-    if (resumeReply) focusReply();
+    if (resumeReply) focusComposer(compose);
     compose.addEventListener('input',event => { if (event.target.matches('[data-inbox-template]')) return; dirty = true; lastTyped = Date.now(); });
     const save = async () => {
       if (saving) throw new Error('Wait for the current save to finish.'); saving = true;
@@ -335,17 +340,216 @@
     });
     window.addEventListener('beforeunload',event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
   }
-  document.querySelector('.inbox-comment-form')?.addEventListener('input',() => { lastTyped = Date.now(); });
-  document.querySelectorAll('[data-inbox-comment-reply]').forEach(button => button.addEventListener('click',() => {
-    const form = document.querySelector('.inbox-comment-form'); form.closest('details').open = true; form.querySelector('[name="parent_id"]').value = button.dataset.inboxCommentReply;
-    const parent = form.querySelector('[data-inbox-comment-parent]'); parent.hidden = false; parent.textContent = `Replying internally to comment #${button.dataset.inboxCommentReply}`;
-    form.querySelector('[data-inbox-comment-cancel]').hidden = false;
-    form.querySelector('[contenteditable]').focus(); form.scrollIntoView({behavior:'smooth',block:'center'});
-  }));
-  document.querySelector('[data-inbox-comment-cancel]')?.addEventListener('click',event => {
-    const form = event.currentTarget.closest('form'); form.querySelector('[name="parent_id"]').value = '0';
-    form.querySelector('[data-inbox-comment-parent]').hidden = true; event.currentTarget.hidden = true;
-  });
+  const noteDialog = document.getElementById('inbox-note-editor');
+  if (noteDialog) {
+    const form = noteDialog.querySelector('form');
+    const editor = form.querySelector('.inbox-editor');
+    const error = form.querySelector('[role="alert"]');
+    document.querySelectorAll('[data-inbox-comment-edit]').forEach(button => button.addEventListener('click', () => {
+      const body = button.closest('.inbox-message-comment').querySelector('.inbox-message-html');
+      form.elements.message_id.value = button.dataset.inboxCommentEdit;
+      editor.replaceChildren(...body.cloneNode(true).childNodes);
+      error.hidden = true;
+      editor.focus();
+    }));
+    editor.addEventListener('input', () => { lastTyped = Date.now(); error.hidden = true; });
+    form.addEventListener('submit', event => {
+      const input = form.elements.body_html;
+      if (editor.textContent.trim() && input.value.length <= input.maxLength) return;
+      event.preventDefault();
+      error.textContent = editor.textContent.trim() ? 'Shorten the note or remove some formatting.' : 'Enter an internal note.';
+      error.hidden = false;
+      editor.focus();
+    });
+  }
+  function setupHistory(history) {
+    const cards = [...history.children];
+    const layoutNotes = connectNoteReplies(history, cards);
+    const switches = document.querySelectorAll('[data-inbox-hide]');
+    const count = document.querySelector('[data-inbox-history-count]');
+    const total = count.textContent;
+    const pager = history.parentElement.querySelector('[data-mm-pagination]');
+    const reply = document.querySelector('.inbox-reply-composer');
+    const note = document.querySelector('.inbox-internal-composer');
+    let hidden = '';
+    function filter(kind) {
+      hidden = kind;
+      for (const control of switches) {
+        control.setAttribute('aria-checked', String(control.dataset.inboxHide === kind));
+      }
+      let visible = 0;
+      for (const card of cards) {
+        card.hidden = kind === (card.classList.contains('inbox-message-comment') ? 'notes' : 'email');
+        if (!card.hidden) visible++;
+      }
+      if (reply) reply.hidden = kind === 'email';
+      note.hidden = kind === 'notes';
+      layoutNotes?.();
+      const label = kind === 'email' ? 'internal note' : 'email';
+      count.textContent = kind
+        ? `${visible || 'No'} ${label}${visible === 1 ? '' : 's'}${pager ? ' on this page' : ''}`
+        : total;
+      // Carry the view only to other pages of this conversation.
+      if (pager) {
+        for (const link of history.parentElement.querySelectorAll('[data-mm-pagination] a, .inbox-note-parent a[href*="message_page="]')) {
+          const url = new URL(link.href);
+          if (kind) url.searchParams.set('hide_history', kind);
+          else url.searchParams.delete('hide_history');
+          link.href = url.href;
+        }
+      }
+    }
+    pager?.querySelector('form')?.addEventListener('formdata', event => {
+      if (hidden) event.formData.set('hide_history', hidden);
+    });
+    for (const control of switches) {
+      const kind = control.dataset.inboxHide;
+      control.addEventListener('click', () => {
+        filter(hidden === kind ? '' : kind);
+        history.closest('.inbox-main').scrollTo({top:0, behavior:'instant'});
+      });
+      if (hiddenHistory === kind) filter(kind);
+    }
+    return filter;
+  }
+  function connectNoteReplies(history, cards) {
+    const links = [...history.querySelectorAll('.inbox-note-parent > a')];
+    if (!links.length) return;
+    const rows = new Map(cards.map((card, i) => [card.id, i + 1]));
+    const threads = new Map();
+    const hues = [176, 265, 24, 209, 333, 90, 47, 235];
+    let nextColor = 0;
+    // Walk oldest first so replies to replies inherit the original thread's color.
+    for (const link of [...links].reverse()) {
+      const parent = link.hash.slice(1);
+      if (!threads.has(parent)) {
+        threads.set(parent, {hue: hues[nextColor] ?? (nextColor * 137.508) % 360, members: []});
+        nextColor++;
+      }
+      threads.set(link.closest('article').id, threads.get(parent));
+    }
+
+    // A shared parent needs one vertical line. Overlapping groups use separate tracks.
+    const ends = [], connectors = [];
+    for (const link of links) {
+      const parent = link.hash.slice(1);
+      const start = rows.get(link.closest('article').id), end = rows.get(parent);
+      if (!end || end <= start) continue;
+      let track = ends.indexOf(end);
+      const branch = track !== -1;
+      if (!branch) {
+        track = ends.findIndex(row => row <= start);
+        if (track === -1) track = ends.length;
+        ends[track] = end;
+      }
+      const line = document.createElement('span');
+      line.className = 'inbox-note-connector' + (branch ? ' is-branch' : '');
+      line.setAttribute('aria-hidden', 'true');
+      line.style.gridRow = start + ' / ' + end;
+      connectors.push({line, start, end});
+      line.style.setProperty('--track', track);
+      const thread = threads.get(parent);
+      line.style.setProperty('--thread-hue', thread.hue);
+      thread.members.push(line);
+      history.append(line);
+    }
+    history.style.setProperty('--note-tracks', ends.length);
+
+    // Pin the hovered note while cards above it change height. At either end
+    // of the scroll range, reserve only the space scrolling can't compensate.
+    const reader = history.closest('.inbox-main');
+    function compactBetween(note, between, on) {
+      if (!between.length) return;
+      const top = reader.scrollTop, offset = note.offsetTop;
+      const bottom = reader.scrollHeight - reader.clientHeight - top;
+      const height = history.offsetHeight;
+      for (const card of between) card.classList.toggle('is-thread-collapsed', on && !card.hidden);
+      if (on) {
+        const above = offset - note.offsetTop;
+        const below = height - history.offsetHeight - above;
+        if (above > top) history.style.paddingTop = (above - top) + 'px';
+        if (below > bottom) history.style.paddingBottom = (below - bottom) + 'px';
+      } else {
+        history.style.paddingTop = history.style.paddingBottom = '';
+      }
+      const target = top + note.offsetTop - offset;
+      if (target !== reader.scrollTop) reader.scrollTo({top: target, behavior: 'instant'});
+    }
+
+    // Keep the note under the pointer unchanged so its relatives stand out.
+    let jumpOrigin;
+    for (const [index, note] of cards.entries()) {
+      const thread = threads.get(note.id);
+      if (!thread) continue;
+      thread.first ??= index;
+      thread.last = index;
+      thread.members.push(note);
+      note.style.setProperty('--thread-hue', thread.hue);
+      let active = false;
+      const highlight = on => {
+        if (on === active) return;
+        active = on;
+        for (const member of thread.members) {
+          if (member !== note) member.classList.toggle('is-thread-highlighted', on);
+        }
+        thread.between ??= cards.slice(thread.first + 1, thread.last).filter(card => threads.get(card.id) !== thread);
+        compactBetween(note, thread.between, on);
+      };
+      // Restore the full layout before jumping to a parent or the composer.
+      note.addEventListener('click', event => {
+        if (!event.target.closest('.inbox-note-parent a, [data-inbox-comment-reply]')) return;
+        jumpOrigin = {x: event.clientX, y: event.clientY};
+        highlight(false);
+      }, true);
+      note.addEventListener('pointermove', event => {
+        // WebKit can emit pointer moves during a scroll even with the mouse still.
+        if (event.pointerType === 'touch' || (jumpOrigin?.x === event.clientX && jumpOrigin.y === event.clientY)) return;
+        jumpOrigin = null;
+        highlight(true);
+      });
+      note.addEventListener('pointerleave', event => {
+        if (event.pointerType !== 'touch') highlight(false);
+      });
+    }
+    // Hidden cards no longer occupy grid rows. Keep the same thread colors and tracks.
+    return () => {
+      let row = 0;
+      const positions = cards.map(card => card.hidden ? 0 : ++row);
+      for (const {line, start, end} of connectors) {
+        line.hidden = !positions[start - 1];
+        if (!line.hidden) line.style.gridRow = positions[start - 1] + ' / ' + positions[end - 1];
+      }
+    };
+  }
+  const noteForm = document.querySelector('.inbox-comment-form');
+  if (noteForm) {
+    const parentId = noteForm.querySelector('[name="parent_id"]');
+    const parent = noteForm.querySelector('[data-inbox-comment-parent]');
+    const cancel = noteForm.querySelector('[data-inbox-comment-cancel]');
+    function clearNoteParent() {
+      parentId.value = '0';
+      parent.replaceChildren();
+      parent.hidden = cancel.hidden = true;
+    }
+    noteForm.addEventListener('input',() => { lastTyped = Date.now(); });
+    cancel.addEventListener('click', clearNoteParent);
+    document.querySelector('[data-inbox-add-note]').addEventListener('click', () => {
+      clearNoteParent();
+      focusComposer(noteForm);
+    });
+    document.querySelectorAll('[data-inbox-comment-reply]').forEach(button => button.addEventListener('click',() => {
+      const note = button.closest('.inbox-message-comment');
+      const link = document.createElement('a');
+      link.href = '#' + note.id;
+      link.textContent = 'Re Internal Note';
+      const time = note.querySelector('header time');
+      if (time) link.append(' on ', time.cloneNode(true));
+      parentId.value = button.dataset.inboxCommentReply;
+      parent.replaceChildren(link);
+      parent.hidden = cancel.hidden = false;
+      focusComposer(noteForm);
+    }));
+  }
   document.querySelector('.inbox-mobile-nav').addEventListener('click',event => {
     const open = document.getElementById('inbox-sidebar').classList.toggle('is-open'); event.currentTarget.setAttribute('aria-expanded',String(open));
   });

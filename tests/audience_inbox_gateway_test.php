@@ -69,7 +69,7 @@ $expect((int)$db->query('SELECT COUNT(*) n FROM marketing_inbox_route_receipts W
 try{$db->query("UPDATE marketing_inbox_route_receipts SET sender_verified=0");throw new RuntimeException('Receiving worker rewrote immutable evidence');}catch(mysqli_sql_exception $e){$expect($e->getCode()===1142,'Receiving worker can insert evidence but cannot rewrite it');}
 // Correspondence is polled independently of the shared routing mailbox.
 $recipient = protonCorrespondenceRecipient();
-$expect($recipient === 'info@shalominmessiah.com' && protonCorrespondenceEnabled($db), 'Confirmed routing for the configured owner enables the label');
+$expect($recipient === 'team@correspondence.example.test' && protonCorrespondenceEnabled($db), 'Confirmed routing for the configured owner enables the label');
 $sender = 'inbox-worker-ready@example.test';
 $person = (int)$db->execute_query('SELECT id FROM marketing_contacts WHERE audience_id=1 AND email=?',[$sender])->fetch_column();
 $expect($person > 0, 'Active connection fixture missing');

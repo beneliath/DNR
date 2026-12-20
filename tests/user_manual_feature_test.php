@@ -16,7 +16,7 @@ $behavior = file_get_contents(__DIR__ . '/../src/assets/js/user-manual.js');
 $package = file_get_contents(__DIR__ . '/../package.json');
 $assetCatalog = file_get_contents(__DIR__ . '/../scripts/frontend-assets.mjs');
 
-foreach (['quick-jump', 'task-focus', 'reply-task', 'new-engagement-toolbar', 'presentation-giving', 'media-list'] as $example) {
+foreach (['quick-jump', 'task-focus', 'reply-task', 'reply-task-edit', 'new-engagement-toolbar', 'presentation-giving', 'media-list'] as $example) {
     expectUserManual(str_contains($manual, "renderManualExample('$example',"), "Missing illustrated topic for $example");
     expectUserManual(is_file(__DIR__ . "/../src/assets/docs/examples/$example.png"), "Missing browser screenshot for $example");
 }

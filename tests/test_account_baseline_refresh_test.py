@@ -396,6 +396,7 @@ class BaselineRefreshTest(unittest.TestCase):
             self.assertNotIn(table,CLEAR_TABLES)
         self.assertIn('marketing_service_mail',CLEAR_TABLES)
         self.assertIn('marketing_inbox_forwards',CLEAR_TABLES)
+        self.assertIn('marketing_inbox_reply_tasks',CLEAR_TABLES)
         self.assertIn('marketing_notification_dismissals',CLEAR_TABLES)
         self.assertIn('marketing_notification_history',CLEAR_TABLES)
         self.assertIn('marketing_notification_history_state',CLEAR_TABLES)

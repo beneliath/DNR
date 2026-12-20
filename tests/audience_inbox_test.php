@@ -12,6 +12,29 @@ $expect(resolveAccountMailMarkers($markers.' [MOED@foreign#M42.'.accountMailMark
 $reject(fn()=>audienceInboxAddress('not-an-address','shalom-in-messiah',1,$key));
 $reject(fn()=>audienceInboxEmail("one@example.test\nBcc: two@example.test"));$reject(fn()=>audienceInboxSubject("Hello\r\nInjected: true"));
 $expect(audienceInboxEmail(' Person@Example.test ')==='person@example.test','Email normalization is exact');
+$expect(audienceInboxNoteAuthor(['note_username'=>'example-user','note_author'=>'Casey Smith','sender_name'=>'Team']) === 'Casey Smith (example-user)'
+    && audienceInboxNoteAuthor(['note_username'=>'example-user','note_author'=>'']) === 'example-user'
+    && audienceInboxNoteAuthor(['sender_name'=>'Previous author']) === 'Previous author', 'Notes prefer the account name and username and keep a historical fallback');
+$expect(!audienceInboxCanManageNote(['direction'=>'inbound','actor_id'=>5],5,true)
+    && !audienceInboxCanManageNote(['direction'=>'comment','actor_id'=>null],0,false), 'Only real team notes and signed-in authors are eligible');
+$expect(audienceInboxNoteDisplay('<p>Reply task #123 sent to <strong>Sam</strong>.</p><p>Check #456.</p>')
+    === '<p>Reply task sent to <strong>Sam</strong>.</p><p>Check #456.</p>'
+    && audienceInboxNoteDisplay("Reply task #123 sent to Sam.\nCheck #456.") === "Reply task sent to Sam.\nCheck #456."
+    && audienceInboxNoteDisplay('<p>Reply task #123 is important.</p>') === '<p>Reply task #123 is important.</p>',
+    'Existing assignment notes and previews drop only the generated task number');
+$team = 'team@correspondence.example.test';
+foreach (['Dec 15, 2026, at 1:43 PM', 'Dec 19, 2026, at 10:30 AM'] as $stamp) {
+    $quote = "On $stamp, $team wrote:\n\nA newsletter or team reply\n\nSignature and footer";
+    $expect(audienceInboxTeamQuote("Any updates?\n\n\n".$quote,$team)
+        === ['reply'=>'Any updates?', 'quote'=>$quote, 'after'=>''], 'Both the attribution and the whole original message fold');
+}
+$quoted = "On Sat, Dec 19, 2026 at 10:30 AM Team\n<".strtoupper($team)."> wrote:\n> line 1\n> line 2";
+$expect(audienceInboxTeamQuote("Hi!\r\n\r\n".$quoted."\n\nMy answer",$team)
+    === ['reply'=>'Hi!', 'quote'=>$quoted, 'after'=>'My answer'], 'Wrapped senders match exactly and bottom replies stay visible');
+foreach (["Contact $team for details.", "On Friday, other@example.test wrote:\nContact $team", "On Friday, other$team wrote:\nBody",
+    "On Friday, $team.invalid wrote:\nBody", "On Friday, $team wrote:\n\n"] as $plain) {
+    $expect(audienceInboxTeamQuote($plain,$team)===null,'Unrelated text, other senders and empty quotes remain visible');
+}
 $expect(audienceInboxReferences("Message-ID: <new@example.test>\r\nReferences: <old@example.test>\r\n <first@example.test>\r\nIn-Reply-To: <old@example.test>")===['<new@example.test>','<old@example.test>','<first@example.test>'],'Folded message references deduplicate');
 $expect(audienceInboxAutoReply("Auto-Submitted: auto-replied\r\n"),'Auto reply filtered');$expect(!audienceInboxAutoReply("Auto-Submitted: no\r\n"),'Explicit human message retained');
 $png=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=');$attachment=audienceInboxAttachment('../pixel.png',$png,false);$expect($attachment['filename']==='pixel.png'&&$attachment['content_type']==='image/png','Attachment bytes and filename validated');

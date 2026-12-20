@@ -1851,7 +1851,7 @@
       ]
     },
     "edit_task.php": {
-      "sha256": "abc52ba46ee9e8cf349b6035e4635bc5f96ecac8591a204d90af49073a895ed4",
+      "sha256": "3c648a50aab0e1f689cf330e5c639e8251ecc5d4d7b412a88445e96d5a77221f",
       "controls": [
         {
           "kind": "a",
@@ -4396,7 +4396,7 @@
       ]
     },
     "tasks.php": {
-      "sha256": "618901b165235ad29d7b6157769b449e774b03917479aff434f7912312928273",
+      "sha256": "58350b62fe099d5b5139b1d3011cddb3c32f438359fc668793258af8117f197f",
       "controls": [
         {
           "kind": "h1",

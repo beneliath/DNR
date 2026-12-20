@@ -5,7 +5,8 @@ require_once $source.'/audience_delivery_lifecycle.php';
 
 (function () use ($ib,$editor,$reviewer,$inboxPath,$inboxCsrf,$suffix,$png) {
     $sender='forward-contact-'.$suffix.'@example.test';
-    $person=$ib->savePerson(['email'=>$sender,'email_status'=>'unsubscribed']);
+    $person=$ib->savePerson(['email'=>$sender,'email_status'=>'unsubscribed','first_name'=>'Taylor','last_name'=>'Rivera']);
+    $expectedTitle = 'Reply to Email from Audience Connection: Taylor Rivera';
     $thread=$ib->inboxReceive('email',0,$sender,'Original sender','First subject','Message to forward',hash('sha256',$sender),true,
         [],0,[audienceInboxAttachment('Small image.png',$png,false)]);
     $original=(int)$ib->inboxThread($thread)['last_inbound_id'];

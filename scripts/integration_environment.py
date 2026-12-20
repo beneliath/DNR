@@ -184,6 +184,14 @@ def main():
             values['DNR_' + kind + '_IMAGE'] = image
         if scanning_only:
             values['DNR_DOCUMENT_SCANNING'] = '1'
+        # Exercise the private mailbox routing contract with a disposable identity only.
+        profile = folder / 'application.yaml'
+        template = (ROOT / 'deployments/moed/application.yaml').read_text()
+        profile.write_text(template.replace('inbound_email:\n', 'inbound_email:\n'
+            '  proton_correspondence_account: shalom-in-messiah\n'
+            '  proton_correspondence_recipient: team@correspondence.example.test\n', 1))
+        profile.chmod(0o444)
+        values['DNR_CONFIG_FILE_HOST'] = str(profile)
         envfile = folder / 'test.env'
         envfile.write_text(''.join(k + '=' + v + '\n' for k, v in values.items()))
         services = ('web', 'downloads', 'document-scans', 'document-scanner', 'audience-jobs', 'data-maintenance', 'file-monitor', 'file-migrator', 'backup', 'ingress', 'geocoder', 'maintenance', 'key-rotation', 'db', 'migrator', 'mail-ingest', 'ai-coach-worker')

@@ -11,6 +11,36 @@ const AUDIENCE_INBOX_INTERNAL_NOTE_MAX = 4000;
 const AUDIENCE_INBOX_PROTON_LABEL=1;
 const AUDIENCE_INBOX_FOLDERS=['todo'=>'To Do','review'=>'Needs Review','done'=>'Done','all'=>'All Conversations','trash'=>'Trash'];
 
+/**
+ * Split the displayed reply at a mail client's attribution to our exact mailbox.
+ * The stored message, search results and forwarded copy retain the full text.
+ * @return array{reply:string,quote:string,after:string}|null
+ */
+function audienceInboxTeamQuote(string $text, string $mailbox): ?array
+{
+    if ($mailbox === '' || stripos($text, $mailbox) === false) return null;
+    $text = str_replace(["\r\n", "\r"], "\n", $text);
+    $address = preg_quote($mailbox, '~');
+    // Apple Mail uses a bare address. Gmail can wrap the display name, <address> and "wrote:".
+    $sender = '(?:<'.$address.'>|(?<!\S)'.$address.')';
+    $attribution = '~^\h*On\h+[^\n@]{1,250}(?:\n(?!\h*On\h)[^\n@]{0,160})?'.$sender.'\s+wrote:\h*\n~imu';
+    if (!preg_match($attribution, $text, $match, PREG_OFFSET_CAPTURE)) return null;
+    [$header, $start] = $match[0];
+    $body = $start + strlen($header);
+    if (!preg_match('/\S/u', $text, $first, PREG_OFFSET_CAPTURE, $body)) return null;
+
+    // Preserve a connection's own response below explicitly quoted lines.
+    $end = strlen($text);
+    if ($first[0][0] === '>' && preg_match('/^\h*[^>\s]/mu', $text, $next, PREG_OFFSET_CAPTURE, $body)) {
+        $end = $next[0][1];
+    }
+    return [
+        'reply' => rtrim(substr($text, 0, $start)),
+        'quote' => rtrim(substr($text, $start, $end - $start)),
+        'after' => substr($text, $end),
+    ];
+}
+
 function audienceInboxInternalNote(mixed $note): string
 {
     // Browsers submit textarea line breaks as CRLF but count each as one character.
@@ -42,6 +72,38 @@ function audienceInboxPlain(string $html):string
 {
     return trim(html_entity_decode(strip_tags(preg_replace('/<\/(?:p|div|li|h[1-6])>|<br\s*\/?\s*>/i',"\n",$html)??$html),ENT_QUOTES|ENT_HTML5,'UTF-8'));
 }
+function audienceInboxCanManageNote(array $message, int $actor, bool $isAdmin): bool
+{
+    return $actor > 0 && $message['direction'] === 'comment'
+        && ($isAdmin || (int)($message['actor_id'] ?? 0) === $actor);
+}
+
+function audienceInboxNoteAuthor(array $message): string
+{
+    $username = trim($message['note_username'] ?? '');
+    $name = trim($message['note_author'] ?? '');
+    if ($username === '') return trim($message['sender_name'] ?? '') ?: 'Former team member';
+    return $name !== '' && $name !== $username ? $name.' ('.$username.')' : $username;
+}
+
+/** Hide the old generated task number in history and previews without rewriting saved notes. */
+function audienceInboxNoteDisplay(string $content): string
+{
+    $pattern = str_starts_with($content, '<p>')
+        ? '~\A(<p>Reply task) #\d+(?= sent to <strong>[^<]+</strong>\.</p>)~'
+        : '~\A(Reply task) #\d+(?= sent to [^\r\n]+\.(?:\n|$))~';
+    return preg_replace($pattern, '$1', $content) ?? $content;
+}
+
+/** @return array{string,string} Sanitized HTML and its searchable text. */
+function audienceInboxNoteContent(string $html): array
+{
+    $html = audienceDesignRichText($html);
+    $text = audienceInboxPlain($html);
+    if (!preg_match('/\S/u', $text)) throw new InvalidArgumentException('Enter an internal note.');
+    return [$html, $text];
+}
+
 function audienceInboxReferences(string $headers, bool $includeMessageId = true):array
 {
     $out=[];

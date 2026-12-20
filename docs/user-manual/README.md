@@ -1,5 +1,23 @@
 # MOED comprehensive PDF manual
 
+## December 20, 2026 · MOED 3.2.4
+
+Chapter 7 follows a reply task from MessageMonkey into My Tasks. It explains
+who sees the assignment instructions, how the row opens the selected message,
+how to edit task notes with the pencil and how the original message link
+stays fixed. It also shows how to find the assignment note, follow a note
+thread, filter the conversation and open the connection in a new tab.
+Chapter 12 explains why Mattermost omits the connection name
+and instructions. The 227-page manual includes 140 figures. Seven also
+appear in the online manual.
+
+Use the [shared Inbox examples](../message-monkey-user-guide/README.md#native-screenshot-workflow)
+for the two new 460 dpi captures. After the `--inbox-examples` seed, check
+that `reply-task` and `reply-task-edit` in `screenshots.json` use its task
+ID. Run `scripts/manual/capture.cjs` with `DNR_MANUAL_ONLY=reply-task,reply-task-edit`.
+The second figure frames the Task section with Original Message and Notes
+visible together. Leave the form unsaved.
+
 ## December 19, 2026 · MOED 3.2.2
 
 The 225-page manual includes 139 figures and six online examples at 460 dpi.

@@ -33,7 +33,7 @@ $priority = \Dnr\Http\RequestInput::string($assignment, 'priority', 'normal');
         <textarea id="inbox-reply-task-note" name="assignment_note" rows="3" maxlength="<?= AUDIENCE_INBOX_INTERNAL_NOTE_MAX ?>"><?= $h(\Dnr\Http\RequestInput::string($assignment, 'assignment_note')) ?></textarea>
         <?php if(!$replyTaskUsers): ?><p class="inbox-error">No active editors or administrators have a verified email address.</p>
         <?php elseif($forwardRequirement!==null): ?><p class="inbox-error"><?= $h($forwardRequirement) ?></p>
-        <?php else: ?><p class="audience-help">Your note appears only in the assignee’s email, alongside the task link, due date, and urgency.</p><?php endif; ?>
+        <?php else: ?><p class="audience-help">MOED emails the assignee the task link, due date, urgency, and any note you add. Your team can see the assignment and note in this conversation. The note also fills in the task’s editable Notes field.</p><?php endif; ?>
         <?php if($assignmentFailed): ?><p class="inbox-error" role="alert"><?= $h($error) ?></p><?php endif; ?>
         <div class="form-actions"><button type="button" data-close-dialog>Cancel</button>
             <button type="submit" class="primary"<?= !$replyTaskUsers||$forwardRequirement!==null?' disabled':'' ?>><?php $icon('task'); ?>Assign Task</button>

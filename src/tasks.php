@@ -230,8 +230,10 @@ if ($selected_task_id > 0) {
     $bind_values[] = $selected_task_id;
 }
 if ($fulltext_query !== '') {
+    // Reviewers may see tasks, but cannot search the private Inbox handoff.
+    $searchable_task = $can_manage_tasks ? '1=1' : 'reply.task_id IS NULL';
     $where[] = "(
-        MATCH(t.title, t.details, t.waiting_on) AGAINST (? IN BOOLEAN MODE)
+        ($searchable_task AND MATCH(t.title, t.details, t.waiting_on) AGAINST (? IN BOOLEAN MODE))
         OR assignee.username LIKE ?
         OR MATCH(
             e.event_title, e.event_description, e.engagement_notes,
@@ -354,6 +356,7 @@ if ($bind_types !== '') {
 $task_stmt->execute();
 $tasks = $task_stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 $task_stmt->close();
+$tasks = resolveInboxTaskTitles($conn, $tasks, $user_role);
 require_once __DIR__ . '/workflow_task_helpers.php';
 $email_follow_up_states = emailFollowUpStatesForTasks($conn, array_column($tasks, 'id'));
 $queue_url = static function (array $overrides = []) use ($queue_parameters) {
@@ -478,11 +481,12 @@ $active_task_statuses = followUpTaskActiveStatuses();
                 'id' => (int) $task['id'],
                 'return_to' => $task_return_to,
             ]);
-            $task_record_url = $subject['type'] === 'engagement'
+            $inbox_url = followUpTaskInboxUrl($task, $user_role);
+            $task_record_url = $inbox_url ?? ($subject['type'] === 'engagement'
                 ? $subject['url'] . (in_array($task['status'], $active_task_statuses, true)
                     ? '#follow-up-task-' . (int) $task['id']
                     : '#engagement-tasks')
-                : $task_edit_url;
+                : $task_edit_url);
             ?>
             <tr class="task-row task-row-<?php echo htmlspecialchars($row_due_key, ENT_QUOTES, 'UTF-8'); ?><?php echo $needs_overdue_attention ? ' task-row-needs-attention' : ''; ?>">
                 <td data-field="Due">
@@ -499,17 +503,25 @@ $active_task_statuses = followUpTaskActiveStatuses();
                     </span>
                 </td>
                 <td data-field="Task">
-                    <?php if ($can_manage_tasks && !$is_archived): ?><a class="record-link" href="<?php echo htmlspecialchars($task_record_url, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($task['title'], ENT_QUOTES, 'UTF-8'); ?></a><?php else: ?><strong><?php echo htmlspecialchars($task['title'], ENT_QUOTES, 'UTF-8'); ?></strong><?php endif; ?>
+                    <?php if ($inbox_url || ($can_manage_tasks && !$is_archived)): ?><a class="record-link" href="<?php echo htmlspecialchars($task_record_url, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($task['title'], ENT_QUOTES, 'UTF-8'); ?></a><?php else: ?><strong><?php echo htmlspecialchars($task['title'], ENT_QUOTES, 'UTF-8'); ?></strong><?php endif; ?>
                     <div class="task-record-priority"><span class="task-priority-legend-item task-priority-<?php echo htmlspecialchars($task['priority'], ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($task_priority_label, ENT_QUOTES, 'UTF-8'); ?></span></div>
-                    <?php if (preg_match('/\Aaudience\.php\?view=inbox&reply_email=[1-9][0-9]*\z/', (string)$task['details'])): ?>
-                        <?php if ($can_manage_tasks): ?><small><a href="<?= htmlspecialchars($task['details'], ENT_QUOTES, 'UTF-8') ?>">Open Message in MessageMonkey</a></small><?php endif; ?>
-                    <?php elseif (!empty($task['details'])): ?><small class="task-notes-preview"><?php echo htmlspecialchars(strlen($task['details']) > 160 ? substr($task['details'], 0, 157) . '…' : $task['details'], ENT_QUOTES, 'UTF-8'); ?></small><?php endif; ?>
+                    <?php if (($can_manage_tasks || !$task['inbox_reply_task_id']) && (string)$task['details'] !== ''): ?>
+                        <small class="task-notes-preview"><?= htmlspecialchars(mb_strimwidth($task['details'], 0, 160, '…'), ENT_QUOTES, 'UTF-8') ?></small>
+                    <?php endif; ?>
                     <?php if (isset($email_follow_up_states[(int) $task['id']])): $emailState = $email_follow_up_states[(int) $task['id']]; ?>
                     <small><a href="outbound_mail.php?id=<?php echo $emailState['id']; ?>"><?php echo htmlspecialchars($emailState['label'], ENT_QUOTES, 'UTF-8'); ?></a></small>
                     <?php endif; ?>
                     <?php if ($task['status'] === 'waiting' && !empty($task['waiting_on'])): ?><small class="task-waiting-on">Waiting on: <?php echo htmlspecialchars($task['waiting_on'], ENT_QUOTES, 'UTF-8'); ?></small><?php endif; ?>
                 </td>
-                <td data-field="Related Record"><a href="<?php echo htmlspecialchars($subject['url'], ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($subject['label'], ENT_QUOTES, 'UTF-8'); ?></a><small><?php echo htmlspecialchars(ucfirst($subject['type']), ENT_QUOTES, 'UTF-8'); ?></small></td>
+                <td data-field="Related Record">
+                    <?php if ($inbox_url): ?>
+                        <a href="<?= htmlspecialchars($inbox_url, ENT_QUOTES, 'UTF-8') ?>">Open Message in MessageMonkey</a>
+                    <?php elseif ($task['inbox_reply_task_id'] && $can_manage_tasks): ?>
+                        <small>Original Message Unavailable</small>
+                    <?php else: ?>
+                        <a href="<?= htmlspecialchars($subject['url'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($subject['label'], ENT_QUOTES, 'UTF-8') ?></a><small><?= htmlspecialchars(ucfirst($subject['type']), ENT_QUOTES, 'UTF-8') ?></small>
+                    <?php endif; ?>
+                </td>
                 <td data-field="Owner"><span class="table-username"><?php echo htmlspecialchars($task['assignee_username'] ?: 'Unassigned', ENT_QUOTES, 'UTF-8'); ?></span></td>
                 <td data-field="Status"><?php if ($is_archived): ?><span class="task-status task-status-canceled">Archived</span> <?php endif; ?><span class="task-status task-status-<?php echo htmlspecialchars($task['status'], ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($status_labels[$task['status']], ENT_QUOTES, 'UTF-8'); ?></span></td>
                 <td data-field="Actions">

@@ -75,14 +75,28 @@ function renderAudienceInbox(AudienceStore $store,array $audience,string $messag
                     if (!$canSend) { http_response_code(403); throw new InvalidArgumentException('Reply assignment is unavailable in this access mode.'); }
                     $taskId = assignInboxReplyTask($store, $threadId, $_POST);
                     $payload = ['task_id'=>$taskId];
-                    $message = 'Reply task #'.$taskId.' assigned. Email notification queued.';
+                    $message = 'Reply task assigned. Email notification queued.';
                     break;
                 case 'inbox_comment':$store->inboxComment($threadId,audienceText($_POST,'body_html',30000),max(0,(int)($_POST['parent_id']??0)));$message='Internal comment added.';break;
+                case 'inbox_comment_edit':
+                case 'inbox_comment_delete':
+                    $noteId = \Dnr\Http\RequestInput::positiveInt($_POST, 'message_id') ?? 0;
+                    $history = array_intersect_key($_GET, array_flip(['message_page','message_size','before']));
+                    $redirect = $url(['thread'=>$threadId] + $history);
+                    if ($action === 'inbox_comment_edit') {
+                        $store->editInboxComment($threadId, $noteId, $version, audienceText($_POST, 'body_html', 30000), $canDelete);
+                        $message = 'Internal note updated.';
+                        $redirect .= '#message-'.$noteId;
+                    } else {
+                        $store->deleteInboxComment($threadId, $noteId, $version, $canDelete);
+                        $message = 'Internal note deleted.';
+                    }
+                    break;
                 case 'inbox_link':$t=$store->inboxThread($threadId);$p=$store->one('SELECT id FROM marketing_contacts WHERE audience_id=? AND LOWER(email)=LOWER(?) AND deleted_at IS NULL AND is_archived=0',[$store->audienceId,$t['sender_email']]);if(!$p)throw new InvalidArgumentException('Add this address as a connection with its appropriate consent before replying.');$store->write('UPDATE marketing_inbox_threads SET contact_id=?,version=version+1 WHERE audience_id=? AND id=? AND version=?',[$p['id'],$store->audienceId,$threadId,$version]);if($store->db->affected_rows!==1)throw new InvalidArgumentException('This conversation changed. Reload before linking.');$message='Connection linked. Sending still checks its email consent.';break;
                 case 'inbox_draft_save':$draftId=$store->saveInboxDraft($_POST,$draftId,$version);$redirect=$draftUrl(['draft'=>$draftId]);$payload=['draft'=>$store->inboxDraft($draftId),'redirect'=>$redirect];$message='Draft saved.';break;
                 case 'inbox_draft_discard':$store->discardInboxDraft($draftId,$version);$redirect=$draftUrl();$message='Draft discarded.';break;
                 case 'inbox_attachment':$store->inboxDraftAttachment($draftId,$version,$_FILES['attachment']??[],max(0,(int)($_POST['remove']??0)));$payload=['draft'=>$store->inboxDraft($draftId)];$redirect=$draftUrl(['draft'=>$draftId]);$message='Attachments updated.';break;
-                case 'inbox_send':if(!$canSend){http_response_code(403);throw new InvalidArgumentException('Sending is unavailable in this access mode.');}$result=$store->queueInboxDraft($draftId,$version,$audience,currentAccountPublicUrl());$redirect=$url(['thread'=>$result['thread_id']]);$payload=['redirect'=>$redirect];$message='Message queued. Delivery status will appear in the conversation.';break;
+                case 'inbox_send':if(!$canSend){http_response_code(403);throw new InvalidArgumentException('Sending is unavailable in this access mode.');}$result=$store->queueInboxDraft($draftId,$version,$audience);$redirect=$url(['thread'=>$result['thread_id']]);$payload=['redirect'=>$redirect];$message='Message queued. Delivery status will appear in the conversation.';break;
                 case 'inbox_notifications':$store->saveInboxNotificationSettings($version,$_POST);$redirect=$url(['panel'=>'notifications']);$message='Your notification settings were saved.';break;
                 case 'inbox_presence':$payload=['presence'=>$store->inboxPresence($threadId,($_POST['typing']??'')==='1')];break;
                 default:throw new InvalidArgumentException('Unknown Inbox action.');
@@ -116,10 +130,15 @@ function renderAudienceInbox(AudienceStore $store,array $audience,string $messag
     $drafts=$available?$store->inboxDrafts():[];
     $draftItems=$available&&$draftQuery!==''?$store->inboxDrafts($draftQuery):$drafts;
     try{if(!$available){$threadId=0;$draftId=0;}if($threadId&&!$draftWorkspace){$thread=$store->inboxThread($threadId);$messageSize=audiencePageSize($_GET,'message_size',100);$before=max(0,(int)($_GET['before']??0));
-            $messageTotal=(int)$store->one('SELECT COUNT(*) n FROM marketing_inbox_messages WHERE audience_id=? AND thread_id=?'.($before?' AND id<?':''),$before?[$store->audienceId,$threadId,$before]:[$store->audienceId,$threadId])['n'];
+            $historyCounts = $store->one("SELECT COUNT(*) AS total, COUNT(CASE WHEN direction='comment' THEN 1 END) AS notes
+                FROM marketing_inbox_messages WHERE audience_id=? AND thread_id=?".($before?' AND id<?':''),
+                $before?[$store->audienceId,$threadId,$before]:[$store->audienceId,$threadId]);
+            $messageTotal = (int)$historyCounts['total'];
+            $noteTotal = (int)$historyCounts['notes'];
             $messagePage=max(1,min(max(1,(int)ceil($messageTotal/$messageSize)),(int)($_GET['message_page']??1)));
             $messages=$store->inboxMessages($threadId,$before,$messagePage,$messageSize);}if($draftId){$draft=$store->inboxDraft($draftId);$threadId=(int)$draft['thread_id'];if($threadId)$thread=$store->inboxThread($threadId);if($draft['contact_id'])$recipient=$store->person((int)$draft['contact_id']);}elseif($panel==='compose'&&!empty($_GET['contact'])){$recipient=$store->person((int)$_GET['contact']);}elseif($panel==='compose'&&$thread){$recipient=$thread['contact'];}}catch(InvalidArgumentException $e){$error=$e->getMessage();}
     $preferences=$available?$store->inboxNotificationSettings():['version'=>0,'email_alerts'=>0,'browser_alerts'=>0];$readiness=$available?$store->inboxSendReadiness():['ready'=>false,'reasons'=>[]];
+    $teamQuotes = !empty($thread['contact']) && $messages ? $store->inboxTeamQuotes($messages) : [];
     $forwardMessages = $canSend && $thread && $panel === '' ? $store->inboxActionMessages($thread, $messages) : [];
     $forwardUsers=$forwardMessages?$store->inboxForwardUsers():[];
     $replyTaskUsers=array_filter($forwardUsers, static fn(array $user):bool=>canManageFollowUpTasks($user['role']));

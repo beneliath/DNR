@@ -422,8 +422,8 @@ function mattermostTaskPayload(array $task, string $role): array
     }
     return [
         'id' => (int) $task['id'],
-        'title' => (string) $task['title'],
-        'details' => (string) ($task['details'] ?? ''),
+        'title' => empty($task['inbox_reply_task_id']) ? (string) $task['title'] : inboxReplyTaskTitle(),
+        'details' => empty($task['inbox_reply_task_id']) ? (string) ($task['details'] ?? '') : '',
         'status' => (string) $task['status'],
         'priority' => (string) $task['priority'],
         'due_date' => $task['due_date'] ?: null,

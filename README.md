@@ -688,21 +688,52 @@ Bridge IMAP or SMTP ports to the LAN or Internet.
 
 ### Sharing and assigning MessageMonkey email
 
-In **MessageMonkey → Inbox**, open a received email outside Trash. Editors and
+In **MessageMonkey → Inbox**, open a conversation outside Trash linked to an
+audience connection with an email address. Editors and
 administrators with unrestricted sending access can use either action with MOED SMTP
-and the mail dispatch worker configured.
+and the mail dispatch worker configured. You can select a received or sent
+message in an email, direct message, contact form or survey conversation.
+Internal notes stay with the team.
 
 - **Forward Email** sends a separate copy with the original attachments to each of
   up to 25 active users with verified addresses in the account. **Note to Recipients**
   adds up to 4,000 characters above each copy. The note stays out of the conversation.
 - **Assign Reply Task** creates one open MOED task for an active editor or administrator
-  with a verified address. Select the email, owner, optional **Due Date** and **Urgency**
-  (Low, Normal, High or Urgent). Normal is the default. **Assign Task** queues a
-  transactional notification with the deadline and urgency. The task and notification
-  omit the original sender, subject and body. Follow **Open Task → Open Email in
-  MessageMonkey** to read the email. Complete the task separately after replying.
+  with a verified address. Select the message, owner, optional **Due Date** and **Urgency**
+  (Low, Normal, High or Urgent). Normal is the default. **Assign Task** queues one
+  email with the task link, deadline, urgency and optional **Note to Assignee**.
+  It also adds an **Internal Note** to the conversation showing the assignee
+  and any note you entered. The same text starts the task’s editable
+  **Notes** field. Editing it leaves the original Internal Note and email intact.
+  Open the task row to go directly to the selected message, or use the pencil
+  to edit the task. The original message link stays fixed. Complete the task
+  separately after replying.
 
 Conversation history opens newest first. **Reply** moves focus to the reply box.
+If an incoming email quotes the configured team mailbox, select the three dots
+to read or hide the quoted text. Searches and forwarded copies keep the full text.
+New one-to-one messages and replies omit the automatic opt-out footer.
+Existing delivery restrictions and campaign unsubscribe controls still apply.
+
+**View Connection** opens the profile in a new tab and leaves the conversation
+and unsent text in the Inbox tab. **Hide Internal Notes** shows the email
+exchange. **Hide Emails** shows the team discussion. The badges count each
+type across the conversation, even when the current page has none. The selected
+switch stays on across history pages. Turn it off to show both types again.
+
+Use **Add an Internal Note** in the toolbar to start a standalone team note.
+This keeps any note text you typed and clears the previous reply target.
+Use **Reply to Note** on a card to continue that discussion. The dated
+**Re Internal Note on** link takes you to the original note.
+Hover over an internal note to highlight related notes on the same page.
+The left margin shows only that thread’s connecting lines while you hover.
+Unrelated notes and messages between the linked notes shrink to one line.
+Move the pointer away to restore the full conversation.
+**Internal note by** identifies the original author. Only that person or an
+administrator can use **Edit Note** and **Delete Note**. Editing preserves
+the author’s name. Deleting a note keeps its replies in the conversation.
+Changes to an assignment note in the conversation leave the task and its email intact.
+
 In Done, **Reopen Selected** moves checked conversations to To Do. In Trash,
 **Restore Selected** returns each checked conversation to its previous folder.
 **Select All Shown** covers the current page only.
@@ -788,10 +819,13 @@ it. To assign follow-up, see [Sharing and assigning MessageMonkey email](#sharin
 
 #### Set up the correspondence mailbox
 
-1. In the deployment profile, set `inbound_email.proton_correspondence_account`
+1. Copy `deployments/moed/application.yaml` to the Git-ignored
+   `secrets/moed-application.yaml` on the host. Set
+   `DNR_CONFIG_FILE_HOST=./secrets/moed-application.yaml` in the private `.env`.
+   Only in that private profile, set `inbound_email.proton_correspondence_account`
    to the owning primary account and `inbound_email.proton_correspondence_recipient`
    to the shared address. Leave both empty to disable this source. Verify the
-   matching sender in SES.
+   matching sender in SES. Keep the shared address out of source files and tests.
 2. In Proton Mail, create the **MOED Correspondence** and **MessageMonkey
    Replies** labels. Check what is already labeled before enabling imports.
    The first check includes existing labeled messages. The first eligible

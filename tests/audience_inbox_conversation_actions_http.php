@@ -34,11 +34,19 @@ foreach (['direct', 'survey', 'contact', 'sent-only'] as $case) {
     }
     $selection = ['thread_id'=>$target, 'message_id'=>$messageId];
     $forward = $selection + ['forward_key'=>$forwardToken[1], 'recipient_ids'=>[$ids[0]]];
-    $task = $selection + ['operation_token'=>$taskToken[1]];
+    $task = $selection + ['operation_token'=>$taskToken[1], 'assignment_note'=>''];
     if ($priorMode !== 'smtp') continue;
     $result = $assign($task);
     $newTask = (int)(json_decode($result['body'],true)['task_id']??0);
     audienceHttpExpect($result['status']===200 && $newTask && $post($forward)['status']===200, "Both actions submit for $case");
+    $linkedTask = $ib->one("SELECT t.title,t.details,r.message_id FROM follow_up_tasks t JOIN marketing_inbox_reply_tasks r ON r.task_id=t.id
+        WHERE t.id=? AND r.audience_id=?", [$newTask,$ib->audienceId]);
+    audienceHttpExpect($linkedTask['title']===$expectedTitle && $linkedTask['details']==='' && (int)$linkedTask['message_id']===$messageId,
+        "A $case assignment without a note leaves Notes blank and links the selected message");
+    $activity = $ib->one("SELECT body_text FROM marketing_inbox_messages
+        WHERE audience_id=? AND thread_id=? AND direction='comment'", [$ib->audienceId,$target]);
+    audienceHttpExpect(($activity['body_text']??'')==="Reply task sent to forward-editor-$suffix.",
+        "Assigning a $case message without optional text still records the task and assignee");
     $jump = $editor($inboxPath.'&reply_email='.$messageId);
     audienceHttpExpect($jump['status']===302 && str_contains($jump['headers'],'thread='.$target.'&')
         && str_contains($jump['headers'],'#message-'.$messageId), "The $case task opens its message");
@@ -50,6 +58,7 @@ foreach (['direct', 'survey', 'contact', 'sent-only'] as $case) {
     $notification = $prepare($notice);
     audienceHttpExpect($mail['subject']==='Fwd: '.$title && str_contains($mail['text'],'Selected message content')
         && !str_contains($mail['text'],'Outgoing response') && !str_contains($mail['text'],'audience_inbox_optout')
+        && !str_contains($mail['text'], $activity['body_text'])
         && ($case!=='sent-only' || str_contains($mail['text'],'To: '.$sender))
         && str_contains($notification['text'],'task_id='.$newTask) && !str_contains($notification['text'],'Selected message content'),
         "The $case forward uses the selected body and conversation subject while the assignment keeps it private");

@@ -711,15 +711,24 @@ $manual_access_summary = match ($manual_role) {
 
                 <section class="manual-subsection">
                     <h3 id="manual-topic-work-queue-reply-task">Assign and Complete a MessageMonkey Reply Task</h3>
-                    <p>For an audience email that needs a response, open <strong>MessageMonkey → Inbox</strong>. Editors and administrators with sending access can select <strong>Assign Reply Task</strong> on a received email. Restore a conversation from Trash first. Internal notifications require MOED SMTP delivery.</p>
+                    <p>In <strong>MessageMonkey → Inbox</strong>, open a conversation linked to a connection with an email address. You can assign a reply to an email, direct message, contact form or survey response. Restore conversations from Trash first. Assignment and forwarding require unrestricted sending access and MOED SMTP delivery.</p>
                     <ol class="manual-steps manual-steps-compact">
-                        <li><span>01</span><section><strong>Choose the email and owner.</strong><p>If the conversation contains several emails, check the date and preview. Choose one active editor or administrator in this account with a verified email address.</p></section></li>
-                        <li><span>02</span><section><strong>Set the deadline and urgency.</strong><p>Enter a <strong>Due Date</strong> or leave it blank. <strong>Urgency</strong> sets the task priority. Choose Low, Normal (the default), High or Urgent, then select <strong>Assign Task</strong>.</p></section></li>
-                        <li><span>03</span><section><strong>Open the assigned email.</strong><p>MOED queues a notification with the task number, who assigned it, the due date or <strong>No due date</strong>, and urgency. Choose <strong>Open Task</strong> in the email or find the task in <strong>My Tasks</strong>. Select <strong>Open Email in MessageMonkey</strong> to read the original message.</p></section></li>
+                        <li><span>01</span><section><strong>Choose the message and owner.</strong><p>Select <strong>Assign Reply Task</strong>. Check the date and preview under <strong>Message to Reply To</strong> if several sent or received messages are available. Choose one active editor or administrator in this account with a verified address.</p></section></li>
+                        <li><span>02</span><section><strong>Set the priority and explain the request.</strong><p>Enter an optional <strong>Due Date</strong>. Choose Low, Normal (the default), High or Urgent under <strong>Urgency</strong>. Use <strong>Note to Assignee</strong> for instructions your team can see. Select <strong>Assign Task</strong>.</p></section></li>
+                        <li><span>03</span><section><strong>Find the original message.</strong><p>MOED creates an <strong>Open</strong> task and emails the assignee the task link, deadline or <strong>No due date</strong>, urgency and any instructions. Choose <strong>Open Task</strong> in the email or find the connection’s name in <strong>My Tasks</strong>. Select the task row or <strong>Open Message in MessageMonkey</strong> to read the selected message in context.</p></section></li>
                         <li><span>04</span><section><strong>Reply and complete the work.</strong><p>Choose <strong>Reply</strong>, review the recipient and select <strong>Send Reply</strong>. Check delivery in Inbox. Mark the conversation done when appropriate and complete the task separately in MOED.</p></section></li>
                     </ol>
-                    <p>For a colleague who only needs a copy, choose <strong>Forward Email</strong> and add an optional <strong>Note to Recipients</strong>. Forwarding creates no task. The original email stays out of the task and its notification.</p>
-                    <?php renderManualExample('reply-task', 'Open the Original Email from a MOED Task'); ?>
+                    <?php renderManualExample('reply-task', 'Open the Original Message from a Reply Task'); ?>
+                </section>
+
+                <section class="manual-subsection">
+                    <h3>Edit a Reply Task or Its Internal Note</h3>
+                    <p>Select the pencil in <strong>Actions</strong>. The link under <strong>Original Message</strong> stays fixed. Editing <strong>Notes</strong> changes the task instructions only. If you see <strong>Original Message Unavailable</strong>, ask the person who assigned the task for context.</p>
+                    <p>Inbox records the assignee and instructions in a team-only note. If you cannot see it, turn off <strong>Hide Internal Notes</strong>. Turn on <strong>Hide Emails</strong> to focus on the team discussion. The badges count notes and emails across all pages of this conversation.</p>
+                    <p>Choose <strong>Reply to Note</strong> to discuss the assignment or <strong>Add an Internal Note</strong> in the toolbar to start a separate discussion. The dated <strong>Re Internal Note on</strong> link opens the original note. Only the author or an administrator can edit or delete a note. The task, email and replies stay intact.</p>
+                    <p><strong>View Connection</strong> opens the profile in a new tab. Return to the Inbox tab to continue with your filters and unsent text intact.</p>
+                    <p>To share a copy without creating a task, use <strong>Forward Email</strong>. Only the recipients see your <strong>Note to Recipients</strong>.</p>
+                    <?php renderManualExample('reply-task-edit', 'Original Message Link and Editable Task Notes'); ?>
                 </section>
 
                 <section class="manual-subsection">
@@ -997,6 +1006,7 @@ $manual_access_summary = match ($manual_role) {
                     <article class="manual-card">
                         <span class="manual-kicker">Follow-Up</span>
                         <h3>Task Buttons</h3>
+                        <p>Mattermost hides connection names and notes on MessageMonkey reply tasks. Open <strong>My Tasks</strong> in MOED for the instructions and original message.</p>
                         <p>Editors and administrators can assign an unowned task to themselves, start it, complete it, or reopen it. Each button checks the task version before changing MOED; if someone already changed the task, refresh with <code>/moed tasks</code>. Waiting details, reassignment to someone else, editing, cancellation, and deletion remain in MOED.</p>
                     </article>
                 </section>
