@@ -4,6 +4,18 @@ declare(strict_types=1);
 require_once __DIR__.'/follow_up_task_helpers.php';
 require_once __DIR__.'/record_creation_helpers.php';
 
+/** Capture the assignment as it was made, independently of later task edits. */
+function inboxReplyTaskNoteHtml(string $username, ?string $dueDate, string $priority, string $note): string
+{
+    $escape = static fn(string $text): string => htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $due = $escape(inboxReplyTaskDueLabel($dueDate));
+    $urgency = $escape(followUpTaskPriorities()[$priority]);
+    $html = '<p>Reply task assigned to <strong>'.$escape($username).'</strong>.<br>'
+        .($dueDate ? 'Due date: ' : '').$due.' · Urgency: '.$urgency.'</p>';
+    if ($note !== '') $html .= '<p>'.str_replace("\n", '<br>', $escape($note)).'</p>';
+    return $html;
+}
+
 /** Save the MOED task, its notification and the conversation note together. */
 function assignInboxReplyTask(AudienceStore $store, int $threadId, array $input): int
 {
@@ -50,11 +62,7 @@ function assignInboxReplyTask(AudienceStore $store, int $threadId, array $input)
             VALUES (?,'inbox-alert',?,?,?,?,?,UTC_TIMESTAMP(),DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 DAY))",
             [$store->audienceId, $store->actorId, $store->actorLabel, hash('sha256','inbox-reply-task:'.$taskId), $sealed, $mailId]);
 
-        $recipient = htmlspecialchars($user['username'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-        $comment = '<p>Reply task sent to <strong>'.$recipient.'</strong>.</p>';
-        if ($note !== '') {
-            $comment .= '<p>'.str_replace("\n", '<br>', htmlspecialchars($note, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')).'</p>';
-        }
+        $comment = inboxReplyTaskNoteHtml($user['username'], $task['due_date'], $task['priority'], $note);
         // The assignment already queues its own email. Only notify the team in Inbox.
         $store->inboxComment($threadId, $comment, inAppOnly: true);
         completeRecordCreation($store->db, $store->actorId, $token, $taskId);

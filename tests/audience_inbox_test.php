@@ -17,11 +17,15 @@ $expect(audienceInboxNoteAuthor(['note_username'=>'example-user','note_author'=>
     && audienceInboxNoteAuthor(['sender_name'=>'Previous author']) === 'Previous author', 'Notes prefer the account name and username and keep a historical fallback');
 $expect(!audienceInboxCanManageNote(['direction'=>'inbound','actor_id'=>5],5,true)
     && !audienceInboxCanManageNote(['direction'=>'comment','actor_id'=>null],0,false), 'Only real team notes and signed-in authors are eligible');
-$expect(audienceInboxNoteDisplay('<p>Reply task #123 sent to <strong>Sam</strong>.</p><p>Check #456.</p>')
-    === '<p>Reply task sent to <strong>Sam</strong>.</p><p>Check #456.</p>'
-    && audienceInboxNoteDisplay("Reply task #123 sent to Sam.\nCheck #456.") === "Reply task sent to Sam.\nCheck #456."
-    && audienceInboxNoteDisplay('<p>Reply task #123 is important.</p>') === '<p>Reply task #123 is important.</p>',
-    'Existing assignment notes and previews drop only the generated task number');
+foreach (['Reply task #123 sent to', 'Reply task sent to'] as $heading) {
+    $expect(audienceInboxNoteDisplay('<p>'.$heading.' <strong>Sam</strong>.</p><p>Check #456.</p>')
+        === '<p>Reply task assigned to <strong>Sam</strong>.</p><p>Check #456.</p>'
+        && audienceInboxNoteDisplay($heading." Sam.\nCheck #456.") === "Reply task assigned to Sam.\nCheck #456.",
+        'Older assignment notes and previews use the current wording and keep the instructions');
+}
+$expect(audienceInboxNoteDisplay('<p>Reply task #123 is important.</p>') === '<p>Reply task #123 is important.</p>'
+    && audienceInboxNoteDisplay('<p>Reply task sent to the wrong person.</p>') === '<p>Reply task sent to the wrong person.</p>',
+    'Other note text stays unchanged');
 $team = 'team@correspondence.example.test';
 foreach (['Dec 15, 2026, at 1:43 PM', 'Dec 19, 2026, at 10:30 AM'] as $stamp) {
     $quote = "On $stamp, $team wrote:\n\nA newsletter or team reply\n\nSignature and footer";

@@ -34,7 +34,7 @@ foreach (['direct', 'survey', 'contact', 'sent-only'] as $case) {
     }
     $selection = ['thread_id'=>$target, 'message_id'=>$messageId];
     $forward = $selection + ['forward_key'=>$forwardToken[1], 'recipient_ids'=>[$ids[0]]];
-    $task = $selection + ['operation_token'=>$taskToken[1], 'assignment_note'=>''];
+    $task = $selection + ['operation_token'=>$taskToken[1], 'assignment_note'=>'', 'due_date'=>'', 'priority'=>'normal'];
     if ($priorMode !== 'smtp') continue;
     $result = $assign($task);
     $newTask = (int)(json_decode($result['body'],true)['task_id']??0);
@@ -45,8 +45,8 @@ foreach (['direct', 'survey', 'contact', 'sent-only'] as $case) {
         "A $case assignment without a note leaves Notes blank and links the selected message");
     $activity = $ib->one("SELECT body_text FROM marketing_inbox_messages
         WHERE audience_id=? AND thread_id=? AND direction='comment'", [$ib->audienceId,$target]);
-    audienceHttpExpect(($activity['body_text']??'')==="Reply task sent to forward-editor-$suffix.",
-        "Assigning a $case message without optional text still records the task and assignee");
+    audienceHttpExpect(($activity['body_text']??'')==="Reply task assigned to forward-editor-$suffix.\nNo due date · Urgency: Normal",
+        "A $case assignment without a deadline or instructions still records the assignee and urgency");
     $jump = $editor($inboxPath.'&reply_email='.$messageId);
     $expectedFolder = $case === 'contact' ? 'all' : 'todo';
     audienceHttpExpect($jump['status']===302 && str_contains($jump['headers'],'status='.$expectedFolder.'&')

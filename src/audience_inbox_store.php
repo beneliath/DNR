@@ -242,6 +242,49 @@ trait AudienceInbox
         $t['labels']=array_map('intval',array_column($this->all('SELECT label_id FROM marketing_inbox_thread_labels WHERE audience_id=? AND thread_id=?',[$this->audienceId,$id]),'label_id'));
         return $t;
     }
+    /** The review menu and the write both use the sender stored on the conversation. */
+    public function inboxSenderReview(string $email, bool $lock = false): array
+    {
+        $match = $this->one('SELECT id,is_archived FROM marketing_contacts
+            WHERE audience_id=? AND email=? AND deleted_at IS NULL'.($lock ? ' FOR UPDATE' : ''),
+            [$this->audienceId, $email]);
+        if ($match) return ['state'=>$match['is_archived'] ? 'archived' : 'match', 'id'=>(int)$match['id']];
+        $deleted = $this->one('SELECT email_hash FROM marketing_deleted_emails WHERE audience_id=? AND email_hash=?',
+            [$this->audienceId, hash('sha256', strtolower($email))]);
+        return ['state'=>$deleted ? 'deleted' : 'new'];
+    }
+
+    public function linkInboxSender(int $threadId, int $version, bool $create): void
+    {
+        $this->transaction(function () use ($threadId, $version, $create) {
+            $thread = $this->inboxThread($threadId, true);
+            if ((int)$thread['version'] !== $version || $thread['contact']) {
+                throw new InvalidArgumentException('This conversation changed. Reload before linking.');
+            }
+            $email = audienceInboxEmail($thread['sender_email']);
+            $review = $this->inboxSenderReview($email, true);
+            if ($create) {
+                if ($thread['folder'] !== 'review' || $review['state'] !== 'new') {
+                    throw new InvalidArgumentException('Only new senders in Needs Review can be added. Reload to review this sender.');
+                }
+                $name = trim($thread['sender_name']);
+                $parts = str_contains($name, '@') ? [] : preg_split('/\s+/u', $name, 2);
+                $contactId = $this->savePerson([
+                    'email'=>$email, 'email_status'=>'non-subscribed',
+                    'first_name'=>$parts[0] ?? '', 'last_name'=>$parts[1] ?? '',
+                ], origin: 'sent message to info@');
+            } else {
+                if ($review['state'] !== 'match') {
+                    throw new InvalidArgumentException('No active connection matches this address. Reload to review this sender.');
+                }
+                $contactId = $review['id'];
+            }
+            $this->write('UPDATE marketing_inbox_threads SET contact_id=?,version=version+1
+                WHERE audience_id=? AND id=? AND version=?', [$contactId, $this->audienceId, $threadId, $version]);
+            if ($this->db->affected_rows !== 1) throw new InvalidArgumentException('This conversation changed. Reload before linking.');
+        });
+    }
+
     /** Only the reader folds quoted mail. Proton imports already check the configured recipient. */
     public function inboxTeamQuotes(array $messages): array
     {
