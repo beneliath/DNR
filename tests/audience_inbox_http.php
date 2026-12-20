@@ -75,7 +75,9 @@ $workspace=$editor($filteredInbox);
 audienceHttpExpect($workspace['status']===200&&str_contains($workspace['body'],'"thread":0')&&!str_contains($workspace['body'],'data-inbox-inline')&&str_contains($workspace['body'],'Choose a Conversation'),'Filtered Inbox leaves conversations unselected until the user chooses one');
 $openedWorkspace=$editor($filteredInbox.'&thread='.$tid);audienceHttpExpect(str_contains($openedWorkspace['body'],'data-inbox-inline')&&str_contains($openedWorkspace['body'],'Mark as Unread'),'An explicitly chosen conversation opens with reply and unread controls');
 audienceHttpExpect(str_contains($workspace['body'],'class="inbox-message-count">4 messages</span>')
-    && str_contains($openedWorkspace['body'],'Conversation History</span><span>4 messages</span>')
+    && str_contains($openedWorkspace['body'],'data-inbox-history-count>4 messages</span>')
+    && str_contains($openedWorkspace['body'],'id="inbox-notes-count">2</span>')
+    && str_contains($openedWorkspace['body'],'id="inbox-email-count">2</span>')
     && str_contains($openedWorkspace['body'],'href="#inbox-reply"')
     && str_contains($openedWorkspace['body'],'id="inbox-reply"'),
     'Conversation cards count the full history including notes and the toolbar links to the reply editor');

@@ -75,7 +75,10 @@ audienceHttpExpect($adminDelete['status'] === 302 && !$noteAlerts($moderated)
     && (int)$ib->inboxThread($noteThread)['last_message_id'] === $childNote, 'An administrator can delete another user’s note');
 $removed = $admin($notePath, ['csrf_token'=>$adminInboxCsrf,'message_id'=>$childNote,'version'=>$noteVersion()] + $deleteNote);
 $afterNotes = $ib->inboxThread($noteThread);
+$afterHistory = $editor($notePath)['body'];
 audienceHttpExpect($removed['status'] === 302 && (int)$afterNotes['last_message_id'] === (int)$original['id']
     && $afterNotes['last_activity_at'] === $original['occurred_at'] && $ib->inboxMessages($noteThread) === [$original]
-    && str_contains($editor($notePath)['body'], 'Conversation History</span><span>1 message</span>'),
+    && str_contains($afterHistory, 'data-inbox-history-count>1 message</span>')
+    && str_contains($afterHistory, 'id="inbox-notes-count">0</span>')
+    && str_contains($afterHistory, 'id="inbox-email-count">1</span>'),
     'Deleting the latest note restores the preceding preview, time and count without changing the email');
