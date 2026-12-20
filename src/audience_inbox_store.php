@@ -216,7 +216,11 @@ trait AudienceInbox
     }
     public function inboxMessages(int $thread,int $before=0,int $page=1,int $size=100):array
     {
-        $this->inboxThread($thread);$size=audiencePageSize(['per_page'=>$size],'per_page',100);$page=max(1,$page);
+        // Validate audience ownership without loading the contact and labels for every history page.
+        if (!$this->one('SELECT 1 FROM marketing_inbox_threads WHERE audience_id=? AND id=?', [$this->audienceId,$thread])) {
+            throw new InvalidArgumentException('This conversation is unavailable in this audience.');
+        }
+        $size=audiencePageSize(['per_page'=>$size],'per_page',100);$page=max(1,$page);
         // Mail may arrive out of order. Page by message time, with a stable tie-breaker.
         $messages=$this->all('SELECT m.*,('.self::PROTON_REPLY_SQL.') proton_reply,s.state delivery_state,s.error_message delivery_error,s.provider_message_id FROM marketing_inbox_messages m LEFT JOIN marketing_service_mail s ON s.id=m.service_mail_id AND s.audience_id=m.audience_id WHERE m.audience_id=? AND m.thread_id=?'.($before?' AND m.id<?':'').' ORDER BY m.occurred_at DESC, m.id DESC LIMIT ? OFFSET ?',[...($before?[$this->audienceId,$thread,$before]:[$this->audienceId,$thread]),$size,($page-1)*$size]);
         $events=[];$attachments=[];
