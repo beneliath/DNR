@@ -32,6 +32,15 @@ function audienceInboxAddress(string $gateway,string $account,int $route,string 
     return $local.'@'.$domain;
 }
 
+/** Match the full signed recipient at receipt time, never just a marker in the subject or body. */
+function audienceInboxHasRouteRecipient(array $message, int $routeId): bool
+{
+    require_once __DIR__.'/moed/inbound/parsing.php';
+    $address = audienceInboxAddress($message['gateway_address'], currentAccountKey(), $routeId, accountMailSigningKey());
+    return in_array($address, inboundEmailDecodeAddressList($message['to_addresses']), true)
+        || in_array($address, inboundEmailDecodeAddressList($message['cc_addresses']), true);
+}
+
 /** Resolve only Inbox-shaped addresses; malformed capabilities force ordinary mail review. */
 function audienceInboxAddressMarkers(array $message,callable $accountForDigest):string
 {

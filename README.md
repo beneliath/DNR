@@ -710,8 +710,10 @@ Internal notes stay with the team.
   separately after replying.
 
 Conversation history opens newest first. **Reply** moves focus to the reply box.
-If an incoming email quotes the configured team mailbox, select the three dots
-to read or hide the quoted text. Searches and forwarded copies keep the full text.
+In linked conversations, Inbox collapses quotes attributed to the configured
+team mailbox when a reply arrives through that mailbox or MessageMonkey’s
+campaign reply address. Select the three dots to read or hide the quote.
+Searches and forwarded copies keep the full text.
 New one-to-one messages and replies omit the automatic opt-out footer.
 Existing delivery restrictions and campaign unsubscribe controls still apply.
 

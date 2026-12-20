@@ -33,6 +33,13 @@ function dashboard(query) {
             'schedules'=>['available'=>false], 'groups'=>['Gift Type'=>[], 'Donor History'=>[]]];
         if ($givingWindow['range']==='30') {
             $inclusive=$givingWindow['scope']==='subsplash';
+            $view='analytics';
+            $givingFunds=[];
+            $monthly=['amount_cents'=>1000,'status'=>'active','cadence'=>'FREQ=MONTHLY','started_at'=>null,
+                'previous_cents'=>null,'designations'=>null,'contact_id'=>null];
+            $rows=[['contact_id'=>7,'donor'=>'Example Donor','next_at'=>'2455-03-10 12:00:00']+$monthly];
+            if ($inclusive) $rows[]=['next_at'=>'2027-01-10 12:00:00']+$monthly;
+            $givingData['schedules']=['available'=>true]+givingScheduleProjections($rows,$now);
             $count=$inclusive?2:1;
             $net=$inclusive?126755:50000;
             $givingData=array_replace($givingData,['count'=>$count,'net'=>$net,'pendingCount'=>$count,'pendingNet'=>$net,
@@ -223,12 +230,21 @@ function dashboard(query) {
             assert.equal(await page.evaluate(()=>window.scrollY),0, `Apply should return to the top at ${width}px`);
             assert.equal(await toggle.getAttribute('aria-checked'),'true');
             assert.equal(await chart.locator('.giving-method-label strong').innerText(),'$500.00');
+            const recurring=page.locator('#giving-recurring');
+            const projections=recurring.locator('.giving-cards strong');
+            assert.deepEqual(await projections.allTextContents(),['1','—','—']);
+            assert.ok(await recurring.getByText('Check dates in Subsplash').isVisible());
+            assert.ok(await recurring.locator('#giving-schedule-list').isHidden());
+            const flagged=recurring.locator('tbody tr').first().locator('td');
+            assert.match(await flagged.nth(6).textContent(),/2455.*Check date/s);
+            assert.deepEqual((await flagged.allTextContents()).slice(-2),['—','—']);
             await checkQuestions('audience','2026-11-16');
             await Promise.all([page.waitForURL(/scope=subsplash/),toggle.click()]);
             // Keep the hover tooltip from covering the legend as keyboard focus scrolls to the charts.
             await page.mouse.move(0,0);
             assert.equal(await toggle.getAttribute('aria-checked'),'false');
             await checkQuestions('subsplash','2026-11-16');
+            assert.deepEqual(await projections.allTextContents(),['2','$10.00','$120.00']);
             assert.deepEqual(await chart.locator('.giving-method-label > *').allTextContents(),['ACH','$1,267.55','(100.00%)']);
             const note=page.locator('.giving-scope-note');
             assert.match(await note.innerText(),/1 gift · \$767\.55 net without a matching audience email/);

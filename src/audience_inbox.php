@@ -21,9 +21,9 @@ function audienceInboxTeamQuote(string $text, string $mailbox): ?array
     if ($mailbox === '' || stripos($text, $mailbox) === false) return null;
     $text = str_replace(["\r\n", "\r"], "\n", $text);
     $address = preg_quote($mailbox, '~');
-    // Apple Mail uses a bare address. Gmail can wrap the display name, <address> and "wrote:".
+    // Some clients quote the attribution itself. A wrapped header must not consume a new "On ..." line.
     $sender = '(?:<'.$address.'>|(?<!\S)'.$address.')';
-    $attribution = '~^\h*On\h+[^\n@]{1,250}(?:\n(?!\h*On\h)[^\n@]{0,160})?'.$sender.'\s+wrote:\h*\n~imu';
+    $attribution = '~^([\h>]*)On\h+[^\n@]{1,250}(?:\n(?![\h>]*On\h)[^\n@]{0,160})?'.$sender.'\s+wrote:\h*\n~imu';
     if (!preg_match($attribution, $text, $match, PREG_OFFSET_CAPTURE)) return null;
     [$header, $start] = $match[0];
     $body = $start + strlen($header);
@@ -31,8 +31,9 @@ function audienceInboxTeamQuote(string $text, string $mailbox): ?array
 
     // Preserve a connection's own response below explicitly quoted lines.
     $end = strlen($text);
-    if ($first[0][0] === '>' && preg_match('/^\h*[^>\s]/mu', $text, $next, PREG_OFFSET_CAPTURE, $body)) {
-        $end = $next[0][1];
+    if ($first[0][0] === '>' || str_contains($match[1][0], '>')) {
+        if (preg_match('/^\h*[^>\s]/mu', $text, $next, PREG_OFFSET_CAPTURE, $body)) $end = $next[0][1];
+        if (!preg_match('/[^>\s]/u', substr($text, $body, $end - $body))) return null;
     }
     return [
         'reply' => rtrim(substr($text, 0, $start)),

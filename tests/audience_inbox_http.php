@@ -183,6 +183,28 @@ audienceHttpExpect(str_contains($newsletterHistory,'Re: Monthly newsletter') && 
     'Only linked newsletter replies appear in Correspondence, without exposing bodies or matching on address alone');
 $ib->inboxReceive('email',0,'inbox-person@example.test','Newsletter reader',
     'Re: Monthly newsletter','Another reply',hash('sha256','newsletter-follow-up'),true,['<newsletter-response@example.test>']);
+// The same newsletter conversation can receive replies through different addresses.
+$quoteCases = [
+    'campaign' => $campaignAddress,
+    'campaign-cc' => inboundEmailGatewayAddress()."\r\nCc: ".$campaignAddress,
+    'direct' => $gateway,
+    'marker-only' => inboundEmailGatewayAddress(),
+];
+foreach ($quoteCases as $case => $to) {
+    $quoteBody = "Reply via $case\r\n\r\nOn Dec 15, 2026, at 1:43\u{202F}PM, team@correspondence.example.test wrote:\r\n\r\nOriginal <newsletter>";
+    if ($case === 'marker-only') $quoteBody .= "\r\n".accountMailMarker('M',$campaignRouteId);
+    $wire = "In-Reply-To: <newsletter-response@example.test>\r\n".str_replace(
+        [$gateway, 'gateway-inbox@example.test', 'Authenticated gateway message'],
+        [$to, "quote-$case@example.test", $quoteBody], $raw);
+    $receipt = storeInboundEmailMessage($conn,'file','quote-'.$case,parseInboundEmail($wire),inboundEmailGatewayAddress());
+    audienceHttpExpect(processInboundEmailMessage($conn,$receipt['id'])==='processed', 'Authenticated quote reaches the Inbox via '.$case);
+}
+$quoteHistory = strstr($editor($inboxPath.'&status=todo&thread='.$newsletterThread)['body'], '<div class="inbox-messages"');
+audienceHttpExpect($quoteHistory && substr_count($quoteHistory,'Original &lt;newsletter&gt;')===4
+    && substr_count($quoteHistory,'<details class="inbox-team-quote">')===2
+    && str_contains($quoteHistory,'class="inbox-message-text">Reply via campaign</div>')
+    && str_contains($quoteHistory,'class="inbox-message-text">Reply via campaign-cc</div>'),
+    'Only the exact campaign address in To or Cc folds the team quote and all four originals remain readable');
 foreach (['done'=>'done','trash'=>'trash','restore'=>'done'] as $operation=>$folder) {
     $ib->inboxThreadOperation($newsletterThread,(int)$ib->inboxThread($newsletterThread)['version'],$operation);
     $newsletterHistory=$editor($correspondencePath)['body'];

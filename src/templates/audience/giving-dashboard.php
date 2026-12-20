@@ -4,7 +4,7 @@ $w = $givingWindow;
 $g = $givingData;
 $schedules = $g['schedules'];
 $schedulesOpen = isset($_GET['schedule_page']);
-$projected = $schedules['available'] && (!$schedules['active'] || $schedules['unknown']<$schedules['active']);
+$projected = $schedules['available'] && (!$schedules['active'] || $schedules['unknown']+$schedules['excludedDates']<$schedules['active']);
 $fmtDay = static fn($date)=>$date->format('M j, Y');
 $givingParams = givingDashboardParams($w);
 $givingCharts = ['trend_basis'=>'Giving Over Time','payment_basis'=>'Gifts by Payment Method'];
@@ -119,6 +119,7 @@ $cards = [
         <div>Projected monthly<strong><?= $projected?givingUsd((int)round($schedules['forecast']/12)):'—' ?></strong></div>
         <div>Projected annually<strong><?= $projected?givingUsd($schedules['forecast']):'—' ?></strong></div>
     </div>
+    <?php require __DIR__.'/giving-schedule-warning.php'; ?>
     <div id="giving-schedule-list"<?= $schedulesOpen?'':' hidden' ?>>
     <?php if (!$schedules['available']): ?>
     <p>The next successful recurring gift sync will update this section.</p>

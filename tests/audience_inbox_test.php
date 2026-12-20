@@ -31,7 +31,16 @@ foreach (['Dec 15, 2026, at 1:43 PM', 'Dec 19, 2026, at 10:30 AM'] as $stamp) {
 $quoted = "On Sat, Dec 19, 2026 at 10:30 AM Team\n<".strtoupper($team)."> wrote:\n> line 1\n> line 2";
 $expect(audienceInboxTeamQuote("Hi!\r\n\r\n".$quoted."\n\nMy answer",$team)
     === ['reply'=>'Hi!', 'quote'=>$quoted, 'after'=>'My answer'], 'Wrapped senders match exactly and bottom replies stay visible');
+$prefixed = "> On Dec 18, 2026, at 1:03\u{202F}PM, $team wrote:\n>\n> Here are the details.\n>\n> Team";
+$expect(audienceInboxTeamQuote("Thank you!\nSent from my iPhone\n\n".$prefixed,$team)
+    === ['reply'=>"Thank you!\nSent from my iPhone", 'quote'=>$prefixed, 'after'=>''],
+    'A quote marker before the attribution folds with the whole quoted block');
+$expect(audienceInboxTeamQuote("On Friday I replied\n".$prefixed."\n\nOne more question",$team)
+    === ['reply'=>'On Friday I replied', 'quote'=>$prefixed, 'after'=>'One more question'],
+    'Unquoted text on either side of a marked attribution stays visible');
 foreach (["Contact $team for details.", "On Friday, other@example.test wrote:\nContact $team", "On Friday, other$team wrote:\nBody",
+    "> On Friday, other@example.test wrote:\n> Contact $team", "> On Friday, $team wrote:\n>\nMy answer",
+    "> On Friday, $team wrote:\nMy answer",
     "On Friday, $team.invalid wrote:\nBody", "On Friday, $team wrote:\n\n"] as $plain) {
     $expect(audienceInboxTeamQuote($plain,$team)===null,'Unrelated text, other senders and empty quotes remain visible');
 }
