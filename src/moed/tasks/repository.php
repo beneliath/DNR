@@ -45,10 +45,62 @@ function insertFollowUpTask(mysqli $conn, array $task, int $created_by): int
     return $task_id;
 }
 
+/** Recover a pre-migration handoff only when the saved notification matches both IDs. */
+function originalInboxTaskNote(mysqli $conn, int $taskId, int $messageId): string
+{
+    $alert = $conn->execute_query("SELECT payload_ciphertext FROM marketing_service_mail
+        WHERE audience_id=1 AND kind='inbox-alert' AND operation_key=?",
+        [hash('sha256', 'inbox-reply-task:'.$taskId)])->fetch_assoc();
+    if (empty($alert['payload_ciphertext'])) return '';
+    try {
+        $payload = json_decode(\Dnr\Security\ApplicationKey::open($alert['payload_ciphertext']), true, 512, JSON_THROW_ON_ERROR);
+    } catch (RuntimeException | JsonException) {
+        return '';
+    }
+    $message = $payload['message'] ?? [];
+    return ($message['inbox_reply_task_id'] ?? null) === $taskId
+        && ($message['inbox_email_id'] ?? null) === $messageId
+        && is_string($message['inbox_reply_task_note'] ?? null) ? $message['inbox_reply_task_note'] : '';
+}
+
+/** Resolve only old generated titles, in one lookup for the visible page. */
+function resolveInboxTaskTitles(mysqli $conn, array $tasks, string $role): array
+{
+    $legacy = [];
+    foreach ($tasks as $index => $task) {
+        if (empty($task['inbox_reply_task_id'])) continue;
+        if (!canManageFollowUpTasks($role)) {
+            $tasks[$index]['title'] = inboxReplyTaskTitle();
+            continue;
+        }
+        $id = (int)$task['inbox_message_id'];
+        if ($id && in_array($task['title'], ['Reply to MessageMonkey email #'.$id, 'Follow up on MessageMonkey message #'.$id], true)) {
+            $legacy[$index] = $id;
+        }
+    }
+    if (!$legacy) return $tasks;
+
+    $ids = array_values(array_unique($legacy));
+    $placeholders = implode(',', array_fill(0, count($ids), '?'));
+    $rows = $conn->execute_query("SELECT m.id,c.first_name,c.last_name
+        FROM marketing_inbox_messages m
+        JOIN marketing_inbox_threads t ON t.audience_id=m.audience_id AND t.id=m.thread_id
+        JOIN marketing_contacts c ON c.audience_id=t.audience_id AND c.id=t.contact_id
+            AND c.deleted_at IS NULL AND LOWER(c.email)=LOWER(t.sender_email)
+        WHERE m.audience_id=1 AND m.id IN ($placeholders)", $ids)->fetch_all(MYSQLI_ASSOC);
+    $contacts = array_column($rows, null, 'id');
+    foreach ($legacy as $index => $id) {
+        $tasks[$index]['title'] = inboxReplyTaskTitle($contacts[$id] ?? []);
+    }
+    return $tasks;
+}
+
 function followUpTaskSelectSql()
 {
     return "SELECT
                 t.*,
+                reply.task_id AS inbox_reply_task_id,
+                CASE WHEN reply.audience_id=1 THEN reply.message_id END AS inbox_message_id,
                 assignee.username AS assignee_username,
                 creator.username AS creator_username,
                 completer.username AS completer_username,
@@ -57,6 +109,7 @@ function followUpTaskSelectSql()
                 CONCAT(c.contact_last_name, ', ', c.contact_first_name) AS contact_label,
                 inquiry.title AS inquiry_label
             FROM follow_up_tasks t
+            LEFT JOIN marketing_inbox_reply_tasks reply ON reply.task_id = t.id
             LEFT JOIN users assignee ON assignee.id = t.assigned_to
             LEFT JOIN users creator ON creator.id = t.created_by
             LEFT JOIN users completer ON completer.id = t.completed_by

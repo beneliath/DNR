@@ -62,6 +62,9 @@ INBOUND_SOURCE_METADATA = ['marketing_inbox_inbound_parts','marketing_inbox_rout
 CLEAR_TABLES += INBOUND_SOURCE_METADATA
 # Forward recipients link discarded messages to their operational mail receipts.
 CLEAR_TABLES += ['marketing_inbox_forwards']
+# Reply tasks connect two replaced sets of IDs. Never attach a tester's task
+# to an unrelated sample message when the baseline reuses those IDs.
+CLEAR_TABLES += ['marketing_inbox_reply_tasks']
 # Dismissals refer to discarded notification identities; never carry them into
 # the refreshed examples, where numeric record IDs may be reused.
 CLEAR_TABLES += ['marketing_notification_dismissals','marketing_notification_history','marketing_notification_history_state']
@@ -397,7 +400,8 @@ def validate_message_monkey(db,anchor,chart):
   'marketing_ses_credentials':"credential_ciphertext<>''",
   'marketing_ses_alert_outbox':'1=1',
   'marketing_service_mail':'1=1','marketing_jobs':"state IN ('queued','processing')",
-  'marketing_inbox_notifications':'1=1','marketing_inbox_forwards':'1=1'}.items():
+  'marketing_inbox_notifications':'1=1','marketing_inbox_forwards':'1=1',
+  'marketing_inbox_reply_tasks':'1=1'}.items():
   require(query(db,'SELECT COUNT(*) FROM dnr.'+table+' WHERE '+condition)=='0','Unsafe demo data: '+table)
  require(query(db,"SELECT MIN(DATE(start_at)),MAX(DATE(end_at)) FROM dnr.marketing_campaign_touchpoints")=='\t'.join([month_shift(anchor,-3).isoformat(),month_shift(anchor,9).isoformat()]),'MessageMonkey planner window mismatch')
  require(query(db,"SELECT COUNT(*) FROM dnr.marketing_campaigns WHERE DATE(sent_at)='"+(anchor-datetime.timedelta(days=3)).isoformat()+"'")=='1','MessageMonkey reporting dates were not refreshed')

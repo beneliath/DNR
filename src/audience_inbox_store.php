@@ -199,6 +199,7 @@ trait AudienceInbox
         if($items){$ids=array_column($items,'id');foreach($this->all('SELECT tl.thread_id,l.name FROM marketing_inbox_thread_labels tl JOIN marketing_inbox_labels l ON l.id=tl.label_id AND l.audience_id=tl.audience_id AND l.deleted_at IS NULL WHERE tl.audience_id=? AND tl.thread_id IN ('.implode(',',array_fill(0,count($ids),'?')).') ORDER BY l.name',[$this->audienceId,...$ids])as$l)$itemLabels[$l['thread_id']][]=$l['name'];}
         $forwardStates=$this->inboxForwardStates(array_column($items,'id'));
         foreach($items as&$item){
+            if ($item['direction'] === 'comment') $item['preview'] = audienceInboxNoteDisplay($item['preview']);
             $item['labels']=$itemLabels[$item['id']]??[];
             $item['forward_state']=$forwardStates[$item['id']]??'';
         }unset($item);
@@ -214,6 +215,55 @@ trait AudienceInbox
         $t['labels']=array_map('intval',array_column($this->all('SELECT label_id FROM marketing_inbox_thread_labels WHERE audience_id=? AND thread_id=?',[$this->audienceId,$id]),'label_id'));
         return $t;
     }
+    /** Only the reader folds quoted mail. Proton imports already check the configured recipient. */
+    public function inboxTeamQuotes(array $messages): array
+    {
+        $mailbox = $this->audienceId === 1 ? protonCorrespondenceRecipient() : null;
+        if (!$mailbox) return [];
+        $quotes = [];
+        foreach ($messages as $message) {
+            if ($message['direction'] !== 'inbound' || !isset($message['email_subject'])) continue;
+            $parts = audienceInboxTeamQuote($message['body_text'], $mailbox);
+            if ($parts) $quotes[(int)$message['id']] = $parts;
+        }
+        if (!$quotes) return [];
+
+        // Mail routed through the regular gateway can have a different destination.
+        $slots = implode(',', array_fill(0, count($quotes), '?'));
+        $otherRecipients = $this->all("SELECT m.id FROM marketing_inbox_messages m
+            JOIN inbound_email_messages e ON e.deduplication_hash=UNHEX(m.source_key)
+            WHERE m.audience_id=? AND m.id IN ($slots) AND NOT JSON_CONTAINS(e.to_addresses,JSON_QUOTE(?))",
+            [$this->audienceId, ...array_keys($quotes), $mailbox]);
+        foreach ($otherRecipients as $row) unset($quotes[(int)$row['id']]);
+        return $quotes;
+    }
+
+    /** Use the loaded page first. Resolve older parents together, in the same order as history. */
+    private function inboxNoteParents(array $messages, int $thread, int $before, int $page, int $size): array
+    {
+        $parents = [];
+        $needed = array_filter(array_column($messages, 'parent_id'));
+        if (!$needed) return [];
+        foreach ($messages as $message) {
+            if ($message['direction'] === 'comment') {
+                $parents[$message['id']] = ['occurred_at'=>$message['occurred_at'], 'page'=>$page];
+            }
+        }
+        $missing = array_diff(array_unique($needed), array_keys($parents));
+        if ($missing) {
+            $slots = implode(',', array_fill(0, count($missing), '?'));
+            $rows = $this->all("SELECT id, occurred_at, position_in_thread FROM (
+                SELECT id, occurred_at, direction, ROW_NUMBER() OVER (ORDER BY occurred_at DESC, id DESC) position_in_thread
+                FROM marketing_inbox_messages WHERE audience_id=? AND thread_id=?".($before ? ' AND id<?' : '')."
+                ) history WHERE direction='comment' AND id IN ($slots)",
+                [$this->audienceId, $thread, ...($before ? [$before] : []), ...$missing]);
+            foreach ($rows as $row) {
+                $parents[$row['id']] = ['occurred_at'=>$row['occurred_at'], 'page'=>1+intdiv((int)$row['position_in_thread']-1,$size)];
+            }
+        }
+        return $parents;
+    }
+
     public function inboxMessages(int $thread,int $before=0,int $page=1,int $size=100):array
     {
         // Validate audience ownership without loading the contact and labels for every history page.
@@ -222,13 +272,27 @@ trait AudienceInbox
         }
         $size=audiencePageSize(['per_page'=>$size],'per_page',100);$page=max(1,$page);
         // Mail may arrive out of order. Page by message time, with a stable tie-breaker.
-        $messages=$this->all('SELECT m.*,('.self::PROTON_REPLY_SQL.') proton_reply,s.state delivery_state,s.error_message delivery_error,s.provider_message_id FROM marketing_inbox_messages m LEFT JOIN marketing_service_mail s ON s.id=m.service_mail_id AND s.audience_id=m.audience_id WHERE m.audience_id=? AND m.thread_id=?'.($before?' AND m.id<?':'').' ORDER BY m.occurred_at DESC, m.id DESC LIMIT ? OFFSET ?',[...($before?[$this->audienceId,$thread,$before]:[$this->audienceId,$thread]),$size,($page-1)*$size]);
+        $messages=$this->all("SELECT m.*,(".self::PROTON_REPLY_SQL.") proton_reply,
+                s.state delivery_state,s.error_message delivery_error,s.provider_message_id,
+                u.username note_username,CONCAT_WS(' ',TRIM(u.first_name),TRIM(u.last_name)) note_author
+            FROM marketing_inbox_messages m
+            LEFT JOIN marketing_service_mail s ON s.id=m.service_mail_id AND s.audience_id=m.audience_id
+            LEFT JOIN users u ON m.direction='comment' AND u.id=m.actor_id
+            WHERE m.audience_id=? AND m.thread_id=?".($before?' AND m.id<?':'').'
+            ORDER BY m.occurred_at DESC, m.id DESC LIMIT ? OFFSET ?',
+            [...($before?[$this->audienceId,$thread,$before]:[$this->audienceId,$thread]),$size,($page-1)*$size]);
         $events=[];$attachments=[];
         $mailIds=array_values(array_unique(array_filter(array_column($messages,'service_mail_id'))));
         if($mailIds)foreach($this->all('SELECT service_mail_id,event_type,event_at FROM marketing_inbox_delivery_events WHERE audience_id=? AND service_mail_id IN ('.implode(',',array_fill(0,count($mailIds),'?')).') ORDER BY id',[$this->audienceId,...$mailIds])as$row){$id=$row['service_mail_id'];unset($row['service_mail_id']);$events[$id][]=$row;}
         if($messages)foreach($this->all('SELECT message_id,id,filename,mime_type,byte_size FROM marketing_inbox_attachments WHERE audience_id=? AND message_id IN ('.implode(',',array_fill(0,count($messages),'?')).') ORDER BY id',[$this->audienceId,...array_column($messages,'id')])as$row){$id=$row['message_id'];unset($row['message_id']);$attachments[$id][]=$row;}
         $forwards = $this->inboxAcceptedForwards(array_column($messages, 'id'));
+        $parents = $this->inboxNoteParents($messages, $thread, $before, $page, $size);
         foreach ($messages as &$m) {
+            if ($m['direction'] === 'comment') {
+                $m['body_html'] = audienceInboxNoteDisplay($m['body_html']);
+                $m['body_text'] = audienceInboxNoteDisplay($m['body_text']);
+                if ($m['parent_id']) $m['parent_note'] = $parents[$m['parent_id']] ?? null;
+            }
             $m['delivery_events'] = $events[(int)$m['service_mail_id']] ?? [];
             $m['attachments'] = $attachments[$m['id']] ?? [];
             $m['forwards'] = $forwards[$m['id']] ?? [];
@@ -323,16 +387,74 @@ trait AudienceInbox
             SELECT ?,id,?,?,?,IF(?,UTC_TIMESTAMP(),NULL) FROM users WHERE role IN ('admin','editor') AND account_status='active' AND id<>?",
             [$this->audienceId,$thread,$message,$kind,(int)$inAppOnly,$this->actorId]);
     }
-    public function inboxComment(int $id,string $html,int $parent=0):int
+    public function inboxComment(int $id,string $html,int $parent=0,bool $inAppOnly=false):int
     {
-        $html=audienceDesignRichText($html);$text=audienceInboxPlain($html);if($text==='')throw new InvalidArgumentException('Enter an internal comment.');
-        return $this->transaction(function()use($id,$html,$text,$parent){
+        [$html, $text] = audienceInboxNoteContent($html);
+        return $this->transaction(function()use($id,$html,$text,$parent,$inAppOnly){
             $t=$this->inboxThread($id,true);
             if($parent&&!$this->one("SELECT id FROM marketing_inbox_messages WHERE audience_id=? AND thread_id=? AND id=? AND direction='comment'",[$this->audienceId,$id,$parent]))throw new InvalidArgumentException('Choose an internal comment from this conversation.');
             $this->write("INSERT INTO marketing_inbox_messages(audience_id,thread_id,direction,source_key,references_json,sender_name,actor_id,body_text,body_html,parent_id) VALUES (?,?,'comment',?,JSON_ARRAY(),?,?,?,?,?)",[$this->audienceId,$id,bin2hex(random_bytes(32)),$this->actorLabel,$this->actorId,$text,$html,$parent?:null]);$message=(int)$this->db->insert_id;
-            $this->write('UPDATE marketing_inbox_threads SET last_message_id=?,last_activity_at=UTC_TIMESTAMP(6),version=version+1 WHERE audience_id=? AND id=?',[$message,$this->audienceId,$id]);$this->inboxNotify($id,$message,'comment');return $message;
+            $this->write('UPDATE marketing_inbox_threads SET last_message_id=?,last_activity_at=UTC_TIMESTAMP(6),version=version+1 WHERE audience_id=? AND id=?',[$message,$this->audienceId,$id]);
+            $this->inboxNotify($id,$message,'comment',$inAppOnly);
+            return $message;
         });
     }
+    private function lockInboxNote(int $threadId, int $messageId, int $version, bool $isAdmin): array
+    {
+        $thread = $this->inboxThread($threadId, true);
+        $note = $this->one('SELECT direction,actor_id FROM marketing_inbox_messages
+            WHERE audience_id=? AND thread_id=? AND id=? FOR UPDATE', [$this->audienceId,$threadId,$messageId]);
+        if (!$note || !audienceInboxCanManageNote($note, $this->actorId, $isAdmin)) {
+            throw new InvalidArgumentException('Only the author or an administrator can change an internal note.');
+        }
+        if ((int)$thread['version'] !== $version) {
+            throw new InvalidArgumentException('This conversation changed. Refresh it before changing the note.');
+        }
+        return $thread;
+    }
+
+    public function editInboxComment(int $threadId, int $messageId, int $version, string $html, bool $isAdmin): void
+    {
+        [$html, $text] = audienceInboxNoteContent($html);
+        $this->transaction(function () use ($threadId, $messageId, $version, $html, $text, $isAdmin) {
+            $this->lockInboxNote($threadId, $messageId, $version, $isAdmin);
+            $this->write('UPDATE marketing_inbox_messages SET body_html=?,body_text=?
+                WHERE audience_id=? AND thread_id=? AND id=?', [$html,$text,$this->audienceId,$threadId,$messageId]);
+            $this->write('UPDATE marketing_inbox_threads SET version=version+1 WHERE audience_id=? AND id=?',
+                [$this->audienceId,$threadId]);
+        });
+    }
+
+    public function deleteInboxComment(int $threadId, int $messageId, int $version, bool $isAdmin): void
+    {
+        $this->transaction(function () use ($threadId, $messageId, $version, $isAdmin) {
+            $thread = $this->lockInboxNote($threadId, $messageId, $version, $isAdmin);
+            $key = [$this->audienceId,$threadId,$messageId];
+            // Only the note's own alerts are affected, including any still waiting for delivery.
+            $this->write("UPDATE marketing_service_mail s JOIN marketing_inbox_notifications n
+                ON n.audience_id=s.audience_id AND n.email_mail_id=s.id
+                SET s.state='cancelled',s.payload_ciphertext=''
+                WHERE n.audience_id=? AND n.thread_id=? AND n.message_id=? AND s.kind='inbox-alert'
+                AND (s.state='queued' OR (s.state='processing' AND s.delivery_started_at IS NULL))", $key);
+            $this->write('DELETE FROM marketing_inbox_notifications WHERE audience_id=? AND thread_id=? AND message_id=?', $key);
+            // Keep teammates' replies as standalone notes.
+            $this->write("UPDATE marketing_inbox_messages SET parent_id=NULL
+                WHERE audience_id=? AND thread_id=? AND parent_id=? AND direction='comment'", $key);
+            $this->write('DELETE FROM marketing_inbox_messages WHERE audience_id=? AND thread_id=? AND id=?', $key);
+
+            if ((int)$thread['last_message_id'] === $messageId) {
+                $latest = $this->one('SELECT id,occurred_at FROM marketing_inbox_messages
+                    WHERE audience_id=? AND thread_id=? ORDER BY occurred_at DESC,id DESC LIMIT 1',
+                    [$this->audienceId,$threadId]);
+                $this->write('UPDATE marketing_inbox_threads SET last_message_id=?,last_activity_at=?,version=version+1
+                    WHERE audience_id=? AND id=?', [$latest['id'] ?? 0,$latest['occurred_at'] ?? $thread['created_at'],$this->audienceId,$threadId]);
+            } else {
+                $this->write('UPDATE marketing_inbox_threads SET version=version+1 WHERE audience_id=? AND id=?',
+                    [$this->audienceId,$threadId]);
+            }
+        });
+    }
+
     private function inboxStoreEmail(array $row, array $attachments): int
     {
         $this->write('INSERT INTO marketing_inbox_messages('.implode(',',array_keys($row)).') VALUES ('.implode(',',array_fill(0,count($row),'?')).')', array_values($row));

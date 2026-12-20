@@ -1,6 +1,6 @@
 {
   "title": "MessageMonkey Comprehensive User Guide",
-  "version": "3.2.2",
+  "version": "3.2.4",
   "edition": "December 19, 2026",
   "pages": 134,
   "chapters": 14,
@@ -1061,6 +1061,6 @@
       "effective_dpi": 460.0
     }
   },
-  "pdf_sha256": "4c2c045d6bbe7fdf3d2578e8aaa9e4af01bdc21b8f1f8c2103883f12a72ba670",
+  "pdf_sha256": "3d97949bb6085eb2eb400b5f54e518e52cde3658718a363efa4445163d2fdac8",
   "shared_content_sha256": "35cf1ce2d062b09526347237c5b31b3aee6b03754d4b9ce2d6c5188797e11c72"
 }

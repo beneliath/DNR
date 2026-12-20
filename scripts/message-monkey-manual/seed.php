@@ -9,9 +9,9 @@ $_SESSION=['user_id'=>(int)$user['id'],'role'=>'admin','username'=>'avery.guide'
 $s=new AudienceStore($db,1,(int)$user['id'],'Guide example');
 if (($argv[1] ?? '') === '--inbox-examples') {
     // Run after both guide seeds. Create the linked task without queuing an email.
-    require_once '/var/www/html/follow_up_task_helpers.php';
+    require_once '/var/www/html/audience_inbox_tasks.php';
     $owner = $s->one("SELECT id FROM users WHERE username='casey.manual' AND email_verified_at IS NOT NULL");
-    $contact = $s->one("SELECT id,email FROM marketing_contacts WHERE email='person001@audience.example.test'");
+    $contact = $s->one("SELECT id,email,first_name,last_name FROM marketing_contacts WHERE email='person001@audience.example.test'");
     if (!$owner || !$contact || $s->one('SELECT id FROM marketing_inbox_threads WHERE contact_id=?', [$contact['id']])) {
         throw new RuntimeException('Start with the original guide data and the MOED task examples.');
     }
@@ -22,10 +22,10 @@ if (($argv[1] ?? '') === '--inbox-examples') {
             receivedAt: gmdate('Y-m-d H:i:s', time() - (1 - $i) * 3600));
     }
     $email = $s->inboxThread($thread)['last_inbound_id'];
-    $task = insertFollowUpTask($db, normalizeFollowUpTaskInput($db, [
-        'title'=>'Reply to MessageMonkey email #'.$email, 'details'=>'audience.php?view=inbox&reply_email='.$email,
+    $task = $s->transaction(fn() => insertInboxReplyTask($s, normalizeFollowUpTaskInput($db, [
+        'title'=>inboxReplyTaskTitle($contact), 'details'=>'Please confirm where the volunteers should meet.',
         'assigned_to'=>$owner['id'], 'priority'=>'high', 'due_date'=>gmdate('Y-m-d', strtotime('+2 days')),
-    ]), (int)$user['id']);
+    ]), (int)$email));
     foreach (['done'=>['Volunteer schedule', 'Newsletter feedback'], 'trash'=>['Earlier event question', 'Updated reading list']] as $folder=>$subjects) {
         foreach ($subjects as $subject) {
             $id = $s->inboxReceive('direct', 0, $contact['email'], 'Avery Rivera', $subject,

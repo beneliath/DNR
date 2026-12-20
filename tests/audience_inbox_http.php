@@ -103,9 +103,10 @@ audienceHttpExpect($savedDraft['status']===200&&str_contains($savedDraftData['re
 $discardDraft=$ib->saveInboxDraft(['contact_id'=>$inboxPerson,'subject'=>'Disposable layout draft','body_html'=>'<p>Unsent draft to discard.</p>']);
 $discarded=$editor($inboxPath.'&panel=drafts&draft='.$discardDraft,['csrf_token'=>$inboxCsrf,'action'=>'inbox_draft_discard','draft_id'=>$discardDraft,'version'=>1]);
 audienceHttpExpect($discarded['status']===302&&str_contains($discarded['headers'],'panel=drafts')&&!in_array($discardDraft,array_map('intval',array_column($ib->inboxDrafts(),'id')),true),'Discarding a draft returns to the remaining private drafts');
-$conn->query('UPDATE marketing_ses_settings SET production_access=0 WHERE audience_id=1');$beforeMail=(int)$ib->one('SELECT COUNT(*) n FROM marketing_service_mail')['n'];$gated=false;try{$ib->queueInboxDraft($privateDraft,1,$inboxAudience,'https://inbox.example.test');}catch(InvalidArgumentException){$gated=true;}audienceHttpExpect($gated&&(int)$ib->one('SELECT COUNT(*) n FROM marketing_service_mail')['n']===$beforeMail,'AWS gate prevents queue creation');
+$conn->query('UPDATE marketing_ses_settings SET production_access=0 WHERE audience_id=1');$beforeMail=(int)$ib->one('SELECT COUNT(*) n FROM marketing_service_mail')['n'];$gated=false;try{$ib->queueInboxDraft($privateDraft,1,$inboxAudience);}catch(InvalidArgumentException){$gated=true;}audienceHttpExpect($gated&&(int)$ib->one('SELECT COUNT(*) n FROM marketing_service_mail')['n']===$beforeMail,'AWS gate prevents queue creation');
 $conn->query("UPDATE marketing_ses_settings SET enabled=1,production_access=1,sending_enabled=1,max_daily=100000,max_rate=10,check_state='ready',checked_at=UTC_TIMESTAMP(),subscription_arn='arn:fixture-confirmed' WHERE audience_id=1");$conn->query('UPDATE marketing_inbox_settings SET gateway_confirmed=1 WHERE audience_id=1');
-$queued=$ib->queueInboxDraft($privateDraft,1,$inboxAudience,'https://inbox.example.test');$again=$ib->queueInboxDraft($privateDraft,1,$inboxAudience,'https://inbox.example.test');audienceHttpExpect($queued===$again,'Double submission yields one encrypted queue item');
+$queued=$ib->queueInboxDraft($privateDraft,1,$inboxAudience);$again=$ib->queueInboxDraft($privateDraft,1,$inboxAudience);audienceHttpExpect($queued===$again,'Double submission yields one encrypted queue item');
+require __DIR__.'/audience_inbox_notes_http.php';
 $correspondencePath=$profilePath.'&tab=correspondence';
 $pendingHistory=$editor($correspondencePath);
 audienceHttpExpect(str_contains($pendingHistory['body'],'panel=compose&amp;contact='.$inboxPerson.'" target="_blank" rel="noopener"'),
@@ -121,7 +122,7 @@ $thread=$ib->inboxThread($queued['thread_id']);$ib->inboxThreadOperation((int)$t
 audienceHttpExpect(!in_array((int)$queued['thread_id'],array_map('intval',array_column($ib->personCorrespondence($inboxPerson,1,25)['rows'],'thread_id')),true),'A cancelled send stays out of Correspondence after restore');
 $replyDraft=$ib->saveInboxDraft(['thread_id'=>$queued['thread_id'],'subject'=>'Re: Hello Inbox',
     'from_name'=>'Reply sender','body_html'=>'<p>Private follow-up</p>']);
-$queuedReply=$ib->queueInboxDraft($replyDraft,1,$inboxAudience,'https://inbox.example.test');
+$queuedReply=$ib->queueInboxDraft($replyDraft,1,$inboxAudience);
 $token=bin2hex(random_bytes(32));$conn->execute_query('INSERT INTO marketing_inbox_optout_tokens(token_hash,audience_id,email_hash,expires_at) VALUES (?,1,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 DAY))',[hash('sha256',$token),hash('sha256','inbox-person@example.test')]);audienceHttpExpect(audienceInboxOptout($conn,$token,false)&&!$ib->one('SELECT optout_at FROM marketing_inbox_preferences WHERE audience_id=1 AND email_hash=?',[hash('sha256','inbox-person@example.test')])['optout_at'],'GET opt-out confirmation is read only');audienceInboxOptout($conn,$token,true);audienceHttpExpect(count($ib->inboxRecipientEligibility(['contact_id'=>$inboxPerson,'thread_id'=>0])['reasons'])===1&&$ib->person($inboxPerson)['email_status']==='subscribed','Inbox opt-out is independent from newsletter consent');
 // The receiving gateway authenticates the sender; test fixtures never contact a provider.
 putenv('DNR_INBOUND_TRUSTED_AUTH_SERVERS=mx.inbox.test');$gateway=$ib->inboxReplyRoute('direct');
@@ -205,9 +206,10 @@ audienceHttpExpect($linkedLabel['status']===302 && $resolved['folder']==='todo' 
     'Linking the reviewed sender adds the thread to Correspondence without asserting verification');
 // Already-sent Proton text is inert and the profile keeps a single link to the whole conversation.
 $protonUiThread = $ib->inboxReceive('direct', AUDIENCE_INBOX_PROTON_LABEL, 'inbox-person@example.test', 'Original sender',
-    'Proton conversation title', 'Original labeled email', hash('sha256','proton-ui-parent'), true,
+    'Proton conversation title', "Original labeled email\n\nOn Dec 15, 2026, at 1:43 PM, team@correspondence.example.test wrote:\n\nQuoted <newsletter>",
+    hash('sha256','proton-ui-parent'), true,
     ['<proton-ui-parent@example.test>'], rfcMessageId: '<proton-ui-parent@example.test>', receivedAt: '2024-01-01 10:00:00');
-$protonCopy = parseInboundEmail("From: Sent Identity <info@shalominmessiah.com>\r\nTo: inbox-person@example.test\r\n"
+$protonCopy = parseInboundEmail("From: Sent Identity <team@correspondence.example.test>\r\nTo: inbox-person@example.test\r\n"
     ."Message-ID: <proton-ui-copy@example.test>\r\nIn-Reply-To: <proton-ui-parent@example.test>\r\nSubject: Re: Proton conversation title\r\n\r\nArchived <b>plain text</b>");
 $ib->transaction(fn()=>$ib->inboxRecordProtonReply($protonUiThread, $protonCopy, ['<proton-ui-parent@example.test>'],
     $protonCopy['body_text'], [], '2024-01-03 10:00:00'));
@@ -218,6 +220,11 @@ $protonPreview = $ib->inboxList(['q'=>'Proton conversation title'])['items'][0];
 audienceHttpExpect($protonPreview['direction']==='outbound' && $protonPreview['preview']===$protonCopy['body_text'],
     'An older message labeled later cannot displace a newer sent reply in the Inbox preview');
 $protonConversation = strstr($editor($inboxPath.'&status=todo&thread='.$protonUiThread)['body'], '<div class="inbox-messages">');
+audienceHttpExpect(substr_count($protonConversation,'<details class="inbox-team-quote">')===1
+    && str_contains($protonConversation,'class="inbox-message-text">Original labeled email</div>')
+    && str_contains($protonConversation,'Quoted &lt;newsletter&gt;')
+    && !str_contains($protonConversation,'include_optout') && !str_contains($protonConversation,'Includes an opt-out link'),
+    'The incoming reply stays visible above a closed, escaped team quote and the reply form has no opt-out field');
 audienceHttpExpect($protonConversation !== false && str_contains($protonConversation,'Sent via Proton Mail')
     && str_contains($protonConversation,'Archived &lt;b&gt;plain text&lt;/b&gt;')
     && !str_contains($protonConversation,'Not queued')
@@ -381,7 +388,7 @@ $workerThreadRow=$ib->inboxThread($workerThread);$ib->inboxThreadOperation($work
 require __DIR__.'/audience_inbox_forward_http.php';
 $workerDraft=$ib->saveInboxDraft(['thread_id'=>$workerThread,'subject'=>'Restricted worker reply','body_html'=>'<p>Disposable delivery fixture</p>']);
 $conn->query("UPDATE marketing_ses_settings SET production_access=1,check_state='ready',checked_at=UTC_TIMESTAMP() WHERE audience_id=1");
-$workerQueued=$ib->queueInboxDraft($workerDraft,1,$inboxAudience,'https://inbox.example.test');
+$workerQueued=$ib->queueInboxDraft($workerDraft,1,$inboxAudience);
 audienceHttpExpect(array_map('intval',array_column($ib->personCorrespondence($workerPerson,1,25)['rows'],'thread_id'))===[$workerThread],'A separate connection only sees its own direct conversations');
 $conn->execute_query("UPDATE marketing_service_mail SET next_attempt_at=DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 DAY) WHERE id=?",[$workerQueued['service_mail_id']]);
 $conn->query('UPDATE marketing_ses_settings SET production_access=0 WHERE audience_id=1');
@@ -516,14 +523,18 @@ try {
     foreach (['personal','followup','separate'] as $sample) {
         $draftId=$ib->saveInboxDraft(['thread_id'=>$sample==='followup' ? $newThread : 0,'contact_id'=>$readerId,
             'subject'=>'Public reply address','body_html'=>'<p>Personal note</p>']);
-        $prepared=$ib->queueInboxDraft($draftId,1,$inboxAudience,'https://inbox.example.test');
+        if ($sample === 'followup') $ib->write('UPDATE marketing_inbox_drafts SET include_optout=1 WHERE id=?',[$draftId]);
+        $prepared=$ib->queueInboxDraft($draftId,1,$inboxAudience);
         $fixtureJob=$ib->one('SELECT payload_ciphertext FROM marketing_service_mail WHERE id=?',[$prepared['service_mail_id']]);
         $outgoing=json_decode(\Dnr\Security\ApplicationKey::open($fixtureJob['payload_ciphertext']),true,64,JSON_THROW_ON_ERROR)['message'];
         $headers=audienceSesHeaders($outgoing,'inbox');
+        audienceHttpExpect(!isset($headers['List-Unsubscribe'], $headers['List-Unsubscribe-Post'])
+            && !isset($outgoing['unsubscribe']) && !str_contains($outgoing['text'].$outgoing['html'],'audience_inbox_optout.php'),
+            'Personal messages and replies omit opt-out links and headers even for older saved drafts');
         $mime=smtpMessageData($outgoing['from_email'],$outgoing['from_name'],$reader,$outgoing['subject'],$outgoing['text'],$outgoing['reply_to'],listHeaders:$headers);
         audienceHttpExpect(str_contains($mime,'References: '.audienceInboxReplyReference($outgoing['message_id']))
             && str_ends_with($headers['References'],$outgoing['in_reply_to']), 'Tracked email carries a per-delivery reference and preserves the parent');
-        audienceHttpExpect($publicAddress==='info@shalominmessiah.com' && $outgoing['from_email']===$publicAddress
+        audienceHttpExpect($publicAddress==='team@correspondence.example.test' && $outgoing['from_email']===$publicAddress
             && $outgoing['reply_to']===$publicAddress && str_contains($mime,'Reply-To: <'.$publicAddress.'>') && !str_contains($mime,'+mm.'),
             'A new Inbox message and subsequent replies present the same public sender and reply address');
         if ($sample==='personal') $newThread=$prepared['thread_id'];

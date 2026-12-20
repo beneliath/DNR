@@ -10,7 +10,7 @@ const {webkit} = require(process.env.DNR_PLAYWRIGHT_MODULE || 'playwright');
 const checkListReload = require('./helpers/list-reload.cjs');
 const root = path.resolve(__dirname, '../..');
 const render = (state, folder = '') => execFileSync('php', ['tests/browser/audience-mobile-inbox-fixture.php', state, folder], {cwd:root, encoding:'utf8'});
-const views = {list:render(''), thread:render('thread')};
+const views = {list:render(''), thread:render('thread'), linked:render('linked-notes')};
 const poses = [[382,580,618], [594,368,406], [669,867,902], [951,585,620], [385,571,609]];
 const settle = page => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 
@@ -48,13 +48,43 @@ async function fits(page, selector) {
                 }
                 if (url.pathname === '/admin_unlock_status.php') return route.fulfill({json:{unlocked:false}});
                 if (url.searchParams.has('inbox_api')) return route.fulfill({json:{items:[],settings:{}}});
-                return route.fulfill({contentType:'text/html',body:views[url.searchParams.has('thread') ? 'thread' : 'list']});
+                const view = url.searchParams.has('linked') ? 'linked' : url.searchParams.has('thread') ? 'thread' : 'list';
+                return route.fulfill({contentType:'text/html',body:views[view]});
             });
             const page = await context.newPage();
             page.setDefaultTimeout(5000);
             const errors = [];
             page.on('pageerror', error => errors.push(error.message));
             await page.goto('https://foldable.test/audience.php?view=inbox&thread=1');
+            const quote = page.locator('#message-1 .inbox-team-quote');
+            const pill = quote.locator('summary');
+            const quotedBody = quote.locator('.inbox-message-text');
+            assert.ok(await page.locator('#message-1 > .inbox-message-text').getByText('Thank you for the update.', {exact:false}).isVisible());
+            assert.equal(await pill.innerText(), '...');
+            assert.equal(await quotedBody.isVisible(), false);
+            await pill.tap();
+            assert.ok(await quotedBody.isVisible());
+            assert.match(await quotedBody.innerText(), /^On Dec 19,[\s\S]+Sample quoted reply and signature\.$/);
+            await pill.focus();
+            await page.keyboard.press('Enter');
+            assert.equal(await quotedBody.isVisible(), false);
+            const editNote = page.getByRole('button',{name:'Edit Note',exact:true});
+            const noteDialog = page.getByRole('dialog',{name:'Edit Internal Note'});
+            await editNote.tap();
+            await fits(page, '#inbox-note-editor');
+            const noteEditor = noteDialog.locator('.inbox-editor');
+            assert.ok(await noteEditor.evaluate(el => el === document.activeElement));
+            assert.equal(await noteEditor.innerText(), await page.locator('#message-2 .inbox-message-html').innerText());
+            await noteEditor.fill('');
+            await noteDialog.getByRole('button',{name:'Save Changes'}).tap();
+            assert.ok(await noteDialog.getByRole('alert').isVisible());
+            await noteDialog.getByRole('button',{name:'Cancel'}).tap();
+            await editNote.tap();
+            assert.match(await noteEditor.innerText(), /Please confirm/, 'Cancelling leaves the original note intact');
+            await noteDialog.getByRole('button',{name:'Cancel'}).tap();
+            await page.getByRole('button',{name:'Delete Note'}).tap();
+            await page.locator('#inbox-action-dialog').getByRole('button',{name:'Cancel'}).tap();
+            assert.ok(await editNote.isVisible());
             const editor = page.locator('.inbox-editor').first();
             await page.locator('.inbox-reply-composer > summary').tap();
             await checkReplyAction(page);
@@ -105,6 +135,42 @@ async function fits(page, selector) {
             await page.locator('.inbox-list').waitFor({state:'visible'});
             assert.equal(await page.locator('.inbox-list').isVisible(), true, 'return link actually opens the message list');
             assert.equal(new URL(page.url()).searchParams.has('thread'), false);
+            await page.goto('https://foldable.test/audience.php?view=inbox&thread=1&linked=1');
+            for (const width of [382, 1440]) {
+                await page.setViewportSize({width,height:820});
+                await settle(page);
+                const lines = await page.locator('.inbox-note-connector').evaluateAll(nodes => nodes.map(node => {
+                    const style = getComputedStyle(node), box = node.getBoundingClientRect();
+                    const cards = node.parentNode.querySelectorAll('article');
+                    const reply = cards[style.gridRowStart - 1], parent = cards[style.gridRowEnd - 1];
+                    return {color:style.color, x:box.left, inside:box.left >= node.closest('.inbox-main').getBoundingClientRect().left,
+                        target:reply.querySelector('.inbox-note-parent a').hash === '#' + parent.id,
+                        reaches:box.bottom > parent.getBoundingClientRect().top, branch:node.classList.contains('is-branch')};
+                }));
+                assert.equal(lines.length,4);
+                assert.ok(lines.every(line => line.inside && line.target && line.reaches !== line.branch));
+                const [first, other, nested, sibling] = lines;
+                assert.notEqual(first.color,other.color);
+                assert.equal(nested.color,first.color);
+                assert.equal(sibling.color,first.color);
+                assert.ok(sibling.branch && sibling.x === first.x);
+                assert.ok(first.x < other.x && other.x < nested.x);
+                if (width === 1440) assert.deepEqual([other.x-first.x,nested.x-other.x],[16,16]);
+            }
+            const highlightedNotes = () => page.locator('.inbox-message-comment.is-thread-highlighted')
+                .evaluateAll(notes => notes.map(note => note.id));
+            const visibleLines = () => page.locator('.inbox-note-connector:visible')
+                .evaluateAll(lines => lines.map(line => getComputedStyle(line).gridRowStart));
+            assert.deepEqual(await visibleLines(), [], 'The margin is clear until a note is hovered');
+            await page.locator('#message-7 .inbox-message-html').hover();
+            assert.deepEqual(await highlightedNotes(), ['message-5','message-4','message-2'], 'Hover includes the parent, sibling and nested reply');
+            assert.deepEqual(await visibleLines(), ['1','3','4'], 'Only lines and branches of the hovered thread appear');
+            await page.locator('#message-6 .inbox-message-html').hover();
+            assert.deepEqual(await highlightedNotes(), ['message-3'], 'Moving to another thread clears the previous one');
+            assert.deepEqual(await visibleLines(), ['2']);
+            await page.mouse.move(0,0);
+            assert.deepEqual(await highlightedNotes(), []);
+            assert.deepEqual(await visibleLines(), []);
             await context.close();
         }
         // Render actual templates and let the Inbox load adjacent pages in
@@ -169,13 +235,17 @@ async function fits(page, selector) {
         const bulk = page.locator('#inbox-thread-bulk');
         const selectAll = bulk.getByRole('checkbox');
         const boxes = list.getByRole('checkbox');
-        const submitBatch = async (button, action, ids) => {
+        const submitForm = async (button, action) => {
             const pending = page.waitForRequest(req => req.isNavigationRequest() && req.method()==='POST');
             await button.click();
             const data = new URLSearchParams((await pending).postData());
             assert.equal(data.get('action'),action);
-            assert.deepEqual(data.getAll('threads[]'),ids);
             assert.ok(data.get('csrf_token'));
+            return data;
+        };
+        const submitBatch = async (button, action, ids) => {
+            const data = await submitForm(button, action);
+            assert.deepEqual(data.getAll('threads[]'),ids);
         };
         await page.goto('https://windows.test/audience.php?view=inbox&status=done&per_page=10');
         const reopen = bulk.getByRole('button',{name:'Reopen Selected'});
@@ -217,6 +287,25 @@ async function fits(page, selector) {
                 && editor.getBoundingClientRect().top >= document.querySelector('.inbox-conversation-heading').getBoundingClientRect().bottom;
         });
         assert.equal(await page.evaluate(() => scrollY),0,'Reply stays in the reader');
+
+        await page.getByRole('button',{name:'Reply to Note',exact:true}).click();
+        const parentLink = page.locator('[data-inbox-comment-parent] a');
+        assert.equal(await parentLink.getAttribute('href'), '#message-2');
+        assert.match(await parentLink.innerText(), /^Reply to Internal Note on /);
+        assert.equal(await parentLink.locator('time').getAttribute('datetime'),
+            await page.locator('#message-2 header time').getAttribute('datetime'));
+        await page.getByRole('button',{name:'Cancel Note Reply'}).click();
+        await page.getByRole('button',{name:'Edit Note'}).click();
+        const noteDialog = page.locator('#inbox-note-editor');
+        await noteDialog.locator('.inbox-editor').fill('Updated team note');
+        const edit = await submitForm(noteDialog.getByRole('button',{name:'Save Changes'}),'inbox_comment_edit');
+        assert.equal(edit.get('message_id'),'2');
+        assert.equal(edit.get('body_html'),'<p>Updated team note</p>');
+        await noteDialog.getByRole('button',{name:'Cancel'}).click();
+        await page.getByRole('button',{name:'Delete Note'}).click();
+        const remove = await submitForm(page.locator('#inbox-action-dialog').getByRole('button',{name:'Continue'}),'inbox_comment_delete');
+        assert.equal(remove.get('message_id'),'2');
+        assert.equal(remove.get('thread_id'),'1');
 
         await page.goto('https://windows.test/audience.php?view=inbox&thread=1&saved=1');
         await page.getByRole('link',{name:'Reply',exact:true}).click();

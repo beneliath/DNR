@@ -1,3 +1,16 @@
+/* A late font swap would resize every column in the auto-layout task table.
+   Use preloaded Inter when ready, otherwise keep the first paint's font. */
+@font-face {
+    font-family: "Task Inter";
+    font-weight: 100 900;
+    font-display: optional;
+    src: url("../../fonts/inter-variable-4.1.woff2") format("woff2");
+}
+.tasks-body {
+    --workspace-font: "Task Inter", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --status-pill-font-family: var(--workspace-font);
+}
+
 .tasks-page {
     --task-row-hover-bg: var(--surface-hover);
     width: min(100%, var(--app-content-max));

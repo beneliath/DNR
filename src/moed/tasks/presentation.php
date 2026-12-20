@@ -2,6 +2,23 @@
 
 declare(strict_types=1);
 
+function inboxReplyTaskTitle(array $contact = []): string
+{
+    $title = 'Reply to Email from Audience Connection';
+    $name = trim(preg_replace('/\s+/u', ' ', ($contact['first_name'] ?? '').' '.($contact['last_name'] ?? '')) ?? '');
+    // The task validator limits titles to 255 bytes. Never substitute a mailbox for a missing name.
+    return $name === '' ? $title : rtrim(mb_strcut($title.': '.$name, 0, 255, 'UTF-8'));
+}
+
+/** The target comes from the assignment, never the title, Notes or submitted form. */
+function followUpTaskInboxUrl(array $task, string $role): ?string
+{
+    $messageId = (int) ($task['inbox_message_id'] ?? 0);
+    return $messageId > 0 && canManageFollowUpTasks($role)
+        ? 'audience.php?view=inbox&reply_email='.$messageId
+        : null;
+}
+
 function safeFollowUpTaskReturnUrl($value, $fallback = 'tasks.php')
 {
     $value = trim((string) $value);

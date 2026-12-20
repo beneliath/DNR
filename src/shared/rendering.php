@@ -88,10 +88,11 @@ function renderPageHead($title, array $options = []) {
         // Start the main sheet before head scripts compete for connections; its cascade order stays unchanged.
         echo '<link rel="preload" as="style" fetchpriority="high" href="'
             . htmlspecialchars(assetUrl('assets/css/pages/audience.min.css'), ENT_QUOTES, 'UTF-8') . '">' . PHP_EOL;
-        if (in_array('assets/js/audience.min.js', $scripts, true)) {
-            // Match the versioned URL in workspace.css so the first layout uses the same font.
-            echo '<link rel="preload" as="font" type="font/woff2" crossorigin href="assets/fonts/inter-variable-4.1.woff2">' . PHP_EOL;
-        }
+    }
+    if (($audienceWorkspace && in_array('assets/js/audience.min.js', $scripts, true))
+        || in_array('assets/css/pages/tasks.min.css', $styles, true)) {
+        // Match the versioned URL in workspace.css so the first layout uses the same font.
+        echo '<link rel="preload" as="font" type="font/woff2" crossorigin href="assets/fonts/inter-variable-4.1.woff2">' . PHP_EOL;
     }
     echo '    <link rel="icon" type="image/svg+xml" href="'
         . htmlspecialchars(assetUrl('assets/favicon.svg'), ENT_QUOTES, 'UTF-8') . '">' . PHP_EOL;

@@ -4,6 +4,8 @@ $threadDraft=null;foreach($drafts as$d)if((int)$d['thread_id']===$threadId){$thr
 $replyUrl=($threadDraft ? $url(['panel'=>'compose','draft'=>(int)$threadDraft['id']]) : '').'#inbox-reply';
 $sendBlocked=!$canSend||!$readiness['ready']||$replyReasons;
 $folder = $thread['folder'] ?? $thread['status'];
+$noteUrl = $filterUrl(['thread'=>$threadId,'message_page'=>$messagePage,'message_size'=>$messageSize,'before'=>$before]);
+$hasEditableNotes = false;
 $fromProtonLabel = $thread['source'] === 'direct' && (int)($thread['source_ref'] ?? 0) === AUDIENCE_INBOX_PROTON_LABEL;
 $directions=$sort==='oldest'?[-1=>'Older',1=>'Newer']:[-1=>'Newer',1=>'Older'];
 ?>
@@ -53,7 +55,19 @@ $directions=$sort==='oldest'?[-1=>'Older',1=>'Newer']:[-1=>'Newer',1=>'Older'];
     <div class="inbox-messages">
         <?php foreach(array_reverse($messages) as$m): ?>
         <article class="inbox-message inbox-message-<?= $h($m['direction']) ?>" id="message-<?= (int)$m['id'] ?>">
-            <header><span class="inbox-message-author"><?php if($m['direction']==='comment')$icon('note');elseif($m['direction']==='outbound')$icon('reply'); ?><strong><?= $h($m['sender_name']?:$m['sender_email']?:'Team member') ?></strong><span><?= $m['direction']==='comment'?'Internal note':($m['direction']==='outbound'?'Reply':'To your team') ?></span></span><?php $time($m['occurred_at']); ?></header>
+            <header>
+                <span class="inbox-message-author">
+                    <?php if ($m['direction'] === 'comment'): ?>
+                        <?php $icon('note'); ?><span>Internal note by</span>
+                        <strong><?= $h(audienceInboxNoteAuthor($m)) ?></strong>
+                    <?php else: ?>
+                        <?php if ($m['direction'] === 'outbound') $icon('reply'); ?>
+                        <strong><?= $h($m['sender_name']?:$m['sender_email']?:'Team member') ?></strong>
+                        <span><?= $m['direction']==='outbound'?'Reply':'To your team' ?></span>
+                    <?php endif; ?>
+                </span>
+                <?php $time($m['occurred_at']); ?>
+            </header>
             <?php if (!empty($m['forwards'])): ?>
             <ul class="inbox-message-forwards" role="list">
                 <?php foreach ($m['forwards'] as $forward): ?>
@@ -61,12 +75,41 @@ $directions=$sort==='oldest'?[-1=>'Older',1=>'Newer']:[-1=>'Newer',1=>'Older'];
                 <?php endforeach; ?>
             </ul>
             <?php endif; ?>
-            <?php if($m['parent_id']): ?><p class="inbox-note-parent"><a href="#message-<?= (int)$m['parent_id'] ?>">Reply to Internal Note</a></p><?php endif; ?>
-            <?php if($m['direction']==='inbound' || $m['proton_reply']): ?><div class="inbox-message-text"><?= $h($m['body_text']) ?></div><?php else: ?><div class="inbox-message-html"><?= audienceDesignRichText($m['body_html']) ?></div><?php endif; ?>
+            <?php if (!empty($m['parent_note'])):
+                $parent = $m['parent_note'];
+                $parentUrl = $parent['page'] === $messagePage ? '' : $filterUrl([
+                    'thread'=>$threadId, 'message_page'=>$parent['page'], 'message_size'=>$messageSize, 'before'=>$before,
+                ]);
+            ?>
+            <p class="inbox-note-parent"><a href="<?= $h($parentUrl) ?>#message-<?= (int)$m['parent_id'] ?>">Reply to Internal Note on <?php $time($parent['occurred_at']); ?></a></p>
+            <?php endif; ?>
+            <?php if (isset($teamQuotes[$m['id']])): $parts = $teamQuotes[$m['id']]; ?>
+                <?php if ($parts['reply'] !== ''): ?><div class="inbox-message-text"><?= $h($parts['reply']) ?></div><?php endif; ?>
+                <details class="inbox-team-quote">
+                    <summary aria-label="Quoted message from your team" title="Show or hide quoted message"><span aria-hidden="true">...</span></summary>
+                    <div class="inbox-message-text"><?= $h($parts['quote']) ?></div>
+                </details>
+                <?php if ($parts['after'] !== ''): ?><div class="inbox-message-text"><?= $h($parts['after']) ?></div><?php endif; ?>
+            <?php elseif ($m['direction'] === 'inbound' || $m['proton_reply']): ?>
+                <div class="inbox-message-text"><?= $h($m['body_text']) ?></div>
+            <?php else: ?>
+                <div class="inbox-message-html"><?= audienceDesignRichText($m['body_html']) ?></div>
+            <?php endif; ?>
             <?php if ($m['proton_reply']): ?><p class="inbox-delivery">Sent via Proton Mail</p>
             <?php elseif($m['direction']==='outbound'): ?><p class="inbox-delivery">Delivery: <?= $h($m['delivery_state']??'Not queued') ?><?= ($m['delivery_state']??'')==='accepted'?' (provider accepted; delivery confirmation below)':'' ?><?php foreach($m['delivery_events']as$event): ?> · <?= $h($event['event_type'].' '.formatUserTimestamp($event['event_at'],'Y-m-d H:i:s')) ?><?php endforeach; ?><?= $m['delivery_error']?' · '.$h($m['delivery_error']):'' ?><?= ($m['delivery_state']??'')==='uncertain'?' · Acceptance is uncertain. Check the provider receipt before sending again.':'' ?></p><?php endif; ?>
             <?php if($m['attachments']): ?><ul class="inbox-message-files"><?php foreach($m['attachments']as$a): ?><li><a href="<?= $h($url(['attachment'=>(int)$a['id']])) ?>"><?php $icon('draft'); ?><span><?= $h($a['filename']) ?><small><?= (int)ceil($a['byte_size']/1024) ?> KB · Download</small></span></a></li><?php endforeach; ?></ul><?php endif; ?>
-            <?php if($m['direction']==='comment'): ?><button class="inbox-quiet-button" type="button" data-inbox-comment-reply="<?= (int)$m['id'] ?>">Reply to Note</button><?php endif; ?>
+            <?php if($m['direction']==='comment'): ?>
+            <div class="inbox-note-actions">
+                <button class="inbox-quiet-button" type="button" data-inbox-comment-reply="<?= (int)$m['id'] ?>"><?php $icon('reply'); ?>Reply to Note</button>
+                <?php if (audienceInboxCanManageNote($m, $actor, $canDelete)): $hasEditableNotes = true; ?>
+                <button class="inbox-quiet-button" type="button" data-open-dialog="inbox-note-editor" data-inbox-comment-edit="<?= (int)$m['id'] ?>" aria-haspopup="dialog"><?php $icon('compose'); ?>Edit Note</button>
+                <form method="post" action="<?= $h($noteUrl) ?>" data-confirm="Delete this internal note? Replies will stay in the conversation. This cannot be undone.">
+                    <?php $form('inbox_comment_delete',['thread_id'=>$threadId,'message_id'=>$m['id'],'version'=>$thread['version']]); ?>
+                    <button type="submit" class="inbox-quiet-button danger-text"><?php $icon('trash'); ?>Delete Note</button>
+                </form>
+                <?php endif; ?>
+            </div>
+            <?php endif; ?>
         </article>
         <?php endforeach; ?>
     </div>
@@ -76,14 +119,25 @@ $directions=$sort==='oldest'?[-1=>'Older',1=>'Newer']:[-1=>'Newer',1=>'Older'];
         <?php if($threadDraft): ?><div class="inbox-resume-draft"><p>You have a saved draft for this conversation.</p><a class="button primary" href="<?= $h($replyUrl) ?>">Continue Draft <?php $icon('arrow'); ?></a></div>
         <?php else: ?>
         <form method="post" class="inbox-compose-form inbox-inline-compose" data-inbox-compose data-inbox-inline>
-            <?php $form('inbox_draft_save',['draft_id'=>0,'version'=>0,'thread_id'=>$threadId,'contact_id'=>$thread['contact']['id']??0,'from_name'=>$displayName,'subject'=>mb_substr('Re: '.$thread['subject'],0,250),'include_optout'=>1]); ?>
+            <?php $form('inbox_draft_save',['draft_id'=>0,'version'=>0,'thread_id'=>$threadId,'contact_id'=>$thread['contact']['id']??0,'from_name'=>$displayName,'subject'=>mb_substr('Re: '.$thread['subject'],0,250)]); ?>
             <div class="inbox-reply-recipient"><span>To: <?= $h($thread['sender_email']) ?></span><label class="sr-only" for="inbox-reply-template">Message Template</label><select id="inbox-reply-template" data-inbox-template><option value="">Insert a Template</option><?php foreach($templates as$t): ?><option value="<?= (int)$t['id'] ?>"><?= $h($t['name']) ?></option><?php endforeach; ?></select></div>
             <?php $rich('','Reply message'); ?>
-            <div class="inbox-reply-footer"><span class="inbox-muted">Includes an opt-out link. Save a draft to add attachments.</span><div class="inbox-actions"><button name="save">Save Draft</button><button class="primary" type="button" data-inbox-send<?= $sendBlocked?' disabled':'' ?>>Send Reply <?php $icon('arrow'); ?></button><span data-inbox-save-status role="status"></span></div></div>
+            <div class="inbox-reply-footer"><span class="inbox-muted">Save a draft to add attachments.</span><div class="inbox-actions"><button name="save">Save Draft</button><button class="primary" type="button" data-inbox-send<?= $sendBlocked?' disabled':'' ?>>Send Reply <?php $icon('arrow'); ?></button><span data-inbox-save-status role="status"></span></div></div>
         </form>
         <?php endif; ?>
         <?php if($sendBlocked): ?><details class="inbox-send-explainer"><summary>Sending Unavailable · View Requirements</summary><ul><?php foreach(array_unique(array_merge($replyReasons,$readiness['reasons'],!$canSend?['Sending is unavailable in this access mode.']:[]))as$reason): ?><li><?= $h($reason) ?></li><?php endforeach; ?></ul></details><?php endif; ?>
     </details>
     <?php else: ?><div class="inbox-trash-notice"><?php $icon('trash'); ?><p>This conversation is in Trash. Restore it to reply.</p></div><?php endif; ?>
     <details class="inbox-internal-composer"><summary><?php $icon('note'); ?>Add an Internal Note <span>Visible Only to Your Team</span></summary><form method="post" class="inbox-comment-form"><?php $form('inbox_comment',['thread_id'=>$threadId,'parent_id'=>0]); ?><p class="inbox-muted">Notes stay with your team and are never emailed to the sender.</p><p data-inbox-comment-parent hidden></p><?php $rich('','Internal comment'); ?><div class="inbox-actions"><button class="primary">Add Note</button><button type="button" data-inbox-comment-cancel hidden>Cancel Note Reply</button></div></form></details>
+    <?php if ($hasEditableNotes): ?>
+    <dialog id="inbox-note-editor" class="inbox-email-dialog" aria-labelledby="inbox-note-editor-title">
+        <form method="post" action="<?= $h($noteUrl) ?>">
+            <?php $form('inbox_comment_edit',['thread_id'=>$threadId,'message_id'=>0,'version'=>$thread['version']]); ?>
+            <div class="dialog-heading"><h2 id="inbox-note-editor-title">Edit Internal Note</h2><button type="button" data-close-dialog aria-label="Close">×</button></div>
+            <?php $rich('', 'Note'); ?>
+            <p class="inbox-error" role="alert" hidden></p>
+            <div class="form-actions"><button type="button" data-close-dialog>Cancel</button><button type="submit" class="primary">Save Changes</button></div>
+        </form>
+    </dialog>
+    <?php endif; ?>
 </div>

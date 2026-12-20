@@ -13,6 +13,13 @@ function expectFollowUpTaskHelper($condition, $message)
 
 putenv('DNR_TIMEZONE=America/Chicago');
 
+expectFollowUpTaskHelper(inboxReplyTaskTitle(['first_name'=>' Ana ', 'last_name'=>'  Díaz ']) === 'Reply to Email from Audience Connection: Ana Díaz'
+    && inboxReplyTaskTitle(['last_name'=>'Díaz']) === 'Reply to Email from Audience Connection: Díaz'
+    && inboxReplyTaskTitle(['email'=>'unlisted@example.test']) === 'Reply to Email from Audience Connection',
+    'Reply task titles use available name parts without substituting the address.');
+$longTitle = inboxReplyTaskTitle(['first_name'=>str_repeat('界', 100), 'last_name'=>str_repeat('é', 100)]);
+expectFollowUpTaskHelper(strlen($longTitle) <= 255 && mb_check_encoding($longTitle, 'UTF-8'), 'Long task titles stay within the UTF-8 byte limit.');
+
 foreach ([
     ['2026-09-01', 'open', '2026-09-05', 'Sep 1', '4 Days Overdue', 4],
     ['2026-09-02', 'waiting', '2026-09-05', 'Sep 2', '3 Days Overdue', 3],

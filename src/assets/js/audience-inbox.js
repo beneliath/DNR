@@ -335,10 +335,101 @@
     });
     window.addEventListener('beforeunload',event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
   }
+  const noteDialog = document.getElementById('inbox-note-editor');
+  if (noteDialog) {
+    const form = noteDialog.querySelector('form');
+    const editor = form.querySelector('.inbox-editor');
+    const error = form.querySelector('[role="alert"]');
+    document.querySelectorAll('[data-inbox-comment-edit]').forEach(button => button.addEventListener('click', () => {
+      const body = button.closest('.inbox-message-comment').querySelector('.inbox-message-html');
+      form.elements.message_id.value = button.dataset.inboxCommentEdit;
+      editor.replaceChildren(...body.cloneNode(true).childNodes);
+      error.hidden = true;
+      editor.focus();
+    }));
+    editor.addEventListener('input', () => { lastTyped = Date.now(); error.hidden = true; });
+    form.addEventListener('submit', event => {
+      const input = form.elements.body_html;
+      if (editor.textContent.trim() && input.value.length <= input.maxLength) return;
+      event.preventDefault();
+      error.textContent = editor.textContent.trim() ? 'Shorten the note or remove some formatting.' : 'Enter an internal note.';
+      error.hidden = false;
+      editor.focus();
+    });
+  }
+  function connectNoteReplies(history) {
+    const links = [...history.querySelectorAll('.inbox-note-parent > a')];
+    if (!links.length) return;
+    const rows = new Map([...history.children].map((card, i) => [card.id, i + 1]));
+    const threads = new Map();
+    const hues = [176, 265, 24, 209, 333, 90, 47, 235];
+    let nextColor = 0;
+    // Walk oldest first so replies to replies inherit the original thread's color.
+    for (const link of [...links].reverse()) {
+      const parent = link.hash.slice(1);
+      if (!threads.has(parent)) {
+        threads.set(parent, {hue: hues[nextColor] ?? (nextColor * 137.508) % 360, members: []});
+        nextColor++;
+      }
+      threads.set(link.closest('article').id, threads.get(parent));
+    }
+
+    // A shared parent needs one vertical line. Overlapping groups use separate tracks.
+    const ends = [];
+    for (const link of links) {
+      const parent = link.hash.slice(1);
+      const start = rows.get(link.closest('article').id), end = rows.get(parent);
+      if (!end || end <= start) continue;
+      let track = ends.indexOf(end);
+      const branch = track !== -1;
+      if (!branch) {
+        track = ends.findIndex(row => row <= start);
+        if (track === -1) track = ends.length;
+        ends[track] = end;
+      }
+      const line = document.createElement('span');
+      line.className = 'inbox-note-connector' + (branch ? ' is-branch' : '');
+      line.setAttribute('aria-hidden', 'true');
+      line.style.gridRow = start + ' / ' + end;
+      line.style.setProperty('--track', track);
+      const thread = threads.get(parent);
+      line.style.setProperty('--thread-hue', thread.hue);
+      thread.members.push(line);
+      history.append(line);
+    }
+    history.style.setProperty('--note-tracks', ends.length);
+
+    // Keep the note under the pointer unchanged so its relatives stand out.
+    for (const note of history.querySelectorAll('.inbox-message-comment')) {
+      const thread = threads.get(note.id);
+      if (!thread) continue;
+      thread.members.push(note);
+      note.style.setProperty('--thread-hue', thread.hue);
+      const highlight = on => {
+        for (const member of thread.members) {
+          if (member !== note) member.classList.toggle('is-thread-highlighted', on);
+        }
+      };
+      note.addEventListener('pointerenter', event => {
+        if (event.pointerType !== 'touch') highlight(true);
+      });
+      note.addEventListener('pointerleave', () => highlight(false));
+    }
+  }
+  const historyList = document.querySelector('.inbox-messages');
+  if (historyList) connectNoteReplies(historyList);
   document.querySelector('.inbox-comment-form')?.addEventListener('input',() => { lastTyped = Date.now(); });
   document.querySelectorAll('[data-inbox-comment-reply]').forEach(button => button.addEventListener('click',() => {
     const form = document.querySelector('.inbox-comment-form'); form.closest('details').open = true; form.querySelector('[name="parent_id"]').value = button.dataset.inboxCommentReply;
-    const parent = form.querySelector('[data-inbox-comment-parent]'); parent.hidden = false; parent.textContent = `Replying internally to comment #${button.dataset.inboxCommentReply}`;
+    const parent = form.querySelector('[data-inbox-comment-parent]');
+    const note = button.closest('.inbox-message-comment');
+    const link = document.createElement('a');
+    link.href = '#' + note.id;
+    link.textContent = 'Reply to Internal Note';
+    const time = note.querySelector('header time');
+    if (time) link.append(' on ', time.cloneNode(true));
+    parent.replaceChildren(link);
+    parent.hidden = false;
     form.querySelector('[data-inbox-comment-cancel]').hidden = false;
     form.querySelector('[contenteditable]').focus(); form.scrollIntoView({behavior:'smooth',block:'center'});
   }));

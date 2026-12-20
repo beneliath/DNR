@@ -5,6 +5,7 @@ require __DIR__.'/../../src/functions.php';
 require __DIR__.'/../../src/audience_store.php';
 require_once __DIR__.'/../../src/audience_inbox_tasks.php';
 $_SESSION=['user_id'=>11,'username'=>'fixture-admin','role'=>'admin','_csrf_token'=>'fixture-token'];
+$actor = $_SESSION['user_id'];
 $h=static fn($value)=>htmlspecialchars((string)$value,ENT_QUOTES,'UTF-8');
 $url=static fn(array $params=[])=>'audience.php?'.http_build_query(['view'=>'inbox']+$params);
 $view='inbox';$themeKey='mobile-inbox-fixture';$displayName='Example User';
@@ -16,7 +17,7 @@ if (($argv[1]??'')==='labels') {
     $labels=[['id'=>1,'version'=>1,'name'=>'Events','message_count'=>2]];
 }
 $draftId=0;$draftQuery='';$draftUrl=$url;
-$threadId=in_array($argv[1]??'',['thread','saved','draft'],true)?1:0;
+$threadId=in_array($argv[1]??'',['thread','saved','draft','linked-notes'],true)?1:0;
 $items=[];
 foreach(['Alexandria Montgomery','Jordan Lee']as$i=>$name)$items[]=['id'=>$i+1,'version'=>1,'sender_name'=>$name,'sender_email'=>'connection'.($i+1).'@example.test','subject'=>'A question about the community newsletter','source'=>'email','status'=>'todo','unread'=>true,'direction'=>'inbound','last_activity_at'=>'2026-10-28 14:00:00','preview'=>'Thank you for the update. Where can I find the event details?','labels'=>[],'sender_verified'=>true,'contact'=>['id'=>$i+1]];
 $items[0]['labels']=['Events'];
@@ -50,9 +51,21 @@ if(in_array($argv[2]??'',['done','trash'],true)){
 }
 $messages=$threadId?[['id'=>1,'parent_id'=>0,'direction'=>'inbound','sender_name'=>$items[0]['sender_name'],'sender_email'=>$items[0]['sender_email'],'occurred_at'=>'2026-10-28 14:00:00','body_text'=>$items[0]['preview'],'body_html'=>'<p>'.$items[0]['preview'].'</p>','attachments'=>[],'delivery_state'=>'received','delivery_error'=>'','delivery_events'=>[]]]:[];
 if ($threadId) {
+    $mailbox='team@correspondence.example.test';
+    $messages[0]['body_text'].="\n\nOn Dec 19, 2026, at 10:30 AM, $mailbox wrote:\n\nSample quoted reply and signature.";
+    $teamQuotes=[1=>audienceInboxTeamQuote($messages[0]['body_text'],$mailbox)];
     $messages[0]['proton_reply']=false;
     $messages[0]['forwards']=[['email'=>'sam@example.test','forwarded_at'=>'2026-10-28 14:30:00']];
-    $messages[]=['id'=>2,'direction'=>'comment','sender_name'=>'Sample team','body_html'=>'<p>Please confirm the entrance is accessible before replying.</p>','forwards'=>[]]+$messages[0];
+    $messages[]=['id'=>2,'direction'=>'comment','actor_id'=>$actor,'sender_name'=>'Sample team','body_html'=>'<p>Please confirm the entrance is accessible before replying.</p>','forwards'=>[]]+$messages[0];
+    if ($argv[1] === 'linked-notes') {
+        // Two overlapping threads, including a nested reply and two replies to note 2.
+        foreach ([3=>0,4=>2,5=>4,6=>3,7=>2] as $id=>$parent) {
+            $messages[] = ['id'=>$id, 'parent_id'=>$parent, 'occurred_at'=>"2026-10-28 14:0$id:00",
+                'parent_note'=>$parent ? ['page'=>1, 'occurred_at'=>$messages[$parent-1]['occurred_at']] : null,
+                'body_html'=>"<p>Fixture note $id</p>"] + $messages[1];
+        }
+        $list['items'][0]['message_count'] = count($messages);
+    }
 }
 $messageTotal=count($messages);$messagePage=1;$messageSize=25;$before=0;
 $forwardMessages=$threadId?[$messages[0]+['email_subject'=>$items[0]['subject']]]:[];

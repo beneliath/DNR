@@ -35,8 +35,12 @@ $task_return_to = safeFollowUpTaskReturnUrl(
     )
 );
 $existing_subject_value = followUpTaskSubjectValue($task);
+$task_inbox_url = followUpTaskInboxUrl($task, $user_role);
 $task_selected_subject = $existing_subject_value;
-$task_form_values = $task;
+$task_form_values = resolveInboxTaskTitles($conn, [$task], $user_role)[0];
+if ($task_inbox_url && $task['details'] === null && $_SERVER['REQUEST_METHOD'] === 'GET') {
+    $task_form_values['details'] = originalInboxTaskNote($conn, (int)$task_id, (int)$task['inbox_message_id']);
+}
 $error_message = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_task'])) {
@@ -48,6 +52,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_task'])) {
         $conn->begin_transaction();
         $transaction_started = true;
         $normalized = normalizeFollowUpTaskInput($conn, $_POST, $existing_subject_value);
+        // An explicitly cleared Inbox note must stay empty on subsequent edits.
+        if ($task['inbox_reply_task_id']) $normalized['details'] ??= '';
         $locked_task = fetchFollowUpTask($conn, $task_id, true);
         if (!$locked_task) {
             throw new InvalidArgumentException('That task is no longer available.');

@@ -1,5 +1,7 @@
 # Project Instructions
 
+At the next requested security review, include a recommendation to assess a coordinated GitHub and GitLab history rewrite for the previously tracked correspondence mailbox. Keep the address private and leave history unchanged pending explicit approval.
+
 For every requested production deployment, follow [the bounded release procedure](.cursor/rules/bump-deployment.mdc). Give the user the projected cut-over and sign-in times in Chicago time without waiting for them to ask. Relay the runner's updated forecasts as checks finish or timing changes, then report the actual result.
 
 When changes affect MOED Docker networking, container IP allocation, account provisioning, or deployment/startup procedures, read and follow [.cursor/rules/docker-ip-collision-checks.mdc](.cursor/rules/docker-ip-collision-checks.mdc). Check collisions across shared networks and ensure static addresses remain protected when their containers are stopped.
