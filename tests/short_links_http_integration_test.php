@@ -324,15 +324,19 @@ try{
  $knownReferrer='fixture-0.example.test';
  expectLinkHttp($request('surls/'.$missingCode,null,'',['Referer: https://'.$knownReferrer.'/'])['status']===302,'A visit records its initial breakdown');
  $seed=$conn->execute_query('SELECT visit_hour,browser,os,country FROM short_link_stats WHERE link_id=?',[$missingId])->fetch_assoc();
+ // Put the first visit in a different minute so the repeat always exercises the hourly limit across minutes.
+ $conn->execute_query('UPDATE short_link_stats SET visit_minute=MOD(visit_minute+30,60) WHERE link_id=? AND visit_minute>=0',[$missingId]);
  for($i=1;$i<512;$i++){
   $conn->execute_query('INSERT INTO short_link_stats(link_id,visit_hour,browser,os,country,referrer) VALUES (?,?,?,?,?,?)',[$missingId,...array_values($seed),'fixture-'.$i.'.example.test']);
  }
  foreach([$knownReferrer,'another.example.test','different.example.test'] as $referrer){
   expectLinkHttp($request('surls/'.$missingCode,null,'',['Referer: https://'.$referrer.'/'])['status']===302,'A full analytics budget leaves redirects available');
  }
- $cappedStats=$conn->execute_query("SELECT COUNT(*) AS buckets,SUM(visits) AS total,
+ $cappedStats=$conn->execute_query("SELECT COUNT(DISTINCT browser,os,country,referrer,region,city) AS buckets,SUM(visits) AS total,
+   COUNT(DISTINCT IF(referrer=?,visit_minute,NULL)) AS known_minutes,
    SUM(IF(browser='Unclassified',visits,0)) AS overflow,SUM(IF(referrer=?,visits,0)) AS known
-   FROM short_link_stats WHERE link_id=? AND visit_hour=?",[$knownReferrer,$missingId,$seed['visit_hour']])->fetch_assoc();
+   FROM short_link_stats WHERE link_id=? AND visit_hour=?",[$knownReferrer,$knownReferrer,$missingId,$seed['visit_hour']])->fetch_assoc();
+ expectLinkHttp((int)$cappedStats['known_minutes']===2,'Repeated visits retain both minutes within the same hourly dimension');
  expectLinkHttp((int)$cappedStats['buckets']===513&&(int)$cappedStats['total']===515&&(int)$cappedStats['overflow']===2&&(int)$cappedStats['known']===2,
    'A link hour retains 512 detailed buckets and one overflow bucket while counting all visits');
  expectLinkHttp((int)$conn->execute_query('SELECT SUM(visits) FROM short_link_stats WHERE link_id=? AND visit_minute>=0',

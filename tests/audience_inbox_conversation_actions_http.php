@@ -48,8 +48,10 @@ foreach (['direct', 'survey', 'contact', 'sent-only'] as $case) {
     audienceHttpExpect(($activity['body_text']??'')==="Reply task sent to forward-editor-$suffix.",
         "Assigning a $case message without optional text still records the task and assignee");
     $jump = $editor($inboxPath.'&reply_email='.$messageId);
-    audienceHttpExpect($jump['status']===302 && str_contains($jump['headers'],'thread='.$target.'&')
-        && str_contains($jump['headers'],'#message-'.$messageId), "The $case task opens its message");
+    $expectedFolder = $case === 'contact' ? 'all' : 'todo';
+    audienceHttpExpect($jump['status']===302 && str_contains($jump['headers'],'status='.$expectedFolder.'&')
+        && str_contains($jump['headers'],'thread='.$target.'&') && str_contains($jump['headers'],'#message-'.$messageId),
+        "The $case task opens its message in To Do when available and All Conversations when done");
     $copy = $ib->one('SELECT s.* FROM marketing_inbox_forwards f JOIN marketing_service_mail s ON s.id=f.service_mail_id WHERE f.message_id=?', [$messageId]);
     $notice = $ib->one('SELECT * FROM marketing_service_mail WHERE operation_key=?', [hash('sha256','inbox-reply-task:'.$newTask)]);
     $prepare = static fn(array $job) => audienceInboxServiceReady($ib->db, $job,

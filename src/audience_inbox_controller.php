@@ -22,7 +22,7 @@ function renderAudienceInbox(AudienceStore $store,array $audience,string $messag
         if(!$available)throw new InvalidArgumentException('Inbox requires the qualified database update.');
         if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['reply_email'])) {
             $emailId = \Dnr\Http\RequestInput::positiveInt($_GET, 'reply_email') ?? 0;
-            header('Location: '.inboxReplyEmailLocation($store, $emailId, audiencePageSize($_GET, 'message_size', 100)));
+            header('Location: '.inboxReplyEmailLocation($store, $emailId, audiencePageSize($_GET, 'message_size', 100), audiencePageSize($_GET)));
             return;
         }
         if($_SERVER['REQUEST_METHOD']==='POST'){
