@@ -4396,7 +4396,7 @@
       ]
     },
     "tasks.php": {
-      "sha256": "8d3897af073be8bd1ed0befc4b12892ea5cec16260347090c94908ae3009c0ad",
+      "sha256": "618901b165235ad29d7b6157769b449e774b03917479aff434f7912312928273",
       "controls": [
         {
           "kind": "h1",
@@ -4437,7 +4437,7 @@
         },
         {
           "kind": "a",
-          "label": "Open Email in MessageMonkey",
+          "label": "Open Message in MessageMonkey",
           "href": ""
         },
         {

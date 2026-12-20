@@ -223,8 +223,7 @@ trait AudienceInbox
         $mailIds=array_values(array_unique(array_filter(array_column($messages,'service_mail_id'))));
         if($mailIds)foreach($this->all('SELECT service_mail_id,event_type,event_at FROM marketing_inbox_delivery_events WHERE audience_id=? AND service_mail_id IN ('.implode(',',array_fill(0,count($mailIds),'?')).') ORDER BY id',[$this->audienceId,...$mailIds])as$row){$id=$row['service_mail_id'];unset($row['service_mail_id']);$events[$id][]=$row;}
         if($messages)foreach($this->all('SELECT message_id,id,filename,mime_type,byte_size FROM marketing_inbox_attachments WHERE audience_id=? AND message_id IN ('.implode(',',array_fill(0,count($messages),'?')).') ORDER BY id',[$this->audienceId,...array_column($messages,'id')])as$row){$id=$row['message_id'];unset($row['message_id']);$attachments[$id][]=$row;}
-        $emailIds = array_column(array_filter($messages, static fn($m) => $m['direction']==='inbound' && isset($m['email_subject'])), 'id');
-        $forwards = $this->inboxAcceptedForwards($emailIds);
+        $forwards = $this->inboxAcceptedForwards(array_column($messages, 'id'));
         foreach ($messages as &$m) {
             $m['delivery_events'] = $events[(int)$m['service_mail_id']] ?? [];
             $m['attachments'] = $attachments[$m['id']] ?? [];

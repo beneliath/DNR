@@ -254,6 +254,10 @@ Follow [Release and recovery workflow](docs/release-workflow.md) to prepare the 
 ./scripts/deploy_s1.sh "$(git rev-parse HEAD)"
 ```
 
+The deployment user needs stable Docker Compose 2.30.0 or newer. Check the active
+plugin with `docker compose version --short` under that user's login. See the
+[Compose checks and recovery procedure](docs/release-workflow.md#compose-startup-recovery).
+
 The command targets the configured s1 deployment and uses the complete
 `production-ubuntu-proton-mattermost` topology.
 It creates and restore-verifies a fresh encrypted database backup before changing the checkout,

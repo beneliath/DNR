@@ -67,7 +67,7 @@ function renderAudienceInbox(AudienceStore $store,array $audience,string $messag
                     (int)($_POST['through']??0),(int)($_POST['observed']??-1));if(($_POST['read']??'')!=='1')$redirect=$url(['selection'=>'none']);$message='Read status updated.';break;
                 case 'inbox_forward':
                     if(!$canSend){http_response_code(403);throw new InvalidArgumentException('Forwarding is unavailable in this access mode.');}
-                    $store->queueInboxForward($threadId, (int)($_POST['message_id']??0), $_POST['recipient_ids']??[],
+                    $store->queueInboxForward($threadId, \Dnr\Http\RequestInput::positiveInt($_POST,'message_id') ?? 0, $_POST['recipient_ids']??[],
                         audienceText($_POST,'forward_key',32), $_POST['forward_note']??'');
                     $message='Email queued for forwarding.';
                     break;
@@ -120,19 +120,7 @@ function renderAudienceInbox(AudienceStore $store,array $audience,string $messag
             $messagePage=max(1,min(max(1,(int)ceil($messageTotal/$messageSize)),(int)($_GET['message_page']??1)));
             $messages=$store->inboxMessages($threadId,$before,$messagePage,$messageSize);}if($draftId){$draft=$store->inboxDraft($draftId);$threadId=(int)$draft['thread_id'];if($threadId)$thread=$store->inboxThread($threadId);if($draft['contact_id'])$recipient=$store->person((int)$draft['contact_id']);}elseif($panel==='compose'&&!empty($_GET['contact'])){$recipient=$store->person((int)$_GET['contact']);}elseif($panel==='compose'&&$thread){$recipient=$thread['contact'];}}catch(InvalidArgumentException $e){$error=$e->getMessage();}
     $preferences=$available?$store->inboxNotificationSettings():['version'=>0,'email_alerts'=>0,'browser_alerts'=>0];$readiness=$available?$store->inboxSendReadiness():['ready'=>false,'reasons'=>[]];
-    $forwardMessages=[];
-    if($canSend&&$thread&&$panel===''&&$thread['status']!=='trash'){
-        foreach(array_reverse($messages) as $item){
-            if($item['direction']==='inbound'&&isset($item['email_subject']))$forwardMessages[]=$item;
-        }
-        // A page of replies or notes can still belong to a conversation with received email.
-        if(!$forwardMessages&&$thread['last_inbound_id']&&$store->inboxForwardingInstalled()){
-            $latest=$store->one("SELECT id,email_subject,sender_email,occurred_at FROM marketing_inbox_messages
-                WHERE audience_id=? AND thread_id=? AND direction='inbound' AND email_subject IS NOT NULL ORDER BY id DESC LIMIT 1",
-                [$store->audienceId,$threadId]);
-            if($latest)$forwardMessages[]=$latest;
-        }
-    }
+    $forwardMessages = $canSend && $thread && $panel === '' ? $store->inboxActionMessages($thread, $messages) : [];
     $forwardUsers=$forwardMessages?$store->inboxForwardUsers():[];
     $replyTaskUsers=array_filter($forwardUsers, static fn(array $user):bool=>canManageFollowUpTasks($user['role']));
     $forwardRequirement=audienceInboxSmtpRequirement();

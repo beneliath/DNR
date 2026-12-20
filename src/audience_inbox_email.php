@@ -66,24 +66,28 @@ function audienceInboxAlertEmail(
     return ['subject' => $subject, 'text' => $text, 'html' => trim((string) ob_get_clean()), 'inline_images' => []];
 }
 
-/** Send task metadata only. The original email stays behind the authenticated Inbox link. */
+/** Include the assigner's note while keeping the original email behind the authenticated Inbox link. */
 function audienceInboxReplyTaskEmail(
     int $taskId, string $assignedBy, ?string $dueDate, string $priority,
-    ?string $displayTimezone = null, ?DateTimeImmutable $sentAt = null
+    ?string $displayTimezone = null, ?DateTimeImmutable $sentAt = null, string $note = '', bool $isEmail = true
 ): array {
     require_once __DIR__.'/moed/tasks/policy.php';
     require_once __DIR__.'/daily_digest_email.php';
     $url = applicationPublicUrl('tasks.php', ['scope'=>'mine', 'view'=>'all', 'task_id'=>$taskId]);
-    $subject = "New task #$taskId · Reply to an email";
-    $intro = (trim($assignedBy) ?: 'A team member').' assigned you a task to reply to an email in MessageMonkey.';
+    $action = $isEmail ? 'Reply to an email' : 'Follow up on a message';
+    $subject = "New task #$taskId · ".$action;
+    $intro = (trim($assignedBy) ?: 'A team member').' assigned you a task to '.lcfirst($action).' in MessageMonkey.';
     $due = $dueDate ? (new DateTimeImmutable($dueDate))->format('l, F j, Y') : 'No due date';
     $urgency = followUpTaskPriorities()[$priority];
     $badge = dailyTaskDigestPriorityStyle($priority);
-    $text = "$intro\n\nDue date: $due\nUrgency: $urgency\n\nOpen task #$taskId: $url";
+    $note = trim($note);
+    $text = "$intro\n\nDue date: $due\nUrgency: $urgency";
+    if ($note !== '') $text .= "\n\nAssignment note\n".$note;
+    $text .= "\n\nOpen task #$taskId: $url";
     $h = 'dailyTaskDigestHtmlEscape';
     $header = [
         'title'=>$subject, 'preheader'=>$intro, 'daylight'=>audienceInboxEmailDaylight($displayTimezone, $sentAt),
-        'kicker'=>"MessageMonkey · Task #$taskId", 'heading'=>'Reply to an Email',
+        'kicker'=>"MessageMonkey · Task #$taskId", 'heading'=>$isEmail ? 'Reply to an Email' : 'Follow Up on a Message',
         'url'=>$url, 'action'=>'Open Task', 'brand'=>applicationBrandLabel(),
         'logo'=>applicationPublicUrl('assets/dnr-logo-email.svg', emailBrandLogoQuery()),
     ];
@@ -105,7 +109,13 @@ function audienceInboxReplyTaskEmail(
                             </td>
                         </tr>
                     </table>
-                    <p style="margin:18px 0 0;font-size:15px;line-height:1.6;color:#555e7b">Open the task and select <strong>Open Email in MessageMonkey</strong> to read the message and reply.</p>
+                    <?php if ($note !== ''): ?>
+                    <div style="margin:18px 0 0;padding:4px 0 4px 14px;border-left:3px solid #6054d9">
+                        <strong style="font-size:14px;color:#555e7b">Assignment Note</strong>
+                        <p style="margin:6px 0 0;font-size:16px;line-height:1.5;color:#1c203b;overflow-wrap:anywhere;word-break:break-word"><?= nl2br($h($note), false) ?></p>
+                    </div>
+                    <?php endif; ?>
+                    <p style="margin:18px 0 0;font-size:15px;line-height:1.6;color:#555e7b">Open the task and select <strong>Open Message in MessageMonkey</strong> to read the message and reply.</p>
                 </td></tr>
             </table>
         </td></tr>

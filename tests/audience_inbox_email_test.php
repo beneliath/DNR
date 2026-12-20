@@ -55,6 +55,13 @@ foreach(['html','text'] as $part){
     $expect(str_contains($body,'Monday, December 21, 2026')&&str_contains($body,'High')&&str_contains($body,'reply to an email')
         &&str_contains($body,'https://example.test/a/shalom-in-messiah/tasks.php?scope=mine&view=all&task_id=248'),'Both assignment alternatives identify the task, due date and urgency');
 }
+$note="Please check <the schedule> & confirm.\nThank you, Zoë!";
+$withNote=audienceInboxReplyTaskEmail(248,'Alex <Morgan>','2026-12-21','high','America/Chicago',new DateTimeImmutable('2026-12-19T20:00:00Z'),$note);
+$expect(str_contains($withNote['html'],"Please check &lt;the schedule&gt; &amp; confirm.<br>\nThank you, Zoë!")
+    && str_contains($withNote['text'],$note) && $withNote['subject']===$task['subject'], 'The assignment note preserves line breaks and escapes HTML');
+$blank=audienceInboxReplyTaskEmail(248,'Alex <Morgan>','2026-12-21','high','America/Chicago',new DateTimeImmutable('2026-12-19T20:00:00Z')," \n\t");
+$expect($blank===$task && !str_contains($task['html'],'Assignment Note') && !str_contains($task['text'],'Assignment note'),
+    'Missing and blank notes leave no extra section');
 $undated=audienceInboxReplyTaskEmail(249,'Alex',null,'normal','America/Chicago',new DateTimeImmutable('2026-12-20T02:00:00Z'));
 $expect(str_contains($undated['text'],'No due date')&&str_contains($undated['html'],'No due date')&&str_contains($undated['html'],'Normal')
     &&str_contains($undated['html'],'daily-email-landscape.png'),'Undated assignments and nighttime branding');

@@ -49,6 +49,10 @@ try {
         ||!str_contains($notice['data'],'Message-ID: '.$assignment['message_id'])||count($bodies)!==2
         ||!str_contains($bodies[1],'Open Task')||!str_contains($bodies[1],'dnr-logo-email.svg')
     )throw new RuntimeException('The task notification envelope or branding changed.');
+    if (!str_contains($bodies[0], 'Please confirm the date & time.') || !str_contains($bodies[0], 'Ask about <accessibility>.')
+        || !str_contains($bodies[1], 'Please confirm the date &amp; time.') || !str_contains($bodies[1], 'Ask about &lt;accessibility&gt;.')) {
+        throw new RuntimeException('The assignment note did not reach the assignee in both SMTP alternatives.');
+    }
     foreach($bodies as $body)if(!str_contains($body,'task_id='.$assigned['inbox_reply_task_id'])||!str_contains($body,'Urgent')
         ||!str_contains($body,'June 14, 2030')||str_contains($body,'Original SMTP fixture body'))throw new RuntimeException('Bad notification content.');
     if(processAudienceServiceMail($db,1)!==0)throw new RuntimeException('Replayed an uncertain forward.');

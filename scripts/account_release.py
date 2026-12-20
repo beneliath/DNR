@@ -1,8 +1,10 @@
 """Upgrade active member Accounts inside the primary's guarded release transaction."""
 import copy
+from functools import partial
 import hashlib
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -48,10 +50,38 @@ def discover_members(root, config):
     return members
 
 
-def compose(member, *arguments):
+def compose(member, *arguments, **options):
     from provision_local_account import clean_environment
     return subprocess.check_output(member['command'] + list(arguments),
-        env=clean_environment(), text=True).strip()
+        text=True, **compose_options(clean_environment(), **options)).strip()
+
+
+def compose_options(env, *, serial=False, stderr=None):
+    # Apply retry limits after cleaning the member environment. Never change the
+    # parent process, the running services or subsequent deployment commands.
+    if serial:
+        env = dict(env, COMPOSE_PARALLEL_LIMIT='1', GOMAXPROCS='1')
+    return dict(env=env, stderr=stderr)
+
+
+def start_services(invoke, before_retry, member=None):
+    """Retry only the Compose dependency-recreation crash, inside the host transaction."""
+    args = ['up', '-d', '--no-build', '--wait', '--wait-timeout', '600']
+    targets = ['--no-deps', *member['active']] if member is not None else []
+    try:
+        invoke(*args, *targets, stderr=subprocess.PIPE)
+    except subprocess.CalledProcessError as error:
+        diagnostic = error.stderr or ''
+        if (before_retry is None or error.returncode != 2
+                or 'fatal error: concurrent map writes' not in diagnostic.splitlines()
+                or not re.search(r'(?m)^github\.com/docker/compose/v\d+/pkg/compose\.\(\*convergence\)\.stopDependentContainers\(', diagnostic)):
+            print(diagnostic[-2000:], file=sys.stderr)
+            raise
+        services = before_retry(member)
+        if not services:
+            raise
+        # No recursive retry and no implicit database or migration dependencies.
+        invoke(*args, '--no-deps', *services, serial=True)
 
 
 def pause_members(members):
@@ -289,12 +319,12 @@ def apply_members(root, members, release, timestamp):
             raise ValueError('Account settings or authentication identities changed during release')
 
 
-def start_and_verify_members(members, config, release, probe_options=()):
+def start_and_verify_members(members, config, release, probe_options=(), *, before_retry=None):
     from account_production import control
     from account_lifecycle_local import inspect
     results = []
     for member in members:
-        compose(member, 'up', '-d', '--no-build', '--no-deps', '--wait', '--wait-timeout', '600', *member['active'])
+        start_services(partial(compose, member), before_retry, member)
         for service in ['db', *member['active']]:
             image = member['document']['services'][service]['image']
             expected_id = inspect(image)['Id']

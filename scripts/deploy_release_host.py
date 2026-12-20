@@ -13,15 +13,35 @@ import subprocess
 import sys
 from deployment_backup import create_verified_backup
 from storage_encryption_preflight import require_encrypted_upload_storage
-from deployment_notice import DeploymentNotice, login_restoration_estimate
+from deployment_notice import DeploymentNotice, earliest_save_window, login_restoration_estimate
 from deployment_guard import DeploymentGuard
+from deployment_preflight import require_compose_version
 from release_timestamp import release_clock, timestamp_utc
 from release_migration_rehearsal import candidate_migration_verifier
-from account_release import discover_members, pause_members, backup_members, apply_members, start_and_verify_members, public_login_available
+from account_release import (discover_members, pause_members, backup_members, apply_members,
+                             compose_options, start_services, start_and_verify_members, public_login_available)
 
 
 def run(args, **kwargs):
     return subprocess.check_output(args, text=True, **kwargs).strip()
+
+
+def retry_targets(compose, member, images):
+    if member is None:
+        # The provenance wrapper prints one banner line before Compose's JSON.
+        output = compose('config', '--format', 'json')
+        if output.startswith('DNR build provenance:'):
+            output = output.partition('\n')[2]
+        services = json.loads(output)['services']
+        targets = [name for name, service in services.items()
+                   if name != 'db' and service.get('restart') in ('always', 'unless-stopped')]
+    else:
+        services, targets = member['document']['services'], member['active']
+    if (not {'web', 'ingress'}.issubset(targets)
+            or set(targets) & {'db', 'migrator', 'file-migrator', 'maintenance', 'key-rotation'}
+            or any(services[name]['image'] not in images.values() for name in targets)):
+        raise ValueError('Unsafe or unqualified Compose recovery targets')
+    return targets
 
 
 def account_release_configuration(root, running_environment):
@@ -124,14 +144,17 @@ def main():
                      for n in names if n and not n.startswith('#')}
         if checksums != release['migrations']:
             raise ValueError('Release migration manifest differs from requested source')
+        # Direct deployments and changes since the runner's preflight must
+        # pass the same version check before the first Compose operation.
+        compose_version = require_compose_version()
         env = os.environ.copy()
         env.update({f'DNR_{kind.upper()}_IMAGE': image for kind, image in images.items()})
         # Set explicit provenance during the transition; the image itself contains this same SHA.
         env['DNR_BUILD_COMMIT'] = expected
         env['DNR_BUILD_TIMESTAMP'] = timestamp_utc(run(['git', 'show', '-s', '--format=%cI', expected]))
         mode = 'production-ubuntu-proton-mattermost'
-        def compose(*args):
-            return run(['sh', 'scripts/compose_with_provenance.sh', mode, *args], env=env)
+        def compose(*args, **options):
+            return run(['sh', 'scripts/compose_with_provenance.sh', mode, *args], **compose_options(env, **options))
         def application_writers():
             configured = set(compose('config', '--services').splitlines())
             return [name for name in ('web', 'backup', 'receipt-previews', 'document-scans', 'audience-jobs', 'data-maintenance', 'file-monitor', 'downloads', 'geocoder', 'mail-ingest', 'correspondence-ingest', 'mail-dispatch', 'notes-cache', 'ai-coach-worker')
@@ -179,6 +202,7 @@ def main():
         if speaker_seed_sha256:
             speaker_seed('validate')
         record = dict(commit=expected, previous_commit=previous_commit, previous_images=previous,
+                      compose_version=compose_version,
                       backup=None, manifest=release, storage_encryption=storage_encryption,
                       mirrors=json.loads(Path(manifest_path).with_name('mirrors.json').read_text()),
                       phase='preflight', outcome='running', speaker_seed_sha256=speaker_seed_sha256 or None,
@@ -190,12 +214,36 @@ def main():
             temporary = record_path.with_suffix('.tmp')
             temporary.write_text(json.dumps(record, indent=2) + '\n')
             temporary.replace(record_path)
+
+        def before_retry(member):
+            # A single retry budget covers the primary and all member Accounts.
+            if 'compose_retry' in record:
+                raise ValueError('Compose startup already retried for this deployment')
+            active = notice.current(notice_id)
+            if (not guard.started or active['phase'] != 'deploying' or active['commit'] != expected
+                    or run(['git', 'rev-parse', 'HEAD']) != expected
+                    or not record['backup']['restore_verified']
+                    or any(not m['backup']['restore_verified'] for m in members)):
+                raise ValueError('Compose startup recovery requires guarded maintenance and verified backups')
+            guard.wait_for_route(protected=True)
+            targets = retry_targets(compose, member, images)
+            record['compose_retry'] = dict(phase=record['phase'], reason='concurrent map writes',
+                account_key=member['key'] if member else account_configuration['config']['primary_key'],
+                parallel_limit=1)
+            save(record['phase'])
+            print('RELEASE: Compose crashed stopping dependencies. Retrying service startup once '
+                  'with parallelism limited under maintenance.', flush=True)
+            return targets
+
         save('preflight')
         notice = DeploymentNotice(root)
         save('awaiting-save-window')
         # CI and image downloads finish before starting the five-minute save window.
         # Cancellation or interruption here must not stop application writers.
         try:
+            earliest = earliest_save_window()
+            if earliest > notice.clock():
+                print('RELEASE: Checks passed. Holding the save warning until ' + release_clock(earliest), flush=True)
             pending = notice.begin_countdown(notice_id, expected)
             estimate_seconds = login_restoration_estimate(records, len(members))
             print('RELEASE: Save window active. Cut-over no earlier than '
@@ -267,7 +315,7 @@ def main():
                 '-e', 'DNR_PUBLIC_BASE_URL=' + public_url,
                 'maintenance', '/opt/dnr/bin/backfill_short_link_qr.php')
             save('starting')
-            compose('up', '-d', '--no-build', '--wait', '--wait-timeout', '600')
+            start_services(compose, before_retry)
             for service in ('web', 'downloads', 'document-scans', 'receipt-previews', 'document-scanner'):
                 instance = inspect(container(service))
                 if service == 'document-scanner' and instance['Image'] != inspect(images['scanner'])['Id']:
@@ -294,7 +342,8 @@ def main():
             public_login_available(public_url, guard.probe_options)
             save('primary-login-ready')
             save('verifying-accounts')
-            record['accounts'] = start_and_verify_members(members, account_configuration['config'], release, guard.probe_options)
+            record['accounts'] = start_and_verify_members(members, account_configuration['config'], release,
+                                                          guard.probe_options, before_retry=before_retry)
             save('accounts-login-ready')
             if account_worker:
                 # The new process loads the qualified checkout. Its lifecycle

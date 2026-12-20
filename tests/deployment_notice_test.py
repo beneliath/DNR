@@ -39,6 +39,38 @@ class NoticeLifecycle(unittest.TestCase):
         self.assertEqual(result['expected_back_at'], self.now + 7 * 60)
         self.assertEqual(self.now, 1480)
 
+    @mock.patch.dict(os.environ, {'DNR_SAVE_WINDOW_NOT_BEFORE': '1797744600'})
+    def test_scheduled_warning_keeps_preparation_live_then_allows_five_minutes(self):
+        self.now = 1797744505
+        self.notice.path.unlink()
+        self.notice.start(self.identifier)
+        def during_hold(seconds):
+            self.assertEqual(self.notice.read()['phase'], 'preparing')
+            self.assertIsNone(self.notice.read()['not_before'])
+            self.sleep(seconds)
+        self.notice.sleep = during_hold
+        pending = self.notice.begin_countdown(self.identifier, self.commit)
+        self.assertEqual(pending['countdown_started_at'], 1797744600)
+        self.assertEqual(pending['not_before'], 1797744900)
+        self.notice.sleep = self.sleep
+        self.notice.wait_and_claim(self.identifier, self.commit)
+        self.assertEqual(self.now, 1797744900)
+
+    def test_cancelling_during_hold_prevents_countdown(self):
+        self.now = 1797744505
+        self.notice.path.unlink()
+        self.notice.start(self.identifier)
+        self.notice.sleep = lambda seconds: self.notice.cancel(self.identifier)
+        with mock.patch.dict(os.environ, {'DNR_SAVE_WINDOW_NOT_BEFORE': '1797744600'}), self.assertRaises(ValueError):
+            self.notice.begin_countdown(self.identifier, self.commit)
+        self.assertEqual(self.notice.read()['phase'], 'cancelled')
+
+    def test_invalid_or_expired_hold_cannot_start_countdown(self):
+        for value in ['not-a-time', '1797744600']:
+            with mock.patch.dict(os.environ, {'DNR_SAVE_WINDOW_NOT_BEFORE': value}), self.assertRaises(ValueError):
+                self.notice.begin_countdown(self.identifier, self.commit)
+            self.assertEqual(self.notice.read()['phase'], 'preparing')
+
     def test_maintenance_estimate_can_be_configured(self):
         self.notice.begin_countdown(self.identifier, self.commit)
         self.now += 300

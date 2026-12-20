@@ -14,7 +14,7 @@ import time
 import zipfile
 
 import release_image_reviews
-from deployment_notice import SAVE_WINDOW_SECONDS
+from deployment_notice import SAVE_WINDOW_SECONDS, earliest_save_window
 from release_timestamp import release_clock
 
 
@@ -95,7 +95,7 @@ def project_cutover(timings, phase, elapsed=0, guide_seconds=0):
         remaining = max(publication + 60, timings['post_merge'] - elapsed)
     else:
         remaining = publication
-    countdown = time.time() + remaining + guide_seconds
+    countdown = max(time.time() + remaining + guide_seconds, earliest_save_window())
     cutover = countdown + SAVE_WINDOW_SECONDS
     maintenance = timings['maintenance']
     override = os.environ.get('DNR_MAINTENANCE_ESTIMATE_MINUTES', '')
@@ -374,6 +374,10 @@ def parse_args(argv=None):
         parser.error('--ci-timeout-minutes must be between 10 and 180')
     if not args.summary.strip() or '\n' in args.summary:
         parser.error('--summary must be one non-empty line')
+    try:
+        earliest_save_window()
+    except ValueError as exc:
+        parser.error(str(exc))
     if args.resume_version and not re.fullmatch(r'(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)', args.resume_version):
         parser.error('--resume-version must be x.y.z')
     return args

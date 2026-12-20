@@ -285,7 +285,7 @@ class MemberReleaseTest(unittest.TestCase):
             def inspect(identifier):
                 if identifier.startswith('qualified-'): return {'Id': identifier + '-id'}
                 return {'Image': identifier + '-id', 'State': {'Health': {'Status': 'healthy'}}}
-            def compose(item, *args):
+            def compose(item, *args, **options):
                 if args[:2] == ('ps', '-aq'): return item['document']['services'][args[2]]['image']
                 return ''
             # Container names are distinct from their corresponding image refs.

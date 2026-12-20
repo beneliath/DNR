@@ -70,6 +70,13 @@ identify it accurately rather than suggesting the user's directive was incomplet
 
 ## Deployment notice and save window
 
+To protect a scheduled job, set `DNR_SAVE_WINDOW_NOT_BEFORE` for a single release
+to the earliest permitted warning time as a ten-digit Unix timestamp. The runner
+includes it in projections. After qualification, s1 keeps the site live in the
+preparing phase until that time. Cancellation or expiry stops the deployment.
+The full five-minute window starts when s1 actually issues the warning, including
+when checks finish late. Leave the variable unset for immediate warnings.
+
 At the **beginning** of any major, minor, or patch deployment workflow, before version preparation or Git/CI work, run:
 
 ```sh
@@ -257,6 +264,30 @@ before the deployment is considered ready. See [ai coach integration](ai-coach-i
 for the restricted SSH identity and FileVault restart requirements.
 
 The Compose wrapper still supports explicit development/source builds. Manual database upgrades must follow the same backup directive; a bare Compose command is not a replacement for the guarded deployment procedure.
+
+### Compose startup recovery
+
+Both the runner and the locked s1 deployment check `docker compose version --short`
+before the save countdown. Use a stable release of 2.30.0 or newer. Docker
+[fixed a race in dependency recreation](https://github.com/docker/compose/pull/12150)
+in [2.30.0](https://github.com/docker/compose/releases/tag/v2.30.0).
+Check the active plugin as the deployment user. A [user-installed plugin](https://docs.docker.com/compose/install/linux/#install-the-plugin-manually)
+in `~/.docker/cli-plugins/docker-compose` takes precedence over the system package
+and requires manual updates. Verify the release checksum and test both Account
+configurations before replacing it.
+
+During service startup only, the runner recognizes exit code 2 with
+`fatal error: concurrent map writes` and the Compose `stopDependentContainers`
+stack frame. It confirms the release commit, restore-verified backups and active
+maintenance routes, then retries once across the entire deployment. The retry
+limits Compose and Go parallelism to one and starts only qualified runtime
+services with `--no-deps`. It leaves the database and migration jobs alone.
+The normal image, health and public sign-in checks still gate completion.
+
+The host record in `.git/dnr-deploy/SHA.json` includes `compose_version` and,
+when a retry was attempted, `compose_retry`. A second failure or any unrelated
+startup error follows the normal failure procedure. Keep maintenance in place
+and inspect the record before recovery.
 
 ### Schema rehearsal
 
