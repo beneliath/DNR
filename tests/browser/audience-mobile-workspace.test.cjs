@@ -102,7 +102,7 @@ const visualDifference = (page, a, b) => page.evaluate(async ({a,b}) => {
                         assert.equal(await navigation.isVisible(),true,'top navigation remains available');
                         assert.ok(await navigation.evaluate(node=>{const r=node.getBoundingClientRect();return r.width>=44&&r.height>=44;}),'top navigation has a 44px touch target');
                         if(current==='profile'){
-                            const sizes=await page.locator('button.marketing-info,button.marketing-info>span').evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return [r.width,r.height];}));
+                            const sizes=await page.locator('button.marketing-info,button.marketing-info>svg').evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return [r.width,r.height];}));
                             assert.ok(Math.abs(sizes[0][0]-44)<1&&Math.abs(sizes[0][1]-44)<1,'information button has a square mobile touch target');
                             assert.ok(Math.abs(sizes[1][0]-17)<1&&Math.abs(sizes[1][1]-17)<1,'information ring remains circular');
                         }

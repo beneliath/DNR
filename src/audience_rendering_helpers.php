@@ -25,9 +25,10 @@ function audienceProfileFieldValue(array $field, mixed $value): string
     // Keep free-form imports intact. Structured addresses store six separate lines.
     if (is_string($value) && substr_count($value, "\n") !== 5) return $value;
     $parts = array_map('trim', audienceAddressParts($value));
-    $cityRegion = implode(', ', array_filter([$parts['city'], $parts['region']], 'strlen'));
+    $nonEmpty = static fn(string $part): bool => $part !== '';
+    $cityRegion = implode(', ', array_filter([$parts['city'], $parts['region']], $nonEmpty));
     $locality = trim($cityRegion . ' ' . $parts['postal_code']);
-    return implode("\n", array_filter([$parts['address1'], $parts['address2'], $locality, $parts['country']], 'strlen'));
+    return implode("\n", array_filter([$parts['address1'], $parts['address2'], $locality, $parts['country']], $nonEmpty));
 }
 
 function audienceFieldControl(array $field, mixed $value): void
