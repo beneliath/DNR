@@ -64,7 +64,7 @@ function protonDonorTarget(mysqli $db, array $message, array $mailbox, bool $inc
         return null;
     }
     $email = $incoming ? $sender : $message['to_addresses'][0];
-    // Inbox and All Mail share receipts across folders and UID resets, independently of the shared gateway.
+    // All donor scans share the same receipt across folders and UID resets, independently of the shared gateway.
     $key = hash('sha256', "donor-mail-v1\0".$alias."\0".$message['deduplication_hash'], true);
     if (in_array($email, [$alias, $mailbox['username'], protonCorrespondenceRecipient()], true)
         || str_contains($email, '+mm.') || !protonCorrespondenceEnabled($db)

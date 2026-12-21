@@ -145,7 +145,8 @@ final class ImapClient implements InboundMailbox
     }
 
     /** @return list<int> */
-    public function uidsBetween(int $first, int $last, ?string $from = null, ?string $to = null): array
+    public function uidsBetween(int $first, int $last, ?string $from = null, ?string $to = null,
+        bool $excludeDraftsAndDeleted = false): array
     {
         if ($first < 1 || $last > 4294967295) {
             throw new RuntimeException('The IMAP UID range is invalid.');
@@ -158,6 +159,7 @@ final class ImapClient implements InboundMailbox
         }
         $filter = $from === null ? '' : ' FROM ' . $this->quote($from);
         if ($to !== null) $filter .= ' TO ' . $this->quote($to);
+        if ($excludeDraftsAndDeleted) $filter .= ' UNDRAFT UNDELETED';
         $response = $this->command('UID SEARCH UID ' . $first . ':' . $last . $filter);
         $uids = [];
         foreach ($response['lines'] as $line) {

@@ -45,31 +45,46 @@ $allMail = [
     $incomingDonor[4],
     $incomingDonor[5],
 ];
+// The two searches share All Mail's UID space. The filed letter is missing from
+// Sent on the first pass. UID 9 is a copy of a letter already imported there.
+$filedSent = [
+    8=>$make('donor-filed-sent', $sender, 'internal', "Date: Thu, 18 Jan 2024 10:00:00 -0600\r\n", $alias),
+    $outgoingDonor[1],
+    $outgoingDonor[2],
+    $outgoingDonor[3],
+    $outgoingDonor[4],
+    $outgoingDonor[5],
+    $make('donor-filed-mismatch', $sender, 'internal', '', $alias),
+];
+// UID 15 is a draft and is absent from the UNDRAFT search below.
+$allMailLast = 15;
 if ($pass!=='unlabeled') {
     $incomingDonor[] = $make('donor-new', $alias, 'internal', '', $sender);
-    $allMail[] = $make('donor-filed-new', $alias, 'internal', '', $sender);
+    $outgoingDonor[] = $filedSent[8]; // An already filed message later appears in Sent.
+    $allMail[++$allMailLast] = $make('donor-filed-new', $alias, 'internal', '', $sender);
+    $filedSent[++$allMailLast] = $make('donor-filed-sent-new', $sender, 'internal', '', $alias);
 }
-foreach (['Sent'=>$outgoingDonor, 'INBOX'=>$incomingDonor, 'All Mail'=>$allMail] as $folder=>$candidates) {
-    $in = $folder!=='Sent';
-    $bodyUids = match ($folder) {
-        'Sent' => [1],
-        'INBOX' => [1,2,3,9],
-        'All Mail' => [1,5,8],
-    };
-    $total = count($candidates);
+foreach ([
+    ['Sent', false, $outgoingDonor, [1]],
+    ['INBOX', true, $incomingDonor, [1,2,3,9]],
+    ['All Mail', true, $allMail, [1,5,16]],
+    ['All Mail', false, $filedSent, [8,17]],
+] as [$folder, $in, $candidates, $bodyUids]) {
+    $total = $folder==='All Mail' ? $allMailLast : count($candidates);
     $generation = $pass==='reindexed' ? 52 : 51;
     $transcript[] = ['LIST "" "'.$folder.'"', "* LIST (\\HasNoChildren) \"/\" \"$folder\"\r\n"];
     $transcript[] = ['EXAMINE "'.$folder.'"', "* $total EXISTS\r\n* OK [UIDVALIDITY $generation] valid\r\n* OK [UIDNEXT ".($total+1)."] next\r\n"];
-    if ($pass==='repeat' && !$in) continue;
-    if ($pass==='repeat') $candidates = [$total=>$candidates[$total]];
-    $range = array_key_first($candidates).':'.$total;
-    $transcript[] = ['UID SEARCH UID '.$range.($in?' TO "':' FROM "').$alias.'"', '* SEARCH '.implode(' ',array_keys($candidates))."\r\n"];
+    $first = $pass==='repeat' ? ($folder==='All Mail' ? 16 : $total) : 1;
+    $candidates = array_filter($candidates, static fn($uid) => $uid >= $first, ARRAY_FILTER_USE_KEY);
+    $flags = $folder==='All Mail' && !$in ? ' UNDRAFT UNDELETED' : '';
+    $transcript[] = ['UID SEARCH UID '.$first.':'.$total.($in?' TO "':' FROM "').$alias.'"'.$flags,
+        '* SEARCH '.implode(' ',array_keys($candidates))."\r\n"];
     $section = substr($in ? $replyFields : $fields, 0, -1).' RESENT-FROM RESENT-TO RESENT-CC RESENT-BCC RESENT-SENDER RESENT-DATE RESENT-MESSAGE-ID)';
     foreach ($candidates as $uid=>$raw) {
         preg_match_all('/^(?:From|To|Cc|Bcc|Message-ID|In-Reply-To|References|Resent-To|Auto-Submitted|X-Dnr-Sender-Authentication):[^\r\n]*/mi',$raw,$headers);
         $transcript[] = ["UID FETCH $uid (UID BODY.PEEK[$section])",$fetch($uid,$section,implode("\r\n",$headers[0])."\r\n\r\n")];
-        $mismatch = $folder==='INBOX' && $uid===7;
-        if ($mismatch) $raw = str_replace("To: $alias", "To: $owner", $raw);
+        $mismatch = ($folder==='INBOX' && $uid===7) || ($folder==='All Mail' && !$in && $uid===14);
+        if ($mismatch) $raw = str_replace($alias, $owner, $raw);
         if ($mismatch || ($pass!=='reindexed' && in_array($uid, $bodyUids, true))) {
             $transcript[] = ["UID FETCH $uid (UID RFC822.SIZE BODY.PEEK[])", $fetch($uid,'',$raw)];
         }
