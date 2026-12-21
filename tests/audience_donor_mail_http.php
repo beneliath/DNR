@@ -29,9 +29,28 @@ audienceHttpExpect(str_contains($donorProfile, 'Sent by gratitude@example.test')
     && str_contains($donorProfile, 'Received from Donor Fixture'), 'Sent donor mail shows the From address and replies keep the donor display name');
 audienceHttpExpect(str_contains($donorProfile, 'letter='.$donorSentId.'"') && str_contains($donorProfile, 'letter='.$donorReceivedId.'"')
     && !str_contains($donorProfile, '#donor-letter'), 'Sent and received letters open at the top of the connection profile');
-audienceHttpExpect(str_contains($donorProfile, 'Donor Correspondence') && !str_contains($donorProfile, 'Private text')
-    && !str_contains($editor($profilePath.'&activity_days=0')['body'],'Donor fixture'), 'Profile links only, with no Inbox activity link');
 $donorPath = $correspondencePath.'&letter='.$donorSentId;
+audienceHttpExpect(str_contains($donorProfile, 'Donor Correspondence') && !str_contains($donorProfile, 'Private text'),
+    'Correspondence shows donor subjects without message bodies');
+$thankYouActivityPath=$profilePath.'&activity_type=thank_you_sent&activity_year=2024';
+$thankYouActivity=html_entity_decode($editor($thankYouActivityPath)['body'],ENT_QUOTES,'UTF-8');
+audienceHttpExpect(str_contains($thankYouActivity,'href="'.$donorPath.'"') && str_contains($thankYouActivity,'Donor fixture sent')
+    && str_contains($thankYouActivity,'data-icon="heart"') && str_contains($thankYouActivity,'1 event<')
+    && !str_contains($thankYouActivity,'Donor fixture reply') && !str_contains($thankYouActivity,'Private text'),
+    'Only the sent thank-you appears in Activity and opens its own Correspondence letter');
+audienceHttpExpect(!str_contains($reviewer($thankYouActivityPath)['body'],'Donor fixture')
+    && !$ib->personActivity($inboxPerson,'thank_you_sent',0,2024,1,false)['total']
+    && !$ib->personActivity($inboxPerson,'thank_you_sent',0,2023,1,true)['total'],
+    'Thank-you activity respects Correspondence access and the selected period');
+$ib->event($inboxPerson,'historical_fixture');
+$mixedTypes=['thank_you_sent','historical_fixture'];
+$mixedEvents=$ib->personActivity($inboxPerson,$mixedTypes,0,0,1,true);
+$publicEvents=$ib->personActivity($inboxPerson,$mixedTypes,0,0,1,false);
+audienceHttpExpect(count(array_intersect($mixedTypes,array_column($mixedEvents['rows'],'event_type')))===2
+    && str_contains($editor($thankYouActivityPath)['body'],'Historical Fixture')
+    && !in_array('thank_you_sent',$publicEvents['types'],true)
+    && !in_array('thank_you_sent',array_column($publicEvents['rows'],'event_type'),true),
+    'Combined activity types match either choice and keep private events and choices out of reviewer results');
 $openLetter = $editor($donorPath);
 audienceHttpExpect($openLetter['status']===200 && str_contains($openLetter['body'],'Private text &lt;b&gt;sent&lt;/b&gt;')
     && str_contains($openLetter['body'], 'Sent to') && !str_contains($openLetter['body'], 'example.png')

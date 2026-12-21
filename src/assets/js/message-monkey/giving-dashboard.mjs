@@ -9,7 +9,16 @@ async function showThankYouEmail(row, request) {
     const status = dialog.querySelector('[role=status]');
     const article = dialog.querySelector('article');
     // A previous close event can arrive after the next letter has opened.
-    dialog.onclose = () => { if (!dialog.open) request.abort(); };
+    dialog.onclose = () => {
+        if (dialog.open) return;
+        request.abort();
+        // Escape can leave the pointer on the same row. Keep keyboard focus and
+        // wait for a new hover before shading that row again.
+        if (row.matches(':hover')) {
+            row.classList.add('email-reader-closed');
+            row.addEventListener('pointerleave', () => row.classList.remove('email-reader-closed'), {once:true});
+        }
+    };
     article.hidden = true;
     subject.textContent = 'Thank You Email';
     status.textContent = 'Loading email…';
@@ -22,8 +31,20 @@ async function showThankYouEmail(row, request) {
         const email = await response.json();
         if (request.signal.aborted) return;
         subject.textContent = email.subject;
+        const contactId = Number(email.contact_id);
         for (const field of article.querySelectorAll('[data-email-field]')) {
-            field.textContent = email[field.dataset.emailField];
+            const name = field.dataset.emailField;
+            if (name === 'recipient' && Number.isSafeInteger(contactId) && contactId > 0) {
+                const profile = document.createElement('a');
+                profile.href = `audience.php?view=contact&id=${contactId}`;
+                profile.target = '_blank';
+                profile.rel = 'noopener';
+                profile.title = 'Open Connection Profile in a new tab';
+                profile.textContent = email.recipient;
+                field.replaceChildren(profile);
+            } else {
+                field.textContent = email[name];
+            }
         }
         status.textContent = '';
         article.hidden = false;

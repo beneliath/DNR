@@ -51,10 +51,18 @@ trait AudienceProfileEngagement
     }
 
     /** Metadata only; Inbox content and bodies never enter the profile timeline. */
-    public function personActivity(int $person,string $type,int $days,int $year,int $page,bool $includeInbox,int $size=25):array
+    public function personActivity(int $person,string|array $type,int $days,int $year,int $page,bool $includeInbox,int $size=25):array
     {
         $this->person($person);$size=audiencePageSize(['per_page'=>$size]);$page=max(1,$page);
-        $union="SELECT CONCAT('contact-',e.id) event_id,e.event_type,e.actor_label,e.details_json,e.created_at FROM marketing_contact_events e JOIN marketing_contacts c ON c.id=e.contact_id WHERE c.audience_id=? AND c.id=?
+        // Giving History has one row per gift. The corresponding audit event records
+        // when it was entered and may be missing or obsolete after a sync.
+        $union="SELECT CONCAT('contact-',e.id) event_id,e.event_type,e.actor_label,e.details_json,e.created_at
+            FROM marketing_contact_events e JOIN marketing_contacts c ON c.id=e.contact_id
+            WHERE c.audience_id=? AND c.id=? AND e.event_type<>'donation_added'
+            UNION ALL SELECT CONCAT('donation-',LPAD(d.id,20,'0')),'donation_added',d.actor_label,
+                JSON_OBJECT('donation_id',d.id),d.donated_at
+            FROM marketing_donations d JOIN marketing_contacts c ON c.id=d.contact_id
+            WHERE c.audience_id=? AND c.id=?
             UNION ALL SELECT CONCAT('accepted-',r.id),'email_accepted','Email Delivery',JSON_OBJECT('campaign',m.name,'campaign_id',m.id),r.accepted_at FROM marketing_campaign_recipients r JOIN marketing_campaign_deliveries d ON d.id=r.delivery_id AND d.audience_id=r.audience_id JOIN marketing_campaigns m ON m.id=d.campaign_id AND m.audience_id=d.audience_id WHERE r.audience_id=? AND r.contact_id=? AND r.state='accepted'
             UNION ALL SELECT CONCAT('message-',e.id),CONCAT('email_',e.event_type),'Email activity',
                 JSON_OBJECT('campaign',m.name,'campaign_id',m.id,'bot',(COALESCE(e.details_json->>'$.bot','false')='true'),
@@ -70,7 +78,7 @@ trait AudienceProfileEngagement
                     WHERE b.audience_id=r.audience_id AND b.recipient_id=r.id AND b.event_type='hard-bounce' AND b.source='provider'
                     ORDER BY JSON_CONTAINS_PATH(b.details_json,'one','$.bounce.diagnostic_code') DESC,b.event_at DESC,b.id DESC LIMIT 1
                 ))";
-        $params=[$this->audienceId,$person,$this->audienceId,$person,$this->audienceId,$person];
+        $params=[$this->audienceId,$person,$this->audienceId,$person,$this->audienceId,$person,$this->audienceId,$person];
         if ($this->inboxAvailable()) {
             $union.=" UNION ALL SELECT CONCAT('service-bounce-',m.id),'email_hard-bounce','Email activity',
                     JSON_OBJECT('message_id',m.provider_message_id,'bounce_message',CONCAT('service-',m.id)),MIN(e.event_at)
@@ -82,6 +90,11 @@ trait AudienceProfileEngagement
         }
         if($includeInbox){
             $union.=" UNION ALL SELECT CONCAT('inbox-',m.id),CONCAT('inbox_',m.direction),'Inbox',JSON_OBJECT('subject',t.subject,'thread_id',t.id),m.occurred_at FROM marketing_inbox_messages m JOIN marketing_inbox_threads t ON t.id=m.thread_id AND t.audience_id=m.audience_id WHERE t.audience_id=? AND t.contact_id=? AND t.status<>'trash' AND NOT ".self::DONOR_MAIL_SQL;
+            array_push($params,$this->audienceId,$person);
+            // Use the Giving Dashboard's sent-mail filter and only link letters this profile can open.
+            $union.=" UNION ALL SELECT CONCAT('donor-',m.id),'thank_you_sent',m.sender_email,
+                    JSON_OBJECT('letter_id',t.id,'subject',t.subject),m.occurred_at"
+                .self::SENT_DONOR_MAIL." AND t.audience_id=? AND t.contact_id=? AND t.status='done' AND m.id=t.last_message_id";
             array_push($params,$this->audienceId,$person);
         }
         if($includeInbox&&$this->inboxForwardingInstalled()){
@@ -95,9 +108,13 @@ trait AudienceProfileEngagement
                 GROUP BY f.batch_key,t.id,t.subject,m.email_subject,s.actor_label";
             array_push($params,$this->audienceId,$person);
         }
-        $years=array_map('intval',array_column($this->all("SELECT DISTINCT YEAR(created_at) year FROM ($union) activity ORDER BY year DESC",$params),'year'));
-        $where='1=1';$filter=[];
-        if($type!==''){$where.=' AND event_type=?';$filter[]=$type;}
+        // Include historical types even when a date filter hides all their events.
+        $options=$this->all("SELECT DISTINCT YEAR(created_at) year,event_type FROM ($union) activity ORDER BY year DESC,event_type",$params);
+        $years=array_values(array_unique(array_map('intval',array_column($options,'year'))));
+        $types=array_values(array_unique(array_column($options,'event_type')));
+        $where='1=1';
+        $filter=is_array($type)?array_values($type):($type===''?[]:[$type]);
+        if($filter) $where.=' AND event_type IN ('.implode(',',array_fill(0,count($filter),'?')).')';
         if($year){$where.=' AND created_at>=? AND created_at<?';$filter[]=$year.'-01-01 00:00:00';$filter[]=($year+1).'-01-01 00:00:00';}
         elseif($days){$where.=' AND created_at>=DATE_SUB(UTC_TIMESTAMP(),INTERVAL ? DAY)';$filter[]=$days;}
         $allParams=[...$params,...$filter];
@@ -113,6 +130,6 @@ trait AudienceProfileEngagement
             }
             unset($row);
         }
-        return ['years'=>$years,'total'=>$total,'page'=>$page,'rows'=>$rows];
+        return ['years'=>$years,'types'=>$types,'total'=>$total,'page'=>$page,'rows'=>$rows];
     }
 }

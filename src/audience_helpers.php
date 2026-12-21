@@ -64,6 +64,19 @@ function audienceText(array $input, string $key, int $max = 100): string
     return $value;
 }
 
+/** Accept both existing single-type bookmarks and the Overview checkboxes. */
+function audienceActivityFilters(array $input): array
+{
+    $values = $input['activity_type'] ?? [];
+    if (!is_array($values)) $values = [$values];
+    $types = [];
+    foreach ($values as $value) {
+        $type = audienceText(['activity_type'=>$value], 'activity_type');
+        if ($type !== '') $types[] = $type;
+    }
+    return array_values(array_unique($types));
+}
+
 function audienceContactInput(array $input): array
 {
     $email = strtolower(audienceText($input, 'email', 254));

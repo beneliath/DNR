@@ -424,8 +424,10 @@ html.dark-mode .giving-method-cash{--method-color:#ff5072}
 .giving-emails td{white-space:normal;overflow-wrap:anywhere}
 @container(max-width:900px){.giving-emails:not([data-mm-card-table]) :is(th,td){padding-inline:12px}}
 .giving-emails [data-thank-you-email]{cursor:pointer}
-.giving-emails:not([data-mm-card-table]) [data-thank-you-email]:is(:hover,:focus-within) td{background:var(--audience-hover)}
+.giving-emails:not([data-mm-card-table]) [data-thank-you-email]:hover td{background:var(--audience-hover)}
+.giving-emails .email-reader-closed{--audience-row-hover:transparent;--audience-hover:transparent}
 .giving-emails button[aria-haspopup=dialog]{text-align:left;padding:0;min-height:0;max-width:100%;border:0;background:none;color:var(--audience-link);font:inherit;font-weight:600;white-space:normal;overflow-wrap:anywhere}
+.giving-emails button[aria-haspopup=dialog]:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 #giving-email-reader{overflow-wrap:anywhere;overscroll-behavior:contain}
 #giving-email-reader .dialog-heading{align-items:flex-start}
 #giving-email-reader .dialog-heading button{flex:none}

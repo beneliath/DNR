@@ -102,7 +102,7 @@ const visualDifference = (page, a, b) => page.evaluate(async ({a,b}) => {
                         assert.equal(await navigation.isVisible(),true,'top navigation remains available');
                         assert.ok(await navigation.evaluate(node=>{const r=node.getBoundingClientRect();return r.width>=44&&r.height>=44;}),'top navigation has a 44px touch target');
                         if(current==='profile'){
-                            const sizes=await page.locator('button.marketing-info,button.marketing-info>span').evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return [r.width,r.height];}));
+                            const sizes=await page.locator('button.marketing-info,button.marketing-info>svg').evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return [r.width,r.height];}));
                             assert.ok(Math.abs(sizes[0][0]-44)<1&&Math.abs(sizes[0][1]-44)<1,'information button has a square mobile touch target');
                             assert.ok(Math.abs(sizes[1][0]-17)<1&&Math.abs(sizes[1][1]-17)<1,'information ring remains circular');
                         }
@@ -126,7 +126,7 @@ const visualDifference = (page, a, b) => page.evaluate(async ({a,b}) => {
             await page.locator('.mm-mobile-filter-toggle').click();
             assert.equal(await page.locator('[popovertarget=filter-status]').isVisible(),true);
             await page.locator('[popovertarget=filter-status]').click();
-            assert.equal(await page.locator('#filter-status').isVisible(),true);
+            await page.locator('#filter-status').waitFor({state:'visible',timeout:3000});
             await page.keyboard.press('Escape');
 
             await page.locator('[data-audience-nav-toggle]').tap();
@@ -137,7 +137,7 @@ const visualDifference = (page, a, b) => page.evaluate(async ({a,b}) => {
 
             current='profile';await visit('http://mobile-workspace.test/audience.php');await settle(page);
             await page.locator('button.marketing-info').tap();
-            assert.equal(await page.locator('#marketing-status-help').isVisible(),true,'subscription help opens from the circular icon');
+            await page.locator('#marketing-status-help').waitFor({state:'visible',timeout:3000});
             await page.keyboard.press('Escape');
 
             current='templates'; await visit('http://mobile-workspace.test/audience.php'); await settle(page);

@@ -599,7 +599,9 @@ trait AudienceInbox
     public function sentDonorEmail(int $id, string $start, string $end): ?array
     {
         if (!$this->inboxAvailable()) return null;
-        return $this->one('SELECT t.subject, m.sender_email AS sender, t.sender_email AS recipient, m.occurred_at, m.body_text'
+        return $this->one('SELECT t.subject, m.sender_email AS sender, t.sender_email AS recipient, m.occurred_at, m.body_text,
+            (SELECT c.id FROM marketing_contacts c
+             WHERE c.id=t.contact_id AND c.audience_id=t.audience_id AND c.deleted_at IS NULL) AS contact_id'
             .self::SENT_DONOR_EMAILS.' AND m.id=?', [$this->audienceId, $start, $end, $id]);
     }
 

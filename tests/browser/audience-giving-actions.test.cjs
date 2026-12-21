@@ -123,6 +123,7 @@ function dashboard(query) {
                             const id=url.searchParams.get('id');
                             if (id!=='7' && id!=='64') return route.fulfill({status:404});
                             return route.fulfill({json:{subject:id==='7'?'Thank you <reader>':'X'.repeat(250),sender:'gratitude@example.test',
+                                contact_id:id==='7'?42:null,
                                 recipient:id==='7'?'reader@example.test':'donor64@example.test',sent:'Dec 14, 2026',body_text:'Thank you <b>reader</b>'}});
                         }
                         if (req.resourceType()==='fetch') {
@@ -458,12 +459,34 @@ function dashboard(query) {
             assert.equal(params.get('view'),'contacts');
             assert.deepEqual(JSON.parse(params.get('rules')),{match:'all',rules});
         }
+        const readerRow=list.locator('[data-thank-you-email="7"]');
+        const shading=()=>readerRow.evaluate(row=>[row,row.cells[0]].map(el=>getComputedStyle(el).backgroundColor));
+        await page.mouse.move(0,0);
+        const normalRow=await shading();
+        await readerRow.hover();
+        assert.notDeepEqual(await shading(),normalRow);
         await list.getByText('Thank you <reader>').click();
         const reader=page.locator('#giving-email-reader');
         await reader.locator('article').waitFor({state:'visible'});
         assert.equal(await reader.locator('[data-email-field=body_text]').textContent(),'Thank you <b>reader</b>');
         assert.equal(await reader.locator('button,input,textarea,[contenteditable]').count(),1);
+        const profile=reader.getByRole('link',{name:'reader@example.test'});
+        assert.equal(await profile.getAttribute('href'),'audience.php?view=contact&id=42');
+        assert.equal(await profile.getAttribute('target'),'_blank');
+        assert.equal(await profile.getAttribute('rel'),'noopener');
         await reader.getByRole('button',{name:'Close'}).click();
+        await reader.waitFor({state:'hidden'});
+        await page.mouse.move(0,0);
+        assert.deepEqual(await shading(),normalRow,'Closing the reader clears the row highlight');
+        assert.ok(await readerRow.locator('button[aria-haspopup=dialog]').evaluate(el=>el===document.activeElement));
+        await readerRow.locator('button[aria-haspopup=dialog]').click();
+        await reader.locator('article').waitFor({state:'visible'});
+        await page.keyboard.press('Escape');
+        await reader.waitFor({state:'hidden'});
+        assert.deepEqual(await shading(),normalRow,'Escape clears the row even with the pointer over it');
+        await page.mouse.move(0,0);
+        await readerRow.hover();
+        assert.notDeepEqual(await shading(),normalRow,'Hover works again after leaving the row');
         const emails=list.locator('.giving-emails');
         const columns=()=>emails.locator('thead th').evaluateAll(cells=>cells.map(cell=>cell.offsetWidth));
         const initial=await columns();
@@ -482,6 +505,8 @@ function dashboard(query) {
                 await subject.click();
                 await reader.locator('article').waitFor({state:'visible'});
                 assert.equal(await reader.locator('h2').textContent(),'X'.repeat(250));
+                assert.equal(await reader.locator('[data-email-field=recipient]').textContent(),'donor64@example.test');
+                assert.equal(await reader.getByRole('link').count(),0,'An unavailable profile must not reuse the previous link');
                 assert.ok(await reader.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
                 await reader.getByRole('button',{name:'Close'}).click();
             }

@@ -191,8 +191,19 @@ $query=$filters+['rules'=>json_encode($rules,JSON_THROW_ON_ERROR),'sort'=>$sort,
 $contact=['id'=>0,'version'=>0,'email'=>'','first_name'=>'','last_name'=>'','email_status'=>'non-subscribed','source'=>'Manual Entry','custom'=>[],'tag_ids'=>[],'group_ids'=>[],'language'=>'','timezone'=>'','is_archived'=>0,'consent_note'=>''];
 $events=[];$notes=[];$interactionHistory=[];$eventTotal=0;$eventSize=audiencePageSize($_GET,'activity_size');$eventPage=max(1,(int)($_GET['activity_page']??1));
 $tab=\Dnr\Http\RequestInput::enum($_GET,'tab',array_keys(audienceProfileTabs($canManage)),'overview');
-if($view==='contact'&&$id){try{$contact=array_replace($contact,$store->person($id));$eventFilter=audienceText($_GET,'activity_type');$days=(int)($_GET['activity_days']??30);if(!in_array($days,[0,7,30,90,365],true))$days=30;$activityYear=(int)($_GET['activity_year']??0);$activityRange=audienceText($_GET,'activity_range');if(preg_match('/^year:(20[0-9]{2})$/D',$activityRange,$rangeMatch))$activityYear=(int)$rangeMatch[1];elseif(in_array($activityRange,['30','90','0'],true)){$days=(int)$activityRange;$activityYear=0;}if($activityYear<2000||$activityYear>(int)gmdate('Y'))$activityYear=0;$notes=$store->all('SELECT * FROM marketing_notes WHERE contact_id=? ORDER BY id DESC',[$id]);}catch(InvalidArgumentException $e){http_response_code(404);exit($h($e->getMessage()));}}
 if($view==='contact'&&$id){
+    try {
+        $contact=array_replace($contact,$store->person($id));
+        $eventFilter=audienceActivityFilters($_GET);
+        $days=(int)($_GET['activity_days']??0);
+        if(!in_array($days,[0,7,30,90,365],true))$days=0;
+        $activityYear=(int)($_GET['activity_year']??0);
+        $activityRange=audienceText($_GET,'activity_range');
+        if(preg_match('/^year:([1-9][0-9]{3})$/D',$activityRange,$rangeMatch))$activityYear=(int)$rangeMatch[1];
+        elseif(in_array($activityRange,['0','7','30','90','365'],true)){$days=(int)$activityRange;$activityYear=0;}
+        if($activityYear<1000||$activityYear>(int)gmdate('Y'))$activityYear=0;
+        $notes=$store->all('SELECT * FROM marketing_notes WHERE contact_id=? ORDER BY id DESC',[$id]);
+    } catch(InvalidArgumentException $e){http_response_code(404);exit($h($e->getMessage()));}
     if ($tab === 'overview') {
         $profileActivity=$store->personActivity($id,$eventFilter,$days,$activityYear,$eventPage,$canManage,$eventSize);$eventPage=$profileActivity['page'];$events=$profileActivity['rows'];$eventTotal=$profileActivity['total'];$activityYears=$profileActivity['years'];
     }
@@ -222,6 +233,15 @@ if($view==='contact'&&$id){
         $givingDirection = \Dnr\Http\RequestInput::enum($_GET,'giving_direction',['asc','desc'],'desc');
         $givingOrder = $givingDirection === 'asc' ? 'ASC' : 'DESC';
         $givingPage = max(1, min((int)ceil($givingSummary['total'] / $givingLimit), (int)($_GET['giving_page'] ?? 1)));
+        $activityDonation = \Dnr\Http\RequestInput::positiveInt($_GET, 'donation');
+        $highlightedDonations = [];
+        if ($activityDonation) {
+            $matches = $store->activityDonations($id, $activityDonation, $givingManaged, $givingDirection);
+            if ($matches) {
+                $givingPage = 1 + intdiv((int)$matches[0]['row_num'] - 1, $givingLimit);
+                $highlightedDonations = array_map('intval', array_column($matches, 'id'));
+            }
+        }
         $givingRows = $store->all("SELECT *,SUM(amount) OVER (ORDER BY donated_at,id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running_total FROM marketing_donations WHERE contact_id=? ORDER BY donated_at $givingOrder,id $givingOrder LIMIT ? OFFSET ?", [$id, $givingLimit, ($givingPage - 1) * $givingLimit]);
     }
     $interactionHistory=$store->personInteractionHistory($id);
