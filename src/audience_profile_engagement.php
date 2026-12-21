@@ -29,7 +29,8 @@ trait AudienceProfileEngagement
         $page = max(1, min($page, (int)ceil($total / $size)));
         $rows = $includeRows && $total ? $this->all("SELECT thread_id, subject, source, source_ref, status, direction, sender, sent_at FROM (
                 SELECT t.id thread_id, t.subject, t.source, t.source_ref, t.status, m.direction,
-                    COALESCE(NULLIF(m.sender_name,''), NULLIF(m.sender_email,''), s.actor_label) sender,
+                    CASE WHEN ".self::DONOR_MAIL_SQL." AND m.direction='outbound' THEN m.sender_email
+                        ELSE COALESCE(NULLIF(m.sender_name,''), NULLIF(m.sender_email,''), s.actor_label) END sender,
                     COALESCE(s.delivery_started_at,m.occurred_at) sent_at,
                     ROW_NUMBER() OVER (PARTITION BY t.id ORDER BY COALESCE(s.delivery_started_at,m.occurred_at) DESC, m.id DESC) latest
                 $from
@@ -38,19 +39,15 @@ trait AudienceProfileEngagement
         return compact('rows', 'total', 'page', 'size');
     }
 
-    /** Fetch only the opened letter. A guessed thread or attachment ID cannot select a different profile. */
+    /** Fetch only the opened letter for this profile, without files from older imports. */
     public function personDonorLetter(int $person, int $thread): ?array
     {
-        $letter = $this->one("SELECT t.subject,t.sender_email AS connection_email,t.sender_verified,
+        return $this->one("SELECT t.subject,t.sender_email AS connection_email,t.sender_verified,
                 m.id,m.direction,m.body_text,m.occurred_at
             FROM marketing_inbox_threads t JOIN marketing_inbox_messages m
                 ON m.audience_id=t.audience_id AND m.thread_id=t.id AND m.id=t.last_message_id
             WHERE t.audience_id=? AND t.contact_id=? AND t.id=? AND t.status='done' AND ".self::DONOR_MAIL_SQL,
             [$this->audienceId, $person, $thread]);
-        if (!$letter) return null;
-        $letter['attachments'] = $this->all('SELECT id,filename FROM marketing_inbox_attachments
-            WHERE audience_id=? AND message_id=? ORDER BY id', [$this->audienceId, $letter['id']]);
-        return $letter;
     }
 
     /** Metadata only; Inbox content and bodies never enter the profile timeline. */

@@ -48,21 +48,28 @@ function claimProtonCorrespondence(mysqli $db, array $message): bool
     return true;
 }
 
-// Both directions share the same attachment, text and timestamp limits.
+// Standard Inbox correspondence retains supported files and reports unsupported ones.
 function protonCorrespondenceContent(array $message): array
 {
     require_once dirname(__DIR__, 2) . '/audience_inbox_runtime.php';
     $parts = array_map(static fn(array $part): array => [
         'filename' => $part['filename'], 'content' => base64_decode($part['data_base64'], true)
     ], $message['_inbox_attachments']);
-    [$text, $attachments] = audienceInboxInboundContent($message['body_text'], $message['attachment_names'], $parts);
+    [$message['body_text'], $attachments] = audienceInboxInboundContent($message['body_text'], $message['attachment_names'], $parts);
+    [$text, $date] = protonCorrespondenceTextAndDate($message);
+    return [$text, $attachments, $date];
+}
+
+function protonCorrespondenceTextAndDate(array $message): array
+{
+    $text = $message['body_text'];
     if (strlen($text) > AUDIENCE_INBOX_TEXT_BYTES) {
         $notice = "\n\n[Long message shortened here. The full text is available in Proton Mail.]";
         $text = mb_strcut($text, 0, AUDIENCE_INBOX_TEXT_BYTES - strlen($notice), 'UTF-8').$notice;
     }
     $date = $message['sent_at'];
     if ($date === null || strlen($date) !== 19 || $date < '1000-01-01' || $date > $message['received_at']) $date = $message['received_at'];
-    return [$text, $attachments, $date];
+    return [$text, $date];
 }
 
 /** Called inside the mailbox cursor transaction, only for the separate, read-only label. */
@@ -175,7 +182,10 @@ function fetchProtonReply(mysqli $db, Dnr\Infrastructure\ImapClient $mailbox, in
 
     $raw = $mailbox->fetchRawMessage($uid);
     try {
-        return ['target'=>$target, 'message'=>parseInboundEmail($raw, retainInboxAttachments: true)];
+        $message = $donorMailbox === null
+            ? parseInboundEmail($raw, retainInboxAttachments: true)
+            : parseInboundEmail($raw, textOnly: true);
+        return ['target'=>$target, 'message'=>$message];
     } catch (Throwable) {
         return null;
     }

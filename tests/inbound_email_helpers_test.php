@@ -276,6 +276,22 @@ expectInboundEmail(
         && str_contains($safeEmailHtml, '&lt;script&gt;escaped&lt;/script&gt;'),
     'email HTML must remain inert, reject unsupported destinations, and retain image-only web links without loading images.'
 );
+$letter = parseInboundEmail(implode("\r\n", [
+    'From: Gratitude <gratitude@example.org>', 'To: reader@example.org', 'Subject: Thank you',
+    'MIME-Version: 1.0', 'Content-Type: multipart/mixed; boundary=letter', '',
+    '--letter', 'Content-Type: text/html; charset=UTF-8', '',
+    '<p>Thank you! <a href="https://example.org/note">Read more</a></p>',
+    '<a href="https://example.org/logo"><img src="cid:signature"></a><img src="https://example.org/pixel.gif">',
+    '--letter', 'Content-Type: image/png', 'Content-ID: <signature>', 'Content-Disposition: inline; filename="logo.png"',
+    'Content-Transfer-Encoding: base64', '', base64_encode('signature'),
+    '--letter', 'Content-Type: application/pdf', 'Content-Disposition: attachment; filename="note.pdf"', '', '%PDF-test',
+    '--letter--', '',
+]), textOnly: true);
+expectInboundEmail(
+    $letter['body_text'] === 'Thank you! Read more (https://example.org/note)'
+        && $letter['attachment_names'] === [] && $letter['_inbox_attachments'] === [],
+    'Text-only letters keep written links and omit graphics, image-only destinations, filenames and file data.'
+);
 $linkedChron = renderChronLogEntryHtml(formatInboundEmailChronEntry($linkedEmail + ['id' => 43]));
 expectInboundEmail(
     str_contains($linkedChron, 'href="' . htmlspecialchars($linkUrl, ENT_QUOTES, 'UTF-8') . '"')

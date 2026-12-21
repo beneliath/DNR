@@ -2,7 +2,7 @@
 $profileHistory = ['view'=>'contact', 'id'=>$id, 'tab'=>'correspondence',
     'message_page'=>$correspondence['page'], 'message_size'=>$correspondence['size']];
 if ($donorLetter): ?>
-    <article class="audience-panel" id="donor-letter">
+    <article class="audience-panel">
         <a href="<?= $h($url($profileHistory)) ?>">← Back to Correspondence</a>
         <h2 class="preserve-lines"><?= $h($donorLetter['subject']) ?></h2>
         <p class="audience-help">Donor Correspondence · <?= $donorLetter['direction']==='inbound' ? 'Received from' : 'Sent to' ?>
@@ -11,12 +11,6 @@ if ($donorLetter): ?>
         </p>
         <hr>
         <div class="preserve-lines"><?= $h($donorLetter['body_text']) ?></div>
-        <?php if ($donorLetter['attachments']): ?>
-            <h3>Attachments</h3>
-            <ul><?php foreach ($donorLetter['attachments'] as $attachment): ?>
-                <li><a href="<?= $h($url($profileHistory + ['letter'=>$letterId, 'attachment'=>$attachment['id']])) ?>"><?= $h($attachment['filename']) ?></a></li>
-            <?php endforeach; ?></ul>
-        <?php endif; ?>
     </article>
 <?php return; endif; ?>
 <h2><?= array_filter($correspondence['rows'], 'audienceIsDonorMail') ? 'Message History' : 'Inbox Conversations' ?></h2>
@@ -27,7 +21,7 @@ if ($donorLetter): ?>
     <ul class="person-correspondence">
         <?php foreach ($correspondence['rows'] as $conversation):
             $donor = audienceIsDonorMail($conversation);
-            $destination = $donor ? $url($profileHistory + ['letter'=>(int)$conversation['thread_id']]).'#donor-letter'
+            $destination = $donor ? $url($profileHistory + ['letter'=>(int)$conversation['thread_id']])
                 : $url(['view'=>'inbox', 'status'=>$conversation['status'], 'thread'=>(int)$conversation['thread_id']]);
         ?>
             <li>

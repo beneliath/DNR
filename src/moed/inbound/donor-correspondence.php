@@ -16,9 +16,8 @@ function syncProtonDonorMail(mysqli $db, ImapClient $client, string $host, int $
         throw new RuntimeException('Invalid private donor correspondence settings.');
     }
     $activity = 0;
-    $mailboxes = [PROTON_DONOR_SENT=>'Sent', PROTON_DONOR_INBOX=>'INBOX'];
     $keys = [];
-    foreach ($mailboxes as $label=>$folder) {
+    foreach (PROTON_DONOR_FOLDERS as $label=>$folder) {
         $keys[$label] = inboundMailboxKey($host, $port, $username, $label.' / '.$alias);
     }
     try {
@@ -30,7 +29,7 @@ function syncProtonDonorMail(mysqli $db, ImapClient $client, string $host, int $
             }
             throw $error;
         }
-        foreach ($mailboxes as $label=>$folder) {
+        foreach (PROTON_DONOR_FOLDERS as $label=>$folder) {
             if (!$client->examineIfPresent($folder)) {
                 recordInboundMailboxFailure($db, $keys[$label], $label, new RuntimeException('Donor folder unavailable.'));
                 continue;
@@ -65,7 +64,7 @@ function protonDonorTarget(mysqli $db, array $message, array $mailbox, bool $inc
         return null;
     }
     $email = $incoming ? $sender : $message['to_addresses'][0];
-    // A duplicate Message-ID in this mailbox must never consume the shared gateway's receipt.
+    // Inbox and All Mail share receipts across folders and UID resets, independently of the shared gateway.
     $key = hash('sha256', "donor-mail-v1\0".$alias."\0".$message['deduplication_hash'], true);
     if (in_array($email, [$alias, $mailbox['username'], protonCorrespondenceRecipient()], true)
         || str_contains($email, '+mm.') || !protonCorrespondenceEnabled($db)
@@ -93,8 +92,8 @@ function importProtonDonorMail(mysqli $db, array $message, array $expected, arra
     $db->execute_query('INSERT IGNORE INTO inbound_email_import_receipts (deduplication_hash, imported_at)
         VALUES (?,UTC_TIMESTAMP())', [$target['key']]);
     if (!$db->affected_rows) return false;
-    [$text, $attachments, $date] = protonCorrespondenceContent($message);
+    [$text, $date] = protonCorrespondenceTextAndDate($message);
     $store = new AudienceStore($db, 1, 0, 'Proton Mail');
-    $store->recordDonorCorrespondence($target, $message, $incoming, $text, $attachments, $date);
+    $store->recordDonorCorrespondence($target, $message, $incoming, $text, $date);
     return true;
 }

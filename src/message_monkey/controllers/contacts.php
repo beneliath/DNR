@@ -198,15 +198,9 @@ if($view==='contact'&&$id){
         $donorLetter = null;
         $letterId = \Dnr\Http\RequestInput::positiveInt($_GET, 'letter');
         if ($tab === 'correspondence' && $letterId) {
+            if (isset($_GET['attachment'])) { http_response_code(404); exit('This attachment is unavailable.'); }
             $donorLetter = $store->personDonorLetter($id, $letterId);
             if (!$donorLetter) { http_response_code(404); exit('This letter is unavailable.'); }
-            if (isset($_GET['attachment'])) {
-                $file = $store->one('SELECT * FROM marketing_inbox_attachments WHERE audience_id=? AND message_id=? AND id=?',
-                    [$audienceId, $donorLetter['id'], \Dnr\Http\RequestInput::positiveInt($_GET, 'attachment') ?? 0]);
-                if (!$file) { http_response_code(404); exit('This attachment is unavailable.'); }
-                audienceDownloadMailAttachment($file);
-                return;
-            }
         }
         $correspondence = $store->personCorrespondence($id,
             \Dnr\Http\RequestInput::positiveInt($_GET,'message_page') ?? 1, audiencePageSize($_GET,'message_size'),

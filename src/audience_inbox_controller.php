@@ -97,7 +97,7 @@ function renderAudienceInbox(AudienceStore $store,array $audience,string $messag
                     $create = $action === 'inbox_add_sender';
                     $profile = $store->linkInboxSender($threadId, $version, $create);
                     if ($profile) {
-                        $redirect = 'audience.php?view=contact&id='.$profile.'&tab=correspondence&letter='.$threadId.'#donor-letter';
+                        $redirect = 'audience.php?view=contact&id='.$profile.'&tab=correspondence&letter='.$threadId;
                         $message = $create ? 'Non-subscribed connection added. The message is in Correspondence.'
                             : 'Donor message linked to this profile.';
                     } elseif ($create) {
@@ -133,7 +133,14 @@ function renderAudienceInbox(AudienceStore $store,array $audience,string $messag
         }
         if(isset($_GET['attachment'])){
             $a=$store->one('SELECT * FROM marketing_inbox_attachments WHERE audience_id=? AND id=?',[$store->audienceId,max(0,(int)$_GET['attachment'])]);if(!$a)throw new InvalidArgumentException('This attachment is unavailable.');
-            if($a['message_id']){$m=$store->one('SELECT thread_id FROM marketing_inbox_messages WHERE audience_id=? AND id=?',[$store->audienceId,$a['message_id']]);$store->inboxThread((int)($m['thread_id']??0));}else{$store->inboxDraft((int)$a['draft_id']);}
+            if ($a['message_id']) {
+                $m = $store->one('SELECT thread_id FROM marketing_inbox_messages WHERE audience_id=? AND id=?', [$store->audienceId,$a['message_id']]);
+                if (audienceIsDonorMail($store->inboxThread((int)($m['thread_id'] ?? 0)))) {
+                    throw new InvalidArgumentException('This attachment is unavailable.');
+                }
+            } else {
+                $store->inboxDraft((int)$a['draft_id']);
+            }
             audienceDownloadMailAttachment($a);
             return;
         }

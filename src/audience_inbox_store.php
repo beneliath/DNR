@@ -7,7 +7,7 @@ require_once __DIR__.'/audience_inbox_forward.php';
 trait AudienceInbox
 {
     use AudienceInboxCompose, AudienceInboxForward;
-    // Reuse message and attachment storage. Only unlinked donor mail needs the Inbox reader.
+    // Only unlinked donor mail needs the Inbox reader.
     private const DONOR_MAIL_SQL = "(t.source='direct' AND t.source_ref=".AUDIENCE_INBOX_DONOR_MAIL.")";
     private const INBOX_VISIBLE = "(NOT ".self::DONOR_MAIL_SQL." OR t.contact_id IS NULL)";
     // Linking a connection or marking a conversation done resolves the review without changing sender verification.
@@ -52,14 +52,15 @@ trait AudienceInbox
         $status=['configured'=>false,'address'=>'','latest'=>null,'verified_at'=>null];
         if ($this->audienceId === 1 && ($recipient = protonCorrespondenceRecipient()) !== null) {
             $status['proton_recipient'] = $recipient;
+            $labels = [PROTON_CORRESPONDENCE_MAILBOX, PROTON_CORRESPONDENCE_SENT_MAILBOX, PROTON_CORRESPONDENCE_REPLIES_MAILBOX,
+                ...array_keys(PROTON_DONOR_FOLDERS)];
             $checks = array_column($this->all('SELECT mailbox_label, MAX(last_checked_at) checked_at
-                FROM inbound_mailbox_state WHERE mailbox_label IN (?,?,?,?,?) GROUP BY mailbox_label',
-                [PROTON_CORRESPONDENCE_MAILBOX, PROTON_CORRESPONDENCE_SENT_MAILBOX, PROTON_CORRESPONDENCE_REPLIES_MAILBOX,
-                    PROTON_DONOR_SENT, PROTON_DONOR_INBOX]), 'checked_at', 'mailbox_label');
+                FROM inbound_mailbox_state WHERE mailbox_label IN ('.implode(',',array_fill(0,count($labels),'?')).')
+                GROUP BY mailbox_label', $labels), 'checked_at', 'mailbox_label');
             $status['proton_checked_at'] = $checks[PROTON_CORRESPONDENCE_MAILBOX] ?? null;
             $status['proton_sent_checked_at'] = $checks[PROTON_CORRESPONDENCE_SENT_MAILBOX] ?? null;
             $status['proton_replies_checked_at'] = $checks[PROTON_CORRESPONDENCE_REPLIES_MAILBOX] ?? null;
-            $status['donor_checks'] = array_intersect_key($checks, array_flip([PROTON_DONOR_SENT, PROTON_DONOR_INBOX]));
+            $status['donor_checks'] = array_intersect_key($checks, PROTON_DONOR_FOLDERS);
         }
         $gateway=(string)(getenv('DNR_INBOUND_ADDRESS')?:'');
         try{audienceInboxAddress($gateway,currentAccountKey(),1,accountMailSigningKey());}catch(InvalidArgumentException){return $status;}
@@ -356,7 +357,8 @@ trait AudienceInbox
     public function inboxMessages(int $thread,int $before=0,int $page=1,int $size=100):array
     {
         // Validate audience ownership without loading the contact and labels for every history page.
-        if (!$this->one('SELECT 1 FROM marketing_inbox_threads t WHERE audience_id=? AND id=? AND '.self::INBOX_VISIBLE, [$this->audienceId,$thread])) {
+        $source = $this->one('SELECT source,source_ref FROM marketing_inbox_threads t WHERE audience_id=? AND id=? AND '.self::INBOX_VISIBLE, [$this->audienceId,$thread]);
+        if (!$source) {
             throw new InvalidArgumentException('This conversation is unavailable in this audience.');
         }
         $size=audiencePageSize(['per_page'=>$size],'per_page',100);$page=max(1,$page);
@@ -373,7 +375,13 @@ trait AudienceInbox
         $events=[];$attachments=[];
         $mailIds=array_values(array_unique(array_filter(array_column($messages,'service_mail_id'))));
         if($mailIds)foreach($this->all('SELECT service_mail_id,event_type,event_at FROM marketing_inbox_delivery_events WHERE audience_id=? AND service_mail_id IN ('.implode(',',array_fill(0,count($mailIds),'?')).') ORDER BY id',[$this->audienceId,...$mailIds])as$row){$id=$row['service_mail_id'];unset($row['service_mail_id']);$events[$id][]=$row;}
-        if($messages)foreach($this->all('SELECT message_id,id,filename,mime_type,byte_size FROM marketing_inbox_attachments WHERE audience_id=? AND message_id IN ('.implode(',',array_fill(0,count($messages),'?')).') ORDER BY id',[$this->audienceId,...array_column($messages,'id')])as$row){$id=$row['message_id'];unset($row['message_id']);$attachments[$id][]=$row;}
+        if ($messages && !audienceIsDonorMail($source)) {
+            foreach ($this->all('SELECT message_id,id,filename,mime_type,byte_size FROM marketing_inbox_attachments WHERE audience_id=? AND message_id IN ('.implode(',',array_fill(0,count($messages),'?')).') ORDER BY id',[$this->audienceId,...array_column($messages,'id')]) as $row) {
+                $id = $row['message_id'];
+                unset($row['message_id']);
+                $attachments[$id][] = $row;
+            }
+        }
         $forwards = $this->inboxAcceptedForwards(array_column($messages, 'id'));
         $parents = $this->inboxNoteParents($messages, $thread, $before, $page, $size);
         foreach ($messages as &$m) {
@@ -564,8 +572,8 @@ trait AudienceInbox
         return $message;
     }
 
-    /** One independent, read-only profile item per letter. No delivery, notification or consent writes. */
-    public function recordDonorCorrespondence(array $target, array $message, bool $incoming, string $text, array $attachments, string $date): void
+    /** One text-only, read-only profile item per letter. No delivery, notification or consent writes. */
+    public function recordDonorCorrespondence(array $target, array $message, bool $incoming, string $text, string $date): void
     {
         $subject = mb_substr(trim($message['subject']), 0, 250) ?: '(No subject)';
         $name = mb_substr($message['sender_name'], 0, 100);
@@ -580,7 +588,7 @@ trait AudienceInbox
             'source_key'=>bin2hex($target['key']), 'rfc_message_id'=>$target['id'],
             'references_json'=>'[]', 'sender_email'=>$message['sender_address'], 'sender_name'=>$name,
             'body_text'=>$text, 'body_html'=>'', 'occurred_at'=>$date,
-        ], $attachments);
+        ], []);
         $this->write('UPDATE marketing_inbox_threads SET last_message_id=?,last_inbound_id=? WHERE audience_id=? AND id=?',
             [$id, $incoming ? $id : 0, $this->audienceId, $thread]);
     }

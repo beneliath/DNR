@@ -889,21 +889,25 @@ label. **Sent** checks start once there is a verified, linked personal thread.
 
 #### Donor thank-you correspondence
 
-An optional login on the correspondence Bridge reads the **Sent** and
-**Inbox** folders of the Proton account that owns the donor thank-you alias.
-It scans existing messages on the first sync and new mail on subsequent
-checks. No label, campaign tracking or previous message is required.
+An optional login on the correspondence Bridge reads **Sent**, **Inbox** and
+**All Mail** for the Proton account that owns the donor thank-you alias.
+The first scan of each folder includes existing messages. Subsequent checks
+pick up new mail. No label, campaign tracking or previous message is required.
 
 - In **Sent**, MessageMonkey checks for the exact alias in **From** and one
   active audience connection in **To**. Unmatched sent mail stays in Proton.
-- In **Inbox**, the alias must be the sole **To** address. A sender verified
-  by Bridge who matches one active connection goes directly to that profile.
+- **Inbox** and **All Mail** capture messages addressed solely to the exact
+  alias in **To**, including replies filed outside the Inbox. A message that
+  appears in both folders is imported once. A sender verified by Bridge who
+  matches one active connection goes directly to that profile.
   Unmatched or unverified senders appear in **Inbox → Needs Review**. Check
   the sender before linking a matching connection or choosing **Add to Audience
   as Non-Subscribed**. The letter then opens on the profile and leaves the
   Inbox. A new connection records **Donor correspondence** as its source.
 - Open **Connection Profile → Correspondence** and select a **Donor
-  Correspondence** entry to read the dated message and supported attachments.
+  Correspondence** entry to read the message from the top of the profile.
+  **Sent by** shows the From address used for that letter. MessageMonkey imports
+  the text only. Open the original in Proton to view images and attachments.
   Each sent or received email has its own read-only entry. Matched letters
   generate no Inbox alerts or tasks and leave subscription settings unchanged.
   Continue sending donor thank-you mail in Proton.
@@ -946,8 +950,10 @@ account, so secure the host and plan for the additional disk space.
 3. Set `DNR_DONOR_CORRESPONDENCE_FILE=./secrets/donor-correspondence.json`
    in the primary host’s private `.env`. Only the correspondence worker
    receives this file. Run `scripts/proton_bridge_cli.sh start-correspondence`
-   and `scripts/proton_bridge_cli.sh status-correspondence`. Check both donor
-   folder timestamps and the regular labels in **Inbox → Manage Sources**.
+   and `scripts/proton_bridge_cli.sh status-correspondence`. Check all three
+   donor folder timestamps and the regular labels in **Inbox → Manage Sources**.
+   If **All Mail** is unavailable, check the [Show All Mail setting in Bridge](https://proton.me/support/comprehensive-guide-to-bridge-settings).
+   Sent and Inbox checks continue while All Mail is hidden.
    Use **Operations** to check for backlogs or failures. Confirm a known
    exchange on the intended profile. The initial history can take several
    passes to finish.
