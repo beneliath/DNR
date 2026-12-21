@@ -32,6 +32,10 @@ try{
   $store->event($person,'pagination_fixture',['row'=>$i]);
   if($i>1)$store->inboxReceive('direct',0,'pagination-'.$suffix.'-1@example.test','Pagination fixture','Conversation '.$prefix,'Message '.$i,hash('sha256','reply-'.$suffix.'-'.$i),true,[],$thread);
  }
+ $activity=$client('audience.php?'.http_build_query(['view'=>'contact','id'=>$person,'activity_type'=>'pagination_fixture','activity_size'=>10,'activity_page'=>2]));
+ $dom=new DOMDocument();@$dom->loadHTML($activity['body']);$xpath=new DOMXPath($dom);
+ paginationHttpExpect($activity['status']===200 && $xpath->query('//div[@class="audience-timeline"]/article')->length===70
+     && $xpath->query('//nav[@data-mm-pagination]')->length===0, 'Contact activity shows all 70 matching events without a pager');
  $cases=[
   ['Connections',['q'=>$prefix],'Connection Pages','page','per_page','//*[@data-person-select]'],
   ['Campaigns',['view'=>'campaigns','search'=>$prefix],'Campaign Pages','page','per_page','//*[@data-campaign-action="edit"]'],
@@ -43,7 +47,6 @@ try{
   ['Files',['view'=>'content','search'=>$prefix],'Content Pages','page','per_page',null],
   ['Responses',['view'=>'collection-report','id'=>$form],'Response Pages','page','per_page','//table[@data-mm-paginated-table]/tbody/tr'],
   ['Runs',['view'=>'flow-report','id'=>$flow],'Execution Pages','page','per_page','//*[contains(concat(" ",normalize-space(@class)," ")," flow-run ")]'],
-  ['Contact activity',['view'=>'contact','id'=>$person,'activity_type'=>'pagination_fixture','activity_days'=>0],'Connection Activity Pages','activity_page','activity_size',null],
   ['Export History',['view'=>'jobs','kind'=>'export'],'Export History Pages','history_page','history_size',null],
   ['Conversation messages',['view'=>'inbox','thread'=>$thread],'Conversation Message Pages','message_page','message_size',null],
  ];

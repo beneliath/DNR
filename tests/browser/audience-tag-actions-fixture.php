@@ -23,7 +23,8 @@ if(($argv[6]??'')==='unknown-dates')foreach($tags as&$tag)$tag['created_at']=nul
 if(($_GET['definition_status']??'')==='archived')foreach($tags as&$tag)$tag['archived_at']='2026-10-23 12:00:00';
 unset($tag);
 if($view==='contact'){
-    $id=7;$tab=($_GET['tab']??'')==='giving'?'giving':'overview';$events=$notes=$activityYears=[];$eventTotal=$activityYear=$days=0;$eventSize=25;$eventPage=1;$eventFilter=[];
+    $id=7;$tab=($_GET['tab']??'')==='giving'?'giving':'overview';$events=$notes=$activityYears=[];$eventTotal=$activityYear=$days=0;$eventFilter=[];
+    $activityDirection=($_GET['activity_direction']??'')==='asc'?'asc':'desc';
     if(isset($_GET['fixture_activity'])){
         $campaign=['campaign_id'=>57,'campaign'=>'December newsletter'];
         $activity=[
@@ -32,7 +33,7 @@ if($view==='contact'){
             ['tags_changed','Example User',[]],
             ['email_hard-bounce','Email activity',['bounce'=>['status'=>'5.1.1','feedback_id'=>str_repeat('abc123',35)]]],
             ['inbox_forward','Example User',['thread_id'=>31,'subject'=>'A question','recipients'=>[['state'=>'accepted','email'=>'team@example.test']]]],
-            ['donation_added','Example User',['donation_id'=>2]],
+            ['donation_added','Example User',['donation_id'=>2,'amount'=>'50.00']],
             ['thank_you_sent','Example User',['subject'=>'With gratitude','letter_id'=>32]],
             ['contact_updated','Example User',[]],
             ['contact_added','Example User',['consent_note'=>'Newsletter signup']],
@@ -41,6 +42,7 @@ if($view==='contact'){
             $events[]=['event_type'=>$type,'actor_label'=>$actor,'details_json'=>json_encode($detail),
                 'created_at'=>sprintf('2026-12-15 16:%02d:00',57-$index)];
         }
+        if($activityDirection==='asc')$events=array_reverse($events);
         $eventTotal=count($events);
         $profileActivity=['types'=>[...array_column($events,'event_type'),'dates_restored']];
     }

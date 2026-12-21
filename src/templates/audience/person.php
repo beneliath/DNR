@@ -1,15 +1,20 @@
 <a class="audience-back" href="<?= $h($url()) ?>">← Back to All Connections</a>
 <?php if(!$id): include __DIR__.'/person-form.php'; else: ?>
-<?php $profileName=trim(trim($contact['first_name']??'').' '.trim($contact['last_name']??'')); ?>
+<?php $profileName=trim(trim($contact['first_name']??'').' '.trim($contact['last_name']??'')); $canBrief=$canManage&&aiCoachEnabled(); ?>
 <div class="audience-person-layout">
     <aside class="audience-person-summary">
         <section class="audience-panel subtle person-marketing-card">
-            <?php if($profileName!==''): ?>
-                <h2 class="person-identity"><?= $h($profileName) ?></h2>
-                <p class="person-email" title="<?= $h($contact['email']) ?>"><?= $h($contact['email']) ?></p>
-            <?php else: ?>
-                <h2 class="person-identity person-email" title="<?= $h($contact['email']) ?>"><?= $h($contact['email']) ?></h2>
-            <?php endif; ?>
+            <div class="person-heading">
+                <?php if($profileName!==''): ?>
+                    <h2 class="person-identity"><?= $h($profileName) ?></h2>
+                <?php else: ?>
+                    <h2 class="person-identity person-email" title="<?= $h($contact['email']) ?>"><?= $h($contact['email']) ?></h2>
+                <?php endif; ?>
+                <?php if($canBrief): ?>
+                    <button type="button" class="person-briefing-trigger" data-connection-briefing="<?= (int)$id ?>" aria-label="Generate AI Connection Briefing" aria-haspopup="dialog" aria-controls="connection-briefing"<?= audienceTooltip('Generate AI Connection Briefing') ?>><?php audienceNavIcon('sparkles'); ?></button>
+                <?php endif; ?>
+            </div>
+            <?php if($profileName!==''): ?><p class="person-email" title="<?= $h($contact['email']) ?>"><?= $h($contact['email']) ?></p><?php endif; ?>
             <p class="audience-help">Created on <?= $h(audienceProfileDate($contact['created_at'])) ?></p><hr>
             <div class="section-title"><h3>Subscription Status <button type="button" class="marketing-info" popovertarget="marketing-status-help" aria-label="What Do These Statuses Mean?"><?php audienceNavIcon('info'); ?></button></h3><?php if($canManage): ?><button class="text-button" data-open-dialog="edit-marketing">Edit</button><?php endif; ?></div>
             <div class="person-marketing-actions">
@@ -23,6 +28,7 @@
             </div>
             <?php if($contact['is_archived']): ?><p class="audience-notice">Archived · excluded from campaigns</p><?php endif; ?>
         </section>
+        <?php if($canBrief) include __DIR__.'/person-briefing.php'; ?>
         <section class="audience-panel subtle person-giving-card" aria-labelledby="person-giving-title">
             <div>
                 <h3 id="person-giving-title">All-Time Giving</h3>

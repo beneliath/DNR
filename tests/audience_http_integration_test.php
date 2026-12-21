@@ -9,7 +9,7 @@ function audienceHttpExpect(bool $condition,string $message):void{global $checks
 function audienceHttpCsrf(array $response):string{preg_match('/name="csrf_token"[^>]*value="([^"]+)"/',$response['body'],$m);if(empty($m[1]))preg_match('/"csrf":"([^"]+)"/',$response['body'],$m);if(empty($m[1]))throw new RuntimeException('Missing Audience CSRF: '.$response['status']);return html_entity_decode($m[1],ENT_QUOTES);}
 $clients=[];$clientUserIds=[];$cookies=[];$suffix=bin2hex(random_bytes(5));
 try{
-    foreach(['admin'=>'admin','editor'=>'editor','reviewer'=>'reviewer','queue-editor'=>'editor']as$clientKey=>$role){
+    foreach(['admin'=>'admin','editor'=>'editor','reviewer'=>'reviewer','queue-editor'=>'editor','brief-editor'=>'editor']as$clientKey=>$role){
         $username='audience-'.$clientKey.'-'.$suffix;$password=bin2hex(random_bytes(16));
         $conn->execute_query('INSERT INTO users(username,password,role) VALUES (?,?,?)',[$username,password_hash($password,PASSWORD_DEFAULT),$role]);
         $clientUserIds[$clientKey]=(int)$conn->insert_id;
@@ -170,7 +170,7 @@ try{
     $after=$profileStore->person($pid);audienceHttpExpect($after['group_ids']===[]&&$after['tag_ids']===$before['tag_ids']&&$after['email_status']==='subscribed','Group edits do not remove tags or consent');
     $conn->execute_query("INSERT INTO marketing_contact_events(contact_id,actor_label,event_type,details_json,created_at) VALUES (?,'Historical fixture','contact_updated','{}','2020-06-15 10:00:00')",[$pid]);
     $yearPage=$editor($profilePath.'&activity_range=year:2020');
-    audienceHttpExpect(str_contains($yearPage['body'],'Historical fixture')&&str_contains($yearPage['body'],'name="activity_range" value="year:2020" checked')&&str_contains($yearPage['body'],'1–1 of 1'),'Activity year filter returns the selected calendar year only');
+    audienceHttpExpect(str_contains($yearPage['body'],'Historical fixture')&&str_contains($yearPage['body'],'name="activity_range" value="year:2020" checked')&&str_contains($yearPage['body'],'<span>1 event</span>'),'Activity year filter returns the selected calendar year only');
     $bulkTagId=$profileStore->saveTag('HTTP bulk delete',0,0);
     $bulkPost=['csrf_token'=>$token,'action'=>'delete_selected_definitions','kind'=>'tags','selected_ids'=>[$bulkTagId],'versions'=>[$bulkTagId=>1]];
     audienceHttpExpect($reviewer($path,array_replace($bulkPost,['csrf_token'=>$reviewToken]))['status']===403,'Bulk definition deletion denies reviewers');

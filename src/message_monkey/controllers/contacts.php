@@ -189,7 +189,7 @@ if ($view === 'contacts') {
 }
 $query=$filters+['rules'=>json_encode($rules,JSON_THROW_ON_ERROR),'sort'=>$sort,'direction'=>$direction,'per_page'=>$pageSize];if($segment)$query['segment']=(int)$segment['id'];
 $contact=['id'=>0,'version'=>0,'email'=>'','first_name'=>'','last_name'=>'','email_status'=>'non-subscribed','source'=>'Manual Entry','custom'=>[],'tag_ids'=>[],'group_ids'=>[],'language'=>'','timezone'=>'','is_archived'=>0,'consent_note'=>''];
-$events=[];$notes=[];$interactionHistory=[];$eventTotal=0;$eventSize=audiencePageSize($_GET,'activity_size');$eventPage=max(1,(int)($_GET['activity_page']??1));
+$events=[];$notes=[];$interactionHistory=[];$eventTotal=0;
 $tab=\Dnr\Http\RequestInput::enum($_GET,'tab',array_keys(audienceProfileTabs($canManage)),'overview');
 if($view==='contact'&&$id){
     try {
@@ -205,7 +205,9 @@ if($view==='contact'&&$id){
         $notes=$store->all('SELECT * FROM marketing_notes WHERE contact_id=? ORDER BY id DESC',[$id]);
     } catch(InvalidArgumentException $e){http_response_code(404);exit($h($e->getMessage()));}
     if ($tab === 'overview') {
-        $profileActivity=$store->personActivity($id,$eventFilter,$days,$activityYear,$eventPage,$canManage,$eventSize);$eventPage=$profileActivity['page'];$events=$profileActivity['rows'];$eventTotal=$profileActivity['total'];$activityYears=$profileActivity['years'];
+        $activityDirection=\Dnr\Http\RequestInput::enum($_GET,'activity_direction',['asc','desc'],'desc');
+        $profileActivity=$store->personActivity($id,$eventFilter,$days,$activityYear,$canManage,$activityDirection);
+        $events=$profileActivity['rows'];$eventTotal=$profileActivity['total'];$activityYears=$profileActivity['years'];
     }
     if ($canManage) {
         $donorLetter = null;

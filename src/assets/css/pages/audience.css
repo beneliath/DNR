@@ -855,6 +855,37 @@ html.dark-mode .audience-brand>.audience-logo-wrap{background:transparent}
 .person-create-tag textarea{display:block;width:100%;margin-top:6px}
 .person-tag-actions{display:flex;justify-content:flex-end;gap:8px;padding:0 16px 16px}
 .person-marketing-card{padding:20px;overflow:hidden}
+.person-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.person-heading .person-identity{min-width:0}
+button.person-briefing-trigger{display:inline-grid;place-items:center;flex:none;width:34px;height:34px;min-height:0;padding:0;border-radius:9px;border:1px solid var(--audience-border);background:var(--audience-heading-bg);color:var(--audience-link)}
+button.person-briefing-trigger:is(:hover,:focus-visible){color:var(--audience-link);border-color:currentColor;background:var(--audience-hover)}
+.person-briefing-trigger svg,.person-briefing svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+dialog.person-briefing{width:940px;max-width:calc(100vw - 32px);max-height:calc(100dvh - 32px);padding:clamp(16px,4vw,28px);border-radius:14px;overflow-wrap:anywhere}
+.person-briefing .dialog-heading{border-bottom:1px solid var(--audience-border);padding-bottom:15px;margin-bottom:18px;gap:10px}
+.person-briefing .dialog-heading h2{display:flex;gap:10px;align-items:center;font-size:var(--mm-dialog-title-size)}
+.person-briefing .dialog-heading svg{color:var(--audience-link);width:24px;height:24px}
+.person-briefing .briefing-name{font-size:calc(20px * var(--audience-font-scale, 1));font-weight:600;margin:0}
+.person-briefing .briefing-location{margin:2px 0 0;color:var(--audience-muted)}
+.person-briefing .briefing-facts{display:flex;flex-wrap:wrap;gap:14px 32px;margin:18px 0 0;padding:16px;border-radius:9px;background:var(--audience-heading-bg)}
+.person-briefing .briefing-facts>div{flex:auto;min-width:0}
+.person-briefing .briefing-facts dt{font-size:calc(13px * var(--audience-font-scale, 1));color:var(--audience-muted)}
+.person-briefing .briefing-facts dd{margin:4px 0 0;font-weight:600;line-height:1.45}
+.person-briefing .briefing-highlights ul{padding-left:20px;margin:0;line-height:1.5}
+.person-briefing .briefing-highlights li+li{margin-top:4px}
+.person-briefing .briefing-highlights li::marker{color:var(--audience-link)}
+.person-briefing section{margin-top:18px}
+.person-briefing section h3{font-size:calc(16px * var(--audience-font-scale, 1));font-weight:600;margin:0 0 4px}
+.person-briefing section p{margin:0;line-height:1.55}
+.person-briefing [data-briefing-status]{margin:16px 0 0;color:var(--audience-link)}
+.person-briefing [data-briefing-disclosure]{margin:16px 0 0;line-height:1.5}
+.person-briefing .dialog-actions{justify-content:flex-end;flex-wrap:wrap;gap:10px;padding-top:18px;margin-top:18px;border-top:1px solid var(--audience-border)}
+.person-briefing .dialog-actions [data-close-dialog]{margin-right:auto}
+.person-briefing [data-briefing-copy]{display:inline-flex;align-items:center;gap:8px}
+.person-briefing [data-briefing-copy] svg{width:16px;height:16px}
+@media(max-width:600px){
+    .person-briefing .briefing-facts{flex-direction:column;gap:10px}
+    .person-briefing .dialog-actions button{width:100%;justify-content:center}
+}
 .person-marketing-card .section-title h3{font-size:calc(20px * var(--audience-font-scale, 1));display:flex;gap:10px;align-items:center}
 button.marketing-info{display:inline-flex;align-items:center;justify-content:center;flex:none;width:17px;height:17px;min-height:0;padding:0;border:0;background:transparent;color:var(--audience-muted)}
 button.marketing-info>svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -908,15 +939,27 @@ button.marketing-info>svg{width:17px;height:17px;fill:none;stroke:currentColor;s
 .person-correspondence .audience-status{white-space:nowrap;color:var(--audience-text)}
 .person-correspondence svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
 /* Profile activity responds to the space left by the connection summary and sidebar. */
-.profile-activity{container:profile-activity / inline-size;--activity-spacing:28px;margin-bottom:var(--activity-spacing)}
+.profile-activity{container:profile-activity / inline-size}
 .activity-filters{
   --activity-trigger-size:calc(14px * var(--audience-font-scale,1));
   --activity-option-size:var(--mm-control-font-size);
-  gap:10px 16px;margin-bottom:var(--activity-spacing);
+  display:grid;grid-template-columns:1fr auto 1fr;gap:10px 16px;margin-bottom:28px;
 }
 .activity-heading,.activity-picker{display:flex;align-items:center;gap:8px;min-width:0;color:var(--audience-muted);font-size:calc(13px * var(--audience-font-scale,1))}
-.activity-heading{align-items:baseline;gap:10px;margin-right:auto}
+.activity-heading{align-items:baseline;gap:10px;min-width:max-content}
 .activity-heading h2{color:var(--audience-text);font-size:calc(20px * var(--audience-font-scale,1))}
+.activity-order{display:flex;align-items:center;justify-self:center;gap:9px;font-size:calc(14px * var(--audience-font-scale,1));color:var(--audience-muted)}
+.activity-filters .activity-order label{display:flex;align-items:center;min-height:38px;cursor:pointer;overflow-wrap:normal}
+.activity-order label:has(:checked){color:var(--audience-link);font-weight:600}
+.activity-order label:hover{color:var(--audience-text)}
+.activity-order-switch::before{
+  content:"";width:36px;height:20px;border-radius:12px;
+  background:radial-gradient(circle,white 6.5px,transparent 7.5px) left center/20px 100% no-repeat var(--audience-primary);
+}
+.activity-order:has(#activity-desc:checked) .activity-order-switch::before{background-position:right center}
+.activity-order:has(:focus-visible) .activity-order-switch::before{outline:2px solid var(--audience-link);outline-offset:3px}
+.activity-pickers{display:flex;justify-content:flex-end;gap:16px;min-width:400px}
+.activity-picker>label{white-space:nowrap}
 .activity-picker .audience-filter-trigger{
   --mm-control-font-size:var(--activity-trigger-size);
   position:relative;width:204px;justify-content:flex-start;padding:6px 33px 6px 10px;font-weight:400;
@@ -942,14 +985,24 @@ button.marketing-info>svg{width:17px;height:17px;fill:none;stroke:currentColor;s
 }
 .activity-filter-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;border-top:1px solid var(--audience-border);font-size:calc(14px * var(--audience-font-scale,1))}
 .activity-filter-actions .text-button{color:var(--audience-link);white-space:nowrap}
-@container profile-activity (width < 640px){
-  .activity-filters{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px}
-  .activity-heading{grid-column:1/-1}
-  .activity-picker{flex-direction:column;align-items:stretch;gap:5px}
+@container profile-activity (width >= 960px){
+  .activity-picker:last-child{flex:none}
+  #activity-range-trigger{width:144px}
+}
+@container profile-activity (width < 960px){
+  .activity-pickers{grid-column:1/-1;min-width:0;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
   .activity-picker .audience-filter-trigger{width:100%}
 }
-@container profile-activity (width < 400px){
+@container profile-activity (width < 640px){
+  .activity-pickers{gap:12px}
+  .activity-picker{flex-direction:column;align-items:stretch;gap:5px}
+}
+@container profile-activity (width < 500px){
   .activity-filters{grid-template-columns:minmax(0,1fr)}
+  .activity-order{font-size:13px;gap:7px}
+}
+@container profile-activity (width < 400px){
+  .activity-pickers{grid-template-columns:minmax(0,1fr)}
 }
 .audience-timeline{
   --columns:3;--gap:20px;--row-gap:24px;
@@ -982,8 +1035,8 @@ html.dark-mode .activity-symbol[data-icon=alert]{color:#ff8c82}
 html.dark-mode .activity-symbol[data-icon=send]{color:#87b8ff}
 .audience-timeline .settings-details{grid-template-columns:minmax(0,1fr);gap:2px;margin-top:8px}
 .audience-timeline .settings-details dd{margin-bottom:6px}
-/* Each card after the first receives one connector. At row breaks, return from
-   the center of the previous row's last card to the first card in this row. */
+/* Every card after the first owns one connector. Point toward the newer card,
+   including the turn between rows and the single-column mobile layout. */
 .activity-across,.activity-turn{
   display:none;position:absolute;pointer-events:none;overflow:visible;
   fill:none;stroke:var(--activity-stroke);stroke-width:var(--activity-stroke-width);stroke-linejoin:round;stroke-linecap:round;
@@ -997,6 +1050,7 @@ html.dark-mode .activity-symbol[data-icon=send]{color:#87b8ff}
 }
 .audience-timeline article+article .activity-turn{display:var(--turn,none)}
 .activity-turn path:last-child{transform:translateX(100%)}
+.audience-timeline[data-direction=asc] :is(.activity-across path,.activity-turn){transform-origin:center;transform:rotate(180deg)}
 @container profile-activity (width >= 1400px){
   .audience-timeline{--columns:6}
   .audience-timeline article:nth-child(6n+1){--across:none;--turn:block}

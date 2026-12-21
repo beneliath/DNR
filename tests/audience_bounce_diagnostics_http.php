@@ -21,7 +21,7 @@
             &&!str_contains($row['details_json'],'OTHER-RECIPIENT-PRIVATE')&&!str_contains($row['details_json'],'RAW-HEADER-PRIVATE'),
             'Campaign and contact history retain only the matched bounce diagnostics');
     }
-    $activity=$campaignStore->personActivity($contactId,'email_hard-bounce',0,0,1,false);
+    $activity=$campaignStore->personActivity($contactId,'email_hard-bounce',0,0,false);
     audienceHttpExpect(count(array_filter($activity['rows'],static fn($row)=>(audienceJson($row['details_json'])['bounce']['diagnostic_code']??'')===$diagnostic))===1,
         'Filtered campaign bounce history preserves the original diagnostics');
     // Simulate the status-only records written before this feature.

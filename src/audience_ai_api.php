@@ -16,8 +16,20 @@ try{
             audienceAiRespond(audienceAiHistory($store,$actor,$role));
         }
         $uuid=audienceText($_GET,'request_id',36);$owned=audienceAiOwnedRequest($db,$actor,$role,$uuid);
-        if(!$owned||!audienceAiCanAccess($role,$owned['manual_topic']==='audience-ai:analytics'?'analytics':'content'))audienceAiRespond(['error'=>'Suggestion not found.'],404);
-        releaseApplicationSessionLock();$status=audienceAiRequestStatus($db,$actor,$role,$uuid,$owned['manual_topic']==='audience-ai:analytics'?'analytics':'content')??['state'=>'interrupted'];
+        $mode=substr($owned['manual_topic']??'',strlen('audience-ai:'));
+        if(!$owned||!audienceAiCanAccess($role,$mode))audienceAiRespond(['error'=>'Suggestion not found.'],404);
+        if($mode==='briefing'){
+            $person=\Dnr\Http\RequestInput::positiveInt($_GET,'contact_id');
+            if(!$person||$person!==(audienceJson($owned['ui_state_json'])['contact_id']??null))audienceAiRespond(['error'=>'Briefing not found.'],404);
+        }
+        releaseApplicationSessionLock();$status=audienceAiRequestStatus($db,$actor,$role,$uuid,$mode)??['state'=>'interrupted'];
+        if($mode==='briefing'&&isset($status['response']['briefing_ciphertext'])){
+            $store->person($person);
+            $brief=audienceJson(\Dnr\Security\ApplicationKey::open($status['response']['briefing_ciphertext']));
+            if(($brief['contact_id']??null)!==$person)audienceAiRespond(['error'=>'Briefing not found.'],404);
+            unset($status['response']['briefing_ciphertext']);
+            $status['response']['briefing']=$brief;
+        }
         if(($_GET['action']??'')==='contacts'){
             if($owned['manual_topic']!=='audience-ai:analytics'||($status['response']['purpose']??'')!=='audience-ai')throw new DomainException('Contact results not found.');
             $evidence=$status['response']['evidence']??[];$tableId=audienceText($_GET,'table_id',80);$offset=audienceText($_GET,'offset',7);
@@ -49,7 +61,7 @@ try{
     }
     if($action==='cancel'){
         $uuid=audienceText($input,'request_id',36);$owned=audienceAiOwnedRequest($db,$actor,$role,$uuid);
-        if(!$owned||!audienceAiCanAccess($role,$owned['manual_topic']==='audience-ai:analytics'?'analytics':'content'))audienceAiRespond(['error'=>'Suggestion not found.'],404);
+        if(!$owned||!audienceAiCanAccess($role,substr($owned['manual_topic'],strlen('audience-ai:'))))audienceAiRespond(['error'=>'Suggestion not found.'],404);
         releaseApplicationSessionLock();audienceAiRespond(['saved'=>aiCoachCancelRequest($db,$actor,$role,$uuid)]);
     }
     if($action==='save_template'){
@@ -82,6 +94,9 @@ try{
     $request['display_timezone']=userDisplayTimezoneName();
     if($request['mode']==='analytics'){
         $request['analysis_scope']=audienceAiAnalysisScope(is_array($input['window']??null)?$input['window']:[],$role);
+    }elseif($request['mode']==='briefing'){
+        $store->person($request['contact_id']);
+        if(!empty($input['parent']))throw new InvalidArgumentException('Start a new briefing for this connection.');
     }else{
         $settings=$store->contentSettings()['settings'];
         $request['brand']=['name'=>mb_substr((string)($store->one('SELECT name FROM marketing_audiences WHERE id=1')['name']??''),0,100),'styles'=>array_intersect_key($settings['brand']['styles']??[],array_flip(['font','fontSize','text','button','body']))];
@@ -96,9 +111,11 @@ try{
     }
     $envelope=['role'=>$role,'page'=>'audience.php','step'=>'audience-ai','question'=>$request['prompt']?:ucfirst($request['operation']).' selected text','history'=>[],'topic'=>'audience-ai:'.$request['mode'],'request_id'=>$request['request_id'],'ui'=>['purpose'=>'audience-ai','mode'=>$request['mode'],'operation'=>$request['operation']]];
     if($request['mode']==='content')$envelope['ui']['writing_input']=array_intersect_key($request,array_flip(['text','subject','prompt','operation','tone']));
+    if($request['mode']==='briefing')$envelope['ui']['contact_id']=$request['contact_id'];
     $created=false;$historyId=aiCoachRecordRequest($db,$envelope,$actor,$created);
     if($historyId===null)audienceAiRespond(['error'=>'The request could not be saved. Try again.'],503);
     if(!$created){
+        if($request['mode']==='briefing')audienceAiRespond(['error'=>'Start a new briefing and try again.'],409);
         $duplicate=audienceAiOwnedRequest($db,$actor,$role,$request['request_id']);if(!$duplicate||$duplicate['manual_topic']!=='audience-ai:'.$request['mode'])throw new DomainException('Request identifier is already in use.');
         releaseApplicationSessionLock();audienceAiRespond(audienceAiRequestStatus($db,$actor,$role,$request['request_id'],$request['mode'])??['state'=>'interrupted']);
     }

@@ -40,7 +40,7 @@ $botPerson=$samples['archived_fictional_contacts'][0];
 audienceHttpExpect(!$matches($botRule,$botPerson)&&$matches($botRule+['bots'=>'all'],$botPerson),'Engagement segments exclude known bots by default and support explicit unfiltered observations');
 $foreign=false;try{$matches(array_replace($clickRule,['campaign_id'=>(string)$samples['campaigns'][0].'999']));}catch(InvalidArgumentException){$foreign=true;}
 audienceHttpExpect($foreign,'A campaign outside the scoped catalog is rejected');
-$timeline=$as->personActivity($person,'email_click',0,0,1,false);
+$timeline=$as->personActivity($person,'email_click',0,0,false);
 audienceHttpExpect(count($timeline['rows'])>=2&&!array_filter($timeline['rows'],static fn($e)=>!str_starts_with($e['event_type'],'email_')),'Profile activity supports email filters');
 audienceHttpExpect(!array_filter($timeline['rows'],static fn($e)=>!empty(audienceJson($e['details_json'])['bot'])),'Human timeline observations are not mislabeled as known bots');
 $pending=$as->analyticsOverview($selection)['totals'];

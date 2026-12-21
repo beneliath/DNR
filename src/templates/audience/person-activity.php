@@ -31,7 +31,6 @@ $filterSummary=match(count($eventFilter)){
     1=>$activityTypes[$eventFilter[0]]??'1 selected',
     default=>count($eventFilter).' selected',
 };
-$activityParams=['view'=>'contact','id'=>$id,'tab'=>$tab,'activity_days'=>$days,'activity_year'=>$activityYear];
 $rangeOptions=[30=>'Last 30 Days',90=>'Last 90 Days'];
 foreach($activityYears as $year) $rangeOptions['year:'.$year]=(string)$year;
 $rangeOptions[0]='All Time';
@@ -46,47 +45,54 @@ if(!isset($rangeOptions[$selectedRange])) $rangeOptions[$selectedRange]=$activit
             <h2>Activity</h2>
             <span><?= number_format($eventTotal) ?> <?= $eventTotal===1?'event':'events' ?></span>
         </div>
-        <div class="activity-picker">
-            <label for="activity-trigger">Filtered By</label>
-            <button type="button" id="activity-trigger" class="audience-filter-trigger" popovertarget="activity-types" aria-haspopup="dialog" aria-expanded="false">
-                <span><?= $h($filterSummary) ?></span><?php audienceNavIcon('chevron'); ?>
-            </button>
-            <div id="activity-types" class="audience-filter-panel" popover="auto" role="dialog" aria-label="Filter Activity" data-filter-panel>
-                <label class="filter-search"><?php audienceNavIcon('search'); ?><input type="search" autocomplete="off" placeholder="Search activity" aria-label="Search Activity Types" data-filter-search></label>
-                <div class="filter-choice-scroll">
-                    <?php foreach($activityTypes as $key=>$label): ?>
-                        <label class="filter-option" data-filter-choice>
-                            <input type="checkbox" name="activity_type[]" value="<?= $h($key) ?>"<?= !$eventFilter||in_array((string)$key,$eventFilter,true)?' checked':'' ?>>
-                            <?= $h($label) ?>
-                        </label>
-                    <?php endforeach; ?>
-                    <p class="filter-empty" data-filter-empty hidden>No matching activity types</p>
-                </div>
-                <div class="activity-filter-actions">
-                    <button type="button" class="text-button" data-activity-select-all>Select All</button>
-                    <button type="button" class="text-button" data-activity-clear-all>Clear All</button>
-                    <button type="submit" class="primary">Apply</button>
+        <div class="activity-order" role="radiogroup" aria-label="Activity Order">
+            <label><input type="radio" class="sr-only" id="activity-asc" name="activity_direction" value="asc"<?= $activityDirection==='asc'?' checked':'' ?> data-auto-submit>Chronological</label>
+            <label class="activity-order-switch" for="<?= $activityDirection==='asc'?'activity-desc':'activity-asc' ?>" aria-hidden="true"></label>
+            <label><input type="radio" class="sr-only" id="activity-desc" name="activity_direction" value="desc"<?= $activityDirection==='desc'?' checked':'' ?> data-auto-submit>Reverse Chronological</label>
+        </div>
+        <div class="activity-pickers">
+            <div class="activity-picker">
+                <label for="activity-trigger">Filtered By</label>
+                <button type="button" id="activity-trigger" class="audience-filter-trigger" popovertarget="activity-types" aria-haspopup="dialog" aria-expanded="false">
+                    <span><?= $h($filterSummary) ?></span><?php audienceNavIcon('chevron'); ?>
+                </button>
+                <div id="activity-types" class="audience-filter-panel" popover="auto" role="dialog" aria-label="Filter Activity" data-filter-panel>
+                    <label class="filter-search"><?php audienceNavIcon('search'); ?><input type="search" autocomplete="off" placeholder="Search activity" aria-label="Search Activity Types" data-filter-search></label>
+                    <div class="filter-choice-scroll">
+                        <?php foreach($activityTypes as $key=>$label): ?>
+                            <label class="filter-option" data-filter-choice>
+                                <input type="checkbox" name="activity_type[]" value="<?= $h($key) ?>"<?= !$eventFilter||in_array((string)$key,$eventFilter,true)?' checked':'' ?>>
+                                <?= $h($label) ?>
+                            </label>
+                        <?php endforeach; ?>
+                        <p class="filter-empty" data-filter-empty hidden>No matching activity types</p>
+                    </div>
+                    <div class="activity-filter-actions">
+                        <button type="button" class="text-button" data-activity-select-all>Select All</button>
+                        <button type="button" class="text-button" data-activity-clear-all>Clear All</button>
+                        <button type="submit" class="primary">Apply</button>
+                    </div>
                 </div>
             </div>
-        </div>
-        <div class="activity-picker">
-            <label for="activity-range-trigger">Range</label>
-            <button type="button" id="activity-range-trigger" class="audience-filter-trigger" popovertarget="activity-range" aria-haspopup="dialog" aria-expanded="false">
-                <span><?= $h($rangeOptions[$selectedRange]) ?></span><?php audienceNavIcon('chevron'); ?>
-            </button>
-            <div id="activity-range" class="audience-filter-panel" popover="auto" role="dialog" aria-label="Activity Range" data-filter-panel>
-                <div class="filter-choice-scroll" role="radiogroup" aria-label="Range">
-                    <?php foreach($rangeOptions as $value=>$label): ?>
-                        <label class="filter-option">
-                            <input type="radio" name="activity_range" value="<?= $h($value) ?>"<?= $selectedRange===$value?' checked':'' ?> data-auto-submit>
-                            <?= $h($label) ?>
-                        </label>
-                    <?php endforeach; ?>
+            <div class="activity-picker">
+                <label for="activity-range-trigger">Range</label>
+                <button type="button" id="activity-range-trigger" class="audience-filter-trigger" popovertarget="activity-range" aria-haspopup="dialog" aria-expanded="false">
+                    <span><?= $h($rangeOptions[$selectedRange]) ?></span><?php audienceNavIcon('chevron'); ?>
+                </button>
+                <div id="activity-range" class="audience-filter-panel" popover="auto" role="dialog" aria-label="Activity Range" data-filter-panel>
+                    <div class="filter-choice-scroll" role="radiogroup" aria-label="Range">
+                        <?php foreach($rangeOptions as $value=>$label): ?>
+                            <label class="filter-option">
+                                <input type="radio" name="activity_range" value="<?= $h($value) ?>"<?= $selectedRange===$value?' checked':'' ?> data-auto-submit>
+                                <?= $h($label) ?>
+                            </label>
+                        <?php endforeach; ?>
+                    </div>
                 </div>
             </div>
         </div>
     </form>
-    <div class="audience-timeline">
+    <div class="audience-timeline" data-direction="<?= $h($activityDirection) ?>">
         <?php foreach($events as $event):
             $detail=audienceJson($event['details_json']);
             $eventTitle=ucfirst(str_replace(['contact','_','-'],['person',' ',' '],$event['event_type']));
@@ -110,6 +116,8 @@ if(!isset($rangeOptions[$selectedRange])) $rangeOptions[$selectedRange]=$activit
             $activitySubtitle=$event['actor_label']?:'Account user';
             if($event['event_type']==='donation_added'){
                 $donationId=(int)($detail['donation_id']??0);
+                $giftAmount=(float)$detail['amount'];
+                $eventTitle.=': $'.number_format($giftAmount,$giftAmount===floor($giftAmount)?0:2).' USD';
                 $activityUrl=$url(['view'=>'contact','id'=>$id,'tab'=>'giving','donation'=>$donationId?:null]);
             }elseif($canManage && $event['event_type']==='thank_you_sent'){
                 $activityUrl=$url(['view'=>'contact','id'=>$id,'tab'=>'correspondence','letter'=>(int)$detail['letter_id']]);
@@ -129,11 +137,11 @@ if(!isset($rangeOptions[$selectedRange])) $rangeOptions[$selectedRange]=$activit
             }
         ?>
             <article>
-                <svg class="activity-across" aria-hidden="true" viewBox="0 0 20 12"><path d="M0 6H17m-4-4 4 4-4 4"/></svg>
+                <svg class="activity-across" aria-hidden="true" viewBox="0 0 20 12"><path d="M7 2L3 6 7 10M20 6H3"/></svg>
                 <svg class="activity-turn" aria-hidden="true">
-                    <path d="M0 12Q-4 12 -4 16V21m-3.5-3.5 3.5 3.5 3.5-3.5"/>
+                    <path d="M-4 24V16Q-4 12 0 12"/>
                     <line x1="0" y1="12" x2="100%" y2="12"/>
-                    <path d="M0 12Q4 12 4 8V0"/>
+                    <path d="M0.5 6.5L4 3 7.5 6.5M0 12Q4 12 4 8V3"/>
                 </svg>
                 <time><?= $h(formatUserTimestamp($event['created_at'],'M j, Y · g:i A')) ?></time>
                 <div class="activity-entry">
@@ -163,9 +171,3 @@ if(!isset($rangeOptions[$selectedRange])) $rangeOptions[$selectedRange]=$activit
         <?php endif; ?>
     </div>
 </div>
-<?php audiencePagination([
-    'total'=>$eventTotal, 'page'=>$eventPage, 'size'=>$eventSize,
-    'page_key'=>'activity_page', 'size_key'=>'activity_size', 'label'=>'Connection Activity Pages',
-    'params'=>$activityParams+['activity_type'=>count($eventFilter)===1?$eventFilter[0]:$eventFilter],
-    'url'=>$url,
-]); ?>

@@ -135,13 +135,11 @@ $activityQuery=['activity_type'=>['donation_added','donation_updated']];
 $activityBody=html_entity_decode($editor($activityPath.'&'.http_build_query($activityQuery))['body'],ENT_QUOTES,'UTF-8');
 $activityDocument=new DOMDocument();@$activityDocument->loadHTML($activityBody);
 $activityXpath=new DOMXPath($activityDocument);
-$activityNext=$activityXpath->query('//nav[@aria-label="Connection Activity Pages"]//a')->item(0);
-parse_str((string)parse_url($activityNext?->getAttribute('href')??'',PHP_URL_QUERY),$activityNextParams);
 audienceHttpExpect($activityXpath->query('//input[@name="activity_type[]" and @checked]')->length===2
-    && $activityXpath->query('//div[@class="audience-timeline"]/article')->length===10
-    && ($activityNextParams['activity_type']??[])===$activityQuery['activity_type']
+    && $activityXpath->query('//div[@class="audience-timeline"]/article')->length>=26
+    && $activityXpath->query('//nav[@aria-label="Connection Activity Pages"]')->length===0
     && preg_match('/&tab=giving&donation=\d+"/', $activityBody) && !str_contains($activityBody,'#activity-donation'),
-    'Multiple activity types stay checked through pagination and link to specific gifts');
+    'Old paged links show the full filtered timeline with both types checked and links to specific gifts');
 audienceHttpExpect(str_contains($givingLast['body'], 'name="giving_size"') && $givingRunningValues($givingLast) === ['$6.00','$5.00','$4.00','$3.00','$2.00','$1.00'], 'At 26 donations the saved size returns and the last page retains running totals');
 $givingOldest = $editor($givingPath.'&giving_size=10&giving_direction=asc');
 audienceHttpExpect($givingRunningValues($givingOldest) === array_map(static fn($n)=>'$'.$n.'.00',range(1,10)) && str_contains($givingOldest['body'],'aria-sort="ascending"'), 'Oldest-first giving shows chronological cumulative totals');
@@ -152,16 +150,25 @@ audienceHttpExpect(count($givingRunningValues($givingLargePage)) === 26 && str_c
 // Imported gifts have a later audit timestamp. A synced gift can have no add event at all.
 $givingStore->saveDonation($givingPerson, ['donated_at'=>'2020-07-15 14:30:00', 'amount'=>'3.00'], 0, 0, true);
 $conn->execute_query("INSERT INTO marketing_donations (contact_id,donated_at,amount,source,actor_label)
-    VALUES (?, '2020-08-10 14:30:00', 4.00, 'Subsplash', 'Subsplash Sync')", [$givingPerson]);
+    VALUES (?, '2020-08-10 14:30:00', 1234.50, 'Subsplash', 'Subsplash Sync')", [$givingPerson]);
 $syncedGiftId=(int)$conn->insert_id;
 $giftActivityPath='audience.php?view=contact&id='.$givingPerson.'&activity_type=donation_added';
 $allGiftActivity=$editor($giftActivityPath)['body'];
 audienceHttpExpect(str_contains($allGiftActivity,'name="activity_range" value="0" checked')
     && str_contains($allGiftActivity,'28 events') && str_contains($allGiftActivity,'value="year:2020"'),
     'Overview defaults to All Time and counts each current gift once, including older gifts');
+$oldestGiftActivity=$editor($giftActivityPath.'&activity_direction=asc')['body'];
+preg_match_all('/&amp;tab=giving&amp;donation=(\d+)"/',$allGiftActivity,$newestIds);
+preg_match_all('/&amp;tab=giving&amp;donation=(\d+)"/',$oldestGiftActivity,$oldestIds);
+audienceHttpExpect(count($newestIds[1])===28 && $oldestIds[1]===array_reverse($newestIds[1])
+    && str_contains($oldestGiftActivity,'name="activity_direction" value="asc" checked')
+    && str_contains($allGiftActivity,'name="activity_direction" value="desc" checked'),
+    'Chronological order reverses the full newest-first timeline, including gifts with identical timestamps');
 $giftYear=html_entity_decode($editor($giftActivityPath.'&activity_range=year:2020')['body'],ENT_QUOTES,'UTF-8');
 audienceHttpExpect(str_contains($giftYear,'name="activity_range" value="year:2020" checked')
     && substr_count($giftYear,'&tab=giving&donation=')===2
+    && str_contains($giftYear,'>Donation added: $1,234.50 USD</a>')
+    && str_contains($giftYear,'>Donation added: $3 USD</a>')
     && preg_match('/Aug 10, 2020 · 9:30 AM CDT.*&donation='.$syncedGiftId.'".*Jul 15, 2020 · 9:30 AM CDT/s', $giftYear),
     'Gift cards filter, sort and display by the donation date, including synced gifts without add events');
 $conn->execute_query('UPDATE users SET display_timezone=NULL WHERE id=?', [$clientUserIds['editor']]);

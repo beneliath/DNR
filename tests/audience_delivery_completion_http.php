@@ -105,7 +105,7 @@ try {
     $campaignStore->mutatePerson((int)$archivedRecipient['id'], (int)$archivedRecipient['version'], 'restore');
     $public($unsubscribePath, ['unsubscribe'=>'1']);
     $restoredRecipient = $campaignStore->person((int)$archivedRecipient['id']);
-    $archiveEvents = $campaignStore->personActivity((int)$archivedRecipient['id'], 'contact_archived', 0, 0, 1, false);
+    $archiveEvents = $campaignStore->personActivity((int)$archivedRecipient['id'], 'contact_archived', 0, 0, false);
     $optOut = $campaignStore->one('SELECT email_hash FROM marketing_email_optouts WHERE audience_id=1 AND email_hash=?', [$rr['email_hash']]);
     audienceHttpExpect(!(bool)$restoredRecipient['is_archived'] && $restoredRecipient['email_status']==='unsubscribed'
         && $optOut && $archiveEvents['total']===1 && (audienceJson($archiveEvents['rows'][0]['details_json'])['automatic']??false)===true,

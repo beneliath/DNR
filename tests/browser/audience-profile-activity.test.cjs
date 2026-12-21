@@ -8,14 +8,14 @@ const root = path.resolve(__dirname, '../..');
 (async () => {
     const fixture = query => execFileSync('php', ['tests/browser/audience-tag-actions-fixture.php',
         'editor', 'active', 'locked', '2', query, '', 'contact'], {cwd: root});
-    let html = fixture('fixture_activity=1&fixture_timezone=America%2FChicago');
+    let scenario = 'fixture_activity=1&fixture_timezone=America%2FChicago';
     const browser = await chromium.launch();
     try {
         const page = await browser.newPage({viewport: {width: 1880, height: 1050}});
         page.setDefaultTimeout(5000);
         await page.route('https://profile.test/**', route => {
-            const {pathname} = new URL(route.request().url());
-            if (pathname === '/audience.php') return route.fulfill({contentType: 'text/html', body: html});
+            const {pathname, searchParams} = new URL(route.request().url());
+            if (pathname === '/audience.php') return route.fulfill({contentType: 'text/html', body: fixture(scenario + '&' + searchParams)});
             if (pathname.startsWith('/assets/')) return route.fulfill({path: path.join(root, 'src', pathname)});
             return route.fulfill({status: 404});
         });
@@ -35,43 +35,67 @@ const root = path.resolve(__dirname, '../..');
         assert.equal(await cards.nth(4).locator('a').getAttribute('href'), 'audience.php?view=inbox&thread=31');
         assert.match(await cards.nth(4).textContent(), /Forwarded To: team@example.test/);
         assert.equal(await cards.nth(5).locator('[data-icon=dollar]').textContent(), '$');
-        assert.equal(await cards.nth(5).locator('a').getAttribute('href'), 'audience.php?view=contact&id=7&tab=giving&donation=2');
+        const gift = cards.nth(5).getByRole('link', {name: 'Donation added: $50 USD — View Giving'});
+        assert.equal(await gift.textContent(), 'Donation added: $50 USD');
+        assert.equal(await gift.getAttribute('href'), 'audience.php?view=contact&id=7&tab=giving&donation=2');
         assert.equal(await cards.nth(6).locator('[data-icon=heart] svg').count(), 1);
         assert.equal(await cards.nth(6).locator('a').getAttribute('href'), 'audience.php?view=contact&id=7&tab=correspondence&letter=32');
         await activity.getByText('Delivery Diagnostics').click();
         assert.ok(await activity.getByText('5.1.1').isVisible());
 
-        for (const [width, columns] of [[2556, 6], [2160, 5], [1880, 4], [1640, 3], [1366, 2], [390, 1]]) {
-            await page.setViewportSize({width, height: 1050});
-            const layout = await cards.evaluateAll(items => {
-                const rects = items.map(item => item.getBoundingClientRect());
-                return items.map((item, i) => {
-                    const turn = item.querySelector('.activity-turn');
-                    const across = item.querySelector('.activity-across');
-                    const bounds = rects[i];
-                    const border = getComputedStyle(item);
-                    const matches = [turn, across].every(el => {
-                        const arrow = getComputedStyle(el);
-                        return arrow.strokeWidth === border.borderTopWidth && arrow.stroke === border.borderTopColor;
+        const order = activity.getByRole('radiogroup', {name: 'Activity Order'});
+        const reverse = order.getByRole('radio', {name: 'Reverse Chronological'});
+        const forward = order.getByRole('radio', {name: 'Chronological', exact: true});
+        assert.ok(await reverse.isChecked());
+        const newestFirst = await cards.locator('time').allTextContents();
+        for (const chronological of [false, true]) {
+            if (chronological) {
+                await Promise.all([page.waitForNavigation(), order.locator('.activity-order-switch').click()]);
+                assert.ok(await forward.isChecked());
+                assert.deepEqual(await cards.locator('time').allTextContents(), [...newestFirst].reverse());
+            }
+            for (const [width, columns] of [[2556, 6], [2160, 5], [1880, 4], [1640, 3], [1366, 2], [390, 1]]) {
+                await page.setViewportSize({width, height: 1050});
+                const layout = await cards.evaluateAll((items, chronological) => {
+                    const rects = items.map(item => item.getBoundingClientRect());
+                    return items.map((item, i) => {
+                        const turn = item.querySelector('.activity-turn');
+                        const across = item.querySelector('.activity-across');
+                        const bounds = rects[i];
+                        const rowStart = !i || bounds.top !== rects[i - 1].top;
+                        const newer = chronological ? bounds : rects[i - 1];
+                        const wraps = getComputedStyle(turn).display !== 'none';
+                        // The shaft ends at the arrow tip, just shy of the newer card's edge.
+                        const shaft = (wraps ? turn : across).querySelector('path:last-child');
+                        const tip = i && shaft.getPointAtLength(shaft.getTotalLength()).matrixTransform(shaft.getScreenCTM());
+                        const border = getComputedStyle(item);
+                        const matches = [turn, across].every(el => {
+                            const arrow = getComputedStyle(el);
+                            return arrow.strokeWidth === border.borderTopWidth && arrow.stroke === border.borderTopColor;
+                        });
+                        return {
+                            rowStart,
+                            turn: wraps,
+                            straight: getComputedStyle(across).display !== 'none',
+                            pointsToNewer: !i || Math.hypot(
+                                tip.x - (rowStart ? newer.left + newer.width / 2 : chronological ? newer.left : newer.right),
+                                tip.y - (rowStart ? (chronological ? newer.top : newer.bottom) : newer.top + newer.height / 2)
+                            ) < 4,
+                            matches,
+                            fits: [...item.querySelectorAll('p, h3, time, details, dd')].every(node =>
+                                node.scrollWidth <= node.clientWidth + 1 && node.getBoundingClientRect().right <= bounds.right)
+                        };
                     });
-                    return {
-                        rowStart: i === 0 || bounds.top !== rects[i - 1].top,
-                        turn: getComputedStyle(turn).display !== 'none',
-                        straight: getComputedStyle(across).display !== 'none',
-                        matches,
-                        fits: [...item.querySelectorAll('p, h3, time, details, dd')].every(node =>
-                            node.scrollWidth <= node.clientWidth + 1 && node.getBoundingClientRect().right <= bounds.right)
-                    };
+                }, chronological);
+                assert.equal(layout.length, 9);
+                layout.forEach((item, i) => {
+                    const rowStart = i % columns === 0;
+                    const turn = i > 0 && rowStart && columns > 1;
+                    assert.deepEqual(item, {rowStart, turn, straight: i > 0 && !turn, pointsToNewer: true, matches: true, fits: true},
+                        `Activity card ${i + 1} at ${width}px`);
                 });
-            });
-            assert.equal(layout.length, 9);
-            layout.forEach((item, i) => {
-                const rowStart = i % columns === 0;
-                const turn = i > 0 && rowStart && columns > 1;
-                assert.deepEqual(item, {rowStart, turn, straight: i > 0 && !turn, matches: true, fits: true},
-                    `Activity card ${i + 1} at ${width}px`);
-            });
-            assert.ok(await activity.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+                assert.ok(await activity.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+            }
         }
         const trigger = activity.locator('#activity-trigger');
         const picker = activity.locator('#activity-types');
@@ -126,6 +150,7 @@ const root = path.resolve(__dirname, '../..');
         const params = new URL(page.url()).searchParams;
         assert.deepEqual(params.getAll('activity_type[]'), ['donation_added', 'thank_you_sent']);
         assert.equal(params.get('activity_range'), '0');
+        assert.equal(params.get('activity_direction'), 'asc');
         await range.click();
         await ranges.waitFor({state: 'visible'});
         assert.ok(await ranges.getByRole('radio', {name: 'All Time'}).isChecked());
@@ -137,14 +162,18 @@ const root = path.resolve(__dirname, '../..');
         await Promise.all([page.waitForNavigation(), page.keyboard.press('Enter')]);
         assert.equal(new URL(page.url()).searchParams.get('activity_range'), '90');
         assert.equal(new URL(page.url()).searchParams.has('activity_type[]'), false);
-        html = fixture('fixture_no_name=1');
+        assert.equal(new URL(page.url()).searchParams.get('activity_direction'), 'asc');
+        await Promise.all([page.waitForNavigation(), forward.press('ArrowRight')]);
+        assert.ok(await reverse.isChecked());
+        assert.deepEqual(await cards.locator('time').allTextContents(), newestFirst);
+        scenario = 'fixture_no_name=1';
         await page.setViewportSize({width: 390, height: 844});
         await page.reload();
         const fallback = page.locator('.person-identity.person-email');
         assert.equal(await fallback.textContent(), 'long-address-for-a-connection-without-a-name@example.test');
         assert.ok(await fallback.evaluate(el => el.clientHeight <= Math.ceil(parseFloat(getComputedStyle(el).lineHeight))
             && document.documentElement.scrollWidth <= innerWidth));
-        console.log('Profile activity links, multi-select, diagnostics and responsive connectors passed.');
+        console.log('Profile activity links, ordering, multi-select, diagnostics and responsive connectors passed.');
     } finally {
         await browser.close();
     }

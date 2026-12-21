@@ -39,13 +39,13 @@ audienceHttpExpect(str_contains($thankYouActivity,'href="'.$donorPath.'"') && st
     && !str_contains($thankYouActivity,'Donor fixture reply') && !str_contains($thankYouActivity,'Private text'),
     'Only the sent thank-you appears in Activity and opens its own Correspondence letter');
 audienceHttpExpect(!str_contains($reviewer($thankYouActivityPath)['body'],'Donor fixture')
-    && !$ib->personActivity($inboxPerson,'thank_you_sent',0,2024,1,false)['total']
-    && !$ib->personActivity($inboxPerson,'thank_you_sent',0,2023,1,true)['total'],
+    && !$ib->personActivity($inboxPerson,'thank_you_sent',0,2024,false)['total']
+    && !$ib->personActivity($inboxPerson,'thank_you_sent',0,2023,true)['total'],
     'Thank-you activity respects Correspondence access and the selected period');
 $ib->event($inboxPerson,'historical_fixture');
 $mixedTypes=['thank_you_sent','historical_fixture'];
-$mixedEvents=$ib->personActivity($inboxPerson,$mixedTypes,0,0,1,true);
-$publicEvents=$ib->personActivity($inboxPerson,$mixedTypes,0,0,1,false);
+$mixedEvents=$ib->personActivity($inboxPerson,$mixedTypes,0,0,true);
+$publicEvents=$ib->personActivity($inboxPerson,$mixedTypes,0,0,false);
 audienceHttpExpect(count(array_intersect($mixedTypes,array_column($mixedEvents['rows'],'event_type')))===2
     && str_contains($editor($thankYouActivityPath)['body'],'Historical Fixture')
     && !in_array('thank_you_sent',$publicEvents['types'],true)
