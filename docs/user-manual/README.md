@@ -1,5 +1,15 @@
 # MOED comprehensive PDF manual
 
+## December 21, 2026 · MOED 3.2.15
+
+Chapter 1 shows how to open a page with Quick Jump and where to search
+for notes and email in MessageMonkey. The README appendix explains the
+three Connection Profile badges and the default 90-day activity range.
+The 229-page manual includes 140 figures. Seven also appear online.
+
+To refresh the 460 dpi Quick Jump example in the disposable preview,
+run `scripts/manual/capture.cjs` with `DNR_MANUAL_ONLY=quick-jump`.
+
 ## December 20, 2026 · MOED 3.2.4
 
 Chapter 7 follows a reply task from MessageMonkey into My Tasks. It explains

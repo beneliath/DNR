@@ -314,7 +314,7 @@ html body dialog.jump-dialog {
 }
 .jump-dialog::backdrop { background: #0d102680; backdrop-filter: blur(4px); }
 .jump-header, .jump-hints, #jump-results > div { display: flex; align-items: center; gap: 12px; }
-.jump-header { padding: 10px 14px 10px 22px; border-bottom: 1px solid var(--line); }
+.jump-header { padding: 10px 14px 10px 22px; }
 html body .jump-dialog .jump-header :is(input, button) {
   border: none;
   background: transparent;
@@ -326,14 +326,23 @@ html body .jump-dialog .jump-header :is(input, button) {
   font-size: 1.05rem;
 }
 html body .jump-dialog .jump-header input { flex: 1; min-width: 0; padding-inline-start: 12px; outline: none; }
-.jump-header:focus-within { border-color: var(--iris); }
+.jump-header:focus-within > svg { color: var(--iris); }
 html body .jump-dialog .jump-header button { width: 44px; font-size: 1.55rem; cursor: pointer; }
-#jump-results { max-height: min(47dvh, 380px); overflow: auto; padding: 8px; }
+#jump-results {
+  max-height: min(47dvh, 380px);
+  overflow: auto;
+  padding: 8px;
+  /* The dialog already draws both sides. Match its border without doubling the edges. */
+  border-block: inherit;
+  border-inline: none;
+  border-radius: 0;
+  box-shadow: none;
+}
 #jump-results > div { padding: 12px 14px; border-radius: 9px; cursor: pointer; min-height: 44px; font-weight: 570; }
 #jump-results > [aria-selected="true"] { background: var(--iris-tint); color: var(--iris); }
 #jump-results small { margin-left: auto; font-size: .8rem; color: var(--quiet); }
 .jump-hints, .jump-dialog p { padding: 14px 22px; color: var(--quiet); font-size: .82rem; }
-.jump-hints { border-top: 1px solid var(--line); gap: 18px; }
+.jump-hints { gap: 18px; }
 @media (pointer: coarse) { .jump-hints, .quick-jump kbd, .nav-shortcut { display: none; } }
 
 html body.fullscreen-center:has(.sign-in-art) {

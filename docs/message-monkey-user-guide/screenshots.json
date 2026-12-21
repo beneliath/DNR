@@ -64,15 +64,82 @@
         "width": 1280,
         "height": 1000
       },
-      "clip_css": null,
+      "clip_css": {
+        "x": 355,
+        "y": 89,
+        "width": 570,
+        "height": 245
+      },
       "theme": "dark",
-      "captured_at": "2026-12-16",
+      "captured_at": "2026-12-21",
       "dpi": 460,
       "native_pixels": [
-        6133,
-        4792
+        2731,
+        1174
       ],
-      "sha256": "b9f97a8fd05d3c6a24db7318c9d085735376045c1ee817f54b1fb647c44a28e6"
+      "sha256": "2622179db425c5d470396723aa63a4b25fd4014edefdd1f8d7c2e4fb92ccdaa7"
+    },
+    "clip": {
+      "x": 355,
+      "y": 89,
+      "width": 570,
+      "height": 245
+    }
+  },
+  {
+    "id": "connection-search",
+    "chapter": 1,
+    "title": "Find a note and a message with one search",
+    "route": "audience.php?view=home",
+    "web_example": true,
+    "actions": [
+      {
+        "op": "click",
+        "selector": "[data-global-search-open]"
+      },
+      {
+        "op": "fill",
+        "selector": "#workspace-search-input",
+        "value": "welcome team"
+      },
+      {
+        "op": "scroll",
+        "selector": "#audience-search a[href*=\"reply_email=\"]"
+      }
+    ],
+    "steps": [
+      "Enter “welcome team” in Search MessageMonkey. Leave the filters off to find both the connection note and the email.",
+      "Check the connection name and the words around the match. Choose the note to open it on the profile, or select the email to open the matching reply.",
+      "Choose Notes or Correspondence to see just that category. Editors and administrators have access to correspondence."
+    ],
+    "clip": {
+      "x": 160,
+      "y": 0,
+      "width": 960,
+      "height": 572
+    },
+    "file": "screenshots/connection-search.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1280,
+        "height": 1000
+      },
+      "clip_css": {
+        "x": 160,
+        "y": 0,
+        "width": 960,
+        "height": 572
+      },
+      "theme": "light",
+      "captured_at": "2026-12-21",
+      "dpi": 460,
+      "native_pixels": [
+        4600,
+        2741
+      ],
+      "sha256": "65db3abba695ddec551b936bfaa9165aa586ca01ff51ff9cd5cef80e74e1b924"
     }
   },
   {
@@ -293,9 +360,9 @@
     "title": "Review a connection profile",
     "route": "audience.php?view=contact&id=1",
     "steps": [
-      "Confirm the email address and subscription status.",
-      "Review profile fields, tags, groups, and All-Time Giving. Open Giving to see the individual donations and running totals.",
-      "Save each edited section and wait for confirmation."
+      "Check the name and email address. Read the badge on each tab to see the number of saved notes, linked conversations and individual donations.",
+      "Overview starts with All Activity for the Last 90 Days, newest first. Choose Chronological to read from the earliest event.",
+      "Use Filtered By to select several event types. Use Range to include older activity. Only the event count changes."
     ],
     "file": "screenshots/profile.png",
     "capture": {
@@ -309,16 +376,16 @@
         "x": 256,
         "y": 71,
         "width": 1240,
-        "height": 800
+        "height": 750
       },
       "theme": "light",
-      "captured_at": "2026-12-19",
+      "captured_at": "2026-12-21",
       "dpi": 460,
       "native_pixels": [
         5942,
-        3833
+        3594
       ],
-      "sha256": "8e3f7b6c31460c396442be465ae5db4180bcb77c3768e6ebc843d13bc751e381"
+      "sha256": "e145a97e3ea916d248ab5cbcb8a147aac52094e7163985324938946997d92f34"
     },
     "viewport": {
       "width": 1510,
@@ -328,8 +395,9 @@
       "x": 256,
       "y": 71,
       "width": 1240,
-      "height": 800
-    }
+      "height": 750
+    },
+    "web_example": true
   },
   {
     "id": "correspondence",
@@ -337,7 +405,7 @@
     "title": "Find a conversation from a connection profile",
     "route": "audience.php?view=contact&id=1&tab=correspondence",
     "steps": [
-      "Open the connection and select Correspondence. Its count includes linked direct conversations and email replies.",
+      "Choose Correspondence. The badge counts conversations. Two replies in the same thread count once.",
       "Check the subject, last sender and folder. Select the subject to open the full history in Inbox.",
       "Trash keeps a link here until permanent deletion. Restore the conversation in Inbox if you need to reply."
     ],
@@ -366,13 +434,13 @@
         "height": 620
       },
       "theme": "light",
-      "captured_at": "2026-12-20",
+      "captured_at": "2026-12-21",
       "dpi": 460,
       "native_pixels": [
         3354,
         2971
       ],
-      "sha256": "2adeaeb2e99edf183cb94f4df9456062b9192235d5a9e288a06852c392f699b1"
+      "sha256": "03223fcfce816d6cced1c6445d328b77a3c60f3df07bdb76704d0334a877d933"
     },
     "web_example": true
   },
@@ -453,15 +521,15 @@
     "title": "Read giving history and running totals",
     "route": "audience.php?view=contact&id=1&tab=giving",
     "steps": [
-      "Open the Giving tab or View Giving History from a connection profile.",
+      "Choose Giving or View Giving History. The badge counts donations across every page, even when Overview shows a shorter range.",
       "Read each completed gift, its source, and its running total. This example has three gifts totaling $400.",
       "Sort by Date and Time. Running totals always follow chronological order. A dash under Gross or Fees means those details were unavailable for that gift."
     ],
     "clip": {
-      "x": 652,
-      "y": 220,
-      "width": 1510,
-      "height": 555
+      "x": 789,
+      "y": 244,
+      "width": 1397,
+      "height": 462
     },
     "file": "screenshots/giving-history.png",
     "capture": {
@@ -472,19 +540,19 @@
         "height": 950
       },
       "clip_css": {
-        "x": 652,
-        "y": 220,
-        "width": 1510,
-        "height": 555
+        "x": 789,
+        "y": 244,
+        "width": 1397,
+        "height": 462
       },
       "theme": "light",
-      "captured_at": "2026-12-15",
+      "captured_at": "2026-12-21",
       "dpi": 460,
       "native_pixels": [
-        7235,
-        2659
+        6694,
+        2214
       ],
-      "sha256": "202806efab7b316921f81b5d07bd5aa9eb9fb817fa623534f7b322d5202c4dba"
+      "sha256": "00807d38222159b2a1009b4341dc2844a7d539e2871e848b986d6c3c66ba20ed"
     },
     "viewport": {
       "width": 2200,

@@ -354,6 +354,12 @@ async function exercise(engine, width, theme) {
         assert.equal(await page.locator('.analytics-metrics meter').first().getAttribute('value'), '98');
         if (mobile) await page.locator('[data-audience-nav-toggle]').click();
         await page.locator('[data-jump-open]').click();
+        assert.ok(await jump.getByRole('listbox').evaluate(list => {
+            const panel = getComputedStyle(list), dialog = getComputedStyle(list.closest('dialog'));
+            return panel.borderTop === dialog.borderTop && panel.borderBottom === dialog.borderBottom
+                && panel.borderLeftWidth === '0px' && panel.borderRightWidth === '0px'
+                && panel.borderRadius === '0px' && panel.boxShadow === 'none';
+        }), 'Quick Jump shares the outer border and has square, single-width dividers');
         await search.fill('absent page');
         assert.equal(await jump.getByRole('status').isVisible(), true);
         await search.fill('');

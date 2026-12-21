@@ -686,6 +686,22 @@ private key outside DNR, and copy only the public certificate to `secrets/smtp_c
 mail workers with `./scripts/compose_with_provenance.sh production-mail-smtp-ca`. Do not publish the
 Bridge IMAP or SMTP ports to the LAN or Internet.
 
+### Finding connection notes and correspondence
+
+In **Search MessageMonkey**, enter a phrase to find a saved note or email
+on an active connection. Choose **Notes** to open the matching note on the
+profile. Editors and administrators can also search **Correspondence** by
+subject or message text. Each conversation links to its latest matching
+message. For archived connections, use **Audience → Notes**. Check the
+profile’s **Correspondence** tab for conversations in Trash.
+
+On **Connection Profile**, the **Notes**, **Correspondence** and **Giving**
+badges count saved notes, linked conversations and individual donations.
+**Overview** opens with **All Activity** for the **Last 90 Days**, newest
+first. Changing the filters only changes the timeline and its event count.
+Gift cards use the donation date. Select an amount to highlight that gift
+in **Giving**.
+
 ### Sharing and assigning MessageMonkey email
 
 In **MessageMonkey → Inbox**, open a conversation outside Trash linked to an

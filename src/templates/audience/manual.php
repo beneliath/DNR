@@ -8,6 +8,8 @@ $manualExamples = [
     'giving-trigger' => ['giving-trigger', 'Set a Net Gift Threshold'],
     'home-numbers' => ['home', 'Current Audience Totals and Email Snapshot'],
     'quick-jump' => ['message-jump', 'Find Campaigns with Quick Jump'],
+    'connection-search' => ['connection-search', 'Find a Note and an Email About the Welcome Team'],
+    'profile-activity' => ['profile', 'Profile Tab Counts and the Last 90 Days of Activity'],
     'connection-notes' => ['connection-notes', 'Search and Sort Connection Notes'],
     'find-connection' => ['correspondence', 'Conversations Linked to a Connection'],
     'inbox-history' => ['conversation', 'Two Emails Visible with Three Internal Notes Hidden'],
@@ -17,7 +19,7 @@ $manualExamples = [
 ];
 // Give the introduction, longer procedures and the Connection Notes example a full row.
 $manualWideTopics = [
-    'workspace', 'audience-settings', 'connection-notes', 'import-donations', 'subsplash-sync',
+    'workspace', 'audience-settings', 'connection-search', 'profile-activity', 'connection-notes', 'import-donations', 'subsplash-sync',
     'donate-block', 'campaign-giving', 'giving-trigger', 'presentation-giving',
     'giving-dashboard', 'delivery-results', 'build-flow', 'publish-form', 'inbox-history', 'inbox-reply', 'inbox-notes', 'inbox-done',
 ];

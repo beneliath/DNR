@@ -9,7 +9,8 @@ $givingPath = 'audience.php?view=contact&id='.$givingPerson.'&tab=giving';
 $givingPage = $editor($givingPath);
 $givingToken = audienceHttpCsrf($givingPage);
 audienceHttpExpect($givingPage['status'] === 200 && str_contains($givingPage['body'], 'All-Time Giving') && str_contains($givingPage['body'], 'No donations recorded') && !str_contains($givingPage['body'], 'name="giving_size"'), 'Empty giving profile renders without pagination');
-audienceHttpExpect((bool)preg_match('/>Notes<.*>Giving<.*>Settings</s', $givingPage['body']), 'Giving tab follows Notes');
+audienceHttpExpect((bool)preg_match('/>Notes <span class="list-count-badge">0<\/span>.*>Correspondence <span class="list-count-badge">0<\/span>.*>Giving <span class="list-count-badge">0<\/span>.*>Settings</s', $givingPage['body']),
+    'Empty profiles show zero counts on Notes, Correspondence and Giving in order');
 $givingPost = ['csrf_token'=>$givingToken, 'action'=>'save_donation', 'id'=>$givingPerson, 'donation_date'=>'2026-12-03 10:15:30 -0600', 'donation_timezone'=>'America/Chicago', 'donation_amount'=>'$125.10'];
 audienceHttpExpect($editor($givingPath, $givingPost)['status'] === 302, 'Editor can add a completed donation');
 $givingGift = $givingStore->one('SELECT * FROM marketing_donations WHERE contact_id=?', [$givingPerson]);
@@ -27,6 +28,7 @@ $givingPost['donation_amount'] = '200.25';
 audienceHttpExpect($editor($givingPath, $givingPost)['status'] === 302, 'Editor can edit a donation');
 audienceHttpExpect(str_contains($editor($givingPath, $givingPost)['body'], 'Reload before editing'), 'Stale donation changes are rejected');
 $givingRead = $reviewer($givingPath);
+audienceHttpExpect(str_contains($givingRead['body'], '>Giving <span class="list-count-badge">1</span>'), 'Giving counts the edited gift once for a reviewer');
 audienceHttpExpect($givingRead['status'] === 200 && str_contains($givingRead['body'], '$200.25') && !str_contains($givingRead['body'], 'data-donation-edit'), 'Reviewer can read giving without editing controls');
 $givingReviewerToken = audienceHttpCsrf($givingRead);
 audienceHttpExpect($reviewer($givingPath, array_replace($givingPost, ['csrf_token'=>$givingReviewerToken]))['status'] === 403, 'Reviewer cannot change giving through direct requests');
@@ -120,6 +122,7 @@ $givingAtLimit = $editor($givingPath.'&giving_size=10&giving_page=2');
 audienceHttpExpect(count($givingRunningValues($givingAtLimit)) === 25 && !str_contains($givingAtLimit['body'], 'name="giving_size"'), 'Exactly 25 donations fit without a pager');
 $givingStore->saveDonation($givingPerson, ['donated_at'=>'2026-11-26 12:00:00', 'amount'=>'1.00']);
 $givingLast = $editor($givingPath.'&giving_page=999');
+audienceHttpExpect(str_contains($givingLast['body'], '>Giving <span class="list-count-badge">26</span>'), 'Giving badge counts all donations across pages');
 // Follow a card to a gift outside the first page, using the viewer's saved size.
 $oldestGiftId=(int)$givingStore->one('SELECT id FROM marketing_donations WHERE contact_id=? ORDER BY donated_at,id LIMIT 1',[$givingPerson])['id'];
 $givingTarget=$editor($givingPath.'&donation='.$oldestGiftId);
@@ -153,11 +156,11 @@ $conn->execute_query("INSERT INTO marketing_donations (contact_id,donated_at,amo
     VALUES (?, '2020-08-10 14:30:00', 1234.50, 'Subsplash', 'Subsplash Sync')", [$givingPerson]);
 $syncedGiftId=(int)$conn->insert_id;
 $giftActivityPath='audience.php?view=contact&id='.$givingPerson.'&activity_type=donation_added';
-$allGiftActivity=$editor($giftActivityPath)['body'];
+$allGiftActivity=$editor($giftActivityPath.'&activity_range=0')['body'];
 audienceHttpExpect(str_contains($allGiftActivity,'name="activity_range" value="0" checked')
     && str_contains($allGiftActivity,'28 events') && str_contains($allGiftActivity,'value="year:2020"'),
-    'Overview defaults to All Time and counts each current gift once, including older gifts');
-$oldestGiftActivity=$editor($giftActivityPath.'&activity_direction=asc')['body'];
+    'All Time counts each current gift once, including older gifts');
+$oldestGiftActivity=$editor($giftActivityPath.'&activity_range=0&activity_direction=asc')['body'];
 preg_match_all('/&amp;tab=giving&amp;donation=(\d+)"/',$allGiftActivity,$newestIds);
 preg_match_all('/&amp;tab=giving&amp;donation=(\d+)"/',$oldestGiftActivity,$oldestIds);
 audienceHttpExpect(count($newestIds[1])===28 && $oldestIds[1]===array_reverse($newestIds[1])

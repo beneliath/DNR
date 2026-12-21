@@ -95,8 +95,13 @@
     </aside>
     <section class="audience-panel audience-person-main">
         <nav class="audience-tabs" aria-label="Connection Profile">
+            <?php $profileTabCounts=[
+                'notes'=>count($notes),
+                'correspondence'=>$correspondence['total']??0,
+                'giving'=>$givingSummary['total'],
+            ]; ?>
             <?php foreach(audienceProfileTabs($canManage) as $key=>$label): ?>
-                <a href="<?= $h($url(['view'=>'contact','id'=>$id,'tab'=>$key])) ?>"<?= $tab===$key?' aria-current="page"':'' ?>><?= $label ?><?= $key==='correspondence' ? ' '.listCountBadge($correspondence['total'] ?? 0) : '' ?></a>
+                <a href="<?= $h($url(['view'=>'contact','id'=>$id,'tab'=>$key])) ?>"<?= $tab===$key?' aria-current="page"':'' ?>><?= $label ?><?= isset($profileTabCounts[$key]) ? ' '.listCountBadge((int)$profileTabCounts[$key]) : '' ?></a>
             <?php endforeach; ?>
         </nav>
         <?php if($tab==='overview'): include __DIR__.'/person-activity.php'; ?>

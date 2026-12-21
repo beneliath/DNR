@@ -16,6 +16,7 @@ if (($argv[1] ?? '') === '--inbox-examples') {
     if (!$owner || !$contact || $s->one('SELECT id FROM marketing_inbox_threads WHERE contact_id=?', [$contact['id']])) {
         throw new RuntimeException('Start with the original guide data and the MOED task examples.');
     }
+    $s->saveNote((int)$contact['id'], 'Avery can greet new arrivals with the welcome team. Confirm the meeting point on Friday.', 0, 0);
     $thread = 0;
     $reply = "We have two more volunteers. Can they join the welcome team?\n\n"
         ."On Dec 18, 2026, at 9:00 AM, team@community.example.test wrote:\n\nWe will confirm the meeting point on Friday.";
