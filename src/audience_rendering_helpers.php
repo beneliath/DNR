@@ -175,6 +175,7 @@ function audienceSidebarIcon(string $name): void
 function audienceNavIcon(string $name): void
 {
     $paths = [
+        'sparkles' => '<path d="M10 4c.9 6.5 2.5 8.1 9 9-6.5.9-8.1 2.5-9 9-.9-6.5-2.5-8.1-9-9 6.5-.9 8.1-2.5 9-9Z"/><path d="M19 2v6m-3-3h6M20 17v4m-2-2h4"/>',
         'list' => '<path d="M8 5h13M8 12h13M8 19h13M3 5h1M3 12h1M3 19h1"/>',
         'calendar' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M7 2v6M17 2v6"/>',
         'chevron' => '<path d="m7 10 5 5 5-5"/>',

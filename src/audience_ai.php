@@ -7,13 +7,14 @@ require_once __DIR__.'/ai_coach_history_helpers.php';
 require_once __DIR__.'/audience_ai_queries.php';
 require_once __DIR__.'/audience_ai_findings.php';
 require_once __DIR__.'/audience_ai_giving.php';
+require_once __DIR__.'/audience_ai_briefing.php';
 
 /** Analytics is read-only for every signed-in role; content assistance retains editing permissions. */
 function audienceAiCanAccess(string $role,string $mode):bool
 {
     return match($mode){
         'analytics'=>in_array($role,['superadmin','admin','editor','reviewer'],true),
-        'content'=>in_array($role,['admin','editor'],true),
+        'content','briefing'=>in_array($role,['admin','editor'],true),
         default=>false,
     };
 }
@@ -36,7 +37,7 @@ function audienceAiHistory(AudienceStore $store,int $actor,string $role):array
 function audienceAiNormalizeStatus(array $status, string $mode): array
 {
     $reply = $status['response'] ?? null;
-    if (in_array($mode, ['analytics', 'content'], true) && ($status['state'] ?? '') === 'complete'
+    if (in_array($mode, ['analytics', 'content', 'briefing'], true) && ($status['state'] ?? '') === 'complete'
         && is_array($reply) && !isset($reply['purpose'])
         && in_array($reply['reason'] ?? '', ['cancelled', 'timeout'], true)) {
         $terminal = aiCoachTerminalReply('audience-ai:'.$mode, $reply['reason']);
@@ -58,8 +59,14 @@ function audienceAiRequestStatus(mysqli $conn, int $userId, string $role, string
 function audienceAiRequest(array $input,string $role):array
 {
     $mode=$input['mode']??'content';
-    if(!in_array($mode,['content','analytics'],true))throw new InvalidArgumentException('Choose writing or analytics assistance.');
-    if(!audienceAiCanAccess($role,$mode))throw new DomainException('Analytics AI requires a signed-in user; writing assistance requires an editor or administrator.');
+    if(!in_array($mode,['content','analytics','briefing'],true))throw new InvalidArgumentException('Choose a supported assistant.');
+    if(!audienceAiCanAccess($role,$mode))throw new DomainException('You do not have access to this assistant.');
+    $uuid=$input['request_id']??'';
+    if(!is_string($uuid)||!preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/D',$uuid))throw new InvalidArgumentException('Reload the assistant before trying again.');
+    if($mode==='briefing'){
+        $person=\Dnr\Http\RequestInput::positiveInt($input,'contact_id')??throw new InvalidArgumentException('Select a connection.');
+        return ['_audience_ai'=>1,'mode'=>$mode,'operation'=>'brief','contact_id'=>$person,'role'=>$role,'request_id'=>$uuid,'prompt'=>'Connection briefing'];
+    }
     $operation=$input['operation']??($mode==='analytics'?'analyze':'write');
     if(!in_array($operation,$mode==='analytics'?['analyze']:['write','rewrite','shorten','lengthen','tone','subject','generate','optimize'],true))throw new InvalidArgumentException('Choose a supported writing action.');
     $tone=$input['tone']??'friendly';if(!in_array($tone,['friendly','professional','warm','inspiring','plain'],true))throw new InvalidArgumentException('Choose a supported tone.');
@@ -71,8 +78,6 @@ function audienceAiRequest(array $input,string $role):array
     }
     if($values['prompt']===''&&$values['text']==='')throw new InvalidArgumentException('Describe what you need or add text to work on.');
     if(in_array($operation,['rewrite','shorten','lengthen','tone','optimize'],true)&&$values['text']==='')throw new InvalidArgumentException('Add the text you want to improve.');
-    $uuid=$input['request_id']??'';
-    if(!is_string($uuid)||!preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/D',$uuid))throw new InvalidArgumentException('Reload the assistant before trying again.');
     return ['_audience_ai'=>1,'mode'=>$mode,'operation'=>$operation,'tone'=>$tone,'role'=>$role,'request_id'=>$uuid]+$values;
 }
 
@@ -300,7 +305,7 @@ function audienceAiInformationReply(string $kind,array $scope,string $timezone='
     return array_replace($reply,['interpretation'=>'information','message'=>'Answer ready','telemetry'=>[]]);
 }
 
-function audienceAiGenerate(array $stored,float $deadline,?callable $cancelled=null,?callable $transport=null,?AudienceAiQueries $queries=null):array
+function audienceAiGenerate(array $stored,float $deadline,?callable $cancelled=null,?callable $transport=null,?AudienceAiQueries $queries=null,?AudienceStore $briefStore=null):array
 {
     $stage='validation';$calls=0;$metrics=[];$resolved=false;
     try{
@@ -312,6 +317,11 @@ function audienceAiGenerate(array $stored,float $deadline,?callable $cancelled=n
         $base=rtrim((string)getenv('DNR_AI_COACH_URL'),'/');$url=parse_url($base);
         if(!is_array($url)||!in_array($url['scheme']??'',['http','https'],true)||empty($url['host'])||isset($url['user'])||isset($url['pass'])||isset($url['query'])||isset($url['fragment'])||!in_array($url['path']??'',['','/'],true))throw new RuntimeException('The configured AI connection is unavailable.');
         $transport??='aiCoachModelCall';
+        if($request['mode']==='briefing'){
+            $stage='briefing';
+            if(!$briefStore)throw new RuntimeException('The connection is unavailable.');
+            return audienceAiBriefing($briefStore,$request,$base,$deadline,$cancelled,$transport);
+        }
         if($request['mode']==='analytics'&&isset($stored['analysis_scope'])){
             $stage='query-planning';
             if(!$queries)throw new RuntimeException('The read-only audience query tools are unavailable.');
@@ -356,7 +366,7 @@ function audienceAiGenerate(array $stored,float $deadline,?callable $cancelled=n
 
 function audienceAiOwnedRequest(mysqli $db,int $actor,string $role,string $uuid):?array
 {
-    return $db->execute_query("SELECT id,manual_topic,question,ui_state_json FROM ai_coach_requests WHERE user_id=? AND user_role=? AND client_request_id=? AND guided_step='audience-ai' AND manual_topic IN ('audience-ai:content','audience-ai:analytics')",[$actor,$role,$uuid])->fetch_assoc();
+    return $db->execute_query("SELECT id,manual_topic,question,ui_state_json FROM ai_coach_requests WHERE user_id=? AND user_role=? AND client_request_id=? AND guided_step='audience-ai' AND manual_topic IN ('audience-ai:content','audience-ai:analytics','audience-ai:briefing')",[$actor,$role,$uuid])->fetch_assoc();
 }
 
 /** Read only the writing contract, after the caller has verified request ownership. */

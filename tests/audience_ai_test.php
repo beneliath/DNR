@@ -8,6 +8,23 @@ $reject=static function(callable $call,string $message)use($expect):void{$failed
 $base=['request_id'=>'12345678-1234-4234-a234-123456789012','mode'=>'content','operation'=>'rewrite','text'=>'Hello *|FNAME|*, meet us in Jerusalem on Sunday.','tone'=>'warm'];
 $request=audienceAiRequest($base,'editor');
 $expect($request['role']==='editor'&&$request['_audience_ai']===1,'Server role and explicit purpose');
+$briefInput = ['mode'=>'briefing','contact_id'=>7]+$base;
+$briefRequest = audienceAiRequest($briefInput, 'editor');
+$expect($briefRequest['contact_id'] === 7 && !isset($briefRequest['text']) && $briefRequest['operation'] === 'brief', 'Briefing trusts only the selected ID');
+$reject(static fn()=>audienceAiRequest($briefInput, 'reviewer'), 'Reviewers cannot generate correspondence summaries');
+$reject(static fn()=>audienceAiRequest(['contact_id'=>[7]]+$briefInput, 'editor'), 'Briefing requires one valid contact ID');
+$address = [['id'=>4, 'field_type'=>'address']];
+$expect(audienceBriefingLocation($address, [4=>"123 Lake St\n\nMadison\nWI\n53703\nUS"]) === 'Madison, WI, US' &&
+    audienceBriefingLocation($address, [4=>'123 Lake St.    Madison  Wisconsin  53703  US']) === 'Madison, WI', 'Briefings extract only the locality from new and legacy addresses');
+$zone = new DateTimeZone('America/Chicago');
+$gift = ['gifts'=>1, 'amount'=>'75.00', 'lifetime'=>'75.00', 'first_gift'=>'2026-12-17 01:00:00', 'donated_at'=>'2026-12-17 01:00:00'];
+$giving = audienceBriefingGiving($gift, $zone);
+$expect($giving['last'] === '$75 USD · Dec 16, 2026' && $giving['span'] === 'One gift · First gift Dec 16, 2026', 'A single gift uses the profile display day');
+$expect(audienceBriefingGiving(null, $zone)['last'] === 'No recorded gifts', 'No donation history is explicit');
+$recent = array_fill(0, 20, ['body'=>'Routine follow-up.']);
+$selected = audienceBriefingNotes([...$recent, ['body'=>'Their anniversary is June 5. Their niece Jo is coming.']]);
+$expect(in_array('Their anniversary is June 5.', $selected, true) && in_array('Their niece Jo is coming.', $selected, true), 'Older milestones and relationships survive routine updates');
+$expect(audienceBriefingPayload(['notes'=>[], 'correspondence'=>[]])['format']['required'] === ['conversation'], 'Empty sources cannot produce fabricated summaries');
 foreach(['reviewer','guest','']as$role)$reject(static fn()=>audienceAiRequest($base,$role),'Unprivileged writing is rejected');
 foreach(['superadmin','admin','editor','reviewer']as$role){
     $analysisRequest=audienceAiRequest(array_replace($base,['mode'=>'analytics','operation'=>'analyze','role'=>'admin']),$role);

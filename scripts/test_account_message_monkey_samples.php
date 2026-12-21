@@ -205,7 +205,7 @@ $result = $s->transaction(function() use ($s,$insert,$j,$at,$month,$anchor,$plan
             'hard_bounce_threshold'=>$sampleHardBounceCount,'hard_bounce_streak'=>$sampleHardBounceCount,
         ]),
     ]);
-    $activity = $s->personActivity($bounceConnection, 'email_hard-bounce', 0, 0, 1, false);
+    $activity = $s->personActivity($bounceConnection, 'email_hard-bounce', 0, 0, false);
     $streak = array_column($activity['rows'], 'hard_bounce_number');
     if ($activity['total'] !== $sampleHardBounceCount || $streak !== range($sampleHardBounceCount,1)
         || substr($activity['rows'][0]['created_at'], 0, 19) !== $fifthBounceAt || $s->person($bounceConnection)['email_status'] !== 'cleaned') {

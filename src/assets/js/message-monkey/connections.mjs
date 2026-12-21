@@ -1,7 +1,9 @@
 import {$, $$, el, button, setValue, hidden, request, workspaceUrl, bindPopoverPosition} from './dom.mjs';
 import {initializeSegmentBuilder} from './segments.mjs';
+import {initializeConnectionBriefing} from './connection-briefing.mjs';
 
 export function initializeConnectionsWorkspace(config, show) {
+    initializeConnectionBriefing(config, show);
     const audienceUrl = params => workspaceUrl(config, params);
     $('[data-donation-now]')?.addEventListener('click', event => {
         const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US-u-nu-latn', {

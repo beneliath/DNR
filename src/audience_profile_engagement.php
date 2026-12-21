@@ -13,17 +13,33 @@ trait AudienceProfileEngagement
         return ['totals'=>$this->analyticsTotals($rows),'campaigns'=>$campaigns];
     }
 
-    /** One link per Inbox conversation or independent donor letter. */
-    public function personCorrespondence(int $person, int $page, int $size, bool $includeRows = true): array
+    private function profileCorrespondenceFrom(): string
     {
-        $size = audiencePageSize(['per_page'=>$size]);
         // Use the recipient at send time, even if the connection's email changes later.
-        $from = "FROM marketing_inbox_threads t
+        return "FROM marketing_inbox_threads t
             JOIN marketing_inbox_messages m ON m.audience_id=t.audience_id AND m.thread_id=t.id
             LEFT JOIN marketing_service_mail s ON s.audience_id=m.audience_id AND s.id=m.service_mail_id
             WHERE t.audience_id=? AND t.source IN ('direct','email')
                 AND (((m.direction='inbound' OR (".self::PROTON_REPLY_SQL.")) AND t.contact_id=?)
                     OR (m.direction='outbound' AND s.contact_id=? AND s.kind='inbox' AND s.state='accepted'))";
+    }
+
+    /** Recent message excerpts only, with the same recipient rules as Correspondence. */
+    public function briefingCorrespondence(int $person): array
+    {
+        if (!$this->inboxAvailable()) return [];
+        $from = $this->profileCorrespondenceFrom();
+        return $this->all("SELECT m.direction, LEFT(t.subject,160) subject, LEFT(m.body_text,1600) body,
+                COALESCE(s.delivery_started_at,m.occurred_at) sent_at
+            $from AND t.status<>'trash'
+            ORDER BY sent_at DESC,m.id DESC LIMIT 12", [$this->audienceId, $person, $person]);
+    }
+
+    /** One link per Inbox conversation or independent donor letter. */
+    public function personCorrespondence(int $person, int $page, int $size, bool $includeRows = true): array
+    {
+        $size = audiencePageSize(['per_page'=>$size]);
+        $from = $this->profileCorrespondenceFrom();
         $params = [$this->audienceId, $person, $person];
         $total = $this->inboxAvailable() ? (int)$this->one("SELECT COUNT(DISTINCT t.id) n $from", $params)['n'] : 0;
         $page = max(1, min($page, (int)ceil($total / $size)));
@@ -51,16 +67,16 @@ trait AudienceProfileEngagement
     }
 
     /** Metadata only; Inbox content and bodies never enter the profile timeline. */
-    public function personActivity(int $person,string|array $type,int $days,int $year,int $page,bool $includeInbox,int $size=25):array
+    public function personActivity(int $person,string|array $type,int $days,int $year,bool $includeInbox,string $direction='desc'):array
     {
-        $this->person($person);$size=audiencePageSize(['per_page'=>$size]);$page=max(1,$page);
+        $this->person($person);
         // Giving History has one row per gift. The corresponding audit event records
         // when it was entered and may be missing or obsolete after a sync.
         $union="SELECT CONCAT('contact-',e.id) event_id,e.event_type,e.actor_label,e.details_json,e.created_at
             FROM marketing_contact_events e JOIN marketing_contacts c ON c.id=e.contact_id
             WHERE c.audience_id=? AND c.id=? AND e.event_type<>'donation_added'
             UNION ALL SELECT CONCAT('donation-',LPAD(d.id,20,'0')),'donation_added',d.actor_label,
-                JSON_OBJECT('donation_id',d.id),d.donated_at
+                JSON_OBJECT('donation_id',d.id,'amount',d.amount),d.donated_at
             FROM marketing_donations d JOIN marketing_contacts c ON c.id=d.contact_id
             WHERE c.audience_id=? AND c.id=?
             UNION ALL SELECT CONCAT('accepted-',r.id),'email_accepted','Email Delivery',JSON_OBJECT('campaign',m.name,'campaign_id',m.id),r.accepted_at FROM marketing_campaign_recipients r JOIN marketing_campaign_deliveries d ON d.id=r.delivery_id AND d.audience_id=r.audience_id JOIN marketing_campaigns m ON m.id=d.campaign_id AND m.audience_id=d.audience_id WHERE r.audience_id=? AND r.contact_id=? AND r.state='accepted'
@@ -117,10 +133,9 @@ trait AudienceProfileEngagement
         if($filter) $where.=' AND event_type IN ('.implode(',',array_fill(0,count($filter),'?')).')';
         if($year){$where.=' AND created_at>=? AND created_at<?';$filter[]=$year.'-01-01 00:00:00';$filter[]=($year+1).'-01-01 00:00:00';}
         elseif($days){$where.=' AND created_at>=DATE_SUB(UTC_TIMESTAMP(),INTERVAL ? DAY)';$filter[]=$days;}
-        $allParams=[...$params,...$filter];
-        $total=(int)$this->one("SELECT COUNT(*) n FROM ($union) activity WHERE $where",$allParams)['n'];
-        $page=min($page,max(1,(int)ceil($total/$size)));
-        $rows=$this->all("SELECT * FROM ($union) activity WHERE $where ORDER BY created_at DESC,event_id DESC LIMIT ? OFFSET ?",[...$allParams,$size,($page-1)*$size]);
+        // Reverse the tie-breaker too, so events with identical timestamps stay in sequence.
+        $order=$direction==='asc'?'ASC':'DESC';
+        $rows=$this->all("SELECT * FROM ($union) activity WHERE $where ORDER BY created_at $order,event_id $order",[...$params,...$filter]);
         if (in_array('email_hard-bounce',array_column($rows,'event_type'),true)) {
             $numbers=$this->hardBounceHistory($person)['numbers'];
             foreach ($rows as &$row) {
@@ -130,6 +145,6 @@ trait AudienceProfileEngagement
             }
             unset($row);
         }
-        return ['years'=>$years,'types'=>$types,'total'=>$total,'page'=>$page,'rows'=>$rows];
+        return ['years'=>$years,'types'=>$types,'total'=>count($rows),'rows'=>$rows];
     }
 }

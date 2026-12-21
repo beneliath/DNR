@@ -61,7 +61,8 @@ export function initializeWorkspaceTooltips(selector, prefix) {
         const hideLater = () => {
             window.clearTimeout(timer);
             timer = window.setTimeout(() => {
-                if (openTooltip === tooltip && !target.matches(':hover,:focus') && !tooltip.matches(':hover')) dismiss();
+                // Restored dialog focus must not keep a later hover open. Fresh focus cancels this timer.
+                if (openTooltip === tooltip && !target.matches(':hover') && !tooltip.matches(':hover')) dismiss();
             }, 140);
         };
         tooltipDisplays.set(target, display);
