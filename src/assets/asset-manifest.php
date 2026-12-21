@@ -292,7 +292,7 @@ return [
     "assets/js/audience-head.js" => "52691320ccd7",
     "assets/js/audience-head.min.js" => "496640e46578",
     "assets/js/audience-home.js" => "b5916a48d2d1",
-    "assets/js/audience-home.min.js" => "ddc24f1b932f",
+    "assets/js/audience-home.min.js" => "752c45784439",
     "assets/js/audience-image-crop.mjs" => "969bbd00052f",
     "assets/js/audience-image-upload.mjs" => "524ad1944dd8",
     "assets/js/audience-import.js" => "b8aa1b9657a2",
