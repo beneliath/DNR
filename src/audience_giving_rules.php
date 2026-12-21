@@ -75,8 +75,9 @@ function audienceCompileGivingRule(array $node, array &$params): string
     }
     if ($key === 'giving:history') return ($op === 'never' ? 'NOT ' : '').'EXISTS (SELECT 1'.$base.')';
     $value = audienceText($node, 'value', 100);
-    if (in_array($key, ['giving:date','giving:first','giving:last'], true)) {
+    if (in_array($key, ['giving:date','giving:first','giving:last','giving:thank_you'], true)) {
         $expression = match ($key) {
+            'giving:thank_you' => 'm.occurred_at',
             'giving:first' => '(SELECT MIN(gd.donated_at)'.$base.')',
             'giving:last' => '(SELECT MAX(gd.donated_at)'.$base.')',
             default => 'gd.donated_at',
@@ -99,7 +100,11 @@ function audienceCompileGivingRule(array $node, array &$params): string
                 $params[] = audienceGivingRuleInstant($last->modify('+1 day')->setTime(0, 0));
             }
         }
-        return $key === 'giving:date' ? 'EXISTS (SELECT 1'.$base.' AND '.$condition.')' : $condition;
+        return match ($key) {
+            'giving:thank_you' => 'EXISTS (SELECT 1'.AudienceStore::SENT_DONOR_MAIL_FOR_CONTACT.' AND '.$condition.')',
+            'giving:date' => 'EXISTS (SELECT 1'.$base.' AND '.$condition.')',
+            default => $condition,
+        };
     }
     if ($key === 'giving:change') {
         $current = '(SELECT COALESCE(SUM(gd.amount),0)'.$base.audienceGivingRulePeriod($node, $params).')';

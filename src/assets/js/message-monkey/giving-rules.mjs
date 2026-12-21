@@ -21,7 +21,8 @@ export function givingRuleInputs(definition, rule) {
     if (['giving_date', 'giving_recency'].includes(definition.kind)) {
         if (['last_days', 'older_days'].includes(rule.operator)) days('value');
         else {
-            date('value', rule.operator === 'between' ? 'Start Date' : 'Gift Date');
+            const dateLabel = rule.field === 'giving:thank_you' ? 'Sent Date' : 'Gift Date';
+            date('value', rule.operator === 'between' ? 'Start Date' : dateLabel);
             if (rule.operator === 'between') date('end_date', 'End Date');
             calendar = true;
         }

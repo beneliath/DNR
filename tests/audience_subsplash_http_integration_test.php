@@ -29,6 +29,14 @@ try{
         $expect($report['status']===($role==='reviewer'?403:200),'Giving Dashboard permission for '.$role);
         $matchedReport=$clients[$role]($dashboard.'&scope=audience');
         $expect($matchedReport['status']===$report['status'],'Both giving scopes require the same permission.');
+        $mail=$clients[$role]($dashboard.'&cohort=thank_you&thank_you_size=10');
+        $expect($mail['status']===$report['status'],'Thank-you list permission for '.$role);
+        if ($role!=='reviewer') $expect(str_contains($mail['body'],'id="giving-email-reader"')
+            && str_contains($mail['body'],'name="thank_you_size"')
+            && str_contains($mail['body'],'Open Matching Audience Members in Connections')
+            && str_contains(urldecode($mail['body']),'giving:thank_you'),'Thank-you list has pagination, matching connections and a reader.');
+        $letter=$clients[$role]($dashboard.'&api=thank_you_email&id=invalid');
+        $expect($letter['status']===($role==='reviewer'?403:400),'Check reader permissions before validating the message for '.$role);
         $givingChat=$clients[$role]('audience.php?view=assistant&mode=analytics&dataset=giving&start=2024-01-01&end=2024-01-31&compare=year&scope=subsplash&prompt=How+did+net+giving+change%3F');
         $expect($givingChat['status']===$report['status'],'Giving analysis requires dashboard permission for '.$role);
         if ($role!=='reviewer') $expect(str_contains($givingChat['body'],'>How did net giving change?</textarea>')
@@ -39,7 +47,7 @@ try{
             && str_contains($matchedReport['body'],'value="subsplash" aria-checked="true"')
             && str_contains($report['body'],'Hide Non-Attributable Gifts')
             && str_contains($report['body'],'giving-scope-note'),'Unmatched gifts are included by default and can be hidden.');
-        if ($role!=='reviewer') $expect(str_contains($report['body'],'Giving Dashboard') && str_contains($report['body'],'Donor Retention')
+        if ($role!=='reviewer') $expect(str_contains($report['body'],'Giving Dashboard') && str_contains($report['body'],'Donor Retention in Selected Period')
             && str_contains($report['body'],'id="giving-donor-list" hidden')
             && str_contains($report['body'],'id="giving-schedule-list" hidden')
             && !preg_match('/(?:Warning|Deprecated|Fatal error):/',$report['body'])

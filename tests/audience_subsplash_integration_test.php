@@ -71,6 +71,44 @@ try {
     subsplashExpect(array_keys($annual['grossTimeline'])===array_keys($annual['timeline'])
         && $annual['grossTimeline']['2026-01']===[1,1100] && $annual['grossTimeline']['2025-12']===[0,0],
         'Monthly gross giving keeps the same dates as net giving and includes only gifts with fee details.');
+
+    // March 8 is a 23-hour day in Chicago. Import time, recipient and gift dates are irrelevant.
+    $letters = [
+        ['2026-03-08 05:59:59',false,$ids[2]], ['2026-03-08 06:00:00',false,$ids[0]],
+        ['2026-03-08 13:00:00',true,$ids[1]], ['2026-03-09 04:59:59',false,$ids[0]], ['2026-03-09 05:00:00',false,$ids[2]],
+    ];
+    foreach ($letters as $i=>[$sent,$incoming,$recipient]) {
+        $email = $expected[$recipient]['email'];
+        $s->recordDonorCorrespondence(
+            ['contact'=>$recipient,'email'=>$email,'verified'=>true,'id'=>"<letter-$i@example.test>",'key'=>random_bytes(32)],
+            ['subject'=>'Thank you','sender_name'=>'','sender_address'=>$incoming ? $email : 'gratitude@example.test'],
+            $incoming, 'Fixture', $sent);
+    }
+    $letterIds = array_map('intval',array_column($s->all('SELECT id FROM marketing_inbox_messages WHERE audience_id=? ORDER BY id',[$s->audienceId]),'id'));
+    $s->write("INSERT INTO marketing_inbox_threads (audience_id,contact_id,sender_email,subject,source)
+        VALUES (?,?,?,'Ordinary correspondence','direct')",[$s->audienceId,$ids[2],$expected[$ids[2]]['email']]);
+    $s->inboxRecordProtonReply((int)$db->insert_id, ['rfc_message_id'=>'regular@example.test','deduplication_hash'=>random_bytes(32),
+        'sender_address'=>'team@example.test','sender_name'=>'','subject'=>'Thank you'], [], 'Fixture', [], '2026-03-08 12:00:00');
+    $march = new DateTimeImmutable('2026-03-09 12:00:00',$zone);
+    $day = givingWindow(['range'=>'custom','start'=>'2026-03-08','end'=>'2026-03-08'],$march);
+    $page = givingDashboard($s,$day,['thank_you_page'=>999,'thank_you_size'=>10])['thankYouEmails'];
+    subsplashExpect($page['total']===2
+        && givingDashboard($s,array_replace($day,['scope'=>'audience']))['thankYouEmails']['total']===2
+        && givingDashboard($s,givingWindow(['range'=>'today'],$march))['thankYouEmails']['total']===1
+        && givingDashboard($other,$day)['thankYouEmails']['total']===0,
+        'Count each sent donor letter in the selected local days, excluding replies, ordinary mail and other audiences.');
+    subsplashExpect($page['page']===1 && $page['size']===10 && !isset($page['rows'][0]['body_text'])
+        && array_map('intval',array_column($page['rows'],'id'))===[$letterIds[3],$letterIds[1]],
+        'Clamp the requested page and list metadata newest first.');
+    $bounds = givingPeriodBounds($day);
+    subsplashExpect($s->sentDonorEmail($letterIds[3],...$bounds)['body_text']==='Fixture'
+        && $s->sentDonorEmail($letterIds[0],...$bounds)===null && $s->sentDonorEmail($letterIds[2],...$bounds)===null
+        && $other->sentDonorEmail($letterIds[3],...$bounds)===null,
+        'The reader is limited to sent letters in this audience and period.');
+    [$where,$params] = $s->where(['archived'=>'all'],['field'=>'giving:thank_you','operator'=>'between',
+        'value'=>'2026-03-08','end_date'=>'2026-03-08','timezone'=>'America/Chicago']);
+    subsplashExpect(array_map('intval',array_column($s->all("SELECT c.id FROM marketing_contacts c WHERE $where",$params),'id'))===[$ids[0]],
+        'Matching Connections lists a repeat recipient once. Replies, ordinary mail and adjacent days do not qualify.');
 } finally { $db->rollback(); }
 $until = strtotime('2026-12-14 21:30:00 UTC');
 subsplashExpect(subsplashDonationChart($s,strtotime('2026-01-02 UTC'),$zone)['bins']===array_fill(0,90,0),

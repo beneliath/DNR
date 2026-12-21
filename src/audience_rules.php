@@ -112,6 +112,7 @@ function audienceRuleCatalog(array $fields, array $tags, array $groups,array $ca
         'change' => ['Giving Changes', 'giving_change', 'required'],
         'history' => ['Giving History', 'giving_history'],
         'schedule' => ['Recurring Giving', 'giving_schedule'],
+        'thank_you' => ['Thank You Email Sent Date', 'giving_date'],
     ] as $key => $definition) $catalog['giving:'.$key] = ['label'=>$definition[0], 'kind'=>$definition[1], 'section'=>'Giving', 'giving_period'=>$definition[2] ?? null, 'default_timezone'=>userDisplayTimezoneName()];
     return $catalog;
 }

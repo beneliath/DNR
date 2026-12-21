@@ -17,6 +17,13 @@ trait AudienceInbox
     // External replies have a real Message-ID but no local sender or queued delivery.
     private const PROTON_REPLY_SQL = "m.direction='outbound' AND m.service_mail_id IS NULL
         AND m.actor_id IS NULL AND m.rfc_message_id<>'' AND m.sender_email<>''";
+    // Donor ingestion verifies the exact From alias and deduplicates each sent letter.
+    private const SENT_DONOR_MAIL = " FROM marketing_inbox_threads t
+        JOIN marketing_inbox_messages m ON m.audience_id=t.audience_id AND m.thread_id=t.id
+        WHERE ".self::DONOR_MAIL_SQL." AND ".self::PROTON_REPLY_SQL;
+    private const SENT_DONOR_EMAILS = self::SENT_DONOR_MAIL." AND t.audience_id=? AND m.occurred_at>=? AND m.occurred_at<?";
+    public const SENT_DONOR_MAIL_FOR_CONTACT = self::SENT_DONOR_MAIL." AND t.audience_id=c.audience_id
+        AND t.contact_id=c.id AND m.occurred_at<=UTC_TIMESTAMP()";
     public function inboxAvailable():bool{return audienceInboxInstalled($this->db);}
     public function inboxSettings():array
     {
@@ -570,6 +577,26 @@ trait AudienceInbox
                 [$this->audienceId,$message,$a['filename'],$a['content_type'],strlen($a['data']),hash('sha256',$a['data']),$a['data']]);
         }
         return $message;
+    }
+
+    /** Fetch metadata only for the requested page. The thread stores the recipient at send time. */
+    public function sentDonorEmails(string $start, string $end, ?array $list = null): array
+    {
+        $params = [$this->audienceId, $start, $end];
+        $total = $this->inboxAvailable() ? (int)$this->one('SELECT COUNT(*) AS total'.self::SENT_DONOR_EMAILS, $params)['total'] : 0;
+        $size = audiencePageSize($list ?? [], 'thank_you_size');
+        $state = paginationState($total, $size, $list['thank_you_page'] ?? 1);
+        $rows = $list !== null && $total ? $this->all('SELECT m.id, t.sender_email AS recipient, t.subject, m.occurred_at'
+            .self::SENT_DONOR_EMAILS.' ORDER BY m.occurred_at DESC, m.id DESC LIMIT ? OFFSET ?',
+            [...$params, $size, $state['offset']]) : [];
+        return $state + compact('size', 'rows');
+    }
+
+    public function sentDonorEmail(int $id, string $start, string $end): ?array
+    {
+        if (!$this->inboxAvailable()) return null;
+        return $this->one('SELECT t.subject, m.sender_email AS sender, t.sender_email AS recipient, m.occurred_at, m.body_text'
+            .self::SENT_DONOR_EMAILS.' AND m.id=?', [$this->audienceId, $start, $end, $id]);
     }
 
     /** One text-only, read-only profile item per letter. No delivery, notification or consent writes. */
