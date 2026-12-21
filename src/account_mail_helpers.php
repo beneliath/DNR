@@ -11,10 +11,13 @@ const PROTON_CORRESPONDENCE_SENT_MAILBOX = 'Sent';
 const PROTON_DONOR_SENT = 'Donor correspondence / Sent';
 const PROTON_DONOR_INBOX = 'Donor correspondence / Inbox';
 const PROTON_DONOR_ALL_MAIL = 'Donor correspondence / All Mail';
+// A separate checkpoint backfills outgoing letters without resetting the existing reply scan.
+const PROTON_DONOR_ALL_MAIL_SENT = 'Donor correspondence / All Mail (outbound)';
 const PROTON_DONOR_FOLDERS = [
     PROTON_DONOR_SENT => 'Sent',
     PROTON_DONOR_INBOX => 'INBOX',
     PROTON_DONOR_ALL_MAIL => 'All Mail',
+    PROTON_DONOR_ALL_MAIL_SENT => 'All Mail',
 ];
 
 /** Only the configured primary account can receive labeled correspondence. */

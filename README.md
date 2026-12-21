@@ -894,8 +894,13 @@ An optional login on the correspondence Bridge reads **Sent**, **Inbox** and
 The first scan of each folder includes existing messages. Subsequent checks
 pick up new mail. No label, campaign tracking or previous message is required.
 
-- In **Sent**, MessageMonkey checks for the exact alias in **From** and one
-  active audience connection in **To**. Unmatched sent mail stays in Proton.
+- **Sent** and **All Mail** look for the exact alias in **From** and a single
+  recipient in **To** who matches one active audience connection. This includes
+  letters filed in custom folders. The outbound **All Mail** scan skips drafts
+  and messages flagged for deletion. It starts with the existing history even
+  if the inbound scan is already caught up. Both outbound scans use the same
+  Message-ID receipts, so moving a letter between folders does not import it
+  twice. Unmatched sent mail stays in Proton.
 - **Inbox** and **All Mail** capture messages addressed solely to the exact
   alias in **To**, including replies filed outside the Inbox. A message that
   appears in both folders is imported once. A sender verified by Bridge who
@@ -915,7 +920,7 @@ pick up new mail. No label, campaign tracking or previous message is required.
 The worker searches by alias and checks the headers before fetching the full
 message. It skips other aliases, personal mail, group messages, automatic
 replies and ambiguous headers. It opens folders read-only and preserves read
-flags. Each folder has its own checkpoint. Donor receipts are separate from
+flags. Each scan has its own checkpoint. Donor receipts are separate from
 those used for the shared mailbox and gateway. Moving or removing a message
 in Proton does not remove an imported copy. Bridge itself can cache the full
 account, so secure the host and plan for the additional disk space.
@@ -950,8 +955,9 @@ account, so secure the host and plan for the additional disk space.
 3. Set `DNR_DONOR_CORRESPONDENCE_FILE=./secrets/donor-correspondence.json`
    in the primary host’s private `.env`. Only the correspondence worker
    receives this file. Run `scripts/proton_bridge_cli.sh start-correspondence`
-   and `scripts/proton_bridge_cli.sh status-correspondence`. Check all three
-   donor folder timestamps and the regular labels in **Inbox → Manage Sources**.
+   and `scripts/proton_bridge_cli.sh status-correspondence`. Check all four donor
+   timestamps (Sent, Inbox, All Mail and All Mail outbound) and the regular
+   labels in **Inbox → Manage Sources**.
    If **All Mail** is unavailable, check the [Show All Mail setting in Bridge](https://proton.me/support/comprehensive-guide-to-bridge-settings).
    Sent and Inbox checks continue while All Mail is hidden.
    Use **Operations** to check for backlogs or failures. Confirm a known

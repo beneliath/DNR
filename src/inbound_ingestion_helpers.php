@@ -68,8 +68,10 @@ function syncInboundMailbox(mysqli $conn, InboundMailbox $mailbox, string $key, 
     }
     if ($correspondenceLabel && !protonCorrespondenceEnabled($conn)) return 0;
     $sent = $correspondenceLabel && $label === PROTON_CORRESPONDENCE_SENT_MAILBOX;
-    $incomingReplies = $correspondenceLabel && ($label === PROTON_CORRESPONDENCE_REPLIES_MAILBOX
-        || ($donor && $label !== PROTON_DONOR_SENT));
+    $incomingReplies = $correspondenceLabel && in_array($label, [
+        PROTON_CORRESPONDENCE_REPLIES_MAILBOX, PROTON_DONOR_INBOX, PROTON_DONOR_ALL_MAIL,
+    ], true);
+    $outgoingAllMail = $label === PROTON_DONOR_ALL_MAIL_SENT;
     $replyMailbox = $donor || $sent || $incomingReplies ? $mailbox : null;
     if ($replyMailbox !== null && !$replyMailbox instanceof ImapClient) {
         throw new LogicException('Reply discovery requires read-only IMAP header fetching.');
@@ -117,10 +119,12 @@ function syncInboundMailbox(mysqli $conn, InboundMailbox $mailbox, string $key, 
             JOIN inbound_email_import_receipts receipt ON receipt.deduplication_hash = candidate.deduplication_hash
             SET candidate.decision = 'duplicate', candidate.resolved_at = UTC_TIMESTAMP()
             WHERE candidate.mailbox_key = ? AND candidate.decision = 'pending'", [$key]);
-        $through = min($newest, $cursor + 1000);
+        // Outgoing All Mail can be dense. Search each backfill range once, one worker batch at a time.
+        $through = min($newest, $cursor + ($outgoingAllMail ? $batchSize : 1000));
         $uids = match (true) {
             $donor && $incomingReplies => $replyMailbox->uidsBetween($cursor + 1, $through, to: $donorMailbox['alias']),
-            $donor => $replyMailbox->uidsBetween($cursor + 1, $through, from: $donorMailbox['alias']),
+            $donor => $replyMailbox->uidsBetween($cursor + 1, $through, from: $donorMailbox['alias'],
+                excludeDraftsAndDeleted: $outgoingAllMail),
             $sent => $replyMailbox->uidsBetween($cursor + 1, $through, from: protonCorrespondenceRecipient()),
             default => $mailbox->uidsBetween($cursor + 1, $through),
         };
