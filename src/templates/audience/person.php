@@ -1,27 +1,45 @@
 <a class="audience-back" href="<?= $h($url()) ?>">← Back to All Connections</a>
 <?php if(!$id): include __DIR__.'/person-form.php'; else: ?>
+<?php $profileName=trim(trim($contact['first_name']??'').' '.trim($contact['last_name']??'')); ?>
 <div class="audience-person-layout">
     <aside class="audience-person-summary">
         <section class="audience-panel subtle person-marketing-card">
-            <h2 class="person-identity"><?= $h($contact['email']) ?></h2>
-            <p class="audience-help">Created on <?= $h(audienceProfileDate($contact['created_at'])) ?></p><hr>
-            <div class="section-title"><h3>Subscription Status <button type="button" class="marketing-info" popovertarget="marketing-status-help" aria-label="What Do These Statuses Mean?"><span aria-hidden="true">I</span></button></h3><?php if($canManage): ?><button class="text-button" data-open-dialog="edit-marketing">Edit</button><?php endif; ?></div>
-            <dl class="person-status-address"><dt>Email</dt><dd><?= $h($contact['email']) ?></dd></dl>
-            <details class="person-marketing-details">
-                <summary><?php audienceNavIcon('chevron'); ?><strong>Email</strong><span class="audience-status <?= $h($contact['email_status']) ?>"><?= $h(\Dnr\Domain\ReferenceData::label($contact['email_status'])) ?></span></summary>
-                <dl><dt><?= $h($marketingDetails['label']) ?></dt><dd><?php if($marketingDetails['date']!==''): ?><time datetime="<?= $h($marketingDetails['datetime']) ?>" title="<?= $h($marketingDetails['note']) ?>"><?= $h($marketingDetails['date']) ?></time><?php else: ?>Not recorded<?php endif; ?></dd><dt>Source</dt><dd><?= $h($marketingDetails['source'])?:'Not Recorded' ?></dd></dl>
-            </details>
-            <?php if($canManage&&$contact['email_status']==='subscribed'&&!$contact['is_archived']): ?>
-                <a class="button profile-inbox-message" href="audience.php?view=inbox&amp;panel=compose&amp;contact=<?= (int)$id ?>" target="_blank" rel="noopener" title="Opens in a New Tab">Send an Inbox Message <?php audienceNavIcon('external'); ?></a>
+            <?php if($profileName!==''): ?>
+                <h2 class="person-identity"><?= $h($profileName) ?></h2>
+                <p class="person-email" title="<?= $h($contact['email']) ?>"><?= $h($contact['email']) ?></p>
+            <?php else: ?>
+                <h2 class="person-identity person-email" title="<?= $h($contact['email']) ?>"><?= $h($contact['email']) ?></h2>
             <?php endif; ?>
+            <p class="audience-help">Created on <?= $h(audienceProfileDate($contact['created_at'])) ?></p><hr>
+            <div class="section-title"><h3>Subscription Status <button type="button" class="marketing-info" popovertarget="marketing-status-help" aria-label="What Do These Statuses Mean?"><?php audienceNavIcon('info'); ?></button></h3><?php if($canManage): ?><button class="text-button" data-open-dialog="edit-marketing">Edit</button><?php endif; ?></div>
+            <div class="person-marketing-actions">
+                <details class="person-marketing-details">
+                    <summary><?php audienceNavIcon('chevron'); ?><strong>Email</strong><span class="audience-status <?= $h($contact['email_status']) ?>"><?= $h(\Dnr\Domain\ReferenceData::label($contact['email_status'])) ?></span></summary>
+                    <dl><dt><?= $h($marketingDetails['label']) ?></dt><dd><?php if($marketingDetails['date']!==''): ?><time datetime="<?= $h($marketingDetails['datetime']) ?>" title="<?= $h($marketingDetails['note']) ?>"><?= $h($marketingDetails['date']) ?></time><?php else: ?>Not recorded<?php endif; ?></dd><dt>Source</dt><dd><?= $h($marketingDetails['source'])?:'Not Recorded' ?></dd></dl>
+                </details>
+                <?php if($canManage&&$contact['email_status']==='subscribed'&&!$contact['is_archived']): ?>
+                    <a class="button profile-inbox-message" href="audience.php?view=inbox&amp;panel=compose&amp;contact=<?= (int)$id ?>" target="_blank" rel="noopener" title="Opens in a New Tab">Send an Inbox Message <?php audienceNavIcon('external'); ?></a>
+                <?php endif; ?>
+            </div>
             <?php if($contact['is_archived']): ?><p class="audience-notice">Archived · excluded from campaigns</p><?php endif; ?>
         </section>
         <section class="audience-panel subtle person-giving-card" aria-labelledby="person-giving-title">
-            <h3 id="person-giving-title">All-Time Giving</h3>
+            <div>
+                <h3 id="person-giving-title">All-Time Giving</h3>
+                <a href="<?= $h($url(['view'=>'contact','id'=>$id,'tab'=>'giving'])) ?>">View Giving History</a>
+            </div>
             <p class="person-giving-total">$<?= $h(number_format((float)$givingSummary['amount'], 2)) ?> <span>USD</span></p>
-            <a href="<?= $h($url(['view'=>'contact','id'=>$id,'tab'=>'giving'])) ?>">View Giving History</a>
         </section>
-        <section class="audience-panel subtle person-details-card"><div class="section-title"><h3>Connection Details</h3><?php if($canManage): ?><button class="text-button" data-open-dialog="edit-details">Edit</button><?php endif; ?></div><dl><dt>First Name</dt><dd><?= $h($contact['first_name'])?:'—' ?></dd><dt>Last Name</dt><dd><?= $h($contact['last_name'])?:'—' ?></dd><?php foreach($fields as$field): $v=$contact['custom'][$field['id']]??''; ?><dt><?= $h($field['label']) ?></dt><dd><?= $h(is_array($v)?implode(', ',$v):$v)?:'—' ?></dd><?php endforeach; ?></dl></section>
+        <section class="audience-panel subtle person-details-card">
+            <div class="section-title"><h3>Connection Details</h3><?php if($canManage): ?><button class="text-button" data-open-dialog="edit-details">Edit</button><?php endif; ?></div>
+            <dl>
+                <div><dt>First Name</dt><dd><?= $h($contact['first_name'])?:'—' ?></dd></div>
+                <div><dt>Last Name</dt><dd><?= $h($contact['last_name'])?:'—' ?></dd></div>
+                <?php foreach($fields as $field): $value=audienceProfileFieldValue($field,$contact['custom'][$field['id']]??''); ?>
+                    <div><dt><?= $h($field['label']) ?></dt><dd><?= $value!==''?$h($value):'—' ?></dd></div>
+                <?php endforeach; ?>
+            </dl>
+        </section>
         <section class="audience-panel subtle person-tags-card">
             <div class="section-title"><h3>Tags</h3><a class="person-manage-tags" href="<?= $h($url(['view'=>'tags'])) ?>" target="_blank" rel="noopener">Manage Tags <?php audienceNavIcon('external'); ?></a></div>
             <div class="person-tag-list">
@@ -75,39 +93,7 @@
                 <a href="<?= $h($url(['view'=>'contact','id'=>$id,'tab'=>$key])) ?>"<?= $tab===$key?' aria-current="page"':'' ?>><?= $label ?><?= $key==='correspondence' ? ' '.listCountBadge($correspondence['total'] ?? 0) : '' ?></a>
             <?php endforeach; ?>
         </nav>
-        <?php if($tab==='overview'): ?>
-            <form method="get" class="section-title activity-filters"><?php audienceInputs($baseForm+['view'=>'contact','id'=>$id]); ?><h2>Activity</h2><label>Filtered By <select name="activity_type" data-auto-submit><option value="">All Activity</option><?php foreach($catalog as$key=>$definition): if(!str_starts_with($key,'event:'))continue; ?><option value="<?= $h(substr($key,6)) ?>"<?= ($eventFilter??'')===substr($key,6)?' selected':'' ?>><?= $h($definition['label']) ?></option><?php endforeach; ?><?php foreach(['email_accepted'=>'Email Accepted','email_delivered'=>'Email Delivered','email_open'=>'Email Opened','email_click'=>'Email Clicked','email_hard-bounce'=>'Hard Bounce','email_soft-bounce'=>'Soft Bounce','email_complaint'=>'Complaint']+($canManage?['inbox_inbound'=>'Inbox Received','inbox_outbound'=>'Inbox Outbound','inbox_comment'=>'Inbox Comment','inbox_forward'=>'Email Forwards']:[])as$key=>$label): ?><option value="<?= $h($key) ?>"<?= ($eventFilter??'')===$key?' selected':'' ?>><?= $h($label) ?></option><?php endforeach; ?></select></label><label>Date <select name="activity_range" data-auto-submit><?php foreach([30=>'Last 30 Days',90=>'Last 90 Days']as$n=>$label): ?><option value="<?= $n ?>"<?= !($activityYear??0)&&($days??30)===$n?' selected':'' ?>><?= $label ?></option><?php endforeach; ?><?php foreach(($activityYears??[])as$year): ?><option value="year:<?= $year ?>"<?= ($activityYear??0)===$year?' selected':'' ?>><?= $year ?></option><?php endforeach; ?><option value="0"<?= !($activityYear??0)&&($days??30)===0?' selected':'' ?>>All Time</option></select></label></form>
-            <div class="audience-timeline"><?php foreach($events as $event):
-                $detail=audienceJson($event['details_json']);
-                $eventTitle=ucfirst(str_replace(['contact','_','-'],['person',' ',' '],$event['event_type']));
-                $forwardGroups=[];
-                if($canManage && $event['event_type']==='inbox_forward'){
-                    foreach($detail['recipients'] as $recipient){
-                        $label=match($recipient['state']){
-                            'accepted'=>'Forwarded To', 'queued','processing'=>'Queued For', 'failed'=>'Failed to Forward To',
-                            'uncertain'=>'Acceptance Unconfirmed For', 'cancelled'=>'Forward Cancelled For', default=>'Development Copy For'
-                        };
-                        $forwardGroups[$label][]=$recipient['email'];
-                    }
-                    $eventTitle=count($forwardGroups)===1 && isset($forwardGroups['Forwarded To'])?'Email Forwarded':'Email Forward';
-                } ?>
-                <article><span class="activity-symbol" aria-hidden="true">○</span><div>
-                    <time><?= $h(audienceProfileDate($event['created_at'])) ?></time><h3><?= $h($eventTitle) ?></h3>
-                    <p class="audience-help"><?= $h($event['actor_label']?:'Account user') ?></p>
-                    <?php if(!empty($detail['campaign_id'])): ?><p><a href="<?= $h($url(['view'=>'campaign-delivery','id'=>$detail['campaign_id']])) ?>"><?= $h($detail['campaign']) ?></a><?= !empty($detail['bot'])?' · Known bot activity':'' ?></p><?php endif; ?>
-                    <?php if($canManage&&!empty($detail['thread_id'])): ?><p><a href="<?= $h($url(['view'=>'inbox','thread'=>$detail['thread_id']])) ?>"><?= $h(emailSubjectPreview((string)$detail['subject'])) ?></a></p><?php endif; ?>
-                    <?php foreach($forwardGroups as $label=>$addresses): sort($addresses,SORT_STRING); ?><p><strong><?= $h($label) ?>:</strong> <?= $h(implode(', ',$addresses)) ?></p><?php endforeach; ?>
-                    <?php if(!empty($detail['consent_note'])): ?><p><strong>Permission:</strong> <?= $h($detail['consent_note']) ?></p><?php endif; ?>
-                    <?php if(isset($detail['from'],$detail['to'])): ?><p><?= $h($detail['from']) ?> → <?= $h($detail['to']) ?></p><?php endif; ?>
-                    <?php if(isset($event['hard_bounce_number'])): ?><p class="audience-help">Hard bounce <?= (int)$event['hard_bounce_number'] ?> in this streak</p><?php endif; ?>
-                    <?php include __DIR__.'/person-bounce-reason.php'; ?>
-                    <?php if(is_array($detail['interaction_location']??null)): $observed=$detail['interaction_location']; ?>
-                        <?php include __DIR__.'/person-interaction-location.php'; ?>
-                        <?php if($observed&&in_array($event['event_type'],['email_open','email_click'],true)): ?><p class="audience-help">Tracked email activity may reflect a mail service or scanner's location.</p><?php endif; ?>
-                    <?php endif; ?>
-                </div></article>
-            <?php endforeach; ?><?php if(!$events): ?><div class="audience-empty"><h3>No Activity in This Period</h3><p>Change the filters to see more history.</p></div><?php endif; ?></div>
-            <?php audiencePagination(['total'=>$eventTotal,'page'=>$eventPage,'size'=>$eventSize,'page_key'=>'activity_page','size_key'=>'activity_size','label'=>'Connection Activity Pages','params'=>['view'=>'contact','id'=>$id,'tab'=>$tab,'activity_type'=>$eventFilter,'activity_days'=>$days,'activity_year'=>$activityYear??0],'url'=>$url]); ?>
+        <?php if($tab==='overview'): include __DIR__.'/person-activity.php'; ?>
         <?php elseif($tab==='notes'): ?>
             <?php if($canManage): ?><form method="post" class="audience-note-form"><?= $csrf ?><?php audienceInputs($baseForm+['action'=>'save_note','id'=>$id]); ?><label for="new-note">Write a Note</label><textarea id="new-note" name="body" rows="4" maxlength="10000" required><?= $h($error!==''&&($_POST['action']??'')==='save_note'&&empty($_POST['note_id'])&&is_string($_POST['body']??null)?$_POST['body']:'') ?></textarea><button data-pending-reminder="profile-add-note">Add Note</button></form><?php endif; ?>
             <h2 class="person-notes-heading">Notes</h2><?php if(!$notes): ?><p>You have not added any notes to this connection yet.</p><?php endif; ?>

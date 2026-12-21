@@ -102,7 +102,10 @@ try {
         && array_map('intval',array_column($page['rows'],'id'))===[$letterIds[3],$letterIds[1]],
         'Clamp the requested page and list metadata newest first.');
     $bounds = givingPeriodBounds($day);
-    subsplashExpect($s->sentDonorEmail($letterIds[3],...$bounds)['body_text']==='Fixture'
+    $letter = $s->sentDonorEmail($letterIds[3],...$bounds);
+    subsplashExpect((int)$letter['contact_id']===$ids[0] && $letter['recipient']===$expected[$ids[0]]['email'],
+        'The reader links the recipient to the stored connection in this audience.');
+    subsplashExpect($letter['body_text']==='Fixture'
         && $s->sentDonorEmail($letterIds[0],...$bounds)===null && $s->sentDonorEmail($letterIds[2],...$bounds)===null
         && $other->sentDonorEmail($letterIds[3],...$bounds)===null,
         'The reader is limited to sent letters in this audience and period.');

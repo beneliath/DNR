@@ -1,3 +1,5 @@
+import {bindPopoverPosition} from './message-monkey/dom.mjs';
+
 (() => {
   'use strict';
   const updateMetricCarousels = () => document.querySelectorAll('.analytics-metric-carousel').forEach(carousel => {
@@ -76,14 +78,12 @@
   ['analytics-range', 'analytics-messages'].forEach(id => {
     const panel = document.getElementById(id); const trigger = document.getElementById(`${id === 'analytics-range' ? 'analytics-range' : 'analytics-message'}-trigger`);
     if (!panel || !trigger) return;
-    const position = () => {
-      if (!panel.matches(':popover-open')) return;
+    bindPopoverPosition(trigger, panel, () => {
       const rect = trigger.getBoundingClientRect(); const width = Math.min(id === 'analytics-range' ? 680 : 380, window.innerWidth - 32);
       panel.style.width = `${width}px`; panel.style.left = `${Math.max(16, Math.min(rect.left, window.innerWidth - width - 16))}px`;
       panel.style.top = `${Math.min(rect.bottom + 8, window.innerHeight - 100)}px`;
       panel.style.maxHeight = `${Math.max(100, window.innerHeight - rect.bottom - 24)}px`;
-    };
-    panel.addEventListener('toggle', position); window.addEventListener('resize', position);
+    });
   });
   document.querySelectorAll('[data-analytics-submit]').forEach(control => control.addEventListener('change', () => control.form.requestSubmit()));
   const messageForm = document.querySelector('[data-analytics-messages]');
@@ -107,7 +107,7 @@
       if (visible.length) optionsList.style.maxHeight = `${Math.ceil(height)}px`;
     };
     messagePanel?.addEventListener('toggle', () => {
-      if (messagePanel.matches(':popover-open')) requestAnimationFrame(sizeMessageOptions);
+      if (messagePanel.matches(':popover-open')) sizeMessageOptions();
     });
     window.addEventListener('resize', () => {
       if (messagePanel?.matches(':popover-open')) requestAnimationFrame(sizeMessageOptions);

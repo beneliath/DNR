@@ -20,17 +20,25 @@ $donationZone = userDisplayTimezoneName();
     <h2>Giving History</h2>
     <?php if (($canManage && !$givingManaged)): ?><button type="button" class="primary" data-donation-edit="{}">Add Donation</button><?php endif; ?>
 </div>
+<?php if (!empty($activityDonation) && !$highlightedDonations): ?>
+    <p class="audience-help">This donation is no longer in this connection’s giving history.</p>
+<?php endif; ?>
 <div class="person-giving-history"><div class="audience-table-scroll">
     <table class="data-table audience-table" data-mm-paginated-table>
         <thead><tr><th scope="col" aria-sort="<?= $givingDirection==='asc'?'ascending':'descending' ?>"><a href="<?= $h($url(['view'=>'contact','id'=>$id,'tab'=>'giving','giving_size'=>$givingSize,'giving_direction'=>$givingDirection==='asc'?'desc':'asc'])) ?>">Date and Time <?= $givingDirection==='asc'?'↑':'↓' ?></a></th><th scope="col" class="currency-cell"><?= !empty($extendedGiving)?'Net':'Amount' ?> (USD)</th><th scope="col" class="currency-cell">Running Total (USD)</th><th scope="col">Source</th><?php if (!empty($extendedGiving)): ?><th>Gross (USD)</th><th>Fees (USD)</th><th>Fund</th><th>Gift Type</th><?php endif; ?><?php if (($canManage && !$givingManaged)): ?><th scope="col">Actions</th><?php endif; ?></tr></thead>
         <tbody>
         <?php foreach ($givingRows as $donation):
+            $matched = in_array((int)$donation['id'], $highlightedDonations ?? [], true);
             $editValues = ['donation_id'=>$donation['id'], 'version'=>$donation['version'], 'donation_amount'=>$donation['amount'],
                 'donation_date'=>userDisplayInstant($donation['donated_at'])->format('Y-m-d H:i:s.uP'), 'donation_timezone'=>$donationZone];
             $encoded = $h(json_encode($editValues, JSON_THROW_ON_ERROR));
         ?>
-            <tr>
-                <td><?= $h(formatUserTimestamp($donation['donated_at'], 'M j, Y, g:i:s A')) ?></td>
+            <tr<?= $matched?' class="activity-donation-match"':'' ?>>
+                <td><?= $h(formatUserTimestamp($donation['donated_at'], 'M j, Y, g:i:s A')) ?>
+                    <?php if ($matched && count($highlightedDonations)>1): ?>
+                        <small>Possible match · <?= count($highlightedDonations) ?> gifts share this time and amount</small>
+                    <?php elseif ($matched): ?><span class="sr-only">Selected from Activity</span><?php endif; ?>
+                </td>
                 <td class="currency-cell">$<?= $h(number_format((float)$donation['amount'], 2, '.', ',')) ?></td>
                 <td class="currency-cell" data-giving-running-total>$<?= $h(number_format((float)$donation['running_total'], 2, '.', ',')) ?></td>
                 <td><?= $h($donation['source']) ?></td>

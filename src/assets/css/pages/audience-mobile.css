@@ -216,7 +216,8 @@
   body[data-mm-workspace] .flow-builder[data-mm-editor=first]>.flow-map-stage,body[data-mm-workspace] .flow-builder[data-mm-editor=second]>.flow-inspector{display:none}
   body[data-mm-workspace] :is(.collection-question,.campaign-checklist-layout,.campaign-review-layout,.campaign-send-layout,.content-brand-layout,.audience-person-layout){grid-template-columns:minmax(0,1fr);gap:16px}
   body[data-mm-workspace] :is(.audience-person-main,.audience-panel,.collection-question-main,.collection-question-settings,.campaign-send-review){padding:16px;border-radius:16px;min-width:0;background:var(--audience-surface)}
-  body[data-mm-workspace] .person-marketing-details{margin-inline:-16px}
+  body[data-mm-workspace] .person-marketing-actions{margin-inline:-16px;padding-inline:16px}
+  body[data-mm-workspace] .person-marketing-actions:last-child{margin-bottom:-16px}
   body[data-mm-workspace] .form-grid{grid-template-columns:minmax(0,1fr)}
   body[data-mm-workspace] .form-grid .span-two{grid-column:auto}
 

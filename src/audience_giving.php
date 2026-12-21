@@ -96,6 +96,30 @@ trait AudienceGiving
         return $this->one('SELECT COUNT(*) total, COALESCE(SUM(amount),0.00) amount FROM marketing_donations WHERE contact_id=?', [$personId]);
     }
 
+    /** Locate an Overview gift in the same order used by Giving History. */
+    public function activityDonations(int $personId, int $donationId, bool $managed, string $direction): array
+    {
+        $this->person($personId);
+        $order = $direction === 'asc' ? 'ASC' : 'DESC';
+        $ranked = "SELECT id,source,donated_at,amount,ROW_NUMBER() OVER (ORDER BY donated_at $order,id $order) AS row_num
+            FROM marketing_donations WHERE contact_id=?";
+        $gift = $this->one("SELECT id,row_num FROM ($ranked) history WHERE id=?", [$personId,$donationId]);
+        if ($gift) return [$gift];
+        if (!$managed) return [];
+
+        // The first Subsplash sync replaced imported gifts. Old activity retains the
+        // original ID, UTC timestamp and amount. Keep ties visible rather than guessing.
+        $event = $this->one("SELECT details_json FROM marketing_contact_events
+            WHERE contact_id=? AND event_type='donation_added' AND details_json->>'$.donation_id'=?
+            ORDER BY id DESC LIMIT 1", [$personId,(string)$donationId]);
+        if (!$event) return [];
+        $details = audienceJson($event['details_json']);
+        if (!isset($details['donated_at'],$details['amount'])) return [];
+        return $this->all("SELECT id,row_num FROM ($ranked) history
+            WHERE source='Subsplash' AND donated_at=? AND amount=? ORDER BY row_num",
+            [$personId,$details['donated_at'],$details['amount']]);
+    }
+
     /** Lock the connection before checking duplicates, including concurrent imports. */
     public function saveDonation(int $personId, array $donation, int $id = 0, int $version = 0, bool $import = false): bool
     {

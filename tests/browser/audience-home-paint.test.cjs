@@ -127,7 +127,7 @@ async function inspectHome(browser, mode, width, theme, javaScriptEnabled = true
             assert.equal(await importLink.isVisible(),true);
             await page.locator('#analytics-range-trigger').click();
             assert.equal(await importLink.isVisible(),false,'An outside click closes Quick Actions and activates its target');
-            assert.equal(await page.locator('#analytics-range').isVisible(),true);
+            await page.locator('#analytics-range').waitFor({state:'visible',timeout:3000});
             const [cancel,apply] = await page.locator('.analytics-range-actions > button').evaluateAll(buttons =>
                 buttons.map(button => getComputedStyle(button).borderRadius));
             assert.equal(cancel,apply,'Date range buttons have matching corners');

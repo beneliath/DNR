@@ -170,7 +170,7 @@ try{
     $after=$profileStore->person($pid);audienceHttpExpect($after['group_ids']===[]&&$after['tag_ids']===$before['tag_ids']&&$after['email_status']==='subscribed','Group edits do not remove tags or consent');
     $conn->execute_query("INSERT INTO marketing_contact_events(contact_id,actor_label,event_type,details_json,created_at) VALUES (?,'Historical fixture','contact_updated','{}','2020-06-15 10:00:00')",[$pid]);
     $yearPage=$editor($profilePath.'&activity_range=year:2020');
-    audienceHttpExpect(str_contains($yearPage['body'],'Historical fixture')&&str_contains($yearPage['body'],'year:2020" selected')&&str_contains($yearPage['body'],'1–1 of 1'),'Activity year filter returns the selected calendar year only');
+    audienceHttpExpect(str_contains($yearPage['body'],'Historical fixture')&&str_contains($yearPage['body'],'name="activity_range" value="year:2020" checked')&&str_contains($yearPage['body'],'1–1 of 1'),'Activity year filter returns the selected calendar year only');
     $bulkTagId=$profileStore->saveTag('HTTP bulk delete',0,0);
     $bulkPost=['csrf_token'=>$token,'action'=>'delete_selected_definitions','kind'=>'tags','selected_ids'=>[$bulkTagId],'versions'=>[$bulkTagId=>1]];
     audienceHttpExpect($reviewer($path,array_replace($bulkPost,['csrf_token'=>$reviewToken]))['status']===403,'Bulk definition deletion denies reviewers');

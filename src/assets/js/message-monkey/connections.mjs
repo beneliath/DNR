@@ -1,4 +1,4 @@
-import {$, $$, el, button, setValue, hidden, request, workspaceUrl} from './dom.mjs';
+import {$, $$, el, button, setValue, hidden, request, workspaceUrl, bindPopoverPosition} from './dom.mjs';
 import {initializeSegmentBuilder} from './segments.mjs';
 
 export function initializeConnectionsWorkspace(config, show) {
@@ -58,6 +58,34 @@ export function initializeConnectionsWorkspace(config, show) {
         options.forEach(choice => { choice.hidden = !choice.textContent.toLowerCase().includes(input.value.toLowerCase()); });
         $('[data-filter-empty]', panel).hidden = options.some(choice => !choice.hidden) || !options.length;
     }));
+    const activityPicker = $('#activity-types');
+    if (activityPicker) {
+        const types = $$('input[type=checkbox]', activityPicker);
+        const apply = $('button[type=submit]', activityPicker);
+        const search = $('[data-filter-search]', activityPicker);
+        const refresh = () => { apply.disabled = !types.some(input => input.checked); };
+        const selectAll = checked => {
+            types.forEach(input => { input.checked = checked; });
+            refresh();
+        };
+        $('[data-activity-select-all]', activityPicker).addEventListener('click', () => selectAll(true));
+        $('[data-activity-clear-all]', activityPicker).addEventListener('click', () => selectAll(false));
+        activityPicker.addEventListener('change', refresh);
+        apply.form.addEventListener('formdata', event => {
+            // All Activity has no type restriction, including for newly introduced types.
+            if (types.every(input => input.checked)) event.formData.delete('activity_type[]');
+        });
+        activityPicker.addEventListener('beforetoggle', event => {
+            if (event.newState !== 'closed') return;
+            // Dismissed changes must not be submitted by the separate Range control.
+            types.forEach(input => { input.checked = input.defaultChecked; });
+            refresh();
+            search.value = '';
+            search.dispatchEvent(new Event('input'));
+            $('.filter-choice-scroll', activityPicker).scrollTop = 0;
+        });
+        refresh();
+    }
     const tagPicker = $('#person-add-tag');
     if (tagPicker) {
         const form = $('form', tagPicker), submit = $('button[type=submit]', form);
@@ -167,28 +195,27 @@ export function initializeConnectionsWorkspace(config, show) {
     // Native popovers render above table clipping and retain light-dismiss / Escape behavior.
     $$('[popovertarget]').filter(trigger => trigger.getAttribute('popovertargetaction') !== 'hide').forEach(trigger => {
         const panel = document.getElementById(trigger.getAttribute('popovertarget'));
-        if (!panel) return;
-        const place = () => {
+        // Analytics owns its range and message panels, including their widths.
+        if (!panel || panel.matches('.analytics-range-popover, .analytics-message-popover')) return;
+        const place = bindPopoverPosition(trigger, panel, () => {
             const rect = trigger.getBoundingClientRect(), gap = panel.hasAttribute('data-filter-panel') ? 12 : 8;
             const availableBelow = innerHeight - rect.bottom - gap - 8;
             const height = Math.min(panel.scrollHeight, innerHeight - 16);
             const below = availableBelow >= height || availableBelow >= rect.top - 16;
-            // Keep the tag list and save controls usable even when the trigger is mid-screen.
-            const useViewport = panel.id === 'columns' || (panel === tagPicker && height > Math.max(availableBelow, rect.top - gap - 8));
+            // Keep the list and submit controls usable even when the trigger is mid-screen.
+            const useViewport = panel.id === 'columns' || ((panel === tagPicker || panel === activityPicker) && height > Math.max(availableBelow, rect.top - gap - 8));
             panel.style.maxHeight = `${useViewport ? innerHeight - 16 : Math.max(120, below ? availableBelow : rect.top - gap - 8)}px`;
             const box = panel.getBoundingClientRect();
             panel.style.left = `${Math.max(8, Math.min(panel.hasAttribute('data-filter-panel') ? rect.left : rect.right - box.width, innerWidth - box.width - 8))}px`;
             panel.style.top = `${Math.max(8, useViewport ? Math.min(rect.bottom + gap, innerHeight - box.height - 8) : below ? rect.bottom + gap : rect.top - box.height - gap)}px`;
-        };
-        panel.addEventListener('toggle', event => {
-            trigger.setAttribute('aria-expanded', String(event.newState === 'open'));
-            if (event.newState === 'open') place();
         });
-        window.addEventListener('resize', () => { if (panel.matches(':popover-open')) place(); });
-        window.addEventListener('scroll', event => { if (panel.matches(':popover-open') && !panel.contains(event.target)) place(); }, true);
         if (panel.hasAttribute('data-filter-panel')) {
             const choices = () => $$('input:not([type=hidden]), a[href]', panel).filter(node => !node.closest('[hidden]'));
-            const enter = () => (choices()[0] || $('textarea', panel))?.focus();
+            const enter = () => {
+                const current = $('input[type=radio]:checked', panel);
+                if (current) current.focus();
+                else (choices()[0] || $('textarea', panel))?.focus({preventScroll: true});
+            };
             trigger.addEventListener('keydown', event => { if (event.key === 'ArrowDown') { event.preventDefault(); panel.showPopover(); place(); enter(); } });
             // The queued toggle can arrive after the user has already moved to a choice.
             panel.addEventListener('toggle', event => {
@@ -196,9 +223,15 @@ export function initializeConnectionsWorkspace(config, show) {
             });
             panel.addEventListener('keydown', event => {
                 if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); panel.hidePopover(); trigger.focus(); return; }
+                if (event.target.matches('input[type=radio]') && event.key === 'Enter') {
+                    event.preventDefault(); event.target.click(); return;
+                }
                 if (event.target.matches('textarea') || !['ArrowDown', 'ArrowUp'].includes(event.key)) return;
                 const items = choices(), index = items.indexOf(document.activeElement);
                 event.preventDefault(); items[(index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+            });
+            panel.addEventListener('click', event => {
+                if (event.target.matches('input[type=radio][data-auto-submit]')) { panel.hidePopover(); trigger.focus(); }
             });
             if (panel.hasAttribute('data-reopen-filter')) { panel.showPopover(); $('[data-filter-search]',panel)?.dispatchEvent(new Event('input')); }
         }

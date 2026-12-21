@@ -126,7 +126,7 @@ const visualDifference = (page, a, b) => page.evaluate(async ({a,b}) => {
             await page.locator('.mm-mobile-filter-toggle').click();
             assert.equal(await page.locator('[popovertarget=filter-status]').isVisible(),true);
             await page.locator('[popovertarget=filter-status]').click();
-            assert.equal(await page.locator('#filter-status').isVisible(),true);
+            await page.locator('#filter-status').waitFor({state:'visible',timeout:3000});
             await page.keyboard.press('Escape');
 
             await page.locator('[data-audience-nav-toggle]').tap();
@@ -137,7 +137,7 @@ const visualDifference = (page, a, b) => page.evaluate(async ({a,b}) => {
 
             current='profile';await visit('http://mobile-workspace.test/audience.php');await settle(page);
             await page.locator('button.marketing-info').tap();
-            assert.equal(await page.locator('#marketing-status-help').isVisible(),true,'subscription help opens from the circular icon');
+            await page.locator('#marketing-status-help').waitFor({state:'visible',timeout:3000});
             await page.keyboard.press('Escape');
 
             current='templates'; await visit('http://mobile-workspace.test/audience.php'); await settle(page);
