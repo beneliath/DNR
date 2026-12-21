@@ -46,19 +46,20 @@ $conditions = match ($selected) {
     'thank_you'=>[['field'=>'giving:thank_you']+$current],
     default=>[$current],
 };
-$connectionsUrl = static fn(array $rules) => $url(['view'=>'contacts','rules'=>json_encode(['match'=>'all','rules'=>$rules],JSON_THROW_ON_ERROR)]);
+$connectionParams = static fn(array $rules) => ['view'=>'contacts','rules'=>json_encode(['match'=>'all','rules'=>$rules],JSON_THROW_ON_ERROR)];
+$matchingUrl = $url($connectionParams($conditions));
 ?>
 <header><h3><?= $cohortNames[$selected] ?></h3>
 <?php if ($showEmails): ?>
     <span>Sent <?= $fmtDay($w['start']) ?> – <?= $fmtDay($w['end']) ?></span>
     <div class="giving-email-lists">
-        <a href="<?= $h($connectionsUrl($conditions)) ?>">Received Thank You Email(s)</a>
+        <a href="<?= $h($matchingUrl) ?>">Received Thank You Email(s)</a>
         <span aria-hidden="true">•</span>
-        <a href="<?= $h($connectionsUrl([$current,['field'=>'giving:thank_you','operator'=>'not_between']+$current])) ?>"
+        <a href="<?= $h($url($connectionParams([$current,['field'=>'giving:thank_you','operator'=>'not_between']+$current]))) ?>"
             target="_blank" rel="noopener" aria-description="Opens Connections in a new tab for donors with a posted gift and no recorded thank-you email sent during the selected period">Did <strong>NOT</strong> Receive Thank You Email</a>
     </div>
 <?php else: ?>
-    <a href="<?= $h($connectionsUrl($conditions)) ?>"><?= $w['scope']==='subsplash'?'Open Matching Audience Members in Connections':'Open in Connections to Save as a Segment' ?></a>
+    <a href="<?= $h($matchingUrl) ?>"><?= $w['scope']==='subsplash'?'Open Matching Audience Members in Connections':'Open in Connections to Save as a Segment' ?></a>
 <?php endif; ?>
 </header>
 <?php if ($showEmails):
