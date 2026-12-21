@@ -34,9 +34,28 @@ $incomingDonor = [
     $make('donor-mismatch', $alias, 'dmarc', '', $sender),
     $make('donor-resent', $alias, 'dmarc', "Resent-To: $owner\r\n", $sender),
 ];
-if ($pass!=='unlabeled') $incomingDonor[] = $make('donor-new', $alias, 'internal', '', $sender);
-foreach (['Sent'=>$outgoingDonor, 'INBOX'=>$incomingDonor] as $folder=>$candidates) {
-    $in = $folder==='INBOX';
+// A filed reply and a new sender exist only in All Mail. Copies of Inbox messages
+// have different UIDs and must not trigger a second body fetch or review item.
+$allMail = [
+    1=>$make('donor-filed', $alias, 'dmarc', "In-Reply-To: <gateway-donor-sent@example.test>\r\n", $sender),
+    $incomingDonor[1],
+    $make('donor-recipient-substring', 'other'.$alias, 'internal', '', $sender),
+    $incomingDonor[2],
+    $make('donor-filed-review', $alias, 'internal', '', 'unknown-filed@example.test'),
+    $incomingDonor[4],
+    $incomingDonor[5],
+];
+if ($pass!=='unlabeled') {
+    $incomingDonor[] = $make('donor-new', $alias, 'internal', '', $sender);
+    $allMail[] = $make('donor-filed-new', $alias, 'internal', '', $sender);
+}
+foreach (['Sent'=>$outgoingDonor, 'INBOX'=>$incomingDonor, 'All Mail'=>$allMail] as $folder=>$candidates) {
+    $in = $folder!=='Sent';
+    $bodyUids = match ($folder) {
+        'Sent' => [1],
+        'INBOX' => [1,2,3,9],
+        'All Mail' => [1,5,8],
+    };
     $total = count($candidates);
     $generation = $pass==='reindexed' ? 52 : 51;
     $transcript[] = ['LIST "" "'.$folder.'"', "* LIST (\\HasNoChildren) \"/\" \"$folder\"\r\n"];
@@ -49,8 +68,9 @@ foreach (['Sent'=>$outgoingDonor, 'INBOX'=>$incomingDonor] as $folder=>$candidat
     foreach ($candidates as $uid=>$raw) {
         preg_match_all('/^(?:From|To|Cc|Bcc|Message-ID|In-Reply-To|References|Resent-To|Auto-Submitted|X-Dnr-Sender-Authentication):[^\r\n]*/mi',$raw,$headers);
         $transcript[] = ["UID FETCH $uid (UID BODY.PEEK[$section])",$fetch($uid,$section,implode("\r\n",$headers[0])."\r\n\r\n")];
-        if ($in && $uid===7) $raw = str_replace("To: $alias", "To: $owner", $raw);
-        if (($in && $uid===7) || ($pass!=='reindexed' && in_array($uid, $in ? [1,2,3,9] : [1], true))) {
+        $mismatch = $folder==='INBOX' && $uid===7;
+        if ($mismatch) $raw = str_replace("To: $alias", "To: $owner", $raw);
+        if ($mismatch || ($pass!=='reindexed' && in_array($uid, $bodyUids, true))) {
             $transcript[] = ["UID FETCH $uid (UID RFC822.SIZE BODY.PEEK[])", $fetch($uid,'',$raw)];
         }
     }

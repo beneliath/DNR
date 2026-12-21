@@ -320,8 +320,8 @@ foreach (['missing', 'original', 'unlabeled', 'repeat', 'reindexed'] as $pass) {
     $expect(proc_close($process)===0 && (bool)$find('secondary')===$present,'The original must be labeled before its reply can be filed');
     if ($pass === 'original') {
         $expect((int)$db->query("SELECT COUNT(*) FROM inbound_mailbox_state WHERE mailbox_label LIKE 'Donor correspondence / %'
-            AND consecutive_failures=1 AND scanned_uid=0")->fetch_column()===2,
-            'A rejected donor login leaves both cursors untouched while the original mailbox succeeds');
+            AND consecutive_failures=1 AND scanned_uid=0")->fetch_column()===3,
+            'A rejected donor login leaves all three cursors untouched while the original mailbox succeeds');
         $personal = $find('secondary');
         $outgoing = $find('sent-reply');
         $expect($outgoing && $outgoing['thread_id']===$personal['thread_id'] && $outgoing['direction']==='outbound'
@@ -347,19 +347,27 @@ $expect($donorSent && $donorSent['direction']==='outbound' && $donorSent['sender
     && $donorSent['occurred_at']==='2024-01-17 16:00:00.000000' && !$donorSent['service_mail_id']
     && $donorReply && $donorReply['direction']==='inbound' && $findDonor('donor-new'),
     'Initial donor thank-you and historical and incremental replies survive an IMAP reset');
-foreach (['donor-sent','donor-reply','donor-new'] as $item) {
+$expect($findDonor('donor-filed')['direction']==='inbound' && $findDonor('donor-filed-new')['direction']==='inbound',
+    'All Mail imports existing and new replies outside the Inbox');
+$expect((int)$db->query("SELECT COUNT(*) FROM inbound_mailbox_state WHERE mailbox_label LIKE 'Donor correspondence / %'
+    AND scanned_uid=observed_uid AND last_checked_at IS NOT NULL AND consecutive_failures=0")->fetch_column()===3,
+    'Each donor folder independently catches up after reindexing');
+foreach (['donor-sent','donor-reply','donor-new','donor-filed','donor-filed-new'] as $item) {
     $threadId = (int)$findDonor($item)['thread_id'];
     $letter = $store->personDonorLetter($person, $threadId);
-    $expect($letter && $letter['connection_email']===$sender && count($letter['attachments'])===1,
-        'A matching connection owns its letter and attachment');
+    $expect($letter && $letter['connection_email']===$sender && $letter['body_text']==='Gateway qualification content',
+        'A matching connection gets the letter text without a filename notice');
     try { $store->inboxThread($threadId); throw new RuntimeException('Profile letter accessible as an Inbox conversation'); }
     catch (InvalidArgumentException) {}
 }
-foreach (['donor-review','donor-unverified'] as $item) {
+foreach (['donor-review','donor-unverified','donor-filed-review'] as $item) {
     $held = $store->inboxThread((int)$findDonor($item)['thread_id']);
     $expect(!$held['contact_id'] && $held['folder']==='review' && audienceIsDonorMail($held), 'Unmatched or unverified donor requires review');
 }
-$expect($donorCount()===$beforeDonor+5 && !$findDonor('donor-mismatch'), 'No duplicates, unrelated mail or mismatched full bodies');
+$expect($donorCount()===$beforeDonor+8 && !$findDonor('donor-mismatch') && !$findDonor('donor-recipient-substring'),
+    'No duplicates across folders, unrelated mail or mismatched full bodies');
+$expect((int)$db->query("SELECT COUNT(*) FROM marketing_inbox_attachments a JOIN marketing_inbox_messages m ON m.id=a.message_id
+    WHERE m.rfc_message_id LIKE '<gateway-donor-%'")->fetch_column()===0, 'No donor folder stores attachments, including mail awaiting review');
 $expect((int)$db->query("SELECT COUNT(*) FROM marketing_inbox_notifications n JOIN marketing_inbox_messages m ON m.id=n.message_id
     WHERE m.rfc_message_id LIKE '<gateway-donor-%'")->fetch_column()===0, 'No historical or new donor alerts');
 $news=$find('news-match');

@@ -10,6 +10,12 @@ const PROTON_CORRESPONDENCE_SENT_MAILBOX = 'Sent';
 // Logical cursor labels only. Addresses and credentials stay out of the status display.
 const PROTON_DONOR_SENT = 'Donor correspondence / Sent';
 const PROTON_DONOR_INBOX = 'Donor correspondence / Inbox';
+const PROTON_DONOR_ALL_MAIL = 'Donor correspondence / All Mail';
+const PROTON_DONOR_FOLDERS = [
+    PROTON_DONOR_SENT => 'Sent',
+    PROTON_DONOR_INBOX => 'INBOX',
+    PROTON_DONOR_ALL_MAIL => 'All Mail',
+];
 
 /** Only the configured primary account can receive labeled correspondence. */
 function protonCorrespondenceRecipient(): ?string {

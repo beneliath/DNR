@@ -78,7 +78,7 @@ function inboundEmailHeaderAddresses(IMessage $message, string $headerName): arr
 }
 
 /** Convert email HTML to inert text while retaining absolute web link destinations. */
-function inboundEmailHtmlToPlainText(string $html): string
+function inboundEmailHtmlToPlainText(string $html, bool $textOnly = false): string
 {
     if (trim($html) === '') {
         return '';
@@ -88,7 +88,9 @@ function inboundEmailHtmlToPlainText(string $html): string
         return '';
     }
     $xpath = new DOMXPath($document);
-    foreach ($xpath->query('//head | //script | //style | //template | //iframe | //object') ?: [] as $node) {
+    $discard = '//head | //script | //style | //template | //iframe | //object';
+    if ($textOnly) $discard .= ' | //img | //picture | //svg | //canvas';
+    foreach ($xpath->query($discard) ?: [] as $node) {
         $node->parentNode?->removeChild($node);
     }
     foreach ($xpath->query('//a[@href]') ?: [] as $anchor) {
@@ -101,6 +103,8 @@ function inboundEmailHtmlToPlainText(string $html): string
             continue;
         }
         $label = trim($anchor->textContent);
+        // A linked logo or tracking pixel should not leave its destination in a text-only letter.
+        if ($textOnly && $label === '') continue;
         // Separate destinations from neighboring inline text so autolinking
         // cannot join adjacent anchors into a different URL.
         if ($label === '' || $label === $url) {
@@ -115,12 +119,12 @@ function inboundEmailHtmlToPlainText(string $html): string
     return trim(html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
 }
 
-function inboundEmailPlainText(IMessage $message): string
+function inboundEmailPlainText(IMessage $message, bool $textOnly = false): string
 {
     // The plain-text alternative can contain only a link's label (e.g. HERE).
     // Prefer inert HTML-derived text so the destination survives MIME import.
     $html = $message->getHtmlContent();
-    $text = is_string($html) ? inboundEmailHtmlToPlainText($html) : '';
+    $text = is_string($html) ? inboundEmailHtmlToPlainText($html, $textOnly) : '';
     if ($text === '') {
         $text = $message->getTextContent();
     }
@@ -155,7 +159,8 @@ function inboundEmailUtcDate(mixed $value): ?string
  *   _inbox_attachments: list<array{filename: string, data_base64: string}>
  * }
  */
-function parseInboundEmail(string $rawMessage, ?string $receivedAt = null, bool $retainInboxAttachments = false): array
+function parseInboundEmail(string $rawMessage, ?string $receivedAt = null, bool $retainInboxAttachments = false,
+    bool $textOnly = false): array
 {
     $rawLength = strlen($rawMessage);
     if ($rawLength < 1) {
@@ -195,7 +200,7 @@ function parseInboundEmail(string $rawMessage, ?string $receivedAt = null, bool 
     $inboxParts = []; $inboxBytes = 0;
     $inboxMessage = $retainInboxAttachments || preg_match('/\+mm\./i', implode(' ', array_merge($to, $cc)))
         || preg_match('/\[MOED@[^\]]{1,100}#M/', $subject);
-    foreach ($message->getAllAttachmentParts() as $attachment) {
+    foreach ($textOnly ? [] : $message->getAllAttachmentParts() as $attachment) {
         $filename = trim((string) ($attachment->getFilename() ?? 'unnamed attachment'));
         $filename = preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $filename) ?? $filename;
         $filename = mb_substr($filename, 0, 255, 'UTF-8');
@@ -229,7 +234,7 @@ function parseInboundEmail(string $rawMessage, ?string $receivedAt = null, bool 
         'subject' => mb_substr($subject, 0, 998, 'UTF-8'),
         'sent_at' => inboundEmailUtcDate($dateHeader),
         'received_at' => $receivedAt,
-        'body_text' => inboundEmailPlainText($message),
+        'body_text' => inboundEmailPlainText($message, $textOnly),
         'attachment_names' => array_keys($attachmentNames),
         '_inbox_attachments' => $inboxParts,
         'raw_headers' => $rawHeaders,

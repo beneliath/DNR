@@ -62,13 +62,14 @@ function inboundImportWasRecorded(mysqli $conn, string $fingerprint): bool
 function syncInboundMailbox(mysqli $conn, InboundMailbox $mailbox, string $key, string $label, int $batchSize = 20,
     bool $correspondenceLabel = false, ?array $donorMailbox = null): int
 {
-    $donor = in_array($label, [PROTON_DONOR_SENT, PROTON_DONOR_INBOX], true);
+    $donor = isset(PROTON_DONOR_FOLDERS[$label]);
     if ($donor !== ($donorMailbox !== null) || ($donor && !$correspondenceLabel)) {
         throw new LogicException('Donor correspondence requires a dedicated mailbox and folder.');
     }
     if ($correspondenceLabel && !protonCorrespondenceEnabled($conn)) return 0;
     $sent = $correspondenceLabel && $label === PROTON_CORRESPONDENCE_SENT_MAILBOX;
-    $incomingReplies = $correspondenceLabel && in_array($label, [PROTON_CORRESPONDENCE_REPLIES_MAILBOX, PROTON_DONOR_INBOX], true);
+    $incomingReplies = $correspondenceLabel && ($label === PROTON_CORRESPONDENCE_REPLIES_MAILBOX
+        || ($donor && $label !== PROTON_DONOR_SENT));
     $replyMailbox = $donor || $sent || $incomingReplies ? $mailbox : null;
     if ($replyMailbox !== null && !$replyMailbox instanceof ImapClient) {
         throw new LogicException('Reply discovery requires read-only IMAP header fetching.');
@@ -117,11 +118,11 @@ function syncInboundMailbox(mysqli $conn, InboundMailbox $mailbox, string $key, 
             SET candidate.decision = 'duplicate', candidate.resolved_at = UTC_TIMESTAMP()
             WHERE candidate.mailbox_key = ? AND candidate.decision = 'pending'", [$key]);
         $through = min($newest, $cursor + 1000);
-        $uids = match ($label) {
-            PROTON_DONOR_SENT => $replyMailbox->uidsBetween($cursor + 1, $through, from: $donorMailbox['alias']),
-            PROTON_DONOR_INBOX => $replyMailbox->uidsBetween($cursor + 1, $through, to: $donorMailbox['alias']),
-            default => $sent ? $replyMailbox->uidsBetween($cursor + 1, $through, protonCorrespondenceRecipient())
-                : $mailbox->uidsBetween($cursor + 1, $through),
+        $uids = match (true) {
+            $donor && $incomingReplies => $replyMailbox->uidsBetween($cursor + 1, $through, to: $donorMailbox['alias']),
+            $donor => $replyMailbox->uidsBetween($cursor + 1, $through, from: $donorMailbox['alias']),
+            $sent => $replyMailbox->uidsBetween($cursor + 1, $through, from: protonCorrespondenceRecipient()),
+            default => $mailbox->uidsBetween($cursor + 1, $through),
         };
         $activity = 0;
         $aborted = false;
