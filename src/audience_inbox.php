@@ -7,9 +7,25 @@ const AUDIENCE_INBOX_ATTACHMENT_BYTES=5*1024*1024;
 const AUDIENCE_INBOX_ATTACHMENTS_BYTES=6*1024*1024;
 const AUDIENCE_INBOX_TEXT_BYTES=1_000_000;
 const AUDIENCE_INBOX_INTERNAL_NOTE_MAX = 4000;
-// Direct conversations normally use source_ref 0. Reserve 1 for the Proton label.
+// Direct conversations normally use source_ref 0. Imported copies have explicit sources.
 const AUDIENCE_INBOX_PROTON_LABEL=1;
+const AUDIENCE_INBOX_DONOR_MAIL=2;
 const AUDIENCE_INBOX_FOLDERS=['todo'=>'To Do','review'=>'Needs Review','done'=>'Done','all'=>'All Conversations','trash'=>'Trash'];
+
+function audienceIsDonorMail(array $thread): bool
+{
+    return $thread['source'] === 'direct' && (int)($thread['source_ref'] ?? 0) === AUDIENCE_INBOX_DONOR_MAIL;
+}
+
+function audienceDownloadMailAttachment(array $file): void
+{
+    header('Content-Type: '.$file['mime_type']);
+    header('Content-Disposition: attachment; filename="attachment"; filename*=UTF-8\'\''.rawurlencode($file['filename']));
+    header('X-Content-Type-Options: nosniff');
+    header('Cache-Control: no-store');
+    header('Content-Length: '.strlen($file['content']));
+    echo $file['content'];
+}
 
 /**
  * Split the displayed reply at a mail client's attribution to our exact mailbox.

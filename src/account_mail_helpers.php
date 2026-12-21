@@ -7,6 +7,9 @@ const ACCOUNT_MAIL_MARKER_START = '/\[MOED@|\[[A-Z][A-Z0-9_-]{1,19}#/i';
 const PROTON_CORRESPONDENCE_MAILBOX = 'Labels/MOED Correspondence';
 const PROTON_CORRESPONDENCE_REPLIES_MAILBOX = 'Labels/MessageMonkey Replies';
 const PROTON_CORRESPONDENCE_SENT_MAILBOX = 'Sent';
+// Logical cursor labels only. Addresses and credentials stay out of the status display.
+const PROTON_DONOR_SENT = 'Donor correspondence / Sent';
+const PROTON_DONOR_INBOX = 'Donor correspondence / Inbox';
 
 /** Only the configured primary account can receive labeled correspondence. */
 function protonCorrespondenceRecipient(): ?string {

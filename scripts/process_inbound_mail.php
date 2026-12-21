@@ -108,6 +108,17 @@ do {
 
     // Only the original gateway delivers platform mail or claims the general inbound queue.
     if ($correspondenceOnly) {
+        if (getenv('DNR_DONOR_CORRESPONDENCE_FILE')) {
+            try {
+                if (protonCorrespondenceEnabled($conn)) {
+                    $donorClient = new ImapClient($host, $port, $security, $verifyPeer, 15, inboundEmailMaximumRawBytes());
+                    $activity += syncProtonDonorMail($conn, $donorClient, $host, $port, $username, $batchSize);
+                }
+            } catch (Throwable) {
+                // An optional mailbox outage must not fail the existing correspondence health check.
+                applicationLog('error', 'Donor correspondence polling failed. Check the private configuration and Bridge login.');
+            }
+        }
         recordWorkerHeartbeat($worker, $pass_succeeded);
         if ($loop && $activity === 0) sleep($idleSeconds);
         continue;

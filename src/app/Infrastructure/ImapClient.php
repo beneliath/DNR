@@ -145,7 +145,7 @@ final class ImapClient implements InboundMailbox
     }
 
     /** @return list<int> */
-    public function uidsBetween(int $first, int $last, ?string $from = null): array
+    public function uidsBetween(int $first, int $last, ?string $from = null, ?string $to = null): array
     {
         if ($first < 1 || $last > 4294967295) {
             throw new RuntimeException('The IMAP UID range is invalid.');
@@ -157,6 +157,7 @@ final class ImapClient implements InboundMailbox
             return [];
         }
         $filter = $from === null ? '' : ' FROM ' . $this->quote($from);
+        if ($to !== null) $filter .= ' TO ' . $this->quote($to);
         $response = $this->command('UID SEARCH UID ' . $first . ':' . $last . $filter);
         $uids = [];
         foreach ($response['lines'] as $line) {
@@ -202,9 +203,10 @@ final class ImapClient implements InboundMailbox
     }
 
     /** Check the envelope and reply chain before reading any body or attachment. */
-    public function fetchReplyHeaders(int $uid, bool $authenticateSender = false): string
+    public function fetchReplyHeaders(int $uid, bool $authenticateSender = false, bool $checkResent = false): string
     {
         $extra = $authenticateSender ? ' X-DNR-SENDER-AUTHENTICATION' : '';
+        if ($checkResent) $extra .= ' RESENT-FROM RESENT-TO RESENT-CC RESENT-BCC RESENT-SENDER RESENT-DATE RESENT-MESSAGE-ID';
         return $this->fetchMessageSection($uid, 'BODY.PEEK[HEADER.FIELDS (FROM TO CC BCC MESSAGE-ID IN-REPLY-TO REFERENCES AUTO-SUBMITTED X-AUTOREPLY X-AUTORESPOND PRECEDENCE'.$extra.')]');
     }
 

@@ -710,6 +710,12 @@ Internal notes stay with the team.
   separately after replying.
 
 Conversation history opens newest first. **Reply** moves focus to the reply box.
+You can reply to a **Non-Subscribed** connection in a conversation where they
+sent a message. Replying leaves their marketing status unchanged. Starting a
+new conversation with **Compose Message** still requires a subscribed connection.
+Inbox checks the recipient again before delivery and respects opt-outs and
+address suppressions.
+
 In linked conversations, Inbox collapses quotes attributed to the configured
 team mailbox when a reply arrives through that mailbox or MessageMonkey’s
 campaign reply address. Select the three dots to read or hide the quote.
@@ -773,8 +779,10 @@ Engagement mail and Chron routing. Other MOED accounts keep their own routing.
 
 For manual filing, a verified sender matching one active connection links to
 that profile. If the original also matches a tracked delivery, MessageMonkey
-files it with that conversation. For other senders, check **Inbox → Needs
-Review → Review Sender** before linking a connection. The importer skips
+files it with that conversation. For other senders, check the address in
+**Inbox → Needs Review → Review Sender**. Use **Link Matching Connection**
+for an existing profile or **Add to Audience as Non-Subscribed** for a new
+sender. Linking moves the conversation to **To Do**. The importer skips
 automatic responses, mail from the shared address and messages already marked
 for other MOED routes. Filing preserves subscription and one-to-one opt-outs.
 
@@ -878,6 +886,74 @@ label. **Sent** checks start once there is a verified, linked personal thread.
    original send was tracked. For a legitimate message that could not be
    matched, apply **MOED Correspondence** to the original in Proton and
    check **Needs Review**. Keep sender verification enabled.
+
+#### Donor thank-you correspondence
+
+An optional login on the correspondence Bridge reads the **Sent** and
+**Inbox** folders of the Proton account that owns the donor thank-you alias.
+It scans existing messages on the first sync and new mail on subsequent
+checks. No label, campaign tracking or previous message is required.
+
+- In **Sent**, MessageMonkey checks for the exact alias in **From** and one
+  active audience connection in **To**. Unmatched sent mail stays in Proton.
+- In **Inbox**, the alias must be the sole **To** address. A sender verified
+  by Bridge who matches one active connection goes directly to that profile.
+  Unmatched or unverified senders appear in **Inbox → Needs Review**. Check
+  the sender before linking a matching connection or choosing **Add to Audience
+  as Non-Subscribed**. The letter then opens on the profile and leaves the
+  Inbox. A new connection records **Donor correspondence** as its source.
+- Open **Connection Profile → Correspondence** and select a **Donor
+  Correspondence** entry to read the dated message and supported attachments.
+  Each sent or received email has its own read-only entry. Matched letters
+  generate no Inbox alerts or tasks and leave subscription settings unchanged.
+  Continue sending donor thank-you mail in Proton.
+
+The worker searches by alias and checks the headers before fetching the full
+message. It skips other aliases, personal mail, group messages, automatic
+replies and ambiguous headers. It opens folders read-only and preserves read
+flags. Each folder has its own checkpoint. Donor receipts are separate from
+those used for the shared mailbox and gateway. Moving or removing a message
+in Proton does not remove an imported copy. Bridge itself can cache the full
+account, so secure the host and plan for the additional disk space.
+
+**Private setup for the primary account**
+
+1. Keep the existing correspondence login, its two labels and confirmed
+   routing in place. After the release is installed, arrange a short pause
+   for the correspondence services. Stop only `correspondence-ingest` and
+   `correspondence-bridge` using the host's production Compose configuration.
+   Run `scripts/proton_bridge_cli.sh configure-correspondence` in a private
+   terminal. Use `login` to add the account that owns the alias. Leave the
+   original account signed in. Use [combined addresses mode](https://proton.me/support/difference-combined-addresses-mode-split-addresses-mode)
+   for the donor account. Check `info` privately for its IMAP settings and
+   use `exit` after the initial Bridge sync.
+2. In the Git-ignored `secrets/donor-correspondence.json`, set `account` to
+   the owning MOED account key, `username` to the new Bridge IMAP login,
+   `alias` to its thank-you address, and `password` to its generated **Bridge
+   IMAP password**. Never store the Proton sign-in password or a two-factor
+   code here. Use mode `600` and grant worker UID 33 read access with the
+   host secret ACL procedure. This example uses fictional values.
+
+   ```json
+   {
+     "account": "example-account",
+     "username": "owner@example.invalid",
+     "alias": "gratitude@example.invalid",
+     "password": "generated-bridge-password"
+   }
+   ```
+
+3. Set `DNR_DONOR_CORRESPONDENCE_FILE=./secrets/donor-correspondence.json`
+   in the primary host’s private `.env`. Only the correspondence worker
+   receives this file. Run `scripts/proton_bridge_cli.sh start-correspondence`
+   and `scripts/proton_bridge_cli.sh status-correspondence`. Check both donor
+   folder timestamps and the regular labels in **Inbox → Manage Sources**.
+   Use **Operations** to check for backlogs or failures. Confirm a known
+   exchange on the intended profile. The initial history can take several
+   passes to finish.
+4. To disable donor checks, remove only the donor file setting and recreate
+   the correspondence worker using the same release configuration. Existing
+   profile history and the shared mailbox settings remain intact.
 
 ### Inbound email to Chron
 

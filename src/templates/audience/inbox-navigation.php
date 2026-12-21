@@ -100,7 +100,7 @@
                         <span class="inbox-forward-marker" role="img" aria-label="<?= $forwardLabel ?>" title="<?= $forwardLabel ?>" data-forward-state="<?= $h($item['forward_state']) ?>" data-forward-thread="<?= (int)$item['id'] ?>"><?php $icon('forward'); $icon('clock'); ?></span>
                     <?php endif; ?>
                     <?php foreach(array_slice($item['labels'],0,1)as$name): ?><span class="inbox-label-tag"><?= $h($name) ?></span><?php endforeach; ?><?php if(count($item['labels'])>1): ?><span class="inbox-more-labels">+<?= count($item['labels'])-1 ?></span><?php endif; ?>
-                    <span class="inbox-source-tag"><?php $icon($item['source']); ?><?= $h($sourceNames[$item['source']]) ?></span>
+                    <span class="inbox-source-tag"><?php $icon($item['source']); ?><?= $h(audienceIsDonorMail($item) ? 'Donor Correspondence' : $sourceNames[$item['source']]) ?></span>
                 </div>
             </div>
             <?php if($item['unread']): ?><span class="inbox-unread-dot" role="img" aria-label="Unread"></span><?php endif; ?>

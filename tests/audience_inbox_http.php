@@ -119,6 +119,10 @@ audienceHttpExpect($pendingHistory['status']===200 && str_contains($pendingHisto
     'Correspondence links an incoming conversation before a reply and hides bodies and unsent mail');
 $job=$ib->one('SELECT * FROM marketing_service_mail WHERE id=?',[$queued['service_mail_id']]);$frozen=json_decode(\Dnr\Security\ApplicationKey::open($job['payload_ciphertext']),true)['message'];audienceHttpExpect(str_contains($frozen['text'],'Personal message')&&$frozen['subject']==='Hello Inbox'&&str_contains($frozen['reply_to'],'+mm.'),'Queue freezes resolved personalization and signed thread route');
 $ready=false;audienceInboxServiceReady($conn,$job,$frozen);$ready=true;audienceHttpExpect($ready,'Worker revalidates eligible recipient and staff');
+$conn->execute_query("UPDATE marketing_contacts SET email_status='non-subscribed' WHERE id=?",[$inboxPerson]);
+$denied=false;
+try { audienceInboxServiceReady($conn,$job,$frozen); } catch (DomainException) { $denied=true; }
+audienceHttpExpect($denied,'An outbound-only thread is not a reply, even after the queue has assigned a thread ID');
 $conn->execute_query("UPDATE marketing_contacts SET email_status='unsubscribed' WHERE id=?",[$inboxPerson]);$denied=false;try{audienceInboxServiceReady($conn,$job,$frozen);}catch(DomainException){$denied=true;}audienceHttpExpect($denied,'Worker blocks consent revoked after queue creation');$conn->execute_query("UPDATE marketing_contacts SET email_status='subscribed' WHERE id=?",[$inboxPerson]);
 $thread=$ib->inboxThread($queued['thread_id']);$ib->inboxThreadOperation((int)$thread['id'],(int)$thread['version'],'trash');audienceHttpExpect($ib->one('SELECT state FROM marketing_service_mail WHERE id=?',[$job['id']])['state']==='cancelled','Moving thread to Trash cancels unsent queue entries');$thread=$ib->inboxThread((int)$thread['id']);$ib->inboxThreadOperation((int)$thread['id'],(int)$thread['version'],'restore');
 audienceHttpExpect(!in_array((int)$queued['thread_id'],array_map('intval',array_column($ib->personCorrespondence($inboxPerson,1,25)['rows'],'thread_id')),true),'A cancelled send stays out of Correspondence after restore');
@@ -246,6 +250,9 @@ $newSenderForm=$addSender+['thread_id'=>$newSenderThread,'version'=>$ib->inboxTh
 $newSenderPage=$editor($newSenderPath);
 audienceHttpExpect(str_contains($newSenderPage['body'],'Add to Audience as Non-Subscribed')
     && !str_contains($newSenderPage['body'],'Link Matching Connection'), 'Needs Review offers to add a new sender without subscribing');
+$reviewDraft=$ib->saveInboxDraft(['thread_id'=>$newSenderThread,'subject'=>'Re: First inquiry','body_html'=>'<p>Here are the details.</p>']);
+audienceHttpExpect($ib->inboxRecipientEligibility($ib->inboxDraft($reviewDraft))['reasons']!==[],
+    'An unlinked sender cannot receive a draft reply');
 audienceHttpExpect($reviewer($newSenderPath,$newSenderForm)['status']===403
     && $editor($newSenderPath,['csrf_token'=>'invalid']+$newSenderForm)['status']===400
     && $editor($newSenderPath,['version'=>0,'format'=>'json']+$newSenderForm)['status']===422
@@ -257,11 +264,37 @@ audienceHttpExpect($newSenderResult['status']===302 && str_contains($newSenderRe
 $addedSender=$ib->person((int)$addedThread['contact_id']);
 audienceHttpExpect($addedSender['email']===$newSenderEmail && $addedSender['first_name']==='Taylor' && $addedSender['last_name']==='Reed'
     && $addedSender['email_status']==='non-subscribed' && !$addedSender['is_archived'] && $addedSender['source']==='sent message to info@'
-    && $ib->inboxRecipientEligibility(['contact_id'=>$addedSender['id'],'thread_id'=>$newSenderThread])['reasons'],
-    'The active profile records the original sender and exact source without enabling email');
+    && !$ib->inboxRecipients($newSenderEmail),
+    'Adding a sender preserves the source and keeps them out of the new-message picker');
 audienceHttpExpect($editor($newSenderPath,$newSenderForm+['format'=>'json'])['status']===422
     && (int)$ib->one("SELECT COUNT(*) n FROM marketing_contact_events WHERE contact_id=? AND actor_user_id=? AND event_type='contact_added'",
         [$addedSender['id'],$actor])['n']===1, 'A repeated submission cannot add the reviewed sender twice');
+$replyTarget=['contact_id'=>$addedSender['id'],'thread_id'=>$newSenderThread];
+audienceHttpExpect(!$ib->inboxRecipientEligibility($replyTarget)['reasons']
+    && str_contains($admin($inboxPath.'&thread='.$newSenderThread)['body'],'data-inbox-send>Send Reply')
+    && str_contains($editor($inboxPath.'&panel=compose&draft='.$reviewDraft)['body'],'data-inbox-send>'),
+    'A linked non-subscribed sender can receive an inline reply or a draft started before review');
+$sendDraft=['action'=>'inbox_send','format'=>'json','csrf_token'=>$inboxCsrf,'version'=>1];
+$coldDraft=$ib->saveInboxDraft(['contact_id'=>$addedSender['id'],'subject'=>'New message','body_html'=>'<p>New message</p>']);
+audienceHttpExpect($editor($inboxPath,$sendDraft+['draft_id'=>$coldDraft,'thread_id'=>$newSenderThread])['status']===422
+    && !$ib->inboxDraft($coldDraft)['service_mail_id'],'A posted thread cannot turn a new message into a reply');
+$ib->discardInboxDraft($coldDraft,1);
+$sentReply=$editor($inboxPath,$sendDraft+['draft_id'=>$reviewDraft]);
+$reviewJob=$ib->one('SELECT * FROM marketing_service_mail WHERE id=?',[$ib->inboxDraft($reviewDraft)['service_mail_id']]);
+audienceHttpExpect($sentReply['status']===200 && $reviewJob && (int)$reviewJob['contact_id']===(int)$addedSender['id'],
+    'The reviewed reply queues for the linked sender');
+$reviewMessage=json_decode(\Dnr\Security\ApplicationKey::open($reviewJob['payload_ciphertext']),true)['message'];
+audienceHttpExpect(audienceInboxServiceReady($conn,$reviewJob,$reviewMessage)['email']===$newSenderEmail
+    && $ib->person((int)$addedSender['id'])['email_status']==='non-subscribed',
+    'The worker accepts a direct reply without granting marketing consent');
+foreach (['unsubscribed','pending','cleaned'] as $blockedStatus) {
+    $ib->write('UPDATE marketing_contacts SET email_status=? WHERE id=?',[$blockedStatus,$addedSender['id']]);
+    $denied=false;
+    try { audienceInboxServiceReady($conn,$reviewJob,$reviewMessage); } catch (DomainException) { $denied=true; }
+    audienceHttpExpect($denied,'A change to '.$blockedStatus.' before delivery blocks the reply');
+}
+$ib->write("UPDATE marketing_contacts SET email_status='non-subscribed' WHERE id=?",[$addedSender['id']]);
+$ib->inboxThreadOperation($newSenderThread,(int)$ib->inboxThread($newSenderThread)['version'],'trash');
 // Already-sent Proton text is inert and the profile keeps a single link to the whole conversation.
 $protonUiThread = $ib->inboxReceive('direct', AUDIENCE_INBOX_PROTON_LABEL, 'inbox-person@example.test', 'Original sender',
     'Proton conversation title', "Original labeled email\n\nOn Dec 15, 2026, at 1:43 PM, team@correspondence.example.test wrote:\n\nQuoted <newsletter>",
@@ -348,6 +381,7 @@ audienceHttpExpect(!str_contains($reviewHistory['body'],'tab=correspondence') &&
     && !str_contains($reviewHistory['body'],'Re: Monthly newsletter')
     && !str_contains($reviewHistory['body'],$sentHref),'Reviewers cannot read Inbox history via the profile URL');
 audienceHttpExpect($otherStore->personCorrespondence($inboxPerson,1,25)['total']===0,'Correspondence is scoped to the current audience');
+require __DIR__.'/audience_donor_mail_http.php';
 // Exercise the actual signature-validation-to-Inbox boundary, rather than only
 // calling the Inbox helper with a hand-built array.
 $inboxSes=$ib->sesSettings();$inboxSigningKey=openssl_pkey_new(['private_key_bits'=>2048,'private_key_type'=>OPENSSL_KEYTYPE_RSA]);$inboxCsr=openssl_csr_new(['commonName'=>'Inbox SNS boundary fixture'],$inboxSigningKey);$inboxX509=openssl_csr_sign($inboxCsr,null,$inboxSigningKey,1);openssl_x509_export($inboxX509,$inboxCertificate);
@@ -446,8 +480,8 @@ audienceHttpExpect(array_map('intval',array_column($trashOrder['items'],'id'))==
 $trashJump = $editor($inboxPath.'&reply_email='.$sortThread['last_inbound_id']);
 audienceHttpExpect($trashJump['status']===302 && str_contains($trashJump['headers'],'status=trash&'),
     'Reply links to trashed conversations remain in Trash');
-// Leave one eligible, labelled reply for the actual restricted worker qualification.
-$conn->query("INSERT INTO marketing_contacts(audience_id,email,first_name,email_status,notes) VALUES (1,'inbox-worker-ready@example.test','Worker','subscribed','')");$workerPerson=(int)$conn->insert_id;
+// Exercise a non-subscribed reply through the actual restricted worker and its simulated delivery adapter.
+$conn->query("INSERT INTO marketing_contacts(audience_id,email,first_name,email_status,notes) VALUES (1,'inbox-worker-ready@example.test','Worker','non-subscribed','')");$workerPerson=(int)$conn->insert_id;
 $workerThread=$ib->inboxReceive('direct',0,'inbox-worker-ready@example.test','Worker','Restricted worker fixture','Synthetic inbound',hash('sha256','restricted-worker-ready'),true);
 $workerThreadRow=$ib->inboxThread($workerThread);$ib->inboxThreadOperation($workerThread,(int)$workerThreadRow['version'],'labels',['labels'=>[$label]]);
 // Forwarding has no SES production access or ready-sender requirement.

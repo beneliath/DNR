@@ -29,7 +29,7 @@ trait AudienceInboxCompose
         $thread=max(0,(int)($input['thread_id']??0));$person=max(0,(int)($input['contact_id']??0));
         return $this->transaction(function()use($id,$version,$subject,$html,$name,$thread,$person){
             if($id){$d=$this->inboxDraft($id,true);if($d['state']!=='draft'||(int)$d['version']!==$version)throw new InvalidArgumentException('This draft changed. Reload before saving.');$this->write('UPDATE marketing_inbox_drafts SET subject=?,body_html=?,from_name=?,include_optout=0,version=version+1 WHERE audience_id=? AND actor_id=? AND id=?',[$subject,$html,$name,$this->audienceId,$this->actorId,$id]);return $id;}
-            if($thread){$t=$this->inboxThread($thread,true);if($t['status']==='trash')throw new InvalidArgumentException('Restore this conversation before replying.');$person=(int)($t['contact']['id']??0);}
+            if($thread){$t=$this->inboxThread($thread,true);if(audienceIsDonorMail($t))throw new InvalidArgumentException('Donor correspondence is read-only.');if($t['status']==='trash')throw new InvalidArgumentException('Restore this conversation before replying.');$person=(int)($t['contact']['id']??0);}
             elseif($person){$p=$this->person($person);if($p['is_archived'])throw new InvalidArgumentException('Choose an active connection.');}
             else throw new InvalidArgumentException('Choose a connection or conversation.');
             $this->write('INSERT INTO marketing_inbox_drafts(audience_id,actor_id,contact_id,thread_id,subject,from_name,body_html,include_optout) VALUES (?,?,?,?,?,?,?,0)',[$this->audienceId,$this->actorId,$person?:null,$thread?:null,$subject,$name,$html]);return (int)$this->db->insert_id;
@@ -51,13 +51,26 @@ trait AudienceInboxCompose
     }
     public function inboxRecipientEligibility(array $draft):array
     {
-        $person=$draft['contact_id']?$this->one('SELECT * FROM marketing_contacts WHERE audience_id=? AND id=? AND deleted_at IS NULL',[$this->audienceId,$draft['contact_id']]):null;
         // Delivery only needs recipient identity and status, not UI labels or contact decoration.
         // Keep this path usable by the restricted mail worker without granting label access.
-        $reasons=[];$thread=$draft['thread_id']?$this->one('SELECT sender_email,status FROM marketing_inbox_threads WHERE audience_id=? AND id=?',[$this->audienceId,(int)$draft['thread_id']]):null;
+        $reasons=[];
+        $thread=$draft['thread_id']?$this->one('SELECT contact_id,sender_email,status,last_inbound_id
+            FROM marketing_inbox_threads WHERE audience_id=? AND id=?',[$this->audienceId,(int)$draft['thread_id']]):null;
         if($draft['thread_id']&&!$thread)throw new InvalidArgumentException('This conversation is unavailable in this audience.');
-        if(!$person)$reasons[]='Link this sender to a subscribed connection before sending.';
-        elseif($person['is_archived']||$person['email_status']!=='subscribed')$reasons[]='This connection is archived, cleaned, or is not subscribed to email.';
+        // A draft saved in Needs Review can predate linking the sender. Never retarget queued mail.
+        $contactId = $draft['contact_id'];
+        if (!$contactId && ($draft['state'] ?? '') === 'draft') $contactId = $thread['contact_id'] ?? null;
+        $person=$contactId?$this->one('SELECT * FROM marketing_contacts WHERE audience_id=? AND id=? AND deleted_at IS NULL',[$this->audienceId,$contactId]):null;
+        if (!$person) $reasons[] = 'Link this sender to an audience connection before replying.';
+        elseif ($person['is_archived']) $reasons[] = 'This connection is archived.';
+        elseif ($person['email_status'] === 'non-subscribed') {
+            // Even a new outbound message has a thread by delivery time. Only received mail permits a reply.
+            if (empty($thread['last_inbound_id']) || (int)$thread['contact_id'] !== (int)$person['id']) {
+                $reasons[] = 'You can reply to a non-subscribed connection only in a conversation where they sent a message.';
+            }
+        } elseif ($person['email_status'] !== 'subscribed') {
+            $reasons[] = 'This connection’s email status does not allow Inbox messages.';
+        }
         if($person){$hash=hash('sha256',strtolower($person['email']));
             if($this->one('SELECT email_hash FROM marketing_email_optouts WHERE audience_id=? AND email_hash=?',[$this->audienceId,$hash])||audienceDeletedEmailSuppressed($this->db,$this->audienceId,(int)$person['id'],$hash))$reasons[]='This address is suppressed from receiving email.';
             $preference=$this->one('SELECT optout_at,last_inbound_at FROM marketing_inbox_preferences WHERE audience_id=? AND email_hash=?',[$this->audienceId,$hash]);

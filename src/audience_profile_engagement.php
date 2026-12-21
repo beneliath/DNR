@@ -13,7 +13,7 @@ trait AudienceProfileEngagement
         return ['totals'=>$this->analyticsTotals($rows),'campaigns'=>$campaigns];
     }
 
-    /** One link per direct conversation or newsletter reply thread, including those in Trash. */
+    /** One link per Inbox conversation or independent donor letter. */
     public function personCorrespondence(int $person, int $page, int $size, bool $includeRows = true): array
     {
         $size = audiencePageSize(['per_page'=>$size]);
@@ -27,8 +27,8 @@ trait AudienceProfileEngagement
         $params = [$this->audienceId, $person, $person];
         $total = $this->inboxAvailable() ? (int)$this->one("SELECT COUNT(DISTINCT t.id) n $from", $params)['n'] : 0;
         $page = max(1, min($page, (int)ceil($total / $size)));
-        $rows = $includeRows && $total ? $this->all("SELECT thread_id, subject, source, status, direction, sender, sent_at FROM (
-                SELECT t.id thread_id, t.subject, t.source, t.status, m.direction,
+        $rows = $includeRows && $total ? $this->all("SELECT thread_id, subject, source, source_ref, status, direction, sender, sent_at FROM (
+                SELECT t.id thread_id, t.subject, t.source, t.source_ref, t.status, m.direction,
                     COALESCE(NULLIF(m.sender_name,''), NULLIF(m.sender_email,''), s.actor_label) sender,
                     COALESCE(s.delivery_started_at,m.occurred_at) sent_at,
                     ROW_NUMBER() OVER (PARTITION BY t.id ORDER BY COALESCE(s.delivery_started_at,m.occurred_at) DESC, m.id DESC) latest
@@ -36,6 +36,21 @@ trait AudienceProfileEngagement
             ) history WHERE latest=1 ORDER BY sent_at DESC, thread_id DESC LIMIT ? OFFSET ?",
             [...$params, $size, ($page - 1) * $size]) : [];
         return compact('rows', 'total', 'page', 'size');
+    }
+
+    /** Fetch only the opened letter. A guessed thread or attachment ID cannot select a different profile. */
+    public function personDonorLetter(int $person, int $thread): ?array
+    {
+        $letter = $this->one("SELECT t.subject,t.sender_email AS connection_email,t.sender_verified,
+                m.id,m.direction,m.body_text,m.occurred_at
+            FROM marketing_inbox_threads t JOIN marketing_inbox_messages m
+                ON m.audience_id=t.audience_id AND m.thread_id=t.id AND m.id=t.last_message_id
+            WHERE t.audience_id=? AND t.contact_id=? AND t.id=? AND t.status='done' AND ".self::DONOR_MAIL_SQL,
+            [$this->audienceId, $person, $thread]);
+        if (!$letter) return null;
+        $letter['attachments'] = $this->all('SELECT id,filename FROM marketing_inbox_attachments
+            WHERE audience_id=? AND message_id=? ORDER BY id', [$this->audienceId, $letter['id']]);
+        return $letter;
     }
 
     /** Metadata only; Inbox content and bodies never enter the profile timeline. */
@@ -69,7 +84,7 @@ trait AudienceProfileEngagement
             array_push($params,$this->audienceId,$person);
         }
         if($includeInbox){
-            $union.=" UNION ALL SELECT CONCAT('inbox-',m.id),CONCAT('inbox_',m.direction),'Inbox',JSON_OBJECT('subject',t.subject,'thread_id',t.id),m.occurred_at FROM marketing_inbox_messages m JOIN marketing_inbox_threads t ON t.id=m.thread_id AND t.audience_id=m.audience_id WHERE t.audience_id=? AND t.contact_id=? AND t.status<>'trash'";
+            $union.=" UNION ALL SELECT CONCAT('inbox-',m.id),CONCAT('inbox_',m.direction),'Inbox',JSON_OBJECT('subject',t.subject,'thread_id',t.id),m.occurred_at FROM marketing_inbox_messages m JOIN marketing_inbox_threads t ON t.id=m.thread_id AND t.audience_id=m.audience_id WHERE t.audience_id=? AND t.contact_id=? AND t.status<>'trash' AND NOT ".self::DONOR_MAIL_SQL;
             array_push($params,$this->audienceId,$person);
         }
         if($includeInbox&&$this->inboxForwardingInstalled()){
