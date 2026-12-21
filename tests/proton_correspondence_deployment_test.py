@@ -23,8 +23,9 @@ class CorrespondenceDeployment(unittest.TestCase):
             env.update(DNR_BUILD_COMMIT='a'*40, DNR_BUILD_TIMESTAMP='2026-12-01T00:00:00Z',
                        COMPOSE_PROJECT_NAME='fixture', DNR_IMAP_USERNAME='gateway@example.test')
 
-            def render(username):
-                (root / '.env').write_text('DNR_CORRESPONDENCE_IMAP_USERNAME=' + username + '\n')
+            def render(username, donor_file=''):
+                (root / '.env').write_text('DNR_CORRESPONDENCE_IMAP_USERNAME=' + username +
+                                           '\nDNR_DONOR_CORRESPONDENCE_FILE=' + donor_file + '\n')
                 result = subprocess.check_output(['sh', 'scripts/compose_with_provenance.sh',
                     'production-ubuntu-proton-mattermost', 'config', '--format', 'json'],
                     env=env, cwd=root, text=True)
@@ -56,6 +57,21 @@ class CorrespondenceDeployment(unittest.TestCase):
                 self.assertEqual('dnr_correspondence_imap_password' in secrets, service == 'correspondence-ingest')
                 if service.startswith('correspondence-'):
                     self.assertTrue(secrets.isdisjoint({'dnr_imap_password', 'dnr_smtp_password'}))
+
+            private = root / 'private.json'
+            private.write_text('{"password":"fixture-private-value"}')
+            augmented = render('personal@example.test', str(private))
+            self.assertEqual(enabled['networks'], augmented['networks'])
+            self.assertEqual(set(services), set(augmented['services']))
+            self.assertNotIn('fixture-private-value', json.dumps(augmented))
+            for name, service in augmented['services'].items():
+                if name != 'correspondence-ingest':
+                    self.assertEqual(service, services[name], name)
+                    continue
+                self.assertEqual(service['environment'].pop('DNR_DONOR_CORRESPONDENCE_FILE'),
+                                 '/run/secrets/dnr_donor_correspondence')
+                self.assertEqual(service['secrets'].pop()['source'], 'dnr_donor_correspondence')
+                self.assertEqual(service, worker)
 
 
 if __name__ == '__main__':

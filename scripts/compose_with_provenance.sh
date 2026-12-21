@@ -164,6 +164,12 @@ case "$mode" in
     production-ubuntu-proton*|prod-ubuntu-proton*)
         # A second login opts in only on the host that owns the correspondence account.
         correspondence_user=$(printf '%s\n' "$coach_compose_environment" | sed -n 's/^DNR_CORRESPONDENCE_IMAP_USERNAME=//p')
+        donor_file=$(printf '%s\n' "$coach_compose_environment" | sed -n 's/^DNR_DONOR_CORRESPONDENCE_FILE=//p')
+        if [ -n "$donor_file" ]; then
+            [ -n "$correspondence_user" ] || { echo 'Donor mail requires the correspondence Bridge.' >&2; exit 1; }
+            [ -s "$donor_file" ] || { echo 'The private donor correspondence file is missing or empty.' >&2; exit 1; }
+            set -- -f docker-compose.donor-correspondence.yaml "$@"
+        fi
         if [ -n "$correspondence_user" ]; then
             set -- --profile correspondence "$@"
         fi

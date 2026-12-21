@@ -161,15 +161,16 @@ function protonSentReplyTarget(mysqli $db, array $message, bool $lock = false): 
 }
 
 /** Perform both IMAP reads outside the database transaction. Transport errors must be retried. */
-function fetchProtonReply(mysqli $db, Dnr\Infrastructure\ImapClient $mailbox, int $uid, bool $incoming): ?array
+function fetchProtonReply(mysqli $db, Dnr\Infrastructure\ImapClient $mailbox, int $uid, bool $incoming, ?array $donorMailbox = null): ?array
 {
-    $headers = $mailbox->fetchReplyHeaders($uid, $incoming);
+    $headers = $mailbox->fetchReplyHeaders($uid, $incoming, $donorMailbox !== null);
     try {
         $envelope = parseInboundEmail($headers);
     } catch (Throwable) {
         return null;
     }
-    $target = $incoming ? messageMonkeyReplyTarget($db, $envelope) : protonSentReplyTarget($db, $envelope);
+    $target = $donorMailbox !== null ? protonDonorTarget($db, $envelope, $donorMailbox, $incoming)
+        : ($incoming ? messageMonkeyReplyTarget($db, $envelope) : protonSentReplyTarget($db, $envelope));
     if ($target === null) return null;
 
     $raw = $mailbox->fetchRawMessage($uid);

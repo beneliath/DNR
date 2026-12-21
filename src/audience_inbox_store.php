@@ -7,9 +7,12 @@ require_once __DIR__.'/audience_inbox_forward.php';
 trait AudienceInbox
 {
     use AudienceInboxCompose, AudienceInboxForward;
+    // Reuse message and attachment storage. Only unlinked donor mail needs the Inbox reader.
+    private const DONOR_MAIL_SQL = "(t.source='direct' AND t.source_ref=".AUDIENCE_INBOX_DONOR_MAIL.")";
+    private const INBOX_VISIBLE = "(NOT ".self::DONOR_MAIL_SQL." OR t.contact_id IS NULL)";
     // Linking a connection or marking a conversation done resolves the review without changing sender verification.
     private const UNREVIEWED_SENDER = "t.contact_id IS NULL AND ((t.source='email' AND t.sender_verified=0)
-        OR (t.source='direct' AND t.source_ref=".AUDIENCE_INBOX_PROTON_LABEL."))";
+        OR (t.source='direct' AND t.source_ref=".AUDIENCE_INBOX_PROTON_LABEL.") OR ".self::DONOR_MAIL_SQL.")";
     private const INBOX_FOLDER_SQL = "CASE WHEN t.status='todo' AND ".self::UNREVIEWED_SENDER." THEN 'review' ELSE t.status END";
     // External replies have a real Message-ID but no local sender or queued delivery.
     private const PROTON_REPLY_SQL = "m.direction='outbound' AND m.service_mail_id IS NULL
@@ -50,11 +53,13 @@ trait AudienceInbox
         if ($this->audienceId === 1 && ($recipient = protonCorrespondenceRecipient()) !== null) {
             $status['proton_recipient'] = $recipient;
             $checks = array_column($this->all('SELECT mailbox_label, MAX(last_checked_at) checked_at
-                FROM inbound_mailbox_state WHERE mailbox_label IN (?,?,?) GROUP BY mailbox_label',
-                [PROTON_CORRESPONDENCE_MAILBOX, PROTON_CORRESPONDENCE_SENT_MAILBOX, PROTON_CORRESPONDENCE_REPLIES_MAILBOX]), 'checked_at', 'mailbox_label');
+                FROM inbound_mailbox_state WHERE mailbox_label IN (?,?,?,?,?) GROUP BY mailbox_label',
+                [PROTON_CORRESPONDENCE_MAILBOX, PROTON_CORRESPONDENCE_SENT_MAILBOX, PROTON_CORRESPONDENCE_REPLIES_MAILBOX,
+                    PROTON_DONOR_SENT, PROTON_DONOR_INBOX]), 'checked_at', 'mailbox_label');
             $status['proton_checked_at'] = $checks[PROTON_CORRESPONDENCE_MAILBOX] ?? null;
             $status['proton_sent_checked_at'] = $checks[PROTON_CORRESPONDENCE_SENT_MAILBOX] ?? null;
             $status['proton_replies_checked_at'] = $checks[PROTON_CORRESPONDENCE_REPLIES_MAILBOX] ?? null;
+            $status['donor_checks'] = array_intersect_key($checks, array_flip([PROTON_DONOR_SENT, PROTON_DONOR_INBOX]));
         }
         $gateway=(string)(getenv('DNR_INBOUND_ADDRESS')?:'');
         try{audienceInboxAddress($gateway,currentAccountKey(),1,accountMailSigningKey());}catch(InvalidArgumentException){return $status;}
@@ -146,7 +151,7 @@ trait AudienceInbox
     }
     private function inboxFolderFilter(string $status): array
     {
-        $where='t.audience_id=? AND t.last_message_id>0';$p=[$this->audienceId];
+        $where='t.audience_id=? AND t.last_message_id>0 AND '.self::INBOX_VISIBLE;$p=[$this->audienceId];
         if ($status === 'all') {
             $where .= " AND t.status<>'trash'";
         } else {
@@ -208,8 +213,9 @@ trait AudienceInbox
             $item['labels']=$itemLabels[$item['id']]??[];
             $item['forward_state']=$forwardStates[$item['id']]??'';
         }unset($item);
-        $counts=['todo'=>0,'review'=>0,'done'=>0,'trash'=>0,'all'=>0];foreach($this->all("SELECT $folder folder,COUNT(*) n FROM marketing_inbox_threads t WHERE t.audience_id=? AND t.last_message_id>0 GROUP BY folder",[$this->audienceId])as$r){$counts[$r['folder']]=(int)$r['n'];if($r['folder']!=='trash')$counts['all']+=(int)$r['n'];}
-        $sources=['email'=>0,'contact'=>0,'survey'=>0,'direct'=>0];foreach($this->all("SELECT source,COUNT(*) n FROM marketing_inbox_threads WHERE audience_id=? AND last_message_id>0 AND status<>'trash' GROUP BY source",[$this->audienceId])as$r)$sources[$r['source']]=(int)$r['n'];
+        $visible = self::INBOX_VISIBLE;
+        $counts=['todo'=>0,'review'=>0,'done'=>0,'trash'=>0,'all'=>0];foreach($this->all("SELECT $folder folder,COUNT(*) n FROM marketing_inbox_threads t WHERE t.audience_id=? AND t.last_message_id>0 AND $visible GROUP BY folder",[$this->audienceId])as$r){$counts[$r['folder']]=(int)$r['n'];if($r['folder']!=='trash')$counts['all']+=(int)$r['n'];}
+        $sources=['email'=>0,'contact'=>0,'survey'=>0,'direct'=>0];foreach($this->all("SELECT source,COUNT(*) n FROM marketing_inbox_threads t WHERE audience_id=? AND last_message_id>0 AND status<>'trash' AND $visible GROUP BY source",[$this->audienceId])as$r)$sources[$r['source']]=(int)$r['n'];
         return ['per_page'=>$size]+compact('items','previousId','nextId','total','page','status','source','q','label','unread','sort','counts','sources');
     }
     /** Resolve both positions in the Inbox's default newest-first order at click time. */
@@ -221,7 +227,7 @@ trait AudienceInbox
                 WHERE newer.audience_id=m.audience_id AND newer.thread_id=m.thread_id
                 AND (newer.occurred_at,newer.id) > (m.occurred_at,m.id)) AS newer_messages
             FROM marketing_inbox_messages m JOIN marketing_inbox_threads t ON t.audience_id=m.audience_id AND t.id=m.thread_id
-            WHERE m.audience_id=? AND m.id=? AND m.direction IN ('inbound','outbound')",
+            WHERE m.audience_id=? AND m.id=? AND m.direction IN ('inbound','outbound') AND NOT ".self::DONOR_MAIL_SQL,
             [$this->audienceId, $messageId]);
         if (!$email) throw new InvalidArgumentException('This message is no longer available in Inbox.');
 
@@ -236,7 +242,7 @@ trait AudienceInbox
     }
     public function inboxThread(int $id,bool $lock=false):array
     {
-        $t=$this->one('SELECT t.*, '.self::INBOX_FOLDER_SQL.' AS folder FROM marketing_inbox_threads t WHERE t.audience_id=? AND t.id=?'.($lock?' FOR UPDATE':''),[$this->audienceId,$id]);
+        $t=$this->one('SELECT t.*, '.self::INBOX_FOLDER_SQL.' AS folder FROM marketing_inbox_threads t WHERE t.audience_id=? AND t.id=? AND '.self::INBOX_VISIBLE.($lock?' FOR UPDATE':''),[$this->audienceId,$id]);
         if(!$t)throw new InvalidArgumentException('This conversation is unavailable in this audience.');
         $t['contact']=$t['contact_id']?$this->one('SELECT id,email,first_name,last_name,email_status,is_archived FROM marketing_contacts WHERE audience_id=? AND id=? AND deleted_at IS NULL AND LOWER(email)=LOWER(?)',[$this->audienceId,$t['contact_id'],$t['sender_email']]):null;
         $t['labels']=array_map('intval',array_column($this->all('SELECT label_id FROM marketing_inbox_thread_labels WHERE audience_id=? AND thread_id=?',[$this->audienceId,$id]),'label_id'));
@@ -254,11 +260,13 @@ trait AudienceInbox
         return ['state'=>$deleted ? 'deleted' : 'new'];
     }
 
-    public function linkInboxSender(int $threadId, int $version, bool $create): void
+    /** Return the destination profile when the resolved item leaves the Inbox. */
+    public function linkInboxSender(int $threadId, int $version, bool $create): ?int
     {
-        $this->transaction(function () use ($threadId, $version, $create) {
+        return $this->transaction(function () use ($threadId, $version, $create) {
             $thread = $this->inboxThread($threadId, true);
-            if ((int)$thread['version'] !== $version || $thread['contact']) {
+            $donor = audienceIsDonorMail($thread);
+            if ((int)$thread['version'] !== $version || $thread['contact'] || ($donor && $thread['folder'] !== 'review')) {
                 throw new InvalidArgumentException('This conversation changed. Reload before linking.');
             }
             $email = audienceInboxEmail($thread['sender_email']);
@@ -272,16 +280,17 @@ trait AudienceInbox
                 $contactId = $this->savePerson([
                     'email'=>$email, 'email_status'=>'non-subscribed',
                     'first_name'=>$parts[0] ?? '', 'last_name'=>$parts[1] ?? '',
-                ], origin: 'sent message to info@');
+                ], origin: $donor ? 'Donor correspondence' : 'sent message to info@');
             } else {
                 if ($review['state'] !== 'match') {
                     throw new InvalidArgumentException('No active connection matches this address. Reload to review this sender.');
                 }
                 $contactId = $review['id'];
             }
-            $this->write('UPDATE marketing_inbox_threads SET contact_id=?,version=version+1
-                WHERE audience_id=? AND id=? AND version=?', [$contactId, $this->audienceId, $threadId, $version]);
+            $this->write('UPDATE marketing_inbox_threads SET contact_id=?,status=?,version=version+1
+                WHERE audience_id=? AND id=? AND version=?', [$contactId, $donor ? 'done' : $thread['status'], $this->audienceId, $threadId, $version]);
             if ($this->db->affected_rows !== 1) throw new InvalidArgumentException('This conversation changed. Reload before linking.');
+            return $donor ? $contactId : null;
         });
     }
 
@@ -347,7 +356,7 @@ trait AudienceInbox
     public function inboxMessages(int $thread,int $before=0,int $page=1,int $size=100):array
     {
         // Validate audience ownership without loading the contact and labels for every history page.
-        if (!$this->one('SELECT 1 FROM marketing_inbox_threads WHERE audience_id=? AND id=?', [$this->audienceId,$thread])) {
+        if (!$this->one('SELECT 1 FROM marketing_inbox_threads t WHERE audience_id=? AND id=? AND '.self::INBOX_VISIBLE, [$this->audienceId,$thread])) {
             throw new InvalidArgumentException('This conversation is unavailable in this audience.');
         }
         $size=audiencePageSize(['per_page'=>$size],'per_page',100);$page=max(1,$page);
@@ -411,6 +420,9 @@ trait AudienceInbox
         if((int)$this->one('SELECT GET_LOCK(?,0) acquired',[$lock])['acquired']!==1)throw new InvalidArgumentException('A message is being sent. Wait for its receipt before changing this conversation.');
         try{$this->transaction(function()use($id,$version,$operation,$input){
             $t=$this->inboxThread($id,true);if((int)$t['version']!==$version)throw new InvalidArgumentException('This conversation changed. Reload before continuing.');
+            if (audienceIsDonorMail($t) && !in_array($operation, ['trash','restore','purge'], true)) {
+                throw new InvalidArgumentException('Review the donor sender or move this copy to Trash.');
+            }
             if($operation==='restore'&&$t['status']!=='trash')throw new InvalidArgumentException('Only conversations in Trash can be restored.');
             if($operation==='todo'&&$t['status']!=='done')throw new InvalidArgumentException('Only conversations in Done can be reopened.');
             if(in_array($operation,['trash','purge'],true)&&$this->inboxForwardingInstalled())$this->cancelInboxForwards($id,$operation==='purge');
@@ -472,6 +484,7 @@ trait AudienceInbox
         [$html, $text] = audienceInboxNoteContent($html);
         return $this->transaction(function()use($id,$html,$text,$parent,$inAppOnly){
             $t=$this->inboxThread($id,true);
+            if (audienceIsDonorMail($t)) throw new InvalidArgumentException('Donor correspondence is read-only.');
             if($parent&&!$this->one("SELECT id FROM marketing_inbox_messages WHERE audience_id=? AND thread_id=? AND id=? AND direction='comment'",[$this->audienceId,$id,$parent]))throw new InvalidArgumentException('Choose an internal comment from this conversation.');
             $this->write("INSERT INTO marketing_inbox_messages(audience_id,thread_id,direction,source_key,references_json,sender_name,actor_id,body_text,body_html,parent_id) VALUES (?,?,'comment',?,JSON_ARRAY(),?,?,?,?,?)",[$this->audienceId,$id,bin2hex(random_bytes(32)),$this->actorLabel,$this->actorId,$text,$html,$parent?:null]);$message=(int)$this->db->insert_id;
             $this->write('UPDATE marketing_inbox_threads SET last_message_id=?,last_activity_at=UTC_TIMESTAMP(6),version=version+1 WHERE audience_id=? AND id=?',[$message,$this->audienceId,$id]);
@@ -551,6 +564,27 @@ trait AudienceInbox
         return $message;
     }
 
+    /** One independent, read-only profile item per letter. No delivery, notification or consent writes. */
+    public function recordDonorCorrespondence(array $target, array $message, bool $incoming, string $text, array $attachments, string $date): void
+    {
+        $subject = mb_substr(trim($message['subject']), 0, 250) ?: '(No subject)';
+        $name = mb_substr($message['sender_name'], 0, 100);
+        $this->write("INSERT INTO marketing_inbox_threads
+            (audience_id,contact_id,sender_email,sender_name,subject,source,source_ref,sender_verified,status,last_activity_at)
+            VALUES (?,?,?,?,?,'direct',?,?,?,?)", [$this->audienceId, $target['contact'], $target['email'],
+            $incoming ? $name : '', $subject, AUDIENCE_INBOX_DONOR_MAIL, (int)$target['verified'],
+            $target['contact'] ? 'done' : 'todo', $date]);
+        $thread = (int)$this->db->insert_id;
+        $id = $this->inboxStoreEmail([
+            'audience_id'=>$this->audienceId, 'thread_id'=>$thread, 'direction'=>$incoming ? 'inbound' : 'outbound',
+            'source_key'=>bin2hex($target['key']), 'rfc_message_id'=>$target['id'],
+            'references_json'=>'[]', 'sender_email'=>$message['sender_address'], 'sender_name'=>$name,
+            'body_text'=>$text, 'body_html'=>'', 'occurred_at'=>$date,
+        ], $attachments);
+        $this->write('UPDATE marketing_inbox_threads SET last_message_id=?,last_inbound_id=? WHERE audience_id=? AND id=?',
+            [$id, $incoming ? $id : 0, $this->audienceId, $thread]);
+    }
+
     /** The caller holds the matched thread lock and commits the Sent cursor with this copy. */
     public function inboxRecordProtonReply(int $thread, array $message, array $references, string $text, array $attachments, string $sentAt): void
     {
@@ -572,6 +606,7 @@ trait AudienceInbox
     public function inboxReceive(string $source,int $reference,string $email,string $name,string $subject,string $text,string $key,bool $verified,array $references=[],int $thread=0,array $attachments=[],bool $inTransaction=false,string $rfcMessageId='',?string $receivedAt=null,bool $protonReply=false):int
     {
         if(!in_array($source,['email','contact','survey','direct'],true))throw new InvalidArgumentException('Invalid message source.');
+        if ($source === 'direct' && $reference === AUDIENCE_INBOX_DONOR_MAIL) throw new InvalidArgumentException('Invalid Inbox route.');
         $email=audienceInboxEmail($email);$name=mb_substr(trim($name),0,100);$subject=audienceInboxSubject(mb_substr(preg_replace('/[\x00-\x1f\x7f]/',' ',$subject)??'',0,250))?:'(No subject)';
         if(strlen($text)>AUDIENCE_INBOX_TEXT_BYTES)throw new InvalidArgumentException('The message exceeds the retained text limit.');
         if(!preg_match('/\A[a-f0-9]{64}\z/D',$key))throw new InvalidArgumentException('Invalid message receipt.');
@@ -583,10 +618,11 @@ trait AudienceInbox
             $contacts = $verified ? $this->all('SELECT id FROM marketing_contacts WHERE audience_id=? AND LOWER(email)=? AND deleted_at IS NULL AND is_archived=0 LIMIT 2',[$this->audienceId,$email]) : [];
             $contact = count($contacts) === 1 ? $contacts[0] : null;
             $target=$thread;
-            if($target){$t=$this->inboxThread($target,true);if(strtolower($t['sender_email'])!==$email)throw new InvalidArgumentException('The sender does not match this conversation.');}
+            if($target){$t=$this->inboxThread($target,true);if(audienceIsDonorMail($t)||strtolower($t['sender_email'])!==$email)throw new InvalidArgumentException('The sender does not match this conversation.');}
             // A matched first newsletter reply starts its own thread. Quoted IDs cannot redirect it.
             if (!$target && !$protonReply && $references && (!$labelled || $contact)) {
                 $scope = $labelled ? " AND t.source='direct' AND t.contact_id=?" : '';
+                $scope .= ' AND NOT '.self::DONOR_MAIL_SQL;
                 $matches = $this->all("SELECT DISTINCT t.id FROM marketing_inbox_threads t
                     JOIN marketing_inbox_messages m ON m.thread_id=t.id AND m.audience_id=t.audience_id
                     WHERE t.audience_id=? AND LOWER(t.sender_email)=? $scope

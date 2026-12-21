@@ -91,6 +91,25 @@ The final build still scans all five immutable images. A fixable high or
 critical issue blocks publication, as does an unassigned finding at either
 severity. Never edit a deadline just to pass a build.
 
+#### 3.2.8 app and ingress review, December 21, 2026 UTC
+
+The pinned scanner rechecked all five verified inventories from
+[run 50688325012](https://github.com/beneliath/DNR/actions/runs/50688325012)
+using the December 20, 19:07 UTC advisory database. The app had 93 high or
+critical package findings and ingress had 74. The 40 distinct advisories,
+package versions and severities matched the previous assignments exactly.
+The scanner reported no fixed version for those packages and no high or
+critical findings for the other three images.
+
+Debian still lists the installed versions of
+[libxml2](https://security-tracker.debian.org/tracker/CVE-2026-6653)
+in both images and the
+[OpenSSH client](https://security-tracker.debian.org/tracker/CVE-2026-60002)
+in the app as vulnerable. This patch adds no new XML parser or SSH client
+calls. The [approved review](../operations/release-image-reviews.json)
+retains the same owner and covers only the matching findings through
+December 27, 2026 UTC. The rebuilt images must pass the final scan.
+
 #### 3.1.10 app and ingress review, December 19, 2026 UTC
 
 The pinned scanner reproduced two HIGH findings on the verified Debian 13.8

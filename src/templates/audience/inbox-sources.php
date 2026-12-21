@@ -59,6 +59,9 @@ if allof (
             <?php if ($routing['proton_checked_at']): ?>MOED Correspondence last checked <?= $h(formatUserTimestamp($routing['proton_checked_at'],'Y-m-d H:i:s')) ?>.
             <?php else: ?>Waiting for the MOED Correspondence label.<?php endif; ?>
             <?php if ($routing['proton_sent_checked_at']): ?>Sent last checked <?= $h(formatUserTimestamp($routing['proton_sent_checked_at'],'Y-m-d H:i:s')) ?>.<?php endif; ?>
+            <?php foreach ($routing['donor_checks'] as $folder=>$checked): ?>
+                <p><?= $h($folder) ?> · <?= $checked ? 'Last checked '.$h(formatUserTimestamp($checked,'Y-m-d H:i:s')) : 'Awaiting first successful check' ?></p>
+            <?php endforeach; ?>
         <?php endif; ?>
     </div>
 </section>

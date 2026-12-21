@@ -95,8 +95,12 @@ function renderAudienceInbox(AudienceStore $store,array $audience,string $messag
                 case 'inbox_link':
                 case 'inbox_add_sender':
                     $create = $action === 'inbox_add_sender';
-                    $store->linkInboxSender($threadId, $version, $create);
-                    if ($create) {
+                    $profile = $store->linkInboxSender($threadId, $version, $create);
+                    if ($profile) {
+                        $redirect = 'audience.php?view=contact&id='.$profile.'&tab=correspondence&letter='.$threadId.'#donor-letter';
+                        $message = $create ? 'Non-subscribed connection added. The message is in Correspondence.'
+                            : 'Donor message linked to this profile.';
+                    } elseif ($create) {
                         $redirect = $url(['status'=>'todo', 'thread'=>$threadId, 'page'=>1, 'unread'=>null]);
                         $message = 'Sender added to the audience as Non-Subscribed. This conversation is now in To Do.';
                     } else {
@@ -130,7 +134,8 @@ function renderAudienceInbox(AudienceStore $store,array $audience,string $messag
         if(isset($_GET['attachment'])){
             $a=$store->one('SELECT * FROM marketing_inbox_attachments WHERE audience_id=? AND id=?',[$store->audienceId,max(0,(int)$_GET['attachment'])]);if(!$a)throw new InvalidArgumentException('This attachment is unavailable.');
             if($a['message_id']){$m=$store->one('SELECT thread_id FROM marketing_inbox_messages WHERE audience_id=? AND id=?',[$store->audienceId,$a['message_id']]);$store->inboxThread((int)($m['thread_id']??0));}else{$store->inboxDraft((int)$a['draft_id']);}
-            header('Content-Type: '.$a['mime_type']);header('Content-Disposition: attachment; filename="attachment"; filename*=UTF-8\'\''.rawurlencode($a['filename']));header('X-Content-Type-Options: nosniff');header('Cache-Control: no-store');header('Content-Length: '.strlen($a['content']));echo $a['content'];return;
+            audienceDownloadMailAttachment($a);
+            return;
         }
     }catch(InvalidArgumentException|DomainException $e){$error=$e->getMessage();if($json){$respond(['error'=>$error],http_response_code()===403?403:422);return;}}
     catch(Throwable $e){applicationLog('error','Inbox operation failed',['error'=>$e->getMessage()]);$error='Unable to complete this Inbox request. Reload and try again.';if($json){$respond(['error'=>$error],500);return;}}
@@ -146,7 +151,19 @@ function renderAudienceInbox(AudienceStore $store,array $audience,string $messag
             $messageTotal = (int)$historyCounts['total'];
             $noteTotal = (int)$historyCounts['notes'];
             $messagePage=max(1,min(max(1,(int)ceil($messageTotal/$messageSize)),(int)($_GET['message_page']??1)));
-            $messages=$store->inboxMessages($threadId,$before,$messagePage,$messageSize);}if($draftId){$draft=$store->inboxDraft($draftId);$threadId=(int)$draft['thread_id'];if($threadId)$thread=$store->inboxThread($threadId);if($draft['contact_id'])$recipient=$store->person((int)$draft['contact_id']);}elseif($panel==='compose'&&!empty($_GET['contact'])){$recipient=$store->person((int)$_GET['contact']);}elseif($panel==='compose'&&$thread){$recipient=$thread['contact'];}}catch(InvalidArgumentException $e){$error=$e->getMessage();}
+            $messages=$store->inboxMessages($threadId,$before,$messagePage,$messageSize);
+        }
+        if ($draftId) {
+            $draft=$store->inboxDraft($draftId);
+            $threadId=(int)$draft['thread_id'];
+            if ($threadId) $thread=$store->inboxThread($threadId);
+            if ($draft['contact_id']) $recipient=$store->person((int)$draft['contact_id']);
+        } elseif ($panel==='compose' && $thread) {
+            $recipient=$thread['contact'];
+        } elseif ($panel==='compose' && !empty($_GET['contact'])) {
+            $recipient=$store->person((int)$_GET['contact']);
+        }
+    } catch (InvalidArgumentException $e) { $error=$e->getMessage(); }
     $preferences=$available?$store->inboxNotificationSettings():['version'=>0,'email_alerts'=>0,'browser_alerts'=>0];$readiness=$available?$store->inboxSendReadiness():['ready'=>false,'reasons'=>[]];
     $senderReview = $thread && $thread['folder'] === 'review' ? $store->inboxSenderReview($thread['sender_email']) : null;
     $teamQuotes = !empty($thread['contact']) && $messages ? $store->inboxTeamQuotes($messages) : [];
@@ -156,7 +173,9 @@ function renderAudienceInbox(AudienceStore $store,array $audience,string $messag
     $forwardRequirement=audienceInboxSmtpRequirement();
     $notificationRecipient=$panel==='notifications'?$store->one('SELECT email,email_verified_at FROM users WHERE id=?',[$actor]):null;
     $routing=$available&&$panel==='sources'&&$canSources?$store->inboxRoutingStatus():['configured'=>false,'address'=>'','latest'=>null,'verified_at'=>null];
-    $replyReasons=$draft?$store->inboxRecipientEligibility($draft)['reasons']:($thread?$store->inboxRecipientEligibility(['contact_id'=>$thread['contact']['id']??0,'thread_id'=>$threadId])['reasons']:[]);
+    $replyReasons = ($draft || $thread || $recipient) ? $store->inboxRecipientEligibility($draft ?? [
+        'contact_id'=>$thread['contact']['id'] ?? $recipient['id'] ?? 0, 'thread_id'=>$threadId,
+    ])['reasons'] : [];
     $csrf=csrfInput();$themeKey=currentAccountKey().':'.$actor.':'.$store->audienceId;
     $visibleMessage = $thread && $panel==='' && $messages && !$before && $messagePage===1
         ? (int)max(array_column($messages, 'id')) : 0;

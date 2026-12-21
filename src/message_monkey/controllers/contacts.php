@@ -195,9 +195,22 @@ if($view==='contact'&&$id){
         $profileActivity=$store->personActivity($id,$eventFilter,$days,$activityYear,$eventPage,$canManage,$eventSize);$eventPage=$profileActivity['page'];$events=$profileActivity['rows'];$eventTotal=$profileActivity['total'];$activityYears=$profileActivity['years'];
     }
     if ($canManage) {
+        $donorLetter = null;
+        $letterId = \Dnr\Http\RequestInput::positiveInt($_GET, 'letter');
+        if ($tab === 'correspondence' && $letterId) {
+            $donorLetter = $store->personDonorLetter($id, $letterId);
+            if (!$donorLetter) { http_response_code(404); exit('This letter is unavailable.'); }
+            if (isset($_GET['attachment'])) {
+                $file = $store->one('SELECT * FROM marketing_inbox_attachments WHERE audience_id=? AND message_id=? AND id=?',
+                    [$audienceId, $donorLetter['id'], \Dnr\Http\RequestInput::positiveInt($_GET, 'attachment') ?? 0]);
+                if (!$file) { http_response_code(404); exit('This attachment is unavailable.'); }
+                audienceDownloadMailAttachment($file);
+                return;
+            }
+        }
         $correspondence = $store->personCorrespondence($id,
             \Dnr\Http\RequestInput::positiveInt($_GET,'message_page') ?? 1, audiencePageSize($_GET,'message_size'),
-            includeRows: $tab === 'correspondence');
+            includeRows: $tab === 'correspondence' && !$donorLetter);
     }
     $givingSummary = $store->givingSummary($id);
     $givingManaged = subsplashGivingManaged($store);

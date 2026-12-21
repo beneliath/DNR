@@ -1,0 +1,11 @@
+# Optional second login on the existing private correspondence Bridge.
+services:
+  correspondence-ingest:
+    secrets:
+      - dnr_donor_correspondence
+    environment:
+      DNR_DONOR_CORRESPONDENCE_FILE: /run/secrets/dnr_donor_correspondence
+
+secrets:
+  dnr_donor_correspondence:
+    file: ${DNR_DONOR_CORRESPONDENCE_FILE:?Set the private donor correspondence file}

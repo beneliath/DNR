@@ -240,8 +240,18 @@ $env = array_replace(getenv(), [
 ]);
 $beforeQueue = $db->query('SELECT id,status,attempts FROM platform_inbound_mail ORDER BY id')->fetch_all();
 $beforeOutbox = (int)$db->query('SELECT COUNT(*) FROM marketing_inbox_notifications WHERE email_checked_at IS NULL')->fetch_column();
+$donorCount = static fn() => (int)$db->execute_query("SELECT COUNT(*) FROM marketing_inbox_threads WHERE source='direct' AND source_ref=?",
+    [AUDIENCE_INBOX_DONOR_MAIL])->fetch_column();
+$beforeDonor = $donorCount();
+$alias = 'gratitude@example.test';
+$owner = 'private-owner@example.test';
+$donorSecret = tempnam(sys_get_temp_dir(), 'donor-fixture-');
+file_put_contents($donorSecret, json_encode(['account'=>currentAccountKey(), 'alias'=>$alias, 'username'=>$owner, 'password'=>'fixture-only']));
+register_shutdown_function(static fn() => unlink($donorSecret));
 foreach (['missing', 'original', 'unlabeled', 'repeat', 'reindexed'] as $pass) {
     $present = $pass !== 'missing';
+    $donorEnabled = $pass !== 'missing';
+    $env['DNR_DONOR_CORRESPONDENCE_FILE'] = $donorEnabled ? $donorSecret : '';
     $process = proc_open([PHP_BINARY,'/opt/dnr/bin/process_inbound_mail.php','--correspondence-only'],
         [0=>['file','/dev/null','r'],1=>['file','/dev/null','w'],2=>STDERR], $pipes, null, $env);
     if (!is_resource($process)) throw new RuntimeException('Cannot start correspondence worker.');
@@ -306,8 +316,12 @@ foreach (['missing', 'original', 'unlabeled', 'repeat', 'reindexed'] as $pass) {
         fwrite($socket, $response.$parts[1]." OK done\r\n");
     }
     fclose($socket);
+    if ($donorEnabled) require __DIR__.'/audience_donor_mail_gateway.php';
     $expect(proc_close($process)===0 && (bool)$find('secondary')===$present,'The original must be labeled before its reply can be filed');
     if ($pass === 'original') {
+        $expect((int)$db->query("SELECT COUNT(*) FROM inbound_mailbox_state WHERE mailbox_label LIKE 'Donor correspondence / %'
+            AND consecutive_failures=1 AND scanned_uid=0")->fetch_column()===2,
+            'A rejected donor login leaves both cursors untouched while the original mailbox succeeds');
         $personal = $find('secondary');
         $outgoing = $find('sent-reply');
         $expect($outgoing && $outgoing['thread_id']===$personal['thread_id'] && $outgoing['direction']==='outbound'
@@ -323,6 +337,31 @@ foreach (['missing', 'original', 'unlabeled', 'repeat', 'reindexed'] as $pass) {
     }
 }
 fclose($server);
+$findDonor = static fn($name) => $db->execute_query('SELECT * FROM marketing_inbox_messages WHERE rfc_message_id=?',
+    ['<gateway-'.$name.'@example.test>'])->fetch_assoc();
+$donorSent = $findDonor('donor-sent');
+$donorReply = $findDonor('donor-reply');
+$expect(!$find('donor-sent') && !inboundImportWasRecorded($db, hash('sha256','message-id:gateway-donor-reply@example.test',true)),
+    'Donor letters do not consume ordinary mailbox receipts');
+$expect($donorSent && $donorSent['direction']==='outbound' && $donorSent['sender_email']===$alias
+    && $donorSent['occurred_at']==='2024-01-17 16:00:00.000000' && !$donorSent['service_mail_id']
+    && $donorReply && $donorReply['direction']==='inbound' && $findDonor('donor-new'),
+    'Initial donor thank-you and historical and incremental replies survive an IMAP reset');
+foreach (['donor-sent','donor-reply','donor-new'] as $item) {
+    $threadId = (int)$findDonor($item)['thread_id'];
+    $letter = $store->personDonorLetter($person, $threadId);
+    $expect($letter && $letter['connection_email']===$sender && count($letter['attachments'])===1,
+        'A matching connection owns its letter and attachment');
+    try { $store->inboxThread($threadId); throw new RuntimeException('Profile letter accessible as an Inbox conversation'); }
+    catch (InvalidArgumentException) {}
+}
+foreach (['donor-review','donor-unverified'] as $item) {
+    $held = $store->inboxThread((int)$findDonor($item)['thread_id']);
+    $expect(!$held['contact_id'] && $held['folder']==='review' && audienceIsDonorMail($held), 'Unmatched or unverified donor requires review');
+}
+$expect($donorCount()===$beforeDonor+5 && !$findDonor('donor-mismatch'), 'No duplicates, unrelated mail or mismatched full bodies');
+$expect((int)$db->query("SELECT COUNT(*) FROM marketing_inbox_notifications n JOIN marketing_inbox_messages m ON m.id=n.message_id
+    WHERE m.rfc_message_id LIKE '<gateway-donor-%'")->fetch_column()===0, 'No historical or new donor alerts');
 $news=$find('news-match');
 $expect((int)$find('direct-match')['thread_id']===$readerThread && (int)$find('second-reply')['thread_id']===$readerThread
     && $store->inboxThread($readerThread)['status']==='todo','Verified incoming replies reopen the exact Done conversation');
