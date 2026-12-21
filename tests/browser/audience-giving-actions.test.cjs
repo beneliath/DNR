@@ -33,9 +33,22 @@ function dashboard(query) {
             'thankYouEmails'=>['total'=>match ($givingWindow['range']) {'90'=>1234, '30'=>34, default=>0}],
             'schedules'=>['available'=>false], 'groups'=>['Gift Type'=>[], 'Donor History'=>[]]];
         if ($givingWindow['range']==='custom' && $givingWindow['start']->format('Y-m-d')==='2026-12-14') {
-            $givingData['thankYouEmails']=['total'=>1,'page'=>1,'size'=>25,'rows'=>[
-                ['id'=>7,'recipient'=>'reader@example.test','subject'=>'Thank you <reader>','occurred_at'=>'2026-12-14 14:30:00'],
-            ]];
+            $size=audiencePageSize($_GET,'thank_you_size');
+            $emails=paginationState(103,$size,$_GET['thank_you_page']??1)+['size'=>$size,'rows'=>[]];
+            for ($i=$emails['offset']+1; $i<=min($emails['total'],$emails['offset']+$size); ++$i) {
+                $emails['rows'][]=['id'=>$i,'recipient'=>$i===7?'reader@example.test':"donor$i@example.test",
+                    'subject'=>match ($i) {
+                        7=>'Thank you <reader>',
+                        63=>substr(str_repeat('Thank you for your support. ',10),0,250),
+                        64=>str_repeat('X',250),
+                        default=>'Thank you.',
+                    },'occurred_at'=>'2026-12-14 14:30:00'];
+            }
+            $givingData['cohorts']=['all'=>[1,2,3],'first'=>[1],'returning'=>[2,3],'retained'=>[2],'lapsed'=>[4]];
+            $givingData['donorShares']=['first'=>33.3,'returning'=>66.7,'retained'=>33.3,'lapsed'=>0,'thank_you'=>66.7];
+            $givingData['donors']=array_fill(1,4,['name'=>'Sample Donor','archived'=>false,'gifts'=>1,'net'=>100,'prior'=>0]);
+            $emails['percentages']=['all'=>66.7,'first'=>100,'returning'=>50,'retained'=>100,'lapsed'=>0];
+            $givingData['thankYouEmails']=$emails;
         }
         if ($givingWindow['range']==='30') {
             $inclusive=$givingWindow['scope']==='subsplash';
@@ -106,9 +119,11 @@ function dashboard(query) {
                 if (req.method()==='GET') {
                     const view=url.searchParams.get('view');
                     if (view==='analytics') {
-                        if (url.searchParams.get('api')==='thank_you_email' && url.searchParams.get('id')==='7') {
-                            return route.fulfill({json:{subject:'Thank you <reader>',sender:'gratitude@example.test',
-                                recipient:'reader@example.test',sent:'Dec 14, 2026',body_text:'Thank you <b>reader</b>'}});
+                        if (url.searchParams.get('api')==='thank_you_email') {
+                            const id=url.searchParams.get('id');
+                            if (id!=='7' && id!=='64') return route.fulfill({status:404});
+                            return route.fulfill({json:{subject:id==='7'?'Thank you <reader>':'X'.repeat(250),sender:'gratitude@example.test',
+                                recipient:id==='7'?'reader@example.test':'donor64@example.test',sent:'Dec 14, 2026',body_text:'Thank you <b>reader</b>'}});
                         }
                         if (req.resourceType()==='fetch') {
                             if (failGiving) return route.fulfill({status:503});
@@ -174,9 +189,14 @@ function dashboard(query) {
         const trendCursor=trendCard.getByRole('slider');
         const trendView=trendCard.locator('.giving-chart-view:visible');
         const chart=page.locator('.giving-method-chart:visible');
+        const donorHelp=page.locator('#giving-donors > .giving-cards + .audience-help');
         for (const width of [1500,390]) {
             await page.setViewportSize({width,height:800});
             await page.goto('https://giving.test/audience.php?view=analytics&section=giving&cohort=all#giving-donors');
+            assert.ok(await donorHelp.isVisible());
+            assert.deepEqual(await donorHelp.locator('strong').allTextContents(),
+                ['All Donors','First-Time Donors','Returning Donors','Retained Donors','Lapsed Donors','Thank You Emails']);
+            assert.ok(await donorHelp.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
             await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
             const questions=page.locator('.analytics-report-prompts .analytics-ai-question');
             const checkQuestions=async (scope,start) => {
@@ -383,27 +403,106 @@ function dashboard(query) {
         await page.setViewportSize({width:1500,height:900});
         await page.goto('https://giving.test/audience.php?view=analytics&section=giving&range=custom&start=2026-12-14&end=2026-12-14');
         const list=page.locator('#giving-donor-list');
-        const heading=page.getByRole('button',{name:'Donor Retention in Selected Period'});
-        const letters=page.locator('#giving-donors a[href*="cohort=thank_you"]');
+        const heading=page.getByRole('button',{name:'Donor Activity & Communication in Selected Period'});
+        const letters=page.locator('#giving-donors .giving-cards a[href*="cohort=thank_you"]');
+        const allDonors=page.locator('[data-giving-cohort=all]');
+        const shares=page.locator('#giving-donors .giving-donor-shares > span:visible');
+        const orange=await page.locator('.giving-scope-note').evaluate(el=>getComputedStyle(el).color);
+        const blue=await allDonors.evaluate(el=>getComputedStyle(el).color);
+        assert.notEqual(blue,orange);
+        assert.notEqual(blue,await letters.evaluate(el=>getComputedStyle(el).color));
+        const checkShares=async(card)=>{
+            const expected=card===allDonors?blue:orange;
+            assert.deepEqual(await shares.allTextContents(),card===allDonors
+                ? ['33.3%','66.7%','33.3%','0%','66.7%'] : ['66.7%','100%','50%','100%','0%']);
+            assert.ok(await card.evaluate((a,color)=>[a,a.querySelector('strong')].every(el=>getComputedStyle(el).color===color),expected));
+            assert.ok(await shares.evaluateAll((nodes,color)=>nodes.every(el=>{
+                const box=el.getBoundingClientRect();
+                const figures=el.closest('.giving-donor-figures');
+                return getComputedStyle(el).color===color && box.left>figures.querySelector('strong').getBoundingClientRect().right
+                    && Math.abs(box.right-figures.getBoundingClientRect().right)<1;
+            }),expected));
+        };
         assert.equal(await heading.getAttribute('aria-expanded'),'false');
+        assert.ok(await donorHelp.isVisible());
+        await checkShares(allDonors);
+        await letters.hover();
+        await checkShares(letters);
+        await heading.hover();
+        await checkShares(allDonors);
+        await page.locator('[data-giving-cohort=lapsed]').focus();
+        await page.keyboard.press('Tab');
+        await checkShares(letters);
         await Promise.all([page.waitForURL(/cohort=thank_you/),letters.click()]);
+        await page.mouse.move(0,0);
+        await checkShares(letters);
+        await allDonors.hover();
+        await checkShares(allDonors);
+        await heading.hover();
+        await checkShares(letters);
         assert.ok(await list.isVisible());
-        const inConnections=list.getByRole('link',{name:'Open Matching Audience Members in Connections'});
-        const params=new URL(await inConnections.getAttribute('href'),page.url()).searchParams;
-        assert.equal(params.get('view'),'contacts');
-        assert.deepEqual(JSON.parse(params.get('rules')).rules,[{field:'giving:thank_you',operator:'between',
-            value:'2026-12-14',end_date:'2026-12-14',timezone:'America/Chicago'}]);
+        assert.ok(await donorHelp.isVisible());
+        const received=list.getByRole('link',{name:'Received Thank You Email(s)',exact:true});
+        const missing=list.getByRole('link',{name:'Did NOT Receive Thank You Email',exact:true});
+        assert.equal(await list.locator('.giving-email-lists > span').innerText(),'•');
+        assert.equal(await missing.locator('strong').innerText(),'NOT');
+        assert.equal(await missing.getAttribute('target'),'_blank');
+        assert.equal(await missing.getAttribute('rel'),'noopener');
+        assert.equal(await received.getAttribute('target'),null);
+        const dates={value:'2026-12-14',end_date:'2026-12-14',timezone:'America/Chicago'};
+        for (const [link,rules] of [
+            [received,[{field:'giving:thank_you',operator:'between',...dates}]],
+            [missing,[{field:'giving:date',operator:'between',...dates},{field:'giving:thank_you',operator:'not_between',...dates}]]
+        ]) {
+            const params=new URL(await link.getAttribute('href'),page.url()).searchParams;
+            assert.equal(params.get('view'),'contacts');
+            assert.deepEqual(JSON.parse(params.get('rules')),{match:'all',rules});
+        }
         await list.getByText('Thank you <reader>').click();
         const reader=page.locator('#giving-email-reader');
         await reader.locator('article').waitFor({state:'visible'});
         assert.equal(await reader.locator('[data-email-field=body_text]').textContent(),'Thank you <b>reader</b>');
         assert.equal(await reader.locator('button,input,textarea,[contenteditable]').count(),1);
         await reader.getByRole('button',{name:'Close'}).click();
+        const emails=list.locator('.giving-emails');
+        const columns=()=>emails.locator('thead th').evaluateAll(cells=>cells.map(cell=>cell.offsetWidth));
+        const initial=await columns();
+        for (let n=1;n<=5;n++) {
+            if (n>1) await Promise.all([page.waitForURL(new RegExp('thank_you_page='+n)),list.locator('[aria-label="Next Page"]').click()]);
+            assert.equal(await emails.locator('tbody tr').count(),n===5?3:25);
+            assert.deepEqual(await columns(),initial,'Recipient, Subject and Sent must stay aligned on page '+n);
+            assert.ok(await emails.evaluate(table=>{
+                const {clientWidth,scrollWidth}=table.parentElement;
+                return scrollWidth<=clientWidth+1 && table.rows[0].cells[0].offsetWidth>clientWidth/4
+                    && [...table.rows].every(row=>[...row.cells].every(cell=>cell.scrollWidth<=cell.clientWidth+1));
+            }),'All three columns must fit without clipping or horizontal scrolling on page '+n);
+            if (n===3) {
+                const subject=emails.locator('[data-thank-you-email="64"] td:nth-child(2)');
+                assert.equal(await subject.textContent(),'X'.repeat(74)+' [...]');
+                await subject.click();
+                await reader.locator('article').waitFor({state:'visible'});
+                assert.equal(await reader.locator('h2').textContent(),'X'.repeat(250));
+                assert.ok(await reader.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+                await reader.getByRole('button',{name:'Close'}).click();
+            }
+        }
         await page.reload();
         assert.ok(await list.isHidden());
         assert.equal(await heading.getAttribute('aria-expanded'),'false');
+        assert.ok(await donorHelp.isVisible());
+        await checkShares(letters);
         await letters.click();
         assert.ok(await list.isVisible());
+        await page.locator('[data-giving-cohort=first]').click();
+        await page.mouse.move(0,0);
+        assert.equal(await shares.count(),0);
+        await allDonors.hover();
+        await checkShares(allDonors);
+        await allDonors.click();
+        await page.mouse.move(0,0);
+        await checkShares(allDonors);
+        await page.reload();
+        await checkShares(allDonors);
         assert.deepEqual(errors,[]);
     } finally { await browser.close(); }
 })().catch(error=>{console.error(error); process.exitCode=1;});

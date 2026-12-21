@@ -189,7 +189,9 @@ html:has(.analytics-report-layout){scrollbar-gutter:stable}
 .analytics-workspace :is(.data-table,.analytics-interaction-popup strong),
 .analytics-workspace .data-table th,
 .analytics-workspace .data-table [data-mm-card-row]>[data-mm-cell]{font-size:var(--analytics-text-size)}
-.analytics-workspace .data-table thead th{white-space:normal;hyphens:auto;overflow-wrap:anywhere}
+/* Wrap headings between words so wide data cannot squeeze them down to individual letters. */
+.analytics-workspace .data-table thead th{white-space:normal}
+.analytics-recipient-report .data-table:not([data-mm-card-table]) tbody :is(th[scope=row],td:nth-child(2)){min-width:10em;overflow-wrap:anywhere}
 .analytics-builder-results .analytics-report-table{min-width:0}
 .analytics-builder-results .analytics-report-table:not([data-mm-card-table]) thead th{hyphens:manual;overflow-wrap:normal}
 .analytics-axis-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-size:var(--analytics-note-size)}
@@ -375,11 +377,52 @@ html.dark-mode .giving-method-cash{--method-color:#ff5072}
 .giving-disclosure h2 button:focus-visible{outline:2px solid var(--audience-link);outline-offset:5px;border-radius:4px}
 .giving-disclosure>div[hidden]{display:none}
 .giving-disclosure .giving-cards>div{border:1px solid var(--audience-border);border-radius:10px;padding:14px}
+#giving-donors{--donor-blue:#005580;--donor-tint:#cceeff}
+.dark-mode #giving-donors{--donor-blue:#42d7ff;--donor-tint:#103c55}
 #giving-donors>.giving-cards{grid-template-columns:repeat(6,minmax(0,1fr))}
 #giving-donors>.giving-cards>a{display:flex;flex-direction:column;justify-content:space-between}
+.giving-donor-figures{display:flex;align-items:center;flex-wrap:wrap;column-gap:6px}
+/* Reserve one right-aligned slot for both percentages so previewing never moves a count. */
+.giving-donor-shares{margin-inline-start:auto;display:grid;justify-items:end;font-size:clamp(15px,1.3vw,21px);font-weight:600;font-variant-numeric:tabular-nums}
+.giving-donor-shares>span{grid-area:1/1}
+.giving-all-share{visibility:var(--all-shares,hidden);color:var(--donor-blue);background:var(--donor-tint);border-radius:6px;padding:1px 6px}
+.giving-thank-you-share{visibility:var(--thank-you-shares,hidden);color:var(--amount-color)}
+/* Increasing specificity gives pointer hover priority over keyboard focus, then selection. */
+.giving-cards:has(>[data-giving-cohort=all]:where([aria-current])),
+.giving-cards:has(>[data-giving-cohort=all]:focus-visible),
+.giving-cards:has(>a[data-giving-cohort=all]:hover){
+    --all-shares:visible;--thank-you-shares:hidden;
+    --all-ink:var(--donor-blue);--thank-you-ink:var(--audience-link);--all-fill:var(--donor-tint);
+}
+.giving-cards:has(>[data-giving-cohort=thank_you]:where([aria-current])),
+.giving-cards:has(>[data-giving-cohort=thank_you]:focus-visible),
+.giving-cards:has(>a[data-giving-cohort=thank_you]:hover){
+    --all-shares:hidden;--thank-you-shares:visible;
+    --all-ink:var(--audience-link);--thank-you-ink:var(--amount-color);--all-fill:var(--audience-hover);
+}
+#giving-donors [data-giving-cohort=all]{color:var(--all-ink,var(--audience-link))}
+#giving-donors [data-giving-cohort=all]:is([aria-current],:hover,:focus-visible){background-color:var(--all-fill)}
+#giving-donors [data-giving-cohort=thank_you]{color:var(--thank-you-ink,var(--audience-link))}
+.giving-cards [data-giving-cohort]:is([aria-current],:hover,:focus-visible){border-color:currentColor}
+.giving-email-lists{display:flex;align-items:center;gap:10px}
+.giving-dashboard .giving-email-lists>span{font-size:16px;line-height:1}
+@container(max-width:600px){
+    .giving-email-lists{flex-direction:column;align-items:flex-start}
+    .giving-email-lists>span{display:none}
+}
 @container(max-width:1150px){#giving-donors>.giving-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @container(max-width:700px){#giving-donors>.giving-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.giving-emails td{overflow-wrap:anywhere}
+@container(max-width:340px){
+    #giving-donors>.giving-cards>a{padding-inline:8px}
+    .giving-all-share{padding-inline:3px}
+    .giving-donor-shares{font-size:14px}
+}
+/* Keep the same column proportions when paging between short and long subjects. */
+.giving-emails:not([data-mm-card-table]){table-layout:fixed}
+.giving-emails thead th:first-child{width:34%}
+.giving-emails thead th:last-child{width:28%}
+.giving-emails td{white-space:normal;overflow-wrap:anywhere}
+@container(max-width:900px){.giving-emails:not([data-mm-card-table]) :is(th,td){padding-inline:12px}}
 .giving-emails [data-thank-you-email]{cursor:pointer}
 .giving-emails:not([data-mm-card-table]) [data-thank-you-email]:is(:hover,:focus-within) td{background:var(--audience-hover)}
 .giving-emails button[aria-haspopup=dialog]{text-align:left;padding:0;min-height:0;max-width:100%;border:0;background:none;color:var(--audience-link);font:inherit;font-weight:600;white-space:normal;overflow-wrap:anywhere}

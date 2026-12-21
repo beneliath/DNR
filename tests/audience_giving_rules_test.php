@@ -37,5 +37,11 @@ givingRuleReject(['field'=>'giving:date','operator'=>'older_days','value'=>'90']
 givingRuleExpect($letterParams === ['2026-03-08 06:00:00','2026-03-09 05:00:00']
     && str_contains($letterSql,'m.occurred_at') && !str_contains($letterSql,'marketing_donations'),
     'Thank-you recipients match the local sent date independently of their gift dates');
+$noLetter = ['field'=>'giving:thank_you','operator'=>'not_between'] + $givingDateRule;
+[$noLetterSql,$noLetterParams] = audienceCompileRules($noLetter, $givingCatalog);
+givingRuleExpect($noLetterParams===$letterParams && str_contains($noLetterSql,'NOT EXISTS') && str_contains($noLetterSql,'t.contact_id=c.id'),
+    'Exclude any recipient of a matching thank-you email in the same calendar window.');
+givingRuleReject(['end_date'=>'2026-03-07'] + $noLetter);
+givingRuleReject(['operator'=>'not_between'] + $givingDateRule);
 givingRuleExpect(count(array_filter($givingCatalog, fn($field)=>$field['section'] === 'Giving')) === 11, 'All requested giving filters are available');
 echo "Giving rule validation checks passed: $givingRuleChecks\n";

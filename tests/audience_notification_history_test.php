@@ -26,6 +26,11 @@ $expect(str_contains(audienceNotificationHistoryPresentation($history,'job',null
 $inbox=audienceNotificationHistoryPresentation(['description'=>'Open conversation','label'=>'New Inbox message'],'inbox',[
     'subject'=>'Meeting follow-up','sender_name'=>'Alex Example','sender_email'=>'alex@example.test']);
 $expect($inbox['related_item']==='Meeting follow-up'&&$inbox['related_detail']==='Alex Example <alex@example.test>'&&$inbox['result']==='Message Received','Inbox history shows the conversation and sender');
+$prefix=str_repeat('é',73)."e\u{0301}";
+$expect(emailSubjectPreview($prefix.'123456')===$prefix.'123456','An 80-character subject stays complete');
+$longInbox=audienceNotificationHistoryPresentation(['description'=>'Open conversation','label'=>'New Inbox message'],'inbox',[
+    'subject'=>$prefix.'1234567','sender_name'=>'','sender_email'=>'alex@example.test']);
+$expect($longInbox['related_item']===$prefix.' [...]','Long subject previews preserve whole characters and end in a visible marker');
 $contact=audienceNotificationHistoryPresentation(['description'=>'Review connection activity','label'=>'New audience subscription'],'contact',[
     'first_name'=>'Alex','last_name'=>'Example','email'=>'alex@example.test']);
 $expect($contact['related_item']==='Alex Example'&&$contact['related_detail']==='alex@example.test'&&$contact['result']==='Subscribed','Subscription history shows the connection and event outcome');

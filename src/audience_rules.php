@@ -112,7 +112,7 @@ function audienceRuleCatalog(array $fields, array $tags, array $groups,array $ca
         'change' => ['Giving Changes', 'giving_change', 'required'],
         'history' => ['Giving History', 'giving_history'],
         'schedule' => ['Recurring Giving', 'giving_schedule'],
-        'thank_you' => ['Thank You Email Sent Date', 'giving_date'],
+        'thank_you' => ['Thank You Email Sent Date', 'giving_thank_you_date'],
     ] as $key => $definition) $catalog['giving:'.$key] = ['label'=>$definition[0], 'kind'=>$definition[1], 'section'=>'Giving', 'giving_period'=>$definition[2] ?? null, 'default_timezone'=>userDisplayTimezoneName()];
     return $catalog;
 }
@@ -121,6 +121,7 @@ function audienceRuleOperators(string $kind): array
 {
     return match ($kind) {
         'giving_date' => ['between'=>'is within dates', 'is'=>'is on', 'before'=>'is before', 'after'=>'is after', 'last_days'=>'is within the last (days)'],
+        'giving_thank_you_date' => audienceRuleOperators('giving_date') + ['not_between'=>'none sent within dates'],
         'giving_recency' => audienceRuleOperators('giving_date') + ['older_days'=>'is more than (days) ago'],
         'giving_money' => ['gt'=>'is greater than', 'gte'=>'is at least', 'lt'=>'is less than', 'lte'=>'is at most', 'is'=>'is', 'is_not'=>'is not'],
         'giving_count' => ['is'=>'is', 'gte'=>'is at least', 'gt'=>'is greater than', 'lt'=>'is less than', 'lte'=>'is at most', 'is_not'=>'is not'],

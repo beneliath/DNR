@@ -27,7 +27,7 @@ if ($donorLetter): ?>
             <li>
                 <a href="<?= $h($destination) ?>">
                     <span>
-                        <strong><?= $h($conversation['subject'] !== '' ? $conversation['subject'] : '(No subject)') ?></strong>
+                        <strong><?= $h($conversation['subject'] !== '' ? emailSubjectPreview($conversation['subject']) : '(No subject)') ?></strong>
                         <span class="audience-help">
                             <?php if ($donor): ?>Donor Correspondence · <?php elseif ($conversation['source'] === 'email'): ?>Email Reply · <?php endif; ?>
                             <?= $conversation['direction']==='inbound' ? 'Received from' : ($donor ? 'Sent by' : 'Last sent by') ?> <?= $h($conversation['sender'] ?: 'Team member') ?> · <time><?= $h(audienceProfileDate($conversation['sent_at'])) ?></time>

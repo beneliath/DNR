@@ -88,7 +88,7 @@ function audienceCompileGivingRule(array $node, array &$params): string
                 : "($expression>=DATE_SUB(UTC_TIMESTAMP(6), INTERVAL ? DAY) AND $expression<=UTC_TIMESTAMP(6))";
         } else {
             $start = audienceGivingRuleDay($value, $node);
-            if ($op === 'between') {
+            if ($op === 'between' || $op === 'not_between') {
                 $last = audienceGivingRuleDay(audienceText($node, 'end_date', 10), $node);
                 if ($last < $start) throw new InvalidArgumentException('The giving end date must be on or after the start date.');
             } else $last = $start;
@@ -101,7 +101,7 @@ function audienceCompileGivingRule(array $node, array &$params): string
             }
         }
         return match ($key) {
-            'giving:thank_you' => 'EXISTS (SELECT 1'.AudienceStore::SENT_DONOR_MAIL_FOR_CONTACT.' AND '.$condition.')',
+            'giving:thank_you' => ($op==='not_between' ? 'NOT ' : '').'EXISTS (SELECT 1'.AudienceStore::SENT_DONOR_MAIL_FOR_CONTACT.' AND '.$condition.')',
             'giving:date' => 'EXISTS (SELECT 1'.$base.' AND '.$condition.')',
             default => $condition,
         };

@@ -583,13 +583,17 @@ trait AudienceInbox
     public function sentDonorEmails(string $start, string $end, ?array $list = null): array
     {
         $params = [$this->audienceId, $start, $end];
-        $total = $this->inboxAvailable() ? (int)$this->one('SELECT COUNT(*) AS total'.self::SENT_DONOR_EMAILS, $params)['total'] : 0;
+        // Count every letter for the pager, but identify repeat recipients across the whole period.
+        $byRecipient = $this->inboxAvailable() ? array_column($this->all(
+            'SELECT t.contact_id, COUNT(*) AS sent'.self::SENT_DONOR_EMAILS.' GROUP BY t.contact_id', $params
+        ), 'sent', 'contact_id') : [];
+        $total = array_sum($byRecipient);
         $size = audiencePageSize($list ?? [], 'thank_you_size');
         $state = paginationState($total, $size, $list['thank_you_page'] ?? 1);
         $rows = $list !== null && $total ? $this->all('SELECT m.id, t.sender_email AS recipient, t.subject, m.occurred_at'
             .self::SENT_DONOR_EMAILS.' ORDER BY m.occurred_at DESC, m.id DESC LIMIT ? OFFSET ?',
             [...$params, $size, $state['offset']]) : [];
-        return $state + compact('size', 'rows');
+        return $state + compact('size', 'rows', 'byRecipient');
     }
 
     public function sentDonorEmail(int $id, string $start, string $end): ?array

@@ -43,6 +43,16 @@ function assetUrl($path) {
     return $path . (str_contains($path, '?') ? '&' : '?') . $identity . $fragment;
 }
 
+/** List previews only. Count whole user-visible characters, including the omission marker. */
+function emailSubjectPreview(string $subject): string {
+    $limit = 80;
+    $suffix = ' [...]';
+    if (preg_match_all('/\X/u', $subject, $characters) <= $limit) {
+        return $subject;
+    }
+    return rtrim(implode('', array_slice($characters[0], 0, $limit - strlen($suffix)))) . $suffix;
+}
+
 /** Attributes for calendar-valued MessageMonkey custom fields, including script-free embeds. */
 function audienceDatePickerAttributes(string $fieldType): string {
     return match ($fieldType) {

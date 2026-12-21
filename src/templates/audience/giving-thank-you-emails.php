@@ -10,7 +10,7 @@ $readerUrl = $url(['view'=>'analytics','section'=>'giving','api'=>'thank_you_ema
         <?php foreach ($emails['rows'] as $letter): ?>
             <tr data-thank-you-email="<?= (int)$letter['id'] ?>">
                 <td><button type="button" aria-haspopup="dialog" aria-controls="giving-email-reader"><?= $h($letter['recipient']) ?></button></td>
-                <td><?= $h($letter['subject']) ?></td>
+                <td><?= $h(emailSubjectPreview($letter['subject'])) ?></td>
                 <td><?= $h(audienceProfileDate($letter['occurred_at'])) ?></td>
             </tr>
         <?php endforeach; ?>
