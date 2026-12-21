@@ -16,8 +16,20 @@ function renderAudienceAnalytics(AudienceStore $store,array $audience,string $vi
         $now=new DateTimeImmutable('now',userDisplayTimezone());
         try { $givingWindow=givingWindow($_GET,$now); }
         catch (InvalidArgumentException $e) { http_response_code(400); $error=$e->getMessage(); $givingWindow=givingWindow([],$now); }
+        if (($_GET['api'] ?? '')==='thank_you_email') {
+            header('Content-Type: application/json; charset=UTF-8');
+            $id=\Dnr\Http\RequestInput::positiveInt($_GET,'id');
+            if ($error!=='' || !$id) { http_response_code(400); echo '{}'; return; }
+            $letter=$store->sentDonorEmail($id,...givingPeriodBounds($givingWindow));
+            if (!$letter) { http_response_code(404); echo '{}'; return; }
+            $letter['sent']=audienceProfileDate($letter['occurred_at']);
+            unset($letter['occurred_at']);
+            echo json_encode($letter,JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
+            return;
+        }
         // Keep the checkpoint, its gifts and the published contact links consistent across a sync.
-        $givingData=$store->transaction(static fn()=>givingDashboard($store,$givingWindow));
+        $thankYouList=($_GET['cohort'] ?? '')==='thank_you' ? $_GET : null;
+        $givingData=$store->transaction(static fn()=>givingDashboard($store,$givingWindow,$thankYouList));
         $givingFunds=$givingData['funds'];
         $section='giving'; $pageTitle='Giving Dashboard';
         $themeKey=currentAccountKey().':'.$actor.':'.$audienceId;

@@ -31,7 +31,7 @@ if (($argv[1] ?? '') === 'giving') {
     $section='giving';
     $pageTitle='Giving Dashboard';
     $givingWindow=givingWindow([],new DateTimeImmutable('2026-12-15',new DateTimeZone('America/Chicago')));
-    $givingData=['known'=>0,'count'=>0,'net'=>0,'previous'=>0,'priorCount'=>0,'priorDonors'=>0,'retention'=>null,'unmatchedCount'=>0,
+    $givingData=['known'=>0,'count'=>0,'net'=>0,'previous'=>0,'priorCount'=>0,'priorDonors'=>0,'retention'=>null,'unmatchedCount'=>0,'thankYouEmails'=>['total'=>0],
         'cohorts'=>array_fill_keys(['all','first','returning','retained','lapsed'],[]),'summary'=>['mtd'=>0,'ytd'=>0],
         'schedules'=>['available'=>false],'groups'=>['Gift Type'=>[],'Donor History'=>[]]];
 }

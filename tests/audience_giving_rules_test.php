@@ -33,5 +33,9 @@ foreach (['1.5','-1','NaN'] as $bad) givingRuleReject(['field'=>'giving:count','
 foreach ([['value'=>'2026-02-30'],['end_date'=>'2026-03-07'],['timezone'=>'Bogus/Zone'],['operator'=>'contains'],['value'=>['bad']],['end_date'=>'']] as $bad) givingRuleReject(array_replace($givingDateRule, $bad));
 foreach ([['period'=>'all'],['days'=>'0','period'=>'last_days'],['days'=>'36501','period'=>'last_days'],['period'=>'sql'],['end_date'=>'2026-03-07']] as $bad) givingRuleReject(array_replace($givingChangeRule, $bad));
 givingRuleReject(['field'=>'giving:date','operator'=>'older_days','value'=>'90']);
-givingRuleExpect(count(array_filter($givingCatalog, fn($field)=>$field['section'] === 'Giving')) === 10, 'All requested giving filters are available');
+[$letterSql,$letterParams] = audienceCompileRules(['field'=>'giving:thank_you'] + $givingDateRule, $givingCatalog);
+givingRuleExpect($letterParams === ['2026-03-08 06:00:00','2026-03-09 05:00:00']
+    && str_contains($letterSql,'m.occurred_at') && !str_contains($letterSql,'marketing_donations'),
+    'Thank-you recipients match the local sent date independently of their gift dates');
+givingRuleExpect(count(array_filter($givingCatalog, fn($field)=>$field['section'] === 'Giving')) === 11, 'All requested giving filters are available');
 echo "Giving rule validation checks passed: $givingRuleChecks\n";

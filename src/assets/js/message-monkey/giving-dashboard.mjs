@@ -1,5 +1,37 @@
 import {initializeGivingTrend} from './giving-trend.mjs';
 
+async function showThankYouEmail(row, request) {
+    const dialog = document.getElementById('giving-email-reader');
+    if (!dialog || dialog.open) return;
+    const url = new URL(dialog.dataset.emailUrl, location.href);
+    url.searchParams.set('id', row.dataset.thankYouEmail);
+    const subject = dialog.querySelector('h2');
+    const status = dialog.querySelector('[role=status]');
+    const article = dialog.querySelector('article');
+    // A previous close event can arrive after the next letter has opened.
+    dialog.onclose = () => { if (!dialog.open) request.abort(); };
+    article.hidden = true;
+    subject.textContent = 'Thank You Email';
+    status.textContent = 'Loading email…';
+    row.querySelector('[aria-haspopup=dialog]').focus({preventScroll:true});
+    dialog.showModal();
+    dialog.scrollTop = 0;
+    try {
+        const response = await fetch(url, {signal:request.signal, cache:'no-store', headers:{Accept:'application/json'}});
+        if (!response.ok || response.redirected) throw new Error('Email unavailable');
+        const email = await response.json();
+        if (request.signal.aborted) return;
+        subject.textContent = email.subject;
+        for (const field of article.querySelectorAll('[data-email-field]')) {
+            field.textContent = email[field.dataset.emailField];
+        }
+        status.textContent = '';
+        article.hidden = false;
+    } catch {
+        if (!request.signal.aborted) status.textContent = 'Couldn’t open this email. Close this window and try again.';
+    }
+}
+
 export function initializeGivingDashboard() {
     const dashboard = document.querySelector('.giving-dashboard');
     if (!dashboard) return;
@@ -10,7 +42,32 @@ export function initializeGivingDashboard() {
 
     // Mobile table rows inside each section have their own disclosure controls.
     const sections = '.giving-disclosure > header button[aria-controls]';
+    let emailRequest;
+    const donors = dashboard.querySelector('#giving-donor-list');
+    const disclosure = dashboard.querySelector('[aria-controls="giving-donor-list"]');
+    // Explicit card and pager links open the list. Reloading a bookmarked selection starts folded.
+    if (donors && (location.hash !== '#giving-donors' || performance.getEntriesByType('navigation')[0]?.type === 'reload')) {
+        donors.hidden = true;
+        disclosure.setAttribute('aria-expanded', 'false');
+    }
+    dashboard.addEventListener('submit', event => {
+        if (event.target.matches('#giving-donor-list .mm-pagination-size')) event.target.action = 'audience.php#giving-donors';
+    });
     dashboard.addEventListener('click', event => {
+        const row = event.target.closest('[data-thank-you-email]');
+        if (row && !event.target.closest('.mm-mobile-details-toggle')) {
+            emailRequest?.abort();
+            emailRequest = new AbortController();
+            showThankYouEmail(row, emailRequest);
+            return;
+        }
+        // The current card can point at the URL already in the location bar.
+        if (!event.ctrlKey && !event.metaKey && !event.shiftKey && event.target.closest('#giving-donors .giving-cards a[aria-current]')) {
+            event.preventDefault();
+            const list = dashboard.querySelector('#giving-donor-list');
+            if (list.hidden) dashboard.querySelector('[aria-controls="giving-donor-list"]').click();
+            return;
+        }
         const button = event.target.closest(sections);
         const panel = button && document.getElementById(button.getAttribute('aria-controls'));
         if (!panel) return;

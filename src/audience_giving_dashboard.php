@@ -182,7 +182,14 @@ function givingDashboardSource(AudienceStore $store, bool $includeUnmatched, boo
     return [$source,$params,'d.profile_id',$columns,'d.pending_ach'];
 }
 
-function givingDashboard(AudienceStore $store, array $w): array
+/** The same half-open UTC interval applies to gifts, the email list and individual letters. */
+function givingPeriodBounds(array $w): array
+{
+    return [audienceGivingRuleInstant($w['start']),
+        audienceGivingRuleInstant(min($w['end']->modify('+1 day'), $w['now']->modify('+1 second')))];
+}
+
+function givingDashboard(AudienceStore $store, array $w, ?array $thankYouList = null): array
 {
     $includeUnmatched = $w['scope']==='subsplash';
     $details = audienceGivingAnalyticsInstalled($store->db);
@@ -190,10 +197,11 @@ function givingDashboard(AudienceStore $store, array $w): array
     $funds = $details ? givingFundNames($store) : [];
     $schedules = $details ? givingSchedules($store,includeUnmatched:$includeUnmatched,now:$w['now']) : ['available'=>false,'rows'=>[]];
     $zone = $w['today']->getTimezone();
-    [$start,$end,$from,$to,$month,$year,$now] = array_map('audienceGivingRuleInstant',[
-        $w['start'],$w['end']->modify('+1 day'),$w['from'],$w['to']->modify('+1 day'),
+    [$start,$end] = givingPeriodBounds($w);
+    [$from,$to,$month,$year,$now] = array_map('audienceGivingRuleInstant',[
+        $w['from'],$w['to']->modify('+1 day'),
         $w['today']->modify('first day of this month'),$w['today']->modify('first day of January this year'),$w['now']->modify('+1 second')]);
-    $end = min($end,$now);
+    $thankYouEmails = $store->sentDonorEmails($start, $end, $thankYouList);
     $summary = $store->one("SELECT COALESCE(SUM(IF(d.donated_at>=?,d.amount,0)),0)*100 mtd,
         COALESCE(SUM(d.amount),0)*100 ytd,
         COALESCE(SUM(IF($pending AND d.donated_at>=?,d.amount,0)),0)*100 pending_mtd,
@@ -285,5 +293,5 @@ function givingDashboard(AudienceStore $store, array $w): array
     $retention = $priorDonors ? round(count($cohorts['retained'])*100/$priorDonors,1) : null;
     return compact('summary','net','count','previous','priorCount','priorDonors','retention','cohorts','donors','timeline','grossTimeline',
         'paymentMethods','grossPaymentMethods','groups','gross','fees','known','funds','schedules','unmatchedCount','unmatchedNet','anonymousCount',
-        'pendingCount','pendingNet');
+        'pendingCount','pendingNet','thankYouEmails');
 }

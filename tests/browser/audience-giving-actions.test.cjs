@@ -30,7 +30,13 @@ function dashboard(query) {
         catch (InvalidArgumentException $e) { $error = $e->getMessage(); $givingWindow = givingWindow([], $now); }
         $givingData = ['known'=>0, 'count'=>0, 'net'=>0, 'previous'=>0, 'priorCount'=>0, 'priorDonors'=>0, 'retention'=>null, 'unmatchedCount'=>0, 'grossPaymentMethods'=>[],
             'cohorts'=>array_fill_keys(['all','first','returning','retained','lapsed'], []), 'summary'=>['mtd'=>0, 'ytd'=>0],
+            'thankYouEmails'=>['total'=>match ($givingWindow['range']) {'90'=>1234, '30'=>34, default=>0}],
             'schedules'=>['available'=>false], 'groups'=>['Gift Type'=>[], 'Donor History'=>[]]];
+        if ($givingWindow['range']==='custom' && $givingWindow['start']->format('Y-m-d')==='2026-12-14') {
+            $givingData['thankYouEmails']=['total'=>1,'page'=>1,'size'=>25,'rows'=>[
+                ['id'=>7,'recipient'=>'reader@example.test','subject'=>'Thank you <reader>','occurred_at'=>'2026-12-14 14:30:00'],
+            ]];
+        }
         if ($givingWindow['range']==='30') {
             $inclusive=$givingWindow['scope']==='subsplash';
             $view='analytics';
@@ -100,6 +106,10 @@ function dashboard(query) {
                 if (req.method()==='GET') {
                     const view=url.searchParams.get('view');
                     if (view==='analytics') {
+                        if (url.searchParams.get('api')==='thank_you_email' && url.searchParams.get('id')==='7') {
+                            return route.fulfill({json:{subject:'Thank you <reader>',sender:'gratitude@example.test',
+                                recipient:'reader@example.test',sent:'Dec 14, 2026',body_text:'Thank you <b>reader</b>'}});
+                        }
                         if (req.resourceType()==='fetch') {
                             if (failGiving) return route.fulfill({status:503});
                             await waitForGiving;
@@ -179,6 +189,8 @@ function dashboard(query) {
                 }
             };
             await checkQuestions('subsplash','2026-09-17');
+            const thankYou=page.locator('#giving-donors .giving-cards > a').filter({hasText:'Thank You Emails'});
+            assert.equal(await thankYou.locator('strong').innerText(),'1,234');
             const period=page.locator('[data-giving-filters] select[name=range]');
             assert.equal(await period.locator('option').first().textContent(),'Today');
             assert.equal(await period.inputValue(),'90');
@@ -230,6 +242,7 @@ function dashboard(query) {
             assert.equal(await page.evaluate(()=>window.scrollY),0, `Apply should return to the top at ${width}px`);
             assert.equal(await toggle.getAttribute('aria-checked'),'true');
             assert.equal(await chart.locator('.giving-method-label strong').innerText(),'$500.00');
+            assert.equal(await thankYou.locator('strong').innerText(),'34');
             const recurring=page.locator('#giving-recurring');
             const projections=recurring.locator('.giving-cards strong');
             assert.deepEqual(await projections.allTextContents(),['1','—','—']);
@@ -245,6 +258,7 @@ function dashboard(query) {
             assert.equal(await toggle.getAttribute('aria-checked'),'false');
             await checkQuestions('subsplash','2026-11-16');
             assert.deepEqual(await projections.allTextContents(),['2','$10.00','$120.00']);
+            assert.equal(await thankYou.locator('strong').innerText(),'34');
             assert.deepEqual(await chart.locator('.giving-method-label > *').allTextContents(),['ACH','$1,267.55','(100.00%)']);
             const note=page.locator('.giving-scope-note');
             assert.match(await note.innerText(),/1 gift · \$767\.55 net without a matching audience email/);
@@ -288,6 +302,7 @@ function dashboard(query) {
             await period.selectOption('today');
             await Promise.all([page.waitForURL(/range=today/),apply.click()]);
             assert.equal(await period.inputValue(),'today');
+            assert.equal(await thankYou.locator('strong').innerText(),'0');
             await checkQuestions('audience','2026-12-15');
             assert.match(await page.locator('.giving-context').innerText(),/Dec 15, 2026 – Dec 15, 2026 compared with Dec 14, 2026 – Dec 14, 2026/);
             await page.getByRole('textbox',{name:/Custom End/}).fill('11/01/2026');
@@ -365,6 +380,30 @@ function dashboard(query) {
                 }
             }
         }
+        await page.setViewportSize({width:1500,height:900});
+        await page.goto('https://giving.test/audience.php?view=analytics&section=giving&range=custom&start=2026-12-14&end=2026-12-14');
+        const list=page.locator('#giving-donor-list');
+        const heading=page.getByRole('button',{name:'Donor Retention in Selected Period'});
+        const letters=page.locator('#giving-donors a[href*="cohort=thank_you"]');
+        assert.equal(await heading.getAttribute('aria-expanded'),'false');
+        await Promise.all([page.waitForURL(/cohort=thank_you/),letters.click()]);
+        assert.ok(await list.isVisible());
+        const inConnections=list.getByRole('link',{name:'Open Matching Audience Members in Connections'});
+        const params=new URL(await inConnections.getAttribute('href'),page.url()).searchParams;
+        assert.equal(params.get('view'),'contacts');
+        assert.deepEqual(JSON.parse(params.get('rules')).rules,[{field:'giving:thank_you',operator:'between',
+            value:'2026-12-14',end_date:'2026-12-14',timezone:'America/Chicago'}]);
+        await list.getByText('Thank you <reader>').click();
+        const reader=page.locator('#giving-email-reader');
+        await reader.locator('article').waitFor({state:'visible'});
+        assert.equal(await reader.locator('[data-email-field=body_text]').textContent(),'Thank you <b>reader</b>');
+        assert.equal(await reader.locator('button,input,textarea,[contenteditable]').count(),1);
+        await reader.getByRole('button',{name:'Close'}).click();
+        await page.reload();
+        assert.ok(await list.isHidden());
+        assert.equal(await heading.getAttribute('aria-expanded'),'false');
+        await letters.click();
+        assert.ok(await list.isVisible());
         assert.deepEqual(errors,[]);
     } finally { await browser.close(); }
 })().catch(error=>{console.error(error); process.exitCode=1;});

@@ -293,7 +293,7 @@ html.dark-mode .giving-method-cash{--method-color:#ff5072}
   .giving-method-callouts [data-row="3"]{grid-row:3}
 }
 /* Leave room for the pinned dashboard title and a gap above the first row. */
-#giving-summary{scroll-margin-top:calc(var(--audience-shell-offset) + var(--audience-topbar-height,68px) + var(--analytics-heading-height,88px) + 16px)}
+#giving-summary,#giving-donors{scroll-margin-top:calc(var(--audience-shell-offset) + var(--audience-topbar-height,68px) + var(--analytics-heading-height,88px) + 16px)}
 .giving-dashboard .analytics-card{min-width:0}
 .giving-cards,.giving-breakdowns{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
 .giving-breakdowns{grid-template-columns:repeat(12,minmax(0,1fr));align-items:stretch}
@@ -375,5 +375,20 @@ html.dark-mode .giving-method-cash{--method-color:#ff5072}
 .giving-disclosure h2 button:focus-visible{outline:2px solid var(--audience-link);outline-offset:5px;border-radius:4px}
 .giving-disclosure>div[hidden]{display:none}
 .giving-disclosure .giving-cards>div{border:1px solid var(--audience-border);border-radius:10px;padding:14px}
+#giving-donors>.giving-cards{grid-template-columns:repeat(6,minmax(0,1fr))}
+#giving-donors>.giving-cards>a{display:flex;flex-direction:column;justify-content:space-between}
+@container(max-width:1150px){#giving-donors>.giving-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container(max-width:700px){#giving-donors>.giving-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.giving-emails td{overflow-wrap:anywhere}
+.giving-emails [data-thank-you-email]{cursor:pointer}
+.giving-emails:not([data-mm-card-table]) [data-thank-you-email]:is(:hover,:focus-within) td{background:var(--audience-hover)}
+.giving-emails button[aria-haspopup=dialog]{text-align:left;padding:0;min-height:0;max-width:100%;border:0;background:none;color:var(--audience-link);font:inherit;font-weight:600;white-space:normal;overflow-wrap:anywhere}
+#giving-email-reader{overflow-wrap:anywhere;overscroll-behavior:contain}
+#giving-email-reader .dialog-heading{align-items:flex-start}
+#giving-email-reader .dialog-heading button{flex:none}
+#giving-email-reader dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 16px;padding-bottom:18px;border-bottom:1px solid var(--audience-border);margin:0 0 18px}
+#giving-email-reader dt{color:var(--audience-muted)}
+#giving-email-reader dd{margin:0}
+#giving-email-reader .preserve-lines{line-height:1.65}
 .giving-results>.giving-cards{grid-template-columns:repeat(4,minmax(0,1fr))}
 @container(max-width:950px){.giving-results>.giving-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
