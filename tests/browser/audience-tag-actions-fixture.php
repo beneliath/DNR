@@ -23,7 +23,8 @@ if(($argv[6]??'')==='unknown-dates')foreach($tags as&$tag)$tag['created_at']=nul
 if(($_GET['definition_status']??'')==='archived')foreach($tags as&$tag)$tag['archived_at']='2026-10-23 12:00:00';
 unset($tag);
 if($view==='contact'){
-    $id=7;$tab=($_GET['tab']??'')==='giving'?'giving':'overview';$events=$notes=$activityYears=[];$eventTotal=$activityYear=$days=0;$eventFilter=[];
+    $id=7;$tab=($_GET['tab']??'')==='giving'?'giving':'overview';$events=$notes=$activityYears=[];$eventTotal=$activityYear=0;$eventFilter=[];
+    $days=(int)($_GET['activity_range']??90);
     $activityDirection=($_GET['activity_direction']??'')==='asc'?'asc':'desc';
     if(isset($_GET['fixture_activity'])){
         $campaign=['campaign_id'=>57,'campaign'=>'December newsletter'];

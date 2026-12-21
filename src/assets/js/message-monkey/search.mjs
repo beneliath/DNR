@@ -61,7 +61,12 @@ export function initializeWorkspaceSearch(config) {
                     if (!group.items.length) node.append(el('p', {class:'audience-help'}, group.key === 'campaigns' ? 'No recent campaigns yet.' : 'No items are available for your role.'));
                     if (query && group.more && group.items.length) { const more = el('a', {class:'audience-search-more',href:group.more}, `View All ${group.label}`); more.addEventListener('click', remember); node.append(more); }
                 });
-                if (!count && (query || category === 'connections')) results.append(el('p', {class:'audience-search-empty'}, query ? `No results for “${query}”.` : 'Search connections by name or email address.'));
+                const prompt = {
+                    connections: 'Search connections by name or email address.',
+                    notes: 'Search the text of connection notes.',
+                    correspondence: 'Search correspondence by subject or message text.',
+                }[category];
+                if (!count && (query || prompt)) results.append(el('p', {class:'audience-search-empty'}, query ? `No results for “${query}”.` : prompt));
                 status.textContent = query ? `${count} search results.` : 'Search suggestions loaded.';
             } catch (error) {
                 if (error.name !== 'AbortError' && turn === sequence && searchDialog.open) { loading.remove(); results.append(el('p', {class:'audience-search-empty'}, 'Search is temporarily unavailable. Try again.')); status.textContent = 'Search is unavailable.'; }

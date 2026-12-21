@@ -1,5 +1,17 @@
 # MessageMonkey Comprehensive User Guide
 
+## December 21, 2026 · MOED 3.2.15
+
+Chapter 1 shows how to use Quick Jump to open a page and how to search
+for a phrase in connection notes and correspondence. Chapter 3 explains
+what the Notes, Correspondence and Giving badges count and how the
+Overview filters affect the timeline. It also shows how to open a gift
+or thank-you letter from an activity card.
+
+The 137-page guide includes 94 figures. Fifteen also appear in the online
+manual. The [capture instructions](#native-screenshot-workflow) describe
+how to recreate the search and profile examples with fictional data.
+
 ## December 20, 2026 · MOED 3.2.4
 
 Chapter 11 shows how to open a connection in a new tab, switch between
@@ -169,7 +181,7 @@ For the October screenshot captures, the project is `dnr-mm-guide-20261031`, the
 
 1. Run `python3 scripts/message-monkey-manual/preview.py` after checking routes and available images. Review its network record and generated configuration.
 2. Start only that project with `docker compose -p dnr-mm-guide-20261031 -f tmp/pdfs/message-monkey-manual/compose.json up -d --no-build --wait`.
-3. Initialize its fresh database by running the existing `/opt/dnr/bin/migrate.sh` in the `db` service, with `DNR_PRIVILEGE_SCRIPT=/opt/dnr/bin/configure_database_privileges.sh`. This does not create or change migration source files.
+3. Initialize its fresh database by running `sh /opt/dnr/bin/migrate.sh` in the `db` service, with `DNR_PRIVILEGE_SCRIPT=/opt/dnr/bin/configure_database_privileges.sh`. This does not create or change migration source files.
 4. Run `/opt/dnr/bin/message-monkey-manual/account.php` as `www-data` in the `web` service. Redirect its output to the ignored `credentials.json` in the work directory. Never print, publish, or commit that file.
 5. Run `/opt/dnr/bin/seed_audience_demo.php` with `DNR_SEED_AUDIENCE_DEMO=local-only`, then `/opt/dnr/bin/message-monkey-manual/seed.php`, as `www-data` in `web`. Save the latter output as ignored `fixture.json`. Seed scripts refuse duplicate setup; inspect partial failures before retrying. If IDs differ from the clean fixture, update capture routes from the returned fixture IDs.
 6. For the public signup and pending-tag figures, also run the guide seed with
@@ -208,6 +220,13 @@ For the October screenshot captures, the project is `dnr-mm-guide-20261031`, the
    loopback port so the dialogs are available without sending mail. Capture
    the forwarding note and assignment without submitting either form. Use
    only fictional addresses, including in the Proton routing example.
+
+   For the search and profile examples, run `--giving-examples` before
+   `--inbox-examples` in the same preview. Search for “welcome team” to
+   find Avery Rivera’s note and the Saturday volunteer meeting reply.
+   Check that Avery’s profile shows 2 notes, 5 conversations and 3 gifts
+   totaling $400. Use the same connection ID in all three profile routes.
+   Capture with `DNR_MANUAL_ONLY=message-jump,connection-search,profile,correspondence,giving-history`.
 
    To reproduce the quoted reply, copy the example application YAML into
    the ignored preview work directory as `guide.yaml`. Under `inbound_email`

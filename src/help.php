@@ -113,6 +113,7 @@ $manual_access_summary = match ($manual_role) {
                     <h3 id="manual-topic-orientation-quick-jump">Open a Page with Quick Jump</h3>
                     <p>Choose <strong>Quick Jump</strong> above your profile or press <kbd>Command + K</kbd> on a Mac or <kbd>Ctrl + K</kbd> on Windows. If you are typing in a field, leave the field first. On a phone, open the navigation menu and tap <strong>Quick Jump</strong>.</p>
                     <p>Type <strong>calendar</strong> or <strong>MessageMonkey</strong>. Select a result, or use the arrow keys and press <kbd>Enter</kbd>. Press <kbd>Esc</kbd> to cancel. Results include the pages available to your role, even in collapsed sidebar groups. To find a person or event by name, use <strong>Search Records</strong> instead.</p>
+                    <p>To find a saved connection note or email, open <strong>MessageMonkey</strong> and type a phrase in <strong>Search MessageMonkey</strong> at the top. Choose <strong>Notes</strong> to narrow the results to connection notes. Editors and administrators can also choose <strong>Correspondence</strong> to search email subjects and message text.</p>
                     <?php renderManualExample('quick-jump', 'Quick Jump with Matching Destinations', inlineDialog: true); ?>
                 </section>
 

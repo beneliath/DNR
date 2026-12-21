@@ -101,7 +101,8 @@ const root = path.resolve(__dirname, '../..');
         const picker = activity.locator('#activity-types');
         const range = activity.locator('#activity-range-trigger');
         const ranges = activity.locator('#activity-range');
-        assert.equal((await range.textContent()).trim(), 'All Time');
+        assert.equal((await trigger.textContent()).trim(), 'All Activity');
+        assert.equal((await range.textContent()).trim(), 'Last 90 Days');
         await page.setViewportSize({width: 1880, height: 1050});
         // Open inside a frame so we also catch a flash before the native toggle event.
         const initialBox = await trigger.evaluate(button => new Promise(resolve => {
@@ -149,18 +150,19 @@ const root = path.resolve(__dirname, '../..');
         await Promise.all([page.waitForNavigation(), apply.click()]);
         const params = new URL(page.url()).searchParams;
         assert.deepEqual(params.getAll('activity_type[]'), ['donation_added', 'thank_you_sent']);
-        assert.equal(params.get('activity_range'), '0');
+        assert.equal(params.get('activity_range'), '90');
         assert.equal(params.get('activity_direction'), 'asc');
         await range.click();
         await ranges.waitFor({state: 'visible'});
-        assert.ok(await ranges.getByRole('radio', {name: 'All Time'}).isChecked());
+        assert.ok(await ranges.getByRole('radio', {name: 'Last 90 Days'}).isChecked());
         assert.ok(await ranges.locator('.filter-option').evaluateAll(rows => rows.every(row => {
             const center = node => { const rect = node.getBoundingClientRect(); return rect.y + rect.height / 2; };
             return Math.abs(center(row) - center(row.querySelector('input'))) <= 1;
         })));
-        await page.keyboard.press('ArrowUp');
+        await page.keyboard.press('ArrowDown');
         await Promise.all([page.waitForNavigation(), page.keyboard.press('Enter')]);
-        assert.equal(new URL(page.url()).searchParams.get('activity_range'), '90');
+        assert.equal(new URL(page.url()).searchParams.get('activity_range'), '0');
+        assert.equal((await range.textContent()).trim(), 'All Time');
         assert.equal(new URL(page.url()).searchParams.has('activity_type[]'), false);
         assert.equal(new URL(page.url()).searchParams.get('activity_direction'), 'asc');
         await Promise.all([page.waitForNavigation(), forward.press('ArrowRight')]);

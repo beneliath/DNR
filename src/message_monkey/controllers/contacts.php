@@ -195,8 +195,8 @@ if($view==='contact'&&$id){
     try {
         $contact=array_replace($contact,$store->person($id));
         $eventFilter=audienceActivityFilters($_GET);
-        $days=(int)($_GET['activity_days']??0);
-        if(!in_array($days,[0,7,30,90,365],true))$days=0;
+        $days=(int)($_GET['activity_days']??90);
+        if(!in_array($days,[0,7,30,90,365],true))$days=90;
         $activityYear=(int)($_GET['activity_year']??0);
         $activityRange=audienceText($_GET,'activity_range');
         if(preg_match('/^year:([1-9][0-9]{3})$/D',$activityRange,$rangeMatch))$activityYear=(int)$rangeMatch[1];

@@ -45,7 +45,7 @@
     "file": "screenshots/quick-jump.png",
     "web_example": true,
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-12-16",
+    "captured_at": "2026-12-21",
     "capture": {
       "device_scale_factor": 4.791666666666667,
       "viewport": {
@@ -56,15 +56,15 @@
         "x": 339,
         "y": 82,
         "width": 586,
-        "height": 266
+        "height": 264
       },
       "source": "native browser PNG; no resizing or sharpening",
       "dpi": 460,
       "native_pixels": [
         2808,
-        1275
+        1265
       ],
-      "sha256": "309184086d24bdd1becdaa45e03195aa4028a782ce0fd10df10a1e3539e5f3ed"
+      "sha256": "6c8f4f3ee52ae192f5a18df23f05c45fc39aaa95345cbc3073568c5971df15a7"
     }
   },
   {

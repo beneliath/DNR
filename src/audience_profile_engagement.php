@@ -13,15 +13,42 @@ trait AudienceProfileEngagement
         return ['totals'=>$this->analyticsTotals($rows),'campaigns'=>$campaigns];
     }
 
-    private function profileCorrespondenceFrom(): string
+    private function profileCorrespondenceFrom(bool $withContact = false): string
     {
         // Use the recipient at send time, even if the connection's email changes later.
-        return "FROM marketing_inbox_threads t
+        $from = "FROM marketing_inbox_threads t
             JOIN marketing_inbox_messages m ON m.audience_id=t.audience_id AND m.thread_id=t.id
-            LEFT JOIN marketing_service_mail s ON s.audience_id=m.audience_id AND s.id=m.service_mail_id
-            WHERE t.audience_id=? AND t.source IN ('direct','email')
-                AND (((m.direction='inbound' OR (".self::PROTON_REPLY_SQL.")) AND t.contact_id=?)
-                    OR (m.direction='outbound' AND s.contact_id=? AND s.kind='inbox' AND s.state='accepted'))";
+            LEFT JOIN marketing_service_mail s ON s.audience_id=m.audience_id AND s.id=m.service_mail_id";
+        $source = "t.audience_id=? AND t.source IN ('direct','email')";
+        $threadMail = "(m.direction='inbound' OR (".self::PROTON_REPLY_SQL."))";
+        $sentMail = "(m.direction='outbound' AND s.kind='inbox' AND s.state='accepted')";
+        if ($withContact) {
+            return "$from JOIN marketing_contacts c ON c.audience_id=t.audience_id
+                AND c.id=CASE WHEN $threadMail THEN t.contact_id WHEN $sentMail THEN s.contact_id END
+                WHERE $source";
+        }
+        return "$from WHERE $source AND (($threadMail AND t.contact_id=?) OR ($sentMail AND s.contact_id=?))";
+    }
+
+    /** Return the latest matching message per conversation, with a bounded plain-text excerpt. */
+    public function searchCorrespondence(string $query): array
+    {
+        if (!$this->inboxAvailable() || $query === '') return [];
+        $from = $this->profileCorrespondenceFrom(withContact: true);
+        $subject = $this->inboxForwardingInstalled() ? 'm.email_subject' : 'NULL';
+        return $this->all("SELECT hits.*,
+                SUBSTRING(m.body_text,GREATEST(1,CAST(hits.body_at AS SIGNED)-55),320) body
+            FROM (
+                SELECT c.id contact_id,c.first_name,c.last_name,c.email,t.id thread_id,t.source,t.source_ref,
+                    t.subject,$subject message_subject,m.id message_id,LOCATE(?,m.body_text) body_at,
+                    COALESCE(s.delivery_started_at,m.occurred_at) sent_at,
+                    ROW_NUMBER() OVER (PARTITION BY t.id ORDER BY COALESCE(s.delivery_started_at,m.occurred_at) DESC,m.id DESC) latest
+                $from AND c.deleted_at IS NULL AND c.is_archived=0 AND t.status<>'trash'
+                    AND (NOT ".self::DONOR_MAIL_SQL." OR (t.status='done' AND m.id=t.last_message_id AND t.contact_id=c.id))
+                    AND (LOCATE(?,t.subject)>0 OR LOCATE(?,$subject)>0 OR LOCATE(?,m.body_text)>0)
+            ) hits JOIN marketing_inbox_messages m ON m.id=hits.message_id
+            WHERE hits.latest=1 ORDER BY hits.sent_at DESC,hits.message_id DESC LIMIT 10",
+            [$query, $this->audienceId, $query, $query, $query]);
     }
 
     /** Recent message excerpts only, with the same recipient rules as Correspondence. */

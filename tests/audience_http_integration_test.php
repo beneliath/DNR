@@ -169,6 +169,10 @@ try{
     audienceHttpExpect($editor($profilePath,array_replace($settings,['version'=>$after['version'],'section'=>'groups','group_ids'=>[]]))['status']===302,'Group editor supports clearing memberships');
     $after=$profileStore->person($pid);audienceHttpExpect($after['group_ids']===[]&&$after['tag_ids']===$before['tag_ids']&&$after['email_status']==='subscribed','Group edits do not remove tags or consent');
     $conn->execute_query("INSERT INTO marketing_contact_events(contact_id,actor_label,event_type,details_json,created_at) VALUES (?,'Historical fixture','contact_updated','{}','2020-06-15 10:00:00')",[$pid]);
+    $defaultOverview=$editor($profilePath)['body'];
+    audienceHttpExpect(str_contains($defaultOverview,'<span>All Activity</span>')&&str_contains($defaultOverview,'name="activity_range" value="90" checked')
+        && !str_contains($defaultOverview,'Historical fixture')&&str_contains($defaultOverview,'value="year:2020"'),
+        'Overview defaults to all activity in the last 90 days and still offers older years');
     $yearPage=$editor($profilePath.'&activity_range=year:2020');
     audienceHttpExpect(str_contains($yearPage['body'],'Historical fixture')&&str_contains($yearPage['body'],'name="activity_range" value="year:2020" checked')&&str_contains($yearPage['body'],'<span>1 event</span>'),'Activity year filter returns the selected calendar year only');
     $bulkTagId=$profileStore->saveTag('HTTP bulk delete',0,0);
@@ -185,6 +189,12 @@ try{
     $failedNote=$editor($profilePath.'&tab=notes',['csrf_token'=>$token,'action'=>'save_note','id'=>$pid,'note_id'=>$note['id'],'version'=>1,'body'=>'Keep my unsaved note']);
     audienceHttpExpect(str_contains($failedNote['body'],'<details open><summary>Edit Note</summary>')&&str_contains($failedNote['body'],'>Keep my unsaved note</textarea>'),'Stale note editor remains open and retains its draft');
     audienceHttpExpect($conn->execute_query('SELECT body FROM marketing_notes WHERE id=?',[$note['id']])->fetch_assoc()['body']==='Updated note','Stale note edit does not overwrite current text');
+    audienceHttpExpect(str_contains($failedNote['body'],'aria-current="page">Notes <span class="list-count-badge">1</span>')
+        && str_contains($reviewer($profilePath)['body'],'>Notes <span class="list-count-badge">1</span>'),
+        'Notes badge counts saved notes once on the Notes tab and reviewer Overview');
+    $removedNote=$editor($profilePath.'&tab=notes',['csrf_token'=>$token,'action'=>'delete_note','id'=>$pid,'note_id'=>$note['id'],'version'=>2]);
+    audienceHttpExpect($removedNote['status']===302&&str_contains($editor($profilePath)['body'],'>Notes <span class="list-count-badge">0</span>'),
+        'Deleting the final note returns the badge to zero');
     // Stage 2 campaign management uses the authenticated application routes.
     $campaignPath='audience.php?view=campaigns';
     $campaignHome=$editor($campaignPath);audienceHttpExpect($campaignHome['status']===200&&!preg_match('/(?:Warning|Deprecated|Fatal error):/',$campaignHome['body'])&&str_contains($campaignHome['body'],'All Campaigns'),'Campaign list renders without warnings');

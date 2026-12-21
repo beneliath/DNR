@@ -1,10 +1,10 @@
 {
-  "version": "3.2.4",
-  "edition_date": "December 20, 2026",
-  "pages": 227,
+  "version": "3.2.15",
+  "edition_date": "December 21, 2026",
+  "pages": 229,
   "screenshots": 140,
   "chapters": 14,
-  "link_annotations": 1950,
+  "link_annotations": 1960,
   "destinations": {
     "contents": 2,
     "how-to-use": 3,
@@ -549,47 +549,49 @@
     "readme-section-29": 208,
     "readme-section-30": 208,
     "readme-section-31": 208,
-    "readme-section-32": 210,
+    "readme-section-32": 209,
     "readme-section-33": 210,
-    "readme-section-34": 211,
+    "readme-section-34": 210,
     "readme-section-35": 212,
-    "readme-section-36": 214,
+    "readme-section-36": 213,
     "readme-section-37": 214,
-    "readme-section-38": 214,
-    "readme-section-39": 214,
-    "readme-section-40": 214,
-    "readme-section-41": 215,
-    "readme-section-42": 215,
-    "readme-section-43": 215,
-    "readme-section-44": 216,
+    "readme-section-38": 216,
+    "readme-section-39": 216,
+    "readme-section-40": 216,
+    "readme-section-41": 216,
+    "readme-section-42": 216,
+    "readme-section-43": 217,
+    "readme-section-44": 217,
     "readme-section-45": 217,
-    "readme-section-46": 217,
-    "readme-section-47": 218,
-    "readme-section-48": 218,
-    "readme-section-49": 218,
-    "readme-section-50": 219,
-    "readme-section-51": 219,
-    "readme-section-52": 219,
-    "readme-section-53": 220,
-    "readme-section-54": 220,
-    "readme-section-55": 220,
-    "readme-section-56": 221,
-    "readme-section-57": 221,
-    "readme-section-58": 222,
-    "readme-section-59": 222,
-    "readme-section-60": 223,
-    "readme-section-61": 225,
+    "readme-section-46": 218,
+    "readme-section-47": 219,
+    "readme-section-48": 219,
+    "readme-section-49": 220,
+    "readme-section-50": 220,
+    "readme-section-51": 220,
+    "readme-section-52": 221,
+    "readme-section-53": 221,
+    "readme-section-54": 221,
+    "readme-section-55": 222,
+    "readme-section-56": 222,
+    "readme-section-57": 222,
+    "readme-section-58": 223,
+    "readme-section-59": 223,
+    "readme-section-60": 224,
+    "readme-section-61": 224,
     "readme-section-62": 225,
-    "readme-section-63": 225,
-    "readme-section-64": 226,
+    "readme-section-63": 227,
+    "readme-section-64": 227,
     "readme-section-65": 227,
-    "readme-section-66": 227,
-    "readme-section-67": 227,
-    "readme-section-68": 227,
-    "__total__": 227
+    "readme-section-66": 228,
+    "readme-section-67": 229,
+    "readme-section-68": 229,
+    "readme-section-69": 229,
+    "readme-section-70": 229,
+    "__total__": 229
   },
-  "outline_entries": 440,
-  "edition_scope": "Application release 3.2.4",
+  "outline_entries": 442,
+  "edition_scope": "Application release 3.2.15",
   "sources": [
     "src/bulk_delete.php",
     "src/bulk_delete_helpers.php",
@@ -846,22 +848,24 @@
     "209": "readme-columns",
     "210": "readme-mixed",
     "211": "readme-mixed",
-    "212": "readme-columns",
-    "213": "readme-columns",
-    "214": "readme-mixed",
+    "212": "readme-mixed",
+    "213": "readme-mixed",
+    "214": "readme-columns",
     "215": "readme-columns",
-    "216": "readme-columns",
+    "216": "readme-mixed",
     "217": "readme-columns",
-    "218": "readme-mixed",
+    "218": "readme-columns",
     "219": "readme-columns",
-    "220": "readme-columns",
+    "220": "readme-mixed",
     "221": "readme-columns",
     "222": "readme-columns",
     "223": "readme-columns",
     "224": "readme-columns",
     "225": "readme-columns",
     "226": "readme-columns",
-    "227": "readme-columns"
+    "227": "readme-columns",
+    "228": "readme-columns",
+    "229": "readme-columns"
   },
   "column_regions": {
     "3": {
@@ -1133,19 +1137,19 @@
       "bottom": 748
     },
     "211": {
-      "top": 190,
+      "top": 151,
       "bottom": 748
     },
     "212": {
-      "top": 50,
+      "top": 164,
       "bottom": 748
     },
     "213": {
-      "top": 50,
+      "top": 190,
       "bottom": 748
     },
     "214": {
-      "top": 125,
+      "top": 50,
       "bottom": 748
     },
     "215": {
@@ -1153,7 +1157,7 @@
       "bottom": 748
     },
     "216": {
-      "top": 50,
+      "top": 125,
       "bottom": 748
     },
     "217": {
@@ -1161,7 +1165,7 @@
       "bottom": 748
     },
     "218": {
-      "top": 151,
+      "top": 50,
       "bottom": 748
     },
     "219": {
@@ -1169,7 +1173,7 @@
       "bottom": 748
     },
     "220": {
-      "top": 50,
+      "top": 151,
       "bottom": 748
     },
     "221": {
@@ -1197,6 +1201,14 @@
       "bottom": 748
     },
     "227": {
+      "top": 50,
+      "bottom": 748
+    },
+    "228": {
+      "top": 50,
+      "bottom": 748
+    },
+    "229": {
       "top": 50,
       "bottom": 748
     }
@@ -1239,16 +1251,26 @@
     },
     {
       "page": 211,
+      "label": "01 Keep the existing correspondence login, its two labels and confirmed routing in place. After the ",
+      "width": 528.0
+    },
+    {
+      "page": 212,
+      "label": "03 Set DNR_DONOR_CORRESPONDENCE_FILE=./secrets/donor-correspondence.json in the primary host's priva",
+      "width": 528.0
+    },
+    {
+      "page": 213,
       "label": "\u2022 Automatic routing requires authenticated sender results by default. The bundled Proton Bridge adap",
       "width": 528.0
     },
     {
-      "page": 214,
+      "page": 216,
       "label": "Primary implementation references: Proton's pinned message metadata flags (https://github.com/Proton",
       "width": 528.0
     },
     {
-      "page": 218,
+      "page": 220,
       "label": "\u2022 DNR_INBOUND_REQUIRE_AUTHENTICATED_FROM and DNR_INBOUND_TRUSTED_AUTH_SERVERS: fail-closed automatic",
       "width": 528.0
     }
@@ -1270,10 +1292,10 @@
   },
   "readme_appendix": {
     "source": "README.md",
-    "sha256": "f7da598b309dcd96482af48de9de25f185d32d74c71efdf77c9b912498032e35",
-    "bytes": 138347,
+    "sha256": "675ef1aed960c0a598621824c72eae2550b55d9b7c00ad415ddc4755f9787436",
+    "bytes": 144719,
     "start_page": 196,
-    "sections": 68,
+    "sections": 70,
     "attachment": "README.md"
   }
 }
