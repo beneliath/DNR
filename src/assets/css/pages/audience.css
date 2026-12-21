@@ -289,6 +289,7 @@ html.dark-mode .audience-counts .audience-count-pill:hover{background:#205253}
 .audience-table th{font-weight:400;color:var(--audience-secondary);background:var(--audience-heading-bg);white-space:nowrap;font-size:calc(14px * var(--audience-font-scale, 1));padding:15px 24px;border-bottom:1px solid var(--audience-border)}
 .audience-table td{padding:15px 24px;border-bottom:1px solid var(--audience-border);white-space:nowrap;font-size:calc(16px * var(--audience-font-scale, 1))}
 .audience-table [data-column="all_time_giving"],.audience-table .currency-cell{text-align:right;font-variant-numeric:tabular-nums}
+.audience-table:not([data-mm-card-table]) .giving-text{min-width:11em;white-space:normal;overflow-wrap:anywhere}
 .person-giving-history .currency-cell{width:1%}
 .person-giving-history :is(th,td):nth-child(4){padding-left:120px}
 .person-giving-history :is(th,td):nth-child(5){padding-left:48px}

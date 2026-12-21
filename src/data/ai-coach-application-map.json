@@ -1968,7 +1968,7 @@
       ]
     },
     "email_templates.php": {
-      "sha256": "bf5f029ab80a01449b8e35a7c3409fb69e7916e16b8c3d480cc0d67ae06e4bf3",
+      "sha256": "e0cb9bfbad59a6dcfb6efc18d6fa46108b24dafad35b7b01fe0cb6b2fe76d0c9",
       "controls": [
         {
           "kind": "a",
@@ -2099,7 +2099,7 @@
       ]
     },
     "inbound_mail.php": {
-      "sha256": "10a73c4b10532b1b7a74807ab9b4d49ef71f0ccd7d3b8e0517a0f5135e33383f",
+      "sha256": "c8719f4114bcdae46865f8a3fdf385c8799d2a774a4b4bfbc0825bbb7ca23a62",
       "controls": [
         {
           "kind": "h1",
@@ -4741,7 +4741,7 @@
       ]
     },
     "view_engagement.php": {
-      "sha256": "5c42fd0055698a1dd9148cd7671421c3ea2f51e5c1d93c28adc11d41db64323c",
+      "sha256": "61ffb8ba67ac7cfda7b032152c260623308259ca189a98cb7067162682d807de",
       "controls": [
         {
           "kind": "a",
@@ -4950,7 +4950,7 @@
       ]
     },
     "view_inquiry.php": {
-      "sha256": "e1a46d10923bb5a2ead8b2b8d6d0cf3f9c8a1ea4646270813432ab6be02faff5",
+      "sha256": "b896041853a126669d35fe1b9d273568c85819264417ad32c7ca3c523aca9e72",
       "controls": [
         {
           "kind": "a",

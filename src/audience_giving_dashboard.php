@@ -262,6 +262,18 @@ function givingDashboard(AudienceStore $store, array $w, ?array $thankYouList = 
             'archived'=>$row['is_archived'],'gifts'=>$current,'net'=>(int)$row['net'],'prior'=>(int)$row['prior_net']];
     }
     $result->free();
+    // Compare distinct donor IDs. Only linked profiles can match a thank-you recipient.
+    $share = static fn(array $base, array $group): ?float => $base
+        ? round(100 * count(array_intersect_key($base, $group)) / count($base), 1) : null;
+    $allDonors = array_flip($cohorts['all']);
+    $donorShares = [];
+    foreach ($cohorts as $key=>$ids) {
+        $members = $key==='all' ? $allDonors : array_flip($ids);
+        $thankYouEmails['percentages'][$key] = $share($members, $thankYouEmails['byRecipient']);
+        if ($key!=='all') $donorShares[$key] = $share($allDonors, $members);
+    }
+    $donorShares['thank_you'] = $thankYouEmails['percentages']['all'];
+    unset($thankYouEmails['byRecipient']);
     $gifts = $store->db->execute_query("SELECT d.donated_at,CAST(d.amount*100 AS UNSIGNED) cents,$pending AS pending_ach $columns
         $source AND d.donated_at>=? AND d.donated_at<?",[...$params,$start,$end]);
     foreach ($gifts as $gift) {
@@ -293,5 +305,5 @@ function givingDashboard(AudienceStore $store, array $w, ?array $thankYouList = 
     $retention = $priorDonors ? round(count($cohorts['retained'])*100/$priorDonors,1) : null;
     return compact('summary','net','count','previous','priorCount','priorDonors','retention','cohorts','donors','timeline','grossTimeline',
         'paymentMethods','grossPaymentMethods','groups','gross','fees','known','funds','schedules','unmatchedCount','unmatchedNet','anonymousCount',
-        'pendingCount','pendingNet','thankYouEmails');
+        'pendingCount','pendingNet','thankYouEmails','donorShares');
 }

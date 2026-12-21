@@ -33,7 +33,9 @@ try{
         $expect($mail['status']===$report['status'],'Thank-you list permission for '.$role);
         if ($role!=='reviewer') $expect(str_contains($mail['body'],'id="giving-email-reader"')
             && str_contains($mail['body'],'name="thank_you_size"')
-            && str_contains($mail['body'],'Open Matching Audience Members in Connections')
+            && str_contains($mail['body'],'Received Thank You Email(s)')
+            && str_contains($mail['body'],'Did <strong>NOT</strong> Receive Thank You Email')
+            && str_contains(urldecode($mail['body']),'not_between')
             && str_contains(urldecode($mail['body']),'giving:thank_you'),'Thank-you list has pagination, matching connections and a reader.');
         $letter=$clients[$role]($dashboard.'&api=thank_you_email&id=invalid');
         $expect($letter['status']===($role==='reviewer'?403:400),'Check reader permissions before validating the message for '.$role);
@@ -47,7 +49,7 @@ try{
             && str_contains($matchedReport['body'],'value="subsplash" aria-checked="true"')
             && str_contains($report['body'],'Hide Non-Attributable Gifts')
             && str_contains($report['body'],'giving-scope-note'),'Unmatched gifts are included by default and can be hidden.');
-        if ($role!=='reviewer') $expect(str_contains($report['body'],'Giving Dashboard') && str_contains($report['body'],'Donor Retention in Selected Period')
+        if ($role!=='reviewer') $expect(str_contains($report['body'],'Giving Dashboard') && str_contains($report['body'],'Donor Activity &amp; Communication in Selected Period')
             && str_contains($report['body'],'id="giving-donor-list" hidden')
             && str_contains($report['body'],'id="giving-schedule-list" hidden')
             && !preg_match('/(?:Warning|Deprecated|Fatal error):/',$report['body'])

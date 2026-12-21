@@ -95,7 +95,7 @@
                     <time><?= $h(audienceProfileDate($event['created_at'])) ?></time><h3><?= $h($eventTitle) ?></h3>
                     <p class="audience-help"><?= $h($event['actor_label']?:'Account user') ?></p>
                     <?php if(!empty($detail['campaign_id'])): ?><p><a href="<?= $h($url(['view'=>'campaign-delivery','id'=>$detail['campaign_id']])) ?>"><?= $h($detail['campaign']) ?></a><?= !empty($detail['bot'])?' · Known bot activity':'' ?></p><?php endif; ?>
-                    <?php if($canManage&&!empty($detail['thread_id'])): ?><p><a href="<?= $h($url(['view'=>'inbox','thread'=>$detail['thread_id']])) ?>"><?= $h($detail['subject']) ?></a></p><?php endif; ?>
+                    <?php if($canManage&&!empty($detail['thread_id'])): ?><p><a href="<?= $h($url(['view'=>'inbox','thread'=>$detail['thread_id']])) ?>"><?= $h(emailSubjectPreview((string)$detail['subject'])) ?></a></p><?php endif; ?>
                     <?php foreach($forwardGroups as $label=>$addresses): sort($addresses,SORT_STRING); ?><p><strong><?= $h($label) ?>:</strong> <?= $h(implode(', ',$addresses)) ?></p><?php endforeach; ?>
                     <?php if(!empty($detail['consent_note'])): ?><p><strong>Permission:</strong> <?= $h($detail['consent_note']) ?></p><?php endif; ?>
                     <?php if(isset($detail['from'],$detail['to'])): ?><p><?= $h($detail['from']) ?> → <?= $h($detail['to']) ?></p><?php endif; ?>

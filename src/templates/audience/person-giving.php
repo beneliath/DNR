@@ -36,7 +36,7 @@ $donationZone = userDisplayTimezoneName();
                 <td><?= $h($donation['source']) ?></td>
                 <?php if (!empty($extendedGiving)): ?>
                     <?php foreach (['gross_cents','fee_cents'] as $column): ?><td class="currency-cell"><?= givingUsd($donation[$column]===null?null:(int)$donation[$column]) ?></td><?php endforeach; ?>
-                    <td><?= $h(givingFundList($donation['designations'],$givingFunds)) ?></td>
+                    <td class="giving-text"><?= $h(givingFundList($donation['designations'],$givingFunds)) ?></td>
                     <td><?= match($donation['frequency']){'one_time'=>'One-time','recurring'=>'Recurring',default=>'—'} ?></td>
                 <?php endif; ?>
                 <?php if (($canManage && !$givingManaged)): ?><td><div class="audience-actions audience-donation-actions">

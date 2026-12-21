@@ -91,7 +91,8 @@ try {
         'sender_address'=>'team@example.test','sender_name'=>'','subject'=>'Thank you'], [], 'Fixture', [], '2026-03-08 12:00:00');
     $march = new DateTimeImmutable('2026-03-09 12:00:00',$zone);
     $day = givingWindow(['range'=>'custom','start'=>'2026-03-08','end'=>'2026-03-08'],$march);
-    $page = givingDashboard($s,$day,['thank_you_page'=>999,'thank_you_size'=>10])['thankYouEmails'];
+    $report = givingDashboard($s,$day,['thank_you_page'=>999,'thank_you_size'=>10]);
+    $page = $report['thankYouEmails'];
     subsplashExpect($page['total']===2
         && givingDashboard($s,array_replace($day,['scope'=>'audience']))['thankYouEmails']['total']===2
         && givingDashboard($s,givingWindow(['range'=>'today'],$march))['thankYouEmails']['total']===1
@@ -109,6 +110,33 @@ try {
         'value'=>'2026-03-08','end_date'=>'2026-03-08','timezone'=>'America/Chicago']);
     subsplashExpect(array_map('intval',array_column($s->all("SELECT c.id FROM marketing_contacts c WHERE $where",$params),'id'))===[$ids[0]],
         'Matching Connections lists a repeat recipient once. Replies, ordinary mail and adjacent days do not qualify.');
+    subsplashExpect($page['percentages']===array_fill_keys(['all','first','returning','retained','lapsed'],null)
+        && $report['donorShares']===array_fill_keys(['first','returning','retained','lapsed','thank_you'],null),
+        'A category without donors has no percentage, even when emails were sent.');
+    // One retained donor, one other returning donor, a first-time donor and two lapsed donors.
+    foreach ([7=>[0,2,4],8=>[0,1,3]] as $dayNumber=>$members) {
+        foreach ($members as $index) $s->write("INSERT INTO marketing_donations (contact_id,donated_at,amount,source,actor_label)
+            VALUES (?,?,10.00,'Import','Fixture')",[$ids[$index],sprintf('2026-03-%02d 15:00:00',$dayNumber)]);
+    }
+    foreach ([$ids[4], ...array_fill(0,10,$ids[3])] as $i=>$recipient) {
+        $s->recordDonorCorrespondence(
+            ['contact'=>$recipient,'email'=>$expected[$recipient]['email'],'verified'=>true,'id'=>"<thanks-$i@example.test>",'key'=>random_bytes(32)],
+            ['subject'=>'Thank you','sender_name'=>'','sender_address'=>'gratitude@example.test'],
+            false,'Fixture','2026-03-08 16:00:00');
+    }
+    $report = givingDashboard($s,$day,['thank_you_page'=>2,'thank_you_size'=>10]);
+    $sent = $report['thankYouEmails'];
+    subsplashExpect($report['donorShares']===['first'=>33.3,'returning'=>66.7,'retained'=>33.3,'lapsed'=>0.0,'thank_you'=>66.7],
+        'Use the three unique current donors as the base. Only two were thanked, despite repeat emails and a lapsed recipient.');
+    subsplashExpect($sent['total']===13 && count($sent['rows'])===3
+        && $sent['percentages']===['all'=>66.7,'first'=>100.0,'returning'=>50.0,'retained'=>100.0,'lapsed'=>50.0]
+        && $sent['percentages']===givingDashboard($s,$day)['thankYouEmails']['percentages'],
+        'Count each donor once per group across all email pages, including prior-period donors thanked in the selected period.');
+    $gift = ['field'=>'giving:date','operator'=>'between','value'=>'2026-03-08','end_date'=>'2026-03-08','timezone'=>'America/Chicago'];
+    $missing = ['field'=>'giving:thank_you','operator'=>'not_between']+$gift;
+    [$where,$params] = $s->where(['archived'=>'all'],['match'=>'all','rules'=>[$gift,$missing]]);
+    subsplashExpect(array_map('intval',array_column($s->all("SELECT c.id FROM marketing_contacts c WHERE $where",$params),'id'))===[$ids[1]],
+        'Only current donors without a sent thank-you are listed. Inbound messages do not count.');
 } finally { $db->rollback(); }
 $until = strtotime('2026-12-14 21:30:00 UTC');
 subsplashExpect(subsplashDonationChart($s,strtotime('2026-01-02 UTC'),$zone)['bins']===array_fill(0,90,0),

@@ -11,7 +11,7 @@ $schedulePage=max(1,min((int)($_GET['schedule_page']??1),(int)ceil($scheduleTota
     $annual=$item['annual'];
     $warnings=$item['date_warnings'] ?? []; ?>
 <tr>
-    <?php if ($view==='analytics'): ?><td><?php if ($item['contact_id']): ?><a href="<?= $h($url(['view'=>'contact','id'=>$item['contact_id'],'tab'=>'giving'])) ?>"><?= $h($item['donor']) ?></a><?php else: ?>Unmatched<?php endif; ?></td><?php endif; ?>
+    <?php if ($view==='analytics'): ?><td class="giving-text"><?php if ($item['contact_id']): ?><a href="<?= $h($url(['view'=>'contact','id'=>$item['contact_id'],'tab'=>'giving'])) ?>"><?= $h($item['donor']) ?></a><?php else: ?>Unmatched<?php endif; ?></td><?php endif; ?>
     <td><?= $h(ucfirst($item['status'])) ?></td>
     <td><?= givingUsd($item['amount_cents']===null?null:(int)$item['amount_cents']) ?>
         <?php if ($item['previous_cents']!==null): ?><small>Previously <?= givingUsd((int)$item['previous_cents']) ?></small><?php endif; ?></td>
@@ -20,7 +20,7 @@ $schedulePage=max(1,min((int)($_GET['schedule_page']??1),(int)ceil($scheduleTota
         <br><span data-mm-status-tone="pending">Check recurrence start · <?= $h($warnings['recurrence_start']) ?></span>
         <?php endif; ?>
     </td>
-    <td><?= $h(givingFundList($item['designations'],$givingFunds)) ?></td>
+    <td class="giving-text"><?= $h(givingFundList($item['designations'],$givingFunds)) ?></td>
     <?php foreach (['started_at','next_at'] as $field):
         $at=$field==='next_at' && $item['status']!=='active' && !isset($warnings[$field]) ? null : $item[$field]; ?>
     <td><?= $at?$h(formatUserTimestamp($at,'M j, Y')):'—' ?><?php if (isset($warnings[$field])): ?><br><span data-mm-status-tone="pending">Check date</span><?php endif; ?></td>

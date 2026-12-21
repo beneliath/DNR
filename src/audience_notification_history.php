@@ -136,7 +136,7 @@ function audienceNotificationHistoryPresentation(array $item,string $type,?array
             if($record['error_message']!=='')$resultDetail.=($resultDetail!==''?' · ':'').mb_substr($record['error_message'],0,240);
         }else $resultDetail=$record?'Detailed counts are unavailable for this earlier update.':'The original job is no longer available.';
     }elseif($type==='inbox'){
-        $related=$record?($record['subject']!==''?$record['subject']:'Conversation Without a Subject'):'Conversation No Longer Available';
+        $related=$record?($record['subject']!==''?emailSubjectPreview($record['subject']):'Conversation Without a Subject'):'Conversation No Longer Available';
         if($record)$detail=trim($record['sender_name'])!==''?$record['sender_name'].' <'.$record['sender_email'].'>':$record['sender_email'];
         $result=$item['label']==='New internal Inbox comment'?'Comment Added':'Message Received';
     }elseif($type==='contact'){

@@ -64,7 +64,7 @@
       "entry": "Engagements → event → Presentations tab → Edit Presentations",
       "condition": "Edit Presentations is visible only on the Presentations tab. Select the intended presentation; files attach to it, not to the whole event. When private document scanning is enabled, the new file stays pending until its scan passes; the previous approved file remains available. Check the status in Edit Presentations. Duplicate Presentation is inside the intended presentation’s colored banner. It adds an editable copy below that presentation within the same engagement; review its details and Save Changes to generate its own unique QR codes. Clear No presentation required to show the presentation fields.",
       "source_files": {
-        "view_engagement.php": "5c42fd0055698a1dd9148cd7671421c3ea2f51e5c1d93c28adc11d41db64323c",
+        "view_engagement.php": "61ffb8ba67ac7cfda7b032152c260623308259ca189a98cb7067162682d807de",
         "templates/presentation_form.php": "00cf4f3a8a4270da20bd5efa0f149b672e3b2d17620a1876fc38f0cc859f63d8",
         "edit_engagement.php": "e2258d696bb413c0f719adef6aac277969c2c627a82b835d21f2e14a5a40f40c",
         "presentation_helpers.php": "1bb33a515379eee4c105f5a7721e9919c5393b3d5706c36749b7853a08c88592",
@@ -232,7 +232,7 @@
       "entry": "Engagements → existing event → Edit Engagement",
       "condition": "Edit the event Start and End, keeping presentations within the date range. Do not create another event to change its dates.",
       "source_files": {
-        "view_engagement.php": "5c42fd0055698a1dd9148cd7671421c3ea2f51e5c1d93c28adc11d41db64323c",
+        "view_engagement.php": "61ffb8ba67ac7cfda7b032152c260623308259ca189a98cb7067162682d807de",
         "edit_engagement.php": "e2258d696bb413c0f719adef6aac277969c2c627a82b835d21f2e14a5a40f40c",
         "assets/js/date-picker.mjs": "f2eb49279a81ba810499b12deea80c3ddfe15d342dc8bd651c76275636a0f4c2",
         "app/Service/EngagementWrite.php": "2936e68d516f8813ffc748fe4e2d1cc59628595615887989640facdca4d0b8c3",
@@ -316,7 +316,7 @@
       "condition": "Select Tasks before using the Add Task link inside its panel.",
       "source_files": {
         "tasks.php": "58350b62fe099d5b5139b1d3011cddb3c32f438359fc668793258af8117f197f",
-        "view_engagement.php": "5c42fd0055698a1dd9148cd7671421c3ea2f51e5c1d93c28adc11d41db64323c"
+        "view_engagement.php": "61ffb8ba67ac7cfda7b032152c260623308259ca189a98cb7067162682d807de"
       },
       "controls": {
         "tasks-tab": {
@@ -544,7 +544,7 @@
       "entry": "Engagements → event → Presentations → Edit Presentations → bottom of the intended saved presentation block",
       "condition": "Only administrators can permanently delete a saved presentation, after fresh administrator confirmation. Editors may archive instead. Archive/Delete do not save unrelated edits. Remove on an unsaved block and file-removal checkboxes are separate actions. Confirm only the intended presentation; the coach must not select a Delete button among multiple blocks.",
       "source_files": {
-        "view_engagement.php": "5c42fd0055698a1dd9148cd7671421c3ea2f51e5c1d93c28adc11d41db64323c",
+        "view_engagement.php": "61ffb8ba67ac7cfda7b032152c260623308259ca189a98cb7067162682d807de",
         "edit_engagement.php": "e2258d696bb413c0f719adef6aac277969c2c627a82b835d21f2e14a5a40f40c",
         "templates/presentation_form.php": "00cf4f3a8a4270da20bd5efa0f149b672e3b2d17620a1876fc38f0cc859f63d8",
         "templates/footer.php": "1d217a244076e5ab635b2c4e87e417dc7a0cf202068c063b7302b7117a8df706",
