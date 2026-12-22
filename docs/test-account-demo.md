@@ -271,6 +271,13 @@ other cron entries remain intact.
 
 The installed runner is
 `/home/dgilmore/.local/lib/moed-test-account-refresh/v1/test_account_baseline_refresh.py`.
+It links to the deployed checkout under `/home/dgilmore/moed/scripts/`.
+The job resolves its helpers there and loads the current operator after acquiring
+the deployment lock. Keep every helper in `OPERATOR_FILES` so the release
+rehearsal, installed links and nightly integrity check cover the same files.
+Maintain these files in source control. Editing a linked file directly changes
+the deployed checkout.
+
 It restores the immutable October 12 baseline, using that morning's Chicago date
 and a window from three calendar months before through nine after. Monthly events
 clamp month ends and leap days; event durations, presentation offsets, linked task
@@ -335,11 +342,17 @@ State, receipts and the saved original crontab are private under
 
 Run the installed runner without `--apply` for a rehearsal, optionally with
 `--as-of=YYYY-MM-DD` to verify another date. This does not replace live data.
-`scripts/install_test_account_refresh_schedule.py` requires a successful rehearsal
-of the exact installed bundle and live app within 24 hours, verifies the host's
+For initial setup, rehearse `scripts/test_account_baseline_refresh.py` from
+the deployed checkout. Run `scripts/install_test_account_refresh_schedule.py`
+from that checkout within 24 hours. It verifies the rehearsed files and live app,
+links the installed files to that release, checks the host's
 Chicago timezone and running cron service, saves the original crontab, and rejects
-duplicate managed blocks. To disable the schedule, remove only its managed block
-from `dgilmore`'s crontab.
+duplicate managed blocks. Deployments check the schedule without rewriting it.
+
+Gatus checks `status.json` for a successful live run completed within 27 hours.
+An isolated rehearsal or deployment leaves that result unchanged. After a live
+refresh, confirm that the latest `moed-host-test-account-refresh` result in Gatus
+is successful and newer than the job's `completed_at`.
 
 ### Original seed regeneration (only when explicitly requested)
 

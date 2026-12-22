@@ -6,6 +6,7 @@ alwaysApply: true
 # Test Account baseline refreshes
 
 - A user request to refresh Test Account means restoring its business data from the approved immutable baseline, then remapping dates. This instruction does not itself request a refresh or a recurring automation.
+- Keep the nightly runner and its helpers linked to the qualified checkout. Include new dependencies in `OPERATOR_FILES`. Every deployment with an active Test Account must rehearse the approved baseline against the candidate app and verify the installed code hash under the deployment lock. Rehearsals must leave the live refresh status and schedule intact.
 - Approved s1 baseline: `/home/dgilmore/moed/var/backups/test-account-demo-baseline/20261013T002933Z-9522b69c/`. A verified local copy is at `output/test-account/snapshots/20261013T002933Z-9522b69c/`. Read its `README.md`, `receipt.json`, `date-remap-manifest.json`, and `SHA256SUMS.json` before use. Keep this baseline unchanged unless the user explicitly chooses a replacement.
 - The source date anchor is `2026-10-12`. Use the then-current date in `America/Chicago` as the destination anchor, with a window from three calendar months before through nine calendar months after. Clamp month ends and leap days; verify coverage of the entire destination window.
 - Restore the captured baseline, not testers' subsequently modified data. The existing `test_account_refresh.py` regenerates a seed rather than restoring this snapshot; use seed regeneration only when explicitly requested.

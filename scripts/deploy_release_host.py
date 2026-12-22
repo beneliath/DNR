@@ -18,6 +18,7 @@ from deployment_guard import DeploymentGuard
 from deployment_preflight import require_compose_version
 from release_timestamp import release_clock, timestamp_utc
 from release_migration_rehearsal import candidate_migration_verifier
+import install_test_account_refresh_schedule as refresh_schedule
 from account_release import (discover_members, pause_members, backup_members, apply_members,
                              compose_options, start_services, start_and_verify_members, public_login_available)
 
@@ -168,6 +169,9 @@ def main():
         members = discover_members(root, account_configuration['config']) if account_configuration else []
         if account_configuration is None:
             raise ValueError('s1 maintenance routing requires the prepared Account configuration')
+        refresh_scheduled = any(member['key'] == 'test-account' for member in members)
+        if refresh_scheduled:
+            refresh_schedule.require_managed_schedule()
         guard = DeploymentGuard(root, account_configuration['config'], images['ingress'], notice_id,
             [account_configuration['config']['primary_key']] + [member['key'] for member in members])
         storage_encryption = require_encrypted_upload_storage(container('web'))
@@ -344,6 +348,10 @@ def main():
             save('verifying-accounts')
             record['accounts'] = start_and_verify_members(members, account_configuration['config'], release,
                                                           guard.probe_options, before_retry=before_retry)
+            if refresh_scheduled:
+                save('verifying-test-account-refresh')
+                record['test_account_refresh'] = refresh_schedule.sync_release(
+                    root, release, record['account_backups'])
             save('accounts-login-ready')
             if account_worker:
                 # The new process loads the qualified checkout. Its lifecycle

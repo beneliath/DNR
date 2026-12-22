@@ -317,12 +317,20 @@ application digest, migration checksums, and result. A failed rehearsal blocks
 the release. The rehearsal uses the backup's database engine and exercises schema
 and encryption. The live migrator applies the configured account grants.
 
-For the active Test Account, schema changes and baseline-operator changes also
-require a full rehearsal of the approved encrypted baseline. The release operator
-uses the candidate app and the staged migration sources, verifies the date remap,
-dependencies, demo policy, and files, then discards the staging database. After
-a schema deployment, use the installed refresh runner's rehearsal mode to check
-its compatibility with the deployed app before the next scheduled refresh. See
+When Test Account is active, the host checks for exactly one managed 02:00
+Chicago refresh job before maintenance. Every release rehearses the approved
+encrypted baseline against the candidate app and staged migrations, including
+releases with no schema changes. This catches changes to PHP interfaces used by
+the sample loaders. The rehearsal checks the remapped dates, dependencies, demo
+policy and files in isolation. It never applies a live demo refresh.
+
+Under the deployment lock, the host links the scheduled runner and its helpers
+to the qualified checkout and compares their combined hash with the rehearsal.
+A mismatch blocks completion. The host records the commit, hash, runner path
+and qualification time under `test_account_refresh` in the deployment receipt
+and updates the private refresh policy. The schedule and last live refresh
+status stay intact. After schema changes, recheck the installed runner in
+rehearsal mode before the next scheduled refresh. See
 [Test Account demo maintenance](test-account-demo.md#daily-baseline-refresh-on-s1).
 
 ### Initial speaker profile transfer

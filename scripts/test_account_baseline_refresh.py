@@ -5,9 +5,12 @@ from contextlib import contextmanager
 from pathlib import Path
 from zoneinfo import ZoneInfo
 ROOT=Path('/home/dgilmore/moed');sys.path.insert(0,str(ROOT/'scripts'))
-from deployment_backup import query,root_command,crypto_command,sha,migrate_isolated_restore,stop_process
-from online_recovery_backup import create_online_backup,restored_database,upload_volume
-from account_production import saved_compose,saved_active_services,clean_environment
+# The CLI may start while git is switching releases. Load the operator and its
+# application dependencies only after the CLI holds both locks.
+if __name__!='__main__':
+ from deployment_backup import query,root_command,crypto_command,sha,migrate_isolated_restore,stop_process
+ from online_recovery_backup import create_online_backup,restored_database,upload_volume
+ from account_production import saved_compose,saved_active_services,clean_environment
 KEY='test-account';PROJECT='moed-account-test-account';WEB=PROJECT+'-web-1';DB=PROJECT+'-db-1'
 PRIMARY_WEB='moed-web-1'
 BASE=ROOT/'var/backups/test-account-demo-baseline/20261013T002933Z-9522b69c'
@@ -77,6 +80,12 @@ marketing_inbox_presence marketing_inbox_routes marketing_ses_inbox marketing_se
 marketing_audience_notification_state""".split()
 STATE=Path.home()/'.local/state/moed-test-account-refresh'
 LOCK_WAIT_SECONDS=30*60
+OPERATOR_FILES=(
+ 'test_account_baseline_refresh.py','test_account_baseline_remap.php','test_account_set_owner.php',
+ 'test_account_task_samples.php','test_account_source_fingerprint.php','test_account_message_monkey_samples.php',
+ 'test_account_workflow_scenarios.php','test_account_subsplash_samples.php','test_account_media_samples.php',
+ 'install_test_account_refresh_schedule.py',
+)
 
 def require(condition,message):
  if not condition:raise RuntimeError(message)
@@ -86,10 +95,11 @@ def month_shift(anchor,months):
  year,month=divmod(index,12);month+=1
  return datetime.date(year,month,min(anchor.day,calendar.monthrange(year,month)[1]))
 
-def code_hash():
+def code_hash(directory=None):
+ directory=OPS if directory is None else directory
  digest=hashlib.sha256()
- for name in ['test_account_baseline_refresh.py','test_account_baseline_remap.php','test_account_set_owner.php','test_account_task_samples.php','test_account_source_fingerprint.php','test_account_message_monkey_samples.php','test_account_workflow_scenarios.php','test_account_subsplash_samples.php','test_account_media_samples.php','install_test_account_refresh_schedule.py']:
-  digest.update(name.encode());digest.update((OPS/name).read_bytes())
+ for name in OPERATOR_FILES:
+  digest.update(name.encode());digest.update((directory/name).read_bytes())
  return digest.hexdigest()
 
 def save_state(name,value):
@@ -818,11 +828,31 @@ def refresh(args):
  require(not args.apply or not args.as_of,'Live refresh always uses the current Chicago date')
  with (ROOT/'.git/dnr-deploy/deploy.lock').open('a') as lock:
   deployment_lock(lock)
+  # In the CLI this is the first import of the checked-out operator, even
+  # when cron started before a deployment finished.
+  import test_account_baseline_refresh as operator
+  return operator.refresh_locked(args)
+
+
+def verify_deployed_operator(commit):
+ record=json.loads((ROOT/'.git/dnr-deploy/current.json').read_text())
+ require(record['outcome']=='success' and record['commit']==commit
+         and subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()==commit,
+         'Test Account and deployed release commits differ')
+ # Older successful releases predate deployment receipts for the nightly job.
+ if 'test_account_refresh' in record:
+  installed=record['test_account_refresh']
+  require(installed['commit']==commit and installed['code_sha256']==code_hash(),
+          'Test Account refresh code differs from the qualified release')
+
+
+def refresh_locked(args):
   # Capture the current date, identity and qualified images after any deployment wait.
   anchor=datetime.date.fromisoformat(args.as_of) if args.as_of else datetime.datetime.now(ZoneInfo('America/Chicago')).date()
   window=[month_shift(anchor,-3).isoformat(),month_shift(anchor,9).isoformat()]
   directory=ROOT/'var/accounts'/KEY;metadata=json.loads((directory/'deployment.json').read_text())
   assert metadata['account_key']==KEY and metadata['project']==PROJECT and metadata['mode']=='production'
+  if args.apply:verify_deployed_operator(metadata['commit'])
   assert query(DB,"SELECT CONCAT(account_key,'/',name) FROM dnr.account_profile WHERE id=1")=='test-account/Test Account'
   web=inspect(WEB);image=web['Image'];database_image=inspect(DB)['Image']
   assert inspect(PRIMARY_WEB)['Image']==image,'Active production image parity failed'
@@ -893,6 +923,7 @@ def refresh(args):
      'before_backup':before['backup_path'],'pitstop_backup':after['backup_path'],'restore_verified':True,'remap':remap,
      'ownership':ownership,'team_task_samples':samples,'media':qualification['media'],'message_monkey':message_monkey,'message_monkey_validation':message_monkey_validation,'active_task_owners':owners,'primary_business_unchanged':source_state()==primary_before,
      'users_other_settings_calendar_subscriptions_unchanged':True,'application_commit':metadata['commit'],'application_image':image,
+     'code_sha256':qualification['code_sha256'],
      'baseline_unchanged':True,'schema_upgrade':schema_upgrade,'cleared_operational_tables':CLEAR_TABLES,'consistency':json.loads(live_check),'files':filecheck}
     save_state('latest-receipt.json',receipt)
     receipt_written=True
