@@ -4,14 +4,23 @@ declare(strict_types=1);
 // Runs only under the disposable Audience HTTP suite with an authenticated owner and a second user.
 (static function() use ($conn,$actorId,$suffix,$aiApi,$aiFixture) {
     $store=new AudienceStore($conn,1,$actorId,'Giving analysis test');
-    $address=$store->one("SELECT id FROM marketing_fields WHERE audience_id=1 AND field_type='address'");
+    $address=$store->one("SELECT id FROM marketing_fields WHERE audience_id=1 AND field_type='address' ORDER BY position,id LIMIT 1");
     $field=$address['id']??$store->saveField(['label'=>'Address','merge_tag'=>'AIGIFTADDRESS','field_type'=>'address'],0,0);
     $zone=new DateTimeZone('America/Chicago');
     $end=new DateTimeImmutable('first day of this month 00:00',$zone);
     $start=$end->modify('-24 months');
     $source='AI-'.$suffix;
     $window=audienceAiReportWindow(['dataset'=>'audience','source'=>$source]);
-    $tools=new AudienceAiQueries($store,$window);
+    // The full database suite also creates address fields for other fixtures.
+    // Give this single-address scenario an unambiguous catalog, then restore
+    // the shared database before writing contacts or replaying the HTTP query.
+    $conn->begin_transaction();
+    try {
+        $store->write("UPDATE marketing_fields SET field_type='text' WHERE audience_id=1 AND field_type='address' AND id<>?",[$field]);
+        $tools=new AudienceAiQueries($store,$window);
+    } finally {
+        $conn->rollback();
+    }
     $ids=[];
     try {
         foreach (['steady','gap','oregon','archived','deleted','none'] as $kind) {
