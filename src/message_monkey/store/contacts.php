@@ -4,6 +4,22 @@ declare(strict_types=1);
 
 trait AudienceContacts
 {
+    /** Current audience totals shared by Connections and the daily email. */
+    public function connectionCounts(): array
+    {
+        $counts = $this->one("SELECT COUNT(CASE WHEN is_archived=0 THEN 1 END) records,
+            COUNT(CASE WHEN is_archived=0 AND email_status='subscribed' THEN 1 END) subscribed,
+            COUNT(CASE WHEN is_archived=0 AND email_status='unsubscribed' THEN 1 END) unsubscribed,
+            COUNT(CASE WHEN is_archived=0 AND email_status='non-subscribed' THEN 1 END) non_subscribed,
+            COUNT(CASE WHEN is_archived=0 AND email_status='pending' THEN 1 END) pending,
+            COUNT(CASE WHEN is_archived=0 AND email_status='cleaned' THEN 1 END) cleaned,
+            COUNT(CASE WHEN is_archived=1 THEN 1 END) archived
+            FROM marketing_contacts WHERE audience_id=? AND deleted_at IS NULL", [$this->audienceId]);
+        $counts = array_map('intval', $counts);
+        $counts['total'] = $counts['subscribed'] + $counts['unsubscribed'] + $counts['non_subscribed'];
+        return $counts;
+    }
+
     public function event(int $id, string $type, array $details = []): void
     {
         if ($this->actorId === 0) {
@@ -114,6 +130,17 @@ trait AudienceContacts
         return [$sql,$params];
     }
 
+    /** Each line is one tag, so a comma can be part of its name. */
+    private function newTagIds(array $input): array
+    {
+        $ids = [];
+        foreach (explode("\n", str_replace("\r", '', audienceText($input, 'new_tags', 5000))) as $line) {
+            $name = trim($line);
+            if ($name !== '') $ids[] = $this->ensureTag($name);
+        }
+        return $ids;
+    }
+
     public function savePerson(array $input, int $id = 0, int $version = 0, string $origin = 'Manual Entry'): int
     {
         return $this->transaction(function () use ($input,$id,$version,$origin) {
@@ -131,7 +158,7 @@ trait AudienceContacts
             if ($language !== '' && !preg_match('/^[a-z]{2,3}(?:-[A-Z]{2})?$/D',$language)) throw new InvalidArgumentException('Use a language code such as en or en-US.');
             if ($timezone !== '' && !in_array($timezone,DateTimeZone::listIdentifiers(),true)) throw new InvalidArgumentException('Choose a valid time zone.');
             $tagIds = audienceIds($input['tag_ids'] ?? []); $groupIds = audienceIds([...(array)($input['group_ids'] ?? []),...array_filter((array)($input['group_pick'] ?? []),fn($value) => $value !== '')]);
-            foreach (array_filter(array_map('trim',explode("\n",str_replace("\r",'',audienceText($input,'new_tags',5000))))) as $name) $tagIds[] = $this->ensureTag($name);
+            array_push($tagIds, ...$this->newTagIds($input));
             // Legacy and imported tags use an explicit array so names can contain commas.
             if (isset($input['tag_names']) && !is_array($input['tag_names'])) throw new InvalidArgumentException('Invalid tag names.');
             foreach (($input['tag_names'] ?? []) as $name) { if (!is_string($name)) throw new InvalidArgumentException('Invalid tag name.'); $tagIds[] = $this->ensureTag($name); }
@@ -198,6 +225,22 @@ trait AudienceContacts
                     $this->event($id,'subscription_changed',$subscriptionDetail);
                     $this->archiveOnUnsubscribe($id, $person['email_status'], $status);
                 }
+            } elseif ($section === 'tags') {
+                $selected = audienceIds($input['tag_ids'] ?? []);
+                if ($selected) {
+                    $placeholders = implode(',', array_fill(0, count($selected), '?'));
+                    $active = $this->definitionArchiveAvailable() ? ' AND archived_at IS NULL' : '';
+                    $available = $this->all("SELECT id FROM marketing_tags WHERE audience_id=? AND id IN ($placeholders)$active FOR SHARE", [$this->audienceId, ...$selected]);
+                    if (count($available) !== count($selected)) throw new InvalidArgumentException('A selected tag is unavailable for new assignments.');
+                }
+                $ids = array_unique([...$selected, ...$this->newTagIds($input)]);
+                if (!$ids) throw new InvalidArgumentException('Select a tag or enter a new tag name.');
+                $added = array_values(array_diff($ids, $person['tag_ids']));
+                if (!$added) return;
+                foreach ($added as $tag) $this->write('INSERT INTO marketing_contact_tags (contact_id,tag_id) VALUES (?,?)', [$id, $tag]);
+                $this->write('UPDATE marketing_contacts SET version=version+1 WHERE id=? AND audience_id=?', [$id, $this->audienceId]);
+                $event = 'tags_changed';
+                $detail += ['tag_ids'=>[...$person['tag_ids'], ...$added], 'added'=>$added, 'removed'=>[]];
             } elseif ($section==='groups') {
                 $ids=audienceIds([...(array)($input['group_ids']??[]),...array_filter((array)($input['group_pick']??[]),fn($v)=>$v!=='')]);
                 $available=[];

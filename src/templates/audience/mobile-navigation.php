@@ -3,7 +3,7 @@
 $mobileView = isset($designerConfig) ? 'designer' : ($view ?? 'inbox');
 $mobileCanManage = $canManage ?? false;
 ?>
-<dialog id="mm-mobile-menu" class="mm-mobile-menu" aria-labelledby="mm-mobile-menu-title">
+<dialog id="mm-mobile-menu" class="mm-mobile-menu" aria-labelledby="mm-mobile-menu-title"<?= $mobileCanManage?' data-can-manage-audience':'' ?>>
     <header><div><span class="mm-mobile-eyebrow">MessageMonkey</span><h2 id="mm-mobile-menu-title">All Tools</h2></div><button type="button" data-mm-menu-close aria-label="Close All Tools">×</button></header>
     <nav aria-label="All MessageMonkey Tools">
         <?php if($mobileCanManage): ?><a class="mm-mobile-create" href="audience.php?view=campaigns&amp;create=1">＋ Create Campaign</a><?php endif; ?>

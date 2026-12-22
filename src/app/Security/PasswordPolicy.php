@@ -24,6 +24,22 @@ final class PasswordPolicy
             return $label . ' must use ' . self::BCRYPT_MAXIMUM_BYTES
                 . ' UTF-8 bytes or fewer so every character is checked during sign-in.';
         }
+        if (str_contains($password, "\0")) {
+            return $label . ' contains an unsupported character.';
+        }
+        // Only check new credentials. Never lock out an existing user during verification.
+        static $blocked = null;
+        if ($blocked === null) {
+            $entries = file(__DIR__ . '/blocked-passwords.txt', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+            if (!$entries) {
+                throw new \RuntimeException('Password screening is unavailable.');
+            }
+            $blocked = array_fill_keys($entries, true);
+        }
+        $normalized = mb_strtolower(trim($password), 'UTF-8');
+        if ($normalized === '' || isset($blocked[$normalized]) || preg_match('/\A(.{1,4})\1{2,}\z/us', $normalized)) {
+            return $label . ' is too common. Choose a different password or a longer, unique passphrase.';
+        }
         return null;
     }
 

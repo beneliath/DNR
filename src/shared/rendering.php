@@ -43,6 +43,16 @@ function assetUrl($path) {
     return $path . (str_contains($path, '?') ? '&' : '?') . $identity . $fragment;
 }
 
+/** List previews only. Count whole user-visible characters, including the omission marker. */
+function emailSubjectPreview(string $subject): string {
+    $limit = 80;
+    $suffix = ' [...]';
+    if (preg_match_all('/\X/u', $subject, $characters) <= $limit) {
+        return $subject;
+    }
+    return rtrim(implode('', array_slice($characters[0], 0, $limit - strlen($suffix)))) . $suffix;
+}
+
 /** Attributes for calendar-valued MessageMonkey custom fields, including script-free embeds. */
 function audienceDatePickerAttributes(string $fieldType): string {
     return match ($fieldType) {
@@ -79,11 +89,20 @@ function renderPageHead($title, array $options = []) {
     echo '    <meta charset="UTF-8">' . PHP_EOL;
     echo '    <meta name="viewport" content="width=device-width, initial-scale=1">' . PHP_EOL;
     echo '    <meta name="user-timezone" content="'.htmlspecialchars(userDisplayTimezoneName(),ENT_QUOTES,'UTF-8').'">' . PHP_EOL;
+    if (!empty($_SESSION['user_id'])) {
+        $themeUser = hash('sha256', currentAccountKey().':'.(int) $_SESSION['user_id']);
+        echo '    <meta name="moed-theme-user" content="'.$themeUser.'">' . PHP_EOL;
+    }
     echo '    <title>' . htmlspecialchars($full_title, ENT_QUOTES, 'UTF-8') . '</title>' . PHP_EOL;
     if ($audienceWorkspace) {
         // Start the main sheet before head scripts compete for connections; its cascade order stays unchanged.
         echo '<link rel="preload" as="style" fetchpriority="high" href="'
             . htmlspecialchars(assetUrl('assets/css/pages/audience.min.css'), ENT_QUOTES, 'UTF-8') . '">' . PHP_EOL;
+    }
+    if (($audienceWorkspace && in_array('assets/js/audience.min.js', $scripts, true))
+        || in_array('assets/css/pages/tasks.min.css', $styles, true)) {
+        // Match the versioned URL in workspace.css so the first layout uses the same font.
+        echo '<link rel="preload" as="font" type="font/woff2" crossorigin href="assets/fonts/inter-variable-4.1.woff2">' . PHP_EOL;
     }
     echo '    <link rel="icon" type="image/svg+xml" href="'
         . htmlspecialchars(assetUrl('assets/favicon.svg'), ENT_QUOTES, 'UTF-8') . '">' . PHP_EOL;
@@ -96,6 +115,19 @@ function renderPageHead($title, array $options = []) {
         renderScript('assets/js/theme-init.min.js', false);
         renderScript('assets/js/user-time.min.js', false);
         renderScript('assets/js/form-drafts.min.js', false);
+    }
+    // Style the application itself. Public forms and authored messages have their own themes.
+    $marketingApp = $audienceWorkspace && (in_array('assets/js/audience.min.js', $scripts, true)
+        || in_array('assets/js/audience-home.min.js', $scripts, true)
+        || in_array('assets/js/audience-analytics.min.js', $scripts, true));
+    if ($marketingApp || (!$audienceWorkspace && preg_grep('~^assets/css/modern\.min\.css(?:\?|$)~', $styles))) {
+        $styles[] = 'assets/css/pages/workspace.min.css';
+        if ($marketingApp) {
+            $styles[] = 'assets/css/pages/workspace-marketing.min.css';
+        }
+        $scripts[] = 'assets/js/workspace.min.js';
+        require_once __DIR__ . '/christmas.php';
+        if (christmasDecorationsActive()) $styles[] = 'assets/css/pages/christmas.min.css';
     }
     foreach ($styles as $style) {
         echo '    <link rel="stylesheet" href="'

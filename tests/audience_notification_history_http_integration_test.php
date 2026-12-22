@@ -60,6 +60,14 @@ try{
     $expect(array_map(static fn(DOMNode $node):string=>trim($node->textContent),iterator_to_array($dom->query('//table[@data-mm-paginated-table]/thead/tr/th')))===['Date','Notification','Related Item','Result','Bell Status'],'History includes the related item, result and bell status columns');
     $expect($dom->query('//form[@data-audience-protected-form and @data-admin-unlock-required]//button[@data-admin-unlock-required]')->length===1,'Clearing uses the shared protected form and Admin Unlock control');
     $expect(str_contains($page['body'],'id="admin-unlock-dialog"'),'History includes the shared Admin Unlock dialog');
+    $person=$store->savePerson(['email'=>'note-history-'.bin2hex(random_bytes(8)).'@example.test','email_status'=>'non-subscribed']);
+    $notePath='audience.php?view=contact&id='.$person.'&tab=notes';
+    $noteBody='Connection note saved with notification history present.';
+    $savedNote=$admin($notePath,['csrf_token'=>$sessions['admin']['csrf'],'action'=>'save_note','id'=>$person,'body'=>$noteBody]);
+    $expect($savedNote['status']===302&&str_contains($savedNote['headers'],'Location: '.$notePath),'Adding a connection note redirects to its Notes tab');
+    $notePage=$admin($notePath);
+    $expect($notePage['status']===200&&str_contains($notePage['body'],$noteBody)&&str_contains($notePage['body'],'Note saved.'),'The redirected Notes tab renders the saved note and notification bell');
+    $expect((int)$store->one('SELECT COUNT(*) n FROM marketing_notes WHERE contact_id=?',[$person])['n']===1,'The successful save creates exactly one connection note');
     $pageTwo=$admin($path.'&page=2&retention_days=30');
     $expect($xpath($pageTwo)->query('//table[@data-mm-paginated-table]/tbody/tr')->length===10,'A second page renders ten different notifications');
     $expect($xpath($admin($path.'&page=999'))->query('//table[@data-mm-paginated-table]/tbody/tr')->length===2,'Out-of-range pages clamp to the last page');

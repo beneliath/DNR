@@ -24,11 +24,12 @@ function renderAudienceManual(array $audience, bool $canManage, bool $canDelete,
         : ($canManage ? 'Create and edit content, manage connections, and use imports, exports, Inbox, and writing tools.'
             : 'Browse audience records, campaigns, forms, automations, and reports. Editing, Inbox, imports, and exports require an editor or administrator.');
     releaseApplicationSessionLock();
-    ?><!doctype html><html lang="en"><?php
-    renderPageHead(applicationPageTitle($pageTitle), [
+
+    $workspacePageTitle = applicationPageTitle($pageTitle);
+    $workspaceHeadOptions = [
         'styles'=>['assets/css/pages/audience.min.css', 'assets/css/pages/audience-manual.min.css'],
         'scripts'=>['assets/js/audience.min.js', 'assets/js/user-manual.min.js'],
-    ]);
-    include __DIR__.'/templates/audience/workspace.php';
-    ?></html><?php
+    ];
+    $workspaceBodyTemplate = 'workspace';
+    require __DIR__ . '/templates/audience/page.php';
 }

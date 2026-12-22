@@ -68,6 +68,32 @@ by the tester through their normal UI workflows. Immutable financial/submitted
 records retain the application's normal deletion restrictions; the operator's
 explicit demo refresh can replace the fictional baseline.
 
+## Connected ministry workflows
+
+The December 4, 2026 refresh adds `scripts/test_account_workflow_scenarios.php`
+after the immutable-baseline restore and MessageMonkey setup. It models a
+fictional teaching ministry with actual work to do: the Savannah weekend is
+underway, the Mesa gathering needs final preparation, the Franklin forum needs
+follow-up, Olive Branch is considering another visit, and Norfolk has a linked
+postponement/replacement. Event descriptions, inquiry next actions, team tasks,
+campaigns, Inbox conversations and reusable replies describe that work. Seven
+people share their fictional identity/email across MOED and MessageMonkey.
+The financial closeout draft, completed reports, expense receipts and submitted
+reimbursement packages remain available in the original business workflow.
+
+Try these paths as TestEditor (TestReviewer can inspect the readable records):
+
+- Open the Mesa engagement, review its contacts and checklist, then find Casey's
+  access feedback in MessageMonkey Inbox and prepare a reply.
+- Follow Avery's Olive Branch inquiry to its next-action task; compare the
+  completed Plano event, Avery's connection notes and regular gift history.
+- Open Jamie's New Harbor profile and first gift, then review the draft personal
+  thank-you email and its saved giving audience.
+- Compare Taylor's decreased giving with Parker's lapsed history, and use their
+  notes before deciding on a personal follow-up.
+- Open Financial Closeouts, reconcile the draft categories and confirm all
+  amounts before finalizing; compare with a completed report and expense package.
+
 ## MessageMonkey examples
 
 The daily approved-baseline restore also rebuilds the fictional MessageMonkey
@@ -75,7 +101,7 @@ fixture in `scripts/test_account_message_monkey_samples.php`. It contains 24
 connections covering all subscription statuses, VIP and archived examples, tags,
 interest groups, custom fields, saved segments and notes; six simulated sent
 campaigns and three editable/paused examples; reusable designs and review comments;
-a 13-month campaign planner; all six form kinds with illustrative responses; three
+a 13-month campaign planner; all six form kinds with illustrative responses; four
 inactive automation examples and completed history; and six inbox conversations
 covering to-do, done and trash, an attachment, internal comment, draft reply and
 saved replies. Content → My files has six licensed, locally bundled sample photos;
@@ -87,6 +113,80 @@ city detail on connection profiles in Israel, Europe, Australia and Japan.
 Analytics groups these interactions by country. Historical sends,
 deliveries, opens, clicks and bounces are explicitly simulated; no mail was
 sent. All sample addresses use `example.invalid`.
+
+The donor-care examples contain **37 completed fictional gifts totaling $7,295.00 across
+21 donors**: six manual entries and 31 processed import entries. Histories show
+consistent, increasing, decreasing, first-time, major and lapsed giving, plus
+donors who are non-subscribed, pending, unsubscribed, cleaned or archived. Giving
+never changes email permission. A volunteer without gifts demonstrates a useful
+relationship outside financial support. Personal donations remain separate from
+MOED host receipts and reimbursements; no invented accounting link is implied.
+
+Eleven additional saved segments cover every giving rule family, including gift
+date, first/last gift, period/all-time totals, count, largest gift, changes and
+no recorded gifts. Their date ranges move daily, and every segment has matching
+active connections. The first-gift thank-you draft targets its saved segment;
+draft automations show giving entry filters and a donor/guest conditional split.
+The large-gift follow-up draft demonstrates a MOED task assigned to TestEditor.
+It has no published revision and creates no tasks. Open Giving Response on
+**Mesa gathering — reserve your seat** to compare donations after delivery
+and after clicks on the Donate block.
+
+The completed giving import retains 31 accepted gift rows, one duplicate skipped,
+one pending gift skipped and one invalid-amount row for review. Its history is
+dated two days before the Chicago anchor date, outside the queue monitor's
+24-hour error window even during an early refresh or daylight-saving change.
+The example error remains visible, and genuine recent import errors still alert.
+The separate
+three-row draft import is ready for mapping/review; its gifts are not counted
+until a tester runs it. Only these completed/draft jobs are restored, with no
+queued or processing jobs. Four shared reports cover email, audience growth,
+forms and automations. Editors and admins can use **Analytics → Giving Dashboard** to compare donor
+groups, inspect current recurring schedules and follow a gift to its connection.
+Subsplash setup and synchronization remain disabled in Test Account.
+
+In **Engagements**, open yesterday’s event and select **Presentations**.
+On the **Donate** card, open **Giving Response**. The two-hour window for
+**History, Memory, and Respectful Dialogue** shows 17 fictional visits across
+five cities. **Questions from the Audience** shows 12 visits across five cities.
+Try **6 Hours** and press **Apply** to see more locations and gifts.
+Most visits come from the host city and nearby towns around the end of
+the talk. A few people follow the link later, so some hours are quiet.
+The report counts new visits by minute. If an older hourly total overlaps
+only part of the window, the report shows those visits separately as
+possible visits. Donation times are recorded individually.
+
+On giving days, turn off **Hide Non-First Recurring Gifts** in the second report
+to include an earlier donor’s next installment. Each refresh generates visits
+and independent account gifts for all 24 active scheduled presentations. The
+48-hour window includes next-day visits. Upcoming reports show results only after their scheduled start,
+as the sample visits and gifts fall due. Locations cannot identify donors.
+
+**Audience → Subsplash Sync** shows Editors and Admins 90 Chicago calendar days
+of simulated donations. The daily refresh fills **API Activity** with 24 hours
+of fictional requests, including failures, rate limits and successful retries.
+Counts decrease as the examples leave the rolling 24-hour window. Sync stays
+disabled and unavailable **Last Completed Sync** results appear as dashes.
+
+The daily refresh runs `scripts/test_account_subsplash_samples.php`
+after the donor-care examples. It adds fictional gifts with varied amounts,
+busier Sundays, monthly peaks and occasional quiet days. The next refresh
+fills in the previous day and drops the oldest day. The base gift history stays
+consistent for completed dates. Presentation gifts move with their events.
+
+Two years of history support comparisons with prior periods and prior years.
+On the **Giving Dashboard**, compare **Last 90 Days** with **Last 365 Days**.
+At each reset the longer period has four times the donations and net giving
+of the shorter period, including the 37 donor-care gifts. The refresh adjusts
+older one-time gifts to maintain that ratio. Tester edits can change the totals.
+The fixture uses 180 fictional archived, non-subscribed donors, 18 schedules
+and five funds including two sub-funds. It covers split gifts, gross amounts,
+fees, net receipts, amount changes, donor regions and four schedule statuses.
+The original 24 sample connections, their giving histories and active segment
+memberships remain intact. The fixture creates no live profiles, external API calls,
+sync jobs, credentials, notifications or deliveries. Each rehearsal checks
+the schedules, allocations, fee arithmetic and the app's
+90 daily counts and amounts before the refresh can replace live data.
 
 Each reset restores the original immutable baseline and then regenerates these
 examples using that day's Chicago anchor. Campaign history, form activity, inbox
@@ -177,7 +277,19 @@ clamp month ends and leap days; event durations, presentation offsets, linked ta
 deadlines, inquiry next actions, historical timestamps, receipts and submitted
 reimbursement packages are remapped consistently. It normalizes ownership to
 TestEditor, adds the six team tasks, ensures an available Financial Closeout, and
-rebuilds the date-relative MessageMonkey examples.
+rebuilds the date-relative MessageMonkey examples and connected ministry workflows,
+including the giving ledger, safe import history, segments and reports.
+
+The same refresh also runs `scripts/test_account_media_samples.php` in the
+isolated database. **Schedule → Media** has 28 active posts and 24 archived
+posts across the four fictional speakers and six platforms. Both tabs have two
+pages at 20 rows per page. Search for `Demo` or filter by speaker and platform.
+The 48 past posts have fictional visits. Three upcoming posts appear on the
+calendar two, four and six days after the Chicago refresh date. One active post
+has no publication date yet. Each post has eight short links with QR codes for
+Test Account and example.org destinations. The daily reset replaces edited
+examples, tester posts and their traffic, so use the freshly generated QR codes
+after a reset.
 
 Each run first restores/remaps/validates in a network-isolated disposable database.
 Only after that passes does it pause Test Account's ingress and workers, make a
@@ -206,6 +318,14 @@ member encryption keys, failed validation/backup, or less than 2 GiB free disk
 causes it to fail safely; it never downgrades the
 application. If replacement has started and a later check fails, it leaves Test
 Account paused for operator recovery and retains its before-change backup.
+
+When the nightly refresh resumes services, it waits for the document
+scanner to finish loading its signatures before starting the scan worker.
+The worker can then complete its first pass. Each startup group has a
+ten-minute limit. A failed health check leaves the refresh marked failed.
+Inspect both the data receipt and the service logs before attempting recovery.
+A completed data restore and a failed worker restart do not call for another
+replacement of the account's records.
 
 State, receipts and the saved original crontab are private under
 `/home/dgilmore/.local/state/moed-test-account-refresh/`. Inspect `status.json`,

@@ -1,5 +1,118 @@
 # MessageMonkey Comprehensive User Guide
 
+## December 21, 2026 · MOED 3.2.15
+
+Chapter 1 shows how to use Quick Jump to open a page and how to search
+for a phrase in connection notes and correspondence. Chapter 3 explains
+what the Notes, Correspondence and Giving badges count and how the
+Overview filters affect the timeline. It also shows how to open a gift
+or thank-you letter from an activity card.
+
+The 137-page guide includes 94 figures. Fifteen also appear in the online
+manual. The [capture instructions](#native-screenshot-workflow) describe
+how to recreate the search and profile examples with fictional data.
+
+## December 20, 2026 · MOED 3.2.4
+
+Chapter 11 shows how to open a connection in a new tab, switch between
+emails and internal notes and read the badges that count each type across
+all history pages. It also covers expanding a quoted reply, forwarding a
+sent or received message, assigning a reply with instructions and starting
+a standalone note from the toolbar.
+The hover example shows the line to the parent note and the single
+line that replaces an unrelated note. The guide also covers author and
+administrator controls, the visibility of each kind of note and the change
+to the footer on personal messages.
+
+Seven native 460 dpi captures show the Correspondence tab, Inbox list,
+conversation, forwarding and assignment dialogs, linked notes and composer.
+The 135-page guide includes 93 figures. Thirteen also appear in the online manual.
+
+## December 19, 2026 · MOED 3.2.2
+
+The 134-page guide includes 92 figures and 12 online examples at 460 dpi.
+The updated chapters explain screen-specific themes, the Correspondence tab,
+Proton labels and reply matching, newest-first history, Reply, forwarding
+notes and assigning a MOED task with a due date and urgency. The walkthroughs
+show how to reopen conversations in Done and restore them from Trash.
+Chapter 12 covers Today, pending ACH gifts and comparing gross and net giving
+by payment method. Twenty-one native screenshots were captured for this edition.
+
+## Transfer Pending gifts
+
+Chapters 3 and 12 explain when processed gifts count. The import examples
+show which statuses qualify. The Giving Dashboard example shows gross and
+net giving together. Subsplash Sync uses the gift ID to count each gift
+once as it moves from Transfer Pending to Paid.
+
+## December 17, 2026 · MOED 3.1.4
+
+Chapter 1 covers sidebar tooltips and the Control + Command + S shortcut
+for Subsplash Sync. The Home figure and online example show the tooltip
+at 460 dpi. Chapter 3 explains who can monitor sync activity and who can
+set up API access under Connect Subsplash Giving.
+
+## December 16, 2026 · MOED 3.1.0
+
+The 125-page guide includes 87 figures and eight online examples at 460 dpi.
+Chapter 1 explains how to switch accounts from MOED and use the sidebar
+shortcuts for Home, Audience, Campaigns, Giving Dashboard, Reimbursements,
+the MOED Dashboard and the theme switch. The Home figure shows the shortcut
+that appears when the pointer rests on the sidebar entry. Chapter 12 explains how to compare
+giving after a media post with visits to its tracked links. The Home and
+Quick Jump figures also supply updated online examples.
+
+## December 15, 2026 · Giving reports and automation
+
+The 124-page guide includes 87 figures and eight online examples at 460 dpi.
+Chapters 6, 8 and 9 illustrate the Donate block, campaign Giving Response
+and a net gift trigger on a draft flow. Chapter 12 explains how to read a
+chart interval and distinguishes presentation visits from campaign clicks.
+The new examples use the locally bundled Inter font in the interface.
+The illustrated email keeps the type chosen in its design.
+
+### Giving Dashboard and API Activity
+
+Chapter 3 explains the API Activity chart, the last completed sync and the
+difference between Editor and administrator access. Chapter 4 covers recurring
+giving filters. Chapter 12 walks through the Giving Dashboard, partial gross
+and fee totals, period comparisons, donor retention and schedules. Its breakdowns
+show shares of net giving, distinct donors, gross fund allocations and gift counts.
+The cover, headings, workflow diagrams and navigation use the violet workspace
+palette. The online Quick Jump example stays light in either theme. The
+Subsplash chapter explains the 90-day donation count and amount chart
+and what Editors can see.
+
+Use [the shared settings](../../scripts/manual/guide-settings.json) for all
+future documentation captures. The verifier checks the online examples
+as well as every printed figure. Capture the map in a separate browser
+session with software WebGL if the large campaign viewport exceeds the
+graphics renderer's limits.
+
+## December 13, 2026 · Home and Inbox notifications
+
+The guide illustrates Home and both manual themes. It explains how to
+reduce motion and where to change personal Inbox notifications. The Inbox
+chapter covers the 6 p.m. transition in the recipient’s display time zone.
+The Daily Audience Summary uses a night scene throughout the day.
+
+The PDF uses the MessageMonkey logo on its cover. The illustrated Home
+example in the app and its print counterpart show the same fictional data.
+Refresh both when changing this example.
+
+## December 12, 2026 · Redesigned workspace
+
+The manual and guide cover Quick Jump, current audience totals versus
+period activity, the Email Snapshot, Connection Notes and the Daily Audience
+Summary. Figures marked `web_example` in `screenshots.json` also produce
+native-resolution examples under `src/assets/docs/examples/`. Capture Home,
+Quick Jump and Notes before capturing the manual. The print guide embeds
+the separate print figures at their original resolution.
+
+## Earlier editions
+
+The December 9, 2026 update documents Admin/Superadmin access, separate connection and schedule status, live download progress with estimates for each step, incremental donation downloads with a daily full refresh, and batched donor downloads that fill empty mailing address and phone fields. Skipped donations are informational. The two refreshed Subsplash figures use fictional credentials and simulated verification/progress; no external API was contacted by the preview.
+
 The December 3, 2026 edition documents MessageMonkey in MOED 2.12.1. It adds
 Giving History and All-Time Giving, donation entry and protected deletion,
 completed-donation imports, tag creation within the import wizard, and the nine
@@ -16,8 +129,7 @@ This edition also covers scheduled Subsplash Giving sync, with two new native
 3x figures showing the final equal-height settings panes and the status panel.
 The walkthrough explains obtaining read-only API credentials, secure UI setup,
 backup verification before initial replacement, donor matching, and preservation
-of email permissions. All information flows from Subsplash into MessageMonkey;
-the integration never changes business records in Subsplash. The settings and
+of email permissions. MessageMonkey reads Subsplash records without changing them. The settings and
 manual screenshots are refreshed after the final typography and layout changes.
 
 The earlier December 3, 2026 edition documents MessageMonkey in MOED 2.11.63. It adds
@@ -55,7 +167,7 @@ fictional data in a separate local preview.
 - `src/templates/audience/manual.php`: PDF launch link in the online manual.
 - `chapters.json`: exported trusted text from `src/templates/audience/manual-content.php`.
 - `screenshots.json`: figure descriptions, instructions, actual preview routes, native capture metadata, hashes, and optional lossless pixel crops.
-- `screenshots/`: original native 3x PNG captures, never enlarged, sharpened, or recompressed as JPEG.
+- `screenshots/`: original native 460 dpi PNG captures, never enlarged, sharpened, or recompressed as JPEG.
 - `build-report.json`, `verification.json`, `ui-verification.json`: page destinations, image dimensions and DPI, navigation checks, and browser checks.
 - `scripts/message-monkey-manual/`: preview preparation, fictional account/data setup, capture, build, and verification tools.
 
@@ -69,7 +181,7 @@ For the October screenshot captures, the project is `dnr-mm-guide-20261031`, the
 
 1. Run `python3 scripts/message-monkey-manual/preview.py` after checking routes and available images. Review its network record and generated configuration.
 2. Start only that project with `docker compose -p dnr-mm-guide-20261031 -f tmp/pdfs/message-monkey-manual/compose.json up -d --no-build --wait`.
-3. Initialize its fresh database by running the existing `/opt/dnr/bin/migrate.sh` in the `db` service, with `DNR_PRIVILEGE_SCRIPT=/opt/dnr/bin/configure_database_privileges.sh`. This does not create or change migration source files.
+3. Initialize its fresh database by running `sh /opt/dnr/bin/migrate.sh` in the `db` service, with `DNR_PRIVILEGE_SCRIPT=/opt/dnr/bin/configure_database_privileges.sh`. This does not create or change migration source files.
 4. Run `/opt/dnr/bin/message-monkey-manual/account.php` as `www-data` in the `web` service. Redirect its output to the ignored `credentials.json` in the work directory. Never print, publish, or commit that file.
 5. Run `/opt/dnr/bin/seed_audience_demo.php` with `DNR_SEED_AUDIENCE_DEMO=local-only`, then `/opt/dnr/bin/message-monkey-manual/seed.php`, as `www-data` in `web`. Save the latter output as ignored `fixture.json`. Seed scripts refuse duplicate setup; inspect partial failures before retrying. If IDs differ from the clean fixture, update capture routes from the returned fixture IDs.
 6. For the public signup and pending-tag figures, also run the guide seed with
@@ -82,16 +194,69 @@ For the October screenshot captures, the project is `dnr-mm-guide-20261031`, the
    imports completed $75 and $200 gifts, skips a duplicate and a pending gift,
    and leaves a separate draft import and saved giving segment for capture.
    The verified example total is $400. Use the returned contact, job, and
-   segment IDs when setting capture routes. The tag dialog figure shows an
-   unsaved proposed tag; it does not submit a browser write.
+   segment IDs when setting capture routes.
+   Run the same guide seed with `--giving-dashboard` after `--giving-examples`.
+   It adds fictional gifts, mailing regions, funds, recurring schedules and
+   hourly API measurements without connecting to Subsplash. Capture the new
+   panels with `DNR_MANUAL_ONLY=giving-history,subsplash-activity,giving-dashboard,giving-today,giving-donors,giving-recurring,giving-breakdowns`.
+   The original contact keeps the three gifts totaling $400.
+
+   For the shared Giving Response example, also run `scripts/manual/seed.php`
+   and `scripts/manual/augment.php` once in the disposable guide account.
+   Save their respective outputs as the MOED fixture and extra JSON files.
+   Run the MessageMonkey guide seed once with `--giving-response` after the
+   dashboard examples. This uses the fictional presentation and a completed
+   sample campaign. It records a $25 gift in overlapping response columns.
+   Save the returned JSON in the ignored work directory and point
+   `DNR_MANUAL_RESPONSE_JSON` at that file for both capture scripts.
+   Capture `donate-block,campaign-giving,giving-trigger,giving-hover` in this
+   guide. The flow remains a draft. No sync, delivery or activation is needed.
+
+   For Inbox and the linked MOED task, run the MessageMonkey guide seed
+   with `--inbox-examples` once after the base MessageMonkey and MOED seeds
+   in the same disposable account. Use the returned conversation, email and
+   task IDs for the capture routes. The fixture creates a fictional task
+   directly. Keep delivery workers off and point preview SMTP at an unused
+   loopback port so the dialogs are available without sending mail. Capture
+   the forwarding note and assignment without submitting either form. Use
+   only fictional addresses, including in the Proton routing example.
+
+   For the search and profile examples, run `--giving-examples` before
+   `--inbox-examples` in the same preview. Search for “welcome team” to
+   find Avery Rivera’s note and the Saturday volunteer meeting reply.
+   Check that Avery’s profile shows 2 notes, 5 conversations and 3 gifts
+   totaling $400. Use the same connection ID in all three profile routes.
+   Capture with `DNR_MANUAL_ONLY=message-jump,connection-search,profile,correspondence,giving-history`.
+
+   To reproduce the quoted reply, copy the example application YAML into
+   the ignored preview work directory as `guide.yaml`. Under `inbound_email`
+   set `proton_correspondence_account` to `message-monkey-guide` and
+   `proton_correspondence_recipient` to `team@community.example.test`.
+   Set `DNR_CONFIG_FILE=/run/manual/guide.yaml` in the disposable web service
+   before starting it. This example needs no mailbox login or Bridge.
+   For the dialogs, set `DNR_MAIL_TRANSPORT=smtp`, `DNR_SMTP_HOST=127.0.0.1`
+   and `DNR_SMTP_PORT=9` in that service only. Keep the worker off.
+
+   First capture `correspondence,inbox,inbox-forward,inbox-assign,compose`.
+   Then run the same seed with `--inbox-notes` once and capture
+   `conversation,inbox-note-thread`. The first capture hides the three
+   notes. Check that the two emails and the three dots under the latest
+   reply are visible. The second opens the full history again.
+   The example uses a fictional assignment, a separate note and a reply by
+   the assignee. Confirm that the original and reply stay expanded, the
+   middle card shows only its header and the connector fits in the margin.
+   The [MOED manual](../user-manual/README.md) follows the same task.
+
+   The tag dialog figure shows an unsaved proposed tag. Capture the dialog
+   before submitting the form.
 7. Export `src/templates/audience/manual-content.php` as JSON to `chapters.json` using PHP in the preview. Keep its stable chapter and topic identifiers.
 8. Run `capture.cjs` with `PLAYWRIGHT_MODULE` pointing to the installed Playwright package and `CHROMIUM_EXECUTABLE` pointing to its matching Chromium headless shell. `DNR_MANUAL_ONLY` can select comma-separated figure IDs for targeted recapture.
 
-The browser context sets `deviceScaleFactor: 3` and PNG `scale: device`. Most desktop captures are 3840x3000 native pixels from a 1280x1000 CSS viewport. Mobile and clipped captures record their actual dimensions. External network requests and business-changing POSTs are blocked; authentication, read-only previews, and local fictional Inbox read/presence updates are allowed. Raw HTML, session state, and credentials remain in ignored `tmp/pdfs/`.
+The browser uses `deviceScaleFactor: 460 / 96` and PNG `scale: device`. A 1280 × 1000 CSS viewport yields approximately 6133 × 4792 native pixels. Mobile and clipped captures record their actual dimensions. External network requests and business-changing POSTs are blocked; authentication, read-only previews, and local fictional Inbox read/presence updates are allowed. Raw HTML, session state, and credentials remain in ignored `tmp/pdfs/`.
 
 ## Build and verify
 
-Use the Codex bundled Python runtime with ReportLab, Pillow, lxml, pypdf, and pdfplumber. The builder embeds the macOS Arial font family and the source SVG logo; it does not require network access. It copies the captured PNG pixels losslessly into PDF Flate streams, using optional crops only to improve page composition. The effective-DPI floor is 300.
+Use the Codex bundled Python runtime with ReportLab, Pillow, lxml, pypdf, and pdfplumber. The builder embeds the macOS Arial font family and the source SVG logo; it does not require network access. It copies the captured PNG pixels losslessly into PDF Flate streams, using optional crops only to improve page composition. Each figure must retain at least 460 effective dpi. Install Poppler for pixel verification and page proofs.
 
 ```sh
 python3 scripts/message-monkey-manual/build.py
@@ -101,7 +266,7 @@ pdftoppm -r 100 -png output/pdf/message-monkey-comprehensive-user-guide.pdf tmp/
 
 Review every rendered page and inspect representative pages at full resolution. Use a full matching Chromium build for WebGL map captures. Set `DNR_MANUAL_SOFTWARE_WEBGL=1` when a software renderer is required; the capture refuses to accept a failed map. `DNR_MANUAL_WORK_DIR` and `DNR_MANUAL_OUTPUT_DIR` support staging captures before installation. Public OpenStreetMap tile GETs are allowed for the real map; other external requests remain blocked.
 
-`verify.py` checks internal destinations, all bookmarks, page totals, chapter/topic coverage, text and image bounds, one-page walkthroughs, native 3x dimensions, capture hashes, and exact embedded/source pixel equality. It rejects lossy screenshot compression and resampling. Rebuild after any source or capture changes; the printed contents and navigation converge across build passes.
+`verify.py` checks internal destinations, all bookmarks, page totals, chapter/topic coverage, text and image bounds, one-page walkthroughs, 460 dpi density, native pixel dimensions, capture hashes, and exact embedded/source pixel equality. It rejects lossy screenshot compression and resampling. Rebuild after any source or capture changes; the printed contents and navigation converge across build passes.
 
 After verification, copy the final PDF to `src/assets/docs/`, rebuild the asset manifest, and run `verify-ui.cjs` against the still-running disposable preview. It checks the PDF response and byte identity, the online link in light/dark mode at desktop/mobile widths, and email-editor rendering and block selection. Run the focused PHP manual renderer test and the designer model checks when those sources change.
 

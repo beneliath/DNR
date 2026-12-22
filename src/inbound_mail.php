@@ -257,7 +257,7 @@ $statusLabels = [
                         <?php endif; ?>
                         <a class="inbound-message-card"<?php echo (int) $selectedId === (int) $message['id'] ? ' aria-current="true"' : ''; ?> href="<?php echo htmlspecialchars($detailUrl, ENT_QUOTES, 'UTF-8'); ?>#inbound-queue-search">
                             <span class="inbound-message-card-heading"><span class="inbound-sender"><?php echo htmlspecialchars($senderLabel, ENT_QUOTES, 'UTF-8'); ?></span><span class="inbound-status inbound-status-<?php echo htmlspecialchars((string) $message['status'], ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($statusLabels[(string) $message['status']] ?? \Dnr\Domain\ReferenceData::label((string) $message['status']), ENT_QUOTES, 'UTF-8'); ?></span></span>
-                            <strong class="inbound-subject"><?php echo htmlspecialchars((string) ($message['subject'] ?: '(no subject)'), ENT_QUOTES, 'UTF-8'); ?></strong>
+                            <strong class="inbound-subject"><?php echo htmlspecialchars(emailSubjectPreview($message['subject'] ?: '(no subject)'), ENT_QUOTES, 'UTF-8'); ?></strong>
                             <?php if (!empty($message['review_reason'])): ?><span class="inbound-message-excerpt"><?php echo htmlspecialchars((string) $message['review_reason'], ENT_QUOTES, 'UTF-8'); ?></span><?php endif; ?>
                             <time datetime="<?php echo htmlspecialchars(formatUserTimestamp($message['received_at'],'Y-m-d H:i:s'), ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars(chronLogTimestampDetails($message['received_at'])['display'], ENT_QUOTES, 'UTF-8'); ?></time>
                         </a>

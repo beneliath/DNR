@@ -3,6 +3,31 @@ declare(strict_types=1);
 require_once __DIR__ . '/account_helpers.php';
 require_once __DIR__ . '/audience_inbox_routing.php';
 
+const ACCOUNT_MAIL_MARKER_START = '/\[MOED@|\[[A-Z][A-Z0-9_-]{1,19}#/i';
+const PROTON_CORRESPONDENCE_MAILBOX = 'Labels/MOED Correspondence';
+const PROTON_CORRESPONDENCE_REPLIES_MAILBOX = 'Labels/MessageMonkey Replies';
+const PROTON_CORRESPONDENCE_SENT_MAILBOX = 'Sent';
+// Logical cursor labels only. Addresses and credentials stay out of the status display.
+const PROTON_DONOR_SENT = 'Donor correspondence / Sent';
+const PROTON_DONOR_INBOX = 'Donor correspondence / Inbox';
+const PROTON_DONOR_ALL_MAIL = 'Donor correspondence / All Mail';
+// A separate checkpoint backfills outgoing letters without resetting the existing reply scan.
+const PROTON_DONOR_ALL_MAIL_SENT = 'Donor correspondence / All Mail (outbound)';
+const PROTON_DONOR_FOLDERS = [
+    PROTON_DONOR_SENT => 'Sent',
+    PROTON_DONOR_INBOX => 'INBOX',
+    PROTON_DONOR_ALL_MAIL => 'All Mail',
+    PROTON_DONOR_ALL_MAIL_SENT => 'All Mail',
+];
+
+/** Only the configured primary account can receive labeled correspondence. */
+function protonCorrespondenceRecipient(): ?string {
+    if ((accountsEnabled() && !accountIsPrimary()) || !accountSecurityAccessAllowed()) return null;
+    $config = deploymentConfig();
+    if ($config->string('inbound_email.proton_correspondence_account') !== currentAccountKey()) return null;
+    return strtolower($config->string('inbound_email.proton_correspondence_recipient'));
+}
+
 function accountMailMarkerTag(string $key, string $type, int $id, string $secret): string {
     if (!preg_match('/\A[a-z][a-z0-9-]{2,63}\z/D', $key) || !in_array($type, ['E', 'I', 'M'], true)
         || $id < 1 || $id > 2147483647 || strlen($secret) < 32) throw new InvalidArgumentException('Invalid mail marker.');
@@ -24,7 +49,7 @@ function resolveAccountMailMarkers(string $text, callable $keyLookup, bool $allo
     // Scan starts incrementally. Neither marker count nor marker length may
     // allocate memory proportional to hostile mail content. The shared limit
     // includes both current and legacy markers, including incomplete ones.
-    while (preg_match('/\[MOED@|\[[A-Z][A-Z0-9_-]{1,19}#/i', $text, $start, PREG_OFFSET_CAPTURE, $offset)) {
+    while (preg_match(ACCOUNT_MAIL_MARKER_START, $text, $start, PREG_OFFSET_CAPTURE, $offset)) {
         if (++$count > 64) { $invalid = true; break; }
         $position = $start[0][1];
         $offset = $position + strlen($start[0][0]);

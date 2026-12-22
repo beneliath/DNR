@@ -8,8 +8,9 @@ $givingPerson = $givingStore->savePerson(['email'=>'giving-http-'.$suffix.'@exam
 $givingPath = 'audience.php?view=contact&id='.$givingPerson.'&tab=giving';
 $givingPage = $editor($givingPath);
 $givingToken = audienceHttpCsrf($givingPage);
-audienceHttpExpect($givingPage['status'] === 200 && str_contains($givingPage['body'], 'All-Time Giving') && str_contains($givingPage['body'], 'No donations recorded'), 'Empty giving profile renders');
-audienceHttpExpect((bool)preg_match('/>Notes<.*>Giving<.*>Settings</s', $givingPage['body']), 'Giving tab follows Notes');
+audienceHttpExpect($givingPage['status'] === 200 && str_contains($givingPage['body'], 'All-Time Giving') && str_contains($givingPage['body'], 'No donations recorded') && !str_contains($givingPage['body'], 'name="giving_size"'), 'Empty giving profile renders without pagination');
+audienceHttpExpect((bool)preg_match('/>Notes <span class="list-count-badge">0<\/span>.*>Correspondence <span class="list-count-badge">0<\/span>.*>Giving <span class="list-count-badge">0<\/span>.*>Settings</s', $givingPage['body']),
+    'Empty profiles show zero counts on Notes, Correspondence and Giving in order');
 $givingPost = ['csrf_token'=>$givingToken, 'action'=>'save_donation', 'id'=>$givingPerson, 'donation_date'=>'2026-12-03 10:15:30 -0600', 'donation_timezone'=>'America/Chicago', 'donation_amount'=>'$125.10'];
 audienceHttpExpect($editor($givingPath, $givingPost)['status'] === 302, 'Editor can add a completed donation');
 $givingGift = $givingStore->one('SELECT * FROM marketing_donations WHERE contact_id=?', [$givingPerson]);
@@ -27,6 +28,7 @@ $givingPost['donation_amount'] = '200.25';
 audienceHttpExpect($editor($givingPath, $givingPost)['status'] === 302, 'Editor can edit a donation');
 audienceHttpExpect(str_contains($editor($givingPath, $givingPost)['body'], 'Reload before editing'), 'Stale donation changes are rejected');
 $givingRead = $reviewer($givingPath);
+audienceHttpExpect(str_contains($givingRead['body'], '>Giving <span class="list-count-badge">1</span>'), 'Giving counts the edited gift once for a reviewer');
 audienceHttpExpect($givingRead['status'] === 200 && str_contains($givingRead['body'], '$200.25') && !str_contains($givingRead['body'], 'data-donation-edit'), 'Reviewer can read giving without editing controls');
 $givingReviewerToken = audienceHttpCsrf($givingRead);
 audienceHttpExpect($reviewer($givingPath, array_replace($givingPost, ['csrf_token'=>$givingReviewerToken]))['status'] === 403, 'Reviewer cannot change giving through direct requests');
@@ -36,18 +38,13 @@ audienceHttpExpect($givingData['donations'][0]['amount'] === '200.25' && $giving
 for ($givingIndex = 1; $givingIndex <= 11; $givingIndex++) {
     $givingStore->saveDonation($givingPerson, ['donated_at'=>'2026-11-'.str_pad((string)$givingIndex, 2, '0', STR_PAD_LEFT).' 12:00:00', 'amount'=>'1.00']);
 }
-$givingLast = $editor($givingPath.'&giving_size=10&giving_page=999');
-audienceHttpExpect($givingLast['status'] === 200 && substr_count($givingLast['body'], 'data-donation-edit=') === 3 && str_contains($givingLast['body'], 'name="giving_size"'), 'Giving pagination clamps to the last page and uses shared controls');
-audienceHttpExpect(!str_contains($givingLast['body'], 'data-donation-delete') && !str_contains($givingLast['body'], 'id="donation-delete"'), 'Editors see donation editing without deletion controls');
+$givingShort = $editor($givingPath.'&giving_size=10&giving_page=999');
+audienceHttpExpect($givingShort['status'] === 200 && substr_count($givingShort['body'], 'data-donation-edit=') === 13 && !str_contains($givingShort['body'], 'name="giving_size"'), 'All 12 donations remain editable without pagination even with a smaller saved size');
+audienceHttpExpect(!str_contains($givingShort['body'], 'data-donation-delete') && !str_contains($givingShort['body'], 'id="donation-delete"'), 'Editors see donation editing without deletion controls');
 $givingRunningValues = static function(array $response): array {
     $document = new DOMDocument();@$document->loadHTML($response['body']);
     return array_map(static fn($node)=>trim($node->textContent), iterator_to_array((new DOMXPath($document))->query('//td[@data-giving-running-total]')));
 };
-audienceHttpExpect($givingRunningValues($givingLast) === ['$2.00','$1.00'], 'Running totals include earlier donations across page boundaries');
-$givingOldest = $editor($givingPath.'&giving_size=10&giving_direction=asc');
-audienceHttpExpect($givingRunningValues($givingOldest) === array_map(static fn($n)=>'$'.$n.'.00',range(1,10)) && str_contains($givingOldest['body'],'aria-sort="ascending"'), 'Oldest-first giving shows chronological cumulative totals');
-$givingOldestLast = $editor($givingPath.'&giving_size=10&giving_page=2&giving_direction=asc');
-audienceHttpExpect($givingRunningValues($givingOldestLast) === ['$11.00','$211.25'] && str_contains($givingOldestLast['body'],'name="giving_direction" value="asc"'), 'Giving date direction is preserved through pagination');
 audienceHttpExpect($givingRunningValues($editor($givingPath.'&giving_size=10&giving_direction=invalid'))[0] === '$211.25', 'Invalid giving sort direction safely defaults to newest-first');
 $givingDelete = ['csrf_token'=>$givingToken, 'action'=>'delete_donation', 'id'=>$givingPerson, 'donation_id'=>$givingGift['id'], 'version'=>2];
 audienceHttpExpect($editor($givingPath, $givingDelete)['status'] === 403, 'Editors cannot bypass administrator-only donation deletion');
@@ -58,7 +55,7 @@ $givingDocument = new DOMDocument();@$givingDocument->loadHTML($givingAdminPage[
 audienceHttpExpect($givingXpath->query('//button[@data-donation-edit and contains(@class,"action-icon-button") and @aria-label="Edit Donation" and @data-tooltip="Edit"]/*[name()="svg"]')->length === 12, 'Giving edit actions use the shared accessible icon');
 audienceHttpExpect($givingXpath->query('//button[@data-donation-delete and contains(@class,"action-icon-button") and @data-admin-unlock-required and @aria-label="Delete Donation"]/*[name()="svg"]')->length === 12, 'Giving delete actions use the shared icon and Admin Unlock');
 audienceHttpExpect($givingXpath->query('//form[@data-donation-delete-form and @data-admin-unlock-required]//button[@type="submit" and @data-admin-unlock-required]')->length === 1, 'Deletion confirmation rechecks Admin Unlock on submission');
-audienceHttpExpect($givingXpath->query('//div[contains(@class,"person-giving-history")]/nav[contains(@class,"mm-pagination")]')->length === 1, 'Giving table and pagination share one bordered pane');
+audienceHttpExpect($givingXpath->query('//div[contains(@class,"person-giving-history")]/nav[contains(@class,"mm-pagination")]')->length === 0, 'Short Giving History has no pagination bar');
 $givingAdminSessionName = $givingAdminSessionId = '';
 foreach (file($cookies[0], FILE_IGNORE_NEW_LINES) as $line) {
     $parts = explode("\t", $line);
@@ -118,5 +115,64 @@ audienceHttpExpect($givingFilteredPage['status'] === 200 && str_contains($giving
 $givingInvalidRules = $givingRules;
 $givingInvalidRules['rules'][1]['end_date'] = '2026-10-01';
 audienceHttpExpect($editor('audience.php', array_replace($givingSegmentPost, ['rules'=>json_encode($givingInvalidRules)]))['status'] === 422, 'Reversed giving date windows return a useful validation response');
+for ($givingIndex = 12; $givingIndex <= 25; $givingIndex++) {
+    $givingStore->saveDonation($givingPerson, ['donated_at'=>"2026-11-$givingIndex 12:00:00", 'amount'=>'1.00']);
+}
+$givingAtLimit = $editor($givingPath.'&giving_size=10&giving_page=2');
+audienceHttpExpect(count($givingRunningValues($givingAtLimit)) === 25 && !str_contains($givingAtLimit['body'], 'name="giving_size"'), 'Exactly 25 donations fit without a pager');
+$givingStore->saveDonation($givingPerson, ['donated_at'=>'2026-11-26 12:00:00', 'amount'=>'1.00']);
+$givingLast = $editor($givingPath.'&giving_page=999');
+audienceHttpExpect(str_contains($givingLast['body'], '>Giving <span class="list-count-badge">26</span>'), 'Giving badge counts all donations across pages');
+// Follow a card to a gift outside the first page, using the viewer's saved size.
+$oldestGiftId=(int)$givingStore->one('SELECT id FROM marketing_donations WHERE contact_id=? ORDER BY donated_at,id LIMIT 1',[$givingPerson])['id'];
+$givingTarget=$editor($givingPath.'&donation='.$oldestGiftId);
+audienceHttpExpect($givingRunningValues($givingTarget)===$givingRunningValues($givingLast)
+    && substr_count($givingTarget['body'],'class="activity-donation-match"')===1
+    && preg_match('/class="activity-donation-match">\s*<td>Nov 1, 2026,/', $givingTarget['body']),
+    'Activity opens the exact donation on the correct Giving page');
+audienceHttpExpect(!str_contains($givingLast['body'],'activity-donation-match')
+    && !str_contains($editor($givingPath.'&donation='.$givingGift['id'])['body'],'activity-donation-match'),
+    'Normal Giving visits and removed gifts do not select unrelated rows');
+$activityPath='audience.php?view=contact&id='.$givingPerson.'&activity_days=0&activity_size=10&activity_page=2';
+$activityQuery=['activity_type'=>['donation_added','donation_updated']];
+$activityBody=html_entity_decode($editor($activityPath.'&'.http_build_query($activityQuery))['body'],ENT_QUOTES,'UTF-8');
+$activityDocument=new DOMDocument();@$activityDocument->loadHTML($activityBody);
+$activityXpath=new DOMXPath($activityDocument);
+audienceHttpExpect($activityXpath->query('//input[@name="activity_type[]" and @checked]')->length===2
+    && $activityXpath->query('//div[@class="audience-timeline"]/article')->length>=26
+    && $activityXpath->query('//nav[@aria-label="Connection Activity Pages"]')->length===0
+    && preg_match('/&tab=giving&donation=\d+"/', $activityBody) && !str_contains($activityBody,'#activity-donation'),
+    'Old paged links show the full filtered timeline with both types checked and links to specific gifts');
+audienceHttpExpect(str_contains($givingLast['body'], 'name="giving_size"') && $givingRunningValues($givingLast) === ['$6.00','$5.00','$4.00','$3.00','$2.00','$1.00'], 'At 26 donations the saved size returns and the last page retains running totals');
+$givingOldest = $editor($givingPath.'&giving_size=10&giving_direction=asc');
+audienceHttpExpect($givingRunningValues($givingOldest) === array_map(static fn($n)=>'$'.$n.'.00',range(1,10)) && str_contains($givingOldest['body'],'aria-sort="ascending"'), 'Oldest-first giving shows chronological cumulative totals');
+$givingOldestLast = $editor($givingPath.'&giving_size=10&giving_page=3&giving_direction=asc');
+audienceHttpExpect($givingRunningValues($givingOldestLast) === array_map(static fn($n)=>'$'.$n.'.00',range(21,26)) && str_contains($givingOldestLast['body'],'name="giving_direction" value="asc"'), 'Giving date direction is preserved through pagination');
+$givingLargePage = $editor($givingPath.'&giving_size=50');
+audienceHttpExpect(count($givingRunningValues($givingLargePage)) === 26 && str_contains($givingLargePage['body'], 'name="giving_size"'), 'Above 25 donations pagination remains available even with a larger page size');
+// Imported gifts have a later audit timestamp. A synced gift can have no add event at all.
+$givingStore->saveDonation($givingPerson, ['donated_at'=>'2020-07-15 14:30:00', 'amount'=>'3.00'], 0, 0, true);
+$conn->execute_query("INSERT INTO marketing_donations (contact_id,donated_at,amount,source,actor_label)
+    VALUES (?, '2020-08-10 14:30:00', 1234.50, 'Subsplash', 'Subsplash Sync')", [$givingPerson]);
+$syncedGiftId=(int)$conn->insert_id;
+$giftActivityPath='audience.php?view=contact&id='.$givingPerson.'&activity_type=donation_added';
+$allGiftActivity=$editor($giftActivityPath.'&activity_range=0')['body'];
+audienceHttpExpect(str_contains($allGiftActivity,'name="activity_range" value="0" checked')
+    && str_contains($allGiftActivity,'28 events') && str_contains($allGiftActivity,'value="year:2020"'),
+    'All Time counts each current gift once, including older gifts');
+$oldestGiftActivity=$editor($giftActivityPath.'&activity_range=0&activity_direction=asc')['body'];
+preg_match_all('/&amp;tab=giving&amp;donation=(\d+)"/',$allGiftActivity,$newestIds);
+preg_match_all('/&amp;tab=giving&amp;donation=(\d+)"/',$oldestGiftActivity,$oldestIds);
+audienceHttpExpect(count($newestIds[1])===28 && $oldestIds[1]===array_reverse($newestIds[1])
+    && str_contains($oldestGiftActivity,'name="activity_direction" value="asc" checked')
+    && str_contains($allGiftActivity,'name="activity_direction" value="desc" checked'),
+    'Chronological order reverses the full newest-first timeline, including gifts with identical timestamps');
+$giftYear=html_entity_decode($editor($giftActivityPath.'&activity_range=year:2020')['body'],ENT_QUOTES,'UTF-8');
+audienceHttpExpect(str_contains($giftYear,'name="activity_range" value="year:2020" checked')
+    && substr_count($giftYear,'&tab=giving&donation=')===2
+    && str_contains($giftYear,'>Donation added: $1,234.50 USD</a>')
+    && str_contains($giftYear,'>Donation added: $3 USD</a>')
+    && preg_match('/Aug 10, 2020 · 9:30 AM CDT.*&donation='.$syncedGiftId.'".*Jul 15, 2020 · 9:30 AM CDT/s', $giftYear),
+    'Gift cards filter, sort and display by the donation date, including synced gifts without add events');
 $conn->execute_query('UPDATE users SET display_timezone=NULL WHERE id=?', [$clientUserIds['editor']]);
 echo "Authenticated giving dialogs, permissions, export, pagination, and import mappings passed.\n";

@@ -31,9 +31,17 @@ final class DemoAuthenticationPolicy
      */
     public static function isRestrictedUser(array $user, array $profile, string $key, string $mode, bool $enabled): bool
     {
-        $pinned = $profile['settings']['demo_password_only_user_id'] ?? null;
-        return $enabled && $mode === 'member' && $key === 'test-account'
-            && ($profile['account_key'] ?? null) === 'test-account'
-            && is_int($pinned) && $pinned > 0 && (int) ($user['id'] ?? 0) === $pinned;
+        if (!$enabled || $mode !== 'member' || $key !== 'test-account'
+            || ($profile['account_key'] ?? null) !== $key) {
+            return false;
+        }
+        $settings = $profile['settings'] ?? [];
+        $id = (int) ($user['id'] ?? 0);
+        // Do not rely on a mutable username, role, or the preview role in the session.
+        return $id > 0 && in_array($id, [
+            $settings['demo_password_only_user_id'] ?? null,
+            $settings['demo_password_only_user_ids']['TestEditor'] ?? null,
+            $settings['demo_password_only_user_ids']['TestReviewer'] ?? null,
+        ], true);
     }
 }

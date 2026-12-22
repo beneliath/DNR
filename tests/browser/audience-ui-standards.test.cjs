@@ -4,10 +4,14 @@ const {chromium}=require(process.env.DNR_PLAYWRIGHT_MODULE||'playwright');
 const root=path.resolve(__dirname,'../..');
 function nav(file,match,archived,occurrence=0){
  const source=fs.readFileSync(path.join(root,'src/templates/audience',file),'utf8');
- const snippets=[...source.matchAll(/<nav\b[\s\S]*?<\/nav>/g)].map(m=>m[0]).filter(s=>s.includes(match));
+ const snippets=file==='list-status.php'
+  ? ['<?php $isCollectionView=true; $view="preferences"; $titleStatus=false; ?>'+source]
+  : [...source.matchAll(/<nav\b[\s\S]*?<\/nav>/g)].map(m=>m[0]).filter(s=>s.includes(match));
  assert(snippets[occurrence],file+' contains its actual navigation component');
  const prelude=`<?php require 'src/functions.php';$campaignStatusCounts=$flowStatusCounts=$collectionStatusCounts=$planStatusCounts=$touchpointStatusCounts=['active'=>3,'archived'=>0];$h=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');$url=static fn($p=[])=>'audience.php?'.http_build_query($p);$campaignUrl=$listUrl=$managerUrl=$url;$campaignFilters=['trash'=>'${archived?'1':'0'}'];$trash=$planArchived=$touchpointArchived=$templateArchived=$classic=${archived?'true':'false'};$isPreferenceView=false;$listQuery=[];$templates=[1];$archivedTemplates=[1,2];$tab='${archived?'archived':'saved'}';?>`;
- return execFileSync('php',{input:prelude+snippets[occurrence],encoding:'utf8'});
+ const rendered=execFileSync('php',{input:prelude+snippets[occurrence],encoding:'utf8'});
+ assert(rendered.includes(match),file+' renders '+match);
+ return rendered;
 }
 const styles=['audience','audience-flows','audience-inbox','audience-designer','audience-campaign-list','audience-ui-standards','audience-mobile'];
 function html(body,dark){return '<!doctype html><html'+(dark?' class="dark-mode"':'')+'><head>'+styles.map(name=>`<link rel="stylesheet" href="/assets/css/pages/${name}.min.css">`).join('')+'</head><body class="audience-app" data-mm-workspace="workspace">'+body+'</body></html>';}
@@ -23,7 +27,7 @@ try{for(const dark of [false,true]){
  const page=await browser.newPage({viewport:{width:1500,height:1000}});let markup='';
  await page.route('http://standards.test/**',route=>{const u=new URL(route.request().url());if(u.pathname.startsWith('/assets/')){const file=path.join(root,'src',u.pathname);return route.fulfill({body:fs.readFileSync(file),contentType:'text/css'});}return route.fulfill({contentType:'text/html',body:html(markup,dark)});});
  for(const archived of [false,true])for(const [file,match,occurrence]of[
-  ['campaign-list-toolbar.php','campaign-archive-tabs',0],['flow-overview.php','flow-archive-tabs',0],['inbox.php','inbox-template-tabs',0],['collection.php','Preference Center Views',0],['campaign-manager.php','campaign-plan-lifecycle-tabs',0],['campaign-manager.php','campaign-plan-lifecycle-tabs',1]
+  ['campaign-list-toolbar.php','campaign-archive-tabs',0],['flow-overview.php','flow-archive-tabs',0],['inbox.php','inbox-template-tabs',0],['list-status.php','Preference Center Views',0],['campaign-manager.php','campaign-plan-lifecycle-tabs',0],['campaign-manager.php','campaign-plan-lifecycle-tabs',1]
  ]){
   markup=nav(file,match,archived,occurrence);await page.goto('http://standards.test/');
   const current=page.locator('nav [aria-current=page]');assert.equal(await current.count(),1,file);

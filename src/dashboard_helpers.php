@@ -98,36 +98,47 @@ function fetchDashboardUpcomingEngagements(
     mysqli $conn,
     string $window_start,
     string $window_end,
-    int $limit = 40
+    int $limit = 8,
+    bool $needsAttention = false,
+    int $offset = 0
 ): array {
     $limit = max(1, min(100, $limit));
+    $offset = max(0, $offset);
+    // Count and sort narrow keys first. The schedule only needs the two
+    // relationship checks for rows it displays. Readiness also checks them
+    // while filtering, before counting or applying the page boundary.
+    $hasPresentation = "EXISTS(SELECT 1 FROM presentations presentation
+        WHERE presentation.engagement_id = e.id AND presentation.is_archived = 0)";
+    $hasContact = "EXISTS(SELECT 1 FROM engagement_contacts event_contact
+        INNER JOIN contacts contact ON contact.id = event_contact.contact_id AND contact.is_deleted = 0
+        INNER JOIN contact_organizations affiliation ON affiliation.contact_id = contact.id
+            AND affiliation.organization_id = e.organization_id
+        WHERE event_contact.engagement_id = e.id)";
+    $filter = $needsAttention ? "AND (COALESCE(e.confirmation_status,'') <> 'confirmed'
+        OR NOT REGEXP_LIKE(CONCAT_WS('',e.event_address_line_1,e.event_address_line_2,e.event_city,e.event_state,e.event_zipcode),'[^[:space:]]')
+        OR (COALESCE(e.presentation_not_required,0)=0 AND NOT $hasPresentation)
+        OR NOT $hasContact)" : '';
     $stmt = $conn->prepare(
         "SELECT e.id, e.event_title, e.event_start_date, e.event_end_date,
                 e.confirmation_status, e.presentation_not_required,
                 e.event_address_line_1, e.event_address_line_2,
                 e.event_city, e.event_state, e.event_zipcode, e.event_country,
-                o.organization_name,
-                (SELECT COUNT(*) FROM presentations presentation
-                 WHERE presentation.engagement_id = e.id
-                   AND presentation.is_archived = 0) AS active_presentation_count,
-                (SELECT COUNT(DISTINCT event_contact.contact_id)
-                 FROM engagement_contacts event_contact
-                 INNER JOIN contacts contact
-                         ON contact.id = event_contact.contact_id
-                        AND contact.is_deleted = 0
-                 INNER JOIN contact_organizations affiliation
-                         ON affiliation.contact_id = contact.id
-                        AND affiliation.organization_id = e.organization_id
-                 WHERE event_contact.engagement_id = e.id) AS assigned_contact_count,
-                COUNT(*) OVER() AS dashboard_total
-         FROM engagements e
+                o.organization_name, upcoming.dashboard_total,
+                $hasPresentation AS active_presentation_count,
+                $hasContact AS assigned_contact_count
+         FROM (
+             SELECT e.id, COUNT(*) OVER() AS dashboard_total
+             FROM engagements e
+             INNER JOIN organizations o ON o.id = e.organization_id
+             WHERE e.is_deleted = 0 AND e.lifecycle_status = 'active'
+               AND e.event_end_date >= ? AND e.event_start_date <= ?
+               {$filter}
+             ORDER BY e.event_start_date, e.id
+             LIMIT {$limit} OFFSET {$offset}
+         ) upcoming
+         INNER JOIN engagements e ON e.id = upcoming.id
          INNER JOIN organizations o ON o.id = e.organization_id
-         WHERE e.is_deleted = 0
-           AND e.lifecycle_status = 'active'
-           AND e.event_end_date >= ?
-           AND e.event_start_date <= ?
-         ORDER BY e.event_start_date, e.id
-         LIMIT {$limit}"
+         ORDER BY e.event_start_date, e.id"
     );
     if (!$stmt) {
         throw new RuntimeException('Unable to prepare upcoming dashboard engagements.');

@@ -40,8 +40,14 @@ $suffix='functional-'.bin2hex(random_bytes(5));
 $password=bin2hex(random_bytes(16));
 $conn->execute_query("INSERT INTO users(username,password,role) VALUES (?,?,'editor')",[$suffix,password_hash($password,PASSWORD_DEFAULT)]);
 $uid=(int)$conn->insert_id;
-$login=$request('login.php'); $login=$request('login.php',['csrf_token'=>workflowHidden($login['body'],'csrf_token'),'username'=>$suffix,'password'=>$password]);
-$login=finishIntegrationTestEnrollment($request,$login); workflowExpect($login['status']===302,'Editor login');
+$signIn = static function () use ($request, $suffix, $password): void {
+    $form = $request('login.php');
+    $login = $request('login.php', ['csrf_token'=>workflowHidden($form['body'], 'csrf_token'),
+        'username'=>$suffix, 'password'=>$password]);
+    $login = finishIntegrationTestEnrollment($request, $login);
+    workflowExpect($login['status'] === 302, 'Workflow login');
+};
+$signIn();
 $_SESSION['user_id']=$uid;
 $data=normalizeBookingInquiryInput($conn,['title'=>$suffix,'event_type'=>'conference','source'=>'other','priority'=>'normal','owner_user_id'=>$uid,'next_action'=>'Call host','next_action_due_date'=>applicationBusinessDate()]);
 $id=createBookingInquiry($conn,$data,$uid,$suffix);
@@ -99,6 +105,19 @@ workflowExpect($pageStates[$emailTaskId]['label']===$state['label'],'Task page r
 $queue=$request('tasks.php?scope=everyone&view=all&task_id='.$emailTaskId);
 workflowExpect($queue['status']===200 && str_contains($queue['body'],'Reply received — review needed'),
     'Task page renders the batched reply label');
+for ($gap=2; $gap<=101; ++$gap) {
+    $conn->execute_query("INSERT INTO inbound_email_messages(transport,transport_key,deduplication_hash,gateway_address,sender_address,to_addresses,cc_addresses,subject,received_at,body_text,attachment_names,raw_headers,status) VALUES ('file',?,UNHEX(SHA2(?,256)),'inbound@example.test','host@example.test','[]','[]','Reply',DATE_ADD(UTC_TIMESTAMP(),INTERVAL $gap SECOND),'Yes','[]',?,'processed')",[$suffix.$gap,$suffix.$gap,'Subject: <functional-test@example.test>']);$inbound=(int)$conn->insert_id;
+    $conn->execute_query('INSERT INTO booking_inquiry_chron_entries(booking_inquiry_id,inbound_email_message_id,entry_text) VALUES (?,?,?)',[$id,$inbound,'Unrelated']);
+    if ($gap>=100) {
+        workflowExpect(emailFollowUpState($conn,$messageId)['reply_id']===$reply
+            && emailFollowUpStatesForTasks($conn,[$emailTaskId])[$emailTaskId]['label']==='Reply received — review needed',
+            'The filed reply survives 99 and 100 newer unrelated entries');
+    }
+}
+$conn->begin_transaction();
+$conn->execute_query('DELETE FROM booking_inquiry_chron_entries WHERE booking_inquiry_id=? AND inbound_email_message_id=?',[$id,$reply]);
+workflowExpect(emailFollowUpState($conn,$messageId)['reply_id']===null,'A detached reply or a subject-only reference is insufficient');
+$conn->rollback();
 $conn->execute_query("UPDATE follow_up_tasks SET status='completed', completed_at=CURRENT_TIMESTAMP(6) WHERE id=?",[$emailTaskId]);
 $pageStates=emailFollowUpStatesForTasks($conn,[$emailTaskId]);
 workflowExpect($pageStates[$emailTaskId]['label']==='Follow-up closed','Task page keeps closed email follow-up label');
@@ -111,7 +130,8 @@ require_once $source . '/map_helpers.php';
 $inquiry=fetchBookingInquiry($conn,$id);$data['preferred_start_date']='2027-02-01';$data['preferred_end_date']='2027-02-02';
 updateBookingInquiry($conn,$id,$data,$inquiry['updated_at']);$inquiry=fetchBookingInquiry($conn,$id);
 $linked=(int)$inquiry['next_action_task_id'];
-$converted=convertBookingInquiry($conn,$id,$inquiry['updated_at'],true,[$linked],$uid,$suffix,'carry_forward');
+$converted=convertBookingInquiry($conn,$id,$inquiry['updated_at'],bookingInquiryConflictKey(
+    bookingInquiryDateConflicts($conn,$inquiry['preferred_start_date'],$inquiry['preferred_end_date'],$id)),[],$uid,$suffix,'carry_forward');
 workflowExpect($converted['next_action_task_id']===$linked && $converted['moved_task_count']===1,'Conversion moves linked next action without duplicating it');
 workflowExpect((int)fetchFollowUpTask($conn,$linked)['engagement_id']===$converted['engagement_id'],'Converted task belongs to new event');
 $orgPage=$request('add_organization.php');
@@ -121,6 +141,11 @@ workflowExpect(str_contains($blocked['body'],'Review possible existing records')
 $before=(int)$conn->execute_query('SELECT COUNT(*) AS total FROM organizations WHERE organization_name=?',[$suffix])->fetch_assoc()['total'];
 workflowExpect($before===1,'Duplicate warning creates no record');
 $conn->execute_query("UPDATE users SET role='reviewer' WHERE id=?",[$uid]);
+$stale = $request('task_bulk.php', ['csrf_token'=>workflowHidden($queue['body'], 'csrf_token'), 'action'=>'review']);
+workflowExpect($stale['status'] === 302 && str_contains($stale['headers'], 'Location: login.php'), 'Role change requires a fresh login');
+$signIn();
+$queue = $request('tasks.php');
+workflowExpect($queue['status'] === 200, 'Reviewer can read tasks after reauthentication');
 workflowExpect($request('task_bulk.php',['csrf_token'=>workflowHidden($queue['body'],'csrf_token'),'action'=>'review'])['status']===403,'Reviewer cannot bulk update');
 @unlink($cookies);
 echo "Functional workflow integration tests passed.\n";

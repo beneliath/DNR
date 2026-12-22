@@ -2,6 +2,7 @@ FROM composer:2@sha256:d8f6343d3fae98107426bc49163ccad46ef85aabd4a27d80a74401fab
 
 WORKDIR /app
 COPY composer.json composer.lock ./
+COPY resources/pdf-fonts/ resources/pdf-fonts/
 RUN --mount=type=cache,target=/tmp/composer-cache \
     COMPOSER_CACHE_DIR=/tmp/composer-cache composer install \
     --no-dev \
@@ -48,7 +49,7 @@ RUN dnr_saved_apt_mark="$(apt-mark showmanual)" \
         | cut -d: -f1 \
         | sort -u \
         | xargs -r apt-mark manual \
-    && apt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=false \
+    && apt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=false linux-libc-dev \
     && rm -rf /var/lib/apt/lists/*
 
 # The optional coach tunnel uses this same qualified release image.
@@ -67,7 +68,7 @@ RUN a2enconf zz-dnr-security zz-dnr-capacity zz-dnr-short-links \
 COPY --from=dependencies /app/vendor/ /opt/dnr/vendor/
 COPY VERSION /opt/dnr/VERSION
 RUN install -d -m 0755 /opt/dnr/bin /opt/dnr/backup-public /opt/dnr/geoip \
-    && install -d -o www-data -g www-data -m 0700 /var/lib/dnr/files /var/lib/dnr/backups /var/lib/dnr/backup-work /var/lib/dnr/audience-exports
+    && install -d -o www-data -g www-data -m 0700 /var/lib/dnr/passkeys /var/lib/dnr/files /var/lib/dnr/backups /var/lib/dnr/backup-work /var/lib/dnr/audience-exports
 COPY --from=audience-geoip --chmod=0444 /tmp/dbip-city-lite.mmdb /opt/dnr/geoip/dbip-city-lite.mmdb
 COPY docker/dbip-city-NOTICE /opt/dnr/geoip/NOTICE
 COPY --chmod=0644 scripts/compile_device_detector_yaml.php /opt/dnr/bin/compile_device_detector_yaml.php
@@ -114,6 +115,10 @@ COPY --chmod=0644 deployments/moed/application.yaml /opt/dnr/config/application.
 
 # Copy the PHP source code into Apache’s document root
 COPY src/ /var/www/html/
+# Verify and freeze walkthroughs in the same immutable layer as the manual.
+# Development's source bind mount replaces this file along with its inputs.
+RUN php -r 'require "/var/www/html/ai_coach_helpers.php"; echo "<?php return ",var_export(aiCoachWalkthroughPayload(),true),";";' \
+    > /var/www/html/data/ai-coach-walkthroughs.php
 
 # Add immutable source metadata last so changing only the commit does not
 # invalidate the expensive dependency and PHP-extension build layers.

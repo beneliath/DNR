@@ -1,0 +1,13 @@
+# Always apply last in development SMTP modes. Both senders read the same approved file.
+services:
+  web:
+    environment: &local-policy
+      DNR_OUTBOUND_EMAIL_POLICY_REQUIRED: "1"
+      DNR_OUTBOUND_EMAIL_POLICY_FILE: /run/secrets/local_outbound_recipient_policy
+    secrets: [local_outbound_recipient_policy]
+  mail-dispatch:
+    environment: *local-policy
+    secrets: [local_outbound_recipient_policy]
+secrets:
+  local_outbound_recipient_policy:
+    file: ${DNR_LOCAL_RECIPIENT_POLICY_FILE:-./var/deployment/main-local/recipient-guard.json}

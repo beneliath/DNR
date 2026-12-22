@@ -22,12 +22,13 @@
         "aws/aws-sdk-php": "^3.0",
         "endroid/qr-code": "~6.1.3",
         "giggsey/libphonenumber-for-php": "^9.0",
+        "lbuchs/webauthn": "^2.2",
         "matomo/device-detector": "^6.5",
         "maxmind-db/reader": "^1.13",
         "setasign/fpdi": "^2.6",
         "spomky-labs/otphp": "^11.4",
         "symfony/yaml": "^8.1",
-        "tecnickcom/tcpdf": "^6.11",
+        "tecnickcom/tcpdf": "^7.0",
         "zbateson/mail-mime-parser": "^4.0.3"
     },
     "config": {
@@ -39,12 +40,13 @@
         "phpstan/phpstan": "^2.1"
     },
     "scripts": {
+        "post-autoload-dump": "@php resources/pdf-fonts/build.php -i resources/pdf-fonts/",
         "lint": "sh scripts/lint_php.sh",
         "analyse": [
             "phpstan analyse --no-progress --debug --memory-limit=512M",
             "phpstan analyse --configuration=phpstan-helpers.neon --no-progress --debug --memory-limit=512M",
             "phpstan analyse --configuration=phpstan-modern-routes.neon --no-progress --debug --memory-limit=512M",
-            "phpstan analyse --configuration=phpstan-routes.neon --no-progress --debug --memory-limit=512M"
+            "phpstan analyse --configuration=phpstan-routes.neon --no-progress --debug --memory-limit=1024M"
         ],
         "test": "sh scripts/run_tests.sh",
         "check": [

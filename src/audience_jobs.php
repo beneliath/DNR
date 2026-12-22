@@ -63,7 +63,23 @@ trait AudienceJobs
     {
         return $this->transaction(function()use($parsed,$name){
             $this->write('INSERT INTO marketing_jobs (audience_id,job_type,name,actor_user_id,actor_label,params_json,total) VALUES (?,\'import\',?,?,?,?,?)',[$this->audienceId,mb_substr($name,0,180),$this->actorId,$this->actorLabel,json_encode(['headers'=>$parsed['headers']],JSON_THROW_ON_ERROR),count($parsed['rows'])]);$id=(int)$this->db->insert_id;
-            foreach($parsed['rows']as$i=>$row)$this->write('INSERT INTO marketing_job_items (job_id,source_row,payload_json) VALUES (?,?,?)',[$id,$i+2,json_encode($row,JSON_THROW_ON_ERROR)]);return $id;
+            $values = [];
+            $bytes = 0;
+            $flush = function () use (&$values, &$bytes): void {
+                if (!$values) return;
+                $slots = implode(',',array_fill(0,intdiv(count($values),3),'(?,?,?)'));
+                $this->write('INSERT INTO marketing_job_items (job_id,source_row,payload_json) VALUES '.$slots,$values);
+                $values = [];
+                $bytes = 0;
+            };
+            foreach ($parsed['rows'] as $i=>$row) {
+                $payload = json_encode($row,JSON_THROW_ON_ERROR);
+                if (count($values)>=600 || $bytes+strlen($payload)>1048576) $flush();
+                array_push($values,$id,$i+2,$payload);
+                $bytes += strlen($payload);
+            }
+            $flush();
+            return $id;
         });
     }
     public function createImportTag(int $id,array $input):array
@@ -94,7 +110,7 @@ trait AudienceJobs
                     throw new InvalidArgumentException('Match both Donation Date / Timestamp and Donation Amount to import giving.');
                 }
                 if (!in_array('donation_status', $mapping, true) && !$donationsConcluded) {
-                    throw new InvalidArgumentException('Map Donation Status or confirm that the donations are paid or batched.');
+                    throw new InvalidArgumentException('Map Donation Status or confirm that all gifts are Paid, Batched, or Transfer Pending.');
                 }
             }
             $status=audienceText($input,'import_status')?:($job['params']['status']??'non-subscribed');if(!in_array($status,['non-subscribed','subscribed','unsubscribed'],true))throw new InvalidArgumentException('Choose a valid import subscription status.');
@@ -170,7 +186,11 @@ trait AudienceJobs
                 $allowCleanedResubscribe=$actor&&$actor['account_status']==='active'&&in_array($actor['role'],['admin','editor'],true);
             }
             $this->write("UPDATE marketing_jobs SET state='processing' WHERE id=?",[$id]);
-            $items=$this->all('SELECT * FROM marketing_job_items WHERE job_id=? AND state=\'pending\' ORDER BY id LIMIT ?',[$id,max(1,min(100,$limit))]);
+            // The parent is locked for the whole batch. Both item state and
+            // progress commit together, so a rollback cannot double count.
+            $items=$this->all("SELECT * FROM marketing_job_items FORCE INDEX (idx_marketing_job_pending)
+                WHERE job_id=? AND state='pending' ORDER BY id LIMIT ?",[$id,max(1,min(100,$limit))]);
+            $stats = $job;
             foreach($items as$item){$state='updated';$error='';$result=null;$personId=$item['contact_id'];$version=null;
                 try{$out=$this->transaction(function()use($job,$item,$allowCleanedResubscribe){$raw=audienceJson($item['payload_json']);
                     if($job['job_type']==='import')return $this->importItem($job,$item,$raw);
@@ -180,8 +200,16 @@ trait AudienceJobs
                 });$state=$out['state'];$personId=$out['person_id']??$personId;$version=$out['version']??null;$result=$out['result']??null;
                 }catch(InvalidArgumentException $exception){$state='error';$error=mb_substr($exception->getMessage(),0,500);}
                 $this->write('UPDATE marketing_job_items SET state=?,contact_id=?,applied_version=?,result_json=?,error_message=? WHERE id=?',[$state,$personId,$version,$result===null?null:json_encode($result,JSON_THROW_ON_ERROR),$error,$item['id']]);
+                ++$stats['processed'];
+                $counter = match ($state) {
+                    'updated','exported'=>'updated', 'added'=>'added', 'error'=>'errors', 'skipped','undone'=>'skipped',
+                };
+                ++$stats[$counter];
             }
-            $stats=$this->one("SELECT COUNT(*) total,SUM(state<>'pending') processed,SUM(state='added') added,SUM(state IN ('updated','exported')) updated,SUM(state IN ('skipped','undone')) skipped,SUM(state='error') errors FROM marketing_job_items WHERE job_id=?",[$id]);
+            // Reconcile at completion and on resuming an interrupted legacy job.
+            if (!$items || $stats['processed'] >= $stats['total'] || ($job['state']==='queued' && (int)$job['processed']>0)) {
+                $stats=$this->one("SELECT COUNT(*) total,SUM(state<>'pending') processed,SUM(state='added') added,SUM(state IN ('updated','exported')) updated,SUM(state IN ('skipped','undone')) skipped,SUM(state='error') errors FROM marketing_job_items WHERE job_id=?",[$id]);
+            }
             $state=(int)$stats['processed']===(int)$stats['total']?'complete':'processing';
             $this->write('UPDATE marketing_jobs SET state=?,processed=?,added=?,updated=?,skipped=?,errors=?,error_message=\'\' WHERE id=?',[$state,(int)$stats['processed'],(int)$stats['added'],(int)$stats['updated'],(int)$stats['skipped'],(int)$stats['errors'],$id]);return $this->job($id);
         });

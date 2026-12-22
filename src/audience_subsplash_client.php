@@ -10,9 +10,25 @@ final class SubsplashException extends RuntimeException
 /** Read-only resource client. Credentials never enter URLs, logs, or exception messages. */
 final class SubsplashClient
 {
-    public function __construct(private readonly string $clientId, public array $credentials, private readonly mixed $transport = null) {}
+    public function __construct(private readonly string $clientId, public array $credentials, private readonly mixed $transport = null, private readonly mixed $observe = null) {}
 
     private function request(string $url, ?string $body, array $headers): array
+    {
+        $start = hrtime(true);
+        try {
+            $response = $this->send($url, $body, $headers);
+            return $response;
+        } finally {
+            if ($this->observe !== null) {
+                ($this->observe)(basename(parse_url($url, PHP_URL_PATH)), (int)($response['status'] ?? 0),
+                    (int)round((hrtime(true) - $start) / 1000000), $this->retry);
+            }
+        }
+    }
+
+    private bool $retry = false;
+
+    private function send(string $url, ?string $body, array $headers): array
     {
         if ($this->transport !== null) return ($this->transport)($url, $body, $headers);
         $curl = curl_init($url); $data = ''; $retry = 300;
@@ -44,8 +60,9 @@ final class SubsplashClient
 
     public function get(string $path, array $query): array
     {
-        if (!in_array($path, ['/donations/v1/donations', '/people/v1/profiles'], true)) throw new LogicException('Unsupported Subsplash resource.');
+        if (!in_array($path, ['/donations/v1/donations', '/people/v1/profiles', '/donations/v1/recurring-donations', '/payments/v1/funds'], true)) throw new LogicException('Unsupported Subsplash resource.');
         for ($attempt = 0; $attempt < 2; ++$attempt) {
+            $this->retry = $attempt > 0;
             if (empty($this->credentials['token']) || ($this->credentials['expires_at'] ?? 0) <= time() + 30) {
                 $token = $this->decode($this->request('https://api.subsplash.com/tokens/v1/token', http_build_query([
                     'grant_type'=>'client_credentials', 'client_id'=>$this->clientId, 'client_secret'=>$this->credentials['secret'],
@@ -80,19 +97,62 @@ function subsplashCollection(array $response, string $kind): array
     return [$rows, $total];
 }
 
-/** Match existing CSV semantics: completed USD gifts, net of fees; no guessed FX or refund accounting. */
+/** Optional contact details never turn a valid gift into a failed download. */
+function subsplashProfileDetails(array $row): array
+{
+    $details = ['address'=>null,'phone'=>''];
+    $address = $row['_embedded']['address'] ?? null;
+    if (is_array($address) && empty($address['deleted_at']) && (!isset($address['org_key']) || $address['org_key'] === ($row['org_key'] ?? null)) && is_string($address['street'] ?? null) && trim($address['street']) !== '') {
+        $lines = preg_split('/\R/u', trim($address['street']));
+        $parts = ['address1'=>array_shift($lines),'address2'=>implode(', ', $lines),'city'=>$address['city']??'',
+            'region'=>$address['state']??'','postal_code'=>$address['postal_code']??'','country'=>$address['country']??''];
+        if (count(array_filter($parts, static fn($value) => !is_string($value) || mb_strlen($value) > 300 || preg_match('/[\r\n]/', $value))) === 0) $details['address'] = $parts;
+    }
+    $number = $row['phone_number'] ?? null;
+    if (is_array($number) && is_string($number['country']['calling_code'] ?? null) && is_string($number['significant'] ?? null)) {
+        $phone = $number['country']['calling_code'].$number['significant'];
+        if (preg_match('/^\+[1-9][0-9]{7,14}$/D', $phone)) $details['phone'] = $phone;
+    }
+    if ($details['phone'] === '' && is_string($row['phone'] ?? null) && preg_match('/^\+?[0-9]{7,15}$/D', $row['phone'])) $details['phone'] = $row['phone'];
+    return $details;
+}
+
+/** Only retain the reporting category, never an instrument ID, description or digits. */
+function subsplashPaymentMethod(array $row): ?string
+{
+    foreach ([$row['instrument_type'] ?? null, $row['_embedded']['instrument']['type'] ?? null] as $type) {
+        if (!is_string($type) || trim($type)==='') continue;
+        return match (strtolower(trim($type))) {
+            'visa','mastercard','american express','discover','jcb','diners club','card'=>'card',
+            'ach'=>'ach', 'check'=>'check', 'cash'=>'cash',
+            default=>'other',
+        };
+    }
+    return null;
+}
+
+/** Processed USD gifts and the dashboard-only details of pending ACH payments. */
 function subsplashGift(array $row, string $org): array
 {
     $id = subsplashUuid($row['id'] ?? null);
     if (($row['org_key'] ?? null) !== $org) throw new SubsplashException('Subsplash returned data for a different organization.');
-    $status = $row['status'] ?? '';
-    if (!in_array($status, ['paid','batched','pending','transfer pending','transfer_pending','failed','refunded','partial refund','disputed','deleted'], true)) throw new SubsplashException('Subsplash returned an unknown donation status.');
+    $status = is_string($row['status'] ?? null) ? strtolower(trim($row['status'])) : '';
     $gift = ['id'=>$id, 'profile_id'=>null, 'donated_at'=>null, 'amount'=>null, 'status'=>$status, 'reason'=>''];
-    if (!in_array($status, ['paid','batched'], true)) return $gift;
-    // A paid status can still have refunds. Exclude these just as refunded statuses,
-    // and report them explicitly; fee refunds are not defined by the published API.
-    $refunds = $row['_embedded']['refunds'] ?? null;
-    if (!is_array($refunds) || !array_is_list($refunds)) throw new SubsplashException('Subsplash omitted requested refund information.');
+    $method = subsplashPaymentMethod($row);
+    $pendingAch = $status === 'pending' && $method === 'ach';
+    if (!$pendingAch && !in_array($status, AUDIENCE_PROCESSED_DONATION_STATUSES, true)) {
+        if (!in_array($status, ['pending','failed','refunded','partial refund','disputed','deleted'], true)) {
+            throw new SubsplashException('Subsplash returned an unknown donation status.');
+        }
+        return $gift;
+    }
+    // Subsplash omits this optional HAL relationship when a donation has no refunds,
+    // even with include=refunds. Present refunds still exclude a processed gift. Malformed
+    // relationship data must never be treated as an empty refund list.
+    $embedded = $row['_embedded'] ?? [];
+    if (!is_array($embedded)) throw new SubsplashException('Subsplash returned invalid donation details.');
+    $refunds = array_key_exists('refunds', $embedded) ? $embedded['refunds'] : [];
+    if (!is_array($refunds) || !array_is_list($refunds)) throw new SubsplashException('Subsplash returned invalid refund information.');
     if ($refunds) { $gift['reason'] = 'Refunded gifts are excluded from giving totals.'; return $gift; }
     $money = $row['total_amount'] ?? []; $fee = $row['total_fee'] ?? [];
     if (($money['currency'] ?? null) !== 'USD' || ($fee['currency'] ?? null) !== 'USD') {
@@ -103,12 +163,41 @@ function subsplashGift(array $row, string $org): array
     $net = $money['value'] - $fee['value'];
     if ($net === 0) { $gift['reason'] = 'The donation has no positive net amount.'; return $gift; }
     $profile = $row['_embedded']['profile']['id'] ?? null;
-    if ($profile === null) { $gift['reason'] = 'The donation has no donor profile.'; return $gift; }
-    $gift['profile_id'] = subsplashUuid($profile);
+    // A gift can lack a donor. Keep its financial details in the snapshot.
+    // Publication to a connection still requires a matched profile.
+    if ($profile !== null) $gift['profile_id'] = subsplashUuid($profile);
     $date = $row['auth_date'] ?? '';
     if (!is_string($date) || !preg_match('/(?:Z|[+-]\d{2}:?\d{2})$/D', $date)) throw new SubsplashException('Subsplash returned a donation timestamp without a UTC offset.');
     try { $gift['donated_at'] = audienceDonationTimestamp($date, '', 'UTC'); }
     catch (InvalidArgumentException) { throw new SubsplashException('Subsplash returned an invalid donation timestamp.'); }
-    $gift['amount'] = intdiv($net, 100).'.'.str_pad((string)($net % 100), 2, '0', STR_PAD_LEFT);
+    // Only positive posted amounts enter contact history and trigger donation events.
+    // Keep pending ACH in the snapshot with exact gross and fee cents until it clears.
+    if (!$pendingAch) $gift['amount'] = intdiv($net, 100).'.'.str_pad((string)($net % 100), 2, '0', STR_PAD_LEFT);
+    $gift['gross_cents'] = $money['value'];
+    $gift['fee_cents'] = $fee['value'];
+    $gift['payment_method'] = $method;
+    $gift['frequency'] = in_array($row['frequency'] ?? '', ['one_time','recurring'], true) ? $row['frequency'] : null;
+    // A donor may have multiple independent recurring plans, including ones for the same amount.
+    $gift['recurring_id'] = $gift['frequency'] === 'recurring' && isset($embedded['recurring']['id'])
+        ? subsplashUuid($embedded['recurring']['id']) : null;
+    $gift['designations'] = subsplashDesignations($row, $money['value']);
     return $gift;
+}
+
+/** Preserve actual split allocations. Never attribute the entire gift to each fund. */
+function subsplashDesignations(array $row, ?int $expected = null): ?string
+{
+    $parts = $row['designations'] ?? [];
+    if (!is_array($parts) || !array_is_list($parts) || !$parts) return null;
+    $result = [];
+    foreach ($parts as $part) {
+        $amount = $part['amount'] ?? null;
+        if (($amount['currency'] ?? null) !== 'USD' || !is_int($amount['value'] ?? null)
+            || $amount['value'] < 0 || $amount['value'] > 999999999999) return null;
+        try { $id = subsplashUuid($part['fund'] ?? null); }
+        catch (SubsplashException) { return null; }
+        $result[$id] = ($result[$id] ?? 0) + $amount['value'];
+    }
+    if ($expected !== null && array_sum($result) !== $expected) return null;
+    return json_encode($result, JSON_THROW_ON_ERROR);
 }

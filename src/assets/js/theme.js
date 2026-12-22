@@ -15,18 +15,7 @@
         });
     }
 
-    window.toggleTheme = function () {
-        document.documentElement.classList.toggle('dark-mode');
-        const isDark = document.documentElement.classList.contains('dark-mode');
-        localStorage.setItem('theme', isDark ? 'dark' : 'light');
-        updateThemeControls();
-    };
-
     new MutationObserver(updateThemeControls).observe(document.documentElement, {attributes:true, attributeFilter:['class']});
-
-    const savedTheme = localStorage.getItem('theme');
-    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-    document.documentElement.classList.toggle('dark-mode', savedTheme === 'dark' || (!savedTheme && prefersDark));
     updateThemeControls();
 
     if (document.readyState === 'loading') {

@@ -1,0 +1,83 @@
+@media screen and (forced-colors: none) {
+  @font-face {
+    font-family: "MOED Christmas";
+    src: url("../../christmas/script.woff2") format("woff2");
+    font-display: swap;
+    font-weight: 700;
+  }
+  .christmas-greeting + .dashboard-name {
+    font-family: "MOED Christmas", var(--workspace-font);
+    letter-spacing: normal;
+    font-weight: 700;
+    color: #ed1230;
+    filter: url("../../christmas/name-outline.svg#edge");
+  }
+  @supports (background-clip: text) {
+    .christmas-greeting + .dashboard-name {
+      /* Leave room for accents and the ends of the script strokes. */
+      padding: .2em .24em .18em .18em;
+      margin-inline-start: -.18em;
+      background:
+        linear-gradient(27deg, transparent 40%, #fff9f1 41% 44%, transparent 45% 48%, #fff9f1 49% 56%, transparent 57%) .72em -.04em / .52em 1.2em no-repeat,
+        linear-gradient(#e5092e 21%, #ff3640 39%, #ed1230 55%, #bd0327 70%);
+      background-clip: text;
+      color: transparent;
+    }
+  }
+  .christmas-greeting {
+    white-space: nowrap;
+    line-height: 1.65;
+    padding: .28em .56em .28em 0;
+    margin-inline-end: -.12em;
+    color: transparent;
+    background: url("../../christmas/greeting.svg") center / contain no-repeat;
+  }
+  html:not(.dark-mode) .christmas-greeting {
+    filter: drop-shadow(0 .025em .018em #8a123945);
+  }
+
+  .sign-in-art::after,
+  .verification-art::after,
+  .dashboard-heading::after,
+  .analytics-workspace .audience-overview::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    user-select: none;
+    top: 0;
+    right: 0;
+    width: min(24%, 265px);
+    aspect-ratio: 480/284;
+    background: url("../../christmas/corner.webp") center top / contain no-repeat;
+  }
+  .sign-in-art::after, .verification-art::after {
+    right: auto;
+    left: 0;
+    transform: scaleX(-1);
+  }
+  .sign-in-art::after { width: min(70%, 70vh, 530px); }
+  /* Leave the centered verification card and its shadow clear. */
+  .verification-art::after { width: min(50% - 240px, 30vw, 44vh, 530px); }
+  .dashboard-heading::after, .analytics-workspace .audience-overview::after { z-index: -1; }
+  .analytics-workspace .audience-overview::after { width: min(22%, 230px); }
+  @container dashboard (max-width: 680px) {
+    .dashboard-heading::after { width: clamp(0px, 100% - 15.5rem, 76px); }
+  }
+  @container dashboard (max-width: 305px) {
+    .dashboard-heading::after { content: none; }
+  }
+  @media (max-width: 760px) {
+    .sign-in-art::after { width: min(49%, 34vh); }
+    .analytics-workspace .audience-overview::after { content:none; }
+  }
+  @media (max-width: 640px) {
+    /* The motion and theme controls occupy the two top corners on phones. */
+    .verification-art::after {
+      left: 50%;
+      transform: translateX(-50%);
+      width: 92px;
+      aspect-ratio: 180/130;
+      background-image: url("../../christmas/drops.webp");
+    }
+  }
+}

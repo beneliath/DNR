@@ -8,16 +8,19 @@ const { execFileSync } = require('node:child_process');
 const { chromium } = require(process.env.DNR_PLAYWRIGHT_MODULE || 'playwright');
 const root = path.resolve(__dirname, '../..');
 
-function calendar(month) {
+function calendar(month,day='') {
+    assert.match(month,/^\d{4}-\d\d$/);
+    assert.ok(!day || /^\d{4}-\d\d-\d\d$/.test(day));
     return execFileSync('php', ['-r', `
         require 'src/calendar_helpers.php';
         $calendar_month = calendarMonthContext(${JSON.stringify(month)}, '2026-10-13');
         $calendar_day = calendarDayContext($calendar_month['month'] . '-13', '2026-10-13');
         $calendar_view_mode = 'everything';
-        $has_requested_day = false;
+        $agenda_fragment = (bool) ${JSON.stringify(day)};
+        if ($agenda_fragment) $calendar_day = calendarDayContext(${JSON.stringify(day)}, '2026-10-13');
+        $has_requested_day = $agenda_fragment;
         $calendar_viewer_error = '';
-        $calendar_month_event_count = $calendar_month_birthday_count = 1;
-        $calendar_month_task_count = 46;
+        $calendar_month_counts = ['event' => 2, 'media' => 1, 'birthday' => 1, 'task' => 46];
         $calendar_task_status_labels = ['open' => 'Open'];
         $calendar_task_priority_labels = ['high' => 'High'];
         $can_manage_calendar_tasks = true;
@@ -26,6 +29,11 @@ function calendar(month) {
             ['id' => 42, 'event_title' => 'Leadership gathering', 'confirmation_status' => 'confirmed'],
             ['id' => 7, 'calendar_item_type' => 'birthday', 'contact_first_name' => 'Alex', 'contact_last_name' => 'Rivera']
         ]];
+        $calendar_events_by_date[$calendar_month['month'] . '-12'] = [
+            ['id' => 15, 'event_title' => 'Conference', 'confirmation_status' => 'confirmed'],
+            ['id' => 4, 'event_title' => 'Video', 'calendar_item_type' => 'media', 'platform' => 'YouTube',
+                'published_at' => $calendar_month['month'] . '-12 11:15:00', 'speaker_name' => 'Jordan']
+        ];
         $calendar_tasks_by_date = [];
         foreach ([13, 17, 28] as $number) {
             $date = $calendar_month['month'] . '-' . $number;
@@ -52,7 +60,8 @@ function calendar(month) {
                 const file = path.join(root, 'src', url.pathname);
                 return route.fulfill({ body: fs.readFileSync(file), contentType: file.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8' });
             }
-            const markup = calendar(url.searchParams.get('month') || '2026-10');
+            const day = url.searchParams.get('fragment')==='agenda' ? url.searchParams.get('day') : '';
+            const markup = calendar(day ? day.slice(0,7) : url.searchParams.get('month') || '2026-10', day);
             if (url.searchParams.has('fragment')) return route.fulfill({ contentType: 'text/html; charset=utf-8', body: markup });
             return route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!doctype html><html><head>'
                 + '<meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -68,6 +77,23 @@ function calendar(month) {
         const trigger = cell('2026-10-13').locator('.calendar-day-toggle');
         const panel = page.locator('#calendar-day-popover');
         await trigger.waitFor();
+        const media = cell('2026-10-12').locator('.calendar-event-media');
+        assert.equal(await media.getAttribute('href'), 'media.php?id=4');
+        assert.match(await page.locator('.calendar-view-filter-media').getAttribute('href'), /show=media/);
+        for (const dark of [true, false]) {
+            await page.evaluate(on => document.documentElement.classList.toggle('dark-mode', on), dark);
+            const colors = await media.evaluate(post => {
+                const event = post.parentElement.querySelector('.calendar-event-confirmed');
+                return {
+                    border: getComputedStyle(post).borderLeftColor, background: getComputedStyle(post).backgroundColor,
+                    eventBorder: getComputedStyle(event).borderLeftColor, eventBackground: getComputedStyle(event).backgroundColor,
+                    swatches: [...document.querySelectorAll('.calendar-filter-swatch-media')].map(dot => getComputedStyle(dot).backgroundColor),
+                };
+            });
+            assert.notEqual(colors.background, colors.eventBackground);
+            assert.notEqual(colors.border, colors.eventBorder);
+            assert.deepEqual(colors.swatches, [colors.border, colors.border], 'Media and Everything show the media card color');
+        }
         assert.equal(await cell('2026-10-14').locator('button').count(), 0, 'empty dates have no popover');
         const singleTrigger = cell('2026-10-15').locator('button');
         assert.equal(await singleTrigger.count(), 1, 'a single entry also has a popover');
@@ -82,10 +108,14 @@ function calendar(month) {
         assert.ok((await trigger.boundingBox()).height <= 26, 'date control fits the fixed day heading');
         await trigger.hover();
         await panel.waitFor({ state: 'visible' });
+        await panel.locator('.calendar-item').nth(16).waitFor({state:'attached'});
+        assert.equal(await cell('2026-10-13').locator('.calendar-item').count(),3);
         assert.equal(await panel.locator('.calendar-item').count(), 17, 'every event, birthday and task appears');
         assert.match(await panel.locator('h3').textContent(), /Tuesday, October 13, 2026/);
         const sourceLinks = await cell('2026-10-13').locator('.calendar-item').evaluateAll(items => items.map(item => item.getAttribute('href')));
-        assert.deepEqual(await panel.locator('.calendar-item').evaluateAll(items => items.map(item => item.getAttribute('href'))), sourceLinks);
+        const links = await panel.locator('.calendar-item').evaluateAll(items => items.slice(0,3).map(item => item.getAttribute('href')));
+        assert.deepEqual(links.slice(0,2),sourceLinks.slice(0,2));
+        assert.equal(links[2],sourceLinks[2].replace('%23event-calendar','%26day%3D2026-10-13%23event-calendar'), 'return to the selected date');
         assert.match(await panel.locator('.calendar-task').first().textContent(), /<materials> &/);
         assert.equal(await panel.locator('materials').count(), 0, 'escaped titles remain text');
         if (process.env.DNR_CALENDAR_SCREENSHOT) await page.screenshot({ path: process.env.DNR_CALENDAR_SCREENSHOT });
@@ -103,7 +133,10 @@ function calendar(month) {
         await trigger.focus();
         await page.keyboard.press('Enter');
         await panel.waitFor({ state: 'visible' });
-        assert.equal(await panel.locator('.calendar-item').first().evaluate(item => item === document.activeElement), true);
+        // The agenda response replaces the preview links. Check focus on the final list.
+        await panel.locator('.calendar-item').nth(16).waitFor({state:'attached'});
+        assert.equal(await panel.locator('.calendar-item').first().evaluate(item => item === document.activeElement), true,
+            'keyboard focus remains on the first item after the full agenda loads');
         await page.keyboard.press('Escape');
         assert.equal(await panel.isVisible(), false);
         assert.equal(await trigger.evaluate(item => item === document.activeElement), true, 'Escape restores keyboard focus');

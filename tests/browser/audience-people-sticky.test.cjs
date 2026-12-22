@@ -1,6 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{execFileSync}=require('node:child_process');
 const {chromium}=require(process.env.DNR_PLAYWRIGHT_MODULE||'playwright');
+const checkListReload=require('./helpers/list-reload.cjs');
 const root=path.resolve(__dirname,'../..');
 (async()=>{const browser=await chromium.launch({headless:true});let checks=0;try{
  for(const viewport of [{width:1600,height:1000},{width:1600,height:600},{width:390,height:844}])for(const dark of [false,true]){
@@ -9,10 +10,11 @@ const root=path.resolve(__dirname,'../..');
    if(url.pathname==='/audience.php'){
     let html=execFileSync('php',['tests/browser/audience-counts-fixture.php',url.search.slice(1)],{cwd:root,encoding:'utf8'});
     html=html.replace('<a class="audience-skip"','<section class="account-identity-banner" aria-label="Current Account"><strong>Example account</strong><span>Primary Account</span></section><a class="audience-skip"');
+    html=html.replace('</body>','<script>window.initialPagerTop=document.querySelector("[data-audience-results] .mm-pagination").getBoundingClientRect().top</script></body>');
     return route.fulfill({contentType:'text/html',body:html});
    }
    if(url.pathname==='/admin_unlock_status.php')return route.fulfill({contentType:'application/json',body:'{"unlocked":false}'});
-   const file=path.join(root,'src',url.pathname);return fs.existsSync(file)&&fs.statSync(file).isFile()?route.fulfill({body:fs.readFileSync(file),contentType:file.endsWith('.css')?'text/css':file.endsWith('.js')?'text/javascript':'image/svg+xml'}):route.fulfill({status:404,body:''});
+   const file=path.join(root,'src',url.pathname);return fs.existsSync(file)&&fs.statSync(file).isFile()?route.fulfill({path:file}):route.fulfill({status:404,body:''});
   });
   await page.goto('https://sticky.test/audience.php?fixture_role=admin');
   const scroll=page.getByRole('region',{name:'Connections Table',exact:true}),table=page.locator('[data-people-table]');
@@ -42,13 +44,31 @@ const root=path.resolve(__dirname,'../..');
   }
   const pinned=['.account-identity-banner','.audience-topbar','.audience-page-heading','.audience-people-toolbar','.audience-counts','.audience-table-tools','[data-people-table] thead'];
   const positions=()=>page.evaluate(selectors=>selectors.map(s=>document.querySelector(s).getBoundingClientRect().top),pinned);
+  const checkRows=async()=>{
+   const metrics=await scroll.evaluate(el=>{
+    const end=el.getBoundingClientRect().top+el.clientTop+el.clientHeight;
+    const rows=Array.from(el.querySelectorAll('tbody tr'),row=>row.getBoundingClientRect());
+    const last=rows.filter(row=>row.top<end-1).at(-1);
+    const pager=el.parentElement.querySelector('.mm-pagination');
+    return {cut:last.bottom-end,gap:pager.getBoundingClientRect().top-el.getBoundingClientRect().bottom,
+     shift:pager.getBoundingClientRect().top-window.initialPagerTop,
+     square:[el,el.querySelector('table'),pager,el.parentElement.querySelector('.audience-table-tools')].every(node=>getComputedStyle(node).borderRadius==='0px')};
+   });
+   assert(Math.abs(metrics.shift)<1,'Pager moved after initial layout by '+metrics.shift);
+   assert(Math.abs(metrics.cut)<1.5,'Last visible row ends at pager '+JSON.stringify(metrics));
+   assert(Math.abs(metrics.gap)<1&&metrics.square,'No blank row or rounded inner corners');checks+=3;
+  };
+  await checkListReload(page, '.audience-table-scroll');
+  await checkRows();
   const start=await positions(),rowTop=await table.locator('tbody tr').first().evaluate(n=>n.getBoundingClientRect().top);
   assert.equal(await scroll.evaluate(n=>n.scrollHeight>n.clientHeight),true);checks++;
   await scroll.evaluate(n=>n.scrollTop=260);await page.waitForFunction(()=>document.querySelector('[data-people-table]').parentElement.scrollTop>0);
+  await checkRows();
   const after=await positions();after.forEach((top,i)=>assert(Math.abs(top-start[i])<2,`${pinned[i]} moved while rows scrolled`));checks+=pinned.length;
   assert(await table.locator('tbody tr').first().evaluate(n=>n.getBoundingClientRect().top)<rowTop-100);assert.equal(await page.evaluate(()=>scrollY),0);checks+=2;
   // Wheel at the bottom of the list cannot move the surrounding workspace.
   await scroll.evaluate(n=>n.scrollTop=n.scrollHeight);await scroll.hover();await page.mouse.wheel(0,1000);await page.waitForTimeout(80);assert.equal(await page.evaluate(()=>scrollY),0);checks++;
+  await checkRows();
   assert.equal(await page.locator('.app-footer').count(),0);checks++;
   const bottom=await page.locator('[data-audience-results]').evaluate(n=>n.getBoundingClientRect().bottom);assert(Math.abs(bottom-viewport.height)<2);checks++;
   await scroll.evaluate(n=>{n.scrollTop=0;n.scrollLeft=200;});

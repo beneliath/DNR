@@ -43,7 +43,9 @@ foreach ($source_files as $source_file) {
         continue;
     }
     $source = file_get_contents($source_file->getPathname());
-    preg_match_all('/<h[1-6][^>]*>(.*?)<\/h[1-6]>/si', $source, $heading_matches);
+    // Consume PHP expressions inside attributes so their closing tags never become heading text.
+    $count = preg_match_all('/<h[1-6]\b(?:[^<>]++|<\?.*?\?>)*+>(.*?)<\/h[1-6]>/si', $source, $heading_matches);
+    expectHeadingTitleCase($count !== false, $source_file->getFilename() . ' could not be scanned');
     foreach ($heading_matches[1] as $heading_markup) {
         if (str_contains($heading_markup, '<?') || preg_match('/[\'\"]\s*\./', $heading_markup)) {
             continue;

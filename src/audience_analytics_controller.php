@@ -6,6 +6,40 @@ function renderAudienceAnalytics(AudienceStore $store,array $audience,string $vi
     $audienceId=$store->audienceId;$id=0;$savedReport=null;
     $h=static fn($v):string=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
     $url=static fn(array $p=[]):string=>'audience.php'.($p?'?'.http_build_query($p):'');
+    if ($view==='analytics' && ($_GET['section'] ?? '')==='giving') {
+        if (!$canManage) { http_response_code(403); exit('Forbidden.'); }
+        if (!in_array($_SERVER['REQUEST_METHOD'],['GET','HEAD'],true)) { http_response_code(405); header('Allow: GET, HEAD'); return; }
+        require_once __DIR__.'/audience_giving_dashboard.php';
+        header('Cache-Control: no-store');
+        $csrf=csrfInput();
+        releaseApplicationSessionLock();
+        $now=new DateTimeImmutable('now',userDisplayTimezone());
+        try { $givingWindow=givingWindow($_GET,$now); }
+        catch (InvalidArgumentException $e) { http_response_code(400); $error=$e->getMessage(); $givingWindow=givingWindow([],$now); }
+        if (($_GET['api'] ?? '')==='thank_you_email') {
+            header('Content-Type: application/json; charset=UTF-8');
+            $id=\Dnr\Http\RequestInput::positiveInt($_GET,'id');
+            if ($error!=='' || !$id) { http_response_code(400); echo '{}'; return; }
+            $letter=$store->sentDonorEmail($id,...givingPeriodBounds($givingWindow));
+            if (!$letter) { http_response_code(404); echo '{}'; return; }
+            $letter['sent']=audienceProfileDate($letter['occurred_at']);
+            unset($letter['occurred_at']);
+            echo json_encode($letter,JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
+            return;
+        }
+        // Keep the checkpoint, its gifts and the published contact links consistent across a sync.
+        $thankYouList=($_GET['cohort'] ?? '')==='thank_you' ? $_GET : null;
+        $givingData=$store->transaction(static fn()=>givingDashboard($store,$givingWindow,$thankYouList));
+        $givingFunds=$givingData['funds'];
+        $section='giving'; $pageTitle='Giving Dashboard';
+        $themeKey=currentAccountKey().':'.$actor.':'.$audienceId;
+        $catalog=[]; $rules=['match'=>'all','rules'=>[]]; $filters=audienceListFilters([]); $segment=$job=null;
+        $workspacePageTitle=applicationPageTitle($pageTitle);
+        $workspaceHeadOptions=['styles'=>['assets/css/pages/audience.min.css','assets/css/pages/audience-analytics.min.css'],'scripts'=>['assets/js/audience.min.js']];
+        $workspaceBodyTemplate='workspace';
+        require __DIR__.'/templates/audience/page.php';
+        return;
+    }
     $reportListParams=['view'=>'analytics','section'=>'reports']+array_intersect_key($_GET,array_flip(['removed','report_search','favorites','list_page','list_size','range','start','end']));
     $reportListUrl=static fn(array $changes=[]):string=>$url(array_replace($reportListParams,$changes));
     if($_SERVER['REQUEST_METHOD']==='POST'){
@@ -140,5 +174,9 @@ function renderAudienceAnalytics(AudienceStore $store,array $audience,string $vi
     if($section==='locations')$styles[]='assets/css/map.min.css';
     // Home's server-rendered summary can paint while its lightweight controls load.
     $workspaceScript=$view==='home'?'assets/js/audience-home.min.js':'assets/js/audience.min.js';
-    ?><!doctype html><html lang="en"><?php renderPageHead(applicationPageTitle($pageTitle),['styles'=>$styles,'scripts'=>[$workspaceScript,'assets/js/audience-analytics.min.js']]);include __DIR__.'/templates/audience/workspace.php';?></html><?php
+
+    $workspacePageTitle = applicationPageTitle($pageTitle);
+    $workspaceHeadOptions = ['styles'=>$styles,'scripts'=>[$workspaceScript,'assets/js/audience-analytics.min.js']];
+    $workspaceBodyTemplate = 'workspace';
+    require __DIR__ . '/templates/audience/page.php';
 }

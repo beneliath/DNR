@@ -5,6 +5,7 @@ require_once __DIR__ . '/../vendor/autoload.php';
 require_once __DIR__ . '/../src/functions.php';
 require_once __DIR__ . '/../src/reimbursement_submission_helpers.php';
 require_once __DIR__ . '/../src/reimbursement_email_helpers.php';
+require_once __DIR__ . '/../src/reimbursement_void_message.php';
 
 $root = sys_get_temp_dir() . '/dnr-receipt-package-' . bin2hex(random_bytes(8));
 if (!mkdir($root, 0700)) throw new RuntimeException('Unable to create test storage.');
@@ -36,9 +37,8 @@ try {
     $compatibleTools = is_executable('/usr/bin/qpdf') && is_executable('/usr/bin/prlimit') && is_executable('/usr/bin/timeout');
     if ($compatibleTools) {
         $compressed = file_get_contents(__DIR__ . '/fixtures/compressed-receipt.pdf');
-        $probe = new \setasign\Fpdi\Tcpdf\Fpdi();
         try {
-            $probe->setSourceFile(\setasign\Fpdi\PdfParser\StreamReader::createByString($compressed));
+            reimbursementPdfPageCount(\setasign\Fpdi\PdfParser\StreamReader::createByString($compressed));
             throw new RuntimeException('The regression fixture must need compressed-PDF compatibility.');
         } catch (\setasign\Fpdi\PdfParser\CrossReference\CrossReferenceException $error) {
             if ($error->getCode() !== $error::COMPRESSED_XREF) throw $error;
@@ -83,8 +83,7 @@ try {
     $byExpense = [];
     foreach ($receipts as $receipt) $byExpense[$receipt['expense_id']][] = $receipt;
     $report = renderReimbursementPdf($context['request'], $context['owner'], $context['items'], $byExpense, $context['setup']);
-    $reader = new \setasign\Fpdi\Tcpdf\Fpdi();
-    $pages = $reader->setSourceFile(\setasign\Fpdi\PdfParser\StreamReader::createByString($report));
+    $pages = reimbursementPdfPageCount(\setasign\Fpdi\PdfParser\StreamReader::createByString($report));
     if ($pages !== ($compatibleTools ? 9 : 7)) throw new RuntimeException('The report must include every PDF page and image receipt.');
     if ($compatibleTools) {
         $reportPath = $root . '/report.pdf';
@@ -93,8 +92,8 @@ try {
         $process = proc_open(['/usr/bin/pdftotext', $reportPath, $textPath], [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
         if (!is_resource($process) || proc_close($process) !== 0) throw new RuntimeException('Unable to inspect generated report text.');
         $text = file_get_contents($textPath);
-        foreach (['Compressed receipt page one', 'Compressed receipt page two'] as $label) {
-            if (!str_contains($text, $label)) throw new RuntimeException('Compressed receipt text was lost from the report.');
+        foreach (['PDF receipt page one', 'PDF receipt page two', 'Compressed receipt page one', 'Compressed receipt page two'] as $label) {
+            if (!str_contains($text, $label)) throw new RuntimeException('Receipt text was lost from the report.');
         }
         if (glob(sys_get_temp_dir() . '/dnr-receipt-pdf-*')) throw new RuntimeException('A compatible receipt temporary directory leaked.');
     }
@@ -125,20 +124,30 @@ try {
         $context['setup']['bookkeeper_email'] = 'bookkeeper@example.test';
         $context['setup']['reviewer_email'] = '';
         $message = reimbursementSubmissionMessage($context, true);
+        $void = reimbursementVoidMessage($context, 'Correction', 'Example User', '2026-12-13');
+        foreach ([$message, $void] as $notice) {
+            if (preg_match('/ASCII Art Cat|\(_Y_\.\)|Do you see Him\?/', $notice['body'] . $notice['html_body'])) {
+                throw new RuntimeException('Reimbursement emails must omit the dashboard artwork and caption.');
+            }
+        }
         foreach ([$message, reimbursementSubmissionMessage($context)] as $rendered) {
             $document = \Dom\HTMLDocument::createFromString($rendered['html_body'], LIBXML_NOERROR);
+            $expenses = $document->querySelector('table.reimbursement-email-expenses');
+            if (!$expenses || !str_contains($rendered['html_body'], '/assets/daily-email-landscape-light.png')) {
+                throw new RuntimeException('Both the review and the delivered email must have the daylight banner and expense details.');
+            }
             $headings = [];
-            foreach ($document->querySelectorAll('thead th') as $heading) $headings[] = $heading->textContent;
+            foreach ($expenses->querySelectorAll('thead th') as $heading) $headings[] = $heading->textContent;
             if ($headings !== ['Date', 'Merchant / Payee', 'Account', 'Amount']) {
                 throw new RuntimeException('The email must have four expense columns.');
             }
-            $firstMemo = $document->querySelector('tbody tr:first-child td:nth-child(2) > strong + div');
+            $firstMemo = $expenses->querySelector('tbody > tr:first-child > td:nth-child(2) > strong + div');
             $firstReceipt = reimbursementReceiptPackageFilename($receipts[0]);
             if ($firstMemo?->textContent !== $memo || $firstMemo->querySelector('br') === null
                 || !str_contains($firstMemo->nextElementSibling?->textContent ?? '', $firstReceipt)) {
                 throw new RuntimeException('The payee cell must show the escaped, multiline memo above its receipt filename.');
             }
-            if ($document->querySelectorAll('tbody tr:nth-child(2) td:nth-child(2) > div')->length !== 1) {
+            if ($expenses->querySelectorAll('tbody > tr:nth-child(2) > td:nth-child(2) > div')->length !== 1) {
                 throw new RuntimeException('A blank memo must leave only the receipt block below the payee.');
             }
             if (!str_contains($rendered['body'], "Description: {$memo}\n") || substr_count($rendered['body'], 'Description: ') !== 1) {

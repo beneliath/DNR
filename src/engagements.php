@@ -273,7 +273,7 @@ if ($cursor !== null && ctype_digit((string) $cursor['id'])) {
 }
 $query_limit = $page_size;
 $pagination_from = "FROM engagements e LEFT JOIN organizations o ON e.organization_id = o.id WHERE {$pagination_where}";
-$pagination = queryPagination($conn, $pagination_from, $pagination_types, $pagination_values, $page_size, $_GET['page'] ?? null, substr($where, strlen($pagination_where)), substr($bind_types, strlen($pagination_types)), array_slice($query_values, count($pagination_values)));
+$pagination = queryPagination($conn, $pagination_from, $pagination_types, $pagination_values, $page_size, $_GET['page'] ?? null, substr($where, strlen($pagination_where)), substr($bind_types, strlen($pagination_types)), array_slice($query_values, count($pagination_values)), $listCounts[$list_status]);
 $current_page = $pagination['page'];
 $page_offset = $pagination['offset'];
 $where = $pagination_where;

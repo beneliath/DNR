@@ -7,6 +7,30 @@ require_once __DIR__ . '/reimbursement_helpers.php';
 require_once __DIR__ . '/engagement_pdf.php';
 require_once __DIR__ . '/reimbursement_pdf_receipt_helpers.php';
 
+/** TCPDF 7 uses the native engine for page import. FPDI's writer targets the old TCPDF internals. */
+final class ReimbursementReportPdf extends DnrEngagementPdf
+{
+    public function registerReceipt(string $path, int $pages): string
+    {
+        $data = file_get_contents($path);
+        if ($data === false || $pages < 1) throw new RuntimeException('Unreadable receipt.');
+        $id = $this->engine()->setImportSourceData($data, ['strict_limits' => true]);
+        if ($this->engine()->getSourcePageCount($id) !== $pages) {
+            throw new RuntimeException('Inconsistent receipt page count.');
+        }
+        return $id;
+    }
+
+    public function placeReceiptPage(string $sourceId, int $pageNumber): void
+    {
+        $page = $this->engine()->importPage($sourceId, $pageNumber);
+        $top = max(44.0, $this->GetY() + 4.0);
+        $height = max(1, $this->GetPageHeight() - 20 - $top);
+        $this->engine()->useImportedPage($page, ($this->GetPageWidth() - 180) / 2, $top, 180, $height,
+            ['align' => 'TC']);
+    }
+}
+
 /** Match the shared report typography without converting labels to uppercase. */
 function reimbursementPdfHeading(DnrEngagementPdf $pdf, string $label): void
 {
@@ -24,7 +48,7 @@ function reimbursementPdfHeading(DnrEngagementPdf $pdf, string $label): void
 /** Build the report and its receipt pages. Original files travel in the ZIP package. */
 function renderReimbursementPdf(array $request, array $owner, array $items, array $receipts, array $setup): string
 {
-    $pdf = new DnrEngagementPdf('P', 'mm', 'LETTER', true, 'UTF-8', false);
+    $pdf = new ReimbursementReportPdf('P', 'mm', 'LETTER', true, 'UTF-8', false);
     $pdf->SetCreator(applicationBrandName());
     $pdf->SetAuthor($setup['account_name']);
     $pdf->SetTitle('Reimbursement Request ' . $request['request_hash']);
@@ -94,23 +118,18 @@ function renderReimbursementPdf(array $request, array $owner, array $items, arra
             $receiptNumber++;
             $path = $receipt['package_path'] ?? persistentFilePath($receipt['storage_key']);
             if ($receipt['content_type'] === 'application/pdf') {
+                [$sourcePath, $pageCount] = reimbursementPdfReceiptSource($receipt);
                 try {
-                    $pageCount = reimbursementPdfReceiptPageCount($pdf, $receipt);
-                    if ($pageCount < 1) throw new \setasign\Fpdi\FpdiException('The PDF has no pages.');
+                    $receiptSource = $pdf->registerReceipt($sourcePath, $pageCount);
                     for ($pageNumber = 1; $pageNumber <= $pageCount; $pageNumber++) {
                         $pdf->AddPage();
                         reimbursementPdfHeading($pdf, 'Receipt ' . $receiptNumber . ' - Expense #' . $item['expense_id']
                             . ' (PDF page ' . $pageNumber . ' of ' . $pageCount . ')');
                         $pdf->MultiCell(0, 6, $item['expense_date'] . '  |  ' . $item['merchant'] . '  |  ' . reimbursementMoney((int) $item['amount_cents']) . '  |  ' . $item['coa_number'] . ' ' . $item['coa_description'], 0, 'L');
                         $pdf->MultiCell(0, 5, 'Receipt File: ' . reimbursementReceiptPackageFilename($receipt), 0, 'L');
-                        $template = $pdf->importPage($pageNumber);
-                        $size = $pdf->getTemplateSize($template);
-                        $imageTop = max(44.0, $pdf->GetY() + 4.0);
-                        $scale = min(180 / $size['width'], max(1, $pdf->GetPageHeight() - 20 - $imageTop) / $size['height']);
-                        $width = $size['width'] * $scale;
-                        $pdf->useTemplate($template, ($pdf->GetPageWidth() - $width) / 2, $imageTop, $width);
+                        $pdf->placeReceiptPage($receiptSource, $pageNumber);
                     }
-                } catch (\setasign\Fpdi\FpdiException $error) {
+                } catch (Throwable $error) {
                     throw new ReimbursementReceiptPdfException('Receipt ' . reimbursementReceiptPackageFilename($receipt)
                         . ' could not be included in the report. Save a new PDF copy of this receipt and replace the attachment, then try again.', 0, $error);
                 }

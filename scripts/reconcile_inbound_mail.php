@@ -47,6 +47,6 @@ try {
         $client->close();
     }
 } catch (Throwable $error) {
-    fwrite(STDERR, $error->getMessage() . "\n");
+    fwrite(STDERR, 'Inbound mail reconciliation failed: request ' . applicationRequestId() . "\n");
     exit(1);
 }

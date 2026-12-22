@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use setasign\Fpdi\PdfParser\CrossReference\CrossReferenceException;
+use setasign\Fpdi\PdfParser\PdfParser;
 use setasign\Fpdi\PdfParser\StreamReader;
+use setasign\Fpdi\PdfReader\PdfReader;
 
 /** Safe to show to the authorized request owner; never contains parser output or storage paths. */
 class ReimbursementReceiptPdfException extends InvalidArgumentException {}
@@ -40,23 +42,30 @@ function reimbursementCompatiblePdf(string $source): StreamReader
     }
 }
 
+function reimbursementPdfPageCount(StreamReader $stream): int
+{
+    return (new PdfReader(new PdfParser($stream)))->getPageCount();
+}
+
 /** Prepare a separate immutable derivative; the original remains the ZIP attachment. */
 function prepareReimbursementPdfReceipt(mysqli $conn, array $receipt): void
 {
     if ($receipt['content_type'] !== 'application/pdf') return;
-    $parser = new \setasign\Fpdi\Tcpdf\Fpdi();
     $reader = null;
     try {
         $handle = openPersistentFile($receipt, true);
         fclose($handle);
         $key = $receipt['storage_key'];
         try {
-            $parser->setSourceFile(persistentFilePath($key));
+            reimbursementPdfPageCount(StreamReader::createByFile(persistentFilePath($key)));
         } catch (CrossReferenceException $error) {
             if ($error->getCode() !== CrossReferenceException::COMPRESSED_XREF) throw $error;
             $reader = reimbursementCompatiblePdf(persistentFilePath($key));
-            $pages = $parser->setSourceFile($reader);
-            for ($page = 1; $page <= $pages; $page++) $parser->importPage($page);
+            $document = new PdfReader(new PdfParser($reader));
+            $pages = $document->getPageCount();
+            for ($page = 1; $page <= $pages; $page++) {
+                $document->getPage($page)->getWidthAndHeight();
+            }
             $stream = $reader->getStream();
             rewind($stream);
             $bytes = stream_get_contents($stream);
@@ -70,17 +79,19 @@ function prepareReimbursementPdfReceipt(mysqli $conn, array $receipt): void
             [$receipt['id'], $receipt['storage_key']]);
         applicationLog('warning', 'Receipt PDF preparation failed', ['receipt_id' => (int) $receipt['id'], 'type' => get_class($error)]);
     } finally {
-        $parser->cleanUp(true);
         if ($reader !== null) $reader->cleanUp();
     }
 }
 
-function reimbursementPdfReceiptPageCount(DnrEngagementPdf $pdf, array $receipt): int
+/** FPDI still checks encryption and directs compressed receipts to the verified worker copy.
+ * @return array{string,int} Local path and expected page count
+ */
+function reimbursementPdfReceiptSource(array $receipt): array
 {
     try {
         $source = persistentFilePath($receipt['storage_key']);
         try {
-            return $pdf->setSourceFile($source);
+            return [$source, reimbursementPdfPageCount(StreamReader::createByFile($source))];
         } catch (CrossReferenceException $error) {
             if ($error->getCode() !== CrossReferenceException::COMPRESSED_XREF) throw $error;
             if (empty($receipt['report_key'])) {
@@ -93,7 +104,8 @@ function reimbursementPdfReceiptPageCount(DnrEngagementPdf $pdf, array $receipt)
             $handle = openPersistentFile(['storage_key' => $receipt['report_key'],
                 'size' => $receipt['report_size'], 'checksum' => $receipt['report_checksum']], true);
             fclose($handle);
-            return $pdf->setSourceFile(persistentFilePath($receipt['report_key']));
+            $source = persistentFilePath($receipt['report_key']);
+            return [$source, reimbursementPdfPageCount(StreamReader::createByFile($source))];
         }
     } catch (ReimbursementReceiptPdfException $error) {
         throw $error;

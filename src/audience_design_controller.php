@@ -181,7 +181,12 @@ function renderAudienceDesignWorkspace(AudienceStore $store,array $audience,stri
         $designerConfig=['permissionReminder'=>audiencePermissionReminder(audienceBrandIdentity(audienceJson($audience['settings_json']),(string)$audience['name'])),'brandFont'=>$brandFont,'brandColors'=>audienceBrandColorPalette($brand),'brandLogos'=>(object)$brandLogos,'brandUrl'=>$url(['view'=>'brand']),'nonce'=>contentSecurityPolicyNonce(),'design'=>$design,'version'=>(int)$record['version'],'endpoint'=>$url(['view'=>'designer','kind'=>$kind,'id'=>$id,'variant'=>$variant]),'exit'=>$url($kind==='template'?['view'=>'templates','tab'=>'saved']:['view'=>'campaign','id'=>$id]),'mergeTags'=>$mergeTags,'dynamicFields'=>$dynamicFields,'recoveryKey'=>hash('sha256',$themeKey.':'.$kind.':'.$id.':'.$variant),'kind'=>$kind,'canSend'=>!isRestrictedDemoSession()&&accountSecurityAccessAllowed(),'senders'=>$testSenders];
         $aiInline=true;$aiText='';$aiSubject='';$aiImages=[];$aiConfig=['mode'=>'content','endpoint'=>'audience_ai_api.php','window'=>[],'enabled'=>aiCoachEnabled(),'key'=>hash('sha256',$themeKey.':'.($_SESSION['role']??'').':'.aiCoachStorageKey())];
         releaseApplicationSessionLock();
-        ?><!doctype html><html lang="en"><?php renderPageHead(applicationPageTitle('Email Designer'),['styles'=>['assets/css/pages/audience.min.css','assets/css/pages/audience-designer.min.css','assets/css/pages/audience-ai.min.css'],'scripts'=>['assets/js/audience.min.js','assets/js/audience-designer.min.js','assets/js/audience-ai.min.js']]);include __DIR__.'/templates/audience/designer.php';?></html><?php
+
+        $workspacePageTitle = applicationPageTitle('Email Designer');
+        $workspaceHeadOptions = ['styles'=>['assets/css/pages/audience.min.css','assets/css/pages/audience-designer.min.css','assets/css/pages/audience-ai.min.css'],'scripts'=>['assets/js/audience.min.js','assets/js/audience-designer.min.js','assets/js/audience-ai.min.js']];
+        $workspaceBodyTemplate = 'designer';
+        require __DIR__ . '/templates/audience/page.php';
+
         return;
     }
     $tab=in_array($_GET['tab']??'', ['built-in','saved','recent','archived'],true)?$_GET['tab']:'saved';
@@ -210,5 +215,9 @@ function renderAudienceDesignWorkspace(AudienceStore $store,array $audience,stri
     }
     $canExport=$canManage;$tags=[];$groups=[];$fields=[];$catalog=[];$segments=[];$filters=audienceListFilters([]);$rules=['match'=>'all','rules'=>[]];$segment=null;$job=null;$editorRecovery=null;$pageTitle='Email Templates';
     releaseApplicationSessionLock();
-    ?><!doctype html><html lang="en"><?php renderPageHead(applicationPageTitle('Email Templates'),['styles'=>['assets/css/pages/audience.min.css','assets/css/pages/audience-designer.min.css'],'scripts'=>['assets/js/audience.min.js','assets/js/audience-designer.min.js']]);include __DIR__.'/templates/audience/workspace.php';?></html><?php
+
+    $workspacePageTitle = applicationPageTitle('Email Templates');
+    $workspaceHeadOptions = ['styles'=>['assets/css/pages/audience.min.css','assets/css/pages/audience-designer.min.css'],'scripts'=>['assets/js/audience.min.js','assets/js/audience-designer.min.js']];
+    $workspaceBodyTemplate = 'workspace';
+    require __DIR__ . '/templates/audience/page.php';
 }

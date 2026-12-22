@@ -16,7 +16,7 @@ TABLES='''organizations contacts contact_organizations speakers engagements enga
 engagement_map_pins engagement_map_geocodes engagement_map_geocode_queue follow_up_tasks booking_inquiries
 booking_inquiry_stage_history booking_inquiry_chron_entries engagement_chron_entries organization_chron_entries contact_chron_entries
 engagement_email_messages engagement_email_deliveries inbound_email_messages inbound_email_import_receipts
-short_links short_link_stats short_link_stats_archive short_link_qr_images presentations presentation_notes presentation_slidedecks
+media_posts short_links short_link_stats short_link_stats_archive short_link_qr_images presentations presentation_notes presentation_slidedecks
 engagement_financial_reports engagement_financial_drafts engagement_financial_revisions
 reimbursement_setup reimbursement_cost_centers reimbursement_expenses reimbursement_requests reimbursement_request_items
 reimbursement_receipts reimbursement_events reimbursement_submissions standard_event_tasks'''.split()
@@ -28,7 +28,7 @@ reimbursement_receipts reimbursement_events reimbursement_submissions standard_e
 # inherit any review attribution from the replaced tester records.
 MESSAGE_MONKEY_TABLES="""marketing_contacts marketing_tags marketing_contact_tags marketing_segments
 marketing_contact_events marketing_fields marketing_group_categories marketing_group_options marketing_contact_groups
-marketing_notes marketing_donations marketing_campaign_folders marketing_campaigns marketing_campaign_deliveries marketing_campaign_recipients
+marketing_notes marketing_donations marketing_giving_funds marketing_giving_schedules marketing_jobs marketing_job_items marketing_campaign_folders marketing_campaigns marketing_campaign_deliveries marketing_campaign_recipients
 marketing_message_events marketing_email_templates marketing_design_revisions marketing_design_comments marketing_design_library
 marketing_campaign_plans marketing_campaign_touchpoints marketing_campaign_publications
 marketing_collection_resources marketing_collection_revisions marketing_collection_responses marketing_collection_visits
@@ -45,23 +45,32 @@ CLEAR_TABLES='''document_scan_jobs reimbursement_email_deliveries
 mattermost_post_reaction_notifications mattermost_reply_notifications
 record_creation_operations record_merge_journal notes_cache_purge_queue
 inbound_email_quarantine inbound_mail_reconciliation notification_outbox'''.split()
+# Task notification reconciliation lives on these cleared operational rows. Actor
+# attribution is a snapshot (no new FK); never restore reviews or pending digests.
 # Both submission and void notices use reimbursement_email_deliveries and are
 # cleared before business replacement. New compact/void snapshots are columns of
 # reimbursement_submissions; no new external dependencies or actor FKs exist.
 CLEAR_TABLES += ['marketing_ses_alert_outbox']
 # Preserve encrypted Subsplash configuration; discard donor links, downloads and
-# sync checkpoints. The shared account policy prevents any sync on Test Account.
-CLEAR_TABLES += ['marketing_subsplash_state','marketing_subsplash_profiles','marketing_subsplash_gifts']
+# sync checkpoints. Discard all request history before inserting only the
+# generated API Activity examples. Published payment methods travel with
+# marketing_donations. Their staging copies are cleared with the gifts.
+CLEAR_TABLES += ['marketing_subsplash_state','marketing_subsplash_profiles','marketing_subsplash_gifts','marketing_subsplash_requests']
 # Bulk replacement disables foreign key checks, so clear these explicitly even
 # though individual source deletions cascade to their attachment parts and receipts.
 INBOUND_SOURCE_METADATA = ['marketing_inbox_inbound_parts','marketing_inbox_route_receipts']
 CLEAR_TABLES += INBOUND_SOURCE_METADATA
 # Forward recipients link discarded messages to their operational mail receipts.
 CLEAR_TABLES += ['marketing_inbox_forwards']
+# Reply tasks connect two replaced sets of IDs. Never attach a tester's task
+# to an unrelated sample message when the baseline reuses those IDs.
+CLEAR_TABLES += ['marketing_inbox_reply_tasks']
 # Dismissals refer to discarded notification identities; never carry them into
 # the refreshed examples, where numeric record IDs may be reused.
 CLEAR_TABLES += ['marketing_notification_dismissals','marketing_notification_history','marketing_notification_history_state']
-CLEAR_TABLES += """marketing_jobs marketing_job_items marketing_deleted_emails marketing_email_optouts
+# Jobs are regenerated business records: exactly one completed giving import and
+# one draft. All tester jobs are replaced; queued/processing jobs remain forbidden.
+CLEAR_TABLES += """marketing_deleted_emails marketing_email_optouts
 marketing_service_mail marketing_consent_challenges marketing_collection_limits marketing_delivery_setup_jobs
 marketing_inbox_notifications marketing_inbox_delivery_events marketing_inbox_preferences marketing_inbox_optout_tokens
 marketing_inbox_presence marketing_inbox_routes marketing_ses_inbox marketing_ses_notifications
@@ -79,7 +88,7 @@ def month_shift(anchor,months):
 
 def code_hash():
  digest=hashlib.sha256()
- for name in ['test_account_baseline_refresh.py','test_account_baseline_remap.php','test_account_set_owner.php','test_account_task_samples.php','test_account_source_fingerprint.php','test_account_message_monkey_samples.php','install_test_account_refresh_schedule.py']:
+ for name in ['test_account_baseline_refresh.py','test_account_baseline_remap.php','test_account_set_owner.php','test_account_task_samples.php','test_account_source_fingerprint.php','test_account_message_monkey_samples.php','test_account_workflow_scenarios.php','test_account_subsplash_samples.php','test_account_media_samples.php','install_test_account_refresh_schedule.py']:
   digest.update(name.encode());digest.update((OPS/name).read_bytes())
  return digest.hexdigest()
 
@@ -107,6 +116,24 @@ def service_health(services):
   state=inspect(PROJECT+'-'+service+'-1')['State']
   require(state['Running'] and state.get('Health',{}).get('Status','healthy')=='healthy','Unhealthy Test Account service: '+service)
 
+def resume_services(dc,paused):
+ # --no-deps bypasses Compose's dependency handling. The worker probes
+ # ClamAV immediately, so allow the scanner to load its signatures first.
+ def start(batch):
+  if batch:
+   subprocess.run(dc+['up','-d','--no-build','--no-deps','--no-recreate','--wait','--wait-timeout','600',*batch],
+                  check=True,stdout=subprocess.DEVNULL,env=clean_environment())
+ worker='document-scans'
+ if worker not in paused:
+  start(paused)
+  return
+ require('document-scanner' in paused,'Missing document scanner in saved Test Account services')
+ start([s for s in paused if s!=worker])
+ scanner=inspect(PROJECT+'-document-scanner-1')['State']
+ require(scanner['Running'] and scanner.get('Health',{}).get('Status')=='healthy',
+         'Test Account document scanner is not ready')
+ start([worker])
+
 def check_external_references(db=DB):
  links=query(db,"SELECT TABLE_NAME,REFERENCED_TABLE_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA='dnr' AND REFERENCED_TABLE_NAME IS NOT NULL")
  reset_tables=set(TABLES+CLEAR_TABLES)
@@ -119,6 +146,24 @@ def check_external_references(db=DB):
   require(rule=='CASCADE','Stored inbound attachments must cascade when their source email is deleted')
 
 MIGRATIONS_SQL='SELECT migration_name,checksum,state FROM dnr.schema_migrations ORDER BY migration_name'
+# These secondary indexes travel with the three existing MessageMonkey tables.
+# The refresh still imports their rows by column name and has no new dependents.
+MESSAGE_MONKEY_READ_INDEXES={
+ ('marketing_message_events','idx_marketing_message_event_type'):'audience_id,event_type',
+ ('marketing_contact_events','idx_marketing_contact_event_time'):'event_type,created_at,contact_id',
+ ('marketing_campaign_recipients','idx_marketing_recipient_accepted'):'audience_id,state,delivery_id,accepted_at,contact_id',
+}
+
+def check_message_monkey_read_indexes(db,ledger):
+ if not any(line.startswith('20261216_optimize_message_monkey_reads.sql\t') for line in ledger.splitlines()):return
+ rows=query(db,"""SELECT TABLE_NAME,INDEX_NAME,GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX)
+  FROM information_schema.STATISTICS WHERE TABLE_SCHEMA='dnr' AND NON_UNIQUE=1 AND IS_VISIBLE='YES'
+  AND TABLE_NAME IN ('marketing_message_events','marketing_contact_events','marketing_campaign_recipients')
+  GROUP BY TABLE_NAME,INDEX_NAME""")
+ indexes={(table,name):columns for table,name,columns in (line.split('\t') for line in rows.splitlines())}
+ for key,columns in MESSAGE_MONKEY_READ_INDEXES.items():
+  require(indexes.get(key)==columns,'Missing or changed MessageMonkey index: '+key[1])
+
 SCHEMA_COLUMNS_SQL="""SELECT TABLE_NAME,COLUMN_NAME,ORDINAL_POSITION,COLUMN_TYPE,IS_NULLABLE,
  COALESCE(COLUMN_DEFAULT,'<NULL>'),EXTRA,COALESCE(COLLATION_NAME,'')
  FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='dnr' ORDER BY TABLE_NAME,ORDINAL_POSITION"""
@@ -245,6 +290,15 @@ def foreign_key_errors(db):
  for line in links:
   table,column,parent,key=line.split('\t')
   if parent not in TABLES+['stored_files','users']:continue
+  # The nullable media reference is composite. A presentation's speaker_id
+  # belongs to speakers and does not require a matching media post.
+  if (table,parent)==('short_links','media_posts'):
+   if column=='media_post_id':
+    count=int(query(db,'''SELECT COUNT(*) FROM dnr.short_links l LEFT JOIN dnr.media_posts m
+     ON m.id=l.media_post_id AND m.speaker_id=l.speaker_id
+     WHERE l.media_post_id IS NOT NULL AND m.id IS NULL'''))
+    if count:result.append([table,column,parent,count])
+   continue
   count=int(query(db,f'SELECT COUNT(*) FROM dnr.`{table}` c LEFT JOIN dnr.`{parent}` p ON p.`{key}`=c.`{column}` WHERE c.`{column}` IS NOT NULL AND p.`{key}` IS NULL'))
   if count:result.append([table,column,parent,count])
  return result
@@ -262,10 +316,73 @@ def message_monkey_settings_import_sql(db):
          "'$.analytics_reports',"+reports+",'$.brand.logo',"+logo+",'$.brand.secondary_logo',"+secondary+")"
          ",version=version+1 WHERE id=1;\n").encode()
 
-def validate_message_monkey(db,anchor):
- expected={'marketing_contacts':24,'marketing_campaigns':9,'marketing_collection_resources':6,
-           'marketing_flows':3,'marketing_inbox_threads':6,'marketing_campaign_touchpoints':13,
-           'marketing_design_library':6,'marketing_donations':0}
+def subsplash_api_samples(as_of):
+ # Match the monitor's 24 UTC hour buckets even when Chicago changes clocks.
+ end=as_of.astimezone(datetime.timezone.utc).replace(microsecond=0)
+ hour=end.replace(minute=0,second=0)
+ volumes=(8,5,10,7,15,9,6,12,18,9,14,24,11,7,16,9,6,19,12,8,17,11,21,10)
+ failures={5:503,11:429,17:502,22:429}
+ resources=('demo-auth','demo-donations','demo-profiles','demo-funds','demo-schedules')
+ rows=[]
+ for index,count in enumerate(volumes):
+  start=hour-datetime.timedelta(hours=23-index)
+  seconds=min(3540,int((end-start).total_seconds()))
+  for i in range(count):
+   at=start+datetime.timedelta(seconds=seconds*i//(count-1))
+   retry=int(index in failures and i==3)
+   resource=resources[(i-retry)%len(resources)]
+   status=failures.get(index,200) if i==2 else 200
+   duration=80+(index*73+i*37)%360 if status==200 else 850
+   rows.append((1,at.strftime('%Y-%m-%d %H:%M:%S'),resource,status,duration,retry))
+ return rows
+
+def subsplash_api_sample_sql(as_of):
+ # Only timestamps, fixed demo labels and integers generated above enter this statement.
+ return ('INSERT INTO marketing_subsplash_requests (audience_id,requested_at,resource,status_code,duration_ms,retry) VALUES '+
+         ','.join(map(str,subsplash_api_samples(as_of)))+';\n')
+
+def validate_subsplash_api_samples(db,as_of):
+ expected=['\t'.join(map(str,row)) for row in subsplash_api_samples(as_of)]
+ actual=query(db,"""SELECT audience_id,requested_at,resource,status_code,duration_ms,retry
+  FROM dnr.marketing_subsplash_requests ORDER BY requested_at,id""").splitlines()
+ require(actual==expected,'Unexpected or missing Test Account API Activity records')
+ require(query(db,"SELECT COUNT(*) FROM dnr.marketing_subsplash_settings WHERE enabled=1")=='0',
+         'Test Account Subsplash sync must stay disabled')
+ return len(expected)
+
+def giving_period_totals(db,anchor):
+ # Verify at refresh time. Today's scheduled presentation gifts appear later.
+ zone=ZoneInfo('America/Chicago')
+ def boundary(offset,hour=0):
+  local=datetime.datetime.combine(anchor+datetime.timedelta(days=offset),datetime.time(hour),zone)
+  return local.astimezone(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M:%S')
+ recent=boundary(-89)
+ totals=query(db,f"""SELECT SUM(d.donated_at>='{recent}'),CAST(SUM(IF(d.donated_at>='{recent}',d.amount,0))*100 AS UNSIGNED),
+  COUNT(*),CAST(SUM(d.amount)*100 AS UNSIGNED)
+  FROM dnr.marketing_donations d JOIN dnr.marketing_contacts c ON c.id=d.contact_id
+  WHERE c.audience_id=1 AND c.deleted_at IS NULL AND d.donated_at>='{boundary(-364)}' AND d.donated_at<'{boundary(0,2)}'""")
+ return tuple(map(int,totals.split('\t')))
+
+def check_giving_payment_methods(db,chart):
+ columns=int(query(db,"""SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='dnr'
+  AND table_name IN ('marketing_donations','marketing_subsplash_gifts') AND column_name='payment_method'"""))
+ require(columns in (0,2),'Giving payment method schema is incomplete')
+ if not columns:return
+ amounts=query(db,"""SELECT payment_method,CAST(SUM(amount)*100 AS UNSIGNED) FROM dnr.marketing_donations
+  WHERE subsplash_id IS NOT NULL GROUP BY payment_method ORDER BY payment_method""")
+ expected=chart['payment_method_cents']
+ require(amounts=='\n'.join(f'{method}\t{expected[method]}' for method in sorted(expected))
+         and sum(expected.values())==chart['history_cents'],'Incorrect giving payment methods')
+ require(query(db,"SELECT COUNT(*) FROM dnr.marketing_donations WHERE subsplash_id IS NULL AND payment_method IS NOT NULL")=='0',
+         'Unexpected method on an unclassified donor-care sample')
+
+def validate_message_monkey(db,anchor,chart):
+ require(chart['account']==KEY and chart['anchor']==anchor.isoformat() and chart['active_days']>=85
+         and chart['donations']>0 and chart['total_cents']>0,'Invalid Subsplash sample window')
+ expected={'marketing_contacts':24+chart['donors'],'marketing_campaigns':9,'marketing_collection_resources':6,
+           'marketing_flows':4,'marketing_inbox_threads':6,'marketing_campaign_touchpoints':13,
+           'marketing_design_library':6,'marketing_donations':37+chart['history_donations'],
+           'marketing_giving_funds':chart['funds'],'marketing_giving_schedules':chart['schedules'],'marketing_jobs':2,'marketing_segments':13}
  for table,count in expected.items():
   require(int(query(db,'SELECT COUNT(*) FROM dnr.'+table))==count,'Wrong MessageMonkey sample count: '+table)
  for table,condition in {
@@ -273,7 +390,7 @@ def validate_message_monkey(db,anchor):
   'marketing_campaign_deliveries':"state<>'completed'",
   'marketing_campaign_recipients':"state<>'accepted'",
   'marketing_campaigns':"status IN ('scheduled','sending')",
-  'marketing_flows':"state='running'",'marketing_flow_runs':"state='active'",
+  'marketing_flows':"state='running' OR (JSON_UNQUOTE(JSON_EXTRACT(draft_json,'$.trigger.type')) LIKE 'gift_%' AND (state<>'draft' OR published_revision IS NOT NULL))",'marketing_flow_runs':"state='active'",
   'marketing_collection_resources':"state='published'",
   'marketing_tags':"archived_at IS NOT NULL",
   'marketing_segments':"archived_at IS NOT NULL",
@@ -283,11 +400,12 @@ def validate_message_monkey(db,anchor):
   'marketing_ses_credentials':"credential_ciphertext<>''",
   'marketing_ses_alert_outbox':'1=1',
   'marketing_service_mail':'1=1','marketing_jobs':"state IN ('queued','processing')",
-  'marketing_inbox_notifications':'1=1','marketing_inbox_forwards':'1=1'}.items():
+  'marketing_inbox_notifications':'1=1','marketing_inbox_forwards':'1=1',
+  'marketing_inbox_reply_tasks':'1=1'}.items():
   require(query(db,'SELECT COUNT(*) FROM dnr.'+table+' WHERE '+condition)=='0','Unsafe demo data: '+table)
  require(query(db,"SELECT MIN(DATE(start_at)),MAX(DATE(end_at)) FROM dnr.marketing_campaign_touchpoints")=='\t'.join([month_shift(anchor,-3).isoformat(),month_shift(anchor,9).isoformat()]),'MessageMonkey planner window mismatch')
  require(query(db,"SELECT COUNT(*) FROM dnr.marketing_campaigns WHERE DATE(sent_at)='"+(anchor-datetime.timedelta(days=3)).isoformat()+"'")=='1','MessageMonkey reporting dates were not refreshed')
- require(query(db,"SELECT JSON_TYPE(JSON_EXTRACT(settings_json,'$.analytics_reports')),JSON_LENGTH(JSON_EXTRACT(settings_json,'$.analytics_reports')),JSON_UNQUOTE(JSON_EXTRACT(settings_json,'$.analytics_reports[0].definition.end')),JSON_UNQUOTE(JSON_EXTRACT(settings_json,'$.analytics_reports[1].definition.end')) FROM dnr.marketing_audiences WHERE id=1")=='\t'.join(['ARRAY','2',anchor.isoformat(),anchor.isoformat()]),'Saved-report type, count or date mismatch')
+ require(query(db,"SELECT JSON_TYPE(JSON_EXTRACT(settings_json,'$.analytics_reports')),JSON_LENGTH(JSON_EXTRACT(settings_json,'$.analytics_reports')),JSON_UNQUOTE(JSON_EXTRACT(settings_json,'$.analytics_reports[0].definition.end')),JSON_UNQUOTE(JSON_EXTRACT(settings_json,'$.analytics_reports[1].definition.end')),JSON_UNQUOTE(JSON_EXTRACT(settings_json,'$.analytics_reports[2].definition.end')),JSON_UNQUOTE(JSON_EXTRACT(settings_json,'$.analytics_reports[3].definition.end')) FROM dnr.marketing_audiences WHERE id=1")=='\t'.join(['ARRAY','4',*([anchor.isoformat()]*4)]),'Saved-report type, count or date mismatch')
  require(query(db,"SELECT COUNT(*) FROM dnr.marketing_design_library WHERE audience_id=1 AND item_type='image' AND deleted_at IS NULL AND JSON_UNQUOTE(JSON_EXTRACT(data_json,'$.sample_dataset'))='test-account-message-monkey-media-v1'")=='6','Demo My Files images missing')
  require(query(db,"SELECT JSON_UNQUOTE(JSON_EXTRACT(settings_json,'$.brand.logo')) LIKE 'data:image/svg+xml;base64,%',JSON_UNQUOTE(JSON_EXTRACT(settings_json,'$.brand.secondary_logo')) LIKE 'data:image/svg+xml;base64,%' FROM dnr.marketing_audiences WHERE id=1")=='1\t1','Demo Brand Kit logos missing')
  location_where="JSON_UNQUOTE(JSON_EXTRACT(details_json,'$.sample_dataset'))='test-account-interaction-location-v1'"
@@ -300,8 +418,47 @@ def validate_message_monkey(db,anchor):
              " AND created_at>='"+recent+" 00:00:00' AND created_at<'"+(anchor+datetime.timedelta(days=1)).isoformat()+" 00:00:00'"+
              " AND "+city+" IN ('Tel Aviv','Nazareth','Paris','Berlin','Rome','Sydney','Melbourne','Tokyo','Osaka') ORDER BY 1")
  require(added=='\n'.join(['AU|Melbourne','AU|Sydney','DE|Berlin','FR|Paris','IL|Nazareth','IL|Tel Aviv','IT|Rome','JP|Osaka','JP|Tokyo']),'Recent regional interaction locations missing')
- require(query(db,"SELECT COUNT(*) FROM dnr.marketing_contacts c WHERE c.audience_id=1 AND c.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM dnr.marketing_contact_events e WHERE e.contact_id=c.id AND "+location_where+" AND JSON_CONTAINS_PATH(e.details_json,'all','$.interaction_location.ip_address','$.interaction_location.country_code'))")=='0','Demo connection without a sample location')
- return dict(expected,outgoing_jobs=0,ses_unconfigured=True,saved_reports=2,brand_logos=2,interaction_locations=41)
+ require(query(db,"SELECT COUNT(*) FROM dnr.marketing_contacts c WHERE c.audience_id=1 AND c.deleted_at IS NULL AND c.source='Test Account sample' AND EXISTS (SELECT 1 FROM dnr.marketing_contact_events e WHERE e.contact_id=c.id AND "+location_where+" AND JSON_CONTAINS_PATH(e.details_json,'all','$.interaction_location.ip_address','$.interaction_location.country_code'))")=='24','Demo connection without a sample location')
+ # Keep the original donor-care examples separate from anonymous chart activity.
+ require(query(db,"SELECT CAST(SUM(amount)*100 AS UNSIGNED),COUNT(DISTINCT contact_id) FROM dnr.marketing_donations WHERE subsplash_id IS NULL")=='729500\t21','Giving ledger total or donor count mismatch')
+ require(query(db,"SELECT source,COUNT(*) FROM dnr.marketing_donations WHERE subsplash_id IS NULL GROUP BY source ORDER BY source")=='Import\t31\nManual Entry\t6','Giving sources mismatch')
+ totals=query(db,"""SELECT COUNT(*),COUNT(DISTINCT d.subsplash_id),CAST(SUM(d.amount)*100 AS UNSIGNED)
+  FROM dnr.marketing_donations d JOIN dnr.marketing_contacts c ON c.id=d.contact_id
+  WHERE c.audience_id=1 AND c.email LIKE 'giving-%@example.invalid' AND c.source='Test Account chart'
+  AND c.is_archived=1 AND c.email_status='non-subscribed' AND c.deleted_at IS NULL
+  AND d.source='Subsplash' AND d.subsplash_id IS NOT NULL""")
+ require(totals=='\t'.join(map(str,[chart['history_donations'],chart['history_donations'],chart['history_cents']])),'Subsplash sample count, contact or total mismatch')
+ check_giving_payment_methods(db,chart)
+ recent,net,annual,annual_net=giving_period_totals(db,anchor)
+ require((recent,net)==(chart['donations']+37,chart['total_cents']+729500)
+         and (annual,annual_net)==(4*recent,4*net)==(chart['annual_donations'],chart['annual_net_cents']),
+         'Unexpected Giving Dashboard counts or net amounts for 90 and 365 days')
+ require(query(db,"""SELECT SUM(fee_cents),SUM(frequency='recurring'),SUM(JSON_LENGTH(designations)>1),
+      SUM(IF(gross_cents-fee_cents=amount*100,0,1)) FROM dnr.marketing_donations WHERE subsplash_id IS NOT NULL""")
+      =='\t'.join(map(str,[chart['fee_cents'],chart['recurring_gifts'],chart['split_gifts'],0])),'Incorrect giving breakdown')
+ require(query(db,"""SELECT COUNT(*),COUNT(DISTINCT status),SUM(status='active'),COUNT(previous_cents)
+      FROM dnr.marketing_giving_schedules WHERE published=1 AND fresh=1 AND contact_id IS NOT NULL""")=='18\t4\t12\t2','Incorrect recurring sample')
+ require(query(db,"""SELECT COUNT(*) FROM dnr.marketing_donations d
+      LEFT JOIN dnr.marketing_giving_schedules r ON r.remote_id=d.recurring_id AND r.published=1 AND r.audience_id=1 AND r.contact_id=d.contact_id
+      WHERE (d.frequency='recurring' AND r.remote_id IS NULL) OR (d.recurring_id IS NOT NULL AND COALESCE(d.frequency,'')<>'recurring')""")
+      =='0','Incorrect recurring gift plan links')
+ require(query(db,"SELECT COUNT(*) FROM dnr.marketing_giving_funds WHERE published=1 AND parent_id IS NOT NULL")=='2','Missing sample sub-funds')
+ api_time=datetime.datetime.fromisoformat(chart['api_as_of'])
+ require(api_time.astimezone(ZoneInfo('America/Chicago')).date()==anchor,'Wrong API sample date')
+ expected['marketing_subsplash_requests']=validate_subsplash_api_samples(db,api_time)
+ require(query(db,"SELECT COUNT(*) FROM (SELECT contact_id,donated_at,amount FROM dnr.marketing_donations GROUP BY contact_id,donated_at,amount HAVING COUNT(*)>1) duplicates")=='0','Duplicate giving records')
+ require(query(db,"SELECT COUNT(*) FROM dnr.marketing_donations WHERE subsplash_id IS NULL AND (donated_at<'"+(anchor-datetime.timedelta(days=80)).isoformat()+"' OR donated_at>='"+(anchor+datetime.timedelta(days=1)).isoformat()+"')")=='0','Giving dates were not refreshed')
+ require(query(db,"SELECT state,COUNT(*) FROM dnr.marketing_jobs WHERE job_type='import' GROUP BY state ORDER BY CAST(state AS CHAR)")=='complete\t1\ndraft\t1','Only completed/draft demonstration imports may be restored')
+ require(query(db,"SELECT processed,updated,skipped,errors FROM dnr.marketing_jobs WHERE state='complete'")=='34\t31\t2\t1','Giving import duplicate/status/error outcomes mismatch')
+ # Test the earliest instant of the Chicago anchor day, so an early/nightly
+ # restore cannot make the historical rejected row a new operational incident.
+ import_cutoff=(datetime.datetime.combine(anchor,datetime.time(),ZoneInfo('America/Chicago')).astimezone(datetime.timezone.utc)-datetime.timedelta(hours=24)).strftime('%Y-%m-%d %H:%M:%S')
+ require(query(db,"SELECT COUNT(*) FROM dnr.marketing_jobs WHERE state='complete' AND errors>0 AND updated_at>='"+import_cutoff+"'")=='0','Historical demo import falls inside the recent queue-error window')
+ require(query(db,"SELECT COUNT(*) FROM dnr.marketing_job_items i JOIN dnr.marketing_jobs j ON j.id=i.job_id WHERE j.state='draft' AND i.state='pending'")=='3','Draft giving import missing')
+ require(query(db,"SELECT COUNT(*) FROM dnr.marketing_contacts m JOIN dnr.contacts c ON c.contact_email=m.email WHERE c.is_deleted=0")=='7','Shared fictional MOED/MessageMonkey identities mismatch')
+ require(query(db,"SELECT email_status FROM dnr.marketing_contacts WHERE first_name='Finley'")=='non-subscribed','Imported giving changed email permission')
+ require(query(db,"SELECT email_status FROM dnr.marketing_contacts WHERE first_name='Kendall'")=='unsubscribed','Giving changed an opt-out')
+ return dict(expected,outgoing_jobs=0,ses_unconfigured=True,saved_reports=4,brand_logos=2,interaction_locations=41,giving_total_cents=729500+chart['history_cents'],subsplash=chart,linked_moed_contacts=7)
 
 def check_baseline_presentation_requirement(db):
  # The approved engagements predate the checkbox. Their full-row import carries
@@ -356,10 +513,137 @@ def check_campaign_uncertainty_reviews(db):
  if columns:
   require(query(db,"SELECT COUNT(*) FROM dnr.marketing_campaign_recipients WHERE uncertainty_reviewed_at IS NOT NULL OR uncertainty_reviewed_by IS NOT NULL OR uncertainty_reviewed_by_label<>''")=='0','Restored campaign examples retain stale uncertainty reviews')
 
-def validate(db,anchor):
+def check_task_notification_reconciliation(db):
+ columns=int(query(db,"SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='dnr' AND table_name='notification_outbox' AND column_name IN ('reconciled_at','reconciled_by','reconciled_by_label','reconciliation_outcome','reconciliation_note')"))
+ require(columns in (0,5),'Task notification reconciliation schema is incomplete')
+ require(query(db,'SELECT COUNT(*) FROM dnr.notification_outbox')=='0','Restored task notifications or reconciliation metadata must not survive refresh')
+
+# The approved baseline has several talks per venue. Keep most visits in the
+# host city, with nearby towns and occasional regional follow-up traffic.
+PRESENTATION_AREAS={
+ (897,907,915):('Texas','Plano','Dallas','Frisco','Allen','Richardson','McKinney','Garland'),
+ (923,):('Florida','Sarasota','Bradenton','Venice','Osprey','Palmetto','North Port','Tampa'),
+ (939,948,956):('Georgia','Savannah','Pooler','Richmond Hill','Garden City','Port Wentworth','Rincon','Statesboro'),
+ (964,):('Colorado','Colorado Springs','Fountain','Monument','Manitou Springs','Woodland Park','Pueblo','Denver'),
+ (974,):('Arizona','Mesa','Gilbert','Tempe','Chandler','Scottsdale','Phoenix','Apache Junction'),
+ (983,993,1001):('California','Ventura','Oxnard','Camarillo','Ojai','Port Hueneme','Santa Paula','Santa Barbara'),
+ (1009,):('South Carolina','Greenville','Greer','Simpsonville','Mauldin','Taylors','Easley','Spartanburg'),
+ (1017,):('Oklahoma','Tulsa','Broken Arrow','Jenks','Owasso','Bixby','Sand Springs','Claremore'),
+ (1025,1034,1042):('Wisconsin','Madison','Middleton','Sun Prairie','Fitchburg','Verona','Waunakee','Milwaukee'),
+ (1050,1100):('Virginia','Norfolk','Virginia Beach','Chesapeake','Portsmouth','Hampton','Newport News','Suffolk'),
+ (1058,):('Texas','Georgetown','Round Rock','Austin','Cedar Park','Leander','Hutto','Pflugerville'),
+ (1066,1076,1084):('Oregon','Bend','Redmond','Sisters','Sunriver','La Pine','Prineville','Portland'),
+ (1092,):('Michigan','Grand Rapids','Wyoming','Kentwood','Walker','Grandville','Rockford','Holland')}
+PRESENTATION_LOCATIONS={link:area for links,area in PRESENTATION_AREAS.items() for link in links}
+SHORT_TALKS={948,993,1034,1076}  # 45 minutes on the approved schedule.
+
+def presentation_visits(starts,by_minute=True):
+ counts={}
+ for link,local in sorted(starts.items()):
+  start=local.astimezone(datetime.timezone.utc)
+  region,*cities=PRESENTATION_LOCATIONS[link]
+  def add(offset,place,count=1):
+   at=start+datetime.timedelta(minutes=offset)
+   key=(link,at.strftime('%Y-%m-%d %H:00:00'))+((at.minute,) if by_minute else ())
+   key+=('Sample QR visit','Sample','US','',region,cities[place])
+   counts[key]=counts.get(key,0)+count
+  # A short burst around the closing appeal, then a few scans as people leave.
+  # Keep the two documented Savannah examples at 17 and 12 visits in two hours.
+  peak=(40 if link in SHORT_TALKS else 52)+link%4
+  total={939:17,948:12}.get(link,14+(link*7)%23)
+  for i in range(total):
+   offset=(65+(i*7+link)%22 if i>=total-total//4 else peak+(i*5+link)%11-6)
+   place=i+1 if i<4 else (1 if i%6==0 else 2 if i%11==0 else 0)
+   add(offset,place)
+  # Occasional link sharing and next-day visits, with quiet hours overnight.
+  for i,minute in enumerate([154,213,272,332]):
+   add(minute+link%11,(5,0,1,0)[i],2 if i==0 and link%2 else 1)
+  if local.hour<12: add(430+link%80,0)
+  add(24*60+link%130,6)
+  if link%3: add(46*60+link%90,0)
+ return [key+(n,) for key,n in sorted(counts.items())]
+
+def presentation_visit_rows(db,starts):
+ # A staged restore can target the deployed hourly release or the new minute schema.
+ by_minute=query(db,"""SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='dnr'
+  AND TABLE_NAME='short_link_stats' AND COLUMN_NAME='visit_minute'""")=='1'
+ columns='link_id,visit_hour,'+('visit_minute,' if by_minute else '')+'browser,os,country,referrer,region,city,visits'
+ return columns,presentation_visits(starts,by_minute)
+
+def presentation_gifts(starts):
+ # Keep gifts independent of QR activity. Use archived fictional donors only.
+ gifts=[]
+ amounts=(1000,2500,3500,5000,7500,10000)
+ for i,(link,local) in enumerate(sorted(starts.items(),key=lambda pair:pair[1])):
+  closing=45 if link in SHORT_TALKS else 55
+  for j,minutes in enumerate((closing-link%8,64+link%42,127+link%107)):
+   n=3*i+j
+   at=local.astimezone(datetime.timezone.utc)+datetime.timedelta(minutes=minutes,seconds=11+n%47)
+   gifts.append([f'de300004-0000-4000-8000-{n:012d}',at.strftime('%Y-%m-%d %H:%M:%S'),
+                 amounts[(i+2*j)%len(amounts)],18+n%66])
+ return gifts
+
+def sample_presentation_starts(db,anchor):
+ zone=ZoneInfo('America/Chicago')
+ records=query(db,"""SELECT l.id,CONCAT(p.presentation_date,' ',p.presentation_time)
+  FROM dnr.presentations p JOIN dnr.short_links l ON l.presentation_id=p.id AND l.engagement_id=p.engagement_id
+  AND l.speaker_id=p.speaker_id JOIN dnr.engagements e ON p.engagement_id=e.id
+  WHERE p.presentation_date IS NOT NULL AND p.presentation_time IS NOT NULL
+  AND l.link_type='donation' AND l.is_enabled=1 AND p.is_archived=0 AND e.is_deleted=0""")
+ starts={int(key):datetime.datetime.fromisoformat(at).replace(tzinfo=zone)
+         for key,at in (line.split('\t') for line in records.splitlines())}
+ require(len(starts)==24 and PRESENTATION_LOCATIONS.keys()==starts.keys()
+         and starts[948]==datetime.datetime.combine(anchor-datetime.timedelta(days=1),datetime.time(11),zone),
+         'Unexpected sample presentation schedule')
+ return starts
+
+def stage_presentation_visits(db,anchor):
+ require(db!=DB,'Sample visits must be staged in isolation')
+ columns,rows=presentation_visit_rows(db,sample_presentation_starts(db,anchor))
+ execute(db,'INSERT INTO short_link_stats ('+columns+') VALUES '+
+         ','.join(str(row) for row in rows))
+ return len(rows)
+
+def validate_media_samples(db,anchor,media):
+ # Reject surviving tester posts, broken QR assets, and traffic on unpublished examples.
+ # The operator's MySQL client can default to latin1. Keep the title marker in UTF-8.
+ posts=query(db,f"""SELECT SUM(is_archived=0),SUM(is_archived=1),COUNT(DISTINCT speaker_id),
+  COUNT(DISTINCT platform),SUM(published_at IS NULL),SUM(published_at>='{anchor.isoformat()}'),
+  SUM(title LIKE _utf8mb4'Demo · %') FROM dnr.media_posts""")
+ require(posts=='28\t24\t4\t6\t1\t3\t52' and (media['active'],media['archived'])==(28,24),
+         'Unexpected restored Media post counts: '+posts)
+ links=query(db,"""SELECT COUNT(*),COUNT(DISTINCT l.code),COUNT(DISTINCT l.media_post_id),
+  SUM(q.encoded_url=CONCAT(SUBSTRING_INDEX(q.encoded_url,'/a/test-account/surls/',1),'/a/test-account/surls/',l.code)
+      AND q.png_sha256=UNHEX(SHA2(q.png,256)) AND q.svg_sha256=UNHEX(SHA2(q.svg,256)))
+  FROM dnr.short_links l LEFT JOIN dnr.short_link_qr_images q ON q.link_id=l.id
+  WHERE l.media_post_id IS NOT NULL""")
+ require(links=='416\t416\t52\t416' and media['links']==416,'Media links or QR images missing')
+ visits=query(db,f"""SELECT COUNT(*),SUM(s.visits),COUNT(DISTINCT m.id),
+  SUM(m.published_at IS NULL OR m.published_at>='{anchor.isoformat()}')
+  FROM dnr.short_link_report_stats s JOIN dnr.short_links l ON l.id=s.link_id
+  JOIN dnr.media_posts m ON m.id=l.media_post_id""")
+ require(visits==f"{media['visit_rows']}\t{media['visits']}\t48\t0" and media['visits']>0,
+         'Unexpected Media visit history')
+
+def validate(db,anchor,media):
  check_baseline_presentation_requirement(db)
+ # The immutable baseline predates city estimates. Only the exact fictional rows may survive.
+ starts=sample_presentation_starts(db,anchor)
+ columns,rows=presentation_visit_rows(db,starts)
+ expected=['\t'.join(map(str,row)) for row in rows]
+ actual=query(db,f"""SELECT {columns}
+  FROM dnr.short_link_report_stats s WHERE (city<>'' OR region<>'' OR link_id=948)
+  AND NOT EXISTS (SELECT 1 FROM dnr.short_links l WHERE l.id=s.link_id AND l.media_post_id IS NOT NULL)""").splitlines()
+ require(sorted(actual)==sorted(expected),'Unexpected Donate scan locations after baseline restore')
+ expected=[f'{key}\t{at}\t{amount}\tgiving-{donor}@example.invalid' for key,at,amount,donor in presentation_gifts(starts)]
+ actual=query(db,"""SELECT d.subsplash_id,DATE_FORMAT(d.donated_at,'%Y-%m-%d %H:%i:%s'),CAST(d.amount*100 AS UNSIGNED),c.email
+  FROM dnr.marketing_donations d JOIN dnr.marketing_contacts c ON c.id=d.contact_id
+  WHERE d.subsplash_id LIKE 'de300004-%' AND d.frequency='one_time' ORDER BY d.subsplash_id""").splitlines()
+ require(actual==expected,'Unexpected presentation sample gifts after baseline restore')
+ validate_media_samples(db,anchor,media)
  check_baseline_speaker_sort_names(db)
  check_campaign_uncertainty_reviews(db)
+ check_task_notification_reconciliation(db)
  for table in INBOUND_SOURCE_METADATA:
   require(query(db,'SELECT COUNT(*) FROM dnr.`'+table+'`')=='0','Stale inbox receive/routing metadata remains: '+table)
  window=[month_shift(anchor,-3).isoformat(),month_shift(anchor,9).isoformat()]
@@ -441,6 +725,7 @@ def stage_approved_baseline(source_db,image,database_image,member_directory,base
  baseline_manifest_sha256=sha(baseline_path/'SHA256SUMS.json')
  baseline,manifest,checks,password=read_approved_baseline(baseline_path,member_directory,image)
  current_ledger=query(source_db,MIGRATIONS_SQL)
+ check_message_monkey_read_indexes(source_db,current_ledger)
  current_columns=query(source_db,SCHEMA_COLUMNS_SQL)
  protected_before=table_state(source_db,PRESERVE)
  window=[month_shift(anchor,-3).isoformat(),month_shift(anchor,9).isoformat()]
@@ -449,6 +734,7 @@ def stage_approved_baseline(source_db,image,database_image,member_directory,base
   (work/'tables.json').write_text(json.dumps(TABLES)); (work/'tables.json').chmod(0o444)
   with restored_database(baseline_path/'database.sql.gz.dnrenc',database_image,image,password,work,'test-account-baseline-refresh') as staged:
    schema_upgrade=upgrade_staged_schema(staged,current_ledger,current_columns,baseline['database_state']['migrations'],migration_sources)
+   check_message_monkey_read_indexes(staged,current_ledger)
    def run_staged(source,args=()):
     return stage_php(staged,work,image,source,args,member_directory=member_directory)
    check_external_references(staged)
@@ -476,23 +762,38 @@ def stage_approved_baseline(source_db,image,database_image,member_directory,base
    samples=run_staged((OPS/'test_account_task_samples.php').read_text(),['--apply','--as-of='+anchor.isoformat()])
    assert len(samples['added_task_ids'])==6 and ownership['users_and_settings_unchanged']
    message_monkey=run_staged((OPS/'test_account_message_monkey_samples.php').read_text(),['--apply','--as-of='+anchor.isoformat()])
+   message_monkey['workflows']=run_staged((OPS/'test_account_workflow_scenarios.php').read_text(),['--apply','--as-of='+anchor.isoformat()])
+   gifts=presentation_gifts(sample_presentation_starts(staged,anchor))
+   message_monkey['subsplash']=run_staged((OPS/'test_account_subsplash_samples.php').read_text(),
+       ['--apply','--as-of='+anchor.isoformat(),'--presentation-gifts='+json.dumps(gifts)])
+   now=datetime.datetime.now(ZoneInfo('America/Chicago'))
+   api_time=now if now.date()==anchor else datetime.datetime.combine(anchor,datetime.time(2),now.tzinfo)
+   message_monkey['subsplash']['api_as_of']=api_time.isoformat(timespec='seconds')
+   execute(staged,subsplash_api_sample_sql(api_time))
+   visit_rows=stage_presentation_visits(staged,anchor)
+   media=run_staged((OPS/'test_account_media_samples.php').read_text(),['--apply','--as-of='+anchor.isoformat()])
    # Rehearse the exact saved-report transfer, including MySQL JSON typing.
    execute(staged,message_monkey_settings_import_sql(staged).decode())
-   message_monkey_validation=validate_message_monkey(staged,anchor)
-   assert protected_before==table_state(staged,PRESERVE),'Protected staging tables changed'
+   message_monkey_validation=validate_message_monkey(staged,anchor,message_monkey['subsplash'])
+   protected_staged=table_state(staged,PRESERVE)
+   require(protected_before==protected_staged,'Protected staging tables changed: '+
+           ', '.join(t for t in PRESERVE if protected_before[t]!=protected_staged[t]))
    for t,n in before_counts.items():
     if t in MESSAGE_MONKEY_TABLES:continue
     extra=6 if t=='follow_up_tasks' else (1 if t in ['engagements','engagement_financial_drafts'] and samples['financial_closeout']['created'] else 0)
+    if t=='media_posts':extra=media['active']+media['archived']
+    if t in ('short_links','short_link_qr_images'):extra=media['links']
+    if t=='short_link_stats':extra=visit_rows+media['visit_rows']
     removed=len(retired_mail['message_ids']) if t=='engagement_email_messages' else len(retired_mail['delivery_ids']) if t=='engagement_email_deliveries' else 0
     assert int(query(staged,'SELECT COUNT(*) FROM dnr.`'+t+'`'))==n+extra-removed,t+' changed row count'
-   owners=validate(staged,anchor)
+   owners=validate(staged,anchor,media)
    staged_policy=run_staged(POLICY_CHECK)
    require(policy_before is None or staged_policy==policy_before,'Staged demo policy changed')
    consistency=run_staged(CONSISTENCY_SOURCE);assert sum(consistency.values())==0,consistency
    filecheck=run_staged('<?php require "/var/www/html/bootstrap.php"; require_once "/var/www/html/persistent_file_helpers.php"; $count=0;foreach($conn->query("SELECT storage_key,size,checksum FROM stored_files")->fetch_all(MYSQLI_ASSOC) as $r){$p=persistentFilePath($r["storage_key"]);if(!is_file($p)||filesize($p)!==(int)$r["size"]||hash_file("sha256",$p)!==$r["checksum"])throw new RuntimeException("File mismatch");$count++;} echo json_encode(["verified_files"=>$count]);')
    print('Isolated restore/remap validated: '+json.dumps({'remap':remap,'owners':owners,'files':filecheck}),flush=True)
    qualification={'account':KEY,'anchor':anchor.isoformat(),'window':window,'qualified_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),
-     'code_sha256':code_hash(),'application_image':image,'baseline_unchanged':True,'isolated_restore_verified':True,
+     'code_sha256':code_hash(),'application_image':image,'baseline_unchanged':True,'isolated_restore_verified':True,'media':media,
      'live_business_records_changed':False,'baseline_manifest_sha256':baseline_manifest_sha256,'remap':remap,'retired_simulated_correspondence':retired_mail,'message_monkey':message_monkey_validation,'schema_upgrade':schema_upgrade,'consistency':consistency,'files':filecheck,'policy':staged_policy}
    require(sha(baseline_path/'SHA256SUMS.json')==baseline_manifest_sha256
            and all(sha(baseline_path/f)==h for f,h in checks.items()),'Immutable baseline changed')
@@ -548,8 +849,11 @@ def refresh(args):
     save_state('rehearsal.json',qualification)
     print(json.dumps(qualification,indent=2),flush=True)
     return
-   sql=dump(staged,TABLES)
+   # Replay only the verified fictional samples inside the existing restore transaction.
+   api_time=datetime.datetime.fromisoformat(message_monkey['subsplash']['api_as_of'])
+   sql=dump(staged,TABLES)+b'\n'+subsplash_api_sample_sql(api_time).encode()
    marketing_state=table_state(staged,MESSAGE_MONKEY_TABLES)
+   media_state=table_state(staged,['media_posts','short_links','short_link_qr_images','short_link_stats','short_link_stats_archive'])
    settings_sql=message_monkey_settings_import_sql(staged)
    # Merge baseline/generated file inventory while preserving pre-existing metadata.
    file_sql=dump(staged,['stored_files']).replace(b'REPLACE INTO `stored_files`',b'INSERT IGNORE INTO `stored_files`')
@@ -574,8 +878,9 @@ def refresh(args):
     subprocess.run(root_command(DB,'mysql','-uroot','dnr'),input=final,check=True,stdout=subprocess.DEVNULL)
     assert protected_before==table_state(DB,PRESERVE),'Protected live tables changed'
     require(query(DB,MIGRATIONS_SQL)==current_ledger and query(DB,SCHEMA_COLUMNS_SQL)==current_columns,'Refresh changed the live schema or migration ledger')
-    owners=validate(DB,anchor)
-    validate_message_monkey(DB,anchor)
+    owners=validate(DB,anchor,qualification['media'])
+    require(table_state(DB,media_state)==media_state,'Media or short-link staged/live data mismatch')
+    validate_message_monkey(DB,anchor,message_monkey['subsplash'])
     require(table_state(DB,MESSAGE_MONKEY_TABLES)==marketing_state,'MessageMonkey staged/live data mismatch')
     live_check=subprocess.check_output(['docker','exec','-i',WEB,'php','/dev/stdin'],input=CONSISTENCY_SOURCE.encode())
     assert sum(json.loads(live_check).values())==0
@@ -586,7 +891,7 @@ def refresh(args):
             and all(sha(BASE/f)==h for f,h in checks.items()),'Immutable baseline changed')
     receipt={'account':KEY,'anchor':anchor.isoformat(),'window':window,'approved_baseline':str(BASE),
      'before_backup':before['backup_path'],'pitstop_backup':after['backup_path'],'restore_verified':True,'remap':remap,
-     'ownership':ownership,'team_task_samples':samples,'message_monkey':message_monkey,'message_monkey_validation':message_monkey_validation,'active_task_owners':owners,'primary_business_unchanged':source_state()==primary_before,
+     'ownership':ownership,'team_task_samples':samples,'media':qualification['media'],'message_monkey':message_monkey,'message_monkey_validation':message_monkey_validation,'active_task_owners':owners,'primary_business_unchanged':source_state()==primary_before,
      'users_other_settings_calendar_subscriptions_unchanged':True,'application_commit':metadata['commit'],'application_image':image,
      'baseline_unchanged':True,'schema_upgrade':schema_upgrade,'cleared_operational_tables':CLEAR_TABLES,'consistency':json.loads(live_check),'files':filecheck}
     save_state('latest-receipt.json',receipt)
@@ -598,7 +903,7 @@ def refresh(args):
     raise
    finally:
     if not changed or receipt_written:
-     subprocess.run(dc+['up','-d','--no-build','--no-deps','--no-recreate','--wait',*paused],check=True,stdout=subprocess.DEVNULL,env=clean_environment())
+     resume_services(dc,paused)
      service_health(services)
    print(json.dumps({k:receipt[k] for k in ['account','anchor','window','restore_verified','active_task_owners','primary_business_unchanged','users_other_settings_calendar_subscriptions_unchanged','baseline_unchanged']},indent=2),flush=True)
 def main(argv=None):

@@ -52,4 +52,14 @@ async function openDesignerTools(page) {
     }
 }
 
-module.exports = {expandRowActions, assertActionGeometry, openDesignerTools};
+async function expandHeadingActions(page) {
+    const toggle = page.locator('.mm-mobile-heading-toggle');
+    if (await toggle.isVisible() && await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
+}
+
+async function openCollectionPreview(page) {
+    const preview = page.locator('.mm-mobile-editor-switch button').last();
+    if (await preview.isVisible() && await preview.getAttribute('aria-pressed') !== 'true') await preview.click();
+}
+
+module.exports = {expandRowActions, assertActionGeometry, openDesignerTools, expandHeadingActions, openCollectionPreview};

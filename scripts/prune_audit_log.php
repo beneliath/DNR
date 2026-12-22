@@ -119,7 +119,7 @@ if ($mailHistoryMode) {
         ));
         exit(0);
     } catch (Throwable $exception) {
-        fwrite(STDERR, "Mail-history prune failed: {$exception->getMessage()}\n");
+        fwrite(STDERR, 'Mail-history prune failed: request ' . applicationRequestId() . "\n");
         exit(1);
     }
 }
@@ -190,7 +190,7 @@ try {
         ));
     }
 } catch (Throwable $exception) {
-    fwrite(STDERR, "Audit-log prune failed: " . $exception->getMessage() . "\n");
+    fwrite(STDERR, 'Audit-log prune failed: request ' . applicationRequestId() . "\n");
     $exitCode = 1;
 }
 exit($exitCode);

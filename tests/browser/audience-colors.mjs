@@ -30,7 +30,7 @@ document.querySelector('#run').onclick=async()=>{
   const before=input.value,plane=dialog.querySelector('.color-studio-plane');plane.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));expect(input.value===before,'Keyboard changes are staged');
   dialog.querySelector('.color-studio-apply').click();await tick();expect(input.value!==before,'Apply commits a keyboard-adjusted color');
   dialog=open();dialog.querySelector('.color-studio-dropper').click();await wait(()=>!dialog.querySelector('.color-studio-sample-canvas').hidden||dialog.querySelector('.color-studio-sampler [role=alert]'));
-  const select=dialog.querySelector('[aria-label="Color sample source"]');select.value='1';select.dispatchEvent(new Event('change'));await wait(()=>!dialog.querySelector('.color-studio-sample-canvas').hidden);
+  const select=dialog.querySelector('[aria-label="Color Sample Source"]');select.value='1';select.dispatchEvent(new Event('change'));await wait(()=>!dialog.querySelector('.color-studio-sample-canvas').hidden);
   expect(dialog.querySelector('.color-studio-sampled code').textContent==='#3261B5','Custom sampler reads actual image pixels');
   dialog.querySelector('.color-studio-sampled button').click();expect(dialog.querySelector('.color-studio-hex').value==='#3261B5'&&input.value!=='#3261b5','Sampled color remains staged until Apply');
   dialog.querySelector('.color-studio-apply').click();await tick();expect(input.value==='#3261b5','Apply commits the sampled color');

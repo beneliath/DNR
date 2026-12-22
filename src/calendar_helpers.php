@@ -82,6 +82,7 @@ function calendarMonthContext($requested_month = null, $today_date = null) {
 function calendarViewerModes() {
     return [
         'events' => 'Events',
+        'media' => 'Media',
         'my_tasks' => 'My Tasks',
         'all_tasks' => 'All Tasks',
         'birthdays' => 'Birthdays',
@@ -92,6 +93,24 @@ function calendarViewerModes() {
 function normalizeCalendarViewerMode($mode) {
     $mode = trim((string) $mode);
     return array_key_exists($mode, calendarViewerModes()) ? $mode : 'everything';
+}
+
+/** @param array{event:int,media:int,task:int,birthday:int} $counts */
+function calendarViewerSummary(string $mode, array $counts): string {
+    $quantity = static fn(int $count, string $noun): string =>
+        $count . ' ' . $noun . ($count === 1 ? '' : 's');
+    $events = $quantity($counts['event'], 'event');
+    $media = $quantity($counts['media'], 'media post');
+    $tasks = $quantity($counts['task'], 'task');
+    $birthdays = $quantity($counts['birthday'], 'birthday');
+    return match ($mode) {
+        'events' => $events,
+        'media' => $media,
+        'my_tasks' => $quantity($counts['task'], 'of my task') . ' due',
+        'all_tasks' => $tasks . ' due',
+        'birthdays' => $birthdays,
+        default => "$events, $media, $tasks, and $birthdays",
+    };
 }
 
 /**
@@ -169,6 +188,20 @@ function fetchCalendarViewerEngagements(mysqli $conn, $window_start, $window_end
     $engagements = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
     $stmt->close();
     return $engagements;
+}
+
+/** @return list<array<string, mixed>> */
+function fetchCalendarViewerMedia(mysqli $conn, string $window_start, string $window_end): array {
+    return $conn->execute_query(
+        "SELECT m.id, 'media' AS calendar_item_type, m.title AS event_title,
+                DATE(m.published_at) AS event_start_date, m.published_at, m.platform, s.name AS speaker_name
+         FROM media_posts m
+         INNER JOIN speakers s ON s.id = m.speaker_id
+         WHERE m.is_archived = 0 AND m.published_at >= ?
+           AND m.published_at < DATE_ADD(?, INTERVAL 1 DAY)
+         ORDER BY m.published_at, m.id",
+        [$window_start, $window_end]
+    )->fetch_all(MYSQLI_ASSOC);
 }
 
 /** @return list<array<string, mixed>> */
@@ -385,8 +418,9 @@ function calendarViewerEventLabel(array $engagement) {
 }
 
 function calendarViewerEventTone(array $engagement) {
-    if (($engagement['calendar_item_type'] ?? '') === 'birthday') {
-        return 'birthday';
+    $type = $engagement['calendar_item_type'] ?? '';
+    if (in_array($type, ['birthday', 'media'], true)) {
+        return $type;
     }
     $lifecycle = trim((string) ($engagement['lifecycle_status'] ?? 'active'));
     if (in_array($lifecycle, ['canceled', 'postponed', 'completed'], true)) {
@@ -398,14 +432,20 @@ function calendarViewerEventTone(array $engagement) {
 }
 
 function calendarViewerEventUrl(array $engagement) {
-    $page = ($engagement['calendar_item_type'] ?? '') === 'birthday'
-        ? 'view_contact.php'
-        : 'view_engagement.php';
+    $page = match ($engagement['calendar_item_type'] ?? '') {
+        'birthday' => 'view_contact.php',
+        'media' => 'media.php',
+        default => 'view_engagement.php',
+    };
     return $page . '?id=' . (int) ($engagement['id'] ?? 0);
 }
 
 /** @return list<string> */
 function calendarViewerEventMeta(array $engagement) {
+    if (($engagement['calendar_item_type'] ?? '') === 'media') {
+        $published = new DateTimeImmutable($engagement['published_at'], applicationTimezone());
+        return [$engagement['platform'], $published->format('g:i A T'), $engagement['speaker_name']];
+    }
     $organization_name = trim((string) ($engagement['organization_name'] ?? ''));
     if (($engagement['calendar_item_type'] ?? '') === 'birthday') {
         return array_values(array_filter([$organization_name, 'Birthday']));
@@ -804,27 +844,30 @@ function buildCalendar(
         'X-PUBLISHED-TTL:PT15M',
     ];
 
+    // Fold each item once. Repeated array_merge() copies the entire feed for
+    // every new entry and can time out on a busy private subscription.
+    $calendar = '';
+    $append = static function (array $entry) use (&$calendar): void {
+        foreach ($entry as $line) {
+            $calendar .= calendarFoldLine($line) . "\r\n";
+        }
+    };
+    $append($lines);
     foreach ($engagements as $engagement) {
-        $lines = array_merge($lines, calendarEventLines($engagement));
+        $append(calendarEventLines($engagement));
     }
-
     foreach ($presentations as $presentation) {
-        $lines = array_merge(
-            $lines,
-            calendarPresentationEventLines($presentation, $timezone_name)
-        );
+        $append(calendarPresentationEventLines($presentation, $timezone_name));
     }
-
     foreach ($birthdays as $birthday) {
-        $lines = array_merge($lines, calendarBirthdayEventLines($birthday));
+        $append(calendarBirthdayEventLines($birthday));
     }
-
     foreach ($tasks as $task) {
-        $lines = array_merge($lines, calendarTaskEventLines($task));
+        $append(calendarTaskEventLines($task));
     }
 
-    $lines[] = 'END:VCALENDAR';
-    return implode("\r\n", array_map('calendarFoldLine', $lines)) . "\r\n";
+    $calendar .= "END:VCALENDAR\r\n";
+    return $calendar;
 }
 
 function calendarTokenHash($token) {

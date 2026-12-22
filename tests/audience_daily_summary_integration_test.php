@@ -34,7 +34,27 @@ try{
     $checkpoint=static fn()=>$store->one('SELECT digest_day FROM marketing_audience_notification_state WHERE audience_id=1')['digest_day'];
     $expect(queueAudienceChangeAlerts($db,100,$before)===0&&$jobs()===[],'No daily summary before 23:11');
     $expect(queueAudienceChangeAlerts($db,100,$first)===1,'A quiet day queues a summary at 23:11');
-    $quiet=$last();$quietMessage=audienceChangeAlertReady($db,$message($quiet));
+    $quiet=$last();
+    $beforeCounts=$store->connectionCounts();
+    $db->begin_transaction();
+    try {
+        foreach (['subscribed','unsubscribed','non-subscribed','cleaned','pending','subscribed','cleaned','subscribed'] as $i=>$status) {
+            $db->execute_query("INSERT INTO marketing_contacts(audience_id,email,notes,custom_json,email_status,is_archived,deleted_at)
+                VALUES (1,?,'',JSON_OBJECT(),?,?,IF(?,UTC_TIMESTAMP(),NULL))",
+                ["summary-status-$i-$suffix@example.test",$status,(int)in_array($i,[5,6],true),(int)($i===7)]);
+        }
+        $totals = $store->connectionCounts();
+        $snapshot = audienceChangeAlertReady($db,$message($quiet));
+        foreach (['total'=>['Total Connections',3], 'subscribed'=>['Subscribed',1], 'unsubscribed'=>['Unsubscribed',1],
+            'non_subscribed'=>['Non-Subscribed',1], 'cleaned'=>['Total Cleaned',1], 'archived'=>['Total Archived',2]] as $key=>[$label,$change]) {
+            $expected=number_format($beforeCounts[$key]+$change);
+            $expect($totals[$key]===$beforeCounts[$key]+$change && str_contains($snapshot['text'],$label.' · '.$expected)
+                && preg_match('~>'.preg_quote($label,'~').'</td>\s*<td[^>]*>'.$expected.'</td>~',$snapshot['html'])===1, 'Both summary formats include '.$label);
+        }
+    } finally {
+        $db->rollback();
+    }
+    $quietMessage=audienceChangeAlertReady($db,$message($quiet));
     $expect(str_contains($quietMessage['text'],'0 subscriptions · 0 pending sign-ups · 0 unsubscribes')&&str_contains($quietMessage['html'],'No pending sign-ups.'),'Quiet-day email explicitly reports all three empty categories');
     foreach (['text','html'] as $part) $expect(!str_contains($quietMessage[$part],'Current IP Estimate')&&!str_contains($quietMessage[$part],'IP Geolocation by DB-IP'),'Quiet days omit location estimates and attribution in '.$part);
     foreach (['text','html'] as $part) {
@@ -52,9 +72,9 @@ try{
     }
     $header=new DOMDocument();@$header->loadHTML($quietMessage['html']);
     $logos=$header->getElementsByTagName('img');
-    $expect($logos->length===2&&$logos->item(0)->getAttribute('alt')==='MessageMonkey'
-        &&str_ends_with($logos->item(0)->getAttribute('src'),'/assets/audience-logo-email.png')
-        &&$logos->item(1)->getAttribute('src')===emailBrandLogoUrl(),'The guide artwork appears left of the MOED masthead logo');
+    $expect($logos->length===1&&$logos->item(0)->getAttribute('src')===emailBrandLogoUrl()
+        &&!str_contains($quietMessage['html'],'audience-logo-email.png')
+        &&str_contains($quietMessage['html'],'MessageMonkey'),'The header keeps the MessageMonkey name with only the MOED logo');
     $legacy=$message($quiet);unset($legacy['audience_notice']['window_end']);
     $legacy['audience_notice']['day']=$day;
     $legacyMessage=audienceChangeAlertReady($db,$legacy);
@@ -121,6 +141,13 @@ try{
     foreach ([[$person,$tagIds[0]],[$person,$tagIds[1]],[$person,$tagIds[3]],[$waiting,$tagIds[0]],[$unnamed,$tagIds[2]]] as [$contactId,$tagId]) {
         $store->write('INSERT INTO marketing_contact_tags(contact_id,tag_id) VALUES (?,?)',[$contactId,$tagId]);
     }
+    // Gifts recorded after queueing include history outside the daily activity window.
+    $store->write("INSERT INTO marketing_donations(contact_id,donated_at,amount,source,actor_label) VALUES
+        (?,'2023-01-01 12:00:00',1200.25,'Import','Summary fixture'),
+        (?,'2025-11-19 12:00:00',45.25,'Manual Entry','Summary fixture'),
+        (?,'2024-05-01 12:00:00',75.01,'Import','Summary fixture'),
+        (?,'2024-06-01 12:00:00',20.00,'Import','Summary fixture')",[$person,$person,$waiting,$unnamed]);
+    $givingByContact=[$person=>'$1,245.50',$waiting=>'$75.01',$unnamed=>'$20.00',$confirmed=>'$0.00'];
     $taggedRows=audienceDailySummaryRows($store,$first,$second,$baseline);
     foreach (['signup'=>$person,'pending'=>$waiting,'unsubscribe'=>$person] as $kind=>$contactId) {
         $rowsByContact=array_column($taggedRows[$kind],null,'contact_id');
@@ -139,6 +166,7 @@ try{
         $contactUrl=applicationPublicUrl('audience.php',['view'=>'contact','id'=>$contactId]);
         foreach ($tagPath->query('//a[@href="'.$contactUrl.'"]') as $link) {
             foreach ($expectedTags as $tagName) $expect(str_contains($link->textContent,$tagName),'The HTML profile row includes its assigned tag or empty state');
+            $expect(str_contains($link->textContent,'Lifetime Giving · '.$givingByContact[$contactId]),'The HTML row shows lifetime giving for this connection');
         }
     }
     $expect(str_contains($changes['text'],'3 subscriptions · 1 pending sign-up · 1 unsubscribe'),'Only the outstanding request counts as pending alongside confirmations, a single opt-in and an unsubscribe');
@@ -156,6 +184,9 @@ try{
         $expect(!str_contains($body,'2:01:02 AM CST'),'Superseded sign-up receipts are omitted from '.$part);
         foreach(['Subscription Location · Madison, Wisconsin','Sign-Up Location · Toronto, Canada','Unsubscribe Location · United Kingdom','Subscription Location · Not Recorded','3:12:13 AM CST','4:02:03 AM CST','8:03:04 AM CST','Nov 19, 2025 · 11:10:59 PM CST']as$value)$expect(str_contains($body,$value),'Interaction-specific detail and Chicago event times in '.$part.': '.$value);
         $flat=preg_replace('/\s+/u',' ',$body);
+        $expect(substr_count($body,'Lifetime Giving · ')===5 && substr_count($body,'Lifetime Giving · $1,245.50')===2
+            && str_contains($body,'Lifetime Giving · $75.01') && str_contains($body,'Lifetime Giving · $20.00')
+            && str_contains($body,'Lifetime Giving · $0.00'),'Each event shows its connection’s lifetime total, including zero, in '.$part);
         foreach (['Sign-Up Location · Toronto, Canada'=>$current6,'Unsubscribe Location · United Kingdom'=>$current4] as $recorded=>$current) {
             $expect(str_contains($flat,$recorded.' Current IP Estimate · '.audienceInteractionPlace($current)),'The current estimate follows its original observation in '.$part);
         }
@@ -179,6 +210,7 @@ try{
     $store->write('UPDATE marketing_contacts SET deleted_at=UTC_TIMESTAMP() WHERE id=?',[$unnamed]);
     $redacted=audienceChangeAlertReady($db,$queued);
     $expect(!str_contains($redacted['text'],'Connection #'.$unnamed)&&!str_contains($redacted['html'],'Connection #'.$unnamed),'Profiles removed after queueing are omitted at delivery');
+    $expect(!str_contains($redacted['text'],'$20.00')&&!str_contains($redacted['html'],'$20.00'),'Removed profiles leave no giving amount in the email');
     $third=(new DateTimeImmutable('@'.$second))->setTimezone(new DateTimeZone('America/Chicago'))->modify('+1 day')->getTimestamp();
     $store->write('UPDATE marketing_ses_settings SET enabled=0 WHERE audience_id=1');$priorDay=$checkpoint();
     $expect(queueAudienceChangeAlerts($db,100,$third)===0&&$checkpoint()===$priorDay,'Disabled sending does not silently consume a summary day');

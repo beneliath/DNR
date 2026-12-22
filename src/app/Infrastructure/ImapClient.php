@@ -13,6 +13,7 @@ final class ImapClient implements InboundMailbox
     private int $tagCounter = 0;
     private int $uidValidity = 0;
     private int $uidNext = 0;
+    private bool $emptyMailbox = false;
 
     public function __construct(
         private readonly string $host,
@@ -33,7 +34,8 @@ final class ImapClient implements InboundMailbox
         }
     }
 
-    public function connect(string $username, string $password, string $mailbox = 'INBOX'): void
+    /** Pass null to authenticate without selecting a mailbox before a read-only EXAMINE. */
+    public function connect(string $username, string $password, ?string $mailbox = 'INBOX'): void
     {
         if ($this->stream !== null) {
             return;
@@ -80,21 +82,49 @@ final class ImapClient implements InboundMailbox
                     'LOGIN ' . $this->quote($username) . ' ' . $this->quote($password)
                 );
             }
-            $response = $this->command('SELECT ' . $this->quote($mailbox));
-            foreach ($response['lines'] as $line) {
-                if (preg_match('/\[UIDVALIDITY\s+(\d+)\]/i', $line, $match) === 1) {
-                    $this->uidValidity = (int) $match[1];
-                }
-                if (preg_match('/\[UIDNEXT\s+(\d+)\]/i', $line, $match) === 1) {
-                    $this->uidNext = (int) $match[1];
-                }
-            }
-            if ($this->uidValidity < 1) {
-                throw new RuntimeException('The IMAP mailbox did not report UIDVALIDITY.');
+            if ($mailbox !== null) {
+                $this->selectMailbox($mailbox, false);
             }
         } catch (\Throwable $exception) {
             $this->close();
             throw $exception;
+        }
+    }
+
+    /** An optional label may not exist yet. Never create it or change message flags. */
+    public function examineIfPresent(string $mailbox): bool
+    {
+        if ($this->stream === null || strpbrk($mailbox, '*%') !== false) {
+            return false;
+        }
+        $response = $this->command('LIST "" ' . $this->quote($mailbox));
+        foreach ($response['lines'] as $line) {
+            if (stripos($line, '* LIST ') === 0 && stripos($line, '\\Noselect') === false) {
+                $this->selectMailbox($mailbox, true);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private function selectMailbox(string $mailbox, bool $readOnly): void
+    {
+        $this->uidValidity = $this->uidNext = 0;
+        $this->emptyMailbox = false;
+        $response = $this->command(($readOnly ? 'EXAMINE ' : 'SELECT ') . $this->quote($mailbox));
+        foreach ($response['lines'] as $line) {
+            if (preg_match('/^\* (\d+) EXISTS\b/i', $line, $match)) {
+                $this->emptyMailbox = (int) $match[1] === 0;
+            }
+            if (preg_match('/\[UIDVALIDITY\s+(\d+)\]/i', $line, $match) === 1) {
+                $this->uidValidity = (int) $match[1];
+            }
+            if (preg_match('/\[UIDNEXT\s+(\d+)\]/i', $line, $match) === 1) {
+                $this->uidNext = (int) $match[1];
+            }
+        }
+        if ($this->uidValidity < 1) {
+            throw new RuntimeException('The IMAP mailbox did not report UIDVALIDITY.');
         }
     }
 
@@ -115,17 +145,22 @@ final class ImapClient implements InboundMailbox
     }
 
     /** @return list<int> */
-    public function uidsBetween(int $first, int $last): array
+    public function uidsBetween(int $first, int $last, ?string $from = null, ?string $to = null,
+        bool $excludeDraftsAndDeleted = false): array
     {
         if ($first < 1 || $last > 4294967295) {
             throw new RuntimeException('The IMAP UID range is invalid.');
         }
         // IMAP reversed ranges also match messages. Never issue one at EOF,
         // and never use "*", which can resolve below the requested start.
-        if ($last < $first) {
+        // Bridge can reject an otherwise valid range after the last item was unlabelled.
+        if ($last < $first || $this->emptyMailbox) {
             return [];
         }
-        $response = $this->command('UID SEARCH UID ' . $first . ':' . $last);
+        $filter = $from === null ? '' : ' FROM ' . $this->quote($from);
+        if ($to !== null) $filter .= ' TO ' . $this->quote($to);
+        if ($excludeDraftsAndDeleted) $filter .= ' UNDRAFT UNDELETED';
+        $response = $this->command('UID SEARCH UID ' . $first . ':' . $last . $filter);
         $uids = [];
         foreach ($response['lines'] as $line) {
             if (preg_match('/\A\* SEARCH(?:\s+(.*))?\r?\n?\z/i', $line, $match) !== 1) {
@@ -166,11 +201,24 @@ final class ImapClient implements InboundMailbox
 
     public function fetchRawMessage(int $uid): string
     {
+        return $this->fetchMessageSection($uid, 'RFC822.SIZE BODY.PEEK[]');
+    }
+
+    /** Check the envelope and reply chain before reading any body or attachment. */
+    public function fetchReplyHeaders(int $uid, bool $authenticateSender = false, bool $checkResent = false): string
+    {
+        $extra = $authenticateSender ? ' X-DNR-SENDER-AUTHENTICATION' : '';
+        if ($checkResent) $extra .= ' RESENT-FROM RESENT-TO RESENT-CC RESENT-BCC RESENT-SENDER RESENT-DATE RESENT-MESSAGE-ID';
+        return $this->fetchMessageSection($uid, 'BODY.PEEK[HEADER.FIELDS (FROM TO CC BCC MESSAGE-ID IN-REPLY-TO REFERENCES AUTO-SUBMITTED X-AUTOREPLY X-AUTORESPOND PRECEDENCE'.$extra.')]');
+    }
+
+    private function fetchMessageSection(int $uid, string $section): string
+    {
         if ($uid < 1) {
             throw new RuntimeException('The IMAP UID is invalid.');
         }
         $response = $this->command(
-            'UID FETCH ' . $uid . ' (UID RFC822.SIZE BODY.PEEK[])',
+            'UID FETCH ' . $uid . ' (UID ' . $section . ')',
             true
         );
         if (count($response['literals']) !== 1) {

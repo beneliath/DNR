@@ -152,8 +152,13 @@ try {
             $summary = fetchDashboardTaskSummary($conn, $owner, $today);
             expectParentWork($summary['active'] === ($archived ? 7 : 10), 'Dashboard active total follows parent visibility');
             expectParentWork($summary['all'] === $baselineAll + ($archived ? 9 : 13), 'Everyone total includes unassigned work consistently');
-            expectParentWork(fetchTaskReminderCounts($conn, $owner, 'editor', $today)['active'] === $summary['active'],
-                'Sidebar and reminder totals match Dashboard');
+            $full = fetchTaskReminderCounts($conn, $owner, 'editor', $today);
+            expectParentWork($full['active'] === $summary['active'], 'Sidebar and reminder totals match Dashboard');
+            foreach (['editor','admin','reviewer'] as $role) {
+                $badge = fetchTaskReminderCounts($conn, $owner, $role, $today, badgeOnly:true);
+                expectParentWork($badge['dashboard_overdue']===$full['dashboard_overdue']
+                    && $badge['dashboard_today']===$full['dashboard_today'], 'Badge counts respect the same task and parent visibility');
+            }
             $dashboard = parentWorkHttp('dashboard.php', $session);
             expectParentWork($dashboard['status'] === 200, 'Dashboard renders with the same parent filter');
             if ($archived) {

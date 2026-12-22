@@ -4,27 +4,142 @@
     "chapter": 1,
     "title": "Start with the Home overview",
     "route": "audience.php?view=home",
+    "actions": [
+      {
+        "op": "hover",
+        "selector": "#audience-sidebar [aria-keyshortcuts=\"Meta+Shift+.\"]"
+      }
+    ],
     "steps": [
-      "Check the account identity and the selected reporting dates.",
-      "Use the sidebar to open the workspace you need. The Home tiles summarize the current scope.",
-      "Open a detailed report before drawing conclusions from a headline number."
+      "Hover over Home to read its tooltip and see the shortcut beside the label. Select Home or press Command + Shift + Period on a Mac.",
+      "Check the reporting dates and the bot indicator above Email Snapshot. Open Email Dashboard for campaign results or View Connections to review your audience."
     ],
     "file": "screenshots/home.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "0f9f2c672308a2da05877e767dc945a54e8af10a75feaa98ffb7f023eeaad366",
+      "captured_at": "2026-12-17",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "c3d3770894bdf02625f87c567c2c88a50989218bf18ea27f13fe0f98b48997e3"
+    },
+    "web_example": true
+  },
+  {
+    "chapter": 1,
+    "id": "message-jump",
+    "title": "Switch pages with Quick Jump",
+    "route": "audience.php?view=home",
+    "steps": [
+      "Open Quick Jump in the sidebar. You can also press Command + K on Mac or Ctrl + K on Windows outside a text field.",
+      "Type “campaign” and select a destination. Use the arrow keys and Enter to navigate by keyboard. Esc closes the list."
+    ],
+    "file": "screenshots/message-jump.png",
+    "web_example": true,
+    "theme": "dark",
+    "actions": [
+      {
+        "op": "click",
+        "selector": "[data-jump-open]"
+      },
+      {
+        "op": "fill",
+        "selector": ".jump-dialog input",
+        "value": "campaign"
+      }
+    ],
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1280,
+        "height": 1000
+      },
+      "clip_css": {
+        "x": 355,
+        "y": 89,
+        "width": 570,
+        "height": 245
+      },
+      "theme": "dark",
+      "captured_at": "2026-12-21",
+      "dpi": 460,
+      "native_pixels": [
+        2731,
+        1174
+      ],
+      "sha256": "2622179db425c5d470396723aa63a4b25fd4014edefdd1f8d7c2e4fb92ccdaa7"
+    },
+    "clip": {
+      "x": 355,
+      "y": 89,
+      "width": 570,
+      "height": 245
+    }
+  },
+  {
+    "id": "connection-search",
+    "chapter": 1,
+    "title": "Find a note and a message with one search",
+    "route": "audience.php?view=home",
+    "web_example": true,
+    "actions": [
+      {
+        "op": "click",
+        "selector": "[data-global-search-open]"
+      },
+      {
+        "op": "fill",
+        "selector": "#workspace-search-input",
+        "value": "welcome team"
+      },
+      {
+        "op": "scroll",
+        "selector": "#audience-search a[href*=\"reply_email=\"]"
+      }
+    ],
+    "steps": [
+      "Enter “welcome team” in Search MessageMonkey. Leave the filters off to find both the connection note and the email.",
+      "Check the connection name and the words around the match. Choose the note to open it on the profile, or select the email to open the matching reply.",
+      "Choose Notes or Correspondence to see just that category. Editors and administrators have access to correspondence."
+    ],
+    "clip": {
+      "x": 160,
+      "y": 0,
+      "width": 960,
+      "height": 572
+    },
+    "file": "screenshots/connection-search.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1280,
+        "height": 1000
+      },
+      "clip_css": {
+        "x": 160,
+        "y": 0,
+        "width": 960,
+        "height": 572
+      },
+      "theme": "light",
+      "captured_at": "2026-12-21",
+      "dpi": 460,
+      "native_pixels": [
+        4600,
+        2741
+      ],
+      "sha256": "65db3abba695ddec551b936bfaa9165aa586ca01ff51ff9cd5cef80e74e1b924"
     }
   },
   {
@@ -40,15 +155,20 @@
     "file": "screenshots/manual.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-03",
-      "sha256": "7feaf0da287c2167d3c2653cee2f08e144276df9e8293f2c749153ae575f42d1"
+      "captured_at": "2026-12-16",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "55487bcb8d34052189ced80ab69ac695915226b0e0820837be1d569152055a9e"
     }
   },
   {
@@ -57,27 +177,28 @@
     "title": "Work in dark mode",
     "route": "audience.php?view=contacts",
     "steps": [
-      "Use the account theme control to switch display mode.",
-      "The same navigation, filters, and actions remain available in either theme.",
+      "Choose the sidebar theme control, use the sun or moon in the top bar, or press Control + Command + L on a Mac.",
+      "This browser remembers each screen’s theme separately for your user and account. Try switching Audience to dark mode and keeping the Giving Dashboard light.",
       "Check icon labels and status text as well as color when identifying an action."
     ],
     "theme": "dark",
     "file": "screenshots/dark.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "dark",
-      "captured_at": "2026-11-17",
-      "sha256": "1140bbda25d2b7b5faebc8e9455d600c7a0ed20e43d5d40127e20d120ba786dc",
+      "captured_at": "2026-12-19",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "9b445640398b6e6a3c543a7ec041a17b56ed8633188c3cc3b0d9c9222a0e6b04"
     }
   },
   {
@@ -97,15 +218,20 @@
     "file": "screenshots/mobile.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 430,
         "height": 844
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-28",
-      "sha256": "7f57ad4e57bc30b1ffe56e19a0943c68d58e3c53b76bb19082ff6c1af207ca9f"
+      "captured_at": "2026-12-19",
+      "dpi": 460,
+      "native_pixels": [
+        2060,
+        4044
+      ],
+      "sha256": "4965906babeaafed47eb719c9228edb77ce774baf00edde044ff0388a5c203af"
     }
   },
   {
@@ -115,26 +241,27 @@
     "route": "audience.php?view=manual",
     "theme": "dark",
     "steps": [
-      "Switch the account display to dark mode.",
+      "Switch the User Manual to dark mode. Other screens keep their own settings.",
       "Use the same chapter links and search controls; the current role remains visible.",
       "Open View Comprehensive User Guide to read or save the illustrated PDF."
     ],
     "file": "screenshots/manual-dark.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "dark",
-      "captured_at": "2026-11-17",
-      "sha256": "4ef0db3898eb5ee09b92555ce11ddd4feb16db9d7a9f789609b1f0d3b66091e2",
+      "captured_at": "2026-12-16",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "9af0c9efad54618b5f9b8432c948fb73cbc0e22ba3fca958e1e2aed97408b62b"
     }
   },
   {
@@ -162,7 +289,7 @@
     "file": "screenshots/roles.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
@@ -174,12 +301,13 @@
         "height": 850
       },
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "4358765cf8c4350941a2366ba6dd9fee9e57b33be05d55a8b766f68442f6af90",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
       "native_pixels": [
-        3090,
-        2550
-      ]
+        4935,
+        4073
+      ],
+      "sha256": "e508f097e96e2ab1179d60dd95c86bc1bdf5269fc4ece930d992da2104699fba"
     }
   },
   {
@@ -188,29 +316,43 @@
     "title": "Find and filter connections",
     "route": "audience.php?view=contacts",
     "steps": [
-      "Search for a connection or narrow the list with filters.",
-      "Check the active or archived scope and matching count. All-Time Giving shows recorded USD totals and can be sorted or selected in the column chooser.",
-      "Open the email address or name to review a profile before making changes."
+      "Search for a name or email and check the matching count. Use Columns to choose fields and select a column heading to sort.",
+      "Scroll inside the table. Use Items Per Page to show up to 200 connections. This browser remembers the setting for this list.",
+      "Choose an email address to open its connection profile."
     ],
     "file": "screenshots/connections.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
-        "width": 1280,
-        "height": 1000
+        "width": 2360,
+        "height": 950
       },
-      "clip_css": null,
+      "clip_css": {
+        "x": 265,
+        "y": 287,
+        "width": 2070,
+        "height": 663
+      },
       "theme": "light",
-      "captured_at": "2026-12-03",
-      "sha256": "ed8a2c19c18fdd4773eaae76231c6d83c094a5a3fdee478774982f3aac747907"
+      "captured_at": "2026-12-19",
+      "dpi": 460,
+      "native_pixels": [
+        9919,
+        3177
+      ],
+      "sha256": "0142447cdfcc241271e1383e6c453e12a03fe13460251143917fdb1df516c71c"
     },
-    "crop": [
-      720,
-      336,
-      3120,
-      2400
-    ]
+    "viewport": {
+      "width": 2360,
+      "height": 950
+    },
+    "clip": {
+      "x": 265,
+      "y": 287,
+      "width": 2070,
+      "height": 663
+    }
   },
   {
     "id": "profile",
@@ -218,29 +360,160 @@
     "title": "Review a connection profile",
     "route": "audience.php?view=contact&id=1",
     "steps": [
-      "Confirm the email address and subscription status.",
-      "Review profile fields, tags, groups, and All-Time Giving. Open Giving to see the individual donations and running totals.",
-      "Save each edited section and wait for confirmation."
+      "Check the name and email address. Read the badge on each tab to see the number of saved notes, linked conversations and individual donations.",
+      "Overview starts with All Activity for the Last 90 Days, newest first. Choose Chronological to read from the earliest event.",
+      "Use Filtered By to select several event types. Use Range to include older activity. Only the event count changes."
     ],
     "file": "screenshots/profile.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1510,
+        "height": 1080
+      },
+      "clip_css": {
+        "x": 256,
+        "y": 71,
+        "width": 1240,
+        "height": 750
+      },
+      "theme": "light",
+      "captured_at": "2026-12-21",
+      "dpi": 460,
+      "native_pixels": [
+        5942,
+        3594
+      ],
+      "sha256": "e145a97e3ea916d248ab5cbcb8a147aac52094e7163985324938946997d92f34"
+    },
+    "viewport": {
+      "width": 1510,
+      "height": 1080
+    },
+    "clip": {
+      "x": 256,
+      "y": 71,
+      "width": 1240,
+      "height": 750
+    },
+    "web_example": true
+  },
+  {
+    "id": "correspondence",
+    "chapter": 3,
+    "title": "Find a conversation from a connection profile",
+    "route": "audience.php?view=contact&id=1&tab=correspondence",
+    "steps": [
+      "Choose Correspondence. The badge counts conversations. Two replies in the same thread count once.",
+      "Check the subject, last sender and folder. Select the subject to open the full history in Inbox.",
+      "Trash keeps a link here until permanent deletion. Restore the conversation in Inbox if you need to reply."
+    ],
+    "viewport": {
+      "width": 1510,
+      "height": 1080
+    },
+    "clip": {
+      "x": 789,
+      "y": 244,
+      "width": 700,
+      "height": 620
+    },
+    "file": "screenshots/correspondence.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1510,
+        "height": 1080
+      },
+      "clip_css": {
+        "x": 789,
+        "y": 244,
+        "width": 700,
+        "height": 620
+      },
+      "theme": "light",
+      "captured_at": "2026-12-21",
+      "dpi": 460,
+      "native_pixels": [
+        3354,
+        2971
+      ],
+      "sha256": "03223fcfce816d6cced1c6445d328b77a3c60f3df07bdb76704d0334a877d933"
+    },
+    "web_example": true
+  },
+  {
+    "chapter": 3,
+    "id": "connection-notes",
+    "title": "Find notes across connections",
+    "route": "audience.php?view=notes",
+    "steps": [
+      "Choose Audience → Notes. Search by note text, connection name, email address or author. Results include archived connections.",
+      "Sort by date, then choose a name to open its Notes tab. Clear All resets the search and sort order."
+    ],
+    "file": "screenshots/connection-notes.png",
+    "web_example": true,
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-03",
-      "sha256": "9c4919532ee5b33537fe4590e85239d577d5899b02a28402cb9ac3bdc0ffd8e2"
+      "captured_at": "2026-12-15",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "938fa2eec7bb9755d232ab2ed5b18bf2c66ab69e5d3fa7e38b7ac098ba2fb0f1"
+    }
+  },
+  {
+    "chapter": 3,
+    "id": "connection-notes-pinned",
+    "title": "Search while reading a long list",
+    "route": "audience.php?view=notes",
+    "steps": [
+      "Scroll down a long list of notes. On wide screens the title moves into the search bar, keeping the current page and controls together.",
+      "Change the sort order or refine your search without scrolling back. On smaller screens the title scrolls away to make room for the controls."
+    ],
+    "file": "screenshots/connection-notes-pinned.png",
+    "theme": "dark",
+    "focus": ".audience-notes-list .audience-note:nth-child(3)",
+    "focus_offset_css": 140,
+    "clip": {
+      "x": 240,
+      "y": 68,
+      "width": 1040,
+      "height": 594
     },
-    "crop": [
-      720,
-      336,
-      3120,
-      2400
-    ]
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1280,
+        "height": 1000
+      },
+      "clip_css": {
+        "x": 240,
+        "y": 68,
+        "width": 1040,
+        "height": 594
+      },
+      "theme": "dark",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        4983,
+        2846
+      ],
+      "sha256": "dd97943d80a56ec0d6fe78e05ddee395f8c794307a649b7e49a08d3aee20b48c"
+    }
   },
   {
     "id": "giving-history",
@@ -248,37 +521,42 @@
     "title": "Read giving history and running totals",
     "route": "audience.php?view=contact&id=1&tab=giving",
     "steps": [
-      "Open the Giving tab or View Giving History from a connection profile.",
+      "Choose Giving or View Giving History. The badge counts donations across every page, even when Overview shows a shorter range.",
       "Read each completed gift, its source, and its running total. This example has three gifts totaling $400.",
-      "Change Date and Time sorting or use the page controls as needed. Running totals still follow chronological order; dates use your profile time zone."
+      "Sort by Date and Time. Running totals always follow chronological order. A dash under Gross or Fees means those details were unavailable for that gift."
     ],
     "clip": {
-      "x": 240,
-      "y": 68,
-      "width": 1360,
-      "height": 800
+      "x": 789,
+      "y": 244,
+      "width": 1397,
+      "height": 462
     },
     "file": "screenshots/giving-history.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
-        "width": 1600,
-        "height": 1000
+        "width": 2200,
+        "height": 950
       },
       "clip_css": {
-        "x": 240,
-        "y": 68,
-        "width": 1360,
-        "height": 800
+        "x": 789,
+        "y": 244,
+        "width": 1397,
+        "height": 462
       },
       "theme": "light",
-      "captured_at": "2026-12-03",
-      "sha256": "c2329890e9fea93ac33ce008a447aefda841030bbbdc7d00e86591b5b7facd57"
+      "captured_at": "2026-12-21",
+      "dpi": 460,
+      "native_pixels": [
+        6694,
+        2214
+      ],
+      "sha256": "00807d38222159b2a1009b4341dc2844a7d539e2871e848b986d6c3c66ba20ed"
     },
     "viewport": {
-      "width": 1600,
-      "height": 1000
+      "width": 2200,
+      "height": 950
     }
   },
   {
@@ -288,36 +566,41 @@
     "route": "audience.php?view=subsplash",
     "steps": [
       "The equal-height desktop panes put connection settings on the left and sync status and first-sync safeguards on the right. They stack on smaller screens.",
-      "Enter credentials issued by Subsplash for Giving and People read access, save, then test the connection. Saved secrets are encrypted and never displayed.",
+      "Enter credentials issued by Subsplash for Giving and People read access, save, then test the connection. The saved secret is represented by solid circles and cannot be viewed.",
       "Keep a verified database backup, confirm replacement, and enable the schedule with Admin Unlock. The sync only pulls information; email permissions are preserved."
     ],
     "file": "screenshots/subsplash-settings.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1700,
-        "height": 1160
+        "height": 1360
       },
       "clip_css": {
         "x": 256,
-        "y": 185,
+        "y": 194,
         "width": 1428,
-        "height": 850
+        "height": 1100
       },
       "theme": "light",
-      "captured_at": "2026-12-03",
-      "sha256": "248c197d22e9704730adb58240db648ee2ed091a6009ffdfcf3b3474b15db6eb"
+      "captured_at": "2026-12-15",
+      "dpi": 460,
+      "native_pixels": [
+        6842,
+        5271
+      ],
+      "sha256": "6bac56e655a5ea8f0d28a6fb9cb434885159f83aae6aa348c5cb975d4d24e970"
     },
     "viewport": {
       "width": 1700,
-      "height": 1160
+      "height": 1360
     },
     "clip": {
       "x": 256,
-      "y": 185,
+      "y": 194,
       "width": 1428,
-      "height": 850
+      "height": 1100
     }
   },
   {
@@ -325,54 +608,93 @@
     "chapter": 3,
     "title": "Monitor scheduled giving sync",
     "route": "audience.php?view=subsplash",
-    "focus": ".subsplash-monitor",
     "steps": [
-      "This unconfigured example shows a paused schedule. After setup, use Refresh Status to see the last successful sync, current step, and next retry.",
-      "Use Sync Now to request an earlier refresh after scheduled sync is enabled.",
-      "Review excluded donations and donor issues; make financial corrections in Subsplash."
+      "This fictional example shows a verified connection with donor profiles downloading. The progress bar reports completed profiles and the total for the current step.",
+      "Status updates automatically. After enough progress is observed, an approximate time remaining for that step appears. Refresh Status also updates without clearing unsaved settings.",
+      "The bars count donations by day. The orange line tracks net USD. Hover, tap or use the arrow keys for exact figures. Editors can see the chart, its explanations and API Activity."
     ],
     "file": "screenshots/subsplash-status.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1700,
-        "height": 1160
+        "height": 1360
       },
       "clip_css": {
         "x": 970,
-        "y": 78,
+        "y": 194,
         "width": 714,
-        "height": 985
+        "height": 926
       },
       "theme": "dark",
-      "captured_at": "2026-12-03",
-      "sha256": "d543c16e70787eae2d505c9b5e8d687e4aa075a5bc493f6021d86cb7ce2e3cd2"
+      "captured_at": "2026-12-15",
+      "dpi": 460,
+      "native_pixels": [
+        3421,
+        4437
+      ],
+      "sha256": "39f5e5d39ede9d3e8968df0734eb7d835ef0f688b36e9c842fb368cee4b39eac"
     },
-    "actions": [
-      {
-        "selector": ".subsplash-explanation:nth-of-type(1) summary",
-        "op": "click"
-      }
-    ],
     "viewport": {
       "width": 1700,
-      "height": 1160
+      "height": 1360
     },
     "clip": {
       "x": 970,
-      "y": 78,
+      "y": 194,
       "width": 714,
-      "height": 985
+      "height": 926
     },
-    "theme": "dark",
-    "focus_offset_css": 90,
-    "crop": [
-      0,
-      330,
-      2142,
-      2625
-    ]
+    "theme": "dark"
+  },
+  {
+    "id": "subsplash-activity",
+    "chapter": 3,
+    "title": "Check Subsplash API activity",
+    "route": "audience.php?view=subsplash",
+    "steps": [
+      "Open Audience → Subsplash Sync as an Editor or administrator. Scroll to API Activity. Each bar counts requests during one hour, including authentication.",
+      "Hover over a bar, tap it or use the arrow keys to check that hour’s requests, average response time, failures, rate limits and retries. Quiet hours are normal between syncs.",
+      "Use Last Completed Sync to see what changed. Only administrators outside the Test Account can review individual skipped gifts or export the matching rows."
+    ],
+    "viewport": {
+      "width": 1570,
+      "height": 910
+    },
+    "clip": {
+      "x": 260,
+      "y": 281,
+      "width": 1290,
+      "height": 534
+    },
+    "focus": ".subsplash-api",
+    "focus_offset_css": 0,
+    "web_example": true,
+    "file": "screenshots/subsplash-activity.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1570,
+        "height": 910
+      },
+      "clip_css": {
+        "x": 260,
+        "y": 281,
+        "width": 1290,
+        "height": 534
+      },
+      "theme": "light",
+      "captured_at": "2026-12-15",
+      "dpi": 460,
+      "native_pixels": [
+        6181,
+        2559
+      ],
+      "sha256": "60b0c67ab418d8962411c996af6e12007dbbc6a61923790545eddb593f08016c"
+    },
+    "frame_focus": true
   },
   {
     "id": "donation-editor",
@@ -399,7 +721,7 @@
     "file": "screenshots/donation-editor.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
@@ -411,8 +733,13 @@
         "height": 480
       },
       "theme": "light",
-      "captured_at": "2026-12-03",
-      "sha256": "d7a905baf08e6dbb9dfbf5e35b4d5afd0aca8e874f1fb8f174df20311a255ec1"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        2587,
+        2300
+      ],
+      "sha256": "6504f1af68960aab89616ad5f90e62e2458a686175c8f253d7f26c77a449d39d"
     }
   },
   {
@@ -428,7 +755,7 @@
     "file": "screenshots/pending-form-tags.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1430
@@ -440,8 +767,13 @@
         "height": 1300
       },
       "theme": "light",
-      "captured_at": "2026-11-24",
-      "sha256": "a54bdba08bfe6cc9bc7308b823ecb6c5903edb3d91d533efc30abf00f4951647"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        4648,
+        6229
+      ],
+      "sha256": "691535a1cf1b07ba249582aa754b41b92edf3bcd1a1f872781e80eaf5381cc33"
     },
     "viewport": {
       "width": 1280,
@@ -467,25 +799,26 @@
     "file": "screenshots/import.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "d9097727ffeee4f1f666b1674ed7f08288ea2592e0408aefa31b9c69e51b935b",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "bf049f27c5d02e07d66557e9de603c27c5f939d5eadadf30c13bf4683afc2798"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -518,7 +851,7 @@
     "file": "screenshots/import-create-tag.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
@@ -530,8 +863,13 @@
         "height": 356
       },
       "theme": "light",
-      "captured_at": "2026-12-03",
-      "sha256": "58ec0962f2beb25d99a33a5560a6fca714202c6e459b4add8c35d9fb94729c98"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        2587,
+        1706
+      ],
+      "sha256": "5cf203b17cc83dc4bb1f61d9bd750e4307d20d610d08c06940d924fcb2701b14"
     }
   },
   {
@@ -547,21 +885,26 @@
     "file": "screenshots/import-map.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-03",
-      "sha256": "e34b84bf7ff6fffb07082e9b1e4725ad274cb371c527579f8fa0ddc16bf8513e"
+      "captured_at": "2026-12-17",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "6153337ff0cf8706e42b838910d7653cd3435c000a45d603935f2c8fba674bfe"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -571,7 +914,7 @@
     "route": "audience.php?view=import&id=5&step=match",
     "steps": [
       "Map Email Address, Donation Date / Timestamp, and Donation Amount (USD). A separate time column maps to Donation Time (Separate Column).",
-      "Review the suggested Net Amount mapping and map Donation Status. Only paid and batched values add gifts.",
+      "Check the Net Amount mapping. Map Donation Status to count Paid, Batched, and Transfer Pending gifts.",
       "Repeated email rows can add different donations. A matching date, time, and amount counts once, even across imports."
     ],
     "clip": {
@@ -584,7 +927,7 @@
     "file": "screenshots/import-donations.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
@@ -596,8 +939,13 @@
         "height": 820
       },
       "theme": "light",
-      "captured_at": "2026-12-03",
-      "sha256": "51b5293342cee4fcc8aa926ca03bedf81758f3055de6c67a536f71e1a424a3b8"
+      "captured_at": "2026-12-17",
+      "dpi": 460,
+      "native_pixels": [
+        4983,
+        3929
+      ],
+      "sha256": "f2728e0ed07127bb3efb5ce7db366583386ce2a61935370a0e7cbd9cd232d305"
     }
   },
   {
@@ -607,7 +955,7 @@
     "route": "audience.php?view=import&id=5&step=match",
     "steps": [
       "Choose Donation Time Zone for timestamps without an explicit UTC offset. A date without a time means midnight in that zone.",
-      "If Donation Status is not mapped, confirm that all donation rows are paid or batched before continuing.",
+      "If you skip Donation Status, confirm that all gifts are Paid, Batched, or Transfer Pending.",
       "Check consent for new connections separately. Existing subscription status and archived state remain unchanged; mapped gifts can be added even when Update Existing Connections is unchecked."
     ],
     "clip": {
@@ -620,7 +968,7 @@
     "file": "screenshots/donation-import-settings.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
@@ -632,8 +980,13 @@
         "height": 820
       },
       "theme": "light",
-      "captured_at": "2026-12-03",
-      "sha256": "3b49b7bb6934ec332f54223e9301ae206a3c86dd98251ff25a1def5cce023767"
+      "captured_at": "2026-12-17",
+      "dpi": 460,
+      "native_pixels": [
+        4983,
+        3929
+      ],
+      "sha256": "0a3c709c7f66f7c6f969cad0d8778e994240f8a9c2f266243207d9f1a60317e2"
     }
   },
   {
@@ -643,27 +996,32 @@
     "route": "audience.php?view=job&id=4",
     "steps": [
       "Wait for the final job state and read the updated, skipped, and error counts. Counts describe rows, not unique connections or total giving.",
-      "Review row errors and sample Giving History records. Duplicate gifts and donations with statuses other than paid or batched do not add to the total.",
+      "Check row errors and Giving History. A Transfer Pending gift counts once, even if a later file lists the same date, time, and amount as Paid.",
       "Undo Import archives eligible newly created connections. It does not remove donations added to existing connections."
     ],
     "file": "screenshots/import-job.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-03",
-      "sha256": "0aa62ba327611d8f3e9080cb80966dc386879c3b8592dc26dd52a7838bd12a1a"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "7af916fbcb076a7ad4c08aee2f649eb118bea5b8e37097e43c98ec827ff4acbf"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -679,25 +1037,26 @@
     "file": "screenshots/export-history.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "02ffee67aa30c70da0edbddc9600cf68bfdc112e210dbf014e51f99dcc34b72a",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "4d04fab6b5a6e2b940d7a6e1ceeb6b7e096f0840460dc8f336bf4f0f8f94bdd9"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -706,14 +1065,14 @@
     "title": "View active and archived connections by tag",
     "route": "audience.php?view=tags",
     "steps": [
-      "Create or locate an internal label with a clear purpose.",
+      "Choose Active or Archived in the title bar. Create or locate an internal label with a clear purpose.",
       "Select the Active or Archived count on a tag row to open the corresponding connection list.",
       "Select Tag Name, Active, Archived, or Created to sort. The Active and Archived tabs filter the tags themselves."
     ],
     "file": "screenshots/tags.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1600,
         "height": 1000
@@ -725,8 +1084,13 @@
         "height": 695
       },
       "theme": "light",
-      "captured_at": "2026-11-28",
-      "sha256": "6e8a30961ad79142e1b933ca3774581a248f8d4c6894ea7d66ff2e53d92fcc03"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6555,
+        3330
+      ],
+      "sha256": "320a34b0cee863d1928fb910a7b4b00316339feccace64c5a791a7b3c9b20204"
     },
     "viewport": {
       "width": 1600,
@@ -741,8 +1105,8 @@
     "crop": [
       0,
       0,
-      4104,
-      1920
+      6555,
+      3067
     ]
   },
   {
@@ -751,32 +1115,33 @@
     "title": "Manage subscriber interest groups",
     "route": "audience.php?view=groups",
     "steps": [
-      "Open an existing group or create a category for related choices.",
+      "Choose Active or Archived in the title bar. Open an existing group or create a category for related choices.",
       "Choose the display type and options that fit the question.",
       "Check which choices appear in signup and preferences forms. The Archived view holds groups no longer available for new choices."
     ],
     "file": "screenshots/groups.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "731ad42a82b0417871f22ee6e80030951fb00ea499105633ad334e0cbee56259",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "96fa308af1b0258e0cc2edaf62f115f581710b3f933673aa3b4c1b6390e7ac77"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1112,
+      326,
+      5021,
+      3833
     ]
   },
   {
@@ -792,25 +1157,26 @@
     "file": "screenshots/fields.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "1009f8ee59c8ff3a14aa86f108146048deabfcb39197773788b0357cfe5ec883",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "d58192e33a7883cd5c1ae4145a266bd3e03c0747c10ee8c0e76f2c3eb5103a9d"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -819,7 +1185,7 @@
     "title": "Choose a reusable segment",
     "route": "audience.php?view=segments",
     "steps": [
-      "Open a segment to inspect its rules.",
+      "Choose Active or Archived in the title bar. Open a segment to inspect its rules.",
       "Review whether all rules or any rule must match. Sort by Segment Name, Active, Archived, or Last Modified. Select either connection count to review matches in that state.",
       "To identify connections with a recorded complaint, use Email Complaint under Email Engagement in the rule builder.",
       "Use the Archived view to find a retired segment; restore it before new targeting. Recheck recipient eligibility at send time."
@@ -827,7 +1193,7 @@
     "file": "screenshots/segments.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1600,
         "height": 1100
@@ -839,8 +1205,13 @@
         "height": 507
       },
       "theme": "light",
-      "captured_at": "2026-12-03",
-      "sha256": "e5c53521bd365714711c6923cbc0f7a691aa47ed69a614065853626f39e57050"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6517,
+        2429
+      ],
+      "sha256": "d628d5a3e583dba5fb9ebade6d09309b3efc5856fbcd9fbf10a9d4f7db32ed68"
     },
     "viewport": {
       "width": 1600,
@@ -861,7 +1232,7 @@
     "steps": [
       "Create or edit a segment and choose a measure from Giving. This rule requires at least $100 given in the latest 30 days.",
       "Choose the comparison, amount, and giving period. Calendar ranges include both dates and retain the selected time zone.",
-      "Review the matching connections and save a descriptive name. Giving Changes compares equal consecutive periods; consent and delivery rules still apply."
+      "For a schedule-based segment, choose Recurring Giving and a status or change. Review the matching connections before saving. Their email permissions still apply."
     ],
     "clip": {
       "x": 8,
@@ -879,7 +1250,7 @@
     "file": "screenshots/giving-segments.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1100,
         "height": 900
@@ -891,8 +1262,13 @@
         "height": 704
       },
       "theme": "light",
-      "captured_at": "2026-12-03",
-      "sha256": "b4da6100505e3d71ee6fec68b0a01d6eaa722f21d904aa8fd698342ef09133cb"
+      "captured_at": "2026-12-15",
+      "dpi": 460,
+      "native_pixels": [
+        5194,
+        3373
+      ],
+      "sha256": "4aa3d57c83a2d7b0b07da6e20fa1dd8c4239a7d2c8a1b9a6041ed8abc9ef3bd4"
     },
     "viewport": {
       "width": 1100,
@@ -911,8 +1287,8 @@
     ],
     "file": "screenshots/campaigns.png",
     "capture": {
-      "source": "Native browser PNG from shared templates with fictional records; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 2000,
         "height": 1100
@@ -924,8 +1300,13 @@
         "height": 752
       },
       "theme": "light",
-      "captured_at": "2026-12-01",
-      "sha256": "507bb30bc791bf0bb5fc255bc6982dd3adee8542f98a889eccafa6be6f4a661e"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        8433,
+        3603
+      ],
+      "sha256": "cc024880bf8632b6ef634ea9fece07e8134c1df276b12e2f346627bffd33d247"
     },
     "viewport": {
       "width": 2000,
@@ -951,25 +1332,26 @@
     "file": "screenshots/checklist.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "5404f6f23003a40b74d30c00d368e8bb1a8ab59756b00687641c864ffc45dfa2",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "7629461ea24c3456e0bc6930397001bd084737efdacfad411c92474c4dd9642c"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -985,25 +1367,26 @@
     "file": "screenshots/plain-text.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "499ef3b18e7f443fe389b0498255b137617b00603193cdf3ed27c6b241b5ff9f",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "a70be4decd197c13fb30064944bb1a54ac973e523b9408752ef2a96c0c242a49"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -1019,25 +1402,26 @@
     "file": "screenshots/plan.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "d6d95a0c50730f77df9c0b8e2d5e4fe56a2706da8f7389e5450f21d297e5c2d7",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "945d3c3b73f9e55c5382d608d8f3fae8d4603bb96abdee579f19a1c574366cb9"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -1053,21 +1437,26 @@
     "file": "screenshots/templates.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-28",
-      "sha256": "7e30a5b6fc1e0e037ea1ebd8d4a831d4dbbb73f853024ce4755c1e401f000eb1"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "b3d2b136cfa264ec48af471c2fedd742a33205285790ebb78b8c4e939316d227"
     },
     "crop": [
-      720,
-      216,
-      3120,
-      2784
+      1150,
+      345,
+      4983,
+      4447
     ]
   },
   {
@@ -1083,17 +1472,78 @@
     "file": "screenshots/designer.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-28",
-      "sha256": "fda0dcd17d205b56140aa7afbbbfb7d2941e78a95de6c276b86b5a1f9df8f4e8"
+      "captured_at": "2026-12-15",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "865e5d9bd49aab25be8b9626aaaa497cff772e59ad1a833ba88043cedde3c61d"
     },
     "actions": []
+  },
+  {
+    "id": "donate-block",
+    "chapter": 6,
+    "title": "Add a Donate button to an email",
+    "route": "audience.php?view=designer&kind=campaign&id=1",
+    "steps": [
+      "In Blocks, select Donate. Select the button in the email to edit its text and destination.",
+      "Choose Create a Custom Giving Link to set the fund, suggested amount and frequency in Subsplash. Paste the resulting HTTPS address in Subsplash Giving Link.",
+      "Choose Save & Close, save the design and preview the link. Enable click tracking in the campaign settings if you want to report on Donate clicks."
+    ],
+    "viewport": {
+      "width": 1430,
+      "height": 1080
+    },
+    "actions": [
+      {
+        "op": "click",
+        "selector": "[aria-label=\"Add Donate Block\"]"
+      },
+      {
+        "op": "fill",
+        "selector": "#designer-tools input[type=url]",
+        "value": "https://example.org/give"
+      }
+    ],
+    "clip": {
+      "x": 0,
+      "y": 0,
+      "width": 1430,
+      "height": 1065
+    },
+    "web_example": true,
+    "file": "screenshots/donate-block.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1430,
+        "height": 1080
+      },
+      "clip_css": {
+        "x": 0,
+        "y": 0,
+        "width": 1430,
+        "height": 1065
+      },
+      "theme": "light",
+      "captured_at": "2026-12-15",
+      "dpi": 460,
+      "native_pixels": [
+        6852,
+        5103
+      ],
+      "sha256": "ca1531d3c5da0a8a8041e4fa59743fb748c5fa063eafd967a9e07955f8368707"
+    }
   },
   {
     "id": "review",
@@ -1108,25 +1558,26 @@
     "file": "screenshots/review.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "d317fd7f9260a5d8172364ea1ecf870c092a3684583bc17950b4cb6b915ccd74",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "49f079e2d47f6b9dc456270a72a9b8ef2e13f757b2e71f911940bb18479075c3"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -1152,19 +1603,20 @@
     "file": "screenshots/email-preview.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "9a90a1547a3ce1de3097be70efc916949c1a995dd83f593bb358121c17a87d6a",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "24b37453f2d93122bcc36252fdb41d203aa4060a2cfe8ef97bd785ffbe9e0eb6"
     }
   },
   {
@@ -1194,19 +1646,20 @@
     "file": "screenshots/email-mobile.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "47d802785a77036c4014f0e5da617810d97308832d48310d40e595d639f77161",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "2bd8ea48cbbffa7a69f8e5eeb25a38c3d99b6fd301634649c44f1897216a6f49"
     }
   },
   {
@@ -1222,25 +1675,26 @@
     "file": "screenshots/content.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "752af0ed0d5206f07668cdd21b1c8acdf5dfa3980d1787b2c2c00ea0e9c5421d",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "3b8b9f656f76845c7a48017a52108e51cdb78767aaf24f1b953570c6b51f6d00"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -1256,25 +1710,26 @@
     "file": "screenshots/brand.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "0cf9cb059aaa82586abb15ba02b31379564af8fec9759d53fc24cb6ae5f7eb66",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "ef4b460fa9173140c302264f36c57977b449bda5c87955d747c96476753e07f7"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      326,
+      4983,
+      2836
     ]
   },
   {
@@ -1290,25 +1745,26 @@
     "file": "screenshots/send-checks.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "c38be28c58afea6a869f210ee5fb7a4801f7be827de3cd8d146be5b928419e27",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "7f4149a36846dca17a14d07b4f812799c81ac82b4a8c4d02061717d7f85d505e"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -1324,26 +1780,75 @@
     "file": "screenshots/delivery.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "5cdc2fee0e6e473e4541ef9464b199a7de0030ada223088a784618e1683a0d72",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "892ed09856322caa55def85457615c34d15827eabb8a9725e6048630d3b5758d"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
+  },
+  {
+    "id": "campaign-giving",
+    "chapter": 8,
+    "title": "Compare giving after delivery and clicks",
+    "route": "audience.php?view=campaign-delivery&id=5",
+    "steps": [
+      "On Campaigns, open View Report for a sent campaign. Find Giving Response and choose the Attribution Window. Select Apply to update the report.",
+      "Read the columns separately. One donation can follow both delivery and a click. Adding the columns would count it twice.",
+      "Use the comparison to explore timing. A gift that follows a message does not prove the email prompted it."
+    ],
+    "viewport": {
+      "width": 1430,
+      "height": 1080
+    },
+    "focus": "#giving-response",
+    "frame_focus": true,
+    "focus_offset_css": 100,
+    "web_example": true,
+    "file": "screenshots/campaign-giving.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1430,
+        "height": 1080
+      },
+      "clip_css": {
+        "x": 260,
+        "y": 284,
+        "width": 1150,
+        "height": 655
+      },
+      "theme": "light",
+      "captured_at": "2026-12-15",
+      "dpi": 460,
+      "native_pixels": [
+        5510,
+        3139
+      ],
+      "sha256": "7f92525a9c773389424d81c91897d7f3eb2d9b40a873f9281c39e27eaf14911d"
+    },
+    "clip": {
+      "x": 260,
+      "y": 284,
+      "width": 1150,
+      "height": 655
+    }
   },
   {
     "id": "schedule",
@@ -1366,10 +1871,10 @@
       }
     ],
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ],
     "steps": [
       "Open Send time in the campaign checklist and choose Schedule or Send now.",
@@ -1379,19 +1884,20 @@
     "file": "screenshots/schedule.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "fd435e82e282c10f02be1d0f1ae1e21e4ab5aa0fc700ec3f7be2e432fcca70fa",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "a20a3d13a6290ecf7d674151b4814b3cca88b84695542f3a6945ce6a986f7bae"
     }
   },
   {
@@ -1407,21 +1913,26 @@
     "file": "screenshots/automations.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-28",
-      "sha256": "3c0fc2ea466851b998408f0b77a6516907f945bdbf477b65a5685eea3ec48ad3"
+      "captured_at": "2026-12-15",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "0a0f389c3430400ae50a77fbe0a2a534d6804552171dd7fc08fc313da6ab490e"
     },
     "crop": [
-      720,
-      216,
-      3120,
-      2670
+      1150,
+      345,
+      4983,
+      4265
     ]
   },
   {
@@ -1437,25 +1948,26 @@
     "file": "screenshots/flow-templates.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "28b1e715cc12c30db871216e1ec562a380a737bfccc6ed2097a6567e7b071a48",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "4ec34ff6e3367fdb3c8ffceb6e05ca0d2b841f9d2f38d604fac360e9aa73ef15"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -1471,26 +1983,84 @@
     "file": "screenshots/flow.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "62b7cdbf1974d7e3e82e5028d0ee656d927bd0a6b5c6ba412fde1822a5fededa",
+      "captured_at": "2026-12-15",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "7b29292cf8a978a7bcfcade2a3640802cc8118da8e9977f59333cfb33908785b"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
+  },
+  {
+    "id": "giving-trigger",
+    "chapter": 9,
+    "title": "Set a giving trigger on a draft flow",
+    "route": "audience.php?view=flow&id=1",
+    "steps": [
+      "Open a draft in Automations and select its Starting Point. Choose Donation Above an Amount.",
+      "For Net Gift Over (USD), enter 100. A net gift of $100 does not qualify. A gift of $100.01 does.",
+      "Save the draft to review the audience and repeat rules. Only activate it when you are ready for new qualifying gifts to start the flow."
+    ],
+    "viewport": {
+      "width": 1430,
+      "height": 1080
+    },
+    "actions": [
+      {
+        "op": "select",
+        "selector": ".flow-trigger-fields select >> nth=0",
+        "value": "gift_large"
+      },
+      {
+        "op": "fill",
+        "selector": ".flow-trigger-fields input >> nth=0",
+        "value": "100"
+      }
+    ],
+    "clip": {
+      "x": 247,
+      "y": 766,
+      "width": 519,
+      "height": 299
+    },
+    "web_example": true,
+    "file": "screenshots/giving-trigger.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1430,
+        "height": 1080
+      },
+      "clip_css": {
+        "x": 247,
+        "y": 766,
+        "width": 519,
+        "height": 299
+      },
+      "theme": "light",
+      "captured_at": "2026-12-15",
+      "dpi": 460,
+      "native_pixels": [
+        2487,
+        1433
+      ],
+      "sha256": "16e690baab3dea2c3c52a772d850de473151aa42577e95a95a0ac6561816ba40"
+    }
   },
   {
     "id": "flow-results",
@@ -1505,25 +2075,26 @@
     "file": "screenshots/flow-results.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "6aafb051cb313fd39bc24e26fd3df891e346527e3c219bc7b342608033433c2c",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "d6a9eaa17d2b8146f7248f86d0f90f21341651562f3d83d828a9960b09d5fccc"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -1539,21 +2110,26 @@
     "file": "screenshots/forms.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-24",
-      "sha256": "9215f2289dd9e415df92cb1f0a7dcc585248ddca543d9d1a7708674730d90e8e"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "39563302c4369789b1e9fc7b88e3de4d42129f86d31a7c8d8c23ddec78ca0c17"
     },
     "crop": [
-      720,
-      180,
-      3120,
-      2670
+      1150,
+      288,
+      4983,
+      4264
     ]
   },
   {
@@ -1569,15 +2145,20 @@
     "file": "screenshots/form-editor.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-24",
-      "sha256": "ea389894f1114a63748db0228a03bef399fb1e0980f52595f53548078011d2ee"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "0d697cba816e6752146065ad69bb0b35864ccb1133158f47ff9e38e0fe95f570"
     }
   },
   {
@@ -1593,19 +2174,20 @@
     "file": "screenshots/embedded.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "886b453414a6f2481649e229f73b7f6a350a8cb228423028e2455c444462db63",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "0fe58093080028df77bc02cb7a93af235e1774f4d28943b727996144b543345b"
     }
   },
   {
@@ -1621,19 +2203,20 @@
     "file": "screenshots/popup.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "08f3e42d1fc02c87b5f6ea286f346f7b96a5f72801176a971cb9672139cecec7",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "1e64d2f2f9d16cd503e5fc07255a2d5e74e2bc9665acea1668d34952d819842a"
     }
   },
   {
@@ -1649,15 +2232,20 @@
     "file": "screenshots/landing.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-24",
-      "sha256": "004c01abbca51cd66e0b0f92ace0d7b72737d66e85c641a7054cf18f6a04cf05"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "c89362eab8820435ae942ba06cbcfd7228902481cface236588efc58df9dea79"
     }
   },
   {
@@ -1676,15 +2264,20 @@
     "file": "screenshots/public-signup-background.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 850
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-24",
-      "sha256": "a3d2ab8763acc317c40e4ac1bbbaa0dde774b35b896998483097f92c3762586a"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4073
+      ],
+      "sha256": "2c943fca02de834bec4f712c00ad73c3cd3ce1764eed6371f8b0cebc3f06e972"
     }
   },
   {
@@ -1693,32 +2286,33 @@
     "title": "Manage surveys and review results first",
     "route": "audience.php?view=surveys",
     "steps": [
-      "Choose a starter or open an existing survey.",
+      "Choose Active or Archived in the title bar. Choose a starter or open an existing survey.",
       "Use Results, the first row action, to review responses; use Edit to change the draft.",
       "Read the resource status before sharing or changing a published survey."
     ],
     "file": "screenshots/surveys.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "3b22a2ad5c9583382c28078688f0c55d8beb161dd298bfff6cfb3d87f62f6deb",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "a961ee637f783fdcebaeef4b06e59a70948d39c536bb2705b8c3203897b1dfaa"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1112,
+      326,
+      5021,
+      3833
     ]
   },
   {
@@ -1734,19 +2328,20 @@
     "file": "screenshots/survey-editor.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "aa00d52348ff502eae9b1a0d14b832dc636c948667c0ba56c9a066ea9088674a",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "d8c7501b9db72d1650e23eba2dfaf9482bd4fd20846e03ab1a718b3082e3958b"
     }
   },
   {
@@ -1755,28 +2350,33 @@
     "title": "Manage subscriber preferences",
     "route": "audience.php?view=preferences",
     "steps": [
-      "Open the preferences resource for the audience.",
+      "Choose Active or Archived in the title bar. Open the preferences resource for the audience.",
       "Review the fields and groups subscribers may change.",
       "Test the published experience and distinguish preference changes from unsubscribing."
     ],
     "file": "screenshots/preferences.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-28",
-      "sha256": "c365759028f7750008c214ea2a4df41ad43eae60d32162dae09f9c179eaeae1e"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "bd8e790c275825e65c740441ed5f3a805e743eea38085231ad48e373cef6327d"
     },
     "crop": [
-      720,
-      216,
-      3120,
-      1908
+      1112,
+      326,
+      5021,
+      3833
     ]
   },
   {
@@ -1792,94 +2392,454 @@
     "file": "screenshots/form-results.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "4728f8a716e23d44711d84c836774707d5baa312322d7da80c4fcdaa636af2d5",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "3e4a794699dc331dd3450ee407aa877338dc78ded022a1ce7cdfbaa99a02524e"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
     "id": "inbox",
     "chapter": 11,
-    "title": "Triage incoming conversations",
-    "route": "audience.php?view=inbox",
+    "title": "Find a conversation in Inbox",
+    "route": "audience.php?view=inbox&thread=4",
     "steps": [
-      "Choose the conversation scope and use search or labels to find a thread.",
-      "Open a conversation and read its history before responding.",
-      "Use labels and Mark done to keep work organized."
+      "Choose To Do or another folder. Narrow the list by source or label. Use Unread Only to focus on new work.",
+      "Read the date and local time beside the sender. The card shows a message count at lower left and the source at lower right.",
+      "Select a conversation to read it. Use the page controls below the list to change the number of conversations shown."
     ],
     "file": "screenshots/inbox.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1700,
+        "height": 980
+      },
+      "clip_css": {
+        "x": 0,
+        "y": 0,
+        "width": 709,
+        "height": 980
+      },
+      "theme": "light",
+      "captured_at": "2026-12-20",
+      "dpi": 460,
+      "native_pixels": [
+        3397,
+        4696
+      ],
+      "sha256": "3a1ca43b57bb9efc832140b9cd986069957b024e8de3c5390fe7354109bdca3d"
+    },
+    "viewport": {
+      "width": 1700,
+      "height": 980
+    },
+    "clip": {
+      "x": 0,
+      "y": 0,
+      "width": 709,
+      "height": 980
+    }
+  },
+  {
+    "id": "inbox-notifications",
+    "chapter": 11,
+    "title": "Set up Inbox email notifications",
+    "route": "audience.php?view=inbox&panel=notifications",
+    "steps": [
+      "Open Inbox and choose Notifications. A browser permission warning applies only to browser alerts. You can still receive email.",
+      "Select Email Notifications. Check the address beside Send to and verify it under Manage Profile Email if needed. Choose Save Preferences.",
+      "To change when the email switches to the night scene, open My Profile. Under Personal Details, set Display Timezone and select Save Changes. The scene changes at 6 p.m. in that time zone."
+    ],
+    "clip": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 680
+    },
+    "file": "screenshots/inbox-notifications.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
-      "clip_css": null,
+      "clip_css": {
+        "x": 0,
+        "y": 0,
+        "width": 1280,
+        "height": 680
+      },
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "2c55c7be663f52b1d6b553f4a77b59de1fbf8d17e0f66e41ef4fa11708e40f3d",
+      "captured_at": "2026-12-19",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
-    },
-    "crop": [
-      0,
-      0,
-      3840,
-      2760
-    ]
+        6133,
+        3258
+      ],
+      "sha256": "63db9f2c707a2900130b1d2a06304362bf7faf24db79fb4233e88f41517076cb"
+    }
   },
   {
     "id": "conversation",
     "chapter": 11,
-    "title": "Review a conversation before replying",
-    "route": "audience.php?view=inbox&thread=1",
+    "title": "Read the latest reply first",
+    "route": "audience.php?view=inbox&thread=4",
+    "actions": [
+      {
+        "op": "click",
+        "role": "switch",
+        "name": "Hide Internal Notes"
+      },
+      {
+        "op": "hover",
+        "selector": ".inbox-history-label"
+      }
+    ],
     "steps": [
-      "Confirm the sender, subject, and conversation history.",
-      "Check the linked connection and any eligibility warning before composing a reply.",
-      "Save draft preserves work. Send reply is separate and checks eligibility and delivery readiness; this example shows the blocked state."
+      "Turn on Hide Internal Notes to see the two emails. The badges still count all three notes and both emails. Turn the switch off to see the full history.",
+      "Select the three dots below the reply to read the quoted message from your team. Select them again to hide it.",
+      "Choose Add an Internal Note to write to your team. Choose Reply to write to the audience connection. Check the recipient and any saved draft before you send."
     ],
     "file": "screenshots/conversation.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
-        "width": 1280,
-        "height": 1000
+        "width": 1700,
+        "height": 980
       },
-      "clip_css": null,
-      "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "194b4a6bee6e8522ce6f53f64e7cdce6107e39d8a303349fe7a5bacb2ea7c0ee",
+      "clip_css": {
+        "x": 710,
+        "y": 75,
+        "width": 990,
+        "height": 580
+      },
+      "theme": "dark",
+      "captured_at": "2026-12-20",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        4744,
+        2779
+      ],
+      "sha256": "71558af0738bffc966010f70da464118ae75eafebaf1d47a67a931a0bdc7b0f2"
     },
-    "crop": [
-      0,
-      0,
-      3840,
-      2760
-    ]
+    "viewport": {
+      "width": 1700,
+      "height": 980
+    },
+    "clip": {
+      "x": 710,
+      "y": 75,
+      "width": 990,
+      "height": 580
+    },
+    "theme": "dark",
+    "web_example": true
+  },
+  {
+    "id": "inbox-forward",
+    "chapter": 11,
+    "title": "Forward an email with a note",
+    "route": "audience.php?view=inbox&thread=4",
+    "actions": [
+      {
+        "op": "click",
+        "selector": "[data-open-dialog=\"inbox-forward-dialog\"]"
+      },
+      {
+        "op": "check",
+        "selector": "#inbox-forward-dialog input[value=\"2\"][type=checkbox]"
+      },
+      {
+        "op": "fill",
+        "selector": "#inbox-forward-note",
+        "value": "Casey, can we welcome two more volunteers on Saturday?"
+      }
+    ],
+    "steps": [
+      "Choose Forward Email. Under Message to Forward, check the date and whether the message was sent or received.",
+      "Select up to 25 active MOED users with verified addresses. Use Note to Recipients to explain why you are sharing this message.",
+      "Select Forward Email. Each recipient gets a separate copy with the note and original attachments. The note stays out of the conversation."
+    ],
+    "file": "screenshots/inbox-forward.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1700,
+        "height": 980
+      },
+      "clip_css": {
+        "x": 598,
+        "y": 157,
+        "width": 504,
+        "height": 666
+      },
+      "theme": "light",
+      "captured_at": "2026-12-20",
+      "dpi": 460,
+      "native_pixels": [
+        2415,
+        3191
+      ],
+      "sha256": "517c7ff972826f7b9ddfb32944c586580dfca4791b8897f974ae97bcbacbf50a"
+    },
+    "viewport": {
+      "width": 1700,
+      "height": 980
+    },
+    "focus": "#inbox-forward-dialog",
+    "frame_focus": true,
+    "web_example": true,
+    "clip": {
+      "x": 598,
+      "y": 157,
+      "width": 504,
+      "height": 666
+    }
+  },
+  {
+    "id": "inbox-assign",
+    "chapter": 11,
+    "title": "Assign a reply to one team member",
+    "route": "audience.php?view=inbox&thread=4",
+    "steps": [
+      "Choose Assign Reply Task. Check the message, then choose one editor or administrator with a verified email address.",
+      "Set a due date if needed, choose the urgency and use Note to Assignee to explain what the reply should cover.",
+      "Choose Assign Task. Casey gets a link to the open task. The note goes into the email, the task’s Notes field and an internal note in the conversation."
+    ],
+    "viewport": {
+      "width": 1700,
+      "height": 980
+    },
+    "theme": "dark",
+    "focus": "#inbox-reply-task-dialog",
+    "frame_focus": true,
+    "web_example": true,
+    "actions": [
+      {
+        "op": "click",
+        "selector": "[data-open-dialog=\"inbox-reply-task-dialog\"]"
+      },
+      {
+        "op": "select",
+        "selector": "#inbox-reply-task-dialog select[name=assigned_to]",
+        "value": "2"
+      },
+      {
+        "op": "fill",
+        "selector": "#inbox-reply-task-dialog .date-picker-box input[type=text]",
+        "value": "12/22/2026"
+      },
+      {
+        "op": "select",
+        "selector": "#inbox-reply-task-dialog select[name=priority]",
+        "value": "high"
+      },
+      {
+        "op": "fill",
+        "selector": "#inbox-reply-task-note",
+        "value": "Please confirm the meeting point and whether two more volunteers can join."
+      }
+    ],
+    "file": "screenshots/inbox-assign.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1700,
+        "height": 980
+      },
+      "clip_css": {
+        "x": 598,
+        "y": 142,
+        "width": 504,
+        "height": 695
+      },
+      "theme": "dark",
+      "captured_at": "2026-12-20",
+      "dpi": 460,
+      "native_pixels": [
+        2415,
+        3330
+      ],
+      "sha256": "34b9e2151c9fe8f3752483cdb73b390bb4dcd7cc5196135b42b7a8e779149870"
+    },
+    "clip": {
+      "x": 598,
+      "y": 142,
+      "width": 504,
+      "height": 695
+    }
+  },
+  {
+    "id": "inbox-note-thread",
+    "chapter": 11,
+    "title": "Follow a discussion in internal notes",
+    "route": "audience.php?view=inbox&thread=4",
+    "steps": [
+      "Hover over Casey’s reply. The line connects it to the assignment, and the unrelated note between them shrinks to one line. Move away to expand it.",
+      "Select the dated “Re Internal Note on” link to jump to the original note. Choose Reply to Note on the card you want to answer.",
+      "Only the author or an administrator can edit or delete a note. Deleting the original keeps the replies."
+    ],
+    "viewport": {
+      "width": 1700,
+      "height": 1100
+    },
+    "clip": {
+      "x": 730,
+      "y": 325,
+      "width": 958,
+      "height": 495
+    },
+    "web_example": true,
+    "actions": [
+      {
+        "op": "hover",
+        "selector": ".inbox-message-comment:first-child .inbox-message-html"
+      }
+    ],
+    "file": "screenshots/inbox-note-thread.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1700,
+        "height": 1100
+      },
+      "clip_css": {
+        "x": 730,
+        "y": 325,
+        "width": 958,
+        "height": 495
+      },
+      "theme": "light",
+      "captured_at": "2026-12-20",
+      "dpi": 460,
+      "native_pixels": [
+        4590,
+        2372
+      ],
+      "sha256": "8815ac587c84563932a4e845c1ae103db8be1ba8c6b902451c4ee727556a009c"
+    }
+  },
+  {
+    "id": "inbox-done",
+    "chapter": 11,
+    "title": "Reopen completed conversations",
+    "route": "audience.php?view=inbox&status=done",
+    "steps": [
+      "In Done, check individual rows or choose Select All Shown for this page.",
+      "Review the selected count and choose Reopen Selected. Find reopened work in To Do."
+    ],
+    "viewport": {
+      "width": 1800,
+      "height": 920
+    },
+    "clip": {
+      "x": 249,
+      "y": 76,
+      "width": 461,
+      "height": 536
+    },
+    "actions": [
+      {
+        "op": "check",
+        "selector": "[data-inbox-select-all]"
+      }
+    ],
+    "file": "screenshots/inbox-done.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1800,
+        "height": 920
+      },
+      "clip_css": {
+        "x": 249,
+        "y": 76,
+        "width": 461,
+        "height": 536
+      },
+      "theme": "light",
+      "captured_at": "2026-12-19",
+      "dpi": 460,
+      "native_pixels": [
+        2209,
+        2568
+      ],
+      "sha256": "cd10622c40898e011b2d21b3bb8c515d50d90b57779926101824a6ac4a70fd0c"
+    }
+  },
+  {
+    "id": "inbox-trash",
+    "chapter": 11,
+    "title": "Restore conversations from Trash",
+    "route": "audience.php?view=inbox&status=trash",
+    "steps": [
+      "Choose Trash and check the conversations you need. Select All Shown covers the current page.",
+      "Choose Restore Selected. Each conversation returns to its previous folder. Reopen a conversation from Done if it needs attention.",
+      "Delete Selected Permanently removes the conversation and its profile link. This cannot be undone."
+    ],
+    "viewport": {
+      "width": 1800,
+      "height": 920
+    },
+    "clip": {
+      "x": 249,
+      "y": 76,
+      "width": 461,
+      "height": 564
+    },
+    "actions": [
+      {
+        "op": "check",
+        "selector": "[data-inbox-select-all]"
+      }
+    ],
+    "file": "screenshots/inbox-trash.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1800,
+        "height": 920
+      },
+      "clip_css": {
+        "x": 249,
+        "y": 76,
+        "width": 461,
+        "height": 564
+      },
+      "theme": "light",
+      "captured_at": "2026-12-19",
+      "dpi": 460,
+      "native_pixels": [
+        2209,
+        2702
+      ],
+      "sha256": "291da4073a5a8b4036c91569c4da4325a612ecd7be2cddc5a8fe52b2adb97786"
+    }
   },
   {
     "id": "compose",
@@ -1887,33 +2847,43 @@
     "title": "Write a direct message",
     "route": "audience.php?view=inbox&panel=compose&contact=1",
     "steps": [
-      "Check the selected connection and permitted sending address.",
-      "Enter a clear subject and message, then review links and any template content.",
-      "Save the draft before leaving; only send when the recipient and delivery checks allow it."
+      "Choose Compose Message and search for a subscribed connection by name or email. Check the recipient and From Name.",
+      "Enter a subject and write your message. Review any template text, links and attachments. Personal messages have no automatic opt-out footer.",
+      "Save the draft if you need more time. Check any delivery warnings before sending."
     ],
     "file": "screenshots/compose.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
-        "height": 1000
+        "height": 1230
       },
-      "clip_css": null,
+      "clip_css": {
+        "x": 0,
+        "y": 0,
+        "width": 1280,
+        "height": 915
+      },
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "3cf2cd3740add07483c179fff39f1819cdcaef544b42d8d7262ab29464346281",
+      "captured_at": "2026-12-20",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4384
+      ],
+      "sha256": "71cbaec3c0b6e749176448fc464921ff266648afe16bfaf8975bc66e384b860c"
     },
-    "crop": [
-      0,
-      0,
-      3840,
-      2760
-    ]
+    "viewport": {
+      "width": 1280,
+      "height": 1230
+    },
+    "clip": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 915
+    }
   },
   {
     "id": "inbox-templates",
@@ -1928,25 +2898,26 @@
     "file": "screenshots/inbox-templates.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "17672d486ca361275e5e2f219feb0fe0b3f4cec174412d71c07f650047ef550f",
+      "captured_at": "2026-12-19",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "1a2e7fea0231eca83726dbf9bbdd87706c30333038738bc4b013a9c46de48bc8"
     },
     "crop": [
       0,
       0,
-      3840,
-      2760
+      6133,
+      4408
     ]
   },
   {
@@ -1955,32 +2926,33 @@
     "title": "Check Inbox receiving setup",
     "route": "audience.php?view=inbox&panel=sources",
     "steps": [
-      "An administrator reviews the inbound source and routing status.",
-      "Complete the instructed external test when configuring a real account.",
-      "Keep receiving and outgoing delivery checks separate; this guide uses fictional local messages."
+      "An unrestricted administrator checks Email Routing and follows the external test instructions. This preview has no live gateway.",
+      "On a configured Proton account, open Set Up Automatic Reply Tracking and follow the instructions for the MessageMonkey Replies label and filter.",
+      "Confirm a recent check in Manage Sources. Use MOED Correspondence to file an older message manually."
     ],
     "file": "screenshots/inbox-sources.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "7aa4027f22c02b9767c681cdbde57e603c2c4daf01d26c8a6aada0c8bc2e3976",
+      "captured_at": "2026-12-19",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "af82a8389c3697652c40c7e1618bb1218c9b075971bcf39de3ab50853b4523cc"
     },
     "crop": [
       0,
       0,
-      3840,
-      2760
+      6133,
+      4408
     ]
   },
   {
@@ -1996,26 +2968,311 @@
     "file": "screenshots/analytics.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "bd87b64d279ce37dbe7ee50b0340432306aa95730f7ec16ffcffea043cabcf96",
+      "captured_at": "2026-12-15",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "09f0cf7b04c170a25043b2a1f83055abf28af9a051ea618a24d978f44f554e06"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
+  },
+  {
+    "id": "giving-dashboard",
+    "chapter": 12,
+    "title": "Check net and gross giving for a period",
+    "route": "audience.php?view=analytics&section=giving",
+    "steps": [
+      "Choose a Period and comparison, then select Apply. Last 90 Days is the default. For a single day, choose Today or set matching Custom Dates.",
+      "Compare net and gross amounts with the period beneath each total. Check the notices for pending ACH gifts and gifts without a matching audience address.",
+      "Check how many gifts have fee details. Partial indicates that gross giving and processing fees cover fewer gifts than net giving."
+    ],
+    "viewport": {
+      "width": 1960,
+      "height": 1140
+    },
+    "clip": {
+      "x": 568,
+      "y": 198,
+      "width": 1358,
+      "height": 495
+    },
+    "web_example": true,
+    "file": "screenshots/giving-dashboard.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1960,
+        "height": 1140
+      },
+      "clip_css": {
+        "x": 568,
+        "y": 198,
+        "width": 1358,
+        "height": 495
+      },
+      "theme": "light",
+      "captured_at": "2026-12-19",
+      "dpi": 460,
+      "native_pixels": [
+        6507,
+        2372
+      ],
+      "sha256": "d9219b889007e52a355ef23c75834f03f6cbe8a5a26e88178c3d4a0d349a163b"
+    }
+  },
+  {
+    "id": "giving-today",
+    "chapter": 12,
+    "title": "Compare today’s giving with yesterday",
+    "route": "audience.php?view=analytics&section=giving&range=today&compare=previous",
+    "steps": [
+      "At the top of Period, choose Today. Under Compare With, choose Previous Period, then select Apply.",
+      "Check both dates and the reporting time zone. Today covers the day so far. Yesterday is a full day.",
+      "Use Same Dates Last Year for a year-over-year comparison."
+    ],
+    "viewport": {
+      "width": 1570,
+      "height": 1000
+    },
+    "clip": {
+      "x": 564,
+      "y": 197,
+      "width": 974,
+      "height": 427
+    },
+    "file": "screenshots/giving-today.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1570,
+        "height": 1000
+      },
+      "clip_css": {
+        "x": 564,
+        "y": 197,
+        "width": 974,
+        "height": 427
+      },
+      "theme": "light",
+      "captured_at": "2026-12-19",
+      "dpi": 460,
+      "native_pixels": [
+        4667,
+        2046
+      ],
+      "sha256": "35dc1b955d41b0f32752d920aab72cbf16e26aa8be29cdab65f3d5be2262cf80"
+    }
+  },
+  {
+    "id": "giving-hover",
+    "chapter": 12,
+    "title": "Compare giving by date and payment method",
+    "route": "audience.php?view=analytics&section=giving",
+    "steps": [
+      "Select Net or Gross on either chart to update both. Violet bars count gifts. The orange line shows the selected amount.",
+      "Hover or tap a date to see donation counts and amounts together. The ring shows how much came from each payment method. Unknown covers gifts without method details.",
+      "With the keyboard, tab to the chart and use the arrow keys to move between intervals. Press Escape to dismiss the detail."
+    ],
+    "viewport": {
+      "width": 1960,
+      "height": 1080
+    },
+    "actions": [
+      {
+        "op": "scroll",
+        "selector": ".giving-time",
+        "offset": 164
+      },
+      {
+        "op": "hover",
+        "selector": ".giving-hit >> nth=39"
+      }
+    ],
+    "clip": {
+      "x": 567,
+      "y": 147,
+      "width": 1359,
+      "height": 414
+    },
+    "file": "screenshots/giving-hover.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1960,
+        "height": 1080
+      },
+      "clip_css": {
+        "x": 567,
+        "y": 147,
+        "width": 1359,
+        "height": 414
+      },
+      "theme": "light",
+      "captured_at": "2026-12-19",
+      "dpi": 460,
+      "native_pixels": [
+        6512,
+        1984
+      ],
+      "sha256": "36d9f4db5363592ddd2eed850498fe72a0c3a55b03f7b0725f1cf45227265fa3"
+    }
+  },
+  {
+    "id": "giving-donors",
+    "chapter": 12,
+    "title": "Find first-time and returning donors",
+    "route": "audience.php?view=analytics&section=giving&cohort=first",
+    "steps": [
+      "The Donor Retention cards stay visible when the list is closed. Select First-Time Donors to open the list of people who made their first recorded gift in the selected period.",
+      "Retained Donors gave in both periods. Lapsed Donors gave in the comparison period only. The retention percentage uses all donors in the comparison period as its denominator.",
+      "Choose a connection to see its history. To reuse the group, choose Open in Connections to Save as a Segment and review the matching filters."
+    ],
+    "viewport": {
+      "width": 1570,
+      "height": 1040
+    },
+    "clip": {
+      "x": 260,
+      "y": 168,
+      "width": 1290,
+      "height": 800
+    },
+    "focus": "#giving-donors",
+    "focus_offset_css": 180,
+    "file": "screenshots/giving-donors.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1570,
+        "height": 1040
+      },
+      "clip_css": {
+        "x": 260,
+        "y": 168,
+        "width": 1290,
+        "height": 800
+      },
+      "theme": "light",
+      "captured_at": "2026-12-19",
+      "dpi": 460,
+      "native_pixels": [
+        6181,
+        3833
+      ],
+      "sha256": "64bcc5cf7e2830a8b36a31148fe64c645f1303a8643f4d16283bcfe4d2ae9476"
+    }
+  },
+  {
+    "id": "giving-recurring",
+    "chapter": 12,
+    "title": "Review recurring gifts and projections",
+    "route": "audience.php?view=analytics&section=giving&schedule_page=1",
+    "steps": [
+      "Expand Recurring Gifts to see each current schedule. Check its status, amount, frequency, fund, start date and next gift.",
+      "Only active schedules with a known amount and frequency contribute to the monthly and annual estimates. These amounts are before fees. Actual receipts may differ.",
+      "Open the connection to compare its recorded gifts with the schedule. To find similar schedules later, use the Recurring Giving rules in Connections."
+    ],
+    "viewport": {
+      "width": 1850,
+      "height": 1100
+    },
+    "clip": {
+      "x": 564,
+      "y": 168,
+      "width": 1251,
+      "height": 818
+    },
+    "focus": "#giving-recurring",
+    "focus_offset_css": 180,
+    "file": "screenshots/giving-recurring.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1850,
+        "height": 1100
+      },
+      "clip_css": {
+        "x": 564,
+        "y": 168,
+        "width": 1251,
+        "height": 818
+      },
+      "theme": "light",
+      "captured_at": "2026-12-19",
+      "dpi": 460,
+      "native_pixels": [
+        5994,
+        3920
+      ],
+      "sha256": "c8e5e119fbf262191663e9d551029e1122f909b4b89069247434620cb5d4f057"
+    },
+    "frame_focus": true
+  },
+  {
+    "id": "giving-breakdowns",
+    "chapter": 12,
+    "title": "Read the giving breakdowns",
+    "route": "audience.php?view=analytics&section=giving",
+    "steps": [
+      "Read the orange percentages beside each value. Gift Type shows shares of net giving. Donor History shows each group’s share of distinct donors in the period.",
+      "Funds and Sub-Funds shows shares of gross giving. A split donation contributes only its designated amount to each fund. Partial means some gifts lack gross or fee details.",
+      "Net Gift Size shows each range’s share of the number of gifts. Compare counts by weekday and hour, or scroll through Donor Region to see where donors live."
+    ],
+    "viewport": {
+      "width": 2070,
+      "height": 1050
+    },
+    "clip": {
+      "x": 564,
+      "y": 406,
+      "width": 1471,
+      "height": 550
+    },
+    "focus": ".giving-breakdowns",
+    "focus_offset_css": 0,
+    "file": "screenshots/giving-breakdowns.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 2070,
+        "height": 1050
+      },
+      "clip_css": {
+        "x": 564,
+        "y": 406,
+        "width": 1471,
+        "height": 550
+      },
+      "theme": "light",
+      "captured_at": "2026-12-19",
+      "dpi": 460,
+      "native_pixels": [
+        7049,
+        2635
+      ],
+      "sha256": "4ee0e96bf8b2f8b1ff057ebe18104062e5a3b7d1d692d7663aec7d168cae94fc"
+    },
+    "frame_focus": true
   },
   {
     "id": "custom-reports",
@@ -2030,25 +3287,26 @@
     "file": "screenshots/custom-reports.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "4a9a803be2043a26d683ea2b9cfb7fd750234f69a3c4d22cdeb537e229d4969e",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "72372c138fef7ca24977cf2578d8d4a9a0470ca2662220ab440af8b5f8550a20"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -2062,27 +3320,28 @@
       "Check the private or shared setting before distributing a signed-in report link."
     ],
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ],
     "file": "screenshots/report-builder.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "b3b3108aee6a1d4a80dc4a3e62cb43b2cb581290ff573a41ea424700ba462ad0",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "ca467635918baaaa649c727c593b009e1f866e37bd3cdc80402037c672914487"
     }
   },
   {
@@ -2098,21 +3357,26 @@
     "file": "screenshots/audience-analytics.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-24",
-      "sha256": "1d85496b3678eaf9462f08f104cd78519cd9720ab0bf3579d9d761d72bab5d08"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "164bbfe2f7495ef8cd58333ba68a29772b5c2d80f11d1837922a4478cc174191"
     },
     "crop": [
-      720,
-      180,
-      3120,
-      2670
+      1150,
+      288,
+      4983,
+      4264
     ]
   },
   {
@@ -2129,15 +3393,20 @@
     "file": "screenshots/subscriber-notifications.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1600,
         "height": 1100
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-03",
-      "sha256": "f243309c110d68c4d0296d176736afe180d5c3e692665b2473f450af90ddc590"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        7667,
+        5271
+      ],
+      "sha256": "e1399c8a9bbb7b92f50631cce3069197a4d2ce331c5d6a0da55440f8fa733242"
     },
     "focus_offset_css": 175,
     "viewport": {
@@ -2145,10 +3414,10 @@
       "height": 1100
     },
     "crop": [
-      2832,
-      495,
-      1836,
-      2036
+      4523,
+      791,
+      2933,
+      3252
     ]
   },
   {
@@ -2164,25 +3433,26 @@
     "file": "screenshots/writing-ai.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "654333c933ec0cd7ae7b09d3c440811f77d59501293d42b39ccea42d81346225",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "99524d3bcec597cea919c1f451d6fa0189f02292bd68eb4302a48fb1639bb419"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -2198,25 +3468,26 @@
     "file": "screenshots/analytics-ai.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "8decfd00c3cba06d03c24611ef45bb25f200d1eb0a3d2b5ebfca1938f9739abf",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "11c14ae1b6447a83a5fda20d2d6819b45286863aada21238a3425122c1fa30f7"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -2242,10 +3513,10 @@
       }
     ],
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ],
     "steps": [
       "Provide the source text and the specific change you need.",
@@ -2255,19 +3526,20 @@
     "file": "screenshots/writing-actions.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "b1c773c0ccf479104d3fe7074c78c7f9d1468b2c796266610113e34b515fd790",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "8a83381eabf76d323b8b453969f8f737dda1c5c0420d409fb67aef86083da8c8"
     }
   },
   {
@@ -2290,21 +3562,26 @@
     "file": "screenshots/manual-search.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-03",
-      "sha256": "f5f90d82d6be579e841cd90daa4bd889501a44cd93f7e03678080aecfe4d336e"
+      "captured_at": "2026-12-16",
+      "dpi": 460,
+      "native_pixels": [
+        6133,
+        4792
+      ],
+      "sha256": "9593ff264590064c02c8c2b7b5e896f975127cc80a9f4bb9fbf5728a3b3b7eb7"
     },
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ]
   },
   {
@@ -2313,10 +3590,10 @@
     "title": "Review interactions by country",
     "route": "audience.php?view=analytics&section=locations",
     "crop": [
-      1650,
-      336,
-      2190,
-      2400
+      2635,
+      537,
+      3498,
+      3833
     ],
     "steps": [
       "Choose a report period and open Interaction Locations. Pins and table rows group recorded activity by country.",
@@ -2328,19 +3605,20 @@
     "file": "screenshots/interaction-locations.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "f4ff4377055e7fd99d22a4f14836ae2247545d2afeb6789ee03d6e415795edb2",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "7f347f87f9aee3e00dde83691953b71886b0095f5211916293c86a3e7cb5551e"
     }
   },
   {
@@ -2349,10 +3627,10 @@
     "title": "Review a scheduled campaign before send time",
     "route": "audience.php?view=campaign&id=2",
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ],
     "steps": [
       "Confirm the scheduled campaign, send time and displayed timezone. The countdown shows time remaining.",
@@ -2362,19 +3640,20 @@
     "file": "screenshots/scheduled-campaign.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "6a963f43a29df95df90f01e243091cae833e380279d5279ef6f50d7d46cbf0e4",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "23a7cb3a1592d6e5b8a8855a3571d54ad276c202d71767b3ebebe51589bf7740"
     }
   },
   {
@@ -2396,53 +3675,20 @@
     "file": "screenshots/form-image-alignment.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "ed70d5c4ac7ea4ba49c0585b21c40cec3f790fe4a851aeeb17d0ddc3f082d279",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
-    }
-  },
-  {
-    "id": "inbox-forward",
-    "chapter": 11,
-    "title": "Review an Inbox forward before sending",
-    "route": "audience.php?view=inbox&thread=1",
-    "actions": [
-      {
-        "selector": "[data-open-dialog=\"inbox-forward-dialog\"]",
-        "op": "click"
-      }
-    ],
-    "steps": [
-      "Open the conversation and choose Forward Email.",
-      "Check the forwarding recipients, subject and message before sending; the dialog identifies delivery requirements.",
-      "Cancel to leave the conversation unchanged. This illustration does not send an email."
-    ],
-    "file": "screenshots/inbox-forward.png",
-    "capture": {
-      "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
-      "viewport_css": {
-        "width": 1280,
-        "height": 1000
-      },
-      "clip_css": null,
-      "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "93fcadfaaf37b9cd0c863992ddb86b563c6acc9b54b6635c4c45b1e0f52534f5",
-      "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "bd5d7ac1733c139140ef2c05d9291e51e82ae5083c45ec722f9ff63afdf75b46"
     }
   },
   {
@@ -2452,10 +3698,10 @@
     "route": "audience.php?view=contact&id=1",
     "focus": "#person-interaction-locations",
     "crop": [
-      720,
-      336,
-      3120,
-      2400
+      1150,
+      537,
+      4983,
+      3833
     ],
     "steps": [
       "Open the connection profile and find Interaction Locations.",
@@ -2465,19 +3711,20 @@
     "file": "screenshots/profile-interaction-locations.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1280,
         "height": 1000
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-11-17",
-      "sha256": "51d43a2428fba8ade27ff4617893e0eb76c3a6db5fee4e09eb454f9d3d8162ed",
+      "captured_at": "2026-12-14",
+      "dpi": 460,
       "native_pixels": [
-        3840,
-        3000
-      ]
+        6133,
+        4792
+      ],
+      "sha256": "5f0df768a756dc79c0d5ca639a4bb6acb32e810d2711dcff17cac28b15e4afa7"
     }
   },
   {
@@ -2493,15 +3740,20 @@
     "file": "screenshots/audience-defaults.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1600,
         "height": 1100
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-03",
-      "sha256": "b506f0802a5ab44def8745cf82407af18bb2dac4849e9b49c38e22af7fa2c603"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        7667,
+        5271
+      ],
+      "sha256": "9cd9f4917371458ef057c6352992c46d1b1f2d71347f8e6ae85805cf90dddbe8"
     },
     "viewport": {
       "width": 1600,
@@ -2522,15 +3774,20 @@
     "file": "screenshots/audience-bounce-cleaning.png",
     "capture": {
       "source": "Native browser PNG; no resizing or sharpening",
-      "device_scale_factor": 3,
+      "device_scale_factor": 4.791666666666667,
       "viewport_css": {
         "width": 1600,
         "height": 1100
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-03",
-      "sha256": "0a67eab84580c6d50882c8719474178824f0f8e172f98e62864f4e0073fe8e89"
+      "captured_at": "2026-12-14",
+      "dpi": 460,
+      "native_pixels": [
+        7667,
+        5271
+      ],
+      "sha256": "a05e4751def7a37b7849d1de30b26cee3b843795e47b7d7f2c57656e46b3c7b0"
     },
     "focus_offset_css": 175,
     "viewport": {
@@ -2538,10 +3795,10 @@
       "height": 1100
     },
     "crop": [
-      2832,
-      494,
-      1836,
-      1232
+      4523,
+      789,
+      2933,
+      1968
     ]
   }
 ]

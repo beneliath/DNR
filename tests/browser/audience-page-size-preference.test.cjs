@@ -35,6 +35,8 @@ const root=path.resolve(__dirname,'../..');
   await page.keyboard.press('Escape');await page.locator('#contact-search').fill('person-');await page.waitForFunction(()=>new URL(location.href).searchParams.get('q')==='person-');assert.equal(await size.inputValue(),'50');checks++;
   await assertSort();await page.reload();assert.equal(await size.inputValue(),'50');checks++;await assertSort();
   await Promise.all([page.waitForNavigation(),size.selectOption('100')]);assert.equal(await size.inputValue(),'100');await page.goto(origin+'/audience.php?per_page=25&archived=1');assert.equal(await size.inputValue(),'100');checks+=2;
+  await Promise.all([page.waitForNavigation(),size.selectOption('200')]);assert.equal(await size.inputValue(),'200');checks++;
+  await page.goto(origin+'/audience.php?per_page=100&archived=0');assert.equal(await size.inputValue(),'200');checks++;
   await assertSort();await Promise.all([page.waitForNavigation(),page.locator('th[data-column="last_name"] a').click()]);await assertSort('last_name','ascending');
   await page.goto(origin+'/away');await Promise.all([page.waitForNavigation(),page.getByRole('link',{name:'Return to Connections'}).click()]);await assertSort('last_name','ascending');
   assert.deepEqual(errors,[]);checks++;await page.close();console.log(`Connections page-size and sort preferences: ${checks} browser checks passed.`);

@@ -108,7 +108,7 @@ $paginationUrl = $listUrl . '&' . http_build_query(['q' => $search, 'per_page' =
                     <?php $roles = json_decode((string) $template['suggested_roles_json'], true); $roles = is_array($roles) ? $roles : []; ?>
                     <tr>
                         <td data-label="Order"><?php echo (int) $template['sort_order']; ?></td>
-                        <td data-label="Template"><a class="record-link" href="edit_email_template.php?id=<?php echo (int) $template['id']; ?><?php echo $contextQuery; ?>"><?php echo htmlspecialchars((string) $template['name'], ENT_QUOTES, 'UTF-8'); ?></a><small class="task-notes-preview"><?php echo htmlspecialchars((string) $template['subject_template'], ENT_QUOTES, 'UTF-8'); ?></small></td>
+                        <td data-label="Template"><a class="record-link" href="edit_email_template.php?id=<?php echo (int) $template['id']; ?><?php echo $contextQuery; ?>"><?php echo htmlspecialchars((string) $template['name'], ENT_QUOTES, 'UTF-8'); ?></a><small class="task-notes-preview"><?php echo htmlspecialchars(emailSubjectPreview((string) $template['subject_template']), ENT_QUOTES, 'UTF-8'); ?></small></td>
                         <td data-label="Suggested Contacts"><?php echo htmlspecialchars($roles !== [] ? implode(' · ', array_map('engagementContactRoleLabel', $roles)) : 'Choose when composing', ENT_QUOTES, 'UTF-8'); ?></td>
                         <td data-label="Updated"><?php echo htmlspecialchars(formatUserTimestamp($template['updated_at'], 'M j, Y, g:i A'), ENT_QUOTES, 'UTF-8'); ?></td>
                         <td data-label="Actions"><div class="task-actions email-template-actions" data-icon-only>

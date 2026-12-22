@@ -5,6 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/bootstrap.php';
 startSecureSession();
 requireLogin();
+require_once __DIR__ . '/templates/manual-example.php';
 
 $manual_role = (string) ($_SESSION['role'] ?? 'reviewer');
 $manual_role_label = ucfirst($manual_role);
@@ -93,7 +94,7 @@ $manual_access_summary = match ($manual_role) {
         </aside>
 
         <section class="manual-content" data-manual-content>
-            <section class="manual-chapter" id="orientation" data-manual-section data-keywords="start navigation sidebar fixed logo profile scroll mobile theme light dark action icons archive delete keyboard getting around pagination records per page list size remember search sort footer version ai coach chatbot conversation walkthrough helpful feedback needs work enter stop answer comprehensive manual">
+            <section class="manual-chapter" id="orientation" data-manual-section data-keywords="start quick jump command ctrl keyboard shortcut form sections show password navigation sidebar tooltip hover focus fixed logo profile scroll mobile theme light dark action icons archive delete keyboard getting around pagination records per page list size remember search sort footer version ai coach chatbot conversation walkthrough helpful feedback needs work enter stop answer comprehensive manual">
                 <header class="manual-chapter-heading">
                     <span>Chapter 01</span>
                     <h2>Getting Oriented</h2>
@@ -108,23 +109,58 @@ $manual_access_summary = match ($manual_role) {
                     </div>
                 </article>
 
+                <section class="manual-subsection">
+                    <h3 id="manual-topic-orientation-quick-jump">Open a Page with Quick Jump</h3>
+                    <p>Choose <strong>Quick Jump</strong> above your profile or press <kbd>Command + K</kbd> on a Mac or <kbd>Ctrl + K</kbd> on Windows. If you are typing in a field, leave the field first. On a phone, open the navigation menu and tap <strong>Quick Jump</strong>.</p>
+                    <p>Type <strong>calendar</strong> or <strong>MessageMonkey</strong>. Select a result, or use the arrow keys and press <kbd>Enter</kbd>. Press <kbd>Esc</kbd> to cancel. Results include the pages available to your role, even in collapsed sidebar groups. To find a person or event by name, use <strong>Search Records</strong> instead.</p>
+                    <p>To find a saved connection note or email, open <strong>MessageMonkey</strong> and type a phrase in <strong>Search MessageMonkey</strong> at the top. Choose <strong>Notes</strong> to narrow the results to connection notes. Editors and administrators can also choose <strong>Correspondence</strong> to search email subjects and message text.</p>
+                    <?php renderManualExample('quick-jump', 'Quick Jump with Matching Destinations', inlineDialog: true); ?>
+                </section>
+
                 <section class="manual-card-grid manual-card-grid-three">
                     <article class="manual-card">
                         <span class="manual-card-number">1</span>
                         <h3>Use the Sidebar</h3>
-                        <p>The logo stays at the top of the sidebar and your profile and sign-out controls stay at the bottom. Scroll the menu between them to reach every destination. Under Work, open <strong>Email Templates</strong>; under Schedule, open <strong>Calendar</strong>. SuperAdmins also have <strong>Network</strong> under Administration.</p>
+                        <p>Hover over a sidebar entry or use <kbd>Tab</kbd> to focus it. A tooltip explains what you can do there. Press <kbd>Esc</kbd> to dismiss the tooltip.</p>
+                        <p>Choose <strong>Audience</strong> to look up a connection. Choose <strong>MessageMonkey</strong> for a summary of recent campaigns and audience growth.</p>
+                        <p>Scroll between the logo and your profile to reach every destination. Find <strong>Email Templates</strong> under Work and <strong>Media</strong> between Engagements and Calendar under Schedule. A teal outlined number beside <strong>Inbox</strong> counts messages awaiting review.</p>
                         <p>On a narrow screen, use the menu button in the top bar. The drawer keeps its logo, close button, and account controls visible while the menu scrolls. Select <strong>Close navigation</strong>, tap outside the panel, or press <kbd>Esc</kbd> to close it.</p>
                     </article>
                     <article class="manual-card">
                         <span class="manual-card-number">2</span>
-                        <h3>Switch the Theme</h3>
-                        <p>Select <strong>Dark Theme</strong> or <strong>Light Theme</strong> near the bottom of the sidebar. <?php echo htmlspecialchars($manual_brand, ENT_QUOTES, 'UTF-8'); ?> remembers the choice in this browser.</p>
+                        <h3>Sign In and Switch the Theme</h3>
+                        <p>On the sign-in screen, use the theme button in the top corner. To check a password in private, select the eye in the password field. Select it again to hide the text before signing in. Complete the usual verification step.</p>
+                        <p>Select <strong>Dark Theme</strong> or <strong>Light Theme</strong> near the bottom of the sidebar. This browser remembers your choice for each screen in your account. You can keep the Dashboard light and Tasks dark. Changing records or filters keeps that screen’s theme. Screens you have yet to customize use the previous browser choice or the system setting.<?php if ($manual_brand === 'MOED'): ?> Look at the mountain M in the logo for an orange sun in light mode or a white moon in dark mode.<?php endif; ?></p>
+                        <p>On the sign-in and verification screens, select <strong>Pause Animation</strong> or <strong>Play Animation</strong> in the scenery. To keep the Dashboard still too, turn on reduced motion in your device settings.</p>
                     </article>
                     <article class="manual-card">
                         <span class="manual-card-number">3</span>
                         <h3>Open Your Account</h3>
                         <p>Select your fixed name and picture block to open <strong>My Profile</strong>, or its adjacent sign-out icon to log out. The My Profile header contains <strong>Account Security</strong>, <strong>Mattermost</strong>, and <strong>Calendar Subscriptions</strong>. The profile tile stays highlighted on the first two pages. <strong>Calendar Subscriptions</strong> opens the subscriptions section with <strong>Calendar</strong> selected in the sidebar. <strong>User Manual</strong> and the theme switch are in the lower part of the scrollable menu.</p>
                     </article>
+                </section>
+
+                <section class="manual-subsection">
+                    <h3 id="manual-topic-orientation-keyboard-shortcuts">Mac Keyboard Shortcuts</h3>
+                    <section class="manual-table-wrap" tabindex="0" aria-label="Mac Keyboard Shortcuts">
+                        <table class="manual-table data-table">
+                            <thead><tr><th>Destination or Action</th><th>Keys</th></tr></thead>
+                            <tbody>
+                                <tr><td>Quick Jump</td><td><kbd>Command + K</kbd></td></tr>
+                                <tr><td>MOED Dashboard</td><td><kbd>Command + Shift + Comma</kbd></td></tr>
+                                <tr><td>Reimbursements</td><td><kbd>Control + Command + R</kbd></td></tr>
+                                <tr><td>MessageMonkey Home</td><td><kbd>Command + Shift + Period</kbd></td></tr>
+                                <tr><td>Audience</td><td><kbd>Command + Period</kbd></td></tr>
+                                <tr><td>MessageMonkey Inbox</td><td><kbd>Command + Shift + I</kbd></td></tr>
+                                <tr><td>Audience → Subsplash Sync</td><td><kbd>Control + Command + S</kbd></td></tr>
+                                <tr><td>Campaigns</td><td><kbd>Command + C</kbd></td></tr>
+                                <tr><td>Giving Dashboard</td><td><kbd>Command + Shift + Z</kbd></td></tr>
+                                <tr><td>Switch between light and dark themes</td><td><kbd>Control + Command + L</kbd></td></tr>
+                                <tr><td>Open or minimize AI Coach in MOED</td><td><kbd>Control + Command + A</kbd></td></tr>
+                            </tbody>
+                        </table>
+                    </section>
+                    <p>When a shortcut is available, hovering shows the keys beside the menu label. You can use the keys without hovering. For navigation, close any open dialog and click outside text fields and editors. Shortcuts follow your access. If text is selected, <kbd>Command + C</kbd> copies it.</p>
                 </section>
 
                 <section class="manual-subsection">
@@ -140,7 +176,8 @@ $manual_access_summary = match ($manual_role) {
 
                 <section class="manual-subsection" id="using-ai-coach">
                     <h3>Learn with AI Coach</h3>
-                    <p>When enabled for your installation, <strong>ai coach</strong> helps you understand MOED and learn how to use its controls. On a phone or tablet, open navigation and select <strong>AI Coach</strong>. On wider screens, select the <strong>ai coach</strong> button on a signed-in application page, or <strong>Learn with ai coach</strong> at the top of this manual. On a wide screen the panel sits beside the page in the right margin; on a narrower screen it opens over the page. Use the minus button to minimize it and the ai coach button to reopen it.</p>
+                    <p>When enabled, <strong>AI Coach</strong> offers guided practice in MOED. Select the button on the right edge of the page, open it from navigation on a smaller screen, or choose <strong>Learn with AI Coach</strong> at the top of this manual.</p>
+                    <p>Hover over the <strong>AI Coach</strong> button to see its shortcut. On a Mac, press <kbd>Control + Command + A</kbd> to open the panel. Press the same keys again, even while typing a question, or select the minus button to minimize it. Reopen the panel to continue your draft.</p>
                     <ol class="manual-steps">
                         <li><span>01</span><section><strong>Ask about your goal.</strong><p>Type in <strong>How do I…?</strong>, then press <kbd>Enter</kbd> or select <strong>Ask</strong>. For example, ask “What does MOED do?” or “How do I add speaker notes to this presentation?” Use <kbd>Shift</kbd>+<kbd>Enter</kbd> for a new line.</p></section></li>
                         <li><span>02</span><section><strong>Follow the explanation or guided step.</strong><p>The coach uses your current page, role, and basic interface state to guide you. It can explain a feature conversationally, give numbered instructions, or offer a supported interactive walkthrough. A follow-up question can refer to the preceding conversation.</p></section></li>
@@ -151,7 +188,8 @@ $manual_access_summary = match ($manual_role) {
 
                 <section class="manual-subsection" id="coach-walkthroughs">
                     <h3>Follow an Interactive Walkthrough</h3>
-                    <p>The opening panel offers eight walkthroughs: <strong>add a new event</strong>, <strong>add speaker notes pdf</strong>, <strong>add a powerpoint</strong>, <strong>understand waiting tasks</strong>, <strong>add a task</strong>, <strong>assign a task</strong>, <strong>change event dates</strong>, and <strong>subscribe to your calendar</strong>. Ask in your own words or select an option. Questions about why a feature works receive explanations; an unclear task may need one clarifying question before steps are offered.</p>
+                    <p>Select a walkthrough in the opening panel or ask in your own words. For event work, choose <strong>Add a New Event</strong>, <strong>Change Event Dates</strong>, <strong>Add Speaker Notes PDF</strong>, <strong>Add a PowerPoint</strong>, or <strong>Delete a Presentation</strong>.</p>
+                    <p>For follow-up work, choose <strong>Understand Waiting Tasks</strong>, <strong>Assign a Task</strong>, <strong>Add a Task</strong>, or <strong>Subscribe to Your Calendar</strong>. Ask why a feature works to get an explanation. The coach may ask a clarifying question before offering steps.</p>
                     <p>For event tasks, select the event’s <strong>Tasks</strong> tab before <strong>Add Task</strong>. In a task form, use <strong>Change record</strong> and <strong>Find a related record</strong> to choose a different linked record. Assignment uses <strong>Assigned to</strong>; the check-mark completes a task. Calendar subscriptions are personal and available to reviewers too. The copy step appears only after the private link has been created; keep that link out of coach questions.</p>
                     <ol class="manual-steps">
                         <li><span>01</span><section><strong>Choose the task.</strong><p>The card starts from your current page. If the task needs another page, use its navigation link. For a new event, go to <strong>Engagements</strong>, select <strong>+ New Engagement</strong>, and choose the organization inside the form.</p></section></li>
@@ -192,7 +230,7 @@ $manual_access_summary = match ($manual_role) {
 
                 <section class="manual-subsection">
                     <h3>Read the Page Footer</h3>
-                    <p>The footer identifies the application version and, when available, its build date and source revision. Use that information when reporting a problem. The cat illustration, scripture references, and “Do you see Him?” text are static; the earlier lion dialog and linked definition have been removed.</p>
+                    <p>The footer identifies the application version and, when available, its build date and source revision. Use that information when reporting a problem.</p>
                 </section>
 
                 <section class="manual-subsection">
@@ -209,10 +247,15 @@ $manual_access_summary = match ($manual_role) {
                     <p class="manual-note"><strong>Archive first.</strong> Archiving is reversible and keeps history. Permanent deletion is limited to administrators, requires freshly confirmed administrator access, and cannot be undone.</p>
                     <p>In a task's related-record search or the Inbox engagement search, <strong>Enter</strong> runs the search without saving the task or filing the message. Choose the intended result, then use the explicit Save action. Enter on a focused button activates that button.</p>
                 </section>
+                <section class="manual-subsection">
+                    <h3 id="manual-topic-orientation-form-sections">Move Between Form Sections</h3>
+                    <p>On longer forms, look below the page title for section buttons. For example, open <strong>New Engagement</strong> and select <strong>Event Location</strong> to go straight to the address fields. Selecting a section moves focus within the same form. Use the form’s save action when your changes are ready.</p>
+                    <?php renderManualExample('new-engagement-toolbar', 'New Engagement Section Shortcuts'); ?>
+                </section>
             <section class="manual-subsection"><h3 id="manual-topic-orientation-collapse-sidebar-sections">Collapse Sidebar Sections</h3><p>Select a sidebar section heading to collapse or expand its links. The app remembers your choice. Expand Work to reach Reimbursements; administrators find Expense Settings under Administration. If a link seems missing, check the collapsed headings and scroll the menu. The account controls remain at the bottom.</p></section><section class="manual-subsection"><h3 id="manual-topic-orientation-save-and-return">Save and Return with Confidence</h3><p>Some forms keep a draft in this browser as you type. If you return before saving, use <strong>Restore Draft</strong> to bring it back or <strong>Discard Draft</strong> to start fresh. A browser draft is not a saved record, and selected files must be chosen again. On shared computers, discard drafts you no longer need.</p><p>If someone changed the record while your form was open, compare a fresh view before saving again. Follow the message on screen; do not repeatedly submit an old form. Use the page’s Back or Cancel link to return to the list or record you came from.</p></section>
 </section>
 
-            <section class="manual-chapter" id="roles" data-manual-section data-keywords="roles reviewer editor administrator admin permissions access read only manage create edit archive restore delete elevated email correspondence">
+            <section class="manual-chapter" id="roles" data-manual-section data-keywords="roles media reviewer editor administrator admin permissions access read only manage create edit archive restore delete elevated email correspondence">
                 <header class="manual-chapter-heading">
                     <span>Chapter 02</span>
                     <h2>Roles and Access</h2>
@@ -225,13 +268,20 @@ $manual_access_summary = match ($manual_role) {
                     <p><?php echo htmlspecialchars($manual_access_summary, ENT_QUOTES, 'UTF-8'); ?></p>
                 </article>
 
+                <section class="manual-subsection">
+                    <h3 id="manual-topic-roles-switch-account">Switch Accounts and Preview Access</h3>
+                    <p>SuperAdmins can choose <strong>Administration → Switch Account</strong> in the MOED sidebar. From MessageMonkey, return to MOED first. Select the intended account before making changes.</p>
+                    <p>To check permissions, hold Control and click <strong>Administration</strong>, or focus the heading and press <kbd>Control + Enter</kbd>. In <strong>Preview Access</strong>, choose a role and select <strong>Apply</strong>. Changes you make during a preview affect real records.</p>
+                    <p>Choose <strong>Return to SuperAdmin</strong> to end the preview. Choosing <strong>Switch Account</strong> also ends the preview before opening the account list.</p>
+                </section>
+
                 <section class="manual-table-wrap" tabindex="0" aria-label="Role Permissions Table">
                     <table class="manual-table manual-role-table data-table">
                         <thead><tr><th>Capability</th><th>Reviewer</th><th>Editor</th><th>Administrator</th></tr></thead>
                         <tbody>
                             <tr><td>View records, Chron, work, map, and exports</td><td><span class="manual-yes">Yes</span></td><td><span class="manual-yes">Yes</span></td><td><span class="manual-yes">Yes</span></td></tr>
                             <tr><td>Manage own profile, calendar links, and security</td><td><span class="manual-yes">Yes</span></td><td><span class="manual-yes">Yes</span></td><td><span class="manual-yes">Yes</span></td></tr>
-                            <tr><td>Create and edit inquiries, engagements, organizations, contacts, and speakers</td><td><span class="manual-no">No</span></td><td><span class="manual-yes">Yes</span></td><td><span class="manual-yes">Yes</span></td></tr>
+                            <tr><td>Create and edit inquiries, engagements, media posts, organizations, contacts, and speakers</td><td><span class="manual-no">No</span></td><td><span class="manual-yes">Yes</span></td><td><span class="manual-yes">Yes</span></td></tr>
                             <tr><td>Manage tasks, Chron entries, closeouts, and engagement email</td><td><span class="manual-no">No</span></td><td><span class="manual-yes">Yes</span></td><td><span class="manual-yes">Yes</span></td></tr>
                             <tr><td>Add, edit, archive, and restore email templates</td><td><span class="manual-no">No</span></td><td><span class="manual-yes">Yes</span></td><td><span class="manual-yes">Yes</span></td></tr>
                             <tr><td>Archive and restore shared records</td><td><span class="manual-no">No</span></td><td><span class="manual-yes">Yes</span></td><td><span class="manual-yes">Yes</span></td></tr>
@@ -259,7 +309,7 @@ $manual_access_summary = match ($manual_role) {
                 </section>
             </section>
 
-            <section class="manual-chapter" id="dashboard" data-manual-section data-keywords="dashboard today greeting summary cards upcoming engagements my work overdue needs attention readiness financial closeouts mail review due date pulsing blinking cascade orange hover reduced motion">
+            <section class="manual-chapter" id="dashboard" data-manual-section data-keywords="dashboard my tasks due today overdue filter date tiles greeting summary cards upcoming engagements my work overdue needs attention readiness financial closeouts mail review due date pulsing blinking cascade orange hover reduced motion">
                 <header class="manual-chapter-heading">
                     <span>Chapter 03</span>
                     <h2>Daily Dashboard</h2>
@@ -270,14 +320,16 @@ $manual_access_summary = match ($manual_role) {
                     <article class="manual-card">
                         <span class="manual-kicker">Scan</span>
                         <h3>Daily Summary</h3>
-                        <p>The compact top cards distinguish all active work from your own active and overdue work. The Dashboard loads its workload and readiness summaries efficiently as records grow. Shared counts link to the booking pipeline, financial closeouts, and—when available to your role—inbound mail awaiting review.</p>
-                        <p>Purple marks <strong>Mail For Review</strong> and the mail-review alert. The <strong>Financial Closeouts</strong> panel uses gold to distinguish unfinished financial reports.</p>
+                        <p>The Dashboard follows your theme. In light mode, birds fly back and forth across the valley. In dark mode, small ripples catch the moonlight on the lake.</p>
+                        <p>The top cards distinguish all active work from your own active and overdue work. Shared counts link to the booking pipeline, financial closeouts and, when available to your role, inbound mail awaiting review.</p>
+                        <p>Select <strong>Mail for Review</strong> to open messages awaiting review. The coins beside <strong>Financial Closeouts</strong> mark the number of engagements awaiting final reports. Select a nonzero count to jump to the list.</p>
                     </article>
                     <article class="manual-card">
                         <span class="manual-kicker">Act</span>
                         <h3>Primary Panels</h3>
-                        <p><strong>My Work</strong> leads with assigned tasks by urgency and due date, alongside <strong>Upcoming Engagements</strong>. Open the <strong>Booking pipeline</strong> disclosure below Needs Attention for inquiry next actions and pipeline health.</p>
-                        <p>My Work and Inquiry Next Actions show a short due date with a second line such as <strong>1 day overdue</strong>, <strong>Due today</strong>, <strong>Due tomorrow</strong>, or <strong>Upcoming</strong> for later dates. Items more than 3 days overdue pulse red in a repeating cascade to draw your attention. For inquiries, this is based on the next-action due date.</p>
+                        <p>The dashboard may show a seasonal greeting and decorations during the Christmas period. Your tasks and dates stay the same.</p>
+                        <p><strong>My Tasks</strong> leads with assigned tasks by urgency and due date, alongside <strong>Upcoming Engagements</strong>. Open the <strong>Booking pipeline</strong> disclosure below Needs Attention for inquiry next actions and pipeline health.</p>
+                        <p>My Tasks and Inquiry Next Actions show a short due date with a second line such as <strong>1 day overdue</strong>, <strong>Due today</strong>, <strong>Due tomorrow</strong>, or <strong>Upcoming</strong> for later dates. Items more than 3 days overdue pulse red in a repeating cascade to draw your attention. For inquiries, this is based on the next-action due date.</p>
                     </article>
                     <article class="manual-card">
                         <span class="manual-kicker">Prepare</span>
@@ -289,6 +341,12 @@ $manual_access_summary = match ($manual_role) {
                         <h3>Financial Closeouts</h3>
                         <p>Ended events remain here until actual giving, lodging, travel, and book-table receipts are finalized. The age indicator shows how many days the report has been waiting.</p>
                     </article>
+                </section>
+                <section class="manual-subsection">
+                    <h3 id="manual-topic-dashboard-filter-tasks">Focus on Tasks Due Today</h3>
+                    <p>Check the date above your greeting. Under <strong>My Tasks</strong>, select <strong>Due Today</strong> for work due on that date or <strong>Overdue</strong> for earlier deadlines. The count shows how many displayed tasks match. Select <strong>All</strong> to restore the panel, or <strong>Open Tasks</strong> for the full list. Changing this filter leaves assignments, due dates and summary totals unchanged.</p>
+                    <p>In <strong>Upcoming Engagements</strong>, scan the month and day tiles for start dates. Check the full date range beside the organization for multiday events. Open the title to review the event and any missing details.</p>
+                    <?php renderManualExample('task-focus', 'My Tasks Filtered by Due Date'); ?>
                 </section>
                 <p class="manual-open-area"><a href="dashboard.php">Open the Dashboard <span aria-hidden="true">→</span></a></p>
             <section class="manual-subsection"><h3 id="manual-topic-dashboard-follow-dashboard-date-windows">Follow Dashboard Date Windows</h3><p>Dashboard links to inquiries and upcoming engagements carry the relevant view or date window into the destination list. Review the destination filters before interpreting its counts. On Engagements, change the start/end date filters or clear them to see a broader period.</p></section><section class="manual-subsection"><h3 id="manual-topic-dashboard-read-task-timing">Read Task Timing and Financial Follow-Up</h3><p>In <strong>My Tasks</strong>, use the due date and urgency label to decide what needs attention first. The timing bar gives context for the deadline; open the task for the full details. In <strong>Financial Closeouts</strong>, <strong>since event</strong> tells you how long ago the event ended. It is different from a task’s due date. Open the event’s closeout to review what remains.</p></section>
@@ -333,7 +391,7 @@ $manual_access_summary = match ($manual_role) {
                 <p class="manual-open-area"><a href="inquiries.php">Open the Booking Pipeline <span aria-hidden="true">→</span></a></p>
             </section>
 
-            <section class="manual-chapter" id="engagements" data-manual-section data-keywords="engagement event search quote terms lifecycle scheduled active postponed canceled completed confirmation work in progress under review confirmed caller initial task owner creator schedule presentations speaker attendance contacts primary host travel materials logistics compensation closeout PDF Speaker Notes PPT Slidedeck PowerPoint pptx download replace upload QR code copy link speaker notes website donations copy clipboard marker markdown archive restore save changes outbound correspondence send email template library add edit archive restore delete display order event fields placeholders booking confirmation travel lodging reconfirmation thank you delivery retry event brief">
+            <section class="manual-chapter" id="engagements" data-manual-section data-keywords="media posts platform speaker statistics engagement giving response donation attribution recurring visits scans location event search quote terms lifecycle scheduled active postponed canceled completed confirmation work in progress under review confirmed caller initial task owner creator schedule presentations speaker attendance contacts primary host travel materials logistics compensation closeout PDF Speaker Notes PPT Slidedeck PowerPoint pptx download replace upload QR code copy link speaker notes website donations copy clipboard marker markdown archive restore save changes outbound correspondence send email template library add edit archive restore delete display order event fields placeholders booking confirmation travel lodging reconfirmation thank you delivery retry event brief">
                 <header class="manual-chapter-heading">
                     <span>Chapter 05</span>
                     <h2>Engagements</h2>
@@ -417,13 +475,30 @@ $manual_access_summary = match ($manual_role) {
                         </article>
                         <article class="manual-card">
                             <h4>Speaker QR Codes</h4>
+                            <p>On the <strong>Presentations</strong> tab, <strong>Files and QR Codes</strong> opens automatically for each presentation. Check the speaker, date and time before sharing a code.</p>
                             <p>Saving creates separate codes for each presentation’s available speaker resources: website, bio, donations, connection, blog, books, custom links, notes, and PPT Slidedeck. Select a displayed code to copy its image. Select the <strong>Copy Link</strong> icon beneath a code’s image to copy its web address for an email, message, or document. These controls appear when viewing or editing a presentation. Download PNG or SVG images when you prefer to save a file for your slides or handouts.</p>
                             <p>File codes appear after you upload and save the corresponding PDF or PowerPoint. Replacing a file keeps its existing QR code and link, so shared slides and handouts continue to work. Removing a file hides its code; uploading it again reuses the link and its statistics.</p>
                         </article>
                     </section>
-                    <p>Select <strong>View QR Codes PDF</strong>, choose the codes to include, then select <strong>Prepare PDF</strong> to view, save, or print a single landscape sheet with those labeled codes, schedule, and venue. Use <strong>Select all</strong> to include every available code. Drag any code by its handle to reorder the list, whether checked or unchecked. Only checked codes appear in the PDF, in that order from left to right and then top to bottom. Keyboard users can focus a handle and press the Up or Down arrow key. Missing schedule details show <strong>To be confirmed</strong>. Disabled codes are labeled; file codes without an uploaded PDF or PowerPoint and previous speakers’ codes are left out. Viewing the sheet does not add visits.</p>
+                    <p>Choose <strong>Statistics</strong> on a code to see its visits, or use the presentation’s Statistics button to review all its codes together. Scans and visits through the copied link count together. Each code records anonymous visits by minute. IP-based estimates can include a city, state or region, and country when available. Older visits may have only a country. The totals do not identify visitors or store their IP addresses.</p>
+                    <p>Select <strong>Download Selected QR Codes</strong>, choose the codes to include, then select <strong>Prepare PDF</strong> to view, save, or print a single landscape sheet with those labeled codes, schedule, and venue. Use <strong>Select all</strong> to include every available code. Drag any code by its handle to reorder the list, whether checked or unchecked. Only checked codes appear in the PDF, in that order from left to right and then top to bottom. Keyboard users can focus a handle and press the Up or Down arrow key. Missing schedule details show <strong>To be confirmed</strong>. Disabled codes are labeled; file codes without an uploaded PDF or PowerPoint and previous speakers’ codes are left out. Viewing the sheet does not add visits.</p>
                     <p>Use <strong>Edit Presentations</strong> on the event’s Presentations tab to open the presentation section of Edit Engagement. Numbered headings such as <strong>Presentation 1</strong> and <strong>Presentation 2</strong> separate the entries; check the topic and speaker before changing a file. File replacement and removal remain pending until you select <strong>Save Changes</strong> in the engagement toolbar; the notice beside the PDF or PPT identifies the pending change. Choose replacement or removal, not both, then save and check the updated file details. Presentations can be archived and restored separately from the event. When restoring, update any date that falls outside the event’s current date range. Administrators can permanently delete presentations after confirming their access; their scoped statistics reset actions appear with the saved presentation’s management controls.</p>
                     <p>When postponing or canceling an event, link it to a replacement from the same organization. <?php echo htmlspecialchars($manual_brand, ENT_QUOTES, 'UTF-8'); ?> displays both “rescheduled as” and “rescheduled from” references and prevents circular links.</p>
+                </section>
+
+                <section class="manual-subsection" id="presentation-giving">
+                    <h3>Giving Response for a Presentation</h3>
+                    <p>Editors and administrators can compare visits to a presentation’s Donate link with giving across the account. Visits are anonymous. A gift during the same period cannot be traced to a scan.</p>
+                    <ol>
+                        <li>Open the engagement, choose <strong>Presentations</strong> and find <strong>Donate</strong> under <strong>Files and QR Codes</strong>. The card shows the number of donations and net amount for the first two hours. Select <strong>Giving Response</strong>.</li>
+                        <li>Check the scheduled start and time zone under <strong>Presentation Attribution</strong>. Choose an <strong>Attribution Window</strong> of 1 to 48 hours. When <strong>Apply</strong> pulses, select it to update the report. The card keeps its two-hour view.</li>
+                        <li>Read <strong>Donate QR Visit Locations</strong> for estimated locations of scans and copied-link visits. New visits are counted by minute. Older hourly totals that overlap only part of the window appear as possible visits, separate from confirmed visits.</li>
+                        <li>Under <strong>Account Donations</strong>, select a highlighted row to open the donor’s Giving History. Account gifts can appear even when the Donate link had no visits.</li>
+                    </ol>
+                    <p><strong>Hide Non-First Recurring Gifts</strong> is on by default. It keeps one-time gifts and the first recorded payment on each recurring plan, checking history before the window too. Gifts without a matching plan identifier stay visible. Turn the switch off to include later payments and recalculate donors, donations and net giving. Visit counts stay the same.</p>
+                    <p>In the example, three gifts total $342.45. Including a later $50 installment brings the total to $392.45 across four gifts. Both views show 12 visits.</p>
+                    <?php renderManualExample('presentation-giving', 'Compare Anonymous Visits and Account Donations'); ?>
+                    <p>If the card asks for a schedule, use <strong>Edit Presentations</strong> to add a date and time. Results appear once the presentation starts. While the window is open, totals cover only activity recorded so far.</p>
                 </section>
 
                 <section class="manual-subsection" id="email-templates">
@@ -446,13 +521,36 @@ $manual_access_summary = match ($manual_role) {
                 <section class="manual-subsection" id="qr-statistics">
                     <h3>Review QR Code Activity</h3>
                     <ul class="manual-check-list">
-                        <li>In the <strong>Presentations</strong> tab, select <strong>Statistics</strong> beneath a code to see its visits. Open a speaker’s record and choose <strong>Statistics</strong> for activity across that speaker’s presentations.</li>
+                        <li>In the <strong>Presentations</strong> tab or on a media post, select <strong>Statistics</strong> beneath a code to see its visits. On a speaker’s profile, choose <strong>Statistics</strong> to open <strong>Speaker Statistics</strong>.</li>
+                        <li>Set <strong>Source</strong> to <strong>Presentations and Media</strong>, <strong>Presentations Only</strong>, or <strong>Media Only</strong>. The speaker link on a media post starts with Media Only.</li>
                         <li>Choose a date range to focus on a recent event or a longer period. In the speaker view, use <strong>Link Type</strong> to focus on notes, donations, or <strong>Custom Links</strong>, then select <strong>Apply Filters</strong>.</li>
                         <li>Use the charts to see when and where links were opened. Hover or tap for details, or expand the data tables for exact counts. These are visits to links, not an attendance count. Opening a shared QR link records a visit. Use <strong>Copy Link</strong> to share that same link; copying an image or link does not itself add a visit.</li>
                     </ul>
                     <p>To change where an existing code leads, editors and administrators can open that code’s <strong>Statistics</strong>, edit <strong>Destination</strong>, and select <strong>Save Link</strong>. The printed code continues to work. Clear <strong>Link enabled</strong> and save to stop access through that code. For Speaker Notes or PPT Slidedeck, replace the file on the presentation instead of editing a destination.</p>
                     <p>Select <strong>Combined Presentation Statistics</strong> in the upper-right of a presentation’s pane to see total visits, activity over time, and combined referrer, browser, country, and operating system breakdowns. Date filters use the configured local time zone, and <strong>Clear Filters</strong> keeps the report scoped to that presentation. Disabled codes and previous speakers’ codes retain their historical visits. A person opening multiple codes contributes multiple visits. Use <strong>Statistics</strong> on an individual code for its own report, or <strong>Back to Presentation</strong> to return to the presentation.</p>
                     <p>Editing a speaker’s profile does not change destinations already shared with audiences. Previous speakers’ links and uploaded files remain separate when you change a presentation’s speaker.</p>
+                </section>
+
+                <section class="manual-subsection">
+                    <h3 id="manual-topic-engagements-media">Track a Media Post</h3>
+                    <p>Use a separate post for each placement. For example, create one record for a YouTube video and another for the Instagram clip. Each gets a different tracking link for the same speaker resource, so you can compare the two posts.</p>
+                    <ol>
+                        <li>Check the speaker’s profile under <strong>Relationships → Speakers</strong>. Add any extra destinations under <strong>Custom Links</strong>.</li>
+                        <li>As an Editor or administrator, open <strong>Schedule → Media</strong> and choose <strong>New Media Post</strong>. Enter a title, choose the speaker and select or type the platform. You cannot change the speaker after saving.</li>
+                        <li>Enter the optional <strong>Post URL</strong> and <strong>Publication Time</strong> if known. You can add them later with <strong>Edit Post</strong>. Use the time zone beside the field.</li>
+                        <li>Select <strong>Create Post and Generate Links</strong>. On the resource card, choose <strong>Copy Link</strong> for a caption or description. Click the QR image to copy it, or download PNG or SVG for a video or graphic. Publish on the platform yourself.</li>
+                    </ol>
+                    <?php renderManualExample('media-list', 'Compare Posts Across Platforms'); ?>
+                    <p><strong>Open Post</strong> takes you to the public post. Share the tracked links from its resource cards to measure visits. Visits count immediately. Choose <strong>View Statistics</strong> for the whole post or <strong>Statistics</strong> for one destination.</p>
+                    <p>Once you set a publication time, the Donate card shows account net giving for the next two hours. Editors and administrators can open <strong>Giving Response</strong> to adjust the window. A gift in that period cannot be attributed to a specific visitor.</p>
+                    <a href="media.php" class="manual-inline-link">Open Media</a>
+                </section>
+
+                <section class="manual-subsection">
+                    <h3 id="manual-topic-engagements-media-archive">Find, Archive, or Restore a Media Post</h3>
+                    <p>Choose <strong>Active</strong> or <strong>Archived</strong>. Search by title, public URL, or speaker. Narrow by speaker or platform and select <strong>Filter</strong>. Select a column heading to sort. Use the page controls to change pages or the number of rows shown.</p>
+                    <p>Editors and administrators can choose <strong>Archive Post</strong> in the Actions column. The post leaves the active list and calendar. Its links keep working and its visits remain in Speaker Statistics. Use <strong>Restore Post</strong> under Archived to bring it back.</p>
+                    <p>To permanently remove an archived post, an administrator must use <strong>Admin Unlock</strong> and confirm <strong>Delete</strong>. This removes the tracked links, QR images, and visit history. Any copies already shared will stop working.</p>
                 </section>
 
                 <section class="manual-subsection">
@@ -479,7 +577,7 @@ $manual_access_summary = match ($manual_role) {
                         <article class="manual-card"><h4>Copy Text</h4><p>Copies a plain-text presentation brief for messages or notes.</p></article>
                         <article class="manual-card"><h4>Copy MD</h4><p>Copies a Markdown-formatted presentation brief for systems that support structured text.</p></article>
                         <article class="manual-card"><h4>View PDF</h4><p>Opens a branded brief for the selected presentation in your browser for viewing, saving, or printing.</p></article>
-                        <article class="manual-card"><h4>View QR Codes PDF</h4><p>Lets you choose which of that presentation’s QR codes to include, then opens a themed landscape sheet.</p></article>
+                        <article class="manual-card"><h4>Download Selected QR Codes</h4><p>Lets you choose which of that presentation’s QR codes to include, then opens a themed landscape sheet.</p></article>
                     </section>
                     <p>Editors and administrators can use <strong>Financial Closeout</strong> to save a receipt draft while work is still pending. Enter Giving Received, Lodging Received, Travel Received, and Book Table Received before finalizing. Leave unknown amounts blank while saving a draft; enter zero only when nothing was received. Drafts are excluded from finalized financial history. The original planning estimates remain unchanged. Finalizing completes the outstanding financial closeout task. Other tasks due through the last active presentation must first be Completed, including any canceled tasks due by that date. Confirm that the amounts are final to complete the engagement; later corrections retain the original close date and record the update.</p>
                 </section>
@@ -557,8 +655,9 @@ $manual_access_summary = match ($manual_role) {
                         <li>Add the speaker’s website and other audience links. The written <strong>Bio</strong> is for the profile; <strong>Bio URL</strong> is the web page opened by the biography QR code.</li>
                         <li>For videos, social pages, or other resources, use <strong>Speakers → Edit Speaker → Custom Links</strong>. Give each link a clear name and full web address; select <strong>Add Custom Link</strong> for more, then <strong>Save speaker</strong>.</li>
                     </ul>
-                    <p>Saving a new custom link adds a separate QR code to that speaker’s existing presentations, and future presentations receive their own codes. Renaming or removing a profile link keeps already-published links and their statistics intact. To change or disable a shared code, select <strong>Statistics</strong> beneath that code on its presentation.</p>
-                    <p>Speakers cannot be archived. Administrators can delete unused speakers individually or with the selection checkboxes. Speakers referenced by presentations, short links, notes, or slide decks remain protected.</p>
+                    <p>Saving a new custom link adds a separate QR code to that speaker’s presentations and active media posts. Future posts and presentations get their own codes. To add missing profile destinations to an existing post, edit and save the post.</p>
+                    <p>Renaming or removing a profile link keeps already-published links and their statistics intact. To change or disable a shared code, select <strong>Statistics</strong> beneath that code on its presentation or media post.</p>
+                    <p>Speakers cannot be archived. Administrators can delete unused speakers individually or with the selection checkboxes. Speakers referenced by presentations, media posts, short links, notes, or slide decks remain protected.</p>
                 </section>
 
                 <article class="manual-callout manual-callout-neutral">
@@ -574,7 +673,7 @@ $manual_access_summary = match ($manual_role) {
             <section class="manual-subsection"><h3 id="manual-topic-organizations-contacts-find-relationships-in-large-lists">Find Relationships in Large Lists</h3><p>Organization and related-record selectors show bounded search results. If the item is missing, type a more specific name and use the search controls rather than assuming it was deleted. Validation summaries link to fields needing attention; correct those fields and save again.</p></section><section class="manual-subsection"><h3 id="manual-topic-organizations-contacts-check-similar-records">Check Similar Records Before Creating Another</h3><p>If a new contact or organization looks similar to an existing one, review the suggested matches before saving. Open the existing record if it is the same person or organization; confirm that yours is a distinct record only when it really is. A shared name alone does not prove that two records are the same.</p><p>Administrators can review a contact or organization merge, choose the surviving record and field values, and confirm after checking the relationships that will move. The merge screen also offers <strong>Undo Merge</strong> for eligible merges for up to 90 days. Later changes to either record or its affected relationships can prevent undo. Ask an administrator to review a mistaken merge promptly.</p></section>
 </section>
 
-            <section class="manual-chapter" id="work-queue" data-manual-section data-keywords="work queue task follow up owner assigned caller creator engagement creation due overdue today next seven days waiting unassigned completed canceled priority low normal high urgent standard checklist digest reminder assign to me start complete reopen confirmation confirm cancel check mark duplicate copy another event destination pulsing blinking cascade orange hover reduced motion">
+            <section class="manual-chapter" id="work-queue" data-manual-section data-keywords="work queue MessageMonkey inbox assign reply email urgency follow up owner assigned caller creator engagement creation due overdue today next seven days waiting unassigned completed canceled priority low normal high urgent standard checklist digest reminder assign to me start complete reopen confirmation confirm cancel check mark duplicate copy another event destination pulsing blinking cascade orange hover reduced motion">
                 <header class="manual-chapter-heading">
                     <span>Chapter 07</span>
                     <h2>Work Queue</h2>
@@ -597,7 +696,7 @@ $manual_access_summary = match ($manual_role) {
                     <h3>Due Dates and Overdue Pulses</h3>
                     <p>The due date appears as a short date, such as <strong>Sep 4</strong>, with a second line showing the number of days overdue, <strong>Due today</strong>, <strong>Due tomorrow</strong>, or <strong>Upcoming</strong> for later dates. Days are counted by calendar date in the application’s time zone. Priority and workflow status appear separately.</p>
                     <p>Active tasks <strong>more than 3 days overdue</strong>—starting at 4 days overdue—have a pulsing red row background. When several items qualify, the pulse moves down the list in a repeating cascade, with each pulse overlapping the next. Tasks 1–3 days overdue keep a steady red highlight; tasks due today have a blue highlight. Completed and canceled tasks do not pulse.</p>
-                    <p>The same attention cues appear in the Dashboard’s <strong>My Work</strong> and <strong>Inquiry Next Actions</strong> lists. An active inquiry qualifies when its <strong>next-action due date</strong> is more than 3 days overdue.</p>
+                    <p>The same attention cues appear in the Dashboard’s <strong>My Tasks</strong> and <strong>Inquiry Next Actions</strong> lists. An active inquiry qualifies when its <strong>next-action due date</strong> is more than 3 days overdue.</p>
                     <p>Hovering over a row, or moving keyboard focus to a control within it, shows an <strong>orange highlight</strong> over the pulse so you can clearly follow the item you are using. The pulse becomes visible again when the pointer and focus leave the row. If your device or browser prefers <strong>reduced motion</strong>, overdue items use a steady stronger red highlight instead of blinking.</p>
                 </section>
 
@@ -609,6 +708,28 @@ $manual_access_summary = match ($manual_role) {
                         <li><span>03</span><section><strong>Name an owner and due date.</strong><p>Tasks may be unassigned or have no date, but explicit ownership keeps them out of limbo.</p></section></li>
                         <li><span>04</span><section><strong>Set priority and status.</strong><p>Choose Low, Normal, High, or Urgent and one of the workflow states below.</p></section></li>
                     </ol>
+                </section>
+
+                <section class="manual-subsection">
+                    <h3 id="manual-topic-work-queue-reply-task">Assign and Complete a MessageMonkey Reply Task</h3>
+                    <p>In <strong>MessageMonkey → Inbox</strong>, open a conversation linked to a connection with an email address. You can assign a reply to an email, direct message, contact form or survey response. Restore conversations from Trash first. Assignment and forwarding require unrestricted sending access and MOED SMTP delivery.</p>
+                    <ol class="manual-steps manual-steps-compact">
+                        <li><span>01</span><section><strong>Choose the message and owner.</strong><p>Select <strong>Assign Reply Task</strong>. Check the date and preview under <strong>Message to Reply To</strong> if several sent or received messages are available. Choose one active editor or administrator in this account with a verified address.</p></section></li>
+                        <li><span>02</span><section><strong>Set the priority and explain the request.</strong><p>Enter an optional <strong>Due Date</strong>. Choose Low, Normal (the default), High or Urgent under <strong>Urgency</strong>. Use <strong>Note to Assignee</strong> for instructions your team can see. Select <strong>Assign Task</strong>.</p></section></li>
+                        <li><span>03</span><section><strong>Find the original message.</strong><p>MOED creates an <strong>Open</strong> task and emails the assignee the task link, deadline or <strong>No due date</strong>, urgency and any instructions. Choose <strong>Open Task</strong> in the email or find the connection’s name in <strong>My Tasks</strong>. Select the task row or <strong>Open Message in MessageMonkey</strong> to read the selected message in context.</p></section></li>
+                        <li><span>04</span><section><strong>Reply and complete the work.</strong><p>Choose <strong>Reply</strong>, review the recipient and select <strong>Send Reply</strong>. Check delivery in Inbox. Mark the conversation done when appropriate and complete the task separately in MOED.</p></section></li>
+                    </ol>
+                    <?php renderManualExample('reply-task', 'Open the Original Message from a Reply Task'); ?>
+                </section>
+
+                <section class="manual-subsection">
+                    <h3>Edit a Reply Task or Its Internal Note</h3>
+                    <p>Select the pencil in <strong>Actions</strong>. The link under <strong>Original Message</strong> stays fixed. Editing <strong>Notes</strong> changes the task instructions only. If you see <strong>Original Message Unavailable</strong>, ask the person who assigned the task for context.</p>
+                    <p>Inbox records the assignee and instructions in a team-only note. If you cannot see it, turn off <strong>Hide Internal Notes</strong>. Turn on <strong>Hide Emails</strong> to focus on the team discussion. The badges count notes and emails across all pages of this conversation.</p>
+                    <p>Choose <strong>Reply to Note</strong> to discuss the assignment or <strong>Add an Internal Note</strong> in the toolbar to start a separate discussion. The dated <strong>Re Internal Note on</strong> link opens the original note. Only the author or an administrator can edit or delete a note. The task, email and replies stay intact.</p>
+                    <p><strong>View Connection</strong> opens the profile in a new tab. Return to the Inbox tab to continue with your filters and unsent text intact.</p>
+                    <p>To share a copy without creating a task, use <strong>Forward Email</strong>. Only the recipients see your <strong>Note to Recipients</strong>.</p>
+                    <?php renderManualExample('reply-task-edit', 'Original Message Link and Editable Task Notes'); ?>
                 </section>
 
                 <section class="manual-subsection">
@@ -710,6 +831,7 @@ $manual_access_summary = match ($manual_role) {
 
                 <section class="manual-subsection">
                     <h3>Review the Inbound Queue</h3>
+                    <p>Use the MOED Inbox to file incoming mail in Chron. For audience replies, open <strong>MessageMonkey Inbox</strong> with <kbd>Command + Shift + I</kbd> on a Mac. Its manual covers automatic reply tracking, sender review and the <strong>Correspondence</strong> tab on a connection profile.</p>
                     <p>Editors and administrators see messages grouped as Needs review, Pending, Processing, Failed, Processed, or Rejected. Without a valid signed marker, every message requires review. Unknown or ambiguous senders, shared addresses, messages with no unique target, and invalid, conflicting, unknown, or archived engagement markers also require review.</p>
                     <ol class="manual-steps manual-steps-compact">
                         <li><span>01</span><section><strong>Inspect the source.</strong><p>Open Inbox in the sidebar. On a wide screen, the message list is on the left, the reader is in the middle, and the filing panel is on the right. Search by subject, sender, or content; use Order and the queue pages to find a message. Needs review starts oldest first. Selecting a message keeps Search messages visible at the same vertical position. Expand Message details for recipients, sent time, and attachment names, or Routing details for matching reasons. On a phone, use Back to messages to return to the list.</p></section></li>
@@ -726,7 +848,7 @@ $manual_access_summary = match ($manual_role) {
             <section class="manual-subsection"><h3 id="manual-topic-chron-mail-review-composer-cards">Review Recipients, Message, and Follow-Up</h3><p>The engagement email composer separates recipient choices, the message, and reply follow-up into cards. Choose an active template or <strong>Custom Message</strong>, then review each selected contact or speaker and its <strong>To</strong>, <strong>Cc</strong>, or <strong>Bcc</strong> setting. The copy-to-yourself choice is separate. Review the message and the optional event brief before <strong>Queue Email</strong>. Correspondence shows what was queued and its delivery result. To track a reply, select <strong>Create a Task to Review the Reply</strong> in <strong>Reply Follow-Up</strong> and check the <strong>Follow-Up Date</strong>. The task belongs to you. Receiving a reply does not complete it; review the correspondence before marking it complete.</p><p>In <strong>Inbox</strong>, read the message and check the filing panel before saving it to Chron logs. The divider separates the reader from the filing choices; on narrow screens, use the page’s navigation to return to the message list.</p></section>
 </section>
 
-            <section class="manual-chapter" id="map-calendar" data-manual-section data-keywords="map location geocode pins lifecycle confirmation filters dates fit visible OpenStreetMap calendar scroll weeks adjacent months retry previous next today selector Events My Tasks All Tasks Everything color due date subscription private link webcal device revoke purge presentations one hour schedule privacy">
+            <section class="manual-chapter" id="map-calendar" data-manual-section data-keywords="media posts publication map location geocode pins lifecycle confirmation filters dates fit visible OpenStreetMap calendar scroll weeks adjacent months retry previous next today selector Events My Tasks All Tasks Everything color due date subscription private link webcal device revoke purge presentations one hour schedule privacy">
                 <header class="manual-chapter-heading">
                     <span>Chapter 09</span>
                     <h2>Map and Calendar</h2>
@@ -766,14 +888,15 @@ $manual_access_summary = match ($manual_role) {
                             <thead><tr><th>Selector</th><th>Calendar Content</th><th>Color Coding</th></tr></thead>
                             <tbody>
                                 <tr><td><strong>Events</strong></td><td>Engagements that overlap the displayed dates.</td><td>Event color, with distinct border tones for tentative/postponed, canceled, and completed events.</td></tr>
+                                <tr><td><strong>Media</strong></td><td>Active posts with a publication time in the displayed dates.</td><td>Cyan. Select a post to see its links and statistics.</td></tr>
                                 <tr><td><strong>My Tasks</strong></td><td>Your active tasks that have a due date in the displayed calendar grid.</td><td>Your task accent color.</td></tr>
                                 <tr><td><strong>All Tasks</strong></td><td>Every active due-dated task in the grid, including unassigned work.</td><td>Your tasks use the accent color; other or unassigned tasks use a contrasting color.</td></tr>
                                 <tr><td><strong>Birthdays</strong></td><td>Annual birthday reminders from active contacts.</td><td>Birthday styling; open the contact for details.</td></tr>
-                                <tr><td><strong>Everything</strong></td><td>Events, all active due-dated tasks, and contact birthdays.</td><td>Event, task, and birthday colors appear together.</td></tr>
+                                <tr><td><strong>Everything</strong></td><td>Events, media posts, active due-dated tasks, and contact birthdays.</td><td>Each keeps its own color.</td></tr>
                             </tbody>
                         </table>
                     </section>
-                    <p>On a phone, the calendar becomes a daily agenda with previous/next day controls and Today. The selected filter remains active as you move between dates. The summary above the grid reports how many matching events and tasks fall in that month.</p>
+                    <p>On a phone, the calendar becomes a daily agenda with previous/next day controls and Today. The selected filter remains active as you move between dates. The summary counts matching items for the month.</p>
                 </section>
             <section class="manual-subsection"><h3 id="manual-topic-map-calendar-understand-the-map-provider">Understand the Map Provider</h3><p>The map uses Amazon Location when it is configured for the installation; otherwise the supported OpenStreetMap-based view remains available. Attribution identifies the actual provider. Expand map credits when needed. Date, lifecycle, confirmation, and location filters still control the same engagement records. An unavailable tile service is different from an event with a missing or unresolved address.</p></section><section class="manual-subsection"><h3 id="manual-topic-map-calendar-apply-map-filters">Apply Map Filter Changes</h3><p>When you change a map filter, the highlighted <strong>Apply Filters</strong> control reminds you that the map is still showing the previous selection. Apply the change, then use <strong>Fit Visible Pins</strong> if needed. Check the missing-address or unlocated lists for records that cannot appear as pins. Clear filters before assuming an event has disappeared.</p></section>
 </section>
@@ -788,7 +911,7 @@ $manual_access_summary = match ($manual_role) {
 <article class="manual-callout manual-callout-accent"><div class="manual-callout-body"><h3>After Submission</h3><p>The request, expenses, and receipts are locked. <strong>Submitted is not a payment status.</strong> Check Email Delivery for email progress and coordinate corrections with the bookkeeper. Archive keeps the original package and history.</p><a class="manual-inline-link" href="#manual-topic-reimbursements-track-delivery-and-handle-corrections">Delivery and Corrections</a></div></article>
 
 <section class="manual-subsection"><h3 id="manual-topic-reimbursements-reimbursements-at-a-glance">Reimbursements at a Glance</h3><p>Use <strong>Reimbursements</strong> in the sidebar to record your own expenses, attach receipts, and send a reviewed request to the bookkeeper. Start with <strong>+ Add Expense</strong>; select available expenses to create a draft; open <strong>Requests</strong> to review and submit it. Payment tracking stays in the bookkeeper's system.</p><p>Editors and administrators can create and edit their own expenses and drafts. Reviewers have read-only access to their own records. Administrators can view other owners and manage shared settings, but viewing another owner does not permit changing or submitting that person's expenses. Submitted expenses stay locked.</p></section><section class="manual-subsection"><h3 id="manual-topic-reimbursements-add-an-expense-and-receipts">Add an Expense and Receipts</h3><ol><li>Open <strong>Reimbursements → + Add Expense</strong>. Enter <strong>Expense Date</strong>, <strong>Merchant or Payee</strong>, <strong>Amount (USD)</strong>, and <strong>Account</strong>. Add a useful <strong>Description or Purpose</strong>.</li><li>Use <strong>Upload Receipt</strong>, drop files into the receipt area, select <strong>Paste Image</strong>, or use <strong>Take a Receipt Photo</strong> where available. If clipboard permission is denied, focus the paste area and use your normal paste shortcut.</li><li>Check the selected filenames, count, and size. Remove a staged file if it is wrong. Select <strong>Save Expense</strong> to store the expense and selected files. Selecting a file alone does not upload it.</li></ol><p>JPEG, PNG, WebP, and PDF are supported. An expense may have up to 20 receipts and 15 MB of receipt files in total. If a save fails, check the message; files may need to be selected again. A duplicate warning is advisory. If another tab changed the expense, reload and reconcile your changes before saving again.</p></section><section class="manual-subsection"><h3 id="manual-topic-reimbursements-find-and-select-expenses">Find and Select Expenses</h3><p>Use <strong>Search Expenses</strong>, date filters, Active/Archived views, and sort controls to narrow the list. Administrators default to their own <strong>Expense Owner</strong> and can deliberately choose another owner or All Users. Open a row to view its expense; icons expose permitted View, Edit, Archive/Restore, and Delete actions.</p><p>Only your available active expenses can be included in a new draft. Draft and submitted entries are already assigned; submitted rows are light green. Use <strong>Select All Available</strong> to select eligible expenses across all pages of the current filters, or select individual checkboxes. Review the selected count, total, and missing-receipt count, and use <strong>Clear Selection</strong> above or below the list to start over. Selection can span pages in the same browser tab; changing filters clears it.</p></section><section class="manual-subsection"><h3 id="manual-topic-reimbursements-create-and-edit-a-draft-request">Create and Edit a Draft Request</h3><ol><li>Select available expenses. Expand <strong>Dates for New Request</strong> if the proposed request dates need changing; these dates are separate from browsing filters.</li><li>Select <strong>Create Draft Request from Selected Expenses</strong>. It is disabled until an eligible expense is selected.</li><li>Open the draft and select <strong>Edit Draft</strong>. Use <strong>Request Date Range → Update Dates</strong>, <strong>Add an Expense in This Date Range → Add Expense</strong>, or <strong>Remove</strong> beside an included expense. The date range must cover all included expenses.</li><li>Check <strong>Download Report PDF</strong> or <strong>Download Package ZIP</strong>, then select <strong>Review and Submit</strong>.</li></ol><p>Removing an expense or deleting an eligible draft request keeps the expense and its receipts. Deleting an expense is a separate administrator action. Saving, editing, or downloading a draft does not send it.</p></section><section class="manual-subsection"><h3 id="manual-topic-reimbursements-review-and-submit-a-reimbursement">Review and Submit a Reimbursement</h3><ol><li>From the Requests list, use the <strong>Submit</strong> icon beside your eligible draft reference, or open it and select <strong>Review and Submit</strong>.</li><li>Review <strong>Email Details</strong>, <strong>Email Preview</strong>, <strong>Submission Readiness</strong>, and <strong>Package Contents</strong>. The bookkeeper is To; the owner, personal reviewer, and settings Cc address receive Cc copies. The settings Bcc address receives a hidden copy.</li><li>Check the amounts and exact receipt filenames. The ZIP contains the expense report PDF, an expense CSV, and receipts. If large photos exceed a size limit, choose <strong>Reduce Photo Sizes</strong>, then download the package and confirm readability. Original uploads are preserved. Missing receipts are flagged; pending or rejected required security checks block submission.</li><li>Select <strong>I Have Reviewed the Recipients, Email, and Package</strong>, then <strong>Submit Reimbursement Request</strong>. If details changed after preview, review the refreshed content before trying again.</li></ol><p>Submission changes the request to Submitted and locks its expenses and receipts. Email delivery runs separately. Submitted does not mean paid, and <strong>Accepted by SMTP</strong> does not prove that the recipient read the email.</p></section><section class="manual-subsection"><h3 id="manual-topic-reimbursements-track-delivery-and-handle-corrections">Track Delivery and Handle Corrections</h3><p>Open a submitted request to inspect <strong>Email Delivery</strong> and <strong>Request History</strong>. Known failures offer <strong>Retry Failed Delivery</strong>; accepted, uncertain, or cancelled copies may offer <strong>Send Another Copy</strong>. Read the history, check with the recipient/provider, enter a reason, and confirm before sending again. An uncertain copy may already have arrived.</p><p>To correct a submitted request, the request owner or an administrator can select <strong>Void Request</strong>, provide a reason, and confirm. Restore an archived request to Active first. Everyone on the original email distribution, including the owner, receives the reason. The expenses become available for correction and a future request. The original request and package are available in a read-only VOID record. The owner or an administrator can archive or delete it. Deleting the record keeps the expenses, receipts, and any replacement requests. Voiding cannot recall emails already sent.</p><p>Recovery uses the original approved message and package for up to 365 days; older messages may lack a recoverable snapshot. Use the original package and contact the bookkeeper if recovery is unavailable.</p></section><section class="manual-subsection"><h3 id="manual-topic-reimbursements-download-reports-and-match-receipts">Download Reports and Match Receipts</h3><p><strong>Download Submitted Package</strong> returns the original ZIP that was sent. The submitted PDF download comes from that same package. Later profile, account, settings, or template changes do not rewrite the original. Older records without a saved original package show an explanation rather than silently generating a substitute.</p><p>The report includes account subtotals, Total Amount Due, and Expense Detail. Each detail entry names its matching receipt files, including the expense number and amount. The <strong>Receipt Files</strong> index matches the ZIP's receipts/ folder. When you choose <strong>Reduce Photo Sizes</strong> during email review, smaller photo copies appear in the ZIP and report; the uploaded originals remain available on the expenses.</p></section><section class="manual-subsection"><h3 id="manual-topic-reimbursements-manage-the-chart-of-accounts">Manage the Chart of Accounts</h3><p>Editors and administrators open <strong>Chart of Accounts</strong> from Reimbursements or Requests. Search by COA number or description; choose <strong>Active</strong>, <strong>In Use</strong>, or <strong>Archived</strong>; sort by <strong>COA Number</strong>, <strong>Description</strong>, or <strong>Expenses</strong> in either direction. Use <strong>Add Account</strong>, Edit, Archive, or Restore as appropriate.</p><p>COA numbers must be unique even among archived accounts. Administrators may delete unused accounts; accounts linked to expenses must be archived instead. An expense may keep its previously assigned archived account, but new assignments must use an active account.</p></section><section class="manual-subsection"><h3 id="manual-topic-reimbursements-set-reimbursement-recipients">Set Reimbursement Recipients</h3><section class="manual-card-grid manual-card-grid-three" aria-label="Reimbursement Email Recipients">
-<article class="manual-card"><h4>To: Bookkeeper</h4><p>The bookkeeper email configured through Expense Settings receives the request for processing.</p></article>
+<article class="manual-card"><h4>To: Bookkeeper</h4><p>The bookkeeper email configured through Expense Settings receives the request for processing. Both the request and a later void notice show the daylight scene. Match the <strong>Request ID</strong> and check for <strong>VOIDED</strong> before processing a payment.</p></article>
 <article class="manual-card"><h4>Cc: Visible Copies</h4><p>The submitting user, personal reviewer, and setup Cc address receive copies, when configured.</p></article>
 <article class="manual-card"><h4>Bcc: Hidden Copy</h4><p>The setup Bcc address receives a hidden copy and is excluded from recipient-visible report content.</p></article>
 </section><p>Administrators open <strong>Expense Settings</strong> in the sidebar to reach Reimbursement Setup. The Account Name comes from <strong>Account Settings</strong>. Set the bookkeeper first/last name, bookkeeper email and phone, <strong>Cc Email Address</strong>, and <strong>Bcc Email Address</strong>; save with administrator actions unlocked. The Bcc address is not printed in recipient-visible reports or email bodies.</p><p>Each user can open <strong>My Profile → Personal Details</strong>, set <strong>Reimbursement Reviewer Email</strong>, and save the profile. This person receives a Cc copy when that user submits. Verify the actual recipients on every submission preview. Settings changes affect new submissions, not previously approved messages.</p></section>
@@ -807,7 +930,7 @@ $manual_access_summary = match ($manual_role) {
                         <h3>Profile and Notifications</h3>
                         <p>Maintain your name, phone, optional profile picture, and notification schedule. Select the collapsed <strong>Change Recovery Email</strong> heading to reveal the verification form; the current recovery address remains active until verification succeeds. Successful verification signs out all sessions and pauses the daily digest. Resending verification preserves the profile draft and chosen photo; disabled digest schedules do not require a delivery time or day.</p>
                         <p>A verified email enables password recovery and a Dashboard-style Daily Digest of upcoming engagements, My Work, event readiness, and financial closeouts. Overdue and due-today tasks are highlighted, and editor/admin digests also include inbound mail awaiting review. The digest defaults to enabled on weekdays at 7:00 a.m.; disable it or choose a different time and set of days at any time.</p>
-                        <p>The digest footer retains a static cat, scripture references, and “Do you see Him?” as plain text. The Hebrew definition line has been removed, and footer text has no hyperlinks. To adjust delivery, open My Profile and find Notification Preferences. Dashboard and record links in the message remain available.</p>
+                        <p>To adjust delivery, open <strong>My Profile → Notifications</strong>, choose the time and days, then select <strong>Save Changes</strong>. The Daily Digest always shows the daylight scene, even if you receive it at night. Use the links in the email to open the Dashboard or an individual record.</p>
                         <a href="profile.php" class="manual-inline-link">Open My Profile</a>
                     </article>
                     <article class="manual-card">
@@ -884,6 +1007,7 @@ $manual_access_summary = match ($manual_role) {
                     <article class="manual-card">
                         <span class="manual-kicker">Follow-Up</span>
                         <h3>Task Buttons</h3>
+                        <p>Mattermost hides connection names and notes on MessageMonkey reply tasks. Open <strong>My Tasks</strong> in MOED for the instructions and original message.</p>
                         <p>Editors and administrators can assign an unowned task to themselves, start it, complete it, or reopen it. Each button checks the task version before changing MOED; if someone already changed the task, refresh with <code>/moed tasks</code>. Waiting details, reassignment to someone else, editing, cancellation, and deletion remain in MOED.</p>
                     </article>
                 </section>
@@ -1048,6 +1172,7 @@ $manual_access_summary = match ($manual_role) {
                         <h3>Operations</h3>
                         <p>The internal operations view summarizes task backlog, geocoding retries, inbound mail review/failures, recent authentication failures, migration readiness, and the last encrypted backup. Use it to identify operational work that needs attention before it becomes a user-facing problem.</p>
                         <p><strong>Mail Ingestion</strong> shows the latest mailbox check and import separately, plus failures and historical messages awaiting review. Ask the deployment operator to resolve a failing scan or review historical mail; use Inbox for messages already imported that need routing.</p>
+                        <p>Under <strong>Data and Recovery Health</strong>, check the report time and the result of the network storage (NAS) backup and read-back check. A recovery report older than 15 minutes is marked overdue. If the host restarts during a scheduled backup, the recovery job can retry the interrupted run. Ask the operator to investigate a missing, overdue or failed check. <strong>Last Encrypted Backup</strong> under <strong>Deployment State</strong> tracks a separate download.</p>
                         <?php if ($manual_is_admin): ?><a href="operations.php" class="manual-inline-link">Open Operations</a><?php endif; ?>
                     </article>
                 </section>
@@ -1160,7 +1285,8 @@ $manual_access_summary = match ($manual_role) {
                         <p>Check whether that device’s subscription is still Active. A revoked URL cannot be recovered; create a new device-specific link and replace the old subscription in the calendar application.</p>
                     </details>
                     <details>
-                        <summary><span>An Event or Task Is Missing from the Month Calendar</span><i aria-hidden="true">+</i></summary>
+                        <summary><span>An Event, Post, or Task Is Missing from the Month Calendar</span><i aria-hidden="true">+</i></summary>
+                        <p>For a post, choose <strong>Media</strong> or <strong>Everything</strong>. Check that the post is active and has a publication date and time.</p>
                         <p>Confirm the displayed month and selector. <strong>Events</strong> does not include tasks, <strong>My Tasks</strong> includes only work assigned to you, and task views include only active tasks with due dates. Use <strong>Everything</strong> when you want events and all due-dated work together.</p>
                     </details>
                     <details>
@@ -1212,7 +1338,7 @@ $manual_access_summary = match ($manual_role) {
     </section>
 </main>
 <?php include 'templates/footer.php'; ?>
-<p class="manual-end" id="manual-end" tabindex="-1">End of User Manual</p>
+<div id="manual-end" tabindex="-1"></div>
 <nav class="manual-page-nav" aria-label="Manual Page Navigation">
     <span>User Manual</span>
     <a href="#manual-top"><span aria-hidden="true">↑</span> Top</a>

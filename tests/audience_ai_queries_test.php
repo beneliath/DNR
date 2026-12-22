@@ -23,6 +23,7 @@ final class AudienceStore
 }
 require_once __DIR__.'/../src/account_helpers.php';
 require_once __DIR__.'/../src/audience_helpers.php';
+require_once __DIR__.'/../src/audience_rules.php';
 require_once __DIR__.'/../src/audience_analytics.php';
 require_once __DIR__.'/../src/audience_ai.php';
 $checks=0;
@@ -104,6 +105,11 @@ $expect(count($contacts['tables'][0]['rows'])===2,'Ambiguous contact lookups ret
 $expect($contacts['tables'][0]['total']===2&&$contacts['tables'][0]['shown']===2&&!$contacts['tables'][0]['truncated'],'Contact evidence distinguishes the full match count from the displayed subset.');
 $page=audienceAiContactPage($tools,$contacts,'query_0_contacts',1);
 $expect($page['id']==='query_0_contacts'&&str_ends_with($store->reads[array_key_last($store->reads)][0],'LIMIT 100 OFFSET 1'),'Pagination reuses the saved query with a bounded page size.');
+audienceAiContactPage($tools,$contacts,'query_0_contacts',1,200);
+$expect(str_ends_with($store->reads[array_key_last($store->reads)][0],'LIMIT 200 OFFSET 1'),'An explicit results page accepts 200 contacts.');
+audienceAiContactPage($tools,$contacts,'query_0_contacts',1,201);
+$expect(str_ends_with($store->reads[array_key_last($store->reads)][0],'LIMIT 100 OFFSET 1'),'Unsupported page sizes fall back to the default.');
+$reject(static fn()=>$tools->validate(['queries'=>[array_replace($lookup,['limit'=>200])]]),'Initial AI queries retain their own result limit.');
 $reject(static fn()=>audienceAiContactPage($tools,$contacts,'query_9_contacts',0),'Pagination cannot select a different, unavailable table.');
 $reject(static fn()=>audienceAiContactPage($tools,$contacts,'query_0_contacts',-1),'Pagination rejects invalid offsets.');
 $large=$contacts;$large['tables'][0]['rows']=array_fill(0,30,$contacts['tables'][0]['rows'][0]);$preview=audienceAiModelEvidence($large);
@@ -540,5 +546,62 @@ foreach(['admin','editor','reviewer'] as $groupRole){
     $answer=audienceAiGenerate(array_replace($reportRequest,['role'=>$groupRole,'prompt'=>'Break down email engagement by geography and device.']),microtime(true)+45,null,$transport,$tools);
     $expect($plannerCalls===1&&array_column($answer['evidence']['queries'],'dimension')===['country','device'],'Independent grouping requirements compile all requested breakdowns before reads for each analytics role.');
 }
+$givingInput=['dataset'=>'giving','start'=>'2024-02-01','end'=>'2024-02-29','compare'=>'year','scope'=>'subsplash','timezone'=>'Pacific/Honolulu'];
+$givingScope=audienceAiAnalysisScope($givingInput,'editor');
+$dates=audienceAiGivingWindow($givingScope);
+$expect($givingScope['timezone']===userDisplayTimezoneName() && $givingScope['scope']==='subsplash'
+    && $dates['to']->format('Y-m-d')==='2023-02-28','Giving uses the signed-in timezone, applied scope and dashboard comparison calendar.');
+foreach(['reviewer','superadmin'] as $role) {
+    $reject(fn()=>audienceAiAnalysisScope($givingInput,$role),'Only roles with dashboard access can request giving reports.');
+}
+$reject(fn()=>audienceAiAnalysisScope(array_replace($givingInput,['scope'=>'other']),'admin'),'Invalid gift populations are refused.');
+$givingTools=new AudienceAiQueries($store,$givingScope);
+$givingRequest=array_replace($request,['analysis_scope'=>$givingScope,'prompt'=>'List individual donors.']);
+$unsupported=audienceAiGenerate($givingRequest,microtime(true)+15,null,static fn()=>$raw(['topic'=>'contacts']),$givingTools);
+$expect($unsupported['interpretation']==='clarification' && !$unsupported['evidence']['tables'],'Unrecognized giving queries cannot fall through to contact reports.');
+$noFees=['net'=>10000,'count'=>2,'known'=>0,'priorCount'=>0,'previous'=>0,'groups'=>['Gift Type'=>['Unspecified'=>10000]]];
+$change=audienceAiGivingReport('change',$noFees,$dates);
+$expect(str_contains($change['summary'],'$100.00') && !str_contains($change['summary'],'%') && $change['limitations'],'A zero baseline has no percent change.');
+$expect(audienceAiGivingReport('fees',$noFees,$dates)['tables'][0]['rows'][0]['fees']==='—','Missing processing fees are unknown.');
+$partial=audienceAiGivingReport('fees',array_replace($noFees,['known'=>1,'gross'=>5000,'fees'=>125]),$dates);
+$expect(str_contains($partial['summary'],'1 of 2') && str_contains($partial['summary'],'2.5%')
+    && $partial['tables'][0]['rows'][0]['net']==='$48.75','Partial fee rates and net amounts cover only known fees.');
+$unknown=audienceAiGivingReport('recurring',$noFees,$dates);
+$expect(str_contains($unknown['summary'],'unknown') && !str_contains($unknown['summary'],'0%'),'Missing gift type does not imply no recurring gifts.');
+$mixed=audienceAiGivingReport('recurring',array_replace($noFees,['groups'=>['Gift Type'=>['Recurring'=>3500,'Unspecified'=>6500]]]),$dates);
+$expect(str_contains($mixed['summary'],'35.0%') && str_contains($mixed['summary'],'$65.00'),'Unknown gift types stay in the denominator and are disclosed.');
+foreach(array_keys(AUDIENCE_AI_GIVING_QUESTIONS) as $topic) {
+    $pending=audienceAiGivingReport($topic,['pendingCount'=>1,'pendingNet'=>2550]+$noFees,$dates);
+    $expect(str_contains($pending['limitations'][0],'1 pending ACH gift totaling $25.50 net'),'Each report discloses pending ACH in the selected totals.');
+    $empty=audienceAiGivingReport($topic,array_replace($noFees,['net'=>0,'count'=>0,'groups'=>['Gift Type'=>[]]]),$dates);
+    $expect(str_contains($empty['summary'],'No donations'),'Each report explains an empty period.');
+}
+$streak=['period'=>'last_years','length'=>2,'cadence'=>'month','metric'=>'connections','cohort'=>'donors'];
+$months=audienceAiDonationPeriod($streak,[],'America/Chicago','2026-01-31');
+$expect($months['buckets']===24 && $months['start']->format('Y-m-d')==='2024-01-01' && $months['end']->format('Y-m-d')==='2026-01-01',
+    'A two-year monthly streak includes leap February and excludes the current partial month.');
+$days=audienceAiDonationPeriod(['period'=>'dates','start'=>'2024-03-09','end'=>'2024-03-11','cadence'=>'day']+$streak,[],'America/Chicago','2024-03-12');
+$expect($days['buckets']===3 && $days['end']->getTimestamp()-$days['start']->getTimestamp()===71*3600,
+    'Spring daylight saving time preserves three local calendar days.');
+$reject(fn()=>audienceAiDonationPeriod(['period'=>'dates','start'=>'2024-03-02','end'=>'2024-03-31']+$streak,[],'UTC','2024-04-01'),
+    'A partial month alone cannot qualify a donor.');
+$before=$store->reads;
+$denied=$request;
+$denied['role']='reviewer';
+$denied['prompt']='How many donors gave every month for two years?';
+$reject(fn()=>$tools->donationReply($denied,'',microtime(true)+10,null,$raw),'Reviewers cannot run donation plans.');
+$malformed=$tools->donationReply(['prompt'=>'Show giving by state']+$request,'',microtime(true)+15,null,static function($base,$payload)use($raw){
+    $plan=json_decode($payload['messages'][1]['content'],true,16,JSON_THROW_ON_ERROR)['defaults'];
+    $plan['thresholds']=[['field'=>'net','operator'=>'gte','value'=>'invalid']];
+    return $raw($plan);
+});
+$expect($malformed['interpretation']==='clarification' && $before===$store->reads,'Invalid or unauthorized financial conditions do not read records.');
+$locations=AudienceAiLocations::index();
+$expect($locations->address('123 Test St, Savannah, Georgia') === $locations->origin('Savannah, GA'),
+    'An imported street and full state name resolve to the matching city without a ZIP.');
+$expect($locations->address("123 Test St\n\nPort Royal\nSC\n29935-1234\nUS") === $locations->address('29935'),
+    'A structured ZIP+4 resolves to the ZIP area.');
+$expect($locations->address("123 Test St\n\nVancouver\nBC\n29935\nCA")===null && $locations->address('')===null,
+    'Missing and foreign addresses do not become US candidates.');
 putenv('DNR_AI_COACH_URL');
 echo "Audience AI read-only query tools passed ($checks checks).\n";

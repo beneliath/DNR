@@ -143,10 +143,13 @@ test('chat shows working animation immediately, then preserves follow-up turns a
   let finish;const p=page(()=>new Promise(resolve=>{finish=resolve;}),'analytics',{chat:true,window:reportWindow});
   const first=p.submit();assert.equal(p.find('[data-ai-thinking]').hidden,false);assert.equal(p.find('[data-ai-generate]').disabled,true);await tick();
   finish({state:'complete',response:analyticsReply});await first;
-  assert.equal(p.find('[data-ai-thinking]').hidden,true);assert.equal(p.find('[data-ai-generate]').disabled,false);
+  assert.equal(p.find('[data-ai-thinking]').hidden,true);assert.equal(p.find('[data-ai-generate]').disabled,true);
   const transcript=p.find('[data-ai-chat-transcript]');assert.equal(transcript.children.length,2);
   assert.ok(!textOf(transcript).includes('7count'));
-  p.find('[data-ai-form]').elements.prompt.value='What changed?';const second=p.submit();await tick();
+  const prompt=p.find('[data-ai-form]').elements.prompt;
+  prompt.value='What changed?';prompt.dispatchEvent({type:'input'});
+  assert.equal(p.find('[data-ai-generate]').disabled,false);
+  const second=p.submit();await tick();
   const posts=p.requests.filter(request=>request.options.method==='POST');
   assert.equal(JSON.parse(posts[1].options.body).parent,JSON.parse(posts[0].options.body).request_id);
   finish({state:'complete',response:analyticsReply});await second;
@@ -213,7 +216,7 @@ test('stopping chat immediately shows a stopped card with Retry and ignores late
   const prompt='Summarize my campaigns';p.find('[data-ai-form]').elements.prompt.value=prompt;
   const submitting=p.submit();const stopping=p.find('[data-ai-stop]').listeners.click();
   const transcript=p.find('[data-ai-chat-transcript]');
-  assert.equal(p.find('[data-ai-thinking]').hidden,true);assert.equal(p.find('[data-ai-generate]').disabled,false);
+  assert.equal(p.find('[data-ai-thinking]').hidden,true);assert.equal(p.find('[data-ai-generate]').disabled,true);
   assert.equal(p.storage(),null);assert.equal(transcript.children.length,2);
   assert.match(textOf(transcript),/Request stopped.*This request was stopped.*Retry/);
   assert.ok(!textOf(transcript).includes('could not be completed'));
@@ -402,6 +405,20 @@ test('saved replies display cited cards, and query results display returned cont
   assert.ok(textOf(q.find('[data-ai-chat-transcript]')).includes('Source: Matching Audience Records'));
   assert.ok(textOf(q.find('[data-ai-chat-transcript]')).includes('Showing 1 of 8'));
   assert.equal(textOf(q.find('[data-ai-chat-transcript]')).includes('could not be displayed'),false);
+});
+
+test('a live donor list that fits on one page shows the count without a pager or empty notice',async()=>{
+  const rows=Array.from({length:4},(_,i)=>({name:'Donor '+(i+1),gifts:24}));
+  const table={id:'query_0_contacts',title:'Connections by net',total:4,columns:[{key:'name',label:'Name'},{key:'gifts',label:'Gifts'}],rows:[]};
+  const result={...analyticsReply,observations:[],evidence:{...analyticsReply.evidence,facts:[],tables:[table]}};
+  const p=page(url=>url.includes('action=contacts')?{table:{...table,offset:0,rows}}:{state:'complete',response:result},'analytics',{chat:true,window:reportWindow});
+  await p.submit();
+  await new Promise(resolve=>setImmediate(resolve));
+  const answer=p.find('[data-ai-chat-transcript]').children[1];
+  assert.ok(textOf(answer).includes('Showing 4 of 4'));
+  assert.ok(textOf(answer).includes('Donor 4'));
+  assert.ok(!textOf(answer).includes('No audience records'));
+  assert.ok(!answer.children.some(item=>item.dataset.mmPagination===''));
 });
 
 test('contact pagination replaces pages without submitting another AI request',async()=>{

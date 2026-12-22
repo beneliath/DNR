@@ -1,0 +1,185 @@
+# Security rollout and verification
+
+Apply one qualified release to the primary account and every active member. The checks below describe release requirements. Passing local tests does not establish the state of a deployed account.
+
+## Before upgrading
+
+1. Record the account inventory and check the host with the release preflight. Check disk space, host routes and every Docker network, including stopped containers. Each backend /24 uses its lower /25 for dynamic allocation and reserves .254 for ingress. For custom networks set a matching `DNR_BACKEND_IP_RANGE` that excludes all static addresses. Correct existing conflicting pools during a planned maintenance window.
+2. Budget 4 GiB for each additional ClamAV instance and 128 MiB for its queue worker. Allow signature downloads and reserve time for the initial receipt backlog. Keep the existing backup, writer pause, rehearsal and recovery safeguards.
+3. Confirm the primary secrets directory is private (0700). The release stages two new random credentials after backup verification. To stage them in advance or for a local upgrade, run `python3 scripts/storage_worker_secrets.py secrets` from the project root. The helper preserves existing credentials. Sites with custom secret paths must provision the two configured files themselves. Each needs a distinct random alphanumeric value of at least 32 characters. For file-backed Compose secrets, keep the parent directory at 0700 and make each individually mounted file readable by the corresponding container user. Keep credentials out of Git, shell history and logs.
+4. Use the qualified release workflow for production. For a local upgrade, take a verified backup first, recreate the database service with the two new secret mounts using the existing project's Compose files, run the canonical grants and migrations, then recreate both file services and the application containers. Retain the volumes. A missing credential stops upgrade. A previously deployed application image without the new Composer package also needs a rebuild to support keys.
+5. Check readiness and the effective settings below for each account before restoring traffic. Keep the previous release and verified backups until the new release passes. A failed migration, scan or recovery gate requires investigation while writers stay paused.
+
+## Mail delivery in development
+
+Leave `DNR_MAIL_TRANSPORT=disabled` by default. For intentional test delivery use a development SMTP mode of `scripts/compose_with_provenance.sh`. It mounts `DNR_LOCAL_RECIPIENT_POLICY_FILE` read-only in web and dispatch. The default is `var/deployment/main-local/recipient-guard.json`. Use a separate, operator-approved file for each account. Recreate the senders after replacing a bind-mounted file.
+
+The version 1 JSON contains `account_key`, positive integer `audience_id` and `segment_id`, `segment_name` equal to `testSegment`, four distinct approved addresses in `recipients` and a `reply_to` selected from them. An optional `expires_at` is an integer Unix timestamp. New approvals should set an expiry. Pre-existing files without one still require live membership checks on every send. Any non-Compose test sender must set `DNR_OUTBOUND_EMAIL_POLICY_REQUIRED=1` and point `DNR_OUTBOUND_EMAIL_POLICY_FILE` at the approved file inside its runtime.
+
+SMTP and SES recheck the account, exact segment rules and active records at delivery. Missing policy, an expired approval, membership drift, an unapproved envelope or visible address, and a restore hold all stop delivery. Replies are pinned to the approved address. Review queued messages after a denial before retrying. Do not disable the guard to clear a queue.
+
+## Uploaded documents and worker access
+
+Production starts both `document-scanner` and `document-scans`. Verify both are healthy and that `DNR_DOCUMENT_SCANNING=1` is effective for web, downloads, receipt previews and the worker. Check the worker heartbeat, a successful signature probe, no signatures older than 72 hours, no unscanned legacy receipts and no pending job older than 15 minutes. A scanner outage should enqueue a retry and leave the previous approved version available. Investigate rejected receipts before relying on a reimbursement report. Continue enforcing existing type, storage and size checks.
+
+| Job | Allowed work | Required secret |
+| --- | --- | --- |
+| File monitor | Bounded metadata and checksum checks, storage health and temporary chunk housekeeping | `dnr_mysql_file_monitor_password` |
+| File migrator | Move existing file and portrait data into persistent storage | `dnr_mysql_file_migrator_password` |
+| Maintenance | Separately authorized preview and pruning of unused files | Dedicated maintenance credential |
+
+Neither file job needs the application password, MFA key, routing key or platform key. Inspect grants and mount names without printing secret values. Follow the [storage pruning procedure](storage-and-delivery-operations.md) for cleanup.
+
+## Identity and unattended work
+
+Sessions expire after 30 hours without a request using that session. Background polls restart the timer, so an unattended tab that keeps polling can stay signed in indefinitely. Sign out before leaving a shared device. There is no countdown or expiration dialog. Admin Unlock retains its separate five-minute window and existing extension rules. A role change, revoked authentication version or restore invalidates old access.
+
+Check environment overrides on existing deployments. Use `DNR_SESSION_IDLE_SECONDS=108000` and `DNR_SESSION_ABSOLUTE_SECONDS=0` for the rolling default. The idle setting accepts 300 through 108000 seconds. A positive absolute lifetime must be at least the idle window and expires the session even during activity. Session IDs rotate every 900 seconds by default. `DNR_SESSION_ROTATION_SECONDS` accepts 300 through 86400 seconds.
+
+Primary and standalone administrators with two-factor authentication can register one user-verified [WebAuthn](https://www.w3.org/TR/webauthn-3/) passkey or hardware key in Account Security. Set the canonical HTTPS public origin and keep the per-account `passkeys` volume private to web replicas. Localhost HTTP is supported for development. Use the password and a fresh authenticator code to add, replace or remove a key. Sign-in offers a registered key after the password. If a device is lost, use an authenticator or unused recovery code, remove or replace the lost key, and follow the existing factor-reset process if the authenticator was lost too. Re-enroll after recovery or a credential change invalidates the binding. Keep the local [password blocklist](../src/app/Security/blocked-passwords.txt) under review with each release. It screens new passwords without changing verification of existing hashes.
+
+## Test Account restrictions
+
+TestAdmin, TestEditor and TestReviewer share these denials regardless of renamed profiles, role previews or role changes.
+
+| Area | Always restricted |
+| --- | --- |
+| Users | Registering users, managing other users or their profile pictures, bulk user deletion |
+| Administration | Account settings, task notification reconciliation and security settings |
+| Delivery | Campaign and designer sends, inbox replies, flow activation and delivery configuration |
+| Integrations | Mattermost linking and protected integration configuration |
+
+Check the pinned numeric IDs in the Test Account profile after each approved baseline refresh. Password-only login additionally requires the exact expected username and role, an active ordinary member identity, and the expected MFA state. Verify that switching accounts restores the destination account's own policy. No refresh is required to install this release.
+
+## Logs and release checks
+
+Use the request ID, event code, HTTP status and source location for triage. Restrict access to Docker logs, backups, recovery reports and operator diagnostics. The Compose local log driver rotates at 10 MiB and keeps five files per configured service. Verify the effective driver after container recreation. Check external aggregators separately and expire older historical logs under the site's retention policy.
+
+Run `python3 scripts/security_scans.py secrets` against the candidate Git index. Release CI scans immutable application, database, ingress, bridge and document-scanner images and writes inventory, vulnerability reports and CycloneDX SBOMs under `release/scans`. A fixable high or critical finding blocks the release. Each unfixed high or critical advisory needs an entry in [the advisory register](../operations/image-advisories.json) with `image` (exact inventory digest), `id`, `package`, `version`, `owner` and `review_by` (YYYY-MM-DD, UTC). Expired reviews block qualification. Release references and installed image IDs may differ. Review findings against the precise inventory for each run.
+
+When a reviewed image must be rebuilt, [release image reviews](../operations/release-image-reviews.json) record the original digest, release version, Dockerfile checksum, OS version, package versions, advisory IDs, severities, owner and deadline. The final digest depends on the merge commit. At qualification the scanner checks the image ID against the scan, verifies the revision, version, repository and architecture, and writes the assignments with the exact new digest and installed image ID to `release/scans/image-advisories.json`. A changed advisory, severity, package version or available fix requires a new review or upgrade. Review dates are inclusive in UTC. Inspect the signed-off list and the scan results together.
+
+### Reusing a current review for the next release
+
+Before the preparation notice, the runner looks up the successful s1
+deployment receipt and downloads its CI scan archive once. It verifies the
+archive checksum, manifest, commit, run and five-image inventory. It matches
+each CycloneDX SBOM to the recorded image ID, layers and release labels,
+then checks it for new advisories with the pinned scanner. Missing or
+inconsistent evidence and unreviewed high or critical findings without a
+fix stop preparation. A fix available for an older installed package is
+reported for upgrade. The exact rebuilt image must pass the final scan.
+
+The early check and final scan each download a fresh Trivy database to a
+new temporary directory. Within one run, scans share a read-only database
+until its next update is due. An overdue database stops the run. The final
+job still produces separate vulnerability reports and SBOMs from all five
+exported images and checks the image configuration and layers.
+
+When preparing the target version, only records that still
+match the deployed register, Dockerfile, repository, operating system,
+architecture, exact package versions, severities, owner and deadline qualify.
+The signed list, recorded assignments and the scan must agree. Only the
+target version and the previously qualified image digest can change.
+
+If the deployment receipt or the qualified archive is missing, recover the
+verified evidence before starting a release. If a review cannot carry forward,
+inspect the candidate and supply an explicit review for the target release.
+The runner never extends a
+deadline. Retrying a prepared version preserves existing target records.
+The final build still scans all five immutable images. A fixable high or
+critical issue blocks publication, as does an unassigned finding at either
+severity. Never edit a deadline just to pass a build.
+
+#### 3.2.8 app and ingress review, December 21, 2026 UTC
+
+The pinned scanner rechecked all five verified inventories from
+[run 50688325012](https://github.com/beneliath/DNR/actions/runs/50688325012)
+using the December 20, 19:07 UTC advisory database. The app had 93 high or
+critical package findings and ingress had 74. The 40 distinct advisories,
+package versions and severities matched the previous assignments exactly.
+The scanner reported no fixed version for those packages and no high or
+critical findings for the other three images.
+
+Debian still lists the installed versions of
+[libxml2](https://security-tracker.debian.org/tracker/CVE-2026-6653)
+in both images and the
+[OpenSSH client](https://security-tracker.debian.org/tracker/CVE-2026-60002)
+in the app as vulnerable. This patch adds no new XML parser or SSH client
+calls. The [approved review](../operations/release-image-reviews.json)
+retains the same owner and covers only the matching findings through
+December 27, 2026 UTC. The rebuilt images must pass the final scan.
+
+#### 3.1.10 app and ingress review, December 19, 2026 UTC
+
+The pinned scanner reproduced two HIGH findings on the verified Debian 13.8
+inventories from [run 50444469165](https://github.com/beneliath/DNR/actions/runs/50444469165).
+[CVE-2026-154739](https://security-tracker.debian.org/tracker/CVE-2026-154739)
+and [CVE-2026-154740](https://security-tracker.debian.org/tracker/CVE-2026-154740)
+affect SQLite full-text search (FTS5). The scanner reported no fixed version
+for the installed [Debian package](https://packages.debian.org/trixie/libsqlite3-0).
+
+PHP has SQLite support in both images. The application uses MySQL. Review of
+the application source and enabled Apache configuration found no use of SQLite
+or FTS5. Reassess before introducing SQLite queries or opening SQLite files.
+
+The approved [temporary exceptions](../operations/release-image-reviews.json)
+cover only those two findings on `libsqlite3-0` version `3.46.1-7+deb13u2` in
+the app and ingress images through December 20, 2026 UTC. The owner and deadline
+remain unchanged. A fixable finding still requires an upgrade.
+
+#### 3.1.7 app and ingress review, December 18, 2026 UTC
+
+The pinned scanner rechecked the verified Debian 13.8 inventories from
+[run 50261073522](https://github.com/beneliath/DNR/actions/runs/50261073522).
+Both reported [CVE-2026-146838](https://security-tracker.debian.org/tracker/CVE-2026-146838)
+for `libc-bin` and `libc6` at `2.41-12+deb13u6`, with no Debian 13 fix.
+The affected conversion uses CP1255 in the `yi_US` locale or CP1258, which
+has no corresponding glibc locale. The image IDs on s1 matched the scans.
+Both had only `C`, `C.utf8` and `POSIX`. PHP used `C.UTF-8` for character
+handling. None of the 28 app or four ingress containers had locale overrides
+or locale mounts. The release changes neither image recipe nor locale selection.
+
+The affected locale is unavailable in this deployment. Reassess before adding
+locales or custom character conversion settings. The register retains the
+existing owner and December 20 deadline. The refreshed high and critical
+findings no longer included CVE-2026-137717 for either inventory.
+
+#### 3.1.1 app and ingress review, December 16, 2026 UTC
+
+The pinned scanner reproduced [CVE-2026-137717](https://security-tracker.debian.org/tracker/CVE-2026-137717)
+on the two Debian 13.8 images from [run 49899854747](https://github.com/beneliath/DNR/actions/runs/49899854747).
+The advisory concerns the Kerberos Key Distribution Center (KDC). The scanner
+flagged four shared libraries at version `1.21.3-5+deb13u2` and reported no
+fixed version for Debian 13. Inspection of every verified filesystem layer
+found neither the `krb5kdc` daemon nor KDC configuration in either image.
+
+The [review register](../operations/release-image-reviews.json) covers those
+four packages at that version and retains the existing owner and December 20
+deadline. Reassess before adding a KDC or changing either image recipe.
+
+#### 3.0.2 app and ingress review, December 16, 2026 UTC
+
+The pinned scanner reproduced two additional high findings on the Debian 13.8
+images from [run 49718503731](https://github.com/beneliath/DNR/actions/runs/49718503731).
+The scan reported no fixed package versions. Inspection of both exported filesystems
+and installed package lists found neither affected command-line tool.
+
+- [CVE-2026-91094](https://security-tracker.debian.org/tracker/CVE-2026-91094) concerns unpacking Debian source packages. Both images contain `dpkg` 1.22.22 and lack `dpkg-source`, `dpkg-dev` and the `Dpkg/Source` Perl modules.
+- [CVE-2026-119586](https://security-tracker.debian.org/tracker/CVE-2026-119586) concerns the SQLite shell's recovery command. Both images contain `libsqlite3-0` 3.46.1-7+deb13u2 and lack the `sqlite3` shell.
+
+The [review register](../operations/release-image-reviews.json) retains the
+existing owner and December 20 deadline. Reassess before adding either tool or
+changing the image recipes.
+
+On the deployment host, run `python3 scripts/security_scans.py deployed` under the deployment operator. Check the named Compose projects and optional services in the inventory under `~/.local/state/moed-scans/`. Install the [operator cron entries](../operations/security-checks.cron) only after checking the host paths, project name, time zone, backup window, Docker access and alert forwarding for `moed-security`. These schedule daily rescans of the installed image IDs and a weekly isolated NAS restore. Retain the evidence in restricted storage and review failures promptly.
+
+## Recovery drill
+
+After a fresh backup, use `python3 scripts/verify_nas_recovery.py --report /private/operator/path/drill.json` with a new protected report path on the operator host. The drill checks account coverage, reads back the encrypted off-host key copy and verifies its checksum, then uses the matching key to restore the database, files, source and configuration in isolation. For a separate operator recovery exercise, supply `--recovery-key-file` pointing to an independently recovered copy on private temporary storage. Check `independent_key_used` and securely dispose of the temporary key after the exercise. The scheduled check uses the installed key. A matching encrypted copy alone cannot prove that an operator still has the recovery passphrase.
+
+Review per-account snapshot age, elapsed time, checksums, session revocation, disabled outbound networking, mail hold and total fleet time. The initial limits follow existing backup freshness and timeout settings of 4½ hours and 20 minutes per account. Snapshot age bounds potential data loss. It does not measure lost records. Confirm objectives with operations before rollout. Keep mail held after any actual recovery until an authorized operator has reconciled provider receipts, uncertain sends, subscription changes and consent since the snapshot. Follow the [recovery procedure](storage-and-delivery-operations.md) before any explicit release of the hold.
+
+## Local qualification
+
+Run the repository PHP and Python suites, including `tests/session_rotation_test.php`, the four PHPStan configurations, and the `passkey` browser test. Use `python3 scripts/integration_environment.py` with each of `backups-http`, `scanning` and `recovery` in turn. These create disposable infrastructure, use synthetic data and avoid real recipients. Keep the synthetic timings separate from deployment recovery evidence.

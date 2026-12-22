@@ -1,13 +1,14 @@
-/* Capture guide figures as native 435 DPI PNGs from a disposable preview.
+/* Capture guide figures as native 460 DPI PNGs from a disposable preview.
  * Preserve editorial titles and instructions from screenshots.json. Business-changing
  * POSTs are blocked; only authentication and selection-review requests are allowed.
  * Captured page HTML, sessions and credentials remain in the ignored work directory.
  */
 const fs=require('node:fs');
+const captureWebExample=require('./capture-web-example.cjs');
 const path=require('node:path');
 const cp=require('node:child_process');
 const crypto=require('node:crypto');
-const {crc32}=require('node:zlib');
+const {captureDpi,deviceScaleFactor,captureMetadata}=require('./capture-png.cjs');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root=path.resolve(__dirname,'../..');
 const folder=process.env.DNR_MANUAL_WORK_DIR || path.join(root,'tmp/pdfs/manual-capture');
@@ -25,46 +26,28 @@ const expectedMapProvider=process.env.DNR_MANUAL_MAP_PROVIDER;
 if(expectedMapProvider&&!['amazon','openstreetmap'].includes(expectedMapProvider))throw Error('Unknown guide map provider.');
 const desktopWidth=Number(process.env.DNR_MANUAL_VIEWPORT_WIDTH || 1280);
 if(!Number.isInteger(desktopWidth)||desktopWidth<1280||desktopWidth>2560)throw Error('Desktop capture width must be between 1280 and 2560 CSS pixels.');
-const captureDpi=435;
-const deviceScaleFactor=captureDpi/96;
 const capturedAt=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 fs.mkdirSync(path.join(folder,'captures'),{recursive:true});
-function captureMetadata(file, png, details) {
- const density=Buffer.alloc(21);
- density.writeUInt32BE(9,0);
- density.write('pHYs',4,'ascii');
- density.writeUInt32BE(Math.round(captureDpi/0.0254),8);
- density.writeUInt32BE(Math.round(captureDpi/0.0254),12);
- density[16]=1;
- density.writeUInt32BE(crc32(density.subarray(4,17)),17);
- // Add physical density without decoding or recompressing any screenshot pixels.
- const chunks=[png.subarray(0,33),density];
- for(let offset=33;offset<png.length;){
-  const end=offset+12+png.readUInt32BE(offset);
-  if(png.toString('ascii',offset+4,offset+8)!=='pHYs')chunks.push(png.subarray(offset,end));
-  offset=end;
- }
- const tagged=Buffer.concat(chunks);
- fs.writeFileSync(file,tagged);
- return {...details,dpi:captureDpi,native_pixels:[png.readUInt32BE(16),png.readUInt32BE(20)],
-  sha256:crypto.createHash('sha256').update(tagged).digest('hex')};
-}
 function code(step){let bits='';for(const ch of credentials.totp_secret.toUpperCase().replace(/=+$/,''))bits+='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(ch).toString(2).padStart(5,'0');const key=Buffer.from(bits.match(/.{8}/g).map(b=>parseInt(b,2)));const counter=Buffer.alloc(8);counter.writeBigUInt64BE(BigInt(step));const h=crypto.createHmac('sha1',key).update(counter).digest();return ((h.readUInt32BE(h[19]&15)&0x7fffffff)%1000000).toString().padStart(6,'0');}
 function route(s){
  let u=new URL(s.route,base+'/');const file=u.pathname.slice(1);
  const ids={'view_inquiry.php':f.inquiry,'edit_inquiry.php':f.inquiry,'convert_inquiry.php':f.inquiry,'compose_inquiry_email.php':f.inquiry,'view_engagement.php':f.event,'edit_engagement.php':f.event,'close_engagement.php':f.event,'view_organization.php':f.org,'edit_organization.php':f.org,'view_contact.php':f.contact,'edit_contact.php':f.contact,'view_speaker.php':f.speaker,'edit_speaker.php':f.speaker,'edit_task.php':f.task,'inbound_mail.php':f.mail,'map_pin.php':f.event,'edit_email_template.php':x.template,'edit_user.php':x.target_user,'view_standard_task.php':x.standard,'reimbursement_request.php':x.request,'reimbursement_submit.php':x.request,'reimbursement_expense.php':(x.expenses || [])[2]};
- if(ids[file])u.searchParams.set('id',ids[file]);
+ if(ids[file] && s.id!=='reply-task-edit')u.searchParams.set('id',ids[file]);
  if(['final-report','financial-history','financial-correction'].includes(s.id))u.searchParams.set('id',x.past_event);
  if(s.id==='inquiry-archive')u.searchParams.set('id',x.archived_inquiry);
  if(s.id==='reimbursement-delivery')u.searchParams.set('id',x.submitted);
  if(s.id.startsWith('reimbursement-photo-')&&x.photo_request)u.searchParams.set('id',x.photo_request);
  if(s.id==='reimbursement-detail')u.searchParams.set('id',(x.expenses || [])[1]);
- if(file==='short_links.php'){u.search='';u.searchParams.set(s.id==='link-controls'?'id':'presentation_id',s.id==='link-controls'?x.link:x.presentation);}
+ if(s.id==='presentation-giving'&&process.env.DNR_MANUAL_RESPONSE_JSON){
+  const {donate}=JSON.parse(fs.readFileSync(process.env.DNR_MANUAL_RESPONSE_JSON));
+  u.searchParams.set('id',donate);
+ }
+ if(s.id==='speaker-statistics')u.searchParams.set('speaker_id',f.speaker);
+ else if(file==='short_links.php'&&!['presentation-giving','media-statistics'].includes(s.id)){u.search='';u.searchParams.set(s.id==='link-controls'?'id':'presentation_id',s.id==='link-controls'?x.link:x.presentation);}
  if(file==='reset_presentation_stats.php'){u.searchParams.set('presentation_id',x.presentation);if(s.id==='presentation-link-reset')u.searchParams.set('link_id',x.link);}
  if(file==='restore_presentations.php')u.searchParams.set('engagement_id',f.event);
  if(file==='add_task.php')u.searchParams.set('duplicate_from',f.task);
  if(file==='map.php'&&['map','map-pending-filters'].includes(s.id)){u.search='?date_from=2026-11-10&date_to=2026-11-14';}
- if(s.id==='calendar-agenda')u.search='?day=2026-10-13';
  if(s.id==='record-merge')u.search='?kind=organization&source='+x.duplicate_org+'&target='+f.org;
  if(s.id==='engagement-task-panel')return base+'/tasks.php?owner=me';
  if(s.id==='task-archived')u.search='?view=archived&scope=mine';
@@ -77,7 +60,7 @@ function route(s){
 const targets={
  'inquiry-action':'#inquiry-next-action','presentation-form':'.presentation-fields','presentation-files':'.presentation-assets','presentation-file-pending':'.presentation-assets','presentation-management':'.presentation-management-actions','lifecycle':'[data-engagement-lifecycle]',
  'statistics':'.short-link-report','email-template-fields':'.email-template-field-help','speaker-links':'#speaker-custom-links-heading','email-message':'#body','subscription':'#calendar-subscriptions-title','retention':'#audit-retention-title','link-controls':'[name=target_url]','closeout-amounts':'.closeout-form','recovery-email':'#recovery-email-heading',
- 'digest-preferences':'#notification-preferences-heading','reimbursement-profile':'.profile-reviewer-email','reimbursement-receipts':'[data-receipt-drop]','reimbursement-selection':'.reimbursement-selection-summary','reimbursement-confirm':'.reimbursement-confirm','dashboard-timing':'.dashboard-my-work'};
+ 'digest-preferences':'#notification-preferences-heading','reimbursement-profile':'.profile-reviewer-email','reimbursement-receipts':'[data-receipt-drop]','reimbursement-selection':'.reimbursement-selection-summary','reimbursement-confirm':'.reimbursement-confirm','dashboard-timing':'#my-work'};
 (async()=>{
  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{})});
  const context=await browser.newContext({...(fs.existsSync(session)?{storageState:session}:{}),viewport:{width:desktopWidth,height:1000},deviceScaleFactor,reducedMotion:'reduce'});
@@ -127,8 +110,10 @@ const targets={
    const width=process.env.DNR_MANUAL_VIEWPORT_WIDTH?desktopWidth:s.capture?.viewport?.width??desktopWidth;
    const mapFigure=s.id==='map'||s.id==='map-pin';
    const mapVisible=mapFigure||s.id==='map-pending-filters';
-   const height=s.id==='map-pin'?1440:mapFigure?1380:s.id==='task-form'?1240:1000;
+   const statisticsFigure=['media-statistics','speaker-statistics'].includes(s.id);
+   const height=s.id==='map-pin'?1440:mapFigure?1380:s.id==='task-form'||statisticsFigure?1240:1000;
    await page.setViewportSize({width:mobile?390:mapFigure?Math.max(width,1600):width,height:mobile?844:height});
+   await page.mouse.move(0,0);
    const requiresUnlock=s.elevated===true;
    if(!s.anonymous)await setAdminUnlock(requiresUnlock);
    const renderedTile=mapVisible?page.waitForResponse(response=>{
@@ -143,8 +128,38 @@ const targets={
    if(['financial-history','final-report','financial-correction'].includes(s.id)&&await page.getByRole('tab',{name:'Financials',exact:true}).count())await page.getByRole('tab',{name:'Financials',exact:true}).click();
    if(['presentation-ppt-qr','presentation-exports'].includes(s.id))await page.getByRole('tab',{name:/^Presentations(?:\s|$)/}).click();
    if(s.id==='elevation'){await page.locator('a[data-admin-unlock-link]:visible').first().click();await page.locator('#admin-unlock-dialog[open]').waitFor({state:'visible'});}
-   if(s.id==='dark')await page.locator('[data-theme-toggle]').last().click();
+   if(s.id==='manual')await page.locator('.coach-launcher').hover();
+   if(s.id==='dark'){
+    const work=page.locator('#app-sidebar [data-nav-group="work"][open] > summary');
+    if(await work.count())await work.click();
+    const theme=page.locator('#app-sidebar [data-theme-toggle]');
+    await theme.click();
+    // Switching themes dismisses the tooltip until the pointer returns.
+    await page.mouse.move(0,0);
+    await theme.hover();
+    await page.locator('#'+await theme.getAttribute('aria-describedby')).waitFor({state:'visible'});
+   }
    if(s.id==='mobile')await page.locator('[data-nav-toggle]').click();
+   if(s.id==='ai-coach'){
+    await page.keyboard.press('Control+Meta+a');
+    await page.locator('[data-coach] [data-coach-workflow]').first().waitFor({state:'visible'});
+   }
+   if(s.id==='switch-account'){
+    const group=page.locator('[data-nav-group="administration"]');
+    if(!await group.evaluate(node=>node.open))await group.locator('summary').click();
+    await group.locator('a[href="accounts.php"]').scrollIntoViewIfNeeded();
+   }
+   if(s.id==='media-new'){
+    await page.locator('#media-title').fill('Building Lasting Connections');
+    await page.locator('#media-speaker').selectOption(String(f.speaker));
+    await page.locator('#media-platform').fill('YouTube');
+    await page.locator('#media-platform').blur();
+   }
+   if(s.id==='quick-jump'){
+    await page.locator('[data-jump-open]').click();
+    await page.locator('.jump-dialog input').fill('task');
+   }
+   if(s.id==='task-focus')await page.locator('[data-focus-tasks="today"]').click();
    if(s.id==='recovery-email')await page.locator('.profile-recovery-email > summary').click();
    if(s.id==='backup-confirmation'){
     await page.locator('#backup_admin_password').fill('FictionalPreviewPassword!');
@@ -197,7 +212,7 @@ const targets={
     await page.getByRole('button',{name:'Save Changes',exact:true}).click();
     await page.waitForFunction(()=>{const bar=document.querySelector('.presentation-upload-progress progress');return bar&&bar.value>0&&bar.value<100;});
    }
-   if(s.id==='roles')await page.locator('.role-preview-disclosure summary, .role-preview-disclosure > summary').first().click();
+   if(s.id==='roles')await page.locator('[data-preview-trigger]').click({modifiers:['Control']});
    if(s.id==='manual-search')await page.locator('[data-manual-search]').fill('financial closeout');
    if(s.id==='email-template-editor'){
     const panel=page.locator('.form-draft-panel');
@@ -224,9 +239,9 @@ const targets={
    }
    if(['qr-selection','presentation-exports'].includes(s.id)){
     const presentation=page.locator('#presentation-'+x.presentation);
-    await presentation.getByText('Export Presentation',{exact:true}).click();
+    if(s.id==='presentation-exports')await presentation.getByText('Export Presentation',{exact:true}).click();
     if(s.id==='qr-selection'){
-     await presentation.getByRole('link',{name:'View QR Codes PDF',exact:true}).click();
+     await presentation.getByRole('link',{name:'Download Selected QR Codes',exact:true}).click();
      const dialog=page.getByRole('dialog',{name:'Select QR Codes'});
      await dialog.getByRole('button',{name:'Clear Selection',exact:true}).click();
      for(const label of ['Speaker Notes','PPT Slidedeck']){
@@ -237,7 +252,7 @@ const targets={
    }
    if(s.id==='presentation-ppt-qr'){
     const presentation=page.locator('#presentation-'+x.presentation);
-    await presentation.getByText('Files and QR Codes',{exact:true}).click();
+    await presentation.locator('.presentation-resources[open]').waitFor();
     await presentation.getByRole('button',{name:'Copy PPT Slidedeck QR Code',exact:true}).evaluate(e=>e.closest('.presentation-view-qr-grid').scrollIntoView({block:'start'}));
    }
    // The completed-task figure is read-only; prepare a completed fictional task beforehand.
@@ -291,6 +306,19 @@ const targets={
    }else{
     const v=page.viewportSize();clip={x:270,y:0,width:v.width-270,height:mapFigure||['engagement-form','task-form'].includes(s.id)?v.height:Math.min(850,v.height)};
    }
+   if(s.id==='switch-account'){
+    const box=await page.locator('[data-nav-group="administration"]').boundingBox();
+    const y=Math.max(0,Math.floor(box.y-8));
+    clip={x:0,y,width:Math.ceil(box.x+box.width+12),height:Math.min(height-y,Math.ceil(box.height+16))};
+   }
+   if(statisticsFigure){
+    const chart=await page.locator('.stats-timeline').boundingBox();
+    clip.height=Math.min(height,Math.ceil(chart.y+chart.height+8));
+   }
+   if(s.id==='task-focus'){
+    const box=await page.locator('#my-work').boundingBox();
+    clip={x:Math.floor(box.x-8),y:Math.floor(box.y-8),width:Math.ceil(box.width+16),height:Math.ceil(box.height+16)};
+   }
    const footer=page.locator('.app-footer');const fb=await footer.count()?await footer.boundingBox():null;
    if(s.id==='backup'){
     const box=await page.locator('#database-backup-form').evaluate(e=>{const r=e.closest('section').getBoundingClientRect();return {x:r.x,width:r.width,bottom:r.bottom};});
@@ -298,14 +326,49 @@ const targets={
    }
    if(fb&&fb.y>clip.y+160&&fb.y<clip.y+clip.height)clip.height=Math.floor(fb.y-clip.y-8);
    if(['bulk-speaker-review','bulk-user-review','bulk-user-confirmation'].includes(s.id)){const box=await page.locator('main').boundingBox();clip={x:Math.max(0,Math.floor(box.x-8)),y:0,width:Math.min(page.viewportSize().width-Math.max(0,Math.floor(box.x-8)),Math.ceil(box.width+16)),height:Math.min(850,Math.ceil(box.y+box.height))};}
-   if(['engagement-list','organizations','contacts','speakers','tasks','task-confirmation','task-archived','reimbursement-expenses','reimbursement-requests'].includes(s.id)){
+   if(['media-list','media-archive','engagement-list','organizations','contacts','speakers','tasks','task-confirmation','task-archived','reimbursement-expenses','reimbursement-requests'].includes(s.id)){
     const rows=await page.locator('main table tbody tr').evaluateAll(elements=>elements.map(e=>e.getBoundingClientRect().bottom));
     const last=rows.filter(bottom=>bottom>clip.y&&bottom<=clip.y+clip.height).pop();
     if(last&&rows.some(bottom=>bottom>clip.y+clip.height))clip.height=Math.floor(last-clip.y);
     else if(!last&&rows[0]>clip.y&&rows[0]<=page.viewportSize().height)clip.height=Math.ceil(rows[0]-clip.y);
    }
+   if(s.id==='reply-task-edit'){
+    const panel=page.locator('.form-section:has(#task-details)');
+    await panel.getByRole('link',{name:'Open Message in MessageMonkey'}).waitFor({state:'visible'});
+    const box=await panel.boundingBox();
+    clip={x:Math.floor(box.x-8),y:Math.floor(box.y-8),width:Math.ceil(box.width+16),height:Math.ceil(box.height+16)};
+   }
+   if(s.id==='media-links'){
+    const card=await page.locator('.presentation-qr-display').first().boundingBox();
+    clip.height=Math.min(height,Math.ceil(card.y+card.height+6));
+   }
+   if(s.id==='dashboard-closeouts'){
+    const panel=page.locator('#financial-closeouts');
+    await panel.evaluate(node=>node.scrollIntoView({block:'center'}));
+    const box=await panel.boundingBox();
+    clip={x:Math.floor(box.x-8),y:Math.floor(box.y-8),width:Math.ceil(box.width+16),height:Math.ceil(box.height+16)};
+   }
+   if(s.id==='presentations'){
+    const code=await page.locator('#presentation-'+x.presentation+' .presentation-qr-display').first().boundingBox();
+    clip.height=Math.min(height,Math.ceil(code.y+code.height+8));
+   }
+   if(s.id==='presentation-giving'||s.id==='donate-qr'){
+    const report=s.id==='presentation-giving';
+    const panel=page.locator(report?'.qr-giving':'#presentation-'+x.presentation+' .presentation-qr-display:has(.presentation-qr-giving)').first();
+    await panel.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));
+    clip=await panel.evaluate((e,report)=>{
+     const box=e.getBoundingClientRect();
+     let first=e;
+     while(!report&&first.previousElementSibling&&Math.abs(first.previousElementSibling.getBoundingClientRect().top-box.top)<2)first=first.previousElementSibling;
+     const left=first.getBoundingClientRect().left;
+     return {x:Math.floor(left)-8,y:Math.floor(box.top)-8,width:Math.ceil(box.right-left)+16,height:Math.ceil(box.height)+16};
+    },report);
+    if(clip.x<0||clip.y<0||clip.x+clip.width>width||clip.y+clip.height>height)throw Error('Complete presentation panel must fit in the viewport.');
+   }
    const file=path.join(output,'screenshots',s.id+'.png');
    const png=await page.screenshot({type:'png',scale:'device',clip,animations:'disabled'});
+   if(s.id==='ai-coach')await page.locator('[data-coach-close]').click();
+   if(s.web_example)await captureWebExample(page,s.id,png);
    const capture=captureMetadata(file,png,{device_scale_factor:deviceScaleFactor,viewport:page.viewportSize(),clip,source:'native browser PNG; no resizing or sharpening',...(mapProvider?{map_provider:mapProvider}:{})});
    if(releaseUpload){releaseUpload();releaseUpload=null;}
    fs.writeFileSync(path.join(folder,'captures',s.id+'.txt'),body);fs.writeFileSync(path.join(folder,'captures',s.id+'.html'),await page.content());

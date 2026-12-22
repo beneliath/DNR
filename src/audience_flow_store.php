@@ -23,6 +23,7 @@ trait AudienceFlows
         $errors=[];$trigger=$d['trigger'];$tagIds=array_map('intval',array_column($this->tags(true),'id'));$groupIds=[];foreach($this->groups(true)as$g)foreach($g['options']as$o)$groupIds[]=(int)$o['id'];
         $activeTagIds=array_map('intval',array_column($this->tags(),'id'));$activeGroupIds=[];foreach($this->groups()as$g)foreach($g['options']as$o)$activeGroupIds[]=(int)$o['id'];
         $validateTrigger=function(array $t)use(&$errors,$tagIds,$groupIds):void{
+            if (isset(AUDIENCE_GIVING_TRIGGERS[$t['type']]) && ($problem=audienceGivingTriggerError($this,$t))) $errors[]=$problem;
             $id=(int)($t['id']??0);
             if(in_array($t['type'],['tag','untag'],true)&&!in_array($id,$tagIds,true))$errors[]='Choose an available trigger tag.';
             if(in_array($t['type'],['group','ungroup'],true)&&!in_array($id,$groupIds,true))$errors[]='Choose an available trigger group.';
@@ -44,6 +45,11 @@ trait AudienceFlows
             if($n['type']==='condition'&&empty($n['rules']['rules']))$errors[]=$n['label'].': add at least one condition.';
             if($n['type']==='tag'&&!in_array($n['tag_id'],$n['remove']?$tagIds:$activeTagIds,true))$errors[]=$n['label'].': choose an available tag.';
             if($n['type']==='group'&&!in_array($n['option_id'],$n['remove']?$groupIds:$activeGroupIds,true))$errors[]=$n['label'].': choose an available group.';
+            if ($n['type']==='task') {
+                if (!$this->one("SELECT id FROM users WHERE id=? AND account_status='active' AND role IN ('admin','editor')",[$n['assignee']??0])) $errors[]=$n['label'].': choose an active editor or administrator.';
+                if (($n['due_days']??0)<0 || ($n['due_days']??0)>365) $errors[]='Choose a task deadline from 0 to 365 days.';
+                if (strlen($n['label'])>255) $errors[]='Shorten the task title.';
+            }
             if($n['type']==='split')$errors[]='Percentage testing is not available in MessageMonkey. Use audience conditions to choose a path.';
             if($n['type']==='until'&&!preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/D',$n['time']))$errors[]=$n['label'].': choose a time.';
             if($n['type']==='wait'){if(!isset($n['trigger']))$errors[]=$n['label'].': choose a trigger.';else $validateTrigger($n['trigger']);if($n['timeout']<60)$errors[]=$n['label'].': choose a timeout of at least one minute.';}
@@ -55,7 +61,7 @@ trait AudienceFlows
                 if($n['field']==='language'&&$n['value']!==''&&!preg_match('/^[a-z]{2,3}(?:-[A-Z]{2})?$/D',$n['value']))$errors[]='Choose a valid updated language code.';
             }
             if($n['type']==='email'){
-                try{$campaign=$this->campaign($n['campaign_id']);if(!in_array($campaign['campaign_type'],['regular','plain-text'],true)||!empty($campaign['draft']['experiment']))throw new InvalidArgumentException('Choose a regular or plain-text email.');$draft=$campaign['draft'];if(empty($draft['subject'])||empty($draft['from_name'])||empty($draft['from_email'])||empty($draft[$campaign['campaign_type']==='regular'?'design':'text']))throw new InvalidArgumentException('Complete the sender, subject and email content.');if($activate){$audience=$this->one('SELECT * FROM marketing_audiences WHERE id=?',[$this->audienceId]);$ready=$this->sendingReadiness($draft['from_email'],audienceJson($audience['settings_json']));if(!$ready['ready'])throw new InvalidArgumentException(implode(' ',$ready['reasons']));audienceDispatchBase(currentAccountPublicUrl());}}
+                try{$campaign=$this->campaign($n['campaign_id']);if(!in_array($campaign['campaign_type'],['regular','plain-text'],true)||!empty($campaign['draft']['experiment']))throw new InvalidArgumentException('Choose a regular or plain-text email.');$draft=$campaign['draft'];if(empty($draft['subject'])||empty($draft['from_name'])||empty($draft['from_email'])||empty($draft[$campaign['campaign_type']==='regular'?'design':'text']))throw new InvalidArgumentException('Complete the sender, subject and email content.');if(!empty($draft['design']))audienceGivingLinks($draft['design']);if($activate){$audience=$this->one('SELECT * FROM marketing_audiences WHERE id=?',[$this->audienceId]);$ready=$this->sendingReadiness($draft['from_email'],audienceJson($audience['settings_json']));if(!$ready['ready'])throw new InvalidArgumentException(implode(' ',$ready['reasons']));audienceDispatchBase(currentAccountPublicUrl());}}
                 catch(InvalidArgumentException $e){$errors[]=$n['label'].': '.$e->getMessage();}
             }
         }
@@ -88,6 +94,10 @@ trait AudienceFlows
                 if($row['state']==='running')throw new InvalidArgumentException('This flow is already active.');
                 foreach([$row['document']['trigger'],...($row['document']['additional_triggers']??[])]as$entryTrigger)if(($entryTrigger['type']??'')==='flow'&&(int)($entryTrigger['id']??0)===$id)throw new InvalidArgumentException('A flow cannot trigger itself.');
                 $d=audienceFlowDocument($row['document']);$errors=$this->flowValidate($d,true);if($errors)throw new InvalidArgumentException(implode(' ',$errors));
+                if (in_array('task',array_column($d['nodes'],'type'),true)) {
+                    if (!$this->one("SELECT id FROM users WHERE id=? AND account_status='active' AND role IN ('admin','editor')",[$this->actorId])) throw new InvalidArgumentException('An active editor or administrator must activate a task step.');
+                    $d['task_creator']=$this->actorId;
+                }
                 // Snapshot designs and sender binding once. Later draft changes cannot change an enrolled person's path.
                 $d['email_snapshots']=[];$audience=$this->one('SELECT * FROM marketing_audiences WHERE id=?',[$this->audienceId]);
                 foreach($d['nodes']as$n)if($n['type']==='email'){
@@ -98,6 +108,12 @@ trait AudienceFlows
                 $encoded=json_encode($d,JSON_THROW_ON_ERROR);$old=$row['published_revision']?$this->one('SELECT document_json FROM marketing_flow_revisions WHERE audience_id=? AND flow_id=? AND id=?',[$this->audienceId,$id,$row['published_revision']]):null;
                 if(!$old||audienceJson($old['document_json'])!=$d){$this->write('INSERT INTO marketing_flow_revisions(audience_id,flow_id,document_json,actor_label) VALUES (?,?,?,?)',[$this->audienceId,$id,$encoded,$this->actorLabel]);$revision=(int)$this->db->insert_id;}else $revision=(int)$row['published_revision'];
                 $cursor=audienceJson($row['cursor_json']);if(!$row['published_revision'])$cursor=$this->flowCursor();
+                // Activation or resume starts fresh. Never replay a paused interval.
+                unset($cursor['date_windows'],$cursor['giving_after']);
+                if (array_intersect_key(AUDIENCE_GIVING_TRIGGERS,array_flip(array_column([$d['trigger'],...$d['additional_triggers']],'type')))) {
+                    $start=$this->one('SELECT UTC_TIMESTAMP(6) AS at_utc,COALESCE(MAX(e.id),0) last_id FROM marketing_contact_events e JOIN marketing_contacts c ON c.id=e.contact_id WHERE c.audience_id=?',[$this->audienceId]);
+                    $cursor['giving_after']=['at'=>$start['at_utc'],'contact'=>(int)$start['last_id']];
+                }
                 if(in_array('complaint',array_column([$d['trigger'],...$d['additional_triggers']],'type'),true)){
                     // Skip complaints recorded before activation without advancing other triggers' cursors.
                     $start=$row['published_revision']?$this->flowCursor():$cursor;

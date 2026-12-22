@@ -47,6 +47,8 @@ To set up the project on your local machine, follow these steps:
    openssl rand -hex 32 > secrets/mysql_app_password
    openssl rand -hex 32 > secrets/mysql_backup_password
    openssl rand -hex 32 > secrets/mysql_maintenance_password
+   openssl rand -hex 32 > secrets/mysql_file_monitor_password
+   openssl rand -hex 32 > secrets/mysql_file_migrator_password
    openssl rand -hex 32 > secrets/mysql_geocoder_password
    openssl rand -hex 32 > secrets/mysql_mail_ingest_password
    openssl rand -hex 32 > secrets/mysql_mail_dispatch_password
@@ -55,6 +57,8 @@ To set up the project on your local machine, follow these steps:
    openssl rand -hex 32 > secrets/deployment_backup_password
    : > secrets/backup_password
    chmod 600 secrets/*
+   # Only the individual files are mounted in unprivileged storage workers.
+   chmod 444 secrets/mysql_file_monitor_password secrets/mysql_file_migrator_password
    ```
 
    Store protected offline copies of `dnr_2fa_encryption_key` and `deployment_backup_password` separately from database backups. Do not rotate these keys casually: enrolled factors and encrypted deployment archives depend on them. The separate empty `backup_password` file is populated only for a one-shot browser-format restore and is removed afterward.
@@ -249,6 +253,10 @@ Follow [Release and recovery workflow](docs/release-workflow.md) to prepare the 
 ```sh
 ./scripts/deploy_s1.sh "$(git rev-parse HEAD)"
 ```
+
+The deployment user needs stable Docker Compose 2.30.0 or newer. Check the active
+plugin with `docker compose version --short` under that user's login. See the
+[Compose checks and recovery procedure](docs/release-workflow.md#compose-startup-recovery).
 
 The command targets the configured s1 deployment and uses the complete
 `production-ubuntu-proton-mattermost` topology.
@@ -578,15 +586,27 @@ alternative is included for clients that do not render HTML. Digests use a separ
 `notification_outbox` so account-token delivery remains isolated; messages are discarded if the
 recipient opts out, changes their email, becomes inactive, no longer has a verified address, or
 removes the queued day from their schedule. Sent and terminal payloads are erased.
-`php scripts/generate_daily_digest_preview.php` refreshes the deterministic sample at
-`docs/daily-digest-preview.html` through the production renderer.
+`php scripts/generate_daily_digest_preview.php` renders both `docs/daily-digest-preview.html`
+and `docs/daily-audience-summary-preview.html` using sample data and the production templates.
+After changing the shared landscape artwork, run `node scripts/render_daily_email_landscape.cjs`
+and `npm run build:manifest` to refresh the static email banners. The Daily Digest and
+reimbursement emails use the daylight scene. The Daily Audience Summary uses the night scene.
+MessageMonkey Inbox alerts and reply task notifications use daylight before 6 p.m. and the night scene from 6 p.m. until
+midnight in the recipient’s **Display Timezone**. The worker checks the preference at delivery.
+With no selection, the scenery follows the application time zone (Chicago for MOED).
 
-The email PNG uses a transparent background with a thin white outline around the artwork,
-so clients that force dark message backgrounds do not leave a white rectangle behind the logo.
-Its original colors and dimensions are preserved, and compositing it onto the white masthead
-reproduces the light-mode artwork exactly. Keep the outline when replacing this asset: the small
-dark lettering needs it for contrast. The email logo URL includes an artwork revision to refresh
-cached images independently of the application version.
+The theme control saves a separate light or dark preference for each signed-in user,
+account and screen in the current browser. Inbox panels and Analytics sections each
+have their own preference. Filters, page numbers and record IDs share the screen’s
+setting. Unset screens use the browser’s earlier choice or the system preference.
+The app theme does not change email artwork.
+
+The MOED mountain forms the M. Keep the lighter OED lettering beside it and use the mountain
+alone for the favicon. The sidebar uses pale lettering in both themes, with an orange sun in
+light mode and a white moon in dark mode. Email mastheads use the daylight logo on white.
+Run `node scripts/render_moed_logo.cjs` to regenerate the SVGs and transparent 2× email PNG,
+then rebuild the email previews, the MOED guide and its AI Coach index, and the asset manifest.
+When publishing new artwork, update `emailBrandLogoQuery()` so email clients fetch the new logo.
 
 Administrators with fresh elevation can also manage any user’s digest enablement, delivery time,
 and delivery days from **Users → Edit User**.
@@ -665,6 +685,303 @@ Export Bridge's TLS files under **Settings → Advanced → Export TLS certifica
 private key outside DNR, and copy only the public certificate to `secrets/smtp_ca.pem`. Start both
 mail workers with `./scripts/compose_with_provenance.sh production-mail-smtp-ca`. Do not publish the
 Bridge IMAP or SMTP ports to the LAN or Internet.
+
+### Finding connection notes and correspondence
+
+In **Search MessageMonkey**, enter a phrase to find a saved note or email
+on an active connection. Choose **Notes** to open the matching note on the
+profile. Editors and administrators can also search **Correspondence** by
+subject or message text. Each conversation links to its latest matching
+message. For archived connections, use **Audience → Notes**. Check the
+profile’s **Correspondence** tab for conversations in Trash.
+
+On **Connection Profile**, the **Notes**, **Correspondence** and **Giving**
+badges count saved notes, linked conversations and individual donations.
+**Overview** opens with **All Activity** for the **Last 90 Days**, newest
+first. Changing the filters only changes the timeline and its event count.
+Gift cards use the donation date. Select an amount to highlight that gift
+in **Giving**.
+
+### Sharing and assigning MessageMonkey email
+
+In **MessageMonkey → Inbox**, open a conversation outside Trash linked to an
+audience connection with an email address. Editors and
+administrators with unrestricted sending access can use either action with MOED SMTP
+and the mail dispatch worker configured. You can select a received or sent
+message in an email, direct message, contact form or survey conversation.
+Internal notes stay with the team.
+
+- **Forward Email** sends a separate copy with the original attachments to each of
+  up to 25 active users with verified addresses in the account. **Note to Recipients**
+  adds up to 4,000 characters above each copy. The note stays out of the conversation.
+- **Assign Reply Task** creates one open MOED task for an active editor or administrator
+  with a verified address. Select the message, owner, optional **Due Date** and **Urgency**
+  (Low, Normal, High or Urgent). Normal is the default. **Assign Task** queues one
+  email with the task link, deadline, urgency and optional **Note to Assignee**.
+  It also adds an **Internal Note** to the conversation showing the assignee
+  and any note you entered. The same text starts the task’s editable
+  **Notes** field. Editing it leaves the original Internal Note and email intact.
+  Open the task row to go directly to the selected message, or use the pencil
+  to edit the task. The original message link stays fixed. Complete the task
+  separately after replying.
+
+Conversation history opens newest first. **Reply** moves focus to the reply box.
+You can reply to a **Non-Subscribed** connection in a conversation where they
+sent a message. Replying leaves their marketing status unchanged. Starting a
+new conversation with **Compose Message** still requires a subscribed connection.
+Inbox checks the recipient again before delivery and respects opt-outs and
+address suppressions.
+
+In linked conversations, Inbox collapses quotes attributed to the configured
+team mailbox when a reply arrives through that mailbox or MessageMonkey’s
+campaign reply address. Select the three dots to read or hide the quote.
+Searches and forwarded copies keep the full text.
+New one-to-one messages and replies omit the automatic opt-out footer.
+Existing delivery restrictions and campaign unsubscribe controls still apply.
+
+**View Connection** opens the profile in a new tab and leaves the conversation
+and unsent text in the Inbox tab. **Hide Internal Notes** shows the email
+exchange. **Hide Emails** shows the team discussion. The badges count each
+type across the conversation, even when the current page has none. The selected
+switch stays on across history pages. Turn it off to show both types again.
+
+Use **Add an Internal Note** in the toolbar to start a standalone team note.
+This keeps any note text you typed and clears the previous reply target.
+Use **Reply to Note** on a card to continue that discussion. The dated
+**Re Internal Note on** link takes you to the original note.
+Hover over an internal note to highlight related notes on the same page.
+The left margin shows only that thread’s connecting lines while you hover.
+Unrelated notes and messages between the linked notes shrink to one line.
+Move the pointer away to restore the full conversation.
+**Internal note by** identifies the original author. Only that person or an
+administrator can use **Edit Note** and **Delete Note**. Editing preserves
+the author’s name. Deleting a note keeps its replies in the conversation.
+Changes to an assignment note in the conversation leave the task and its email intact.
+
+In Done, **Reopen Selected** moves checked conversations to To Do. In Trash,
+**Restore Selected** returns each checked conversation to its previous folder.
+**Select All Shown** covers the current page only.
+
+### Filing personal email from Proton Mail
+
+The team reads its shared **info mailbox** in Proton Mail. MessageMonkey lets
+the team handle selected correspondence and replies to tracked mail together
+in **Inbox**. Proton keeps the originals. Use `info@example.invalid` as a
+placeholder throughout this guide. Keep the actual address, login details and
+the account-specific filter out of shared documentation and screenshots.
+
+The primary account has its own Proton Mail Bridge login for this mailbox.
+The correspondence worker reads two Proton labels and, for linked conversations,
+selected replies in **Sent**. It never opens the mailbox’s ordinary Inbox.
+The separate [inbound gateway](#inbound-email-to-chron) still handles signed
+Engagement mail and Chron routing. Other MOED accounts keep their own routing.
+
+#### How a message reaches the team
+
+- **MOED Correspondence** is the label a team member applies to an original
+  message in Proton. Use it for a personal inquiry, older mail or a reply that
+  did not appear automatically. The shared address must appear in **To** or
+  **Cc**. Label the original so MessageMonkey can check the sender and thread
+  headers. Forwarding it changes that evidence.
+- **MessageMonkey Replies** is the label a Proton filter applies to possible
+  replies to tracked mail. MessageMonkey checks the sender and delivery before
+  it retrieves the body or attachments. The label alone does not authorize import.
+- **Sent** supplies a copy of a reply already sent from Proton in a verified
+  conversation started with **MOED Correspondence**. Use Proton’s **Reply**
+  from the shared address to the connection alone, without Cc or Bcc. Leave
+  the sent message unlabeled. Its reply headers must identify exactly one
+  linked conversation. The copy appears as **Sent via Proton Mail**. It does
+  not resend mail, mark incoming messages read or reopen Trash.
+
+For manual filing, a verified sender matching one active connection links to
+that profile. If the original also matches a tracked delivery, MessageMonkey
+files it with that conversation. For other senders, check the address in
+**Inbox → Needs Review → Review Sender**. Use **Link Matching Connection**
+for an existing profile or **Add to Audience as Non-Subscribed** for a new
+sender. Linking moves the conversation to **To Do**. The importer skips
+automatic responses, mail from the shared address and messages already marked
+for other MOED routes. Filing preserves subscription and one-to-one opt-outs.
+
+Open **Connection Profile → Correspondence** to see linked messages, including
+conversations in Trash. The copy includes message text and supported attachments.
+Check Proton for the full original if a long message was shortened or a file
+was omitted. Import alerts stay in MOED. Removing a label leaves the copy in
+place. Applying both labels or reapplying a label does not create a second
+copy. Permanently deleting a conversation removes its profile link and leaves
+the original in Proton.
+
+#### Sending and matching replies
+
+Use **Reply** and **Send Reply** in MessageMonkey to keep the thread together.
+Amazon SES delivers outgoing MessageMonkey mail. When the verified SES sender
+matches the configured correspondence address, new Inbox messages and
+newsletters use that address for both **From** and **Reply-To**. A connection
+can reply directly to the shared mailbox. Previously delivered mail keeps its
+original reply address. Enable **Connect Email Replies** for newsletters and
+flows or turn on Inbox tracking for the individual campaign before sending.
+
+The Proton [Sieve filter](https://proton.me/support/sieve-advanced-custom-filters)
+skips spam, mail from the shared address and mail with additional recipients.
+It labels a direct reply to an SES message ID in `In-Reply-To`. If that header
+is absent, `References` must contain both an SES ID and a MessageMonkey
+tracking reference. A reply to unrelated SES mail can therefore get the
+Proton label without appearing in MessageMonkey.
+
+The worker requires a [verified Proton sender](#proton-sender-authentication-incident-fix-and-verification)
+(internal mail or external mail that passed DMARC) matching exactly one active
+connection. It checks the original SES delivery ID against a tracked send
+accepted by SES for that same connection. The route must still be enabled.
+When the MessageMonkey reference is present it must match the delivery.
+
+Some mail apps drop that extra reference. A single, explicit `In-Reply-To`
+can still identify exactly one accepted delivery. An old ID buried in a
+quoted thread, the subject, a familiar display name or a conflicting reference
+cannot establish a match. Unrelated and ambiguous candidates stay out of Inbox.
+
+A verified incoming reply moves the original conversation to **To Do**, even
+from **Done** or **Trash**. The first reply to a tracked newsletter delivery
+starts an **Email Reply** conversation. Further replies to that delivery join
+it. To assign follow-up, see [Sharing and assigning MessageMonkey email](#sharing-and-assigning-messagemonkey-email).
+
+#### Set up the correspondence mailbox
+
+1. Copy `deployments/moed/application.yaml` to the Git-ignored
+   `secrets/moed-application.yaml` on the host. Set
+   `DNR_CONFIG_FILE_HOST=./secrets/moed-application.yaml` in the private `.env`.
+   Only in that private profile, set `inbound_email.proton_correspondence_account`
+   to the owning primary account and `inbound_email.proton_correspondence_recipient`
+   to the shared address. Leave both empty to disable this source. Verify the
+   matching sender in SES. Keep the shared address out of source files and tests.
+2. In Proton Mail, create the **MOED Correspondence** and **MessageMonkey
+   Replies** labels. Check what is already labeled before enabling imports.
+   The first check includes existing labeled messages. The first eligible
+   Sent check also considers earlier replies.
+3. On the primary host, run `scripts/proton_bridge_cli.sh configure-correspondence`
+   in a private terminal. Run `updates autoupdates disable`, then `login` for
+   the shared mailbox. Use `info` privately to get the generated IMAP settings.
+   Allow the first sync to finish and use `exit` to retain the login.
+4. Put only the second Bridge’s generated IMAP password in the mode-`600` file
+   `secrets/correspondence_imap_password`. Give worker UID 33 read access
+   using the host’s secret ACL procedure. Leave `secrets/imap_password` for
+   the existing gateway. Set `DNR_CORRESPONDENCE_IMAP_USERNAME` in the host’s
+   private `.env` to the second Bridge’s IMAP username.
+5. Run `scripts/proton_bridge_cli.sh start-correspondence`, then
+   `scripts/proton_bridge_cli.sh status-correspondence`. These commands target
+   the separate `correspondence-bridge` and `correspondence-ingest` services.
+   In **MessageMonkey → Inbox → Manage Sources**, confirm **Email Routing**.
+6. For an upgrade, deploy the updated worker before replacing the filter.
+   In **Manage Sources → Set Up Automatic Reply Tracking**, copy the generated
+   filter directly into **Proton Mail → Settings → All settings → Filters**.
+   Add or replace the MessageMonkey Sieve filter for **new mail**. Keep the
+   manual label separate. The generated rule contains the real address.
+
+Bridge maintains its own [encrypted cache](https://proton.me/support/comprehensive-guide-to-bridge-settings)
+in `proton_correspondence_data`. Allow disk space for the entire mailbox.
+The worker opens the [label folders](https://proton.me/support/labels-in-bridge)
+and Sent read-only with independent checkpoints. It preserves read flags.
+It checks manually labeled originals before looking in Sent, and only fetches
+the content of a sent reply after its headers identify a verified thread.
+
+#### Verify tracking and investigate a missing reply
+
+The worker waits **30 seconds by default** between idle checks
+(`DNR_INBOUND_IDLE_SECONDS`). Proton sync, a backlog or a disconnected Bridge
+can add time. In **Manage Sources**, check the last successful time for each
+label. **Sent** checks start once there is a verified, linked personal thread.
+
+1. Test with a connection you control. Reply to a tracked message after moving
+   the conversation to **Done**. Confirm that Proton applies **MessageMonkey
+   Replies** and that **To Do** shows the new reply once in the same conversation.
+   Check the profile’s **Correspondence** tab. Test a newsletter separately.
+2. If the original is in Proton without the label, check its recipients, spam
+   status and reply headers. Confirm the filter is enabled for new mail.
+   If a label’s check time is stale, check the exact label name, Email Routing,
+   Bridge sync and `scripts/proton_bridge_cli.sh status-correspondence`.
+3. If the check is current, search **All Conversations** and clear any unread,
+   source or label filters. Check the sender’s connection and whether the
+   original send was tracked. For a legitimate message that could not be
+   matched, apply **MOED Correspondence** to the original in Proton and
+   check **Needs Review**. Keep sender verification enabled.
+
+#### Donor thank-you correspondence
+
+An optional login on the correspondence Bridge reads **Sent**, **Inbox** and
+**All Mail** for the Proton account that owns the donor thank-you alias.
+The first scan of each folder includes existing messages. Subsequent checks
+pick up new mail. No label, campaign tracking or previous message is required.
+
+- **Sent** and **All Mail** look for the exact alias in **From** and a single
+  recipient in **To** who matches one active audience connection. This includes
+  letters filed in custom folders. The outbound **All Mail** scan skips drafts
+  and messages flagged for deletion. It starts with the existing history even
+  if the inbound scan is already caught up. Both outbound scans use the same
+  Message-ID receipts, so moving a letter between folders does not import it
+  twice. Unmatched sent mail stays in Proton.
+- **Inbox** and **All Mail** capture messages addressed solely to the exact
+  alias in **To**, including replies filed outside the Inbox. A message that
+  appears in both folders is imported once. A sender verified by Bridge who
+  matches one active connection goes directly to that profile.
+  Unmatched or unverified senders appear in **Inbox → Needs Review**. Check
+  the sender before linking a matching connection or choosing **Add to Audience
+  as Non-Subscribed**. The letter then opens on the profile and leaves the
+  Inbox. A new connection records **Donor correspondence** as its source.
+- Open **Connection Profile → Correspondence** and select a **Donor
+  Correspondence** entry to read the message from the top of the profile.
+  **Sent by** shows the From address used for that letter. MessageMonkey imports
+  the text only. Open the original in Proton to view images and attachments.
+  Each sent or received email has its own read-only entry. Matched letters
+  generate no Inbox alerts or tasks and leave subscription settings unchanged.
+  Continue sending donor thank-you mail in Proton.
+
+The worker searches by alias and checks the headers before fetching the full
+message. It skips other aliases, personal mail, group messages, automatic
+replies and ambiguous headers. It opens folders read-only and preserves read
+flags. Each scan has its own checkpoint. Donor receipts are separate from
+those used for the shared mailbox and gateway. Moving or removing a message
+in Proton does not remove an imported copy. Bridge itself can cache the full
+account, so secure the host and plan for the additional disk space.
+
+**Private setup for the primary account**
+
+1. Keep the existing correspondence login, its two labels and confirmed
+   routing in place. After the release is installed, arrange a short pause
+   for the correspondence services. Stop only `correspondence-ingest` and
+   `correspondence-bridge` using the host's production Compose configuration.
+   Run `scripts/proton_bridge_cli.sh configure-correspondence` in a private
+   terminal. Use `login` to add the account that owns the alias. Leave the
+   original account signed in. Use [combined addresses mode](https://proton.me/support/difference-combined-addresses-mode-split-addresses-mode)
+   for the donor account. Check `info` privately for its IMAP settings and
+   use `exit` after the initial Bridge sync.
+2. In the Git-ignored `secrets/donor-correspondence.json`, set `account` to
+   the owning MOED account key, `username` to the new Bridge IMAP login,
+   `alias` to its thank-you address, and `password` to its generated **Bridge
+   IMAP password**. Never store the Proton sign-in password or a two-factor
+   code here. Use mode `600` and grant worker UID 33 read access with the
+   host secret ACL procedure. This example uses fictional values.
+
+   ```json
+   {
+     "account": "example-account",
+     "username": "owner@example.invalid",
+     "alias": "gratitude@example.invalid",
+     "password": "generated-bridge-password"
+   }
+   ```
+
+3. Set `DNR_DONOR_CORRESPONDENCE_FILE=./secrets/donor-correspondence.json`
+   in the primary host’s private `.env`. Only the correspondence worker
+   receives this file. Run `scripts/proton_bridge_cli.sh start-correspondence`
+   and `scripts/proton_bridge_cli.sh status-correspondence`. Check all four donor
+   timestamps (Sent, Inbox, All Mail and All Mail outbound) and the regular
+   labels in **Inbox → Manage Sources**.
+   If **All Mail** is unavailable, check the [Show All Mail setting in Bridge](https://proton.me/support/comprehensive-guide-to-bridge-settings).
+   Sent and Inbox checks continue while All Mail is hidden.
+   Use **Operations** to check for backlogs or failures. Confirm a known
+   exchange on the intended profile. The initial history can take several
+   passes to finish.
+4. To disable donor checks, remove only the donor file setting and recreate
+   the correspondence worker using the same release configuration. Existing
+   profile history and the shared mailbox settings remain intact.
 
 ### Inbound email to Chron
 
@@ -1007,12 +1324,14 @@ Configure these values as needed:
 
 #### Networking, HTTPS, and sessions
 
+See [security rollout and verification](docs/security-hardening.md) before upgrading existing installations. It covers the two new storage credentials, production scanner capacity, session limits, passkeys and recovery drills.
+
 - `PORT`: published HTTP port; defaults to `8080`.
 - `DNR_BIND_ADDRESS`: address on which Docker publishes the HTTP port; defaults to `127.0.0.1`.
 - `DNR_DEV_BIND_ADDRESS` and `DNR_DEV_ALLOW_REMOTE_HTTP`: separate development-mode publish controls. Development ignores `DNR_BIND_ADDRESS`, binds to `127.0.0.1` by default, and refuses a non-loopback address unless the plaintext remote-access opt-in is exactly `1`.
 - `DNR_PUBLIC_BASE_URL`: externally visible HTTPS origin used to construct calendar, invitation, verification, recovery, and task-digest links.
 - `DNR_REQUIRE_HTTPS`: rejects non-HTTPS requests in production; defaults to `1`. The development Compose override sets it to `0` for loopback-only HTTP.
-- `DNR_SESSION_IDLE_SECONDS`, `DNR_SESSION_ABSOLUTE_SECONDS`, and `DNR_SESSION_ROTATION_SECONDS`: authenticated-session idle lifetime, absolute lifetime, and identifier-rotation interval. Defaults are 12 hours, 24 hours, and 15 minutes.
+- `DNR_SESSION_IDLE_SECONDS` defaults to 108000 (30 hours). Each request using the session, including a background poll, restarts the idle timer. `DNR_SESSION_ABSOLUTE_SECONDS` defaults to 0 (no fixed deadline). `DNR_SESSION_ROTATION_SECONDS` defaults to 900 (15 minutes).
 - `DNR_TRUSTED_PROXY_IPS`: comma-separated reverse-proxy IP addresses or CIDR networks whose `X-Forwarded-For` hops DNR may trust; defaults to Docker Desktop's published-port proxy at `192.168.65.1`. DNR walks the forwarding chain from the nearest hop outward, skips only configured proxies, and uses the first untrusted address so a client-controlled leftmost value cannot override audit or throttling attribution. Other deployments can set an explicit proxy address or use `docker-gateway` to resolve the container's default route dynamically. If the published port is reachable beyond the reverse proxy, restrict it with a firewall and ensure the proxy replaces client-supplied forwarding headers, including `X-Forwarded-Proto`.
 - `DNR_BACKEND_SUBNET` and `DNR_INGRESS_PROXY_IP`: private backend network and fixed address of the localhost ingress proxy. The defaults are `172.30.255.0/24` and `172.30.255.254`. Override both together if that subnet conflicts with another Docker network. Only the fixed proxy address is added to the application's trusted proxy list; the web container remains on the internal backend without an outbound route.
 - `DNR_TRUSTED_CLOUDFLARE_PROXY_IPS`: comma-separated IP addresses or CIDR networks used by the trusted Cloudflare tunnel hop in `X-Forwarded-For`; defaults to this deployment's `172.18.0.0/24` private proxy network so container address changes do not break client-IP detection. On that route DNR records Cloudflare's `CF-Connecting-IP` value instead of the tunnel container address.
@@ -1045,6 +1364,7 @@ can also show a labeled current estimate from the saved IP alongside an incomple
 - `DNR_MAIL_TRANSPORT`: `smtp` enables account and task-digest email delivery; the secure default is `disabled`. `log` acknowledges messages without logging their bearer links and is intended only for automated tests.
 - `DNR_MAIL_FROM`: validated sender address for outbound email. The sender display name comes from `brand.mail_name`; `DNR_MAIL_FROM_NAME` remains an optional highest-precedence override.
 - `DNR_SMTP_HOST`, `DNR_SMTP_PORT`, and `DNR_SMTP_ENCRYPTION`: SMTP relay connection. Encryption accepts `starttls` (the default), implicit `tls`, or `none` for a trusted internal relay.
+- `DNR_SMTP_FINAL_ACK_TIMEOUT_SECONDS`: final DATA acknowledgement deadline, default `600` seconds (accepted range 1–900). External relays should receive at least ten minutes. Active queue claims and worker health are renewed during this bounded wait; missing acknowledgements remain uncertain and are never automatically resent. See [queue operations](docs/queue-operations.md) for diagnostics and administrator reconciliation.
 - `DNR_SMTP_USERNAME` and `DNR_SMTP_PASSWORD_SECRET_FILE`: optional SMTP authentication and the host path mounted by the SMTP overlay. The dedicated `mail-dispatch` service receives it as `DNR_SMTP_PASSWORD_FILE`; the web service remains backend-only and cannot reach the relay.
 - `DNR_SMTP_CA_SECRET_FILE` and `DNR_SMTP_PEER_NAME`: optional pinned SMTP trust anchor and expected certificate name. The certificate is mounted as `DNR_SMTP_CA_FILE` only by an `*-smtp-ca` mode; peer and chain verification remain enabled.
 - `DNR_EMAIL_OUTBOX_BATCH_SIZE` and `DNR_EMAIL_OUTBOX_IDLE_SECONDS`: bounded outbound messages per worker cycle and idle polling interval. Defaults are 20 messages and 15 seconds.
@@ -1132,7 +1452,7 @@ Recovery-email changes are separate from ordinary profile edits. They require th
 - Five failed password or second-factor attempts temporarily lock that factor for 15 minutes.
 - Recovery codes are single-use. DNR stores only a keyed HMAC lookup value, never the code itself.
 - Every account type (Administrator, Editor, and Reviewer) must use 2FA. Accounts without it are guided through authenticator setup after their next successful password login or invitation acceptance, before accessing application data. Existing password-only sessions must sign in again. Users cannot disable 2FA; an administrator can reset another user’s factor, requiring enrollment at the next login.
-- Only SuperAdmins can use **Preview Access** in the sidebar to navigate with Administrator, Editor, or Reviewer permissions. A persistent banner identifies the active preview and returns the session to SuperAdmin access; actions taken during a preview still affect live data under the SuperAdmin's identity. **Network**, **AI Coach Requests**, and its **Guidance Improvements** page are also restricted to SuperAdmins and are unavailable during a lower-role preview.
+- SuperAdmins can change accounts under **Administration → Switch Account** in the MOED sidebar. To open **Preview Access**, hold Control and click **Administration**, or focus it and press Control + Enter. Choose Administrator, Editor, or Reviewer and select **Apply**. Changes during a preview affect live data under the SuperAdmin's identity. The preview banner shows the active role. Choose **Return to SuperAdmin** to end the preview. **Switch Account** also ends the preview. **Network**, **AI Coach Requests**, and **Guidance Improvements** require SuperAdmin access.
 - An administrator can reset another user's 2FA from **Manage Users**. Resetting or replacing a factor invalidates that user's other sessions.
 - An administrator can set a temporary password for another user from **Manage Users**. The control appears only during a five-minute sensitive-action window opened with the administrator's password plus a fresh authenticator or recovery code. The route rechecks that elevation, invalidates the target user's sessions, and forces the target to choose a private password after login.
 - Users can change their own password from **Account Security**; doing so invalidates their other sessions.

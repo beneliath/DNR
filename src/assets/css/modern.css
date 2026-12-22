@@ -87,6 +87,8 @@ html { scrollbar-gutter: stable; }
   --task-highlight-row-muted: #475467;
   --calendar-today: #be185d;
   --calendar-today-bg: #fdf2f8;
+  --calendar-media: #006377;
+  --calendar-media-bg: #dff7fb;
   --sidebar-width: 260px;
   --app-content-max: 1680px;
   --app-content-padding: clamp(22px, 3vw, 48px);
@@ -183,6 +185,8 @@ html.dark-mode {
   --task-today-row-accent: #78a7ff;
   --calendar-today: #f9a8d4;
   --calendar-today-bg: #45162f;
+  --calendar-media: #67e8f9;
+  --calendar-media-bg: #103847;
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.25);
   --shadow-md: 0 14px 34px rgba(0, 0, 0, 0.34);
   --dialog-backdrop: rgba(0, 0, 0, 0.78);
@@ -638,6 +642,10 @@ html.has-js .sidebar-scroll-area:not([data-nav-scroll-ready]) {
   color: var(--text);
 }
 
+.app-shell-header [data-theme-logo]:not([src]) {
+  display: none;
+}
+
 .app-brand-logo {
   display: block;
   width: 100%;
@@ -704,31 +712,6 @@ html.dark-mode .app-sidebar .nav-link.active {
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-.nav-link .message-monkey-nav-logo-light {
-  display: block;
-  width: 21px;
-  height: 21px;
-  flex: 0 0 auto;
-}
-
-.nav-link .message-monkey-nav-icon {
-  display: none;
-  box-sizing: content-box;
-}
-
-html.dark-mode .nav-link .message-monkey-nav-logo-light {
-  display: none;
-}
-
-html.dark-mode .nav-link .message-monkey-nav-icon {
-  display: block;
-  padding: 0;
-  margin: 0;
-  border-radius: 0;
-  background: transparent;
-  color: inherit;
 }
 
 .nav-link:hover,
@@ -826,66 +809,12 @@ html.dark-mode .app-sidebar .nav-link.admin-nav-link.active {
   border-top: 1px solid var(--border);
 }
 
-.role-preview-control {
-  margin: auto 0 0;
-  padding: 4px 8px 6px;
-  border: 0;
+.role-preview-control select {
+  width: 100%;
+  min-height: 44px;
+  margin-block: .5rem;
 }
 
-.role-preview-control + .utility-navigation {
-  margin-top: 0;
-}
-
-.role-preview-fields {
-  display: flex;
-  align-items: stretch;
-  gap: 6px;
-}
-
-.role-preview-fields select {
-  min-width: 0;
-  min-height: 36px;
-  flex: 1;
-  padding: 6px 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  background: var(--surface) !important;
-  color: var(--text) !important;
-  font: inherit;
-  font-size: 0.8rem;
-}
-
-html body .role-preview-control .role-preview-fields select,
-html body .role-preview-control .role-preview-fields button {
-  height: 36px !important;
-  min-height: 36px !important;
-  align-self: center;
-  margin: 0 !important;
-  padding-block: 6px !important;
-}
-
-html body .role-preview-control .role-preview-fields button {
-  display: inline-flex !important;
-  align-items: center;
-  justify-content: center;
-  font-weight: 400 !important;
-  line-height: 1 !important;
-}
-
-.role-preview-fields select:focus-visible {
-  border-color: var(--warning);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--warning) 20%, transparent);
-  outline: 0;
-}
-
-.role-preview-control small {
-  display: block;
-  margin-top: 6px;
-  color: var(--text-muted);
-  font-size: 0.7rem;
-  line-height: 1.35;
-  text-align: left;
-}
 
 .utility-navigation .nav-link + .nav-link,
 .utility-navigation .nav-link + button {
@@ -1011,6 +940,7 @@ html body .container > .profile-form {
 
 .profile-picture-card {
   display: grid;
+  container: profile-picture / inline-size;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 24px;
@@ -1039,12 +969,29 @@ html body .container > .profile-form {
   min-width: 0;
 }
 
+/* Keep the filename visible beside the native button in narrow cards. */
+@container profile-picture (max-width: 23.5rem) {
+  .profile-picture-controls {
+    grid-column: 1 / -1;
+  }
+}
+
 .profile-picture-controls input[type="file"] {
   display: block;
   width: 100%;
   max-width: 34rem;
   margin-bottom: 12px;
+  /* Rounding the entire field clips the outside corners of its picker button. */
+  border-radius: 0 !important;
   color: var(--text);
+  font-size: 0.875rem;
+}
+
+.profile-picture-controls input[type="file"]::file-selector-button {
+  appearance: none;
+  margin: 0 10px 0 0;
+  font-family: inherit;
+  cursor: pointer;
 }
 
 .profile-picture-controls .field-help {
@@ -1227,7 +1174,7 @@ html body .container > .profile-form {
 .profile-notification-day-options input:checked + span {
   border-color: var(--primary);
   background: var(--primary);
-  color: #ffffff;
+  color: var(--primary-button-fg);
 }
 
 .profile-notification-day-options input:focus-visible + span {
@@ -1308,12 +1255,17 @@ html body .container > .profile-form {
   color: var(--text) !important;
 }
 
+.mobile-theme-button {
+  -webkit-tap-highlight-color: color-mix(in srgb, var(--primary) 18%, transparent);
+}
+
 .mobile-theme-button:hover,
+.mobile-theme-button:active,
 .mobile-theme-button:focus-visible {
-  border-color: color-mix(in srgb, var(--nav-hover-fg) 48%, transparent) !important;
-  background: var(--nav-hover-bg) !important;
-  color: var(--nav-hover-fg) !important;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--nav-hover-fg) 18%, transparent);
+  border-color: var(--control-hover-border) !important;
+  background: var(--control-hover-bg) !important;
+  color: var(--control-hover-fg) !important;
+  box-shadow: var(--focus-ring);
 }
 
 .mobile-app-bar,
@@ -1374,21 +1326,6 @@ html body .container > .profile-form {
 .app-footer .footer-link {
   color: inherit;
   text-decoration: none;
-}
-
-.app-footer .footer-ascii-cat {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-  font-size: clamp(0.45rem, 1.935vw, 0.522rem);
-}
-
-.app-footer .footer-ascii-cat {
-  max-width: 100%;
-  margin: 2lh 0 0;
-  overflow-x: auto;
-  color: inherit;
-  opacity: 0.35;
-  line-height: 1.15;
-  white-space: pre;
 }
 
 .page-heading {
@@ -1731,6 +1668,11 @@ html body .calendar-view-filter-events {
   --calendar-filter-bg: var(--primary-subtle);
 }
 
+html body .calendar-view-filter-media {
+  --calendar-filter-color: var(--calendar-media);
+  --calendar-filter-bg: var(--calendar-media-bg);
+}
+
 html body .calendar-view-filter-my-tasks {
   --calendar-filter-color: var(--accent);
   --calendar-filter-bg: var(--accent-subtle);
@@ -1786,6 +1728,10 @@ html body .calendar-view-filter.is-active {
 
 .calendar-filter-swatch-event {
   color: var(--primary);
+}
+
+.calendar-filter-swatch-media {
+  color: var(--calendar-media);
 }
 
 .calendar-filter-swatch-my-task {
@@ -1999,6 +1945,11 @@ html body .calendar-event-completed {
 html body .calendar-event-birthday {
   border-left-color: var(--warning);
   background: var(--warning-subtle) !important;
+}
+
+html body .calendar-event-media {
+  border-left-color: var(--calendar-media);
+  background: var(--calendar-media-bg) !important;
 }
 
 html body .calendar-task-mine {
@@ -3497,6 +3448,7 @@ html body .task-record-search-dialog .task-subject-result:is(:hover, :focus-visi
 }
 
 /* Buttons */
+.profile-picture-controls input[type="file"]::file-selector-button,
 html body :is(
   button:not(.nav-link):not(.sidebar-logout-button):not(.mobile-menu-button):not(.mobile-theme-button):not(.sidebar-backdrop):not(.action-icon-button):not(.sort-button):not(.filter-button):not(.address-region-trigger):not(.address-region-option, .calendar-day-toggle, .calendar-day-popover-close, .account-identity-switch, .date-picker-trigger, .date-picker-calendar button),
   input[type="button"], input[type="submit"], input[type="reset"], [role="button"],
@@ -3512,7 +3464,7 @@ html body :is(
   border: 1px solid transparent;
   border-radius: var(--radius-sm) !important;
   font-size: 0.875rem !important;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.25 !important;
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
 }
@@ -3538,12 +3490,14 @@ html body :is(.button-primary, .action-primary, .button-add, .save-button, .save
   background: var(--primary-hover) !important;
   color: var(--primary-button-fg) !important;
 }
+.profile-picture-controls input[type="file"]::file-selector-button,
 html body :is(.sort-button, .filter-button, .action-button, .button-secondary, .cancel-button, .button-cancel, .back-button, .add-contact-btn, .add-presentation-btn, .archive-button, .restore-button) {
   border: 1px solid var(--border-strong) !important;
   background: var(--surface) !important;
   color: var(--text) !important;
 }
 
+.profile-picture-controls input[type="file"]:enabled:is(:hover, :focus-visible)::file-selector-button,
 html body :is(.sort-button, .filter-button, .action-button, .button-secondary, .cancel-button, .button-cancel, .back-button, .add-contact-btn, .add-presentation-btn, .archive-button, .restore-button):hover:not(:disabled):not([aria-disabled="true"]),
 html body :is(.sort-button, .filter-button, .action-button, .button-secondary, .cancel-button, .button-cancel, .back-button, .add-contact-btn, .add-presentation-btn, .archive-button, .restore-button):focus-visible:not(:disabled):not([aria-disabled="true"]) {
   border-color: var(--control-hover-border) !important;
@@ -5624,7 +5578,7 @@ html.dark-mode .login-secondary-link a {
 
   .mobile-brand-logo {
     display: block;
-    width: min(100%, 180px);
+    width: min(100%, 160px);
     height: auto;
     max-height: 38px;
   }
@@ -6743,7 +6697,7 @@ html body .phone-country-option[aria-selected="true"] {
 
 /* Shared navigation and action hierarchy */
 :root { --primary-button-fg: #ffffff; }
-html.dark-mode { --primary-button-fg: #101828; }
+html.dark-mode, .coach-panel { --primary-button-fg: #101828; }
 .skip-link {
   position: fixed;
   top: 8px;
@@ -6785,14 +6739,9 @@ html body .app-sidebar .nav-group-disclosure > summary {
 html body .app-sidebar .nav-group-disclosure > summary .nav-group-heading { display: inline; margin: 0; padding: 0; }
 .nav-group-disclosure > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .app-sidebar .utility-navigation { margin-top: auto; }
-.role-preview-disclosure { margin: 0 0 6px; color: var(--text-muted); font-size: 0.8rem; }
-.role-preview-disclosure > summary { min-height: 44px; padding: 12px; cursor: pointer; text-align: left !important; }
 html body .app-sidebar .nav-group-disclosure[data-nav-group="administration"] > summary,
-html body .app-sidebar .nav-group-disclosure[data-nav-group="administration"] .nav-group-heading,
-html body .app-sidebar .role-preview-disclosure > summary { color: var(--admin-nav) !important; }
-html body .app-sidebar .nav-group-disclosure[data-nav-group="administration"] > summary:focus-visible,
-html body .app-sidebar .role-preview-disclosure > summary:focus-visible { outline-color: var(--admin-nav-focus); }
-.role-preview-disclosure .role-preview-control { margin: 0; }
+html body .app-sidebar .nav-group-disclosure[data-nav-group="administration"] .nav-group-heading { color: var(--admin-nav) !important; }
+html body .app-sidebar .nav-group-disclosure[data-nav-group="administration"] > summary:focus-visible { outline-color: var(--admin-nav-focus); }
 html body .sidebar-close-button { display: none !important; }
 .form-error-summary {
   grid-column: 1 / -1;
@@ -7045,6 +6994,21 @@ html body :is(.inbound-status-filters, .map-list-filters) {
   border-radius: var(--radius-sm);
   background: var(--surface);
   text-align: center;
+}
+.presentation-qr-giving {
+  display: grid;
+  width: 100%;
+  gap: .25rem;
+  border-top: 1px solid var(--border);
+  padding-top: .65rem;
+  font-size: .82rem;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.presentation-qr-giving strong {
+  color: var(--text);
+  font-size: .95rem;
+  font-variant-numeric: tabular-nums;
 }
 html body .presentation-generated-links button.presentation-view-qr-button {
   display: flex;
@@ -7442,7 +7406,7 @@ html body .unified-list-filter > button { min-height: 42px; }
   column-gap: 12px;
   width: min(28rem, 100%);
 }
-.directory-filter-row > .list-search-form:has(> .directory-clear-filters) > input[type="search"]:placeholder-shown {
+.directory-filter-row > :is(.directory-search-control, .list-search-form:has(> .directory-clear-filters)) > input[type="search"]:placeholder-shown {
   padding-inline-end: 12px;
 }
 .directory-filter-row .directory-clear-filters {
@@ -7489,7 +7453,7 @@ html body .unified-list-filter > button { min-height: 42px; }
 .search-result-group li span { color: var(--text-muted); font-size: .9rem; }
 .search-pagination { display: flex; align-items: center; gap: 18px; margin: 20px 0; }
 @media (max-width: 760px) {
-    .mobile-record-table.sortable-table thead { position: static; display: block; width: auto; height: auto; overflow: visible; clip-path: none; margin-bottom: 14px; }
+    .mobile-record-table.sortable-table thead { position: static; display: block; width: auto; height: auto; overflow: visible; clip-path: none; padding: 6px 24px; margin-bottom: 2px; }
     .mobile-record-table.sortable-table thead tr { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; border: 0; border-radius: 0; overflow: visible; background: transparent !important; box-shadow: none; }
     .mobile-record-table.sortable-table thead th { padding: 0 !important; border: 0 !important; background: transparent !important; }
     .mobile-record-table.sortable-table thead th:not([aria-sort]) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

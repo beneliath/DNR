@@ -20,6 +20,28 @@ def php(code, data=None, web=WEB):
     return json.loads(result.stdout)
 
 
+def assert_subsplash_access(client, role):
+    path='audience.php?view=subsplash'
+    allowed=role in ('admin','editor')
+    status,_,audience=client.request('audience.php?view=contacts')
+    assert status==200 and ('>Subsplash Sync</a>' in audience)==allowed,'Demo sidebar ignored chart permissions'
+    status,_,results=client.request('audience.php?api=workspace_search&category=pages&q=Subsplash')
+    assert status==200,'Demo workspace search failed'
+    links=[item['href'] for group in json.loads(results)['groups'] for item in group['items']]
+    assert (path in links)==allowed,'Demo search ignored chart permissions'
+    status,_,page=client.request(path)
+    assert status==(200 if allowed else 403),'Unexpected demo Subsplash access'
+    if allowed:
+        for text in ['Donations in the Last 90 Days','How Donations Are Counted','How Donors Are Matched']:
+            assert text in page, 'Missing demo chart content: '+text
+        for private in ['data-subsplash-status-url','subsplash-settings-form','subsplash-monitor','subsplash-issues','Sync Now']:
+            assert private not in page,'Demo received private sync controls or status'
+    assert client.request(path+'&status=1')[0]==403,'Demo accessed live sync status'
+    token=csrf(client.request('dashboard.php')[2])
+    for action in ('subsplash_save','subsplash_sync','subsplash_test'):
+        assert client.request(path,{'csrf_token':token,'action':action})[0]==403,'Demo submitted '+action
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--local-preview',action='store_true',required=True);parser.parse_args()
     lock=(ROOT/'var/deployment/account-provisioner.lock').open('a');fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
@@ -45,6 +67,7 @@ def main():
         assert member.request(ticket)[0]==403,'Password handoff replay accepted'
         assert member.request('dashboard.php')[0]==200,'Password-only session rejected'
         assert_security_denied(member,password,uid)
+        assert_subsplash_access(member,'admin')
         assert member.request('users.php')[0]==200,'Ordinary Admin access missing'
         assert member.request('accounts.php')[0]==403,'Demo has platform account-directory access'
         assert member.request('/a/shalom-in-messiah/dashboard.php')[0]==302,'Demo can enter the primary Account'
@@ -71,6 +94,7 @@ def main():
             login=visitor.request('/login.php',{'username':name,'password':password,'csrf_token':csrf(form[2])});assert login[0]==302
             signed=visitor.request(login[1]['Location']);assert signed[0]==302 and signed[1].get('Location')=='dashboard.php','Demo role required MFA'
             assert_security_denied(visitor,password,new['id'])
+            assert_subsplash_access(visitor,role)
             assert visitor.request('dashboard.php')[0]==200 and visitor.request('users.php')[0]==403 and visitor.request('accounts.php')[0]==403,'Demo role gained Admin access'
             assert visitor.request('/a/shalom-in-messiah/dashboard.php')[0]==302,'Demo role entered primary account'
             if role=='reviewer': assert visitor.request('index.php')[0] in [302,403],'Reviewer gained edit access'

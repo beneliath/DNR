@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__.'/audience_ses.php';
 require_once __DIR__.'/email_helpers.php';
+require_once __DIR__.'/account_mail_helpers.php';
 
 /** Safe, actionable delivery errors; never expose the provider's raw diagnostic. */
 final class AudienceSesMessageException extends DomainException
@@ -45,10 +46,38 @@ function audienceSesWorkerReady(mysqli $db,int $audience,string $from,?array $bi
     return $s;
 }
 function audienceSesDeferred(string $reason,int $seconds=60):never{throw new MailBudgetDeferredException(gmdate('Y-m-d H:i:s',time()+$seconds),$reason);}
+
+/** Only tracked public-address deliveries get a reference that the Proton rule recognizes. */
+function audienceSesHeaders(array $message, string $lane): array
+{
+    $headers = empty($message['unsubscribe']) ? [] : [
+        'List-Unsubscribe'=>'<'.$message['unsubscribe'].'>', 'List-Unsubscribe-Post'=>'List-Unsubscribe=One-Click',
+    ];
+    if (!empty($message['in_reply_to'])) $headers['In-Reply-To'] = $message['in_reply_to'];
+    $references = $message['references'] ?? [];
+    if (in_array($lane, ['inbox','campaign'], true) && str_starts_with($message['message_id'], '<mm-reply-')
+        && !empty($message['reply_to']) && $message['reply_to'] === $message['from_email']) {
+        // Keep the real parent last. Leave room for the marker within the MIME limits.
+        $marker = audienceInboxReplyReference($message['message_id']);
+        while (count($references) >= 20 || strlen(implode(' ', $references)) + strlen($marker) + 1 > 900) {
+            array_shift($references);
+        }
+        array_splice($references, max(0, count($references) - 1), 0, [$marker]);
+    }
+    if ($references) $headers['References'] = implode(' ', $references);
+    return $headers;
+}
+
 /** Serialize quota reservations and API sends for all marketing lanes in this account. */
 function audienceSesDeliver(mysqli $db,array $m,string $lane='campaign',?callable $factory=null):string
 {
     requireAccountOutboundMailAllowed();
+    // Validate the recipient before inspecting sender fields. A policy-pinned reply address wins.
+    $m['reply_to'] = requireOutboundEmailRecipients($m['email'], null, $db) ?? ($m['reply_to'] ?? '');
+    // An untracked newsletter still presents the public address. Its receipt stays ineligible.
+    if ($lane === 'campaign' && empty($m['reply_to'])) {
+        $m['reply_to'] = audienceInboxReplyAddress($m['from_email'], '');
+    }
     $lock='mm-ses-1';if((int)$db->execute_query('SELECT GET_LOCK(?,0) acquired',[$lock])->fetch_assoc()['acquired']!==1)audienceSesDeferred('SES delivery is busy.',2);
     try{
         $s=audienceSesWorkerReady($db,1,$m['from_email'],$m['ses_binding']??null,$factory);$factory??='audienceSesClient';try{$credentials=audienceSesCredentials($db,1);}catch(Throwable){$db->query("UPDATE marketing_ses_settings SET check_state='attention',error_message='The saved SES credentials are unavailable. Save the account credentials again.' WHERE audience_id=1");audienceSesDeferred('SES credentials need attention.',300);}$client=$factory('ses',$s,$credentials);
@@ -64,9 +93,7 @@ function audienceSesDeliver(mysqli $db,array $m,string $lane='campaign',?callabl
         $interval=1/max(0.001,(float)$s['max_rate']);$last=$s['last_permit_at']?strtotime($s['last_permit_at'].' UTC')+(float)('0.'.(explode('.',$s['last_permit_at'])[1]??'0')):0;
         $wait=$last+$interval-microtime(true);if($wait>0&&$wait<=1)usleep((int)ceil($wait*1000000));elseif($wait>1)audienceSesDeferred('Waiting for the SES sending rate.',max(1,(int)ceil($wait)));
         $correlation=bin2hex(random_bytes(32));
-        $headers=empty($m['unsubscribe'])?[]:['List-Unsubscribe'=>'<'.$m['unsubscribe'].'>','List-Unsubscribe-Post'=>'List-Unsubscribe=One-Click'];
-        if(!empty($m['in_reply_to']))$headers['In-Reply-To']=$m['in_reply_to'];
-        if(!empty($m['references']))$headers['References']=implode(' ',$m['references']);
+        $headers=audienceSesHeaders($m,$lane);
         $raw=smtpMessageData($m['from_email'],$m['from_name'],$m['email'],$m['subject'],$m['text'],$m['reply_to']??'',$m['html']??null,null,$m['message_id'],$m['attachments']??[],$headers,$m['to_name']??'');
         // smtpMessageData enforces the encoded-message limit, including MIME overhead.
         // A lower raw limit would reject content accepted by the 10 MB design limit.
@@ -79,6 +106,10 @@ function audienceSesDeliver(mysqli $db,array $m,string $lane='campaign',?callabl
         $db->execute_query('INSERT INTO marketing_ses_usage(audience_id,aws_account_id,region,lane) VALUES (1,?,?,?)',[$s['aws_account_id'],$s['region'],$lane]);
         $db->query('UPDATE marketing_ses_settings SET last_permit_at=UTC_TIMESTAMP(6) WHERE audience_id=1');
         requireAccountOutboundMailAllowed();
+        $pinnedReply = requireOutboundEmailRecipients($m['email'], null, $db);
+        if ($pinnedReply !== null && $pinnedReply !== $m['reply_to']) {
+            throw new DomainException('Recipient policy changed during delivery.');
+        }
         try{$r=$client->sendEmail([
             'FromEmailAddress'=>$m['from_email'],'Destination'=>['ToAddresses'=>[$m['email']]],'ConfigurationSetName'=>$s['configuration_set'],'Content'=>['Raw'=>['Data'=>$raw]],
             'EmailTags'=>[['Name'=>'moed-receipt','Value'=>$correlation],['Name'=>'moed-account','Value'=>hash('sha256',currentAccountKey())]],

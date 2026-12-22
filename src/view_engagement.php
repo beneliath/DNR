@@ -566,7 +566,7 @@ $next_task_edit_url = $next_task === null ? '' : 'edit_task.php?' . http_build_q
                 ];
                 ?>
                 <article class="engagement-email-history-item">
-                    <a href="outbound_mail.php?id=<?php echo (int) $email_message['id']; ?>"><?php echo htmlspecialchars((string) $email_message['subject'], ENT_QUOTES, 'UTF-8'); ?></a>
+                    <a href="outbound_mail.php?id=<?php echo (int) $email_message['id']; ?>"><?php echo htmlspecialchars(emailSubjectPreview((string) $email_message['subject']), ENT_QUOTES, 'UTF-8'); ?></a>
                     <span class="email-status email-status-<?php echo htmlspecialchars($email_status, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($email_status_labels[$email_status], ENT_QUOTES, 'UTF-8'); ?></span>
                     <span class="engagement-email-history-meta"><?php echo htmlspecialchars(formatUserTimestamp($email_message['created_at'], 'M j, Y g:i A T'), ENT_QUOTES, 'UTF-8'); ?><?php if (!empty($email_message['created_by_username'])): ?> · <?php echo htmlspecialchars((string) $email_message['created_by_username'], ENT_QUOTES, 'UTF-8'); ?><?php endif; ?></span>
                     <span class="engagement-email-history-recipients"><?php echo htmlspecialchars((string) ($email_message['recipients'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></span>
@@ -611,7 +611,7 @@ $next_task_edit_url = $next_task === null ? '' : 'edit_task.php?' . http_build_q
                 <a class="button-add" href="presentation_qr_pdf_view.php?presentation_id=<?php echo (int) $presentation['id']; ?>" data-qr-pdf-presentation-id="<?php echo (int) $presentation['id']; ?>" aria-haspopup="dialog" aria-controls="presentation-qr-pdf-dialog" target="_blank" rel="noopener">Download Selected QR Codes</a>
                 </div>
                 <p class="presentation-readiness">Speaker notes: <?php echo !empty($presentation['has_speaker_notes']) ? 'Ready' : 'Not uploaded'; ?> · Slidedeck: <?php echo !empty($presentation['has_ppt_slidedeck']) ? 'Ready' : 'Not uploaded'; ?></p>
-                <details class="presentation-resources"><summary>Files and QR Codes</summary><div class="presentation-view-assets">
+                <details class="presentation-resources" open><summary>Files and QR Codes</summary><div class="presentation-view-assets">
                     <div class="presentation-file-actions">
                     <?php if (!empty($presentation['has_speaker_notes'])): ?>
                         <a class="presentation-view-pdf" href="presentation_asset.php?id=<?php echo (int) $presentation['id']; ?>&amp;type=notes" target="_blank" rel="noopener">View PDF Speaker Notes</a>

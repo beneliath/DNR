@@ -102,7 +102,7 @@ const visualDifference = (page, a, b) => page.evaluate(async ({a,b}) => {
                         assert.equal(await navigation.isVisible(),true,'top navigation remains available');
                         assert.ok(await navigation.evaluate(node=>{const r=node.getBoundingClientRect();return r.width>=44&&r.height>=44;}),'top navigation has a 44px touch target');
                         if(current==='profile'){
-                            const sizes=await page.locator('button.marketing-info,button.marketing-info>span').evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return [r.width,r.height];}));
+                            const sizes=await page.locator('button.marketing-info,button.marketing-info>svg').evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return [r.width,r.height];}));
                             assert.ok(Math.abs(sizes[0][0]-44)<1&&Math.abs(sizes[0][1]-44)<1,'information button has a square mobile touch target');
                             assert.ok(Math.abs(sizes[1][0]-17)<1&&Math.abs(sizes[1][1]-17)<1,'information ring remains circular');
                         }
@@ -113,18 +113,20 @@ const visualDifference = (page, a, b) => page.evaluate(async ({a,b}) => {
             }
             await page.setViewportSize({width:390,height:844});
             current='contacts'; await visit('http://mobile-workspace.test/audience.php'); await settle(page);
+            assert.equal(await page.locator('.audience-matching-count').innerText(),'1 matching connection');
             const row=page.locator('[data-mm-card-row]').first();
             assert.equal(await row.locator('[data-mm-cell=detail]').first().isVisible(),false);
             await row.locator('.mm-mobile-details-toggle').tap();
             assert.equal(await row.locator('[data-mm-cell=detail]').first().isVisible(),true,'Details exposes original record fields');
             await page.locator('.mm-mobile-select-page').click();
             assert.equal(await page.locator('[data-person-select]').first().isChecked(),true,'mobile select page uses existing bulk selection');
+            assert.equal(await page.locator('[data-selection-count]').innerText(),'1 connection selected');
             await page.locator('.mm-mobile-select-page').click();
             assert.equal(await page.locator('[data-person-select]').first().isChecked(),false);
             await page.locator('.mm-mobile-filter-toggle').click();
             assert.equal(await page.locator('[popovertarget=filter-status]').isVisible(),true);
             await page.locator('[popovertarget=filter-status]').click();
-            assert.equal(await page.locator('#filter-status').isVisible(),true);
+            await page.locator('#filter-status').waitFor({state:'visible',timeout:3000});
             await page.keyboard.press('Escape');
 
             await page.locator('[data-audience-nav-toggle]').tap();
@@ -135,7 +137,7 @@ const visualDifference = (page, a, b) => page.evaluate(async ({a,b}) => {
 
             current='profile';await visit('http://mobile-workspace.test/audience.php');await settle(page);
             await page.locator('button.marketing-info').tap();
-            assert.equal(await page.locator('#marketing-status-help').isVisible(),true,'subscription help opens from the circular icon');
+            await page.locator('#marketing-status-help').waitFor({state:'visible',timeout:3000});
             await page.keyboard.press('Escape');
 
             current='templates'; await visit('http://mobile-workspace.test/audience.php'); await settle(page);
@@ -176,17 +178,25 @@ const visualDifference = (page, a, b) => page.evaluate(async ({a,b}) => {
             assert.equal(await page.locator('.flow-inspector').isVisible(),true);
 
             current='inbox';await visit('http://mobile-workspace.test/audience.php');await settle(page);
+            assert.ok(await page.locator('#inbox-search').evaluate(input=>{
+                const context=document.createElement('canvas').getContext('2d');
+                context.font=getComputedStyle(input).font;
+                return input.clientWidth >= context.measureText(input.placeholder).width;
+            }),'Inbox search has room for its full placeholder beside the shortcut');
+            assert.ok(await page.locator('.inbox-list > .mm-pagination').evaluate(nav=>
+                parseFloat(getComputedStyle(nav).paddingInlineStart)>=16),'Inbox pagination stays inset from the screen edge');
             await page.locator('[data-mm-menu-open]').tap();
             assert.equal(await page.locator('#mm-mobile-menu').getByRole('link',{name:'Campaigns',exact:true}).isVisible(),true,'Inbox keeps access to the workspace destinations');
             await page.keyboard.press('Escape');
             assert.equal(await page.locator('.inbox-list').isVisible(),true);
+            assert.equal(await page.locator('.inbox-thread-meta time').first().textContent(),'2026-10-28 2:00 PM UTC');
             const conversationUrl=await page.locator('.inbox-thread-item').first().getAttribute('href');
             current='conversation';await visit(new URL(conversationUrl,'http://mobile-workspace.test/').href);await settle(page);
             assert.equal(await page.locator('.inbox-list').isVisible(),false,'reading a conversation uses the screen');
             assert.equal(await page.locator('.inbox-return').isVisible(),true,'conversation has an obvious way back');
             const forwardHistory = page.locator('#message-1 .inbox-message-forwards li');
             assert.equal(await forwardHistory.isVisible(), true);
-            assert.match(await forwardHistory.innerText(), /Forwarded to sam@example\.test.*Oct 28, 2026/);
+            assert.match(await forwardHistory.innerText(), /Forwarded to sam@example\.test.*2026-10-28\s+2:30 PM UTC/);
             assert.equal(await forwardHistory.locator('time').getAttribute('datetime'), '2026-10-28T14:30:00Z');
             const forwardButton=page.getByRole('button',{name:'Forward Email',exact:true});
             await forwardButton.click();
@@ -196,8 +206,44 @@ const visualDifference = (page, a, b) => page.evaluate(async ({a,b}) => {
             await forwardDialog.getByLabel(/alex@example.test/).check();
             await forwardDialog.getByLabel(/sam@example.test/).check();
             assert.equal(await submitForward.isEnabled(),true,'two MOED recipients can be selected');
+            const note=forwardDialog.getByLabel('Note to Recipients',{exact:false});
+            await note.fill('Please review.\nThank you!');
+            assert.equal(await note.evaluate(el=>new FormData(el.form).get('forward_note')),'Please review.\nThank you!');
             await forwardDialog.getByRole('button',{name:'Cancel'}).click();
             assert.equal(await forwardDialog.isVisible(),false);
+            await forwardButton.click();
+            assert.equal(await note.inputValue(),'','cancel clears the private forwarding note');
+            await forwardDialog.getByRole('button',{name:'Cancel'}).click();
+            await page.getByRole('button',{name:'Assign Reply Task',exact:true}).click();
+            const task=page.getByRole('dialog',{name:'Assign Reply Task'});
+            const owner=task.getByRole('combobox',{name:'Assign To',exact:true});
+            assert.equal(await owner.evaluate(el=>el.validity.valueMissing),true);
+            await owner.selectOption('12');
+            const dueDate=task.getByRole('textbox',{name:/Due Date/});
+            const urgency=task.getByRole('combobox',{name:'Urgency'});
+            await dueDate.fill('06/14/2030');
+            await dueDate.blur();
+            assert.equal(await urgency.inputValue(),'normal');
+            await urgency.selectOption('urgent');
+            assert.equal((await dueDate.boundingBox()).height,(await urgency.boundingBox()).height);
+            const assignmentNote=task.getByRole('textbox',{name:'Note to Assignee (Optional)'});
+            assert.equal(await assignmentNote.evaluate(el=>el.maxLength===4000 && !el.required),true);
+            await assignmentNote.fill('Please confirm.\nThanks!');
+            const assigned=await task.locator('form').evaluate(el=>Object.fromEntries(new FormData(el)));
+            assert.equal(assigned.action,'inbox_assign_reply');
+            assert.equal(assigned.assigned_to,'12');
+            assert.equal(assigned.message_id,'1');
+            assert.equal(assigned.due_date,'2030-06-14');
+            assert.equal(assigned.priority,'urgent');
+            assert.equal(assigned.assignment_note,'Please confirm.\nThanks!');
+            assert.equal(await task.evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+            await task.getByRole('button',{name:'Cancel'}).click();
+            await page.getByRole('button',{name:'Assign Reply Task',exact:true}).click();
+            assert.equal(await owner.inputValue(),'');
+            assert.equal(await assignmentNote.inputValue(),'','Cancel clears the private assignment note');
+            assert.equal(await dueDate.inputValue(),'');
+            assert.equal(await urgency.inputValue(),'normal');
+            await task.getByRole('button',{name:'Cancel'}).click();
 
             current='reviewer';await visit('http://mobile-workspace.test/audience.php');await settle(page);
             await page.locator('[data-audience-nav-toggle]').click();

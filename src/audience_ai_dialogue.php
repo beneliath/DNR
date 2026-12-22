@@ -59,7 +59,7 @@ trait AudienceAiPlanning
             ['question'=>$question,'conversation'=>$state['turns']],100);
     }
 
-    public function planningPayload(string $question,array $state,string $correction='',array $route=[],bool $structured=false):array
+    public function planningPayload(string $question,array $state,string $correction='',array $route=[],bool $structured=false,bool $giving=false):array
     {
         // Named data tools keep audience records distinct from aggregate reports.
         $payload=$this->nativePayload($question);
@@ -85,6 +85,11 @@ trait AudienceAiPlanning
         $payload['messages'][0]['content'].=' A postal-address US state is available through the matching address field ending in :us_state. For a count of people in a named US state, count audience records with an eq filter on that field. Do not substitute a count of all addresses or say state data is absent.';
         $payload['messages'][0]['content'].=' A postal-address country is available through the matching address field ending in :country. For a count of people in a named country, count audience records with an eq filter on that field. Do not use email-engagement geography as the contact address country.';
         $payload['messages'][0]['content'].=' For saved postal addresses in Africa, use an eq filter on the address field ending in :continent. That filter groups explicitly recorded countries by the UN M49 Africa region. Do not interpret it as email-engagement geography.';
+        if ($giving) {
+            $payload['tools'][]=['type'=>'function','function'=>['name'=>'analyze_donations',
+                'description'=>'Choose alone for financial support, contributions, amounts raised, donor history, retention or gifts. Handles combined connection filters and payment conditions, including gap-free support (monthly by default).',
+                'parameters'=>['type'=>'object','properties'=>(object)[],'additionalProperties'=>false]]];
+        }
         $payload['messages']=audienceAiDialogueMessages($payload['messages'][0]['content'],['fields'=>$this->catalog(),'reports'=>$this->toolSpecification()['reports'],'metrics'=>$this->metricCatalog(),'selected_report_scope'=>array_intersect_key($this->window,array_flip(['start','end','compare','dataset'])),'conversation'=>$this->publicState($state),'turn_changes'=>$route,'correction'=>$correction,'question'=>$question]);
         if($structured){
             $choices=[];
@@ -177,6 +182,7 @@ trait AudienceAiPlanning
         foreach($raw['message']['tool_calls']as$call){
             $f=$call['function']??[];$name=$f['name']??'';$args=$f['arguments']??null;
             if(!is_array($args))throw new InvalidArgumentException('Invalid tool arguments.');
+            if ($name==='analyze_donations' && !$args && count($raw['message']['tool_calls'])===1) return ['donations'=>true];
             if($name==='ask_clarification'){
                 if(array_diff(array_keys($args),['question'])||$plan['clarification']['issue']!=='none')throw new InvalidArgumentException('Ask one clarification at a time.');
                 $plan['clarification']=['issue'=>'missing_criterion','question'=>audienceText($args,'question',350)];
@@ -519,7 +525,8 @@ function audienceAiDialogueGenerate(array $request,AudienceAiQueries $queries,fl
     }
     for($attempt=0;$attempt<2;$attempt++){
         try{
-            $raw=$call($queries->planningPayload($request['prompt'],$state,$correction,$route,$attempt>0),8,false);
+            $giving=audienceAiCanAnalyzeGiving($request['role']??'');
+            $raw=$call($queries->planningPayload($request['prompt'],$state,$correction,$route,$attempt>0,$giving),8,false);
             try{$value=$queries->selectedPlan($raw,$state);}
             catch(JsonException){
                 // Native tool models may answer greetings/date questions in prose.
@@ -532,6 +539,11 @@ function audienceAiDialogueGenerate(array $request,AudienceAiQueries $queries,fl
                 $state['turns'][]=['question'=>$request['prompt'],'response'=>$reply['summary']];
                 $state['turns']=array_slice($state['turns'],-6);
                 return array_replace($reply,['conversation_state'=>$state,'telemetry'=>['route'=>'audience-ai','model_calls'=>$calls,'steps'=>$telemetry]]);
+            }
+            if ($giving && $value===['donations'=>true]) {
+                $reply=$queries->donationReply($request,$base,$deadline,$cancelled,$transport);
+                $reply['telemetry']['model_calls']+=$calls;
+                return $reply;
             }
             if($route['context']==='continuation'&&$state['queries']){
                 $value['context']='continuation';

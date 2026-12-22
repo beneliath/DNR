@@ -42,7 +42,7 @@
             };
             $status=static fn(int $id):string=>$campaignStore->person($id)['email_status'];
             $streakNumbers=static fn(int $id):array=>array_column(
-                $campaignStore->personActivity($id,'email_hard-bounce',0,0,1,true)['rows'],'hard_bounce_number');
+                $campaignStore->personActivity($id,'email_hard-bounce',0,0,true)['rows'],'hard_bounce_number');
 
             $campaignStore->write("UPDATE marketing_audiences SET settings_json=JSON_REMOVE(settings_json,'$.hard_bounce_threshold') WHERE id=1");
             $id=$newContact('default');

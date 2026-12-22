@@ -12,7 +12,7 @@
       "entry": "Engagements → + New Engagement",
       "condition": "Choose Organization inside this form, not on Organization Details. After selecting an organization, Use Organization Address copies its saved physical address into the editable Event Location fields.",
       "source_files": {
-        "index.php": "f195fe0692dc254e97ead8ac2031589bf6e22a01aae88f33b7cd16213dbf213e",
+        "index.php": "2c0d90b4fd12c67a24614d47cc6247ac4d7879cf4bad11c93f8605ab55483472",
         "assets/js/date-picker.mjs": "f2eb49279a81ba810499b12deea80c3ddfe15d342dc8bd651c76275636a0f4c2",
         "app/Service/EngagementWrite.php": "2936e68d516f8813ffc748fe4e2d1cc59628595615887989640facdca4d0b8c3",
         "templates/engagement_schedule_form.php": "f0a208d62467235885eff933b86493bf33ba5bd9c123cefa33eba3644ca37520"
@@ -64,9 +64,9 @@
       "entry": "Engagements → event → Presentations tab → Edit Presentations",
       "condition": "Edit Presentations is visible only on the Presentations tab. Select the intended presentation; files attach to it, not to the whole event. When private document scanning is enabled, the new file stays pending until its scan passes; the previous approved file remains available. Check the status in Edit Presentations. Duplicate Presentation is inside the intended presentation’s colored banner. It adds an editable copy below that presentation within the same engagement; review its details and Save Changes to generate its own unique QR codes. Clear No presentation required to show the presentation fields.",
       "source_files": {
-        "view_engagement.php": "f0c9ba0f9a89e1b976cf915cf6372846d20e2c42ef31922f5042457553667aef",
+        "view_engagement.php": "61ffb8ba67ac7cfda7b032152c260623308259ca189a98cb7067162682d807de",
         "templates/presentation_form.php": "00cf4f3a8a4270da20bd5efa0f149b672e3b2d17620a1876fc38f0cc859f63d8",
-        "edit_engagement.php": "592de54aabc9d467691316ae4fac1b713f935a04e63b408102561e2e800deddb",
+        "edit_engagement.php": "e2258d696bb413c0f719adef6aac277969c2c627a82b835d21f2e14a5a40f40c",
         "presentation_helpers.php": "1bb33a515379eee4c105f5a7721e9919c5393b3d5706c36749b7853a08c88592",
         "assets/js/presentation-form.js": "0cf6003ad351cabb4c334a2358f6eaff5717584fea8757b7f10b6dbfbc631dcf",
         "app/Service/EngagementWrite.php": "2936e68d516f8813ffc748fe4e2d1cc59628595615887989640facdca4d0b8c3",
@@ -111,17 +111,17 @@
       "entry": "Tasks → + New Task, or event → Tasks → Add Task. For an existing task use Edit Task.",
       "condition": "Use Change Record to open the Find a Related Record dialog. Type at least three characters, then choose a result. Searching alone does not change the selection. Cancel, Escape, or clicking outside the dialog keeps the selected record. Waiting On appears when Status is Waiting. Assigned To changes ownership; the check-mark completes work.",
       "source_files": {
-        "templates/follow_up_task_form.php": "12c1896e41a46c9d7042046c87daaf8ed93a47209dbaf538bb5fd7cb0dd4ae2e",
+        "templates/follow_up_task_form.php": "f6981cbca25e3d32902cec1d443f9ebbd21d4433617ebb7c7668cef77cc086f7",
         "add_task.php": "3fd6b9b12aca4de14a52e24392fb3634f16b9ee4cf0052a903baba386744d7cf",
-        "edit_task.php": "abc52ba46ee9e8cf349b6035e4635bc5f96ecac8591a204d90af49073a895ed4",
+        "edit_task.php": "3c648a50aab0e1f689cf330e5c639e8251ecc5d4d7b412a88445e96d5a77221f",
         "assets/js/task-form.js": "b7ece3b8d1e70806f1b2e3dd2b14fd96480ce5f9fd1e4dad02489ccdbf265299",
         "follow_up_task_helpers.php": "de5a0ba8a1caac0158c26e943479b2de541d57e006b3ce114df18d927c3a6301",
         "moed/tasks/generation.php": "cfe3aef866b6e2fdfea97c77c8e74bfebe3b3d5f8fea25811218e6d231b65578",
-        "moed/tasks/input.php": "52bf58fa9ddd7055545efc30ffdcd5a157494c30b924a8c025a915be1d5f0622",
+        "moed/tasks/input.php": "261dd850ef0126150e637c46038dd30111222a759e50b6b1b5a1ce017025737a",
         "moed/tasks/lifecycle.php": "9f2a415061ae9536e82669a6ec04a7f28000b69b1ff9d583c3426cf28d99619a",
         "moed/tasks/policy.php": "7defc234fe2b0eac7e6f49ef527c658563bab98b06bf688ca10ecbae0d13ba0d",
-        "moed/tasks/presentation.php": "552a08c08a59478d5dab1a86ddd02506ce4843d9d93b77fadfd037bdc7334bed",
-        "moed/tasks/repository.php": "29af180c6c168067207e365e54d888df31bb4c6f81416530854f9b9f8d43ed6b",
+        "moed/tasks/presentation.php": "989e8e72424a3ea1eb3639c16cfdf12c875219334fe6af5d1dee441ed194d049",
+        "moed/tasks/repository.php": "ef7f2be17302fc93a4664b33815f4e60d599c3a4156dff72922c1a2076cc8355",
         "moed/tasks/subjects.php": "321813d237cefe7f31e6b36cfc151a554d32a46a1ff0b0d861507b304bf6fd6e",
         "moed/tasks/templates.php": "5df81cd25625fe0ede008f248a5de9459628627b1c24cc5c8c3968285fcfc4ff",
         "moed/tasks/activity.php": "6c39d3c67bb433066e27f16ee945ac57318601ab1c39e9557530b16e3488bd07",
@@ -232,8 +232,8 @@
       "entry": "Engagements → existing event → Edit Engagement",
       "condition": "Edit the event Start and End, keeping presentations within the date range. Do not create another event to change its dates.",
       "source_files": {
-        "view_engagement.php": "f0c9ba0f9a89e1b976cf915cf6372846d20e2c42ef31922f5042457553667aef",
-        "edit_engagement.php": "592de54aabc9d467691316ae4fac1b713f935a04e63b408102561e2e800deddb",
+        "view_engagement.php": "61ffb8ba67ac7cfda7b032152c260623308259ca189a98cb7067162682d807de",
+        "edit_engagement.php": "e2258d696bb413c0f719adef6aac277969c2c627a82b835d21f2e14a5a40f40c",
         "assets/js/date-picker.mjs": "f2eb49279a81ba810499b12deea80c3ddfe15d342dc8bd651c76275636a0f4c2",
         "app/Service/EngagementWrite.php": "2936e68d516f8813ffc748fe4e2d1cc59628595615887989640facdca4d0b8c3",
         "templates/engagement_schedule_form.php": "f0a208d62467235885eff933b86493bf33ba5bd9c123cefa33eba3644ca37520"
@@ -265,7 +265,7 @@
       "entry": "Calendar → Create Subscription",
       "condition": "Private subscriptions require a direct sign-in to the Account. Create Private Link must be selected by the user. Save This New Link and its copy control appear only after creation. The URL is secret; never collect it.",
       "source_files": {
-        "view_calendar.php": "82b40679751339d1ebd5e1848eb6bc351c33938a9e4e584a5dde3ed8f2f6e63b"
+        "view_calendar.php": "6b00d37f8480eb709d637343254e2e95846252764c0cc8dd25dca8c1c034aa6b"
       },
       "controls": {
         "calendar-device": {
@@ -315,8 +315,8 @@
       "entry": "Tasks → + New Task, or event → Tasks → Add Task.",
       "condition": "Select Tasks before using the Add Task link inside its panel.",
       "source_files": {
-        "tasks.php": "b23dbc8da76ac407004ae9796b8eee713588b11177fd1c028d5156901f6639f5",
-        "view_engagement.php": "f0c9ba0f9a89e1b976cf915cf6372846d20e2c42ef31922f5042457553667aef"
+        "tasks.php": "58350b62fe099d5b5139b1d3011cddb3c32f438359fc668793258af8117f197f",
+        "view_engagement.php": "61ffb8ba67ac7cfda7b032152c260623308259ca189a98cb7067162682d807de"
       },
       "controls": {
         "tasks-tab": {
@@ -424,7 +424,7 @@
       "condition": "Only the signed-in owner can select unclaimed Available expenses or edit an active draft. Mileage must have an Ending Odometer Reading before selection or addition to a request; incomplete mileage is excluded.",
       "source_files": {
         "reimbursements.php": "ae6ec6934271adc82bb5e02c36beee0cd757b4584f2379d02c83729656617f7d",
-        "reimbursement_request.php": "7507103fb7834425f346bd967751b7e752651415416bbd6ecdee12f2ca551d8b",
+        "reimbursement_request.php": "c67ac9cb615c982392fba325b3664716a24cdd90d5143dbdf8a78e8dc7cd88db",
         "reimbursement_requests.php": "264334eedc0e3daac15d2ab93718b53cd742074dc86099002d47b9bbdf7372c6",
         "assets/js/date-picker.mjs": "f2eb49279a81ba810499b12deea80c3ddfe15d342dc8bd651c76275636a0f4c2"
       },
@@ -474,9 +474,9 @@
       "entry": "Requests → Submit icon on your active draft, or request → Review and Submit",
       "condition": "Review recipients, expense descriptions below each Merchant / Payee in the email preview, report PDF, expense CSV, and receipts before confirming. Reduce Photo Sizes creates smaller email copies without changing original uploads; download the package and check receipt readability. Submission queues email and locks content.",
       "source_files": {
-        "reimbursement_submit.php": "04df7787cf94db98daec9d2345cc50d38fcf722cb1f6cd75969b63a9a1b092f1",
-        "reimbursement_submission_helpers.php": "f064cc7dabb925c4fc6f07e3e70e72d59fd12d187895ecbb2b469e9a6a726046",
-        "reimbursement_request.php": "7507103fb7834425f346bd967751b7e752651415416bbd6ecdee12f2ca551d8b",
+        "reimbursement_submit.php": "7e06bd017aca13aeaa37885bf489317a2ff6eb66d0453ec2a910d60003fd06a8",
+        "reimbursement_submission_helpers.php": "4a94ad143b9c2308c32159b7d1555779d9e6a4bd7155bc19cae6574735451896",
+        "reimbursement_request.php": "c67ac9cb615c982392fba325b3664716a24cdd90d5143dbdf8a78e8dc7cd88db",
         "reimbursement_photo_helpers.php": "ac4c993d867110a05f8183b01fb6391209a9d34a652a24899cb4f5f063cec499",
         "reimbursement_workflow_helpers.php": "2cbe107d07727b9767ec39969d45786e765d91eb8488252ef2970a698e32883c"
       },
@@ -544,8 +544,8 @@
       "entry": "Engagements → event → Presentations → Edit Presentations → bottom of the intended saved presentation block",
       "condition": "Only administrators can permanently delete a saved presentation, after fresh administrator confirmation. Editors may archive instead. Archive/Delete do not save unrelated edits. Remove on an unsaved block and file-removal checkboxes are separate actions. Confirm only the intended presentation; the coach must not select a Delete button among multiple blocks.",
       "source_files": {
-        "view_engagement.php": "f0c9ba0f9a89e1b976cf915cf6372846d20e2c42ef31922f5042457553667aef",
-        "edit_engagement.php": "592de54aabc9d467691316ae4fac1b713f935a04e63b408102561e2e800deddb",
+        "view_engagement.php": "61ffb8ba67ac7cfda7b032152c260623308259ca189a98cb7067162682d807de",
+        "edit_engagement.php": "e2258d696bb413c0f719adef6aac277969c2c627a82b835d21f2e14a5a40f40c",
         "templates/presentation_form.php": "00cf4f3a8a4270da20bd5efa0f149b672e3b2d17620a1876fc38f0cc859f63d8",
         "templates/footer.php": "1d217a244076e5ab635b2c4e87e417dc7a0cf202068c063b7302b7117a8df706",
         "assets/js/footer.js": "54ecc19b9767f221be009cfc8daeb6a88c2f93712942c7b882357f34369dc5ad",

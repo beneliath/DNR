@@ -121,12 +121,13 @@ if (isset($_GET['expired'])) {
     <svg class="theme-icon-light" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"/></svg>
     <svg class="theme-icon-dark" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"/></svg>
   </button>
+  <div class="auth-scene sign-in-art"><?php include 'templates/auth-landscape.php'; ?></div>
   <div class="login-container" role="main">
     <div class="auth-brand">
-      <img class="auth-brand-logo" src="<?php echo htmlspecialchars(assetUrl(applicationBrandLogo('light') . '?rev=sidebar-crop-1'), ENT_QUOTES, 'UTF-8'); ?>" data-theme-logo data-light-src="<?php echo htmlspecialchars(assetUrl(applicationBrandLogo('light') . '?rev=sidebar-crop-1'), ENT_QUOTES, 'UTF-8'); ?>" data-dark-src="<?php echo htmlspecialchars(assetUrl(applicationBrandLogo('dark') . '?rev=sidebar-dark-1'), ENT_QUOTES, 'UTF-8'); ?>" alt="<?php echo htmlspecialchars(applicationBrandLabel(), ENT_QUOTES, 'UTF-8'); ?>" width="320" height="55">
+      <img class="auth-brand-logo" src="<?php echo htmlspecialchars(assetUrl(applicationBrandLogo('light') . '?rev=sidebar-crop-1'), ENT_QUOTES, 'UTF-8'); ?>" data-theme-logo data-light-src="<?php echo htmlspecialchars(assetUrl(applicationBrandLogo('light') . '?rev=sidebar-crop-1'), ENT_QUOTES, 'UTF-8'); ?>" data-dark-src="<?php echo htmlspecialchars(assetUrl(applicationBrandLogo('dark') . '?rev=sidebar-dark-1'), ENT_QUOTES, 'UTF-8'); ?>" alt="<?php echo htmlspecialchars(applicationBrandLabel(), ENT_QUOTES, 'UTF-8'); ?>" width="320" height="74">
     </div>
     <h1>Welcome Back</h1>
-    <p class="auth-intro">Sign in to manage organizations, contacts, audience, engagements, speakers and reimbursement requests.</p>
+    <p class="auth-intro">Sign in to your workspace</p>
     <?php if (isset($_GET['database_restored'])): ?>
       <p class="success">The database was restored successfully. All sessions were signed out.</p>
     <?php elseif (isset($_GET['password_recovered'])): ?>
@@ -142,7 +143,12 @@ if (isset($_GET['expired'])) {
 
       <div class="form-group">
         <label for="password">Password</label>
-        <input type="password" name="password" id="password" autocomplete="current-password" maxlength="72" required>
+        <div class="sign-in-password">
+          <input type="password" name="password" id="password" autocomplete="current-password" maxlength="72" required>
+          <button type="button" data-show-password aria-label="Show Password" aria-pressed="false" hidden>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12Q12-4 22 12 12 28 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M3 3l18 18"/></svg>
+          </button>
+        </div>
       </div>
 
       <button type="submit" class="login-button">Sign In</button>

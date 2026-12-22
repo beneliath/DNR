@@ -14,6 +14,13 @@ function expectServiceDatabaseIsolation(bool $condition, string $message): void
 
 $root = dirname(__DIR__);
 $compose = file_get_contents($root . '/docker-compose.yaml');
+foreach (['monitor', 'migrator'] as $job) {
+    $service = explode("\n\n", explode("\n  file-{$job}:\n", $compose, 2)[1], 2)[0];
+    expectServiceDatabaseIsolation(str_contains($service, "MYSQL_USER: dnrfile{$job}")
+        && str_contains($service, "secrets: [dnr_mysql_file_{$job}_password]")
+        && !preg_match('/app-environment|dnr_mysql_app_password|dnr_2fa|inbound_routing/', $service),
+        "File {$job} must have only its own scoped database identity.");
+}
 $mail = file_get_contents($root . '/docker-compose.mail.yaml');
 $smtp = file_get_contents($root . '/docker-compose.smtp.yaml');
 $smtpCa = file_get_contents($root . '/docker-compose.smtp-ca.yaml');
@@ -89,13 +96,19 @@ expectServiceDatabaseIsolation(
         && !str_contains($grants, 'GRANT SELECT, INSERT, UPDATE, DELETE ON `${MYSQL_DATABASE}`.email_outbox TO'),
     'the web account should not read encrypted payloads, and the mail worker should receive only scoped reminder data and user state.'
 );
+$notificationReviewGrants = [];
+$columnScopedReview = count($webNotificationGrants) === 1
+    && preg_match('/^GRANT SELECT \(([^)]+)\), UPDATE \(([^)]+)\) ON /', trim($webNotificationGrants[0]), $notificationReviewGrants) === 1;
+$reviewSelect = explode(',', $notificationReviewGrants[1] ?? '');
+$reviewUpdate = explode(',', $notificationReviewGrants[2] ?? '');
 expectServiceDatabaseIsolation(
-    count($webNotificationGrants) === 1
-        && str_starts_with(trim($webNotificationGrants[0]), 'GRANT SELECT (status,next_attempt_at,processing_started_at,created_at,updated_at) ON ')
-        && str_contains($grants, 'GRANT SELECT, INSERT, UPDATE ON')
-        && str_contains($grants, '.notification_outbox TO')
-        && str_contains($grants, "TO '\${mail_dispatch_user}'@'%';"),
-    'only the outbound-mail identity should schedule and mutate the notification outbox.'
+    $columnScopedReview
+        && array_diff($reviewSelect, explode(',', 'id,user_id,notification_type,digest_date,status,attempts,smtp_message_id,delivery_started_at,sent_at,last_error,next_attempt_at,processing_started_at,created_at,updated_at,reconciled_at,reconciled_by,reconciled_by_label,reconciliation_outcome,reconciliation_note')) === []
+        && array_diff($reviewUpdate, explode(',', 'status,sent_at,payload_ciphertext,reconciled_at,reconciled_by,reconciled_by_label,reconciliation_outcome,reconciliation_note')) === []
+        && str_contains($mailDispatchGrantSection, 'GRANT SELECT, INSERT, UPDATE ON')
+        && str_contains($mailDispatchGrantSection, '.notification_outbox TO')
+        && str_contains($mailDispatchGrantSection, "TO '\${mail_dispatch_user}'@'%';"),
+    'only dispatch may schedule task mail; web reconciliation must use narrow columns without reading payloads or claim tokens.'
 );
 expectServiceDatabaseIsolation(
     str_contains(

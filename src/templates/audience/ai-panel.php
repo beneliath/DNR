@@ -8,7 +8,7 @@
 <p class="ai-disclosure"><?= $aiAnalytics?'Inbox messages are excluded.':'The text you provide and basic brand context go to MOED’s existing AI service. Add only information you intend to use for this request.' ?></p>
 <div class="ai-actions"><button class="primary" data-ai-generate<?= !$aiConfig['enabled']?' disabled':'' ?>><?= $aiAnalytics?'Ask Analytics AI':'Generate Suggestions' ?></button><?php if(!$aiAnalytics): ?><button type="button" data-ai-checks>Check Content</button><?php endif; ?><button type="button" data-ai-stop hidden>Stop</button><?php if(!($aiFullPage??false)): ?><button type="button" data-ai-new>New Request</button><?php endif; ?></div>
 </form>
-<div class="ai-thinking" data-ai-thinking hidden aria-hidden="true"><span class="ai-thinking-dots"><i></i><i></i><i></i></span><span>AI is working on your response…</span></div>
+<div class="ai-thinking" data-ai-thinking hidden aria-hidden="true"><?php include __DIR__.'/ai-thinking-dots.php'; ?><span>AI is working on your response…</span></div>
 <?php if(!$aiConfig['enabled']): ?><p class="audience-notice">AI assistance is not enabled for this deployment.</p><?php endif; ?>
 <p data-ai-status role="status" aria-live="polite"></p>
 <section data-ai-check-result hidden aria-label="Content Checks"></section>

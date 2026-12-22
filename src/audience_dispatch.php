@@ -12,6 +12,15 @@ function audienceDispatchMessageSize(array $message):array
 
 function audienceDispatchEmailHash(string $email):string { return hash('sha256',strtolower(trim($email))); }
 
+/** Preserve the frozen reply choice for the restricted reader without exposing a recipient's snapshot. */
+function audienceCampaignMessageId(array $snapshot, string $kind): string
+{
+    $tracked = !empty($snapshot['reply_to']) && $snapshot['reply_to'] === ($snapshot['draft']['from_email'] ?? '');
+    $prefix = $tracked ? 'mm-reply-' : $kind.'-';
+    $host = $kind === 'resend' ? 'message-monkey.invalid' : parse_url($snapshot['base'], PHP_URL_HOST);
+    return '<'.$prefix.bin2hex(random_bytes($kind === 'resend' ? 20 : 24)).'@'.$host.'>';
+}
+
 /** Deletion remains an import block; only fresh form-confirmed consent permits delivery. */
 function audienceDeletedEmailSuppressionSql(string $contactAlias='c'):string
 {
@@ -114,6 +123,7 @@ function audienceDispatchMessage(array $snapshot,array $context,string $token,st
     $html=null;
     if($snapshot['type']==='plain-text')$text=audienceDesignMerge((string)$draft['text'],$context,false);
     else{
+        audienceGivingLinks($draft['design']);
         $html=$renderDesign?$renderDesign($draft['design'],$context,$variantKey):audienceDesignHtml($draft['design'],$context);
         if(function_exists('audienceCollectionMerge'))$html=audienceCollectionMerge($html,$snapshot,$token,true);
         if (isset($draft['design']['plainText'])) {
@@ -234,6 +244,7 @@ trait AudienceDispatch
         }
         if(($draft['send_time']['delivery']??'')==='timewarp')audienceRecipientDue($draft['send_time'],$draft['send_time']['timezone']);
         if(empty($draft['subject'])||empty($draft['from_email'])||empty($draft['from_name'])||($row['campaign_type']==='plain-text'?empty($draft['text']):empty($draft['design'])))throw new InvalidArgumentException('Complete To, From, Subject, Send time and Content before sending.');
+        if (!empty($draft['design'])) audienceGivingLinks($draft['design']);
         audienceDispatchDue($draft['send_time']??[]);
         $settings=audienceJson($audience['settings_json']);$ready=$this->sendingReadiness($draft['from_email'],$settings);
         if(!$ready['ready'])throw new InvalidArgumentException(implode(' ',$ready['reasons']));
@@ -393,7 +404,7 @@ trait AudienceDispatch
             foreach($fields as$f){$value=$custom[$f['id']]??'';if($value===''||$value===[])$value=$f['default_value'];$context[$f['merge_tag']]=is_array($value)?implode(', ',$value):(string)$value;}
             foreach($tagIds as$t)$context['tag:'.$t]=$memberships[$person['id']]['tag:'.$t]??'';foreach($groupIds as$g)$context['group:'.$g]=$memberships[$person['id']]['group:'.$g]??'';
             $context['__email_format']=$formats[$person['id']]??'html';
-            $token=bin2hex(random_bytes(32));$mid='<mm-'.bin2hex(random_bytes(24)).'@'.parse_url($snapshot['base'],PHP_URL_HOST).'>';
+            $token=bin2hex(random_bytes(32));$mid=audienceCampaignMessageId($snapshot,'mm');
             $recipientDue=$localTimes[$person['timezone']]??$due;
             $render($context,$token,$mid);
             $sealed=['context'=>$context,'token'=>$token];

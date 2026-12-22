@@ -33,6 +33,8 @@ final class DeploymentConfig
         'inbound_email' => [
             'emitted_marker_prefix' => 'DNR',
             'accepted_marker_prefixes' => ['DNR'],
+            'proton_correspondence_account' => '',
+            'proton_correspondence_recipient' => '',
         ],
         'map' => [
             'provider' => 'openstreetmap',
@@ -125,6 +127,7 @@ final class DeploymentConfig
             self::merge(self::DEFAULTS, $configured),
             $environment
         );
+        self::sessionLimits($environment);
         self::validateData($resolved);
         return new self($resolved);
     }
@@ -226,6 +229,26 @@ final class DeploymentConfig
         return $data;
     }
 
+    /**
+     * @param array<string, mixed>|null $environment
+     * @return array{idle:int,absolute:int,rotation:int}
+     */
+    public static function sessionLimits(?array $environment = null): array
+    {
+        $read = static function (string $key, int $default, int $maximum) use ($environment): int {
+            $raw = self::environmentRaw($key, $environment);
+            if ($raw === '' || ($default === 0 && $raw === '0')) return $default;
+            $seconds = filter_var($raw, FILTER_VALIDATE_INT, ['options'=>['min_range'=>300,'max_range'=>$maximum]]);
+            if ($seconds === false) throw new RuntimeException('Invalid session timeout configuration.');
+            return $seconds;
+        };
+        $idle = $read('DNR_SESSION_IDLE_SECONDS', 108000, 108000);
+        // Zero leaves the session on a rolling idle window, without a fixed sign-in deadline.
+        $absolute = $read('DNR_SESSION_ABSOLUTE_SECONDS', 0, PHP_INT_MAX);
+        if ($absolute > 0 && $idle > $absolute) throw new RuntimeException('Session idle limit exceeds absolute lifetime.');
+        return ['idle'=>$idle, 'absolute'=>$absolute, 'rotation'=>$read('DNR_SESSION_ROTATION_SECONDS', 900, 86400)];
+    }
+
     /** @param array<string, mixed> $data */
     private static function validateData(array $data): void
     {
@@ -282,6 +305,12 @@ final class DeploymentConfig
             throw new InvalidArgumentException('map.amazon_style must be Standard, Monochrome, Hybrid, or Satellite.');
         }
 
+        $account = self::pathValue($data, 'inbound_email.proton_correspondence_account');
+        $recipient = self::pathValue($data, 'inbound_email.proton_correspondence_recipient');
+        if (($account !== '' || $recipient !== '') && (!is_string($account) || !preg_match('/\A[a-z][a-z0-9-]{2,63}\z/D', $account)
+            || !is_string($recipient) || strlen($recipient) > 254 || !filter_var($recipient, FILTER_VALIDATE_EMAIL))) {
+            throw new InvalidArgumentException('Proton correspondence requires both an account key and a valid recipient address.');
+        }
         $prefixes = self::pathValue($data, 'inbound_email.accepted_marker_prefixes');
         if (!is_array($prefixes) || !array_is_list($prefixes) || $prefixes === []) {
             throw new InvalidArgumentException('inbound_email.accepted_marker_prefixes must be a non-empty list.');

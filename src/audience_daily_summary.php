@@ -3,49 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__.'/audience_store.php';
 require_once __DIR__.'/email_helpers.php';
-require_once __DIR__.'/email_ascii_footer.php';
-
-/** Names, custom fields and GeoIP labels can themselves contain an email address. */
-function audienceSummaryLabel(mixed $value): string
-{
-    if (!is_string($value) || str_contains($value, '@')) return '';
-    return trim(preg_replace('/\s+/u', ' ', $value) ?? '');
-}
-
-function audienceSummaryAddress(mixed $value): array
-{
-    $parts = audienceAddressParts($value);
-    $city = audienceSummaryLabel($parts['city']);
-    $state = audienceSummaryLabel($parts['region']);
-    if ($city !== '' || $state !== '' || !is_string($value) || str_contains($value, "\n")) {
-        return [$city, $state];
-    }
-
-    // Older Mailchimp imports have a single mailing line. Only use a recognizable
-    // state before a ZIP and a city separable from the street.
-    static $statePattern;
-    if ($statePattern === null) {
-        $states = addressRegionChoices('US');
-        $names = array_merge(array_keys($states), array_column($states, 'name'));
-        $statePattern = '/\b('.implode('|', array_map(static fn(string $name): string => preg_quote($name, '/'), $names)).')\s+\d{5}(?:-\d{4})?\b/i';
-    }
-    if (!preg_match($statePattern, $value, $match, PREG_OFFSET_CAPTURE)) {
-        return ['', ''];
-    }
-    $state = normalizeAddressRegion('US', $match[1][0]);
-    if (!$state) return ['', ''];
-    $beforeState = rtrim(substr($value, 0, $match[1][1]), " ,\t");
-    $segments = explode(',', $beforeState);
-    $lastPart = trim(end($segments));
-    $streetType = '(?:street|st|avenue|ave|road|rd|drive|dr|lane|ln|court|ct|boulevard|blvd|circle|cir|way|parkway|pkwy)';
-    if (preg_match('/(?:\b'.$streetType.'\.?|\bP\.?O\.?\s+Box\s+\d+)\s+(\p{L}[\p{L} .\'’\-]*)$/iuD', $lastPart, $match)
-        && preg_match('/\d/', $lastPart)) {
-        $city = $match[1];
-    } elseif (preg_match('/^\p{L}[\p{L} .\'’\-]*$/uD', $lastPart) && !preg_match('/\b'.$streetType.'\.?$/iuD', $lastPart)) {
-        $city = $lastPart;
-    }
-    return [audienceSummaryLabel($city), $state];
-}
+require_once __DIR__.'/audience_summary_address.php';
 
 function audienceSummaryProfile(array $row, array $fields, bool $includeAddress): array
 {
@@ -85,6 +43,8 @@ function audienceDailySummaryRows(AudienceStore $store, int $from, int $until, i
     $events = $store->all(
         "SELECT e.contact_id, e.event_type, e.details_json, e.created_at,
                 c.first_name, c.last_name, c.custom_json,
+                (SELECT COALESCE(SUM(d.amount),0)*100 FROM marketing_donations d
+                 WHERE d.contact_id=c.id) AS lifetime_giving_cents,
                 CASE WHEN e.event_type='signup-permission' AND e.details_json->>'$.opt_in'='double'
                         AND NOT JSON_CONTAINS_PATH(e.details_json,'one','$.prior_status')
                     THEN COALESCE((
@@ -138,6 +98,7 @@ function audienceDailySummaryRows(AudienceStore $store, int $from, int $until, i
         $groups[$kind][] = [
             'contact_id'=>$contactId, 'name'=>$name, 'address'=>$address,
             'tags'=>array_column($tagsByContact[$contactId] ?? [], 'name'),
+            'lifetime_giving_cents'=>(int) $event['lifetime_giving_cents'],
             'location'=>$place !== '' ? $place : 'Not Recorded',
             'current_estimate'=>$estimatePlace,
             'dbip_location'=>($place !== '' && ($location['source'] ?? '') === 'DB-IP City Lite')
@@ -149,7 +110,7 @@ function audienceDailySummaryRows(AudienceStore $store, int $from, int $until, i
 }
 
 /** Render both MIME alternatives from the same rows and account-scoped links. */
-function audienceDailySummaryEmail(string $audienceName, int $from, int $until, array $groups): array
+function audienceDailySummaryEmail(string $audienceName, int $from, int $until, array $groups, array $totals): array
 {
     $chicago = new DateTimeZone(AUDIENCE_DAILY_SUMMARY_TIME_ZONE);
     $startLabel = (new DateTimeImmutable('@'.$from))->setTimezone($chicago)->format('M j, Y, g:i A T');
@@ -163,10 +124,6 @@ function audienceDailySummaryEmail(string $audienceName, int $from, int $until, 
     $audienceName = audienceSummaryLabel($audienceName) ?: 'Audience';
     $analyticsUrl = applicationPublicUrl('audience.php', ['view'=>'analytics', 'section'=>'audience']);
     $brandLogoUrl = emailBrandLogoUrl();
-    // Local previews can use the hosted MOED artwork while record links stay on localhost.
-    // The transparent PNG is the email version of the Comprehensive User Guide's logo.
-    $monkeyLogoUrl = preg_replace('~/assets/dnr-logo-email\.(?:png|svg)(?:[?#].*)?$~D', '/assets/audience-logo-email.png', $brandLogoUrl, 1, $matched);
-    if (!$matched) $monkeyLogoUrl = applicationPublicUrl('assets/audience-logo-email.png');
     $counts = [];
     foreach (['signup'=>'subscription', 'pending'=>'pending sign-up', 'unsubscribe'=>'unsubscribe'] as $kind => $noun) {
         $n = count($groups[$kind]);
@@ -174,6 +131,19 @@ function audienceDailySummaryEmail(string $audienceName, int $from, int $until, 
     }
     $summary = implode(' · ', $counts);
     $lines = ['MessageMonkey Daily Audience Summary', $audienceName, 'Reporting window (Chicago time)', $window, $summary];
+    $audienceTotals = [
+        'Total Connections'=>$totals['total'],
+        'Subscribed'=>$totals['subscribed'],
+        'Unsubscribed'=>$totals['unsubscribed'],
+        'Non-Subscribed'=>$totals['non_subscribed'],
+        'Total Cleaned'=>$totals['cleaned'],
+        'Total Archived'=>$totals['archived'],
+    ];
+    $lines[] = '';
+    $lines[] = 'Current Audience';
+    foreach ($audienceTotals as $label=>$number) {
+        $lines[] = (in_array($label, ['Subscribed','Unsubscribed','Non-Subscribed'],true) ? '  ' : '').$label.' · '.number_format($number);
+    }
     $usesDbip = false;
     foreach ($sections as $kind => $section) {
         $lines[] = '';
@@ -186,8 +156,11 @@ function audienceDailySummaryEmail(string $audienceName, int $from, int $until, 
             $tags = array_values(array_filter(array_map('audienceSummaryLabel', $row['tags'] ?? []),
                 static fn(string $tag): bool => $tag !== ''));
             $groups[$kind][$index]['tags'] = $tags;
+            $giving = givingUsd($row['lifetime_giving_cents']);
+            $groups[$kind][$index]['lifetime_giving'] = $giving;
             $lines[] = $row['name'].($row['address'] !== '' ? ' · '.$row['address'] : '');
             $lines[] = 'Tags · '.($tags ? implode(', ', $tags) : 'None');
+            $lines[] = 'Lifetime Giving · '.$giving;
             $lines[] = $section['place'].' · '.$row['location'];
             if (!empty($row['current_estimate'])) $lines[] = 'Current IP Estimate · '.$row['current_estimate'];
             $lines[] = $section['action'].' · '.$row['time'];
@@ -196,7 +169,6 @@ function audienceDailySummaryEmail(string $audienceName, int $from, int $until, 
     }
     $lines[] = "\nOpen Audience Analytics\n".$analyticsUrl;
     if ($usesDbip) $lines[] = 'IP Geolocation by DB-IP · https://db-ip.com/';
-    $lines[] = "\n".emailAsciiFooterText();
     $h = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     ob_start();
     require __DIR__.'/templates/audience/daily-summary-email.php';

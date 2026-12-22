@@ -809,7 +809,7 @@
       ]
     },
     "close_engagement.php": {
-      "sha256": "90057a8afc2f7c2f053b1880382cdff12c5796706ce7070e2ff883f608b9125d",
+      "sha256": "75d775ea2e18cf5024f461c6d3e84d5db2cd6ab2d7898ccba6de31050c6dd87b",
       "controls": [
         {
           "kind": "a",
@@ -828,6 +828,10 @@
         {
           "kind": "a",
           "label": "Back to Event Tasks"
+        },
+        {
+          "kind": "a",
+          "label": "Reload Current Report"
         },
         {
           "kind": "label",
@@ -1080,7 +1084,7 @@
       ]
     },
     "convert_inquiry.php": {
-      "sha256": "cad20c634d2717362987da0e065748185fa953558facb806a33f997ad9884c4d",
+      "sha256": "1d5bb842547784eab2742a5a489e9e15aa0f9a278ee03b0d12b453e17eccf9e2",
       "controls": [
         {
           "kind": "a",
@@ -1144,12 +1148,8 @@
       ]
     },
     "dashboard.php": {
-      "sha256": "ef5f97242c9c09e9b6e9e07aa30bbc4ec0c1f9cd095ba21b8390122a5ad80d30",
+      "sha256": "6130dd68100d5ec3e15f9482a45615815d15fa6ed3f5e0c968c60501cc7bd905",
       "controls": [
-        {
-          "kind": "h1",
-          "label": "Good day,"
-        },
         {
           "kind": "a",
           "label": "+ New Inquiry",
@@ -1166,27 +1166,27 @@
         },
         {
           "kind": "a",
-          "label": "\u2261 All Active Tasks"
+          "label": "All Active Tasks"
         },
         {
           "kind": "a",
-          "label": "\u2713 My Active Tasks"
+          "label": "My Active Tasks"
         },
         {
           "kind": "a",
-          "label": "! My Overdue Tasks"
+          "label": "My Overdue Tasks"
         },
         {
           "kind": "a",
-          "label": "\u2197 Booking Inquiries"
+          "label": "Booking Inquiries"
         },
         {
           "kind": "a",
-          "label": "$ Financial Closeouts"
+          "label": "Financial Closeouts"
         },
         {
           "kind": "a",
-          "label": "@ Mail for Review"
+          "label": "Mail for Review"
         },
         {
           "kind": "h2",
@@ -1196,6 +1196,18 @@
         {
           "kind": "a",
           "label": "Open Tasks"
+        },
+        {
+          "kind": "button",
+          "label": "All"
+        },
+        {
+          "kind": "button",
+          "label": "Due Today"
+        },
+        {
+          "kind": "button",
+          "label": "Overdue"
         },
         {
           "kind": "h2",
@@ -1215,6 +1227,14 @@
           "kind": "h3",
           "label": "Event Readiness",
           "id": "event-readiness-heading"
+        },
+        {
+          "kind": "a",
+          "label": "Previous"
+        },
+        {
+          "kind": "a",
+          "label": "Next"
         },
         {
           "kind": "h3",
@@ -1457,7 +1477,7 @@
       ]
     },
     "edit_engagement.php": {
-      "sha256": "592de54aabc9d467691316ae4fac1b713f935a04e63b408102561e2e800deddb",
+      "sha256": "e2258d696bb413c0f719adef6aac277969c2c627a82b835d21f2e14a5a40f40c",
       "controls": [
         {
           "kind": "a",
@@ -1750,7 +1770,7 @@
       ]
     },
     "edit_speaker.php": {
-      "sha256": "15078bc225365263e7f04dc6d4bc503824e1c72bb8d2160d7b6ee7f231a1e4c8",
+      "sha256": "50688bf82688c691c1d9258c14a6005ebebbc72fde892370b2de8119ce69f8a8",
       "controls": [
         {
           "kind": "a",
@@ -1831,7 +1851,7 @@
       ]
     },
     "edit_task.php": {
-      "sha256": "abc52ba46ee9e8cf349b6035e4635bc5f96ecac8591a204d90af49073a895ed4",
+      "sha256": "3c648a50aab0e1f689cf330e5c639e8251ecc5d4d7b412a88445e96d5a77221f",
       "controls": [
         {
           "kind": "a",
@@ -1948,7 +1968,7 @@
       ]
     },
     "email_templates.php": {
-      "sha256": "bf5f029ab80a01449b8e35a7c3409fb69e7916e16b8c3d480cc0d67ae06e4bf3",
+      "sha256": "e0cb9bfbad59a6dcfb6efc18d6fa46108b24dafad35b7b01fe0cb6b2fe76d0c9",
       "controls": [
         {
           "kind": "a",
@@ -1986,7 +2006,7 @@
       ]
     },
     "engagements.php": {
-      "sha256": "178dc8aff849cdc1c0044eaba7243e1fb032569eb2f33d98ab485574808810f3",
+      "sha256": "b4f643d9f6325f776dd1ed28c716713b77ae9ed0c5c0206aebe515895352d871",
       "controls": [
         {
           "kind": "a",
@@ -2079,7 +2099,7 @@
       ]
     },
     "inbound_mail.php": {
-      "sha256": "10a73c4b10532b1b7a74807ab9b4d49ef71f0ccd7d3b8e0517a0f5135e33383f",
+      "sha256": "c8719f4114bcdae46865f8a3fdf385c8799d2a774a4b4bfbc0825bbb7ca23a62",
       "controls": [
         {
           "kind": "h1",
@@ -2200,7 +2220,7 @@
       ]
     },
     "index.php": {
-      "sha256": "f195fe0692dc254e97ead8ac2031589bf6e22a01aae88f33b7cd16213dbf213e",
+      "sha256": "2c0d90b4fd12c67a24614d47cc6247ac4d7879cf4bad11c93f8605ab55483472",
       "controls": [
         {
           "kind": "a",
@@ -2326,7 +2346,7 @@
       ]
     },
     "inquiries.php": {
-      "sha256": "bafe4631693fb81a3b7062f0c9f0a717883c00ef03de6b641d640e5156208fe8",
+      "sha256": "8a3c5a787bb3290e31984fc96faeb9f0d8849277a2b11e14e3c3916d5e48426a",
       "controls": [
         {
           "kind": "a",
@@ -2343,7 +2363,7 @@
         },
         {
           "kind": "label",
-          "label": "OwnerAllMine & UnassignedMy InquiriesUnassigned"
+          "label": "OwnerAll OwnersMine & UnassignedMy InquiriesUnassigned"
         },
         {
           "kind": "label",
@@ -2390,7 +2410,7 @@
       ]
     },
     "login.php": {
-      "sha256": "64b4b9d40715c6054cc199e6b79e08cba7456d121ab0826ad99fc960662d4be1",
+      "sha256": "014ba12848922e667a847a8dd063aa677349b3723b7f8a9a6783f128dabdb297",
       "controls": [
         {
           "kind": "h1",
@@ -2657,6 +2677,76 @@
         }
       ]
     },
+    "media.php": {
+      "sha256": "bf4169c8463d4189aaaab3b9434559a3ed514cd6c6b9081a549f77b79eac6fb2",
+      "controls": [
+        {
+          "kind": "a",
+          "label": "Media",
+          "href": "media.php"
+        },
+        {
+          "kind": "a",
+          "label": "Add a speaker",
+          "href": "edit_speaker.php"
+        },
+        {
+          "kind": "label",
+          "label": "Post Title",
+          "for": "media-title"
+        },
+        {
+          "kind": "label",
+          "label": "Speaker",
+          "for": "media-speaker"
+        },
+        {
+          "kind": "label",
+          "label": "Platform",
+          "for": "media-platform"
+        },
+        {
+          "kind": "label",
+          "label": "Post URL (Optional)",
+          "for": "post-url"
+        },
+        {
+          "kind": "label",
+          "label": "Publication Time (, Optional)",
+          "for": "published-at"
+        },
+        {
+          "kind": "label",
+          "label": "Archive Post"
+        },
+        {
+          "kind": "a",
+          "label": "Cancel",
+          "href": "media.php"
+        },
+        {
+          "kind": "a",
+          "label": "Open Post",
+          "href": ""
+        },
+        {
+          "kind": "a",
+          "label": "Edit Post"
+        },
+        {
+          "kind": "a",
+          "label": "View Statistics"
+        },
+        {
+          "kind": "a",
+          "label": "Speaker Statistics"
+        },
+        {
+          "kind": "h2",
+          "label": "Links and QR Codes"
+        }
+      ]
+    },
     "network_diagnostics.php": {
       "sha256": "95b24709dc821d14fa111ff00f99240df2de3830ca057adba396ab1a22de5d4f",
       "controls": [
@@ -2739,7 +2829,7 @@
       ]
     },
     "organizations.php": {
-      "sha256": "b2b86fc7723dec8820aef2132cd1e467edbcc3a385664c6d2d803053b7c95d1e",
+      "sha256": "1f47c04e53ab43dec5482d5dc1fd5a655a05a625b7b52dc1560929da7a0f5620",
       "controls": [
         {
           "kind": "a",
@@ -3290,7 +3380,7 @@
       ]
     },
     "reimbursement_request.php": {
-      "sha256": "7507103fb7834425f346bd967751b7e752651415416bbd6ecdee12f2ca551d8b",
+      "sha256": "c67ac9cb615c982392fba325b3664716a24cdd90d5143dbdf8a78e8dc7cd88db",
       "controls": [
         {
           "kind": "a",
@@ -3531,7 +3621,7 @@
       ]
     },
     "reimbursement_submit.php": {
-      "sha256": "04df7787cf94db98daec9d2345cc50d38fcf722cb1f6cd75969b63a9a1b092f1",
+      "sha256": "7e06bd017aca13aeaa37885bf489317a2ff6eb66d0453ec2a910d60003fd06a8",
       "controls": [
         {
           "kind": "a",
@@ -4033,12 +4123,17 @@
       ]
     },
     "short_links.php": {
-      "sha256": "b530da6adc7db0f18cefa22300ef712222c3a8de4d5f39e62f1fdbfc0738d4c0",
+      "sha256": "4f90a67ac417441d9ef720cc95a6edbc71462f696cf15fd3de55fd48a97ef681",
       "controls": [
         {
           "kind": "a",
           "label": "Speakers",
           "href": "speakers.php"
+        },
+        {
+          "kind": "a",
+          "label": "Media",
+          "href": "media.php"
         },
         {
           "kind": "a",
@@ -4056,12 +4151,34 @@
         },
         {
           "kind": "a",
+          "label": "Giving Response"
+        },
+        {
+          "kind": "a",
+          "label": "Post Statistics"
+        },
+        {
+          "kind": "a",
+          "label": "Back to Post"
+        },
+        {
+          "kind": "a",
+          "label": "Giving Response",
+          "id": "giving-response"
+        },
+        {
+          "kind": "a",
           "label": "Combined Presentation Statistics"
         },
         {
           "kind": "label",
           "label": "Speaker",
           "for": "speaker_filter"
+        },
+        {
+          "kind": "label",
+          "label": "Source",
+          "for": "source_filter"
         },
         {
           "kind": "label",
@@ -4132,6 +4249,10 @@
         {
           "kind": "a",
           "label": "Link Statistics"
+        },
+        {
+          "kind": "a",
+          "label": "Post Statistics"
         },
         {
           "kind": "a",
@@ -4235,8 +4356,47 @@
         }
       ]
     },
+    "task_notification_review.php": {
+      "sha256": "19649ead5fe9c617ab7264dfdd5d4440fd301dcc9ecb0de03b7c854191af0303",
+      "controls": [
+        {
+          "kind": "h1",
+          "label": "Task Notification Review"
+        },
+        {
+          "kind": "a",
+          "label": "Back to Operations",
+          "href": "operations.php"
+        },
+        {
+          "kind": "h2",
+          "label": "Digest \u00b7 Notification #",
+          "id": "notification-"
+        },
+        {
+          "kind": "label",
+          "label": "Reviewed OutcomeChoose an OutcomeProvider Acceptance ConfirmedReviewed \u2014 Outcome Remains Unknown"
+        },
+        {
+          "kind": "label",
+          "label": "Provider Reference or Review Note"
+        },
+        {
+          "kind": "label",
+          "label": "Provider Acceptance Time (UTC, Optional)"
+        },
+        {
+          "kind": "label",
+          "label": "I Checked the Provider Evidence"
+        },
+        {
+          "kind": "button",
+          "label": "Save Reconciliation"
+        }
+      ]
+    },
     "tasks.php": {
-      "sha256": "b23dbc8da76ac407004ae9796b8eee713588b11177fd1c028d5156901f6639f5",
+      "sha256": "58350b62fe099d5b5139b1d3011cddb3c32f438359fc668793258af8117f197f",
       "controls": [
         {
           "kind": "h1",
@@ -4276,6 +4436,11 @@
           "href": ""
         },
         {
+          "kind": "a",
+          "label": "Open Message in MessageMonkey",
+          "href": ""
+        },
+        {
           "kind": "button",
           "label": "Assign to Me"
         }
@@ -4296,7 +4461,7 @@
       ]
     },
     "two_factor_settings.php": {
-      "sha256": "7f1ba88a7867ba359ab0b7a9ff9ea7740ba9368bc1f1839b5c5a27b1b83e2ed0",
+      "sha256": "54ec0001d1b7aa8cea6d44423d0853e4a38e9fe8ec4ca18f0eb33a9b78735c1c",
       "controls": [
         {
           "kind": "h1",
@@ -4336,6 +4501,30 @@
         {
           "kind": "button",
           "label": "Change Password"
+        },
+        {
+          "kind": "h2",
+          "label": "Passkey or Security Key"
+        },
+        {
+          "kind": "label",
+          "label": "Current Password",
+          "for": "key-password"
+        },
+        {
+          "kind": "label",
+          "label": "Current Authenticator Code",
+          "for": "key-code"
+        },
+        {
+          "kind": "button",
+          "label": "Register Key",
+          "name": "action"
+        },
+        {
+          "kind": "button",
+          "label": "Remove Key",
+          "name": "action"
         },
         {
           "kind": "h2",
@@ -4419,11 +4608,15 @@
       ]
     },
     "verify_2fa.php": {
-      "sha256": "aa217ae831a32e515fab3575faa740647d722cbaa2c9e3da002faea9f9551ecc",
+      "sha256": "a0ad8ed96393d4ac308f899bcd226a954a1bfcca20f8dbf67ddbe9cb9912de00",
       "controls": [
         {
           "kind": "h1",
           "label": "Verification"
+        },
+        {
+          "kind": "button",
+          "label": "Use a Passkey or Security Key"
         },
         {
           "kind": "label",
@@ -4459,7 +4652,7 @@
       ]
     },
     "view_calendar.php": {
-      "sha256": "82b40679751339d1ebd5e1848eb6bc351c33938a9e4e584a5dde3ed8f2f6e63b",
+      "sha256": "6b00d37f8480eb709d637343254e2e95846252764c0cc8dd25dca8c1c034aa6b",
       "controls": [
         {
           "kind": "h1",
@@ -4548,7 +4741,7 @@
       ]
     },
     "view_engagement.php": {
-      "sha256": "f0c9ba0f9a89e1b976cf915cf6372846d20e2c42ef31922f5042457553667aef",
+      "sha256": "61ffb8ba67ac7cfda7b032152c260623308259ca189a98cb7067162682d807de",
       "controls": [
         {
           "kind": "a",
@@ -4757,7 +4950,7 @@
       ]
     },
     "view_inquiry.php": {
-      "sha256": "e1a46d10923bb5a2ead8b2b8d6d0cf3f9c8a1ea4646270813432ab6be02faff5",
+      "sha256": "b896041853a126669d35fe1b9d273568c85819264417ad32c7ca3c523aca9e72",
       "controls": [
         {
           "kind": "a",
@@ -4973,7 +5166,7 @@
       ]
     },
     "view_speaker.php": {
-      "sha256": "b35029b56cb342e1d6501bf039d4bb873772f5a75ba9684a6f4deaa7ff9bf438",
+      "sha256": "ce90766c9b04f0c3b46ffe11ecfc9274ecf1a947ab4f3cee92e718a2ed79f60c",
       "controls": [
         {
           "kind": "a",
@@ -4982,7 +5175,7 @@
         },
         {
           "kind": "a",
-          "label": "Engagement"
+          "label": "Statistics"
         },
         {
           "kind": "h2",

@@ -111,13 +111,14 @@ function audienceReadXlsx(string $path): array
         if ($csv === false) throw new RuntimeException('Unable to stage the workbook import.');
         $rowDepth = null; $cellDepth = null; $captureDepth = null; $phoneticDepth = null;
         $row = []; $column = 0; $kind = ''; $value = ''; $cellBytes = 0; $cells = 0; $rows = 0;
-        $finishCell = static function (string $cellKind, string $cellValue, int $cellColumn) use (&$cellDepth, &$captureDepth, &$row, &$shared): void {
+        /** @param array<int, string> $cellRow */
+        $finishCell = static function (array &$cellRow, string $cellKind, string $cellValue, int $cellColumn) use (&$cellDepth, &$captureDepth, &$shared): void {
             if ($cellKind === 's') {
                 $index = trim($cellValue);
                 if (!ctype_digit($index) || strlen($index) > 7 || !array_key_exists((int) $index, $shared)) throw new InvalidArgumentException('The workbook references a missing shared string.');
                 $cellValue = $shared[(int) $index];
             }
-            $row[$cellColumn - 1] = $cellValue; $cellDepth = null; $captureDepth = null;
+            $cellRow[$cellColumn - 1] = $cellValue; $cellDepth = null; $captureDepth = null;
         };
         foreach (audienceXlsxNodes($zip, $target, 80 * 1024 * 1024, $nodes) as $node) {
             if ($node->nodeType === XMLReader::ELEMENT) {
@@ -135,7 +136,7 @@ function audienceReadXlsx(string $path): array
                     if ($nextColumn > 200 || isset($row[$nextColumn - 1])) throw new InvalidArgumentException('Use no more than 200 distinct columns in each row.');
                     $column = $nextColumn; $cellDepth = $node->depth; $kind = (string) $node->getAttribute('t');
                     $value = ''; $cellBytes = 0; $captureDepth = null; $phoneticDepth = null;
-                    if ($node->isEmptyElement) $finishCell($kind, $value, $column);
+                    if ($node->isEmptyElement) $finishCell($row, $kind, $value, $column);
                 } elseif ($cellDepth !== null && $node->localName === 'rPh' && !$node->isEmptyElement) {
                     $phoneticDepth = $node->depth;
                 } elseif ($cellDepth !== null && !$node->isEmptyElement
@@ -149,7 +150,7 @@ function audienceReadXlsx(string $path): array
             } elseif ($node->nodeType === XMLReader::END_ELEMENT) {
                 if ($node->depth === $captureDepth) $captureDepth = null;
                 if ($node->depth === $phoneticDepth) $phoneticDepth = null;
-                if ($node->localName === 'c' && $node->depth === $cellDepth) $finishCell($kind, $value, $column);
+                if ($node->localName === 'c' && $node->depth === $cellDepth) $finishCell($row, $kind, $value, $column);
                 if ($node->localName === 'row' && $node->depth === $rowDepth) {
                     if ($row !== []) {
                         if (++$rows > 50001) throw new InvalidArgumentException('Import up to 50,000 rows at a time.');

@@ -28,8 +28,9 @@ from account_ingress_security import configuration as ingress_security_configura
 from account_map_configuration import primary_amazon_map, with_amazon_map
 
 ACTIVE_SERVICES = ['web', 'downloads', 'backup', 'ingress', 'geocoder', 'mail-dispatch',
-                   'receipt-previews', 'file-monitor', 'audience-jobs', 'data-maintenance', 'account-control']
+                   'receipt-previews', 'document-scanner', 'document-scans', 'file-monitor', 'audience-jobs', 'data-maintenance', 'account-control']
 
+ACCOUNT_IMAGES = {'app':'web', 'database':'db', 'ingress':'ingress', 'scanner':'document-scanner'}
 PRIMARY_DIRECTORY = Path('var/deployment/account-production')
 
 def private_file(path, content):
@@ -55,7 +56,7 @@ def validate_config(config):
     for name in ['primary_web', 'primary_db', 'primary_ingress']:
         if not re.fullmatch(r'[a-z0-9][a-z0-9_.-]{2,100}', config[name]): raise ValueError('Invalid container name')
     if not re.fullmatch(r'[a-f0-9]{40}', config['commit']): raise ValueError('An exact release commit is required')
-    if set(config['images']) != {'app', 'database', 'ingress'}: raise ValueError('Three release images are required')
+    if set(config['images']) != set(ACCOUNT_IMAGES): raise ValueError('Every Account release image is required')
     for image in config['images'].values():
         if not re.fullmatch(r'ghcr.io/[a-z0-9._/-]+@sha256:[a-f0-9]{64}', image): raise ValueError('Use qualified immutable release images')
     ipaddress.ip_address(config['traefik_ip'])
@@ -125,7 +126,7 @@ def labels(config, key, primary=False):
 def account_environment(config, key, primary=False):
     return {'DNR_ACCOUNTS_ENABLED':'1', 'DNR_ACCOUNT_GATEWAY_ENABLED':'1', 'DNR_ACCOUNT_MAIL_ENABLED':'1',
             'DNR_ACCOUNT_MODE':'primary' if primary else 'member', 'DNR_ACCOUNT_KEY':key,
-            'DNR_REQUIRE_HTTPS':'1', 'DNR_PUBLIC_BASE_URL':config['origin']+'/a/'+key,
+            'DNR_REQUIRE_HTTPS':'1', 'DNR_DOCUMENT_SCANNING':'1', 'DNR_PUBLIC_BASE_URL':config['origin']+'/a/'+key,
             'DNR_PRIMARY_PUBLIC_URL':config['origin']+'/a/'+config['primary_key'],
             'DNR_PRIMARY_INTERNAL_URL':config['origin']+'/a/'+config['primary_key'],
             'DNR_GATEWAY_INTERNAL_URL':config['origin'], 'DNR_INBOUND_ADDRESS':config['smtp']['from'],
@@ -292,8 +293,10 @@ def saved_compose(directory, project, metadata):
 def qualify_runtime(directory,document,metadata):
     validate_active_services(document)
     verify_frozen_configuration(directory, document)
+    # Older recovery snapshots predate the qualified scanner. Activation still requires it.
     images = {kind:document['services'][service]['image']
-              for kind,service in [('app','web'),('database','db'),('ingress','ingress')]}
+              for kind,service in ACCOUNT_IMAGES.items()
+              if kind != 'scanner' or service in document['x-moed-active-services']}
     verify_images({'images':images, 'commit':metadata['commit']})
 
 
@@ -305,8 +308,10 @@ def saved_active_services(directory):
 def require_current_runtime(config, directory, metadata):
     """Recovery snapshots are preserved, but stale releases cannot be activated."""
     document = json.loads((directory/'runtime.compose.json').read_text())
+    if document['services']['web'].get('environment', {}).get('DNR_DOCUMENT_SCANNING') != '1':
+        raise ValueError('Requalify the Account with document scanning before activation')
     images = {kind:document['services'][service]['image']
-              for kind,service in [('app','web'),('database','db'),('ingress','ingress')]}
+              for kind,service in ACCOUNT_IMAGES.items()}
     if metadata.get('commit') != config['commit'] or images != config['images']:
         raise ValueError('Account requires a backed-up upgrade to the current qualified release before activation')
 
@@ -317,6 +322,10 @@ def validate_active_services(document):
             or any(not isinstance(s,str) or s not in document['services'] for s in active) \
             or set(active) & {'db','migrator','file-migrator','maintenance','key-rotation'}:
         raise ValueError('Saved active Account service list is invalid')
+    if document['services']['web'].get('environment', {}).get('DNR_DOCUMENT_SCANNING') == '1':
+        if not {'document-scanner','document-scans'}.issubset(active) or (
+                document['services']['document-scans']['environment'].get('DNR_DOCUMENT_SCANNING') != '1'):
+            raise ValueError('Account scanner and queue worker must run together')
     return active
 
 
@@ -428,7 +437,7 @@ def verify_images(config):
 def ready_probe(config, key, public_url=None):
     # Check actual containers as well as the authenticated public route. A saved
     # manifest alone does not establish what is serving the Account now.
-    for kind,service in [('app','web'),('database','db'),('ingress','ingress')]:
+    for kind,service in ACCOUNT_IMAGES.items():
         member = inspect(config['project_prefix']+'-'+key+'-'+service+'-1')
         if member['Config']['Image'] != config['images'][kind] or not member['State']['Running']:
             raise ValueError('Running Account service does not match the current qualified release')
@@ -507,13 +516,16 @@ def prepare_member_runtime(config,key,account,directory,state):
     project=state['project']
     values = account_environment(config,key)
     values.update({'DNR_APP_IMAGE':config['images']['app'], 'DNR_DATABASE_IMAGE':config['images']['database'],
+                   'DNR_SCANNER_IMAGE':config['images']['scanner'],
                    'DNR_INGRESS_IMAGE':config['images']['ingress'], 'DNR_CONFIG_FILE_HOST':str(directory/'application.yaml'),
                    'DNR_BACKEND_SUBNET':state['networks']['backend'], 'DNR_MAIL_TRANSPORT':'smtp',
+                   'DNR_OUTBOUND_EMAIL_POLICY_REQUIRED':'0',
                    'DNR_SMTP_PASSWORD_SECRET_FILE':config['smtp_password_file']})
     for name in ['host','port','encryption','username']: values['DNR_SMTP_'+name.upper()]=str(config['smtp'][name])
+    values['DNR_BACKEND_IP_RANGE']=str(next(ipaddress.ip_network(values['DNR_BACKEND_SUBNET']).subnets()))
     values['DNR_INGRESS_PROXY_IP']=str(ipaddress.ip_network(values['DNR_BACKEND_SUBNET']).network_address+254)
     values['DNR_TRUSTED_PROXY_IPS']+=','+values['DNR_INGRESS_PROXY_IP']
-    for role in ['ROOT','APP','BACKUP','MAINTENANCE','GEOCODER','MAIL_INGEST','MAIL_DISPATCH']:
+    for role in ['ROOT','APP','BACKUP','MAINTENANCE', 'FILE_MONITOR', 'FILE_MIGRATOR','GEOCODER','MAIL_INGEST','MAIL_DISPATCH']:
         path=directory/('mysql_'+role.lower())
         if not path.exists(): private_file(path,secrets.token_hex(32))
         path.chmod(0o444); values['DNR_MYSQL_'+role+'_PASSWORD_FILE']=str(path)
@@ -641,12 +653,14 @@ def main():
     parser.add_argument('--prepare-primary',action='store_true')
     parser.add_argument('--release-manifest',type=Path)
     args=parser.parse_args()
-    config=validate_config(json.loads(args.config.read_text()))
+    config=json.loads(args.config.read_text())
     if args.release_manifest:
         if not args.prepare_primary: raise ValueError('Release manifest requires configuration preparation')
         release=json.loads(args.release_manifest.read_text())
-        config=validate_config({**config,'commit':release['commit'],
-                                'images':{k:release['images'][k] for k in ['app','database','ingress']}})
+        # Replace the prior release inventory before validating an upgrade from three images.
+        config.update(commit=release['commit'], images={k:release['images'][k] for k in ACCOUNT_IMAGES})
+    config=validate_config(config)
+    if args.release_manifest:
         config=retain_primary_control_address(config)
     if args.prepare_primary:
         if args.apply or args.watch: raise ValueError('Preparation cannot apply a deployment')

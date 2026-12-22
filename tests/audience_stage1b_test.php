@@ -60,13 +60,23 @@ $a->processJob($job,1);$a->processJob($job,1);$done=$a->processJob($job,1);$agai
 stageExpect($done['state']==='complete'&&(int)$done['added']===1&&(int)$done['updated']===1&&(int)$done['errors']===1&&$again['processed']===$done['processed'],'Chunk resume/results and idempotence');
 stageExpect($a->person($id)['email_status']==='unsubscribed','Import never resubscribes opted-out connection');
 stageReject(fn()=>$b->job($job));
-$export=$a->queueSelection('export','All connections',$a->where(audienceListFilters([])));$beforeExport=$a->person($id);$a->savePerson(array_replace($beforeExport,['first_name'=>'Changed after snapshot']),$id,(int)$beforeExport['version']);$a->processJob($export);stageExpect((int)$a->job($export)['updated']===2,'Export has matching selected connections');
+$export=$a->queueSelection('export','All connections',$a->where(audienceListFilters([])));
+try{
+$beforeExport=$a->person($id);$a->savePerson(array_replace($beforeExport,['first_name'=>'Changed after snapshot']),$id,(int)$beforeExport['version']);$a->processJob($export);stageExpect((int)$a->job($export)['updated']===2,'Export has matching selected connections');
 $exported=$a->one("SELECT result_json FROM marketing_job_items WHERE job_id=? AND contact_id=?",[$export,$id]);$savedRecord=audienceJson($exported['result_json']);$record=array_combine(audienceExportHeaders($a->job($export)['params'],$savedRecord['status']),$savedRecord['row']);stageExpect($record['First Name']==='Updated'&&$savedRecord['status']==='unsubscribed'&&$record['Score']==='12'&&str_contains($record['TAGS'],'Friends, local'),'Export freezes status, custom fields and tags in Mailchimp columns');
 $undone=$a->undoImport($job);stageExpect($undone['undone']===1&&$a->person($id)['first_name']==='Changed after snapshot','Undo archives new members but does not revert updated existing connections');
 $person=$a->person($id);$a->mutatePerson($id,(int)$person['version'],'delete');stageReject(fn()=>$a->person($id));stageReject(fn()=>$a->savePerson($base));
 stageExpect($a->one('SELECT COUNT(*) n FROM marketing_notes WHERE contact_id=?',[$id])['n']==0,'Deletion removes private notes');
 stageExpect($a->one('SELECT COUNT(*) n FROM marketing_job_items WHERE contact_id=? AND result_json IS NOT NULL',[$id])['n']==0,'Deletion removes exported personal data');
 stageExpect($b->person($bid)['email']==='same@example.com','Deletion stays in its audience');
+}finally{
+    // This snapshot fixture has no authenticated export actor. Retire only its
+    // job, including the archive requeued by erasure, before later worker tests.
+    $db->execute_query("UPDATE marketing_jobs
+        SET state=IF(state IN ('draft','queued','processing'),'cancelled',state),
+            params_json=JSON_SET(params_json,'$.history_deleted',true)
+        WHERE id=? AND audience_id=? AND job_type='export'",[$export,$a->audienceId]);
+}
 $g=$a->saveGroup(['name'=>'Temporary choices','display_type'=>'checkboxes','options'=>[['name'=>'One'],['name'=>'Two']]],0,0);
 $groupData=array_values(array_filter($a->groups(),fn($row)=>(int)$row['id']===$g))[0];
 $probe=$a->savePerson(['email'=>'group-check@example.test','email_status'=>'non-subscribed','group_ids'=>[(int)$groupData['options'][0]['id']]]);

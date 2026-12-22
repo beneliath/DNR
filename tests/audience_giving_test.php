@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once (getenv('DNR_TEST_SOURCE_DIR') ?: __DIR__.'/../src').'/audience_store.php';
+require_once (getenv('DNR_TEST_SOURCE_DIR') ?: __DIR__.'/../src').'/audience_giving_dashboard.php';
 
 function givingExpect(bool $condition, string $message): void
 {
@@ -26,9 +27,33 @@ foreach (['2026-02-30', 'tomorrow', '16:33:42', '2026-12-03 25:01', '2026-12-03T
 givingReject(fn()=>audienceDonationTimestamp('2026-03-08 02:30:00', '', 'America/Chicago'));
 givingReject(fn()=>audienceDonationTimestamp('2026-12-03', '', 'Imaginary/Place'));
 $mapped = ['donation_date'=>'2026-12-03', 'donation_time'=>'16:33:42 -0600 CST', 'donation_amount'=>'$206.47'];
-foreach (['paid', 'batched', ' PAID '] as $status) givingExpect(audienceImportDonation($mapped + ['donation_status'=>$status], ['donation_timezone'=>'UTC'])['amount'] === '206.47', 'Concluded gifts must import.');
-foreach (['pending', 'transfer pending', 'failed', 'refunded', 'disputed', '', 'complete'] as $status) givingExpect(audienceImportDonation($mapped + ['donation_status'=>$status], ['donation_timezone'=>'UTC']) === null, 'Other statuses must never enter giving history.');
+foreach (['paid', 'batched', ' PAID ', ' Transfer Pending ', 'transfer_pending'] as $status) givingExpect(audienceImportDonation($mapped + ['donation_status'=>$status], ['donation_timezone'=>'UTC'])['amount'] === '206.47', 'Processed gifts must import.');
+foreach (['pending', 'failed', 'refunded', 'disputed', '', 'complete'] as $status) givingExpect(audienceImportDonation($mapped + ['donation_status'=>$status], ['donation_timezone'=>'UTC']) === null, 'Other statuses must never enter giving history.');
 givingExpect(audienceImportDonation([], []) === null, 'Existing contact-only imports remain supported.');
 givingExpect(audienceImportDonation(['donation_amount'=>'','donation_date'=>''], ['donation_timezone'=>'UTC']) === null, 'Rows without giving remain valid contact imports.');
 givingReject(fn()=>audienceImportDonation(['donation_amount'=>'10','donation_date'=>''], ['donation_timezone'=>'UTC']));
-echo "Donation amount, date/time, timezone, and concluded-status validation passed.\n";
+$asOf = new DateTimeImmutable('2026-12-20 12:00:00 UTC');
+$monthly = ['status'=>'active','amount_cents'=>2500,'started_at'=>'2024-03-07 12:00:00',
+    'next_at'=>'2027-03-10 12:00:00','cadence'=>"DTSTART:20270310T120000Z\nRRULE:FREQ=MONTHLY;INTERVAL=1;BYMONTHDAY=10"];
+$future = ['next_at'=>'2455-03-10 12:00:00','cadence'=>"DTSTART:24550310T120000Z\nRRULE:FREQ=MONTHLY;INTERVAL=1;BYMONTHDAY=10"] + $monthly;
+$projection = givingScheduleProjections([$monthly,$future,['status'=>'paused']+$monthly,['amount_cents'=>null]+$monthly],$asOf);
+givingExpect($projection['active']===3 && $projection['excludedDates']===1 && $projection['unknown']===1
+    && $projection['forecast']===30000, 'Exclude each schedule only once and keep the provider active count.');
+$flagged = $projection['rows'][0];
+givingExpect($flagged['status']==='active' && $flagged['next_at']===$future['next_at'] && $flagged['amount_cents']===2500
+    && $flagged['annual']===null && $flagged['date_warnings']===['next_at'=>'2455-03-10','recurrence_start'=>'2455-03-10'],
+    'Put suspect schedules first with their original details and no projected amount.');
+foreach ([
+    'next_at'=>['next_at'=>'2031-12-21 00:00:00'],
+    'started_at'=>['started_at'=>'2455-01-01 00:00:00'],
+    'recurrence_start'=>['cadence'=>"DTSTART;VALUE=DATE:24550310\r\nRRULE:FREQ=MONTHLY",'next_at'=>null],
+] as $field=>$change) {
+    $suspect = givingScheduleProjections([$change+$monthly],$asOf);
+    givingExpect(isset($suspect['rows'][0]['date_warnings'][$field]) && $suspect['forecast']===0 && $suspect['excludedDates']===1,
+        'Each implausible date independently prevents a projection.');
+}
+$corrected = givingScheduleProjections([$monthly,['next_at'=>'2031-12-20 23:59:59']+$monthly,
+    ['next_at'=>null,'started_at'=>null,'cadence'=>'FREQ=MONTHLY']+$monthly],$asOf);
+givingExpect($corrected['excludedDates']===0 && $corrected['forecast']===90000 && $corrected['rows'][0]['date_warnings']===[],
+    'Recompute after correction and allow the cutoff day and omitted dates.');
+echo "Donation validation and recurring schedule projections passed.\n";

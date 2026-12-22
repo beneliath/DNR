@@ -22,9 +22,23 @@ function audienceInboxInboundTarget(mysqli $db, array $m): ?array
 function audienceInboxHasCampaignRecipient(array $message, array $source): bool
 {
     if ($source['source'] !== 'email' || (int)$source['reference_id'] !== 0 || !$source['gateway_confirmed']) return false;
-    $address = audienceInboxAddress($message['gateway_address'], currentAccountKey(), (int)$source['id'], accountMailSigningKey());
-    return in_array($address, inboundEmailDecodeAddressList($message['to_addresses']), true)
-        || in_array($address, inboundEmailDecodeAddressList($message['cc_addresses']), true);
+    return audienceInboxHasRouteRecipient($message, (int)$source['id']);
+}
+
+/** Apply the same content, size and scanner checks to queued mail and Bridge label imports. */
+function audienceInboxInboundContent(string $text, array $names, array $parts): array
+{
+    $attachments = [];
+    foreach ($parts as $part) {
+        try {
+            $attachments[] = audienceInboxAttachment($part['filename'], $part['content']);
+        } catch (InvalidArgumentException) {
+            // Keep a missing-file notice in place of an unsafe download.
+        }
+    }
+    $missing = array_diff($names, array_column($attachments, 'filename'));
+    if ($missing) $text .= "\n\nAttachments not retained (unsupported type or size): ".implode(', ', $missing);
+    return [$text, $attachments];
 }
 
 /** Consume a signed Inbox route before the ordinary Engagement/Inquiry filing path. */
@@ -47,10 +61,8 @@ function processAudienceInboxInbound(mysqli $db,int $id):?string
     if(!$source['gateway_confirmed'])return $review('The receiving test passed. An administrator must connect Inbox email routing in Sources before this message can be filed.');
     if(audienceInboxAutoReply($m['raw_headers'])){$db->execute_query("UPDATE inbound_email_messages SET status='rejected',review_reason='Automatic reply filtered from MessageMonkey Inbox.',processing_started_at=NULL WHERE id=? AND status IN ('pending','processing','review')",[$id]);return 'rejected';}
     $thread=$source['source']==='thread'?(int)$source['reference_id']:0;
-    $attachments=[];$retained=[];
-    // Parts have already passed the receiving parser's raw and aggregate size bounds.
-    foreach($db->execute_query('SELECT filename,content FROM marketing_inbox_inbound_parts WHERE inbound_id=? ORDER BY part_number',[$id])->fetch_all(MYSQLI_ASSOC)as$a){try{$file=audienceInboxAttachment($a['filename'],$a['content']);$attachments[]=$file;$retained[]=$file['filename'];}catch(InvalidArgumentException){/* Retain the explicit missing-file notice, never an unsafe download. */}}
-    $missing=array_diff(inboundEmailDecodeStringList($m['attachment_names']),$retained);$text=$m['body_text'];if($missing)$text.="\n\nAttachments not retained (unsupported type or size): ".implode(', ',$missing);
+    $parts = $db->execute_query('SELECT filename,content FROM marketing_inbox_inbound_parts WHERE inbound_id=? ORDER BY part_number',[$id])->fetch_all(MYSQLI_ASSOC);
+    [$text, $attachments] = audienceInboxInboundContent($m['body_text'], inboundEmailDecodeStringList($m['attachment_names']), $parts);
     if (!$verified && strlen($text) > AUDIENCE_INBOX_TEXT_BYTES) {
         $notice = "\n\n[Long reply shortened here. The full text is retained in inbound message #".$id.'.]';
         $text = mb_strcut($text, 0, AUDIENCE_INBOX_TEXT_BYTES - strlen($notice), 'UTF-8').$notice;
@@ -73,14 +85,59 @@ function processAudienceInboxInbound(mysqli $db,int $id):?string
     });
 }
 
-/** Dispatch-time consent, identity and staff authorization are rechecked, independent of the web UI. */
-function audienceInboxServiceReady(mysqli $db,array $job,array $message):void
+function audienceInboxAlertUrl(int $threadId): string
 {
-    if(!audienceInboxInstalled($db))throw new DomainException('Inbox is unavailable.');
-    if($job['kind']==='inbox-alert'){
-        $user=$db->execute_query("SELECT u.email FROM users u JOIN marketing_inbox_user_settings s ON s.user_id=u.id AND s.audience_id=1 AND s.email_alerts=1 WHERE u.id=? AND u.role IN ('admin','editor') AND u.account_status='active' AND u.email_verified_at IS NOT NULL",[$message['inbox_notification_user']??0])->fetch_assoc();
-        $notification=$db->execute_query('SELECT n.id FROM marketing_inbox_notifications n JOIN marketing_inbox_threads t ON t.audience_id=n.audience_id AND t.id=n.thread_id AND t.status<>\'trash\' JOIN marketing_inbox_user_settings p ON p.audience_id=n.audience_id AND p.user_id=n.user_id AND p.email_alerts=1 WHERE n.audience_id=1 AND n.id=? AND n.user_id=? AND n.read_at IS NULL AND n.created_at>=p.updated_at',[$message['inbox_notification_id']??0,$message['inbox_notification_user']??0])->fetch_assoc();
-        if(!$user||!$notification||strtolower($user['email'])!==strtolower($message['email']))throw new DomainException('The Inbox notification is no longer eligible.');return;
+    return currentAccountPublicUrl() . '/audience.php?view=inbox&thread=' . $threadId;
+}
+
+/** Recheck consent, identity and staff authorization before preparing a message for delivery. */
+function audienceInboxServiceReady(mysqli $db, array $job, array $message, ?DateTimeImmutable $sentAt = null): array
+{
+    if (!audienceInboxInstalled($db)) throw new DomainException('Inbox is unavailable.');
+    if ($job['kind'] === 'inbox-alert' && isset($message['inbox_reply_task_id'])) {
+        // An explicit assignment is independent of the recipient's optional Inbox activity digest.
+        $task = $db->execute_query(
+            "SELECT f.due_date,f.priority,u.email,u.display_timezone,m.direction,m.email_subject
+             FROM follow_up_tasks f JOIN users u ON u.id=f.assigned_to
+             JOIN marketing_inbox_threads t ON t.id=? AND t.audience_id=1 AND t.status<>'trash'
+             ".AudienceStore::INBOX_ACTION_CONTACT_JOIN."
+             JOIN marketing_inbox_messages m ON m.audience_id=t.audience_id AND m.thread_id=t.id
+             JOIN users creator ON creator.id=? AND creator.account_status='active' AND creator.role IN ('admin','editor')
+             WHERE f.id=? AND f.is_archived=0 AND f.status IN ('open','in_progress','waiting')
+               AND m.id=? AND m.direction IN ('inbound','outbound')
+               AND u.id=? AND u.account_status='active' AND u.role IN ('admin','editor') AND u.email_verified_at IS NOT NULL",
+            [$message['inbox_thread_id'], $job['actor_id'], $message['inbox_reply_task_id'],
+                $message['inbox_email_id'], $message['inbox_notification_user']]
+        )->fetch_assoc();
+        if (!$task || strtolower($task['email']) !== $message['email']) {
+            throw new DomainException('This reply task or its assigned recipient is no longer eligible.');
+        }
+        return array_replace($message, audienceInboxReplyTaskEmail(
+            $message['inbox_reply_task_id'], $job['actor_label'], $task['due_date'], $task['priority'],
+            $task['display_timezone'], $sentAt, $message['inbox_reply_task_note'] ?? '',
+            $task['direction'] === 'inbound' && isset($task['email_subject'])
+        ));
+    }
+    if ($job['kind'] === 'inbox-alert') {
+        $notification = $db->execute_query(
+            "SELECT u.email, u.display_timezone, n.thread_id, n.kind
+             FROM marketing_inbox_notifications n
+             JOIN users u ON u.id=n.user_id
+             JOIN marketing_inbox_threads t ON t.audience_id=n.audience_id AND t.id=n.thread_id
+             JOIN marketing_inbox_user_settings p ON p.audience_id=n.audience_id AND p.user_id=n.user_id
+             WHERE n.audience_id=1 AND n.id=? AND n.user_id=? AND n.read_at IS NULL AND t.status<>'trash'
+               AND u.role IN ('admin','editor') AND u.account_status='active' AND u.email_verified_at IS NOT NULL
+               AND p.email_alerts=1 AND n.created_at>=p.updated_at",
+            [$message['inbox_notification_id'] ?? 0, $message['inbox_notification_user'] ?? 0]
+        )->fetch_assoc();
+        if (!$notification || strtolower($notification['email']) !== strtolower($message['email'])) {
+            throw new DomainException('The Inbox notification is no longer eligible.');
+        }
+        // A deferred send can cross 6 PM or follow a change in the recipient's preference.
+        $url = audienceInboxAlertUrl((int) $notification['thread_id']);
+        return array_replace($message, audienceInboxAlertEmail(
+            $url, false, $notification['kind'], $notification['display_timezone'], $sentAt
+        ));
     }
     $actor=$db->execute_query("SELECT id FROM users WHERE id=? AND role IN ('admin','editor') AND account_status='active'",[$job['actor_id']])->fetch_assoc();if(!$actor)throw new DomainException('The sender no longer has Inbox access.');
     $store=new AudienceStore($db,1,(int)$job['actor_id'],'Inbox worker');
@@ -88,10 +145,11 @@ function audienceInboxServiceReady(mysqli $db,array $job,array $message):void
         if (!$store->inboxForwardDeliveryAllowed((int)$job['id'], (int)$message['inbox_thread_id'], $message['email'])) {
             throw new DomainException('This forwarded email or its MOED recipient is no longer available.');
         }
-        return;
+        return $message;
     }
     $eligible=$store->inboxRecipientEligibility(['contact_id'=>$job['contact_id'],'thread_id'=>$message['inbox_thread_id']??0]);
     if($eligible['reasons']||!$eligible['person']||strtolower($eligible['person']['email'])!==strtolower($message['email'])||empty($store->inboxSettings()['gateway_confirmed']))throw new DomainException('Inbox recipient, source, or permissions changed.');
+    return $message;
 }
 function audienceInboxDeliveryMessage(array $message):array
 {
@@ -109,10 +167,10 @@ function audienceInboxDeliveryMessage(array $message):array
     $message['attachments']=[...$files,...audienceInboxAlertInlineImages($message['inline_images']??[])];return $message;
 }
 
-/** Forward one immutable copy through the same configured relay and budget as MOED operational mail. */
-function audienceInboxForwardViaSmtp(mysqli $db, array $message): string
+/** Send internal forwards and task assignments using MOED's operational relay and budget. */
+function audienceInboxInternalViaSmtp(mysqli $db, array $message): string
 {
-    $requirement = audienceInboxForwardSmtpRequirement();
+    $requirement = audienceInboxSmtpRequirement();
     if ($requirement !== null) throw new DomainException($requirement);
     try {
         $smtp = new SmtpSession($db);
@@ -123,8 +181,9 @@ function audienceInboxForwardViaSmtp(mysqli $db, array $message): string
         throw new SmtpPreDataException('Unable to connect to the MOED SMTP relay.', 0, $e);
     }
     try {
-        $smtp->send($message['email'], $message['subject'], $message['text'],
-            messageId: $message['message_id'], attachments: $message['attachments']);
+        $smtp->send($message['email'], $message['subject'], $message['text'], htmlBody: $message['html'] ?? null,
+            messageId: $message['message_id'], attachments: $message['attachments'],
+            progress: smtpDeliveryProgress($db, 'marketing_service_mail', (int) $message['native_service_id'], $message['claim_token']));
         return 'accepted';
     } finally {
         $smtp->close();
@@ -161,8 +220,8 @@ function queueAudienceInboxAlerts(mysqli $db,int $limit=10):int
     foreach($store->all("SELECT n.id FROM marketing_inbox_notifications n JOIN marketing_inbox_threads t ON t.audience_id=n.audience_id AND t.id=n.thread_id AND t.status<>'trash' JOIN marketing_inbox_user_settings p ON p.user_id=n.user_id AND p.audience_id=n.audience_id AND p.email_alerts=1 JOIN users u ON u.id=n.user_id AND u.role IN ('admin','editor') AND u.account_status='active' AND u.email_verified_at IS NOT NULL WHERE n.audience_id=1 AND n.email_checked_at IS NULL AND n.read_at IS NULL AND n.created_at>=p.updated_at AND n.created_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 DAY) ORDER BY n.id LIMIT ".min(20,max(1,$limit)))as$row){
         $count+=$store->transaction(function()use($store,$row,$s){$n=$store->one('SELECT * FROM marketing_inbox_notifications WHERE id=? AND audience_id=1 FOR UPDATE',[$row['id']]);if(!$n||$n['read_at']||$n['email_checked_at'])return 0;
             $u=$store->one("SELECT u.id,u.email FROM users u JOIN marketing_inbox_user_settings p ON p.user_id=u.id AND p.audience_id=1 AND p.email_alerts=1 WHERE u.id=? AND u.role IN ('admin','editor') AND u.account_status='active' AND u.email_verified_at IS NOT NULL",[$n['user_id']]);if(!$u)return 0;
-            $url=rtrim(currentAccountPublicUrl(),'/').'/audience.php?view=inbox&thread='.$n['thread_id'];$messageId='<inbox-alert-'.bin2hex(random_bytes(24)).'@message-monkey.invalid>';
-            $message=['email'=>audienceInboxEmail($u['email'])]+audienceInboxAlertEmail($url,false,$n['kind'])+['from_email'=>$s['from_email'],'from_name'=>'MessageMonkey Inbox','message_id'=>$messageId,'ses_binding'=>audienceSesBinding($s),'inbox_notification_user'=>(int)$u['id'],'inbox_notification_id'=>(int)$n['id']];
+            $url=audienceInboxAlertUrl((int)$n['thread_id']);$messageId='<inbox-alert-'.bin2hex(random_bytes(24)).'@message-monkey.invalid>';
+            $message=['email'=>audienceInboxEmail($u['email'])]+audienceInboxAlertCopy($url,false,$n['kind'])+['from_email'=>$s['from_email'],'from_name'=>'MessageMonkey Inbox','message_id'=>$messageId,'ses_binding'=>audienceSesBinding($s),'inbox_notification_user'=>(int)$u['id'],'inbox_notification_id'=>(int)$n['id']];
             $sealed=\Dnr\Security\ApplicationKey::seal(json_encode(['message'=>$message],JSON_THROW_ON_ERROR));
             $store->write("INSERT INTO marketing_service_mail(audience_id,kind,actor_id,actor_label,operation_key,payload_ciphertext,message_id,next_attempt_at,expires_at) VALUES (1,'inbox-alert',?,'Inbox notifications',?,?,?,UTC_TIMESTAMP(),DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 DAY))",[$u['id'],hash('sha256','inbox-alert:'.$n['id']),$sealed,$messageId]);$mail=(int)$store->db->insert_id;
             $store->write('UPDATE marketing_inbox_notifications SET email_mail_id=?,email_checked_at=UTC_TIMESTAMP() WHERE id=? AND audience_id=1',[$mail,$n['id']]);return 1;

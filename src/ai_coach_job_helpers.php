@@ -23,7 +23,7 @@ function aiCoachEnqueue(mysqli $conn, int $id, array $request): bool
         $count = (int) $conn->query("SELECT COUNT(*) FROM ai_coach_jobs WHERE state IN ('queued','generating')")->fetch_row()[0];
         if ($count >= 8) return false;
         // Analytics includes query planning, semantic validation and an optional clarification check.
-        $seconds=isset($request['analysis_scope'])&&($request['_audience_ai']??null)===1?90:20;
+        $seconds=(isset($request['analysis_scope'])||($request['mode']??'')==='briefing')&&($request['_audience_ai']??null)===1?90:20;
         $conn->execute_query('INSERT INTO ai_coach_jobs(request_id,request_json,deadline_at)
             SELECT id,?,DATE_ADD(created_at, INTERVAL '.$seconds.' SECOND) FROM ai_coach_requests WHERE id=? AND outcome=\'pending\'',
             [json_encode($request, JSON_THROW_ON_ERROR), $id]);
@@ -34,7 +34,7 @@ function aiCoachEnqueue(mysqli $conn, int $id, array $request): bool
 /** Queue terminal replies retain the assistant contract independently of inference. */
 function aiCoachTerminalReply(string $topic, string $reason): array
 {
-    if (in_array($topic, ['audience-ai:analytics', 'audience-ai:content'], true)) {
+    if (in_array($topic, ['audience-ai:analytics', 'audience-ai:content', 'audience-ai:briefing'], true)) {
         $reply = ['purpose'=>'audience-ai', 'mode'=>substr($topic, strlen('audience-ai:')),
             'message'=>$reason === 'cancelled' ? 'This request was stopped.' : 'The AI service did not finish in time. Please try again.',
             'reason'=>$reason, 'sources'=>[], 'question'=>''];

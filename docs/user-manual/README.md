@@ -1,5 +1,124 @@
 # MOED comprehensive PDF manual
 
+## December 21, 2026 · MOED 3.2.15
+
+Chapter 1 shows how to open a page with Quick Jump and where to search
+for notes and email in MessageMonkey. The README appendix explains the
+three Connection Profile badges and the default 90-day activity range.
+The 229-page manual includes 140 figures. Seven also appear online.
+
+To refresh the 460 dpi Quick Jump example in the disposable preview,
+run `scripts/manual/capture.cjs` with `DNR_MANUAL_ONLY=quick-jump`.
+
+## December 20, 2026 · MOED 3.2.4
+
+Chapter 7 follows a reply task from MessageMonkey into My Tasks. It explains
+who sees the assignment instructions, how the row opens the selected message,
+how to edit task notes with the pencil and how the original message link
+stays fixed. It also shows how to find the assignment note, follow a note
+thread, filter the conversation and open the connection in a new tab.
+Chapter 12 explains why Mattermost omits the connection name
+and instructions. The 227-page manual includes 140 figures. Seven also
+appear in the online manual.
+
+Use the [shared Inbox examples](../message-monkey-user-guide/README.md#native-screenshot-workflow)
+for the two new 460 dpi captures. After the `--inbox-examples` seed, check
+that `reply-task` and `reply-task-edit` in `screenshots.json` use its task
+ID. Run `scripts/manual/capture.cjs` with `DNR_MANUAL_ONLY=reply-task,reply-task-edit`.
+The second figure frames the Task section with Original Message and Notes
+visible together. Leave the form unsaved.
+
+## December 19, 2026 · MOED 3.2.2
+
+The 225-page manual includes 139 figures and six online examples at 460 dpi.
+Chapter 1 explains saved light and dark preferences for each screen and
+the seasonal display. Chapter 7 follows a MessageMonkey reply task from
+assignment and notification through the linked email and task completion.
+The mail and administration chapters distinguish the shared correspondence
+mailbox from Chron routing and explain how to check recovery reports.
+New captures show the theme switch, the linked reply task and Operations.
+
+The README appendix explains the two Proton labels, Sent checks, automatic
+matching and manual recovery. Use a fictional address in the source README.
+Check both the printed appendix and the attached Markdown file before
+publishing. The PDF contains a complete copy of the source.
+
+## December 17, 2026 · MOED 3.1.4
+
+Chapter 1 explains how to show sidebar tooltips with the pointer or Tab,
+dismiss them with Esc and open Subsplash Sync with Control + Command + S
+on a Mac. The updated dark mode figure shows a sidebar tooltip at 460 dpi.
+
+## December 16, 2026 · MOED 3.1.0
+
+The 221-page manual includes 138 figures and five online examples at 460 dpi.
+Chapter 1 lists the Mac shortcuts and shows how to open and minimize AI Coach.
+The manual and dark theme figures show the hints that appear when the pointer
+rests on AI Coach or the sidebar theme button.
+Chapter 2 covers Switch Account and Preview Access under Administration.
+Chapter 5 follows a post from creation through sharing, filtering, archiving,
+restoring and permanent deletion. Chapters 6 and 9 show how to compare speaker
+statistics by source and find scheduled posts in cyan on the calendar.
+
+In the disposable MessageMonkey guide preview, run `scripts/manual/seed-media.php`
+after the MOED fixture has created the fictional Alex Morgan speaker. The script
+expects an empty Media list. Capture the Media list, links, archive and both
+statistics views at a desktop width of 1600, and the calendar at 1680.
+`scripts/manual/capture.cjs` reuses the recorded viewport widths by default.
+The `media-list` figure also supplies the online example.
+
+## December 15, 2026 · Presentation Giving Response
+
+The 210-page manual contains 129 figures and four online examples at 460 dpi.
+Chapter 5 covers the expanded Files and QR Codes section, anonymous visit
+locations, the two-hour Donate card and the account-wide donation filter.
+The example shows $342.45 with the filter on and $392.45 with it off.
+
+For the fictional records, follow the [shared giving fixture steps](../message-monkey-user-guide/README.md).
+Set `DNR_MANUAL_RESPONSE_JSON` to the response seed output alongside the
+usual fixture and extra files. Capture `presentations,donate-qr,presentation-giving`
+with `scripts/manual/capture.cjs`. The last capture also supplies the online
+example. The new figures show the locally bundled Inter interface font.
+
+## December 14, 2026 · Violet theme and 460 dpi captures
+
+All 127 figures and the three online examples were recaptured at 460 dpi.
+The guide uses the workspace violet palette. Quick Jump stays light in
+both online themes. The preview used the built-in OpenStreetMap option.
+The role preview and network walkthroughs use a fictional SuperAdmin
+on an isolated primary account.
+
+The [shared guide settings](../../scripts/manual/guide-settings.json) apply
+to all future help captures. Both manual verifiers compare browser dimensions,
+PNG density, source checksums and the actual pixels in each embedded figure.
+They also check the online examples. PNG prediction compresses large figures
+without changing any pixels.
+
+## December 13, 2026 · Themes and notifications
+
+The guide shows the mountain M on the cover, sign-in screen, Dashboard,
+sidebar and phone calendar. It explains the theme indicator, animation controls,
+reduced motion, Daily Digest schedule and how to match a void notice to a
+reimbursement request. The Dashboard examples use fictional tasks and a
+confirmed visit. The screenshots show individual frames of the scenery.
+
+After editing the in-app chapters, run `python3 scripts/manual/export-online.py`.
+When the MOED logo changes, regenerate the artwork before building the PDF.
+The cover uses the light SVG directly. Keep the original capture dates for
+older walkthroughs that still illustrate the same steps.
+
+## December 12, 2026 · Redesigned workspace
+
+The in-app manual and PDF now cover Quick Jump, the password reveal control,
+My Tasks date filters, Financial Closeouts, upcoming visit dates and form
+shortcuts. The fictional dashboard examples include work due today and a
+visit in the next 30 days. Set those dates in the disposable preview before
+recapturing the dashboard. Figures marked `web_example` in `screenshots.json`
+also produce a native-resolution PNG for the online manual under
+`src/assets/docs/examples/`. Capture those examples before the manual itself.
+The PDF uses the native print image. Specialized figures retained from earlier
+previews keep their original capture dates.
+
 The PDF follows the 14 chapters and light-theme palette of `src/help.php`, with
 actual application screenshots, numbered walkthroughs, PDF bookmarks, a clickable
 contents page, related-chapter links, an alphabetical topic finder, and page
@@ -8,7 +127,7 @@ navigation. Text remains searchable and selectable.
 Reference text, the topic finder, and the README use two columns. Walkthrough
 screenshots span the columns for legibility, with their numbered instructions in
 two columns underneath. The cover draws the paths from `src/assets/dnr-logo.svg`
-as native PDF vectors and omits the light asset's white background path.
+as native PDF vectors on a transparent background.
 Screenshots retain the original browser pixels; optional `crop` bounds in
 `screenshots.json` frame complete rows and form sections inside the PDF without
 resampling the source. The builder embeds only the included pixels using lossless
@@ -52,7 +171,7 @@ presentations, actual chunk-upload progress, and receipt-photo reduction. The
 preview uses fictional records, a separate Docker network and volumes, log mail
 transport, and no mail dispatch worker. No production data was changed.
 
-## Current edition
+## Earlier November editions
 
 The **2.11.58** edition documents the red VOID badge and the read-only request
 history. The request owner or an administrator can archive or delete a VOID
@@ -282,7 +401,7 @@ first argument. These scripts are CLI-only and never send mail.
 
 For an individual manual capture, sign in and use the viewport and crop
 described in `screenshots.json`. Capture lossless PNGs at
-435 DPI using 4.53125 device pixels per CSS pixel.
+460 DPI using exactly `460 / 96` device pixels per CSS pixel.
 Crop and omitted-region coordinates refer to source image pixels, so update them
 when replacing a capture at a different resolution. Check the actual image format
 instead of relying on its extension. Export each
@@ -290,7 +409,7 @@ instead of relying on its extension. Export each
 `online-chapters.json`. Do not capture entered passwords or authentication codes.
 
 The CLI capture utility waits for fonts and captures lossless PNGs at a native
-435 DPI using the recorded CSS viewports. It can be run with
+460 DPI using the recorded CSS viewports. It can be run with
 `node scripts/manual/capture.cjs`, supplying:
 
 - `PLAYWRIGHT_MODULE`: installed Playwright module path, if not on Node's path.

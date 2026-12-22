@@ -16,6 +16,20 @@ $behavior = file_get_contents(__DIR__ . '/../src/assets/js/user-manual.js');
 $package = file_get_contents(__DIR__ . '/../package.json');
 $assetCatalog = file_get_contents(__DIR__ . '/../scripts/frontend-assets.mjs');
 
+foreach (['quick-jump', 'task-focus', 'reply-task', 'reply-task-edit', 'new-engagement-toolbar', 'presentation-giving', 'media-list'] as $example) {
+    expectUserManual(str_contains($manual, "renderManualExample('$example',"), "Missing illustrated topic for $example");
+    expectUserManual(is_file(__DIR__ . "/../src/assets/docs/examples/$example.png"), "Missing browser screenshot for $example");
+}
+foreach (['Track a Media Post', 'Speaker Statistics', 'Media Only', 'Administration → Switch Account', 'Control + Enter', 'Control + Command + A', 'Control + Command + S', 'Command + Shift + I'] as $topic) {
+    expectUserManual(str_contains($manual, $topic), "Missing manual guidance for $topic");
+}
+expectUserManual(
+    str_contains($manual, 'Hover over a sidebar entry or use <kbd>Tab</kbd>')
+        && str_contains($manual, 'Press <kbd>Esc</kbd> to dismiss the tooltip.')
+        && str_contains($manual, 'keys beside the menu label')
+        && str_contains($manual, 'Hover over the <strong>AI Coach</strong> button'),
+    'The manual should explain how to reveal navigation and AI Coach shortcuts.'
+);
 foreach ([$manual, $header, $profile, $styles, $behavior, $package] as $source) {
     expectUserManual(is_string($source), 'all manual source files should be readable.');
 }
@@ -143,6 +157,9 @@ expectUserManual(
     str_contains($manual, 'PDF Speaker Notes')
         && str_contains($manual, 'PDF up to 100 MB')
         && str_contains($manual, 'Speaker QR Codes')
+        && str_contains($manual, 'Giving Response for a Presentation')
+        && str_contains($manual, 'Hide Non-First Recurring Gifts')
+        && str_contains($manual, 'Download Selected QR Codes')
         && str_contains($manual, 'website, bio, donations, connection, blog, books, custom links, notes, and PPT Slidedeck')
         && str_contains($manual, '<strong>Copy Link</strong> icon')
         && str_contains($manual, 'Speakers → Edit Speaker → Custom Links')
@@ -270,6 +287,12 @@ expectUserManual(
             $styles
         ) === 1,
     'the manual footer should align with the content-card column on wide screens and return to the page edge when the manual collapses to one column.'
+);
+
+expectUserManual(
+    str_contains($manual, 'href="#manual-end"') && str_contains($manual, 'id="manual-end"')
+        && !str_contains($manual, 'End of User Manual'),
+    'Bottom should retain its scroll target without an extra closing label.'
 );
 
 expectUserManual(

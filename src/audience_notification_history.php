@@ -12,7 +12,9 @@ function audienceNotificationHistoryAvailable(AudienceStore $store):bool
 /** Serialize capture and clearing for this user's audience, including first use. */
 function audienceLockNotificationHistory(AudienceStore $store):array
 {
-    $store->write('INSERT IGNORE INTO marketing_notification_history_state(audience_id,user_id) VALUES (?,?)',[$store->audienceId,$store->actorId]);
+    // Acquire an exclusive lock immediately. INSERT IGNORE lets concurrent polls
+    // hold shared duplicate-key locks that deadlock when FOR UPDATE upgrades them.
+    $store->write('INSERT INTO marketing_notification_history_state(audience_id,user_id) VALUES (?,?) ON DUPLICATE KEY UPDATE user_id=user_id',[$store->audienceId,$store->actorId]);
     return $store->one('SELECT * FROM marketing_notification_history_state WHERE audience_id=? AND user_id=? FOR UPDATE',[$store->audienceId,$store->actorId]);
 }
 
@@ -134,7 +136,7 @@ function audienceNotificationHistoryPresentation(array $item,string $type,?array
             if($record['error_message']!=='')$resultDetail.=($resultDetail!==''?' · ':'').mb_substr($record['error_message'],0,240);
         }else $resultDetail=$record?'Detailed counts are unavailable for this earlier update.':'The original job is no longer available.';
     }elseif($type==='inbox'){
-        $related=$record?($record['subject']!==''?$record['subject']:'Conversation Without a Subject'):'Conversation No Longer Available';
+        $related=$record?($record['subject']!==''?emailSubjectPreview($record['subject']):'Conversation Without a Subject'):'Conversation No Longer Available';
         if($record)$detail=trim($record['sender_name'])!==''?$record['sender_name'].' <'.$record['sender_email'].'>':$record['sender_email'];
         $result=$item['label']==='New internal Inbox comment'?'Comment Added':'Message Received';
     }elseif($type==='contact'){

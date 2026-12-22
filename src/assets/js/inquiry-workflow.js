@@ -2,9 +2,9 @@
     'use strict';
     const taskCount = document.querySelector('[data-conversion-task-count]');
     if (taskCount) {
-        const taskChecks = Array.from(document.querySelectorAll('input[name="task_ids[]"]'));
+        const taskChecks = Array.from(document.querySelectorAll('input[name="task_ids[]"], input[data-moves-linked-task]'));
         const countTasks = function () { taskCount.textContent = String(taskChecks.filter(function (input) { return input.checked; }).length); };
-        taskChecks.forEach(function (input) { input.addEventListener('change', countTasks); });
+        document.querySelectorAll('input[name="task_ids[]"], input[name="next_action_decision"]').forEach(input => input.addEventListener('change', countTasks));
         countTasks();
     }
     const resolution = document.getElementById('next-action-reason');

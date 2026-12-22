@@ -15,10 +15,13 @@ function renderAudienceContactsWorkspace(
     $h = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
     $url = static fn(array $params = []): string => 'audience.php' . ($params ? '?' . http_build_query($params) : '');
     $redirect = $url(['view' => $view]);
-$withDefinitionCounts=$view!=='segments';
-$withArchivedTagCounts = $view === 'tags';
-$tags=$store->tags(true,$withDefinitionCounts,withArchivedCounts:$withArchivedTagCounts);$groups=$store->groups(true,$withDefinitionCounts);$fields=$store->fields();
+// Only the management tables display membership totals. Filters need just the definitions.
+$tags=$store->tags(true,$view==='tags',withArchivedCounts:$view==='tags');
+$groups=$store->groups(true,$view==='groups');
+$fields=$store->fields();
 $catalog = $store->catalogForDefinitions($fields, $tags, $groups);
+// A shared Connections link must not disclose correspondence membership to reviewers.
+if (!$canManage && $view==='contacts') unset($catalog['giving:thank_you']);
 $definitionArchiveAvailable=$store->definitionArchiveAvailable();
 $rules=['match'=>'all','rules'=>[]];$filters=audienceListFilters([]);$segment=null;
 try{
@@ -161,7 +164,9 @@ if(($_GET['export']??'')==='person'){
 }
 if ($isPost) {
     // A submitted operation may have changed the choices or membership counts.
-    $tags=$store->tags(true,$withDefinitionCounts,withArchivedCounts:$withArchivedTagCounts);$groups=$store->groups(true,$withDefinitionCounts);$fields=$store->fields();
+    $tags=$store->tags(true,$view==='tags',withArchivedCounts:$view==='tags');
+    $groups=$store->groups(true,$view==='groups');
+    $fields=$store->fields();
     $catalog = $store->catalogForDefinitions($fields, $tags, $groups);
 }
 $activeTags=array_values(array_filter($tags,static fn($tag)=>empty($tag['archived_at'])));
@@ -172,7 +177,7 @@ $sortColumns=['email','first_name','last_name','all_time_giving','email_status',
 ['sort'=>$sort,'direction'=>$direction]=audienceConnectionSortPreference($_GET,$sortColumns,$view==='contacts'?$actor:0);
 if ($view === 'contacts') {
     $sources=$store->all('SELECT DISTINCT c.source,'.audienceSignupSourceExpression().' source_type FROM marketing_contacts c WHERE c.audience_id=? AND c.deleted_at IS NULL ORDER BY c.source',[$audienceId]);
-    $counts=$store->one("SELECT COALESCE(SUM(is_archived=0),0) records,COALESCE(SUM(is_archived=0 AND email_status IN ('subscribed','unsubscribed','non-subscribed')),0) total,COALESCE(SUM(is_archived=0 AND email_status='subscribed'),0) subscribed,COALESCE(SUM(is_archived=0 AND email_status='unsubscribed'),0) unsubscribed,COALESCE(SUM(is_archived=0 AND email_status='non-subscribed'),0) non_subscribed,COALESCE(SUM(is_archived=0 AND email_status='pending'),0) pending,COALESCE(SUM(is_archived=1),0) archived,COALESCE(SUM(is_archived=0 AND email_status='cleaned'),0) cleaned FROM marketing_contacts WHERE audience_id=? AND deleted_at IS NULL",[$audienceId]);
+    $counts = $store->connectionCounts();
     [$where,$params] = $store->where($filters, $rules, $catalog);
     [$statusWhere,$statusParams]=$store->where(array_replace($filters,['archived'=>'all']),$rules,$catalog);
     $connectionStatusCounts=listStatusCounts($store->db,"FROM marketing_contacts c WHERE $statusWhere",$statusParams,['active'=>'c.is_archived=0','archived'=>'c.is_archived=1']);
@@ -184,19 +189,62 @@ if ($view === 'contacts') {
 }
 $query=$filters+['rules'=>json_encode($rules,JSON_THROW_ON_ERROR),'sort'=>$sort,'direction'=>$direction,'per_page'=>$pageSize];if($segment)$query['segment']=(int)$segment['id'];
 $contact=['id'=>0,'version'=>0,'email'=>'','first_name'=>'','last_name'=>'','email_status'=>'non-subscribed','source'=>'Manual Entry','custom'=>[],'tag_ids'=>[],'group_ids'=>[],'language'=>'','timezone'=>'','is_archived'=>0,'consent_note'=>''];
-$events=[];$notes=[];$interactionHistory=[];$eventTotal=0;$eventSize=audiencePageSize($_GET,'activity_size');$eventPage=max(1,(int)($_GET['activity_page']??1));$tab=\Dnr\Http\RequestInput::enum($_GET,'tab',['overview','insights','notes','giving','settings'],'overview');
-if($view==='contact'&&$id){try{$contact=array_replace($contact,$store->person($id));$eventFilter=audienceText($_GET,'activity_type');$days=(int)($_GET['activity_days']??30);if(!in_array($days,[0,7,30,90,365],true))$days=30;$activityYear=(int)($_GET['activity_year']??0);$activityRange=audienceText($_GET,'activity_range');if(preg_match('/^year:(20[0-9]{2})$/D',$activityRange,$rangeMatch))$activityYear=(int)$rangeMatch[1];elseif(in_array($activityRange,['30','90','0'],true)){$days=(int)$activityRange;$activityYear=0;}if($activityYear<2000||$activityYear>(int)gmdate('Y'))$activityYear=0;$notes=$store->all('SELECT * FROM marketing_notes WHERE contact_id=? ORDER BY id DESC',[$id]);}catch(InvalidArgumentException $e){http_response_code(404);exit($h($e->getMessage()));}}
+$events=[];$notes=[];$interactionHistory=[];$eventTotal=0;
+$tab=\Dnr\Http\RequestInput::enum($_GET,'tab',array_keys(audienceProfileTabs($canManage)),'overview');
 if($view==='contact'&&$id){
-    $profileActivity=$store->personActivity($id,$eventFilter,$days,$activityYear,$eventPage,$canManage,$eventSize);$eventPage=$profileActivity['page'];$events=$profileActivity['rows'];$eventTotal=$profileActivity['total'];$activityYears=$profileActivity['years'];
+    try {
+        $contact=array_replace($contact,$store->person($id));
+        $eventFilter=audienceActivityFilters($_GET);
+        $days=(int)($_GET['activity_days']??90);
+        if(!in_array($days,[0,7,30,90,365],true))$days=90;
+        $activityYear=(int)($_GET['activity_year']??0);
+        $activityRange=audienceText($_GET,'activity_range');
+        if(preg_match('/^year:([1-9][0-9]{3})$/D',$activityRange,$rangeMatch))$activityYear=(int)$rangeMatch[1];
+        elseif(in_array($activityRange,['0','7','30','90','365'],true)){$days=(int)$activityRange;$activityYear=0;}
+        if($activityYear<1000||$activityYear>(int)gmdate('Y'))$activityYear=0;
+        $notes=$store->all('SELECT * FROM marketing_notes WHERE contact_id=? ORDER BY id DESC',[$id]);
+    } catch(InvalidArgumentException $e){http_response_code(404);exit($h($e->getMessage()));}
+    if ($tab === 'overview') {
+        $activityDirection=\Dnr\Http\RequestInput::enum($_GET,'activity_direction',['asc','desc'],'desc');
+        $profileActivity=$store->personActivity($id,$eventFilter,$days,$activityYear,$canManage,$activityDirection);
+        $events=$profileActivity['rows'];$eventTotal=$profileActivity['total'];$activityYears=$profileActivity['years'];
+    }
+    if ($canManage) {
+        $donorLetter = null;
+        $letterId = \Dnr\Http\RequestInput::positiveInt($_GET, 'letter');
+        if ($tab === 'correspondence' && $letterId) {
+            if (isset($_GET['attachment'])) { http_response_code(404); exit('This attachment is unavailable.'); }
+            $donorLetter = $store->personDonorLetter($id, $letterId);
+            if (!$donorLetter) { http_response_code(404); exit('This letter is unavailable.'); }
+        }
+        $correspondence = $store->personCorrespondence($id,
+            \Dnr\Http\RequestInput::positiveInt($_GET,'message_page') ?? 1, audiencePageSize($_GET,'message_size'),
+            includeRows: $tab === 'correspondence' && !$donorLetter);
+    }
     $givingSummary = $store->givingSummary($id);
     $givingManaged = subsplashGivingManaged($store);
     $givingRows = [];
     if ($tab === 'giving') {
+        require_once __DIR__.'/../../audience_giving_dashboard.php';
+        $extendedGiving=$canManage && audienceGivingAnalyticsInstalled($store->db);
+        $givingFunds=$extendedGiving ? givingFundNames($store) : [];
+        $schedules=$extendedGiving ? givingSchedules($store,$id) : ['rows'=>[]];
         $givingSize = audiencePageSize($_GET, 'giving_size');
+        // Show every gift in a short history without changing the saved size on sort links.
+        $givingLimit = $givingSummary['total'] <= AUDIENCE_CONTACT_GIVING_UNPAGED_LIMIT ? AUDIENCE_CONTACT_GIVING_UNPAGED_LIMIT : $givingSize;
         $givingDirection = \Dnr\Http\RequestInput::enum($_GET,'giving_direction',['asc','desc'],'desc');
         $givingOrder = $givingDirection === 'asc' ? 'ASC' : 'DESC';
-        $givingPage = max(1, min(max(1, (int)ceil($givingSummary['total'] / $givingSize)), (int)($_GET['giving_page'] ?? 1)));
-        $givingRows = $store->all("SELECT *,SUM(amount) OVER (ORDER BY donated_at,id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running_total FROM marketing_donations WHERE contact_id=? ORDER BY donated_at $givingOrder,id $givingOrder LIMIT ? OFFSET ?", [$id, $givingSize, ($givingPage - 1) * $givingSize]);
+        $givingPage = max(1, min((int)ceil($givingSummary['total'] / $givingLimit), (int)($_GET['giving_page'] ?? 1)));
+        $activityDonation = \Dnr\Http\RequestInput::positiveInt($_GET, 'donation');
+        $highlightedDonations = [];
+        if ($activityDonation) {
+            $matches = $store->activityDonations($id, $activityDonation, $givingManaged, $givingDirection);
+            if ($matches) {
+                $givingPage = 1 + intdiv((int)$matches[0]['row_num'] - 1, $givingLimit);
+                $highlightedDonations = array_map('intval', array_column($matches, 'id'));
+            }
+        }
+        $givingRows = $store->all("SELECT *,SUM(amount) OVER (ORDER BY donated_at,id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running_total FROM marketing_donations WHERE contact_id=? ORDER BY donated_at $givingOrder,id $givingOrder LIMIT ? OFFSET ?", [$id, $givingLimit, ($givingPage - 1) * $givingLimit]);
     }
     $interactionHistory=$store->personInteractionHistory($id);
     $permissionEvent=$store->permissionEvent($id);
@@ -205,7 +253,7 @@ if($view==='contact'&&$id){
 }
 if($isPost&&$error!==''&&($_POST['action']??'')==='save_person'){$view='contact';$contact=array_replace($contact,array_intersect_key($_POST,$contact));}
 $job=null;if(in_array($view,['job','import'],true)&&$id){try{$job=$store->job($id);}catch(InvalidArgumentException $e){http_response_code(404);exit($h($e->getMessage()));}}
-$pageTitle=match($view){'tags'=>'Tags','groups'=>'Groups','fields'=>'Fields and Merge Tags','segments'=>'Segments','contact'=>$id?'Connection Profile':'Add a Single Connection','settings'=>'Audience Settings','import'=>'Import Connections','jobs'=>(($_GET['kind']??'import')==='export'?'Export History':'Import History'),'job'=>$job['name']??'Operation',default=>$filters['archived']==='1'?'Archived Connections':'Connections'};
+$pageTitle=match($view){'notes'=>'Connection Notes','tags'=>'Tags','groups'=>'Groups','fields'=>'Fields and Merge Tags','segments'=>'Segments','contact'=>$id?'Connection Profile':'Add a Single Connection','settings'=>'Audience Settings','import'=>'Import Connections','jobs'=>(($_GET['kind']??'import')==='export'?'Export History':'Import History'),'job'=>$job['name']??'Operation',default=>$filters['archived']==='1'?'Archived Connections':'Connections'};
 $editorRecovery=null;
 if($isPost&&$error!==''){
     $recoveryDialogs=['save_tag'=>'tag-editor','save_group'=>'group-editor','save_field'=>'field-editor','save_segment'=>'segment-builder','rename_segment'=>'rename-segment','bulk_tag_paste'=>'bulk-tag','unsubscribe_emails'=>'unsubscribe-emails'];
@@ -228,10 +276,10 @@ releaseApplicationSessionLock();
 // Finish segment queries before sending the new page. Normal navigation keeps
 // the previous page and its loading indicator visible during this work.
 if ($view === 'segments') require __DIR__ . '/segments-data.php';
-?>
-<!DOCTYPE html><html lang="en">
-<?php renderPageHead(applicationPageTitle($pageTitle),['styles'=>['assets/css/pages/audience.min.css'],'scripts'=>array_merge(['assets/js/audience.min.js'],$view==='import'?['assets/js/audience-import.min.js']:[])]); ?>
-<?php include dirname(__DIR__, 2).'/templates/audience/workspace.php'; ?>
-</html>
-<?php
+if ($view === 'notes') require __DIR__ . '/notes-data.php';
+
+    $workspacePageTitle = applicationPageTitle($pageTitle);
+    $workspaceHeadOptions = ['styles'=>['assets/css/pages/audience.min.css'],'scripts'=>array_merge(['assets/js/audience.min.js'],$view==='import'?['assets/js/audience-import.min.js']:[])];
+    $workspaceBodyTemplate = 'workspace';
+    require dirname(__DIR__, 2) . '/templates/audience/page.php';
 }

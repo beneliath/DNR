@@ -73,13 +73,13 @@ $originalLog=ini_get('error_log');
 try{
     ini_set('error_log',$diagnosticLog);
     $fakeSes->checkFailure=new \Aws\Exception\AwsException('SECRET provider failure',new \Aws\Command('GetAccount'),[
-        'code'=>'InternalFailure','request_id'=>'worker-request-fixture','response'=>new \GuzzleHttp\Psr7\Response(503),
+        'code'=>'InternalFailure','request_id'=>'27e3bdd3-30c7-4975-89b9-ea91462cb46d','response'=>new \GuzzleHttp\Psr7\Response(503),
     ]);
     $db->query("UPDATE marketing_ses_settings SET checked_at=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 11 MINUTE) WHERE audience_id=1");
     processAudienceSesSetup($db,1,$factory,static fn()=>['v=DMARC1; p=none']);
     $logged=file_get_contents($diagnosticLog);
     if(!str_contains($logged,'"operation":"GetAccount"')||!str_contains($logged,'"http_status":503')
-        ||!str_contains($logged,'"aws_request_id":"worker-request-fixture"')||!str_contains($logged,'"region":"us-east-1"')
+        ||!str_contains($logged,'"aws_request_id":"27e3bdd3-30c7-4975-89b9-ea91462cb46d"')||!str_contains($logged,'"region":"us-east-1"')
         ||str_contains($logged,'SECRET'))throw new RuntimeException('Actual SES check failed to log safe AWS diagnostics.');
 }finally{
     ini_set('error_log',$originalLog);

@@ -73,14 +73,15 @@ function archiveShortLinkStatistics(mysqli $conn, int $batch = 1000): int
     if ($days === false) throw new RuntimeException('Statistics detail retention must be 366–36500 days.');
     $conn->begin_transaction();
     try {
-        $rows = $conn->execute_query('SELECT link_id, visit_hour, browser, os, country, referrer, visits
+        $rows = $conn->execute_query('SELECT link_id, visit_hour, visit_minute, browser, os, country, referrer, region, city, visits
             FROM short_link_stats WHERE visit_hour < DATE_SUB(UTC_TIMESTAMP(), INTERVAL ? DAY)
             ORDER BY visit_hour, link_id LIMIT ? FOR UPDATE', [$days, max(1, min(1000, $batch))])->fetch_all(MYSQLI_ASSOC);
         foreach ($rows as $row) {
-            $conn->execute_query('INSERT INTO short_link_stats_archive (link_id, visit_hour, visits) VALUES (?, ?, ?)
-                ON DUPLICATE KEY UPDATE visits = visits + ?', [$row['link_id'], $row['visit_hour'], $row['visits'], $row['visits']]);
-            $conn->execute_query('DELETE FROM short_link_stats WHERE link_id=? AND visit_hour=? AND browser=? AND os=? AND country=? AND referrer=?',
-                [$row['link_id'], $row['visit_hour'], $row['browser'], $row['os'], $row['country'], $row['referrer']]);
+            $conn->execute_query('INSERT INTO short_link_stats_archive (link_id, visit_hour, visit_minute, visits) VALUES (?, ?, ?, ?)
+                ON DUPLICATE KEY UPDATE visits = visits + ?', [$row['link_id'], $row['visit_hour'], $row['visit_minute'], $row['visits'], $row['visits']]);
+            $conn->execute_query('DELETE FROM short_link_stats WHERE link_id=? AND visit_hour=? AND browser=? AND os=?
+                AND country=? AND referrer=? AND region=? AND city=? AND visit_minute=?',
+                [$row['link_id'], $row['visit_hour'], $row['browser'], $row['os'], $row['country'], $row['referrer'], $row['region'], $row['city'], $row['visit_minute']]);
         }
         $conn->commit();
         return count($rows);

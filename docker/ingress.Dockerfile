@@ -6,10 +6,11 @@ FROM php:8.6.0-apache@sha256:17e914da4f48db2a395f3a9e69206cd311b2d8dfdebc802477a
 RUN apt-get update \
     && apt-get upgrade -y \
     && apt-mark auto $PHPIZE_DEPS \
-    && apt-get autoremove -y --purge \
+    && apt-get purge -y --auto-remove linux-libc-dev \
     && rm -rf /var/lib/apt/lists/* \
     && a2enmod headers proxy proxy_http deflate expires rewrite \
     && a2disconf other-vhosts-access-log \
+    && sed -ri '/^[[:space:]]*CustomLog[[:space:]]/s/^/# /' /etc/apache2/sites-available/*.conf \
     && rm -rf /var/www/html/*
 
 COPY docker/apache-security.conf /etc/apache2/conf-available/zz-dnr-security.conf

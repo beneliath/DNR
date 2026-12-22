@@ -49,6 +49,7 @@ services:
     environment:
       DNR_REQUIRE_HTTPS: "0"
       DNR_MAIL_TRANSPORT: log
+      DNR_OUTBOUND_EMAIL_POLICY_REQUIRED: "1"
   geocoder:
     volumes:
       - ./src:/var/www/html:ro

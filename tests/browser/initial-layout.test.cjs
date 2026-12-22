@@ -64,7 +64,11 @@ const fixtures = [
                         if (reload) await page.reload({waitUntil: 'commit'});
                         else await page.goto(url, {waitUntil: 'commit'});
                         await page.locator('[data-initial-layout-parsed]').waitFor({state: 'attached'});
-                        await page.evaluate(() => new Promise(requestAnimationFrame));
+                        // Compare deferred-script effects with the same fonts on both sides.
+                        await page.evaluate(async () => {
+                            await new Promise(requestAnimationFrame);
+                            await document.fonts.ready;
+                        });
                         const initial = await geometry();
                         const fields = name === 'inquiry' ? await page.locator('.inquiry-form [id]').evaluateAll(nodes => Object.fromEntries(nodes.map(node => {
                             const rect = node.getBoundingClientRect();
@@ -89,6 +93,12 @@ const fixtures = [
                         checks++;
                     }
                     if (name.startsWith('list:') && name !== 'list:audit_log') {
+                        if (name === 'list:inquiries' && width === 390) {
+                            const search = await page.locator('.inquiry-search-field input').boundingBox();
+                            const owner = await page.locator('.inquiry-filter-controls select[name=owner]').boundingBox();
+                            assert.ok(Math.abs(owner.x - search.x) < 1 && Math.abs(owner.width - search.width) < 1,
+                                'Stacked pipeline filters align with the search field');
+                        }
                         if (name !== 'list:speakers') {
                             const badges = page.locator('.list-context-tabs .list-count-badge');
                             assert.deepEqual(await badges.allTextContents(), name === 'list:reimbursement_cost_centers' ? ['1,234','12','0'] : ['1,234','0']);

@@ -3,7 +3,7 @@ declare(strict_types=1);
 require_once __DIR__.'/email_helpers.php';
 
 /** Adapter for setup-only messages. It cannot accept campaign content or recipients. */
-function audienceDeliverSetupMessage(string $kind,?array $message,?mysqli $budgetDb=null):array
+function audienceDeliverSetupMessage(string $kind,?array $message,?mysqli $budgetDb=null,?callable $progress=null):array
 {
     $transport=strtolower(trim((string)(getenv('DNR_MAIL_TRANSPORT')?:'disabled')));
     $from=strtolower(trim((string)(getenv('DNR_MAIL_FROM')?:'')));
@@ -16,7 +16,7 @@ function audienceDeliverSetupMessage(string $kind,?array $message,?mysqli $budge
             if(!$message||!filter_var($message['email']??'',FILTER_VALIDATE_EMAIL)||!preg_match('/^[A-F0-9]{12}$/D',$message['code']??''))throw new InvalidArgumentException('Invalid sender verification payload.');
             $subject='Verify your MessageMonkey sending address';
             $body="Verify access to this email address for MOED MessageMonkey.\n\nVerification code: ".$message['code']."\n\nEnter this code in Email delivery → Verify a Domain. This code expires in 24 hours and can be used once. If you did not request this email, ignore it.\n\nVerifying this address does not subscribe it to audience email.";
-            $session->send($message['email'],$subject,$body);
+            $session->send($message['email'],$subject,$body,progress:$progress);
         }elseif($kind!=='probe')throw new InvalidArgumentException('Invalid setup operation.');
         $receipt['ready']=true;return $receipt;
     }finally{$session->close();}
@@ -28,7 +28,7 @@ function processAudienceDeliverySetup(mysqli $db,int $limit=5,?callable $deliver
     if(accountOutboundMailHeld())return 0;
     if(function_exists('audienceSesInstalled')&&audienceSesInstalled($db))return 0;
     $exists=$db->query("SELECT COUNT(*) n FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='marketing_delivery_setup_jobs'")->fetch_assoc();if((int)$exists['n']!==1)return 0;
-    $deliver??=static fn($kind,$message)=>audienceDeliverSetupMessage($kind,$message,$db);$count=0;$readyClause=audienceMailPolicyAvailable($db)?' AND next_attempt_at<=UTC_TIMESTAMP()':'';
+    $count=0;$readyClause=audienceMailPolicyAvailable($db)?' AND next_attempt_at<=UTC_TIMESTAMP()':'';
     $db->query("UPDATE marketing_delivery_setup_jobs SET state=IF(delivery_started_at IS NULL,'failed','uncertain'),error_message='The setup worker stopped. Request another verification only after checking delivery.',payload_ciphertext='' WHERE audience_id=1 AND state='processing' AND started_at<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 10 MINUTE)");
     $db->query("UPDATE marketing_delivery_setup_jobs SET state='failed',error_message='This request expired. Start a new verification.',payload_ciphertext='' WHERE audience_id=1 AND state='queued' AND expires_at<=UTC_TIMESTAMP()");
     $db->query("UPDATE marketing_delivery_setup_jobs SET payload_ciphertext='' WHERE audience_id=1 AND expires_at<=UTC_TIMESTAMP() AND payload_ciphertext<>''");
@@ -47,7 +47,8 @@ function processAudienceDeliverySetup(mysqli $db,int $limit=5,?callable $deliver
                 $message=json_decode(\Dnr\Security\ApplicationKey::open($job['payload_ciphertext']),true,8,JSON_THROW_ON_ERROR);
             }else $message=null;
             $db->execute_query("UPDATE marketing_delivery_setup_jobs SET delivery_started_at=UTC_TIMESTAMP() WHERE id=? AND claim_token=? AND state='processing'",[$job['id'],$token]);if($db->affected_rows!==1)throw new RuntimeException('The setup claim expired.');
-            $receipt=$deliver($job['job_type'],$message);$accepted=true;
+            $receipt=$deliver!==null ? $deliver($job['job_type'],$message)
+                : audienceDeliverSetupMessage($job['job_type'],$message,$db,smtpDeliveryProgress($db,'marketing_delivery_setup_jobs',(int)$job['id'],$token));$accepted=true;
             if(!is_array($receipt)||!in_array($receipt['transport']??'', ['smtp','log'],true)||!filter_var($receipt['from']??'',FILTER_VALIDATE_EMAIL))throw new RuntimeException('Invalid relay result.');
             $safe=['transport'=>$receipt['transport'],'from'=>$receipt['from'],'tls'=>!empty($receipt['tls']),'ready'=>$receipt['transport']==='smtp'&&!empty($receipt['ready'])];
             $state=$safe['transport']==='smtp'?'accepted':'development';

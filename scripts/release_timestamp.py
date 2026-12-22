@@ -1,6 +1,16 @@
 """Normalize Git's timezone-aware commit dates for release provenance."""
 import datetime
 import sys
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+
+def release_clock(epoch):
+    """Use Chicago wall time for operators, including across midnight and DST."""
+    try:
+        zone = ZoneInfo('America/Chicago')
+    except ZoneInfoNotFoundError:
+        zone = datetime.timezone.utc
+    return datetime.datetime.fromtimestamp(epoch, zone).strftime('%b %d %H:%M:%S %Z')
 
 
 def timestamp_utc(value):

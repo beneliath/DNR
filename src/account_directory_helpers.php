@@ -3,7 +3,8 @@ declare(strict_types=1);
 
 /** An atomic unique key covers both committed and reserved usernames. */
 function claimDirectoryUsername(mysqli $conn, string $key, int $userId, string $username): void {
-    $conn->execute_query('INSERT IGNORE INTO platform_login_claims (username,account_key,user_id) VALUES (?,?,?)', [$username,$key,$userId]);
+    // Lock the existing claim exclusively without replacing its owner.
+    $conn->execute_query('INSERT INTO platform_login_claims (username,account_key,user_id) VALUES (?,?,?) ON DUPLICATE KEY UPDATE username=username', [$username,$key,$userId]);
     $claim = $conn->execute_query('SELECT account_key,user_id FROM platform_login_claims WHERE username=? FOR UPDATE', [$username])->fetch_assoc();
     if (!$claim || $claim['account_key'] !== $key || (int) $claim['user_id'] !== $userId) throw new InvalidArgumentException('That username is unavailable.');
 }

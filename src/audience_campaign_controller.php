@@ -195,7 +195,7 @@ if($view==='campaigns'){
             $campaignRowsById=array_column($rows,null,'id');
         }
         foreach($campaignRowIds as$campaignRowId)if(isset($campaignRowsById[$campaignRowId]))$campaignRows[]=$campaignRowsById[$campaignRowId];
-        $loadCampaignMetrics=fn()=>$runtimeInstalled?$store->analyticsCampaignListMetrics($campaignRowIds):[];
+        $campaignMetrics=$runtimeInstalled?$store->analyticsCampaignListMetrics($campaignRowIds):[];
         $campaignSnapshot=[];
         if($canManage&&$campaignTotal<=5000)foreach($store->all("SELECT c.id,c.version FROM marketing_campaigns c WHERE $campaignWhere",$campaignParams)as$row)$campaignSnapshot[$row['id']]=(int)$row['version'];
     }
@@ -286,6 +286,11 @@ if($campaign&&$dispatchInstalled){
                 }
             }
             if($runtimeInstalled)$deliveryReport=$store->deliveryReport((int)$delivery['id']);
+            if ($runtimeInstalled && $canManage && audienceGivingAnalyticsInstalled($store->db) && empty($delivery['flow_run_id'])) {
+                require_once __DIR__.'/audience_campaign_giving.php';
+                $givingDays=audienceResponseDays($_GET);
+                $givingResponse=audienceCampaignGiving($store,(int)$delivery['id'],$deliverySnapshot,$givingDays);
+            }
             $deliveryCounts=$store->campaignDeliveryCounts((int)$delivery['id']);
             $deliveryReviewedCount=(int)$store->one("SELECT COUNT(*) n FROM marketing_campaign_recipients WHERE audience_id=? AND delivery_id=? AND state='uncertain' AND uncertainty_reviewed_at IS NOT NULL",[$audienceId,$delivery['id']])['n'];
             if($canDelete)$deliveryUncertainReviewIds=array_map('intval',array_column($store->all("SELECT id FROM marketing_campaign_recipients WHERE audience_id=? AND delivery_id=? AND state='uncertain' AND uncertainty_reviewed_at IS NULL ORDER BY id LIMIT 10000",[$audienceId,$delivery['id']]),'id'));
@@ -309,10 +314,9 @@ $sesSettings=$sesInstalled?$store->sesSettings():[];
 $managerUrl=static fn(array $changes=[])=>$url(array_replace(['view'=>$view,'id'=>$plan['id']??0,'month'=>$month->format('Y-m'),'planner_layout'=>$plannerLayout,'scale'=>$plannerScale,'day'=>$plannerDate,'holidays'=>$campaignFilters['holidays'],'plan_search'=>$planSearch??'','plan_sort'=>$planSort??'updated_at','plan_direction'=>$planDirection??'desc','plan_size'=>$planSize??25,'plan_trash'=>!empty($planArchived)?'1':'0','touchpoint_trash'=>!empty($touchpointArchived)?'1':'0'],$changes));
 $pageTitle=match($view){'campaign','campaign-review','campaign-send','campaign-delivery'=>$campaign['name'],'campaign-manager'=>'Campaign Manager','campaign-plan'=>$plan['name'],'content'=>'Content','brand'=>'Brand Kit','delivery'=>'Email Delivery',default=>'Campaigns'};$csrf=csrfInput();$themeKey=currentAccountKey().':'.$actor.':'.$audienceId;
 releaseApplicationSessionLock();
-?>
-<!DOCTYPE html><html lang="en">
-<?php renderPageHead(applicationPageTitle($pageTitle),['styles'=>['assets/css/pages/audience.min.css',...($view==='campaigns'?['assets/css/pages/audience-campaign-list.min.css']:[])],'scripts'=>['assets/js/audience.min.js','assets/js/audience-designer.min.js']]); ?>
-<?php include __DIR__.'/templates/audience/workspace.php'; ?>
-</html>
 
-<?php } ?>
+    $workspacePageTitle = applicationPageTitle($pageTitle);
+    $workspaceHeadOptions = ['styles'=>['assets/css/pages/audience.min.css',...($view==='campaigns'?['assets/css/pages/audience-campaign-list.min.css']:[])],'scripts'=>['assets/js/audience.min.js','assets/js/audience-designer.min.js']];
+    $workspaceBodyTemplate = 'workspace';
+    require __DIR__ . '/templates/audience/page.php';
+}

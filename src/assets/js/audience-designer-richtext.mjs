@@ -1,3 +1,4 @@
+import { mountRichLinks, normalizeRichLink, validRichLink } from './audience-richtext-links.mjs';
 import { mountTextColor } from './audience-richtext-colors.mjs';
 import { colorSampleSources } from './audience-color-sampler.mjs';
 import { mountRichImageTools, normalizeRichImage } from './audience-richtext-images.mjs';
@@ -5,12 +6,6 @@ import { firstFontFamily, matchingFontChoice } from './audience-designer-fonts.m
 
 const tags = new Set(['p','div','span','font','br','hr','h1','h2','h3','h4','blockquote','strong','b','em','i','u','s','ul','ol','li','a','img']);
 const css = /^(?:color|background-color|font-family|font-size|font-weight|font-style|text-decoration|text-align|direction|line-height|letter-spacing)\s*:/i;
-export function normalizeRichLink(url) {
-  url=url.trim();
-  if(/^[A-Za-z0-9.!#$%&'*+\/=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(url))return 'mailto:'+url;
-  if(/^(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}(?::[0-9]{1,5})?(?:[/?#][^\s<>"\x00-\x1f]*)?$/.test(url))return 'https://'+url;
-  return url;
-}
 export function cleanRichHtml(html, doc = document) {
   const template = doc.createElement('template'); template.innerHTML = html;
   for (const node of [...template.content.querySelectorAll('*')]) {
@@ -23,7 +18,7 @@ export function cleanRichHtml(html, doc = document) {
       const {name, value} = attr;
       if (name === 'style'&&tag!=='img') node.setAttribute(name,value.split(';').filter(part=>css.test(part.trim())&&!/(?:url|expression|javascript|behavior|binding|var\()/i.test(part)).join(';'));
       else if(tag==='img'&&['style','width','align'].includes(name))continue;
-      else if(name==='href'&&tag==='a'&&/^(?:https?:\/\/[^\s<>"\x00-\x1f]+|mailto:[^\s<>"\x00-\x1f]+|tel:[+\d ()-]+|#[a-z][\w-]*|\*\|(?:UNSUB|UPDATE_PROFILE|ARCHIVE|SURVEY:[a-f0-9]{64}|POLL:[a-f0-9]{64}:[0-9]{1,2})\|\*)$/i.test(value))continue;
+      else if(name==='href'&&tag==='a'&&validRichLink(value))continue;
       else if(name==='src'&&tag==='img'&&/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(value))continue;
       else if(name==='alt'&&tag==='img')continue;
       else if(name==='id'&&/^[a-z][\w-]{0,79}$/i.test(value))continue;
@@ -102,7 +97,7 @@ export function colorTextRange(root,range,property,value) {
   const next=document.createRange();next.setStart(selected[0],0);next.setEnd(selected.at(-1),selected.at(-1).length);return next;
 }
 
-export function mountRichText({host,block,makeButton:button,makeElement:el,history,changed,renderCanvas,onSelection,openLink,mergeTags,openImage,fonts,palette=[],sampleSources,onFont=()=>{},formatStyle=tag=>({size:({h1:32,h2:28,h3:24,h4:20})[tag]||16,weight:/^h[1-4]$/.test(tag)?'bold':'normal'})}) {
+export function mountRichText({host,block,makeButton:button,makeElement:el,history,changed,renderCanvas,openLink,mergeTags,openImage,fonts,palette=[],sampleSources,onFont=()=>{},formatStyle=tag=>({size:({h1:32,h2:28,h3:24,h4:20})[tag]||16,weight:/^h[1-4]$/.test(tag)?'bold':'normal'})}) {
   const lifecycle=new AbortController(), {signal}=lifecycle;
   const rich=el('div',undefined,'designer-rich-text');rich.contentEditable='true';rich.setAttribute('role','textbox');rich.setAttribute('aria-label','Text');rich.setAttribute('aria-multiline','true');
   if(block.html)setRichContent(rich,block.html);else (block.text||'').split(/\r?\n/).forEach((line,index)=>{if(index)rich.append(el('br'));rich.append(document.createTextNode(line));});
@@ -175,8 +170,8 @@ export function mountRichText({host,block,makeButton:button,makeElement:el,histo
   const remember=()=>{
     const selection=window.getSelection();
     if(!applying&&document.activeElement===rich&&selection?.rangeCount&&rich.contains(selection.anchorNode)&&rich.contains(selection.focusNode)){
-      range=selection.getRangeAt(0).cloneRange();onSelection(range);
-      syncFont();syncFormat();syncSize();
+      range=selection.getRangeAt(0).cloneRange();
+      syncFont();syncFormat();syncSize();links.reflectSelection();
       for(const [control,name]of stateButtons)control.setAttribute('aria-pressed',String(document.queryCommandState(name)));
     }
   };
@@ -203,7 +198,7 @@ export function mountRichText({host,block,makeButton:button,makeElement:el,histo
     if(target.collapsed){document.execCommand('styleWithCSS',false,true);document.execCommand('bold');return;}
     const nodes=textNodes(target),allBold=nodes.length&&nodes.every(node=>parseFloat(getComputedStyle(node.parentElement).fontWeight)>=600);
     range=colorTextRange(rich,target,'fontWeight',allBold?'normal':'bold');
-    selection.removeAllRanges();selection.addRange(range);onSelection(range);
+    selection.removeAllRanges();selection.addRange(range);
   });
   const format=value=>edit(()=>{
     const tag=value||'div';document.execCommand('formatBlock',false,tag);
@@ -230,7 +225,7 @@ export function mountRichText({host,block,makeButton:button,makeElement:el,histo
     control.onmousedown=e=>{remember();e.preventDefault();};row.append(control);return control;
   };
   for(const [name,label,text]of [['bold','Bold Selection','B'],['italic','Italic Selection','I'],['underline','Underline selection','U']]){const control=tool(label,text,name==='bold'?bold:()=>command(name));control.classList.add('designer-rich-'+name);stateButtons.push([control,name]);}
-  tool('Insert Link','',()=>{remember();openLink();},'link');tool('Remove Link','',()=>command('unlink'),'unlink');
+  const links=mountRichLinks({rich,openLink,tool,edit,command,remember,getRange:()=>range,getImage:()=>imageTools.selected(),textNodes,signal});
   tool('Insert Image from Content Studio','',()=>{remember();openImage(value=>{edit(()=>{const image=document.createElement('img');image.src=value.image;image.alt=value.alt||'';image.width=Math.min(240,Math.max(1,rich.clientWidth-26));normalizeRichImage(image);const target=window.getSelection().getRangeAt(0);target.deleteContents();target.insertNode(image);target.setStartAfter(image);target.collapse(true);imageTools.select(image);});});},'image');
   for(const [name,label,icon]of [['insertOrderedList','Numbered List','numbered'],['insertUnorderedList','Bulleted List','bulleted']]){const control=tool(label,'',()=>command(name),icon);stateButtons.push([control,name]);}
 
@@ -269,7 +264,7 @@ export function mountRichText({host,block,makeButton:button,makeElement:el,histo
     if(rememberSelection)remember();if(!range||!rich.contains(range.commonAncestorContainer))return;
     history();applying=true;
     try{
-      range=colorTextRange(rich,range,property,value);onSelection(range);
+      range=colorTextRange(rich,range,property,value);
       if(focus){rich.focus({preventScroll:true});const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);}
     }finally{applying=false;}
     sync();
@@ -289,8 +284,9 @@ export function mountRichText({host,block,makeButton:button,makeElement:el,histo
     if(!nodes.length){const wrapper=el('div');wrapper.append(...rich.childNodes);rich.append(wrapper);nodes=[wrapper];}
     nodes.forEach(n=>n.style.direction=value);
   });
+  const directions=el('div',undefined,'designer-rich-direction');directions.setAttribute('role','group');directions.setAttribute('aria-label','Text Direction');second.append(directions);row=directions;
   tool('Left to Right Text','¶→',()=>direction('ltr'));tool('Right to Left Text','←¶',()=>direction('rtl'));
-  const alignment=el('div',undefined,'designer-rich-alignment');alignment.setAttribute('role','group');alignment.setAttribute('aria-label','Text Alignment');row.append(alignment);row=alignment;
+  const alignment=el('div',undefined,'designer-rich-alignment');alignment.setAttribute('role','group');alignment.setAttribute('aria-label','Text Alignment');second.append(alignment);row=alignment;
   for(const [name,label,icon]of [['justifyLeft','Align left','left'],['justifyCenter','Align center','center'],['justifyRight','Align right','right'],['justifyFull','Justify text','justify']]){const control=tool(label,'',()=>command(name),icon);stateButtons.push([control,name]);}
   const travel=(from,to)=>{
     if(!from.length)return;history();to.push({html:lastHtml,headingLevel:lastHeadingLevel});const state=from.pop();lastHtml=state.html;lastHeadingLevel=state.headingLevel;if(lastHeadingLevel===undefined)delete block.headingLevel;else block.headingLevel=lastHeadingLevel;setRichContent(rich,lastHtml);range=null;block.html=lastHtml;block.text=rich.innerText;changed();renderCanvas();restore();remember();undo.disabled=!past.length;redo.disabled=!future.length;
@@ -306,6 +302,9 @@ export function mountRichText({host,block,makeButton:button,makeElement:el,histo
   source.oninput=()=>{history();setRichContent(rich,source.value);range=null;sync();};
   host.append(toolbar,rich,source);
   syncFormat();
-  const imageTools=mountRichImageTools({host,rich,makeElement:el,makeButton:button,edit:(fn,options)=>edit(fn,{...options,restoreSelection:false}),history,sync,signal});
-  return ()=>{lifecycle.abort();dialogs.forEach(d=>d.remove());};
+  const imageTools=mountRichImageTools({host,rich,makeElement:el,makeButton:button,edit:(fn,options)=>edit(fn,{...options,restoreSelection:false}),history,sync,links,signal});
+  return {
+    editLinkAt:links.editLinkAt,
+    dispose(){lifecycle.abort();dialogs.forEach(d=>d.remove());}
+  };
 }

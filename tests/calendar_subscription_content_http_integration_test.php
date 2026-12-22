@@ -35,6 +35,7 @@ $userIds = [];
 $userNames = [];
 $sessionId = '';
 $organizationId = 0;
+$mediaIds = [];
 try {
     foreach (['owner', 'other'] as $suffix) {
         $name = 'calendar-content-' . $suffix . '-' . bin2hex(random_bytes(4));
@@ -115,19 +116,61 @@ try {
     $cookie = session_name() . '=' . $sessionId;
     session_write_close();
     expectCalendarContent($request('view_calendar.php?fragment=calendar')['status'] === 302, 'Scrolling fragments require login');
+    expectCalendarContent($request('view_calendar.php?fragment=agenda&day='.$date)['status'] === 302, 'Day agendas require login');
+    expectCalendarContent($request('view_calendar.php?fragment=agenda&day=invalid', null, $cookie)['status'] === 400, 'Reject invalid agenda dates');
+    // Exercise overflow even in an empty database. Other suites may also have
+    // records on the 15th, so check the target day and its full ordered agenda.
+    $crowdedDate = substr($date, 0, 7) . '-15';
+    foreach ([['Calendar <media> fixture', "$crowdedDate 23:59:59", 0],
+              ['Archived media fixture', "$crowdedDate 12:00:00", 1], ['Undated media fixture', null, 0]] as [$title, $published, $archived]) {
+        $conn->execute_query("INSERT INTO media_posts (speaker_id, platform, title, published_at, is_archived)
+            VALUES (?, 'YouTube', ?, ?, ?)", [$speakerId, $title, $published, $archived]);
+        $mediaIds[] = (int) $conn->insert_id;
+    }
+    $mediaPage = $request("view_calendar.php?show=media&day=$crowdedDate", null, $cookie);
+    $mediaDoc = Dom\HTMLDocument::createFromString($mediaPage['body'], LIBXML_NOERROR);
+    $mediaLink = $mediaDoc->querySelector('.calendar-daily-agenda .calendar-event-media[href="media.php?id='.$mediaIds[0].'"]');
+    expectCalendarContent($mediaPage['status'] === 200 && $mediaDoc->querySelector('.calendar-view-filter-media[aria-current="page"]')
+        && $mediaLink && str_contains($mediaLink->textContent, 'Calendar <media> fixture')
+        && str_contains($mediaLink->textContent, 'YouTube') && str_contains($mediaLink->textContent, '11:59 PM')
+        && !str_contains($mediaPage['body'], 'Archived media fixture') && !str_contains($mediaPage['body'], 'Undated media fixture'),
+        'Media filters show dated active posts and link to the post in the daily agenda.');
+    for ($i = 1; $i <= 3; $i++) {
+        $conn->execute_query("INSERT INTO engagements (organization_id,event_title,event_type,confirmation_status,event_start_date,event_end_date)
+            VALUES (?,?,'conference','confirmed',?,?)", [$organizationId, "Preview fixture $i", $crowdedDate, $crowdedDate]);
+    }
+    $titles = static function (Dom\Element $container): array {
+        $items = [];
+        foreach ($container->querySelectorAll('.calendar-item-title') as $title) $items[] = $title->textContent;
+        return $items;
+    };
     foreach ([-1, 0, 1] as $offset) {
-        $visibleDate = (new DateTimeImmutable(substr($date, 0, 7) . '-15'))->modify(sprintf('%+d month', $offset))->format('Y-m-d');
+        $visibleDate = (new DateTimeImmutable($crowdedDate))->modify(sprintf('%+d month', $offset))->format('Y-m-d');
         $conn->execute_query('UPDATE engagements SET event_start_date=?, event_end_date=? WHERE id=?', [$visibleDate, $visibleDate, $engagementId]);
         $conn->execute_query('UPDATE follow_up_tasks SET due_date=? WHERE id=?', [$visibleDate, $taskIds[0]]);
-        $fragmentPath = 'view_calendar.php?fragment=calendar&month=' . substr($visibleDate, 0, 7);
-        $fragment = $request($fragmentPath . '&show=everything', null, $cookie);
-        expectCalendarContent($fragment['status'] === 200, 'Adjacent month fragment must load successfully');
-        expectCalendarContent(str_contains($fragment['body'], 'Calendar event fixture')
-            && str_contains($fragment['body'], 'Calendar work fixture')
-            && str_contains($fragment['body'], 'datetime="' . $visibleDate . '"'), 'Scrolling must return populated event and task cells for each requested month');
-        $eventsOnly = $request($fragmentPath . '&show=events', null, $cookie);
-        expectCalendarContent(str_contains($eventsOnly['body'], 'Calendar event fixture')
-            && !str_contains($eventsOnly['body'], 'Calendar work fixture'), 'Scrolling preserves the selected content filter');
+        foreach (['everything', 'events', 'media'] as $mode) {
+            $fragment = $request('view_calendar.php?fragment=calendar&month='.substr($visibleDate, 0, 7).'&show='.$mode, null, $cookie);
+            $agenda = $request('view_calendar.php?fragment=agenda&day='.$visibleDate.'&show='.$mode, null, $cookie);
+            expectCalendarContent($fragment['status'] === 200 && $agenda['status'] === 200, "Load $mode month and agenda for $visibleDate");
+            $month = Dom\HTMLDocument::createFromString($fragment['body'], LIBXML_NOERROR);
+            $time = $month->querySelector('.calendar-month-day time[datetime="'.$visibleDate.'"]');
+            $cell = $time?->parentElement?->parentElement?->querySelector('.calendar-day-items');
+            $day = Dom\HTMLDocument::createFromString($agenda['body'], LIBXML_NOERROR)->querySelector('[data-calendar-agenda="'.$visibleDate.'"]');
+            expectCalendarContent($cell !== null && $day !== null, "Scrolling returns the requested date $visibleDate");
+            $all = $titles($day);
+            expectCalendarContent(in_array('Calendar event fixture', $all, true) === ($mode !== 'media')
+                && in_array('Calendar <media> fixture', $all, true) === ($offset === 0 && $mode !== 'events')
+                && in_array('Calendar work fixture', $all, true) === ($mode === 'everything'), "Agenda preserves $mode for $visibleDate");
+            expectCalendarContent((int)$cell->getAttribute('data-count') === count($all)
+                && $titles($cell) === array_slice($all, 0, 3), "Month count and preview match the $mode agenda for $visibleDate");
+            $more = $cell->querySelector('[data-calendar-more]');
+            expectCalendarContent($more?->getAttribute('href') === (count($all) > 3 ? calendarViewerPageUrl(null, $mode, $visibleDate, true) : null),
+                "Overflow links to the same filtered date $visibleDate");
+            if ($offset === 0 && $mode !== 'media') {
+                expectCalendarContent(count($all) >= 4 && !in_array('Calendar work fixture', $titles($cell), true),
+                    'Events fill the preview and the full agenda retains any overflow tasks');
+            }
+        }
     }
     $conn->execute_query('UPDATE engagements SET event_start_date=?, event_end_date=? WHERE id=?', [$date, $date, $engagementId]);
     $conn->execute_query('UPDATE follow_up_tasks SET due_date=? WHERE id=?', [$date, $taskIds[0]]);
@@ -162,6 +205,7 @@ try {
         $feedPath = 'calendar.php?token=' . $token;
         $feed = $request($feedPath . '&user_id=' . $otherId . '&content[]=all_work');
         $assertContent($feed, $expected);
+        expectCalendarContent(!str_contains($feed['body'], 'media> fixture'), 'Private subscriptions exclude in-app Media posts.');
         expectCalendarContent($feed['etag'] !== '' && $request($feedPath, null, '', $feed['etag'])['status'] === 304, 'Unchanged subscription should support conditional refresh');
         expectCalendarContent(!str_contains($request('view_calendar.php', null, $cookie)['body'], 'id="calendar-url"'), 'Token must only be shown once');
         revokeCalendarSubscription($conn, $ownerId, (int) $stored['id']);
@@ -255,6 +299,7 @@ try {
     $conn->query("UPDATE users SET account_status='inactive' WHERE id=$ownerId");
     expectCalendarContent($request($allPath, null, '', $deletedFeed['etag'])['status'] === 404, 'Inactive owners must lose feed access');
 } finally {
+    foreach ($mediaIds as $mediaId) $conn->execute_query('DELETE FROM media_posts WHERE id=?', [$mediaId]);
     if (!empty($inquiryId)) $conn->query("DELETE FROM booking_inquiries WHERE id=$inquiryId");
     if ($sessionId !== '') @unlink(session_save_path() . '/sess_' . $sessionId);
     if ($userIds !== []) {

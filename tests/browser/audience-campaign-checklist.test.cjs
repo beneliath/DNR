@@ -32,7 +32,7 @@ const noticeFixtures=Object.fromEntries(['sent','sent-notice','plain-notice'].ma
    assert.equal(await stages.nth(0).getAttribute('aria-label'),'To: Incomplete');
    const row=page.locator('.campaign-checklist-item > summary').first();
    await row.hover();
-   assert.equal(await row.evaluate(node=>getComputedStyle(node).backgroundColor),'rgb(250, 251, 252)');
+   assert.equal(await row.evaluate(node=>getComputedStyle(node).backgroundColor),'rgb(248, 249, 253)');
    await row.click();
    const include=page.locator('[data-recipient-picker]').nth(0),exclude=page.locator('[data-recipient-picker]').nth(1);
    assert.equal(await include.locator('summary').innerText(),'testSegment');
@@ -99,6 +99,23 @@ const noticeFixtures=Object.fromEntries(['sent','sent-notice','plain-notice'].ma
    await page.setViewportSize({width,height:1100});await page.goto('http://checklist.test/audience.php?view=campaign&id=13&mode='+mode);
    const url=page.url(),notice=page.getByRole('dialog',{name:'Visual designer unavailable'});
    if(mode==='sent'){
+    const frame=page.locator('.campaign-content-preview > .campaign-email-frame');
+    await page.evaluate(()=>document.fonts.ready);
+    const panel=page.locator('.campaign-content-preview'),footer=page.locator('.app-footer p');
+    if(width===390){
+     const card=await panel.boundingBox();
+     assert.ok((await footer.boundingBox()).y>=card.y+card.height,'Mobile keeps the footer below the stacked preview');
+    }else{
+     const initial=await frame.boundingBox();
+     for(const height of [1400,760,1100]){
+      await page.setViewportSize({width,height});
+      const box=await frame.boundingBox(),card=await panel.boundingBox(),line=await footer.boundingBox();
+      assert.equal(box.y,initial.y,'The email stays anchored at the top');
+      assert.equal(box.height,initial.height+height-1100,'The email uses the remaining height');
+      assert.ok(line.x+line.width<card.x && Math.abs(line.y+line.height-card.y-card.height)<1,'Preview ends level with footer text');
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollHeight),height,'No page scrolling');
+     }
+    }
     await page.locator('.campaign-checklist-item > summary').nth(4).click();await page.getByRole('link',{name:'Edit Design',exact:true}).click();
    }
    await notice.waitFor({state:'visible'});assert.equal(page.url(),url,'Designer warning does not navigate away from the campaign');

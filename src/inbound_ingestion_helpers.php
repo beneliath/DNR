@@ -3,10 +3,13 @@
 declare(strict_types=1);
 
 use Dnr\Infrastructure\InboundMailbox;
+use Dnr\Infrastructure\ImapClient;
 use Dnr\Infrastructure\ImapMessageRejectedException;
 
 require_once __DIR__ . '/inbound_email_helpers.php';
 require_once __DIR__ . '/account_mail_helpers.php';
+require_once __DIR__ . '/moed/inbound/correspondence.php';
+require_once __DIR__ . '/moed/inbound/donor-correspondence.php';
 
 function inboundMailboxKey(string $host, int $port, string $username, string $mailbox): string
 {
@@ -56,8 +59,23 @@ function inboundImportWasRecorded(mysqli $conn, string $fingerprint): bool
  * durable outcome commit together. Routing is performed by the existing queue.
  * The connection must not already be inside a transaction.
  */
-function syncInboundMailbox(mysqli $conn, InboundMailbox $mailbox, string $key, string $label, int $batchSize = 20): int
+function syncInboundMailbox(mysqli $conn, InboundMailbox $mailbox, string $key, string $label, int $batchSize = 20,
+    bool $correspondenceLabel = false, ?array $donorMailbox = null): int
 {
+    $donor = isset(PROTON_DONOR_FOLDERS[$label]);
+    if ($donor !== ($donorMailbox !== null) || ($donor && !$correspondenceLabel)) {
+        throw new LogicException('Donor correspondence requires a dedicated mailbox and folder.');
+    }
+    if ($correspondenceLabel && !protonCorrespondenceEnabled($conn)) return 0;
+    $sent = $correspondenceLabel && $label === PROTON_CORRESPONDENCE_SENT_MAILBOX;
+    $incomingReplies = $correspondenceLabel && in_array($label, [
+        PROTON_CORRESPONDENCE_REPLIES_MAILBOX, PROTON_DONOR_INBOX, PROTON_DONOR_ALL_MAIL,
+    ], true);
+    $outgoingAllMail = $label === PROTON_DONOR_ALL_MAIL_SENT;
+    $replyMailbox = $donor || $sent || $incomingReplies ? $mailbox : null;
+    if ($replyMailbox !== null && !$replyMailbox instanceof ImapClient) {
+        throw new LogicException('Reply discovery requires read-only IMAP header fetching.');
+    }
     $lock = inboundMailboxLockName($key);
     if ((int) (inboundSyncRow($conn, 'SELECT GET_LOCK(?, 0) AS acquired', [$lock])['acquired'] ?? 0) !== 1) {
         return 0;
@@ -101,15 +119,32 @@ function syncInboundMailbox(mysqli $conn, InboundMailbox $mailbox, string $key, 
             JOIN inbound_email_import_receipts receipt ON receipt.deduplication_hash = candidate.deduplication_hash
             SET candidate.decision = 'duplicate', candidate.resolved_at = UTC_TIMESTAMP()
             WHERE candidate.mailbox_key = ? AND candidate.decision = 'pending'", [$key]);
-        $through = min($newest, $cursor + 1000);
-        $uids = $mailbox->uidsBetween($cursor + 1, $through);
+        // Outgoing All Mail can be dense. Search each backfill range once, one worker batch at a time.
+        $through = min($newest, $cursor + ($outgoingAllMail ? $batchSize : 1000));
+        $uids = match (true) {
+            $donor && $incomingReplies => $replyMailbox->uidsBetween($cursor + 1, $through, to: $donorMailbox['alias']),
+            $donor => $replyMailbox->uidsBetween($cursor + 1, $through, from: $donorMailbox['alias'],
+                excludeDraftsAndDeleted: $outgoingAllMail),
+            $sent => $replyMailbox->uidsBetween($cursor + 1, $through, from: protonCorrespondenceRecipient()),
+            default => $mailbox->uidsBetween($cursor + 1, $through),
+        };
         $activity = 0;
         $aborted = false;
         foreach (array_slice($uids, 0, $batchSize) as $uid) {
             $rejection = null;
             $parsed = null;
+            $reply = null;
             try {
-                $raw = $mailbox->fetchRawMessage($uid);
+                if ($replyMailbox !== null) {
+                    $reply = fetchProtonReply($conn, $replyMailbox, $uid, $incomingReplies, $donorMailbox);
+                } else {
+                    $raw = $mailbox->fetchRawMessage($uid);
+                    try {
+                        $parsed = parseInboundEmail($raw, retainInboxAttachments: $correspondenceLabel);
+                    } catch (Throwable $error) {
+                        $rejection = $error;
+                    }
+                }
             } catch (ImapMessageRejectedException $error) {
                 // A rejected literal may still be on the wire. Close before any
                 // other IMAP command, including LOGOUT, and reconnect next pass.
@@ -117,18 +152,23 @@ function syncInboundMailbox(mysqli $conn, InboundMailbox $mailbox, string $key, 
                 $aborted = true;
                 $rejection = $error;
             }
-            if (!$rejection) {
-                try {
-                    $parsed = parseInboundEmail($raw);
-                } catch (Throwable $error) {
-                    $rejection = $error;
-                }
-            }
             $conn->begin_transaction();
             try {
                 $imported = false;
-                if ($rejection) {
+                if ($replyMailbox !== null) {
+                    // A candidate alone must never enter general mail, review or quarantine.
+                    if ($reply !== null && $donor) {
+                        $imported = importProtonDonorMail($conn, $reply['message'], $reply['target'], $donorMailbox, $incomingReplies);
+                    } elseif ($reply !== null) {
+                        $imported = $incomingReplies
+                            ? importMessageMonkeyReply($conn, $reply['message'], $reply['target'])
+                            : importProtonSentReply($conn, $reply['message'], $reply['target']);
+                    }
+                } elseif ($rejection) {
                     quarantineInboundEmailMessage($conn, $key . ':' . $validity . ':' . $uid, $rejection);
+                } elseif ($correspondenceLabel) {
+                    // An existing label is already an explicit selection, including on the first poll.
+                    $imported = importProtonCorrespondence($conn, $parsed);
                 } elseif (!inboundImportWasRecorded($conn, $parsed['deduplication_hash'])) {
                     if (!accountMailEnabled() && $uid <= (int) $state['reconcile_through_uid']) {
                         $conn->execute_query(
@@ -165,7 +205,8 @@ function syncInboundMailbox(mysqli $conn, InboundMailbox $mailbox, string $key, 
             last_error = NULL, failed_at = NULL, consecutive_failures = 0 WHERE mailbox_key = ?', [$key]);
         return max($activity, $through > $cursor ? 1 : 0);
     } catch (Throwable $error) {
-        recordInboundMailboxFailure($conn, $key, $label, $error);
+        recordInboundMailboxFailure($conn, $key, $label,
+            $donor ? new RuntimeException('Donor correspondence sync failed.') : $error);
         throw $error;
     } finally {
         $conn->execute_query('SELECT RELEASE_LOCK(?)', [$lock]);

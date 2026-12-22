@@ -34,6 +34,36 @@ The first full online recovery set was verified and published as
 age before the schedule was enabled. The earlier manually replicated release
 backup remains separate from the scheduler's retention inventory.
 
+## Interrupted backups after an s1 reboot
+
+The recovery runner records the Linux boot ID in `status.json` while a backup is
+in progress. A shutdown signal (SIGTERM) or abrupt stop leaves this marker in
+place. A completed run, ordinary failure or 20-minute timeout clears it. The
+`@reboot` job runs `run_nas_recovery.py --retry-after-reboot` and exits immediately
+unless the marker belongs to a different boot. A clean reboot, a cron restart,
+an old error without a marker, or a missed schedule while s1 was off does not
+trigger a backup.
+
+The hook waits two minutes, then checks the NAS recovery key and all accounts.
+It allows up to five startup checks with two minutes between them. It releases
+the locks while waiting and rechecks the marker under the job lock so a newer
+manual or scheduled run takes precedence. Once ready, it makes **one new full
+backup of every account**. It never resumes a partially uploaded archive.
+Normal verification, retention, alerts and the four-hour schedule still apply.
+The five-minute `--check` remains read-only. Run
+`journalctl -t moed-recovery -b` to see the boot attempt and any readiness failures.
+
+To upgrade an existing managed schedule, install the matching
+`recovery_key_setup.py`, `run_nas_recovery.py` and
+`install_nas_recovery_schedule.py` in the helper directory, in that order. Run
+`python3 ~/.local/lib/moed-recovery/v1/install_nas_recovery_schedule.py --upgrade`
+as the schedule owner while all account backups are healthy. The installer
+accepts only the standard managed block, saves the previous crontab privately
+under `~/.local/state/moed-backup/` and verifies the entire updated crontab.
+Running the upgrade again leaves the installed hook unchanged. Fresh installs
+include the hook by default. To disable it, remove just the managed
+`@reboot` line with `crontab -e`, preserving both periodic entries.
+
 ## What each run verifies
 
 ### Account coverage (October 24, 2026)
@@ -64,6 +94,9 @@ four local copies. Legacy untagged scheduler entries belong to the primary accou
 2. Hold the deployment lock to exclude schema/release changes. Require InnoDB
    tables, then capture a consistent transactional database dump while users work.
 3. Restore that encrypted dump into an isolated, network-disabled temporary database.
+   Its MySQL data directory uses a 2 GiB temporary filesystem. The limit applies
+   to the restored tables, indexes and MySQL working files, even when the host
+   and NAS have more free space.
    Record its schema/data fingerprint and extract the file inventory from the restore.
 4. Hold the file lifecycle lock against garbage collection while capturing precisely
    those immutable uploaded files. Decrypt and verify their content hashes.
@@ -98,6 +131,16 @@ open recovery in place. It publishes older sets under
 `MOED_Backups/deployment-retention-v1/backups/` only after reading back and
 hashing every copied file and its exact database image over encrypted SMB3.
 A private local journal lets it retry an interrupted retirement.
+
+Registry downloads (including authentication, manifests, and image layers) retry
+transient timeouts, temporary DNS/connection failures, interrupted responses, and
+HTTP 408/429/500/502/503/504 responses up to four attempts, waiting 5, 15, then
+30 seconds. A numeric `Retry-After` can extend a wait to at most 60 seconds.
+Partial downloads restart from an empty temporary file. The systemd journal logs each
+retry and exhaustion without credentials or response bodies. Certificate,
+checksum, and permanent HTTP failures are not retried. Exhausted downloads still
+fail the job and Gatus check; local retirement still requires a verified NAS
+backup and database-image archive.
 
 The job checks running and stopped containers, retained local and NAS backup
 receipts, and rollback records before pruning any matching local database image.
@@ -134,8 +177,20 @@ journalctl -t moed-recovery --since '2 hours ago'
 journalctl -t moed-recovery-monitor --since '2 hours ago'
 ```
 
-To run one backup immediately, omit `--check`. Do not reinstall the schedule on
-every run; its installer deliberately refuses duplicate managed entries. Inspect
+The five-minute monitor publishes a summary for all accounts under **Operations
+→ Data and Recovery Health → Recovery** in the primary account. A report more
+than 15 minutes old is overdue. The `--check-only` command evaluates backup
+coverage without publishing. To confirm publication, check that the latest
+scheduled monitor log says `application health published` and that the
+**Checked** time advances in Operations.
+
+If publication fails, the monitor logs a MySQL error number, client exit code
+or exception type without printing the report or credentials. Backup checks and
+alerts continue independently. The monitor runs from the private s1 helper
+directory, so updating the application checkout alone does not update it.
+
+To run one backup immediately, omit `--check`. The existing schedule does not
+need to be reinstalled for a manual run. Inspect
 `~/.local/state/moed-backup/status.json` privately for last success/error and
 `replicas.json` for the managed inventory. Review capacity and error logs regularly.
 After changing the backup encryption key, rerun `recovery_key_setup.py` interactively

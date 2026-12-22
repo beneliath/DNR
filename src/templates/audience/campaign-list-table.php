@@ -15,8 +15,6 @@ $dateStamp=static fn($value)=>userDisplayInstant($value);
     <th data-campaign-column="status">Status</th><th data-campaign-column="analytics">Analytics</th><th data-campaign-column="recipients">Send To</th><th data-campaign-column="folder">Folder</th><th data-campaign-column="editor">Last Edited By</th><th data-campaign-column="actions">Actions</th>
 </tr></thead><tbody>
 <?php
-// Send the campaign heading, filters, and table header before aggregating lifetime events.
-if(isset($loadCampaignMetrics)){flush();$campaignMetrics=$loadCampaignMetrics();}
 foreach($campaignRows as$row):
     $rowDraft=audienceJson($row['draft_json']);$edited=$dateStamp($row[$dateField]??null);$statusDate=$dateStamp($row['status']==='sent'?($row['sent_at']??null):($row['status']==='scheduled'?($row['delivery_due']??null):null));
     $rowMetrics=$campaignMetrics[(int)$row['id']]??[];

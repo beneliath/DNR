@@ -21,12 +21,7 @@ html:has(body.user-manual-page) {
   gap: 26px 40px;
   padding: clamp(30px, 5vw, 58px);
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
   border-radius: 24px;
-  background:
-    radial-gradient(circle at 92% 12%, color-mix(in srgb, var(--accent) 21%, transparent) 0, transparent 31%),
-    linear-gradient(140deg, color-mix(in srgb, var(--primary-subtle) 86%, var(--surface)) 0%, var(--surface) 52%, color-mix(in srgb, var(--accent-subtle) 74%, var(--surface)) 100%) !important;
-  box-shadow: var(--shadow-md);
 }
 
 .manual-hero::before {
@@ -274,7 +269,7 @@ html.dark-mode body.user-manual-page .manual-callout-body {
 [id^="manual-topic-"]:focus,
 #manual-top:focus,
 #manual-title:focus,
-.manual-end:focus {
+#manual-end:focus {
   outline: none;
 }
 
@@ -326,13 +321,6 @@ body.user-manual-page {
   box-shadow: var(--focus-ring);
 }
 
-.manual-end {
-  margin: 12px 24px;
-  color: var(--text-muted);
-  font-size: .75rem;
-  text-align: center;
-}
-
 @media (max-width: 860px) {
   .manual-page-nav {
     left: 0;
@@ -381,8 +369,8 @@ kbd {
 .manual-quick-links a:hover,
 .manual-quick-links a:focus-visible {
   border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
-  background: var(--nav-hover-bg) !important;
-  color: var(--nav-hover-fg);
+  background: var(--control-hover-bg) !important;
+  color: var(--control-hover-fg);
   transform: translateY(-2px);
 }
 
@@ -450,20 +438,9 @@ kbd {
   letter-spacing: .05em;
 }
 
-.manual-toc a:hover,
-.manual-toc a:focus-visible {
-  background: var(--nav-hover-bg) !important;
-  color: var(--nav-hover-fg);
-}
-
-.manual-toc a.is-active {
-  background: var(--nav-active-bg) !important;
-  color: var(--nav-active-fg);
-  box-shadow: inset 3px 0 0 var(--accent);
-}
-
 .manual-content {
   min-width: 0;
+  container: manual-content / inline-size;
 }
 
 .manual-chapter {
@@ -742,6 +719,28 @@ kbd {
   color: var(--text-muted);
   font-size: .91rem;
   line-height: 1.74;
+}
+
+.manual-subsection:has(> #manual-topic-orientation-quick-jump) {
+  --manual-preview-width: 31.5rem;
+  --manual-preview-share: 46%;
+}
+
+/* Place the preview alongside the heading and up to two paragraphs of instructions. */
+@container manual-content (min-width: 44rem) {
+  .manual-subsection:has(> .manual-screenshot) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) min(var(--manual-preview-share, 36%), var(--manual-preview-width, 21rem));
+    grid-template-rows: max-content max-content 1fr;
+    column-gap: 2rem;
+  }
+
+  .manual-subsection > .manual-screenshot {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    align-self: start;
+    margin: 0;
+  }
 }
 
 .manual-steps {
@@ -1091,8 +1090,8 @@ kbd {
 .manual-link-row a:hover,
 .manual-link-row a:focus-visible {
   border-color: var(--accent);
-  background: var(--nav-hover-bg) !important;
-  color: var(--nav-hover-fg);
+  background: var(--control-hover-bg) !important;
+  color: var(--control-hover-fg);
 }
 
 .manual-link-row strong {
@@ -1433,7 +1432,6 @@ kbd {
   .app-shell-header,
   .app-footer,
   .manual-page-nav,
-  .manual-end,
   .manual-search,
   .manual-quick-links,
   .manual-toc,

@@ -1,4 +1,5 @@
 'use strict';
+const {expandHeadingActions}=require('./helpers/responsive-workspace.cjs');
 // Real editor templates and bundles; synthetic save/preview requests only.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{execFileSync}=require('node:child_process');
 const {chromium}=require(process.env.DNR_PLAYWRIGHT_MODULE||'playwright');
@@ -26,7 +27,7 @@ try{for(const kind of ['hosted','popup','embedded'])for(const width of [390,1600
     await page.goto('https://collection.test/audience.php?view=form&id=7');await page.locator('[data-collection-tab="design"]').click();
     const list=page.locator('[data-collection-fields]'),grip=key=>page.locator(`[data-field="${key}"] [data-field-drag]`);
     const state=async()=>JSON.parse(await page.locator('[data-collection-document]').inputValue());
-    const align=()=>list.evaluate(list=>{const form=list.closest('form');form.scrollTop+=list.getBoundingClientRect().top-form.getBoundingClientRect().top-12;});
+    const align=()=>list.evaluate(list=>{if(list.closest('[data-mm-editor]'))return list.scrollIntoView({block:'center'});const form=list.closest('form');form.scrollTop+=list.getBoundingClientRect().top-form.getBoundingClientRect().top-12;});
     assert.equal(await page.locator('[data-field-move]').count(),0);assert.equal(await grip('email').count(),1);
     assert.equal(await list.locator('[data-field]:last-child').evaluate(row=>getComputedStyle(row).borderBottomWidth),'0px');checks+=3;
     assert.equal(await page.locator('.collection-section-divider').count(),3);
@@ -47,8 +48,9 @@ try{for(const kind of ['hosted','popup','embedded'])for(const width of [390,1600
     };
     await move('email','custom:4',width===390);
     assert.deepEqual((await state()).fields,['first_name','last_name','custom:4','email']);
-    assert.match(await page.locator('#collection-field-order-status').textContent(),/Email address moved to position 4/);
+    assert.match(await page.locator('#collection-field-order-status').textContent(),/Email Address moved to position 4/);
     assert.equal(await list.locator('.collection-field-dragging').count(),0);checks+=3;
+    await expandHeadingActions(page);
     await page.locator('[data-collection-undo]').click();assert.deepEqual((await state()).fields,['email','first_name','last_name','custom:4']);
     await page.locator('[data-collection-redo]').click();assert.deepEqual((await state()).fields,['first_name','last_name','custom:4','email']);checks+=2;
     await align();await grip('email').press('ArrowUp');

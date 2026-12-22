@@ -221,6 +221,19 @@ foreach (glob(__DIR__ . '/../src/*.php') as $page_path) {
         continue;
     }
 
+    // The offline responder must carry its controls without the application head.
+    if (basename($page_path) === 'maintenance.php') {
+        $offline_styles = file_get_contents(__DIR__ . '/../src/assets/css/pages/maintenance.min.css');
+        expectHoverStyle(
+            str_contains($page_source, "readfile(\$assets . '/css/pages/maintenance.min.css')")
+                && str_contains($offline_styles, '.auth-theme-toggle:hover')
+                && str_contains($offline_styles, '#landscape-motion:is(:hover,:focus-visible)')
+                && str_contains($offline_styles, 'button:focus-visible'),
+            'Maintenance theme and motion controls must include hover and keyboard focus styles offline.'
+        );
+        continue;
+    }
+
     // This renderer produces branded, script-free public forms and iframe
     // previews, not a MOED shell page. Its rendered control contract is also
     // exercised by audience_collection_customization_test.php.

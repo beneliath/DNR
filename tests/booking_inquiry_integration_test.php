@@ -437,7 +437,7 @@ try {
         $conn,
         $inquiryId,
         (string) $inquiry['updated_at'],
-        true,
+        bookingInquiryConflictKey(bookingInquiryDateConflicts($conn, $inquiry['preferred_start_date'], $inquiry['preferred_end_date'], $inquiryId)),
         [$taskId],
         $userId,
         $username,
@@ -476,7 +476,8 @@ try {
             && $movedTask['subject_type'] === 'engagement'
             && (int) $movedTask['engagement_id'] === $engagementId
             && $movedTask['inquiry_id'] === null
-            && $conversion['moved_task_count'] === 1
+            && $conversion['moved_task_count'] === 2
+            && (int)$conversion['next_action_task_id'] === (int)$inquiry['next_action_task_id']
             && $conversion['checklist_count'] > 0
             && $primaryHostCount === 1
             && $sourceChronCount === 1

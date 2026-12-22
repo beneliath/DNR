@@ -11,6 +11,8 @@
   body.audience-app[data-mm-workspace].audience-navigation-open{overflow:hidden}
   body[data-mm-workspace] :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea,[contenteditable=true]){font-size:max(16px,1em);max-width:100%;min-width:0}
   body[data-mm-workspace] :is(button,.audience-button,.button,summary){min-height:44px;touch-action:manipulation}
+  /* Reorder grips own their touch gesture, even inside a scrolling editor. */
+  body[data-mm-workspace] button:is(.group-option-drag,.collection-field-handle){touch-action:none}
   body[data-mm-workspace] button.marketing-info{flex:0 0 44px;width:44px;height:44px;min-width:44px;min-height:44px}
   body[data-mm-workspace] :is(input[type=checkbox],input[type=radio]){min-width:22px;min-height:22px}
   body[data-mm-workspace] :is(button,a,input,select,textarea,summary):focus-visible{outline:3px solid var(--audience-primary);outline-offset:3px}
@@ -97,7 +99,7 @@
   body[data-mm-workspace] .audience-table-tools{display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:0;margin:12px 0;background:transparent}
   body[data-mm-workspace] .audience-table-tools>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}
   body[data-mm-workspace] .mm-mobile-list-tools{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin:0 0 12px}
-  body[data-mm-workspace] .mm-mobile-list-tools>label{display:flex;align-items:center;gap:8px;min-width:0;flex:1;font-size:13px;justify-content:flex-end;margin:0}
+  body[data-mm-workspace] .mm-mobile-list-tools>label{display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 13rem;font-size:13px;justify-content:flex-end;margin:0}
   body[data-mm-workspace] .mm-mobile-list-tools select{width:auto;max-width:190px;min-height:44px}
   body[data-mm-workspace] table[data-mm-card-table]{display:block;table-layout:auto;width:100%;min-width:0;border:0;background:transparent}
   body[data-mm-workspace] [data-mm-card-table]>caption:not(.sr-only){display:block;width:100%}
@@ -214,7 +216,8 @@
   body[data-mm-workspace] .flow-builder[data-mm-editor=first]>.flow-map-stage,body[data-mm-workspace] .flow-builder[data-mm-editor=second]>.flow-inspector{display:none}
   body[data-mm-workspace] :is(.collection-question,.campaign-checklist-layout,.campaign-review-layout,.campaign-send-layout,.content-brand-layout,.audience-person-layout){grid-template-columns:minmax(0,1fr);gap:16px}
   body[data-mm-workspace] :is(.audience-person-main,.audience-panel,.collection-question-main,.collection-question-settings,.campaign-send-review){padding:16px;border-radius:16px;min-width:0;background:var(--audience-surface)}
-  body[data-mm-workspace] .person-marketing-details{margin-inline:-16px}
+  body[data-mm-workspace] .person-marketing-actions{margin-inline:-16px;padding-inline:16px}
+  body[data-mm-workspace] .person-marketing-actions:last-child{margin-bottom:-16px}
   body[data-mm-workspace] .form-grid{grid-template-columns:minmax(0,1fr)}
   body[data-mm-workspace] .form-grid .span-two{grid-column:auto}
 
@@ -231,12 +234,18 @@
   html:not(.has-js) body[data-mm-workspace] [data-home-explanation-toggle]{display:none!important}
   body[data-mm-workspace] .mm-mobile-explanation-toggle{align-items:center;padding:8px 0;border:0;background:transparent;color:var(--audience-link);font-size:13px}
   body[data-mm-workspace] .inbox-top{height:auto;min-height:60px;flex-wrap:wrap;gap:6px;padding:8px 12px}
-  body[data-mm-workspace] :is(.inbox-list-heading,.inbox-library-heading,.inbox-conversation-heading,.inbox-page-body>h1){position:sticky;top:calc(var(--audience-shell-offset) + var(--audience-topbar-height,60px));z-index:5;background:var(--inbox-surface)}
+  body[data-mm-workspace] :is(.inbox-list-heading,.inbox-library-heading,.inbox-page-body>h1){position:sticky;top:calc(var(--audience-shell-offset) + var(--audience-topbar-height,60px));z-index:5}
+  /* A wrapped conversation toolbar can cover the editor on a phone. */
+  body[data-mm-workspace] .inbox-conversation-heading{position:static}
+  body[data-mm-workspace] :is(.inbox-list-heading,.inbox-conversation-heading){background:var(--inbox-surface)}
   body[data-mm-workspace] .inbox-brand>span{display:none}
   body[data-mm-workspace] .inbox-top .audience-logo-wrap{display:none}
   body[data-mm-workspace] .inbox-layout{height:auto;min-height:calc(100dvh - 200px);display:block}
   body[data-mm-workspace] :is(.inbox-main,.inbox-list){height:auto;max-height:none;overflow:visible}
-  body[data-mm-workspace] .inbox-page-body{padding:16px}
+  body[data-mm-workspace] .inbox-list > .mm-pagination{padding-inline:20px}
+  body[data-mm-workspace] .inbox-unread-filter{min-height:44px}
+  body[data-mm-workspace] .inbox-list-heading .inbox-icon-button{width:44px;height:44px}
+  body[data-mm-workspace] :is(.inbox-page-body,.inbox-main>.app-footer){padding:16px}
   body[data-mm-workspace] .inbox-pane-resizer{display:none}
   body[data-mm-workspace] .inbox-layout.inbox-has-detail>.inbox-list{display:none}
   body[data-mm-workspace] .inbox-layout:not(.inbox-has-detail)>.inbox-main.inbox-content-empty{display:none}
@@ -269,7 +278,7 @@
 
 @media screen and (min-width:600px) and (max-width:860px),screen and (min-width:600px) and (max-width:1024px) and (hover:none) and (pointer:coarse){
   body[data-mm-workspace] .template-gallery:is(.template-list,:not(.template-list)){grid-template-columns:repeat(2,minmax(0,1fr))}
-  body[data-mm-workspace] .audience-page-body{padding-inline:24px}
+  body[data-mm-workspace] :is(.audience-page-body,.audience-content>.app-footer){padding-inline:24px}
 }
 
 /* Unfolded touch displays still use a single Inbox pane. Keep its way back

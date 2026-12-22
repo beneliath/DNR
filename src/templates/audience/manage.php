@@ -1,21 +1,9 @@
 <?php
-$definitionStatus=($_GET['definition_status']??'active')==='archived'?'archived':'active';
-$listSearch=audienceText($_GET,'list_search');$listPage=max(1,(int)($_GET['list_page']??1));$listSize=audiencePageSize($_GET,'list_size');
-if($view==='tags')$items=array_values(array_filter($tags,fn($t)=>($definitionStatus==='archived'?!empty($t['archived_at']):empty($t['archived_at']))&&($listSearch===''||mb_stripos($t['name'],$listSearch)!==false)));
-elseif($view==='groups')$items=array_values(array_filter($groups,fn($g)=>$definitionStatus==='archived'?!empty($g['archived_at']):empty($g['archived_at'])));
-else $items=$fields;
-$definitionStatusCounts=['active'=>0,'archived'=>0];
-foreach($view==='tags'?$tags:($view==='groups'?$groups:[])as$definition){
-    if($view==='tags'&&$listSearch!==''&&mb_stripos($definition['name'],$listSearch)===false)continue;
-    ++$definitionStatusCounts[empty($definition['archived_at'])?'active':'archived'];
-}
+$listPage=max(1,(int)($_GET['list_page']??1));
+$listSize=audiencePageSize($_GET,'list_size');
+if (!in_array($view, ['tags','groups'], true)) $items=$fields;
 $listTotal=count($items);$listPage=min($listPage,max(1,(int)ceil($listTotal/$listSize)));$visibleItems=array_slice($items,($listPage-1)*$listSize,$listSize);
 ?>
-<?php if($definitionArchiveAvailable&&in_array($view,['tags','groups'],true)): ?>
-<nav class="audience-tabs audience-definition-tabs" aria-label="<?= $h(ucfirst($view)) ?> Status">
-    <?php foreach(['active'=>'Active','archived'=>'Archived']as$status=>$label): ?><a href="<?= $h($url(array_replace(array_intersect_key($_GET,array_flip(['list_search','list_size','tag_sort'])),['view'=>$view,'definition_status'=>$status]))) ?>"<?= $definitionStatus===$status?' aria-current="page"':'' ?>><?= $label ?> <?= listCountBadge($definitionStatusCounts[$status]) ?></a><?php endforeach; ?>
-</nav>
-<?php endif; ?>
 <?php if($view==='settings'): $settings=audienceJson($audience['settings_json']);
     $defaultsRecovery=$error!==''&&($_POST['action']??'')==='save_audience';
     if($defaultsRecovery){
@@ -90,7 +78,7 @@ $listTotal=count($items);$listPage=min($listPage,max(1,(int)ceil($listTotal/$lis
     $tagHeaderParams=['view'=>'tags','definition_status'=>$definitionStatus,'list_search'=>$listSearch,'list_size'=>$listSize];
     ?>
     <section class="audience-tags-card" aria-label="Tags">
-        <div class="audience-definition-controls mm-search-row">
+        <div class="audience-definition-controls mm-search-row definition-list-bar">
             <form method="get" class="audience-list-search audience-definition-search"><?php audienceInputs($baseForm+['view'=>'tags','definition_status'=>$definitionStatus,'tag_sort'=>$tagSort,'list_size'=>$listSize]); ?><label class="search-with-icon"><?php audienceNavIcon('search'); ?><input id="tag-list-search" type="search" autocomplete="off" name="list_search" list="tag-search-options" placeholder="Search Tags" aria-label="Search Tags" value="<?= $h($listSearch) ?>"></label><button type="submit" data-mm-search-text="tag-list-search">Search</button></form>
             <?php if($canDelete): ?><div class="audience-definition-toolbar"><?php include __DIR__.'/definition-selection.php'; ?></div><?php endif; ?>
             <form method="get" class="audience-definition-sort"><?php audienceInputs($baseForm+$tagHeaderParams); ?><label for="tag-sort">Sort By</label><select id="tag-sort" name="tag_sort" data-auto-submit><?php foreach($tagSortOptions as $value=>$label): ?><option value="<?= $value ?>"<?= $tagSort===$value?' selected':'' ?>><?= $label ?></option><?php endforeach; ?></select></form><a class="mm-clear-all" href="<?= $h($url(array_replace($tagHeaderParams,['list_search'=>'']))) ?>">Clear All</a>
@@ -148,6 +136,18 @@ $listTotal=count($items);$listPage=min($listPage,max(1,(int)ceil($listTotal/$lis
     <?php foreach(['EMAIL'=>'Email Address','FNAME'=>'First Name','LNAME'=>'Last Name']as$key=>$label): ?><tr><td><?= $label ?></td><td><?= $key==='EMAIL'?'Email':'Text' ?></td><td><code>*|<?= $key ?>|*</code></td><td>—</td><td>Built-in field</td></tr><?php endforeach; ?>
     <?php foreach($visibleItems as$field): ?><tr><td><?= $h($field['label']) ?></td><td><?= $h(AUDIENCE_FIELD_TYPES[$field['field_type']]) ?></td><td><code>*|<?= $h($field['merge_tag']) ?>|*</code></td><td><?= $h($field['default_value'])?:'—' ?></td><td><?php if($canManage): ?><div class="audience-actions audience-field-actions" role="group" aria-label="<?= $h($field['label']) ?> Actions"><button type="button" class="action-icon-button" data-field-edit="<?= $h(json_encode($field,JSON_THROW_ON_ERROR)) ?>" aria-label="Edit <?= $h($field['label']) ?>" data-tooltip="Edit"><?= actionIconSvg('edit') ?></button><?php if($canDelete): ?><form method="post" data-audience-protected-form data-admin-unlock-required data-confirm="Delete this field and all stored values? This cannot be undone."><?= $csrf ?><?php audienceInputs($baseForm+['action'=>'delete_field','id'=>$field['id'],'version'=>$field['version']]); ?><button type="submit" class="action-icon-button" data-admin-unlock-required aria-label="Delete <?= $h($field['label']) ?>" data-tooltip="Delete"><?= actionIconSvg('delete') ?></button></form><?php endif; ?></div><?php endif; ?></td></tr><?php endforeach; ?></tbody></table></div></div>
 <?php endif; ?>
-<?php if($view!=='settings')audiencePagination(['total'=>$listTotal,'page'=>$listPage,'size'=>$listSize,'page_key'=>'list_page','size_key'=>'list_size','label'=>ucfirst($view).' pages','params'=>array_replace($baseForm,['view'=>$view,'definition_status'=>$definitionStatus,'list_search'=>$listSearch],isset($tagSort)?['tag_sort'=>$tagSort]:[]),'url'=>$url]); ?>
+<?php if ($view !== 'settings') {
+    $listParams = array_replace($baseForm, ['view' => $view]);
+    if (in_array($view, ['tags', 'groups'], true)) {
+        $listParams['definition_status'] = $definitionStatus;
+        $listParams['list_search'] = $listSearch;
+    }
+    if ($view === 'tags') $listParams['tag_sort'] = $tagSort;
+    audiencePagination([
+        'total' => $listTotal, 'page' => $listPage, 'size' => $listSize,
+        'page_key' => 'list_page', 'size_key' => 'list_size',
+        'label' => ucfirst($view).' pages', 'params' => $listParams, 'url' => $url,
+    ]);
+} ?>
 
 <datalist id="tag-search-options"><?= audienceSearchOptions(array_column($tags,'name')) ?></datalist>

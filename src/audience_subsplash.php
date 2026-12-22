@@ -1,7 +1,11 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/audience_subsplash_client.php';
+require_once __DIR__.'/audience_subsplash_details.php';
 use Dnr\Security\ApplicationKey;
+
+// Older snapshots lack payment methods or discarded the details of pending ACH gifts.
+const SUBSPLASH_SNAPSHOT_VERSION = 6;
 
 function subsplashInstalled(mysqli $db): bool
 {
@@ -20,6 +24,100 @@ function subsplashSettings(AudienceStore $store): array
     $store->write('INSERT IGNORE INTO marketing_subsplash_state (audience_id) VALUES (?)', [$store->audienceId]);
     return $store->one('SELECT s.*,p.managed,p.phase,p.started_at,p.next_run_at,p.last_success_at,p.last_test_at,p.last_error,p.stats_json,p.backup_json
         FROM marketing_subsplash_settings s JOIN marketing_subsplash_state p USING (audience_id) WHERE s.audience_id=?', [$store->audienceId]);
+}
+
+/** Today and the preceding 89 calendar days, from oldest to newest.
+ * @return list<int>
+ */
+function subsplashDonationDayStarts(int $until, DateTimeZone $zone): array
+{
+    $today = (new DateTimeImmutable('@'.$until))->setTimezone($zone);
+    $starts = [];
+    for ($ago = 89; $ago >= 0; --$ago) {
+        $starts[] = $today->modify("-$ago days")->setTime(0, 0)->getTimestamp();
+    }
+    return $starts;
+}
+
+/** @return array{days:list<int>,bins:list<int>,cents:list<int>,until:int,total_label:string} */
+function subsplashDonationChart(AudienceStore $store, int $until, DateTimeZone $zone): array
+{
+    $days = subsplashDonationDayStarts($until, $zone);
+    $bins = array_fill(0, count($days), 0);
+    // INTERVAL counts the local midnights reached since the first day. Compare
+    // the UTC gift timestamp to actual boundaries, including 23- and 25-hour days.
+    $midnights = array_slice($days, 1);
+    $marks = implode(',', array_fill(0, count($midnights), '?'));
+    $rows = $store->all("SELECT INTERVAL(TIMESTAMPDIFF(SECOND, '1970-01-01', d.donated_at), $marks) AS bucket,
+            COUNT(*) AS gifts, SUM(d.amount * 100) AS cents
+        FROM marketing_donations d JOIN marketing_contacts c ON c.id=d.contact_id
+        WHERE c.audience_id=? AND c.deleted_at IS NULL AND d.source='Subsplash' AND d.subsplash_id IS NOT NULL
+        AND d.donated_at>=? AND d.donated_at<? GROUP BY bucket",
+        [...$midnights, $store->audienceId, gmdate('Y-m-d H:i:s', $days[0]), gmdate('Y-m-d H:i:s', $until)]);
+    $dailyCents = array_fill(0, count($days), 0);
+    foreach ($rows as $row) {
+        $bins[(int)$row['bucket']] = (int)$row['gifts'];
+        $dailyCents[(int)$row['bucket']] = (int)$row['cents'];
+    }
+    $count = array_sum($bins);
+    $cents = array_sum($dailyCents);
+    $label = sprintf('%s %s totaling $%s.%02d', number_format($count), $count === 1 ? 'donation' : 'donations',
+        number_format(intdiv($cents, 100)), $cents % 100);
+    return ['days'=>$days, 'bins'=>$bins, 'cents'=>$dailyCents, 'until'=>$until, 'total_label'=>$label];
+}
+
+/** Safe live progress: counts and status only, with no credentials or donor details. */
+function subsplashProgress(AudienceStore $store, string $chartRevision = ''): array
+{
+    $state = $store->one("SELECT s.enabled,p.phase,p.run_key,p.expected_total,p.first_total,p.last_error,p.last_success_at,p.last_test_at,p.next_run_at,p.managed,p.stats_json,
+        (SELECT COUNT(*) FROM marketing_subsplash_gifts g WHERE g.audience_id=p.audience_id AND g.run_key=p.run_key) gifts,
+        (SELECT COUNT(*) FROM marketing_subsplash_profiles d WHERE d.audience_id=p.audience_id AND d.run_key=p.run_key) profiles,
+        (SELECT COUNT(*) FROM marketing_subsplash_profiles d WHERE d.audience_id=p.audience_id AND d.run_key=p.run_key AND (d.profile_ciphertext IS NOT NULL OR d.reason<>'')) profiles_done
+        FROM marketing_subsplash_state p JOIN marketing_subsplash_settings s USING (audience_id) WHERE p.audience_id=?", [$store->audienceId]);
+    $phase = $state['phase'];
+    $enabled = (bool)$state['enabled'];
+    $active = ($enabled || $phase === 'test') && $state['last_error'] === '' && $phase !== 'idle';
+    $downloading = $active && in_array($phase, ['donations','hidden','profiles'], true);
+    $total = $phase === 'profiles' ? (int)$state['profiles'] : ($state['expected_total'] === null ? null : (int)$state['expected_total']);
+    $done = $phase === 'profiles' ? (int)$state['profiles_done'] : max(0, (int)$state['gifts'] - ($phase === 'hidden' ? (int)$state['first_total'] : 0));
+    $stats = audienceJson((string)($state['stats_json'] ?? '{}'));
+    $counts = isset($stats['downloaded']) ? sprintf('History checked: %s donations · %s included · %s excluded.',
+        ...array_map(static fn($key) => number_format((int)($stats[$key] ?? 0)), ['downloaded','included','excluded'])) : '';
+    if (($stats['mode'] ?? '') === 'incremental') $counts = 'Last incremental sync: '.number_format((int)$stats['fetched']).' changed donations downloaded. '.$counts;
+    // Avoid a history query on every five-second progress poll. A publication refreshes the chart immediately.
+    $until = time();
+    $zone = userDisplayTimezone();
+    $revision = intdiv($until, 60).'-'.$state['last_success_at'].'-'.$zone->getName();
+    $donations = $revision === $chartRevision ? null : subsplashDonationChart($store, $until, $zone) + ['revision'=>$revision];
+    return [
+        'donations'=>$donations,
+        'phase'=>$phase, 'generation'=>$state['run_key'], 'active'=>$active, 'downloading'=>$downloading,
+        'poll_ms'=>$active ? 5000 : (($enabled || $phase === 'test') ? 30000 : 0),
+        'step'=>match($phase) {'donations'=>'Step 1 of 3 · Donations','hidden'=>'Step 1 of 3 · Hidden donations','funds','schedules'=>'Step 2 of 3 · Giving details','profiles'=>'Step 2 of 3 · Donor profiles','publish'=>'Step 3 of 3 · Validating and publishing',default=>''},
+        'done'=>$downloading ? $done : 0, 'total'=>$downloading ? $total : null,
+        'activity'=>match($phase) {'test'=>'Connection test only','donations','hidden'=>'Downloading donations','funds'=>'Downloading funds','schedules'=>'Downloading recurring gifts','profiles'=>'Downloading donor profiles','publish'=>'Validating and publishing',default=>$state['last_error'] ? 'Retry scheduled' : ($state['last_success_at'] ? 'No sync running' : 'Not started')},
+        'verified_at'=>$state['last_test_at'] ? formatUserTimestamp($state['last_test_at']) : 'Not yet verified',
+        'last_success'=>$state['last_success_at'] ? formatUserTimestamp($state['last_success_at']) : 'Not synced',
+        'next_run'=>$state['next_run_at'] ? formatUserTimestamp($state['next_run_at']) : 'Not scheduled',
+        'error'=>$state['last_error'], 'counts'=>$counts, 'skipped'=>(int)($stats['needs_attention'] ?? 0), 'managed'=>(bool)$state['managed'],
+        'enabled'=>$enabled, 'schedule'=>$enabled ? 'Schedule enabled' : ($state['managed'] ? 'Schedule paused' : 'Schedule off'),
+    ];
+}
+
+/** Return only display characters; never pass the secret or cached token to a template. */
+function subsplashSecretMask(?string $ciphertext): string
+{
+    if (!$ciphertext) return '';
+    try {
+        $credentials = json_decode(ApplicationKey::open($ciphertext), true, 16, JSON_THROW_ON_ERROR);
+        $secret = $credentials['secret'] ?? null;
+        if (!is_string($secret) || !mb_check_encoding($secret, 'UTF-8')) return '';
+        $length = mb_strlen($secret, 'UTF-8');
+        return $length <= 4096 ? str_repeat('●', $length) : '';
+    } catch (Throwable) {
+        // Keep settings accessible so an unreadable credential can be replaced.
+        return '';
+    }
 }
 
 function subsplashGivingManaged(AudienceStore $store, bool $lock = false): bool
@@ -59,6 +157,7 @@ function subsplashSaveSettings(AudienceStore $store, array $input, ?array $backu
         $interval = (int)($input['interval_minutes'] ?? 60);
         if (!in_array($interval, [15,30,60,360,1440], true)) throw new InvalidArgumentException('Choose a supported sync schedule.');
         $enabled = !empty($input['enabled']);
+        $credentialsChanged = $org !== $previous['org_key'] || $client !== $previous['client_id'] || $secret !== '';
         if ($backup !== null) $state['backup_json'] = json_encode($backup, JSON_THROW_ON_ERROR);
         if ($enabled && !$state['managed']) {
             if (($input['replace_history'] ?? '') !== '1') throw new InvalidArgumentException('Confirm replacement of existing MessageMonkey donation history.');
@@ -66,8 +165,8 @@ function subsplashSaveSettings(AudienceStore $store, array $input, ?array $backu
         }
         $store->write('UPDATE marketing_subsplash_settings SET org_key=?,client_id=?,credential_ciphertext=?,enabled=?,interval_minutes=?,version=version+1 WHERE audience_id=?',
             [$org,$client,$cipher,(int)$enabled,$interval,$store->audienceId]);
-        $store->write("UPDATE marketing_subsplash_state SET phase='idle',run_key=NULL,last_test_at=NULL,next_run_at=IF(?=1,UTC_TIMESTAMP(),NULL),last_error='',failures=0,backup_json=? WHERE audience_id=?",
-            [(int)$enabled,$state['backup_json'],$store->audienceId]);
+        $store->write("UPDATE marketing_subsplash_state SET phase='idle',run_key=NULL,last_test_at=IF(?=1,NULL,last_test_at),next_run_at=IF(?=1,UTC_TIMESTAMP(),NULL),last_error='',failures=0,backup_json=? WHERE audience_id=?",
+            [(int)$credentialsChanged,(int)$enabled,$state['backup_json'],$store->audienceId]);
     });
 }
 
@@ -81,8 +180,8 @@ function subsplashQueue(AudienceStore $store, bool $test): void
         if (!$test) subsplashRequireBackup($state);
         // Invalidates an in-flight response as well as making the request immediately due.
         $store->write('UPDATE marketing_subsplash_settings SET version=version+1 WHERE audience_id=?', [$store->audienceId]);
-        $store->write("UPDATE marketing_subsplash_state SET phase=?,run_key=NULL,next_run_at=UTC_TIMESTAMP(),last_error='',failures=0 WHERE audience_id=?",
-            [$test ? 'test' : 'idle',$store->audienceId]);
+        $store->write("UPDATE marketing_subsplash_state SET phase=?,run_key=NULL,last_test_at=IF(?=1,NULL,last_test_at),next_run_at=UTC_TIMESTAMP(),last_error='',failures=0 WHERE audience_id=?",
+            [$test ? 'test' : 'idle',(int)$test,$store->audienceId]);
     });
 }
 
@@ -101,33 +200,109 @@ function subsplashVerifiedUiBackup(mysqli $db): array
         'expires_at'=>min($backup['expires_at'],$backup['created_at']+86400),'account_key'=>currentAccountKey()];
 }
 
-/** Resolve stable donor identities without updating existing contact fields or consent. */
+/** Fill empty address/phone fields only; never overwrite recorded profile or consent data. */
+function subsplashAddContactDetails(AudienceStore $store, int $contactId, array $data, array &$fields): void
+{
+    $person = $store->one('SELECT custom_json FROM marketing_contacts WHERE audience_id=? AND id=? AND deleted_at IS NULL FOR UPDATE', [$store->audienceId,$contactId]);
+    if (!$person) return;
+    $custom = audienceJson($person['custom_json']); $changed = [];
+    foreach (['address'=>['ADDRESS','Mailing Address'],'phone'=>['PHONE','Phone Number']] as $type=>[$tag,$label]) {
+        $value = $data[$type] ?? null;
+        if ($value === null || $value === '') continue;
+        $candidates = array_values(array_filter($fields, static fn($field) => $field['field_type'] === $type));
+        $named = array_values(array_filter($candidates, static fn($field) => in_array($field['merge_tag'], [$tag,'SUBSPLASH_'.$tag], true)));
+        $field = $named[0] ?? (count($candidates) === 1 ? $candidates[0] : null);
+        if (!$field) {
+            $used = array_column($fields,'merge_tag');
+            if (in_array($tag,$used,true)) $tag = 'SUBSPLASH_'.$tag;
+            $base = $tag; $suffix = 2;
+            while (in_array($tag,$used,true)) $tag = $base.'_'.$suffix++;
+            $fieldId = $store->saveField(['label'=>$label,'merge_tag'=>$tag,'field_type'=>$type],0,0);
+            $fields = $store->fields();
+            $field = array_values(array_filter($fields, static fn($item) => (int)$item['id'] === $fieldId))[0];
+        }
+        $current = $custom[$field['id']] ?? '';
+        if ($current !== null && $current !== '' && (!is_string($current) || trim($current) !== '')) continue;
+        $field['required'] = false;
+        try { $value = audienceFieldValue($field,$value); } catch (InvalidArgumentException) { continue; }
+        if ($value === '') continue;
+        $custom[$field['id']] = $value; $changed[] = 'custom:'.$field['id'];
+    }
+    if ($changed) {
+        $store->write('UPDATE marketing_contacts SET custom_json=?,version=version+1 WHERE audience_id=? AND id=?', [json_encode((object)$custom,JSON_THROW_ON_ERROR),$store->audienceId,$contactId]);
+        $store->event($contactId,'contact_updated',['origin'=>'Subsplash','changed_fields'=>$changed]);
+    }
+}
+
+/** Resolve stable identities and fill missing contact details without changing consent. */
 function subsplashResolveProfiles(AudienceStore $store, string $run): void
 {
-    $profiles = $store->all('SELECT * FROM marketing_subsplash_profiles WHERE audience_id=? AND run_key=? ORDER BY id FOR UPDATE', [$store->audienceId,$run]);
+    // Pending ACH alone can match an existing email for the dashboard. Only a
+    // processed donation or an independent schedule can create or update a contact.
+    $profiles = $store->all("SELECT p.*,
+        (EXISTS (SELECT 1 FROM marketing_subsplash_gifts g
+            WHERE g.audience_id=p.audience_id AND g.run_key=p.run_key AND g.profile_id=p.remote_id AND g.amount>0)
+         OR EXISTS (SELECT 1 FROM marketing_giving_schedules r
+            WHERE r.audience_id=p.audience_id AND r.run_key=p.run_key AND r.profile_id=p.remote_id)) AS publish_contact
+        FROM marketing_subsplash_profiles p WHERE p.audience_id=? AND p.run_key=? ORDER BY p.id FOR UPDATE", [$store->audienceId,$run]);
+    $fields = $store->fields();
     foreach ($profiles as $profile) {
         $id = (int)$profile['id']; $reason = $profile['reason']; $contact = null;
+        $data = $reason === '' ? json_decode(ApplicationKey::open($profile['profile_ciphertext']),true,16,JSON_THROW_ON_ERROR) : [];
         if ($profile['linked_at'] !== null) {
             if ($profile['contact_id'] !== null) $contact = $store->one('SELECT id FROM marketing_contacts WHERE audience_id=? AND id=? AND deleted_at IS NULL FOR UPDATE', [$store->audienceId,$profile['contact_id']]);
             if (!$contact) $reason = 'This connection was deleted; automatic recreation is blocked.';
         } elseif ($reason === '') {
-            $data = json_decode(ApplicationKey::open($profile['profile_ciphertext']), true, 16, JSON_THROW_ON_ERROR);
             $email = $data['email'];
             if ($store->one('SELECT email_hash FROM marketing_deleted_emails WHERE audience_id=? AND email_hash=?', [$store->audienceId,hash('sha256',$email)])) {
                 $reason = 'This email was permanently deleted; automatic recreation is blocked.';
             } else {
                 $contact = $store->one('SELECT id,deleted_at FROM marketing_contacts WHERE audience_id=? AND email=? FOR UPDATE', [$store->audienceId,$email]);
                 if ($contact && $contact['deleted_at'] !== null) { $contact = null; $reason = 'This connection was deleted; automatic recreation is blocked.'; }
-                if (!$contact && $reason === '') {
+                if (!$contact && $reason === '' && $profile['publish_contact']) {
                     try {
                         $contact = ['id'=>$store->savePerson(['email'=>$email,'first_name'=>$data['first_name'],'last_name'=>$data['last_name'],'email_status'=>'non-subscribed'],0,0,'Subsplash')];
                     } catch (InvalidArgumentException) { $reason = 'The donor could not be added. Check required audience fields or deleted-email restrictions.'; }
                 }
             }
         }
-        $store->write('UPDATE marketing_subsplash_profiles SET contact_id=?,linked_at=IF(? IS NOT NULL,COALESCE(linked_at,UTC_TIMESTAMP()),linked_at),reason=? WHERE id=?',
-            [$contact['id'] ?? null,$contact['id'] ?? null,$reason,$id]);
+        $publish = $contact && $profile['publish_contact'];
+        if ($publish && $profile['linked_at'] === null) {
+            // Import Undo must not remove a newly linked donor, even one without posted gifts.
+            $store->write('UPDATE marketing_contacts SET version=version+1 WHERE audience_id=? AND id=?', [$store->audienceId,$contact['id']]);
+        }
+        if ($publish && $reason === '') subsplashAddContactDetails($store,(int)$contact['id'],$data,$fields);
+        $store->write('UPDATE marketing_subsplash_profiles SET contact_id=?,linked_at=IF(?,COALESCE(linked_at,UTC_TIMESTAMP()),linked_at),reason=? WHERE id=?',
+            [$contact['id'] ?? null,(int)$publish,$reason,$id]);
     }
+}
+
+/** Complete the staged snapshot before resolving profiles; published history is untouched. */
+function subsplashPrepareProfileDownload(AudienceStore $store, array $settings, int $fetched): void
+{
+    $stats = audienceJson((string)($settings['stats_json'] ?? '{}'));
+    $active = $stats['active_run'] ?? ['mode'=>'full'];
+    $stats['active_run'] = $active;
+    if ($active['mode'] === 'incremental') {
+        $baseline = $active['baseline'];
+        $count = (int)$store->one('SELECT COUNT(*) n FROM marketing_subsplash_gifts WHERE audience_id=? AND run_key=?', [$store->audienceId,$baseline])['n'];
+        if ($count !== (int)$stats['downloaded']) throw new SubsplashException('The previous sync snapshot is unavailable. A full refresh is required.');
+        // A changed/refunded/deleted gift replaces the old row by remote ID. All
+        // unchanged gifts remain available for the same atomic publication path.
+        $store->write('INSERT INTO marketing_subsplash_gifts (audience_id,run_key,remote_id,profile_id,donated_at,amount,source_status,reason,gross_cents,fee_cents,frequency,designations,recurring_id,payment_method)
+            SELECT old.audience_id,?,old.remote_id,old.profile_id,old.donated_at,old.amount,old.source_status,old.reason,old.gross_cents,old.fee_cents,old.frequency,old.designations,old.recurring_id,old.payment_method
+            FROM marketing_subsplash_gifts old LEFT JOIN marketing_subsplash_gifts changed
+                ON changed.audience_id=old.audience_id AND changed.remote_id=old.remote_id AND changed.run_key=?
+            WHERE old.audience_id=? AND old.run_key=? AND changed.id IS NULL', [$settings['run_key'],$settings['run_key'],$store->audienceId,$baseline]);
+    }
+    $count = (int)$store->one('SELECT COUNT(*) n FROM marketing_subsplash_gifts WHERE audience_id=? AND run_key=?', [$store->audienceId,$settings['run_key']])['n'];
+    if ($count > 100000) throw new SubsplashException('The Subsplash history exceeds the 100,000-record sync limit.');
+    // Batched refreshes also pick up independent email, phone, address and profile
+    // status changes, including donors whose gifts did not change this time.
+    $store->write("UPDATE marketing_subsplash_profiles p SET p.run_key=?,p.profile_ciphertext=NULL,p.reason=''
+        WHERE p.audience_id=? AND EXISTS (SELECT 1 FROM marketing_subsplash_gifts g WHERE g.audience_id=p.audience_id AND g.profile_id=p.remote_id AND g.run_key=?)", [$settings['run_key'],$store->audienceId,$settings['run_key']]);
+    $stats['active_run']['fetched'] = $fetched;
+    $store->write("UPDATE marketing_subsplash_state SET expected_total=?,phase='funds',page_number=1,stats_json=? WHERE audience_id=?", [$count,json_encode($stats,JSON_THROW_ON_ERROR),$store->audienceId]);
 }
 
 /** Called with settings/state locked. All financial replacement commits together. */
@@ -143,16 +318,63 @@ function subsplashPublish(AudienceStore $store, array $state): void
         WHERE g.audience_id=? AND g.run_key=? AND g.amount>0 AND g.reason='' AND p.reason=''";
     $posted = (int)$store->one('SELECT COUNT(*) n '.$eligible, [$store->audienceId,$run])['n'];
     $old = (int)$store->one('SELECT COUNT(*) n FROM marketing_donations d JOIN marketing_contacts c ON c.id=d.contact_id WHERE c.audience_id=?', [$store->audienceId])['n'];
+    // An empty snapshot has no evidence of a refund, restriction or deletion.
+    // Incremental runs already include unchanged gifts from the last snapshot.
+    if ($state['managed'] && $old > 0 && $count === 0) {
+        throw new SubsplashException('Subsplash returned an empty donation history. Existing giving history was retained. Check the organization and API permissions.');
+    }
     if (!$state['managed'] && $old > 0 && $posted === 0) throw new SubsplashException('No donations could be assigned. Existing giving history was retained. Check the organization, donor emails, and API permissions.');
-    // A version change also protects an old import Undo from deleting an API-linked connection.
-    $store->write('UPDATE marketing_contacts c SET version=version+1 WHERE c.audience_id=? AND (EXISTS (SELECT 1 FROM marketing_donations d WHERE d.contact_id=c.id)
-        OR EXISTS (SELECT 1 FROM marketing_subsplash_profiles p WHERE p.audience_id=c.audience_id AND p.contact_id=c.id AND p.run_key=?))', [$store->audienceId,$run]);
-    $store->write('DELETE d FROM marketing_donations d JOIN marketing_contacts c ON c.id=d.contact_id WHERE c.audience_id=?', [$store->audienceId]);
-    $store->write("INSERT INTO marketing_donations (contact_id,donated_at,amount,source,actor_label,subsplash_id)
-        SELECT c.id,g.donated_at,g.amount,'Subsplash','Subsplash Sync',g.remote_id ".$eligible, [$store->audienceId,$run]);
+    // Match on provider identity and owner. Reassignments remove the old
+    // link and insert the new one in this same publication transaction.
+    $existing = "marketing_contacts c JOIN marketing_donations d ON d.contact_id=c.id
+        LEFT JOIN marketing_subsplash_gifts g ON g.audience_id=c.audience_id AND g.run_key=? AND g.remote_id=d.subsplash_id AND g.amount>0 AND g.reason=''
+        LEFT JOIN marketing_subsplash_profiles p ON p.audience_id=g.audience_id AND p.run_key=g.run_key AND p.remote_id=g.profile_id AND p.contact_id=c.id AND p.reason=''";
+    $removed = "c.audience_id=? AND (c.deleted_at IS NOT NULL OR p.id IS NULL)";
+    $store->write("UPDATE $existing SET c.version=c.version+1 WHERE $removed", [$run,$store->audienceId]);
+    $store->write("DELETE d FROM $existing WHERE $removed", [$run,$store->audienceId]);
+    $difference = "c.audience_id=? AND p.id IS NOT NULL AND (d.amount<>g.amount OR d.donated_at<>g.donated_at
+        OR NOT (d.gross_cents<=>g.gross_cents AND d.fee_cents<=>g.fee_cents AND d.frequency<=>g.frequency AND d.designations<=>g.designations
+            AND d.recurring_id<=>g.recurring_id AND d.payment_method<=>g.payment_method))";
+    $updated = $store->one("SELECT COUNT(*) n FROM $existing WHERE $difference", [$run,$store->audienceId]);
+    $store->write("UPDATE $existing SET c.version=c.version+1, d.version=d.version+1,
+            d.amount=g.amount, d.donated_at=g.donated_at,d.gross_cents=g.gross_cents,d.fee_cents=g.fee_cents,
+            d.frequency=g.frequency,d.designations=g.designations,d.recurring_id=g.recurring_id,d.payment_method=g.payment_method WHERE $difference", [$run,$store->audienceId]);
+    $new = $eligible." AND NOT EXISTS (SELECT 1 FROM marketing_donations d WHERE d.contact_id=c.id AND d.subsplash_id=g.remote_id)";
+    $store->write("UPDATE marketing_contacts target JOIN (SELECT DISTINCT c.id $new) added ON added.id=target.id
+        SET target.version=target.version+1", [$store->audienceId,$run]);
+    $store->write("INSERT INTO marketing_donations (contact_id,donated_at,amount,source,actor_label,subsplash_id,gross_cents,fee_cents,frequency,designations,recurring_id,payment_method)
+        SELECT c.id,g.donated_at,g.amount,'Subsplash','Subsplash Sync',g.remote_id,g.gross_cents,g.fee_cents,g.frequency,g.designations,g.recurring_id,g.payment_method $new", [$store->audienceId,$run]);
+    $added = $store->db->affected_rows;
     $unassigned = (int)$store->one("SELECT COUNT(*) n FROM marketing_subsplash_gifts g LEFT JOIN marketing_subsplash_profiles p ON p.audience_id=g.audience_id AND p.remote_id=g.profile_id AND p.run_key=g.run_key
         WHERE g.audience_id=? AND g.run_key=? AND (g.reason<>'' OR (g.amount>0 AND (p.contact_id IS NULL OR p.reason<>'')))", [$store->audienceId,$run])['n'];
-    $stats = json_encode(['downloaded'=>$count,'included'=>$posted,'excluded'=>$count-$posted,'needs_attention'=>$unassigned], JSON_THROW_ON_ERROR);
+    $previousStats = audienceJson((string)($state['stats_json'] ?? '{}'));
+    $active = $previousStats['active_run'] ?? ['mode'=>'full','fetched'=>$count];
+    $refreshed = $store->one('SELECT COUNT(*) n FROM marketing_subsplash_profiles WHERE audience_id=? AND run_key=?', [$store->audienceId,$run]);
+    $checkpoint=$previousStats['checkpoint']??[];
+    $after=null;
+    if ($state['managed'] && !empty($checkpoint['run']) && !empty($checkpoint['watermark'])) {
+        $after=$store->one("SELECT MIN(JSON_UNQUOTE(JSON_EXTRACT(cursor_json,'$.giving_after.at'))) since_at
+            FROM marketing_flows WHERE audience_id=? AND state='running' AND deleted_at IS NULL",[$store->audienceId])['since_at'];
+    }
+    // A pending payment becomes a new gift when processed. A pending transfer
+    // already counted, so its later Paid status must not trigger a second event.
+    if ($added && $after) {
+        $store->write("INSERT INTO marketing_contact_events(contact_id,actor_label,actor_type,event_type,details_json)
+            SELECT d.contact_id,'Subsplash Sync','system','donation_added',JSON_OBJECT('donation_id',d.id)
+            FROM marketing_donations d JOIN marketing_contacts c ON c.id=d.contact_id
+            WHERE c.audience_id=? AND d.source='Subsplash' AND d.created_at>=? AND d.donated_at>? AND d.donated_at<=UTC_TIMESTAMP(6)
+            AND NOT EXISTS (SELECT 1 FROM marketing_subsplash_gifts old WHERE old.audience_id=c.audience_id AND old.run_key=?
+                AND old.remote_id=d.subsplash_id AND old.source_status<>'pending')
+            ORDER BY d.donated_at,d.id",[$store->audienceId,$state['started_at'],$after,$checkpoint['run']]);
+    }
+    subsplashPublishGiving($store,$run,$active,$state['started_at'],$after);
+    // The checkpoint advances only in the same transaction as published history.
+    $stats = json_encode(['downloaded'=>$count,'included'=>$posted,'excluded'=>$count-$posted,'needs_attention'=>$unassigned,
+        'added'=>$added,'updated'=>(int)$updated['n'],'profiles'=>(int)$refreshed['n'],
+        'funds'=>$active['funds'] ?? false,'schedules'=>$active['schedules'] ?? false,
+        'mode'=>$active['mode'],'fetched'=>$active['fetched'],
+        'checkpoint'=>['version'=>$active['version']??null,'run'=>$run,'watermark'=>$state['started_at'],
+            'full_at'=>$active['mode']==='full'?$state['started_at']:$active['full_at']]], JSON_THROW_ON_ERROR);
     $store->write("UPDATE marketing_subsplash_state SET managed=1,phase='idle',last_success_at=UTC_TIMESTAMP(),last_error='',failures=0,stats_json=?,
         next_run_at=DATE_ADD(UTC_TIMESTAMP(),INTERVAL (SELECT interval_minutes FROM marketing_subsplash_settings WHERE audience_id=?) MINUTE) WHERE audience_id=?", [$stats,$store->audienceId,$store->audienceId]);
     $store->write('DELETE FROM marketing_subsplash_gifts WHERE audience_id=? AND run_key<>?', [$store->audienceId,$run]);

@@ -6,13 +6,15 @@ require_once __DIR__.'/ai_coach_helpers.php';
 require_once __DIR__.'/ai_coach_history_helpers.php';
 require_once __DIR__.'/audience_ai_queries.php';
 require_once __DIR__.'/audience_ai_findings.php';
+require_once __DIR__.'/audience_ai_giving.php';
+require_once __DIR__.'/audience_ai_briefing.php';
 
 /** Analytics is read-only for every signed-in role; content assistance retains editing permissions. */
 function audienceAiCanAccess(string $role,string $mode):bool
 {
     return match($mode){
         'analytics'=>in_array($role,['superadmin','admin','editor','reviewer'],true),
-        'content'=>in_array($role,['admin','editor'],true),
+        'content','briefing'=>in_array($role,['admin','editor'],true),
         default=>false,
     };
 }
@@ -35,7 +37,7 @@ function audienceAiHistory(AudienceStore $store,int $actor,string $role):array
 function audienceAiNormalizeStatus(array $status, string $mode): array
 {
     $reply = $status['response'] ?? null;
-    if (in_array($mode, ['analytics', 'content'], true) && ($status['state'] ?? '') === 'complete'
+    if (in_array($mode, ['analytics', 'content', 'briefing'], true) && ($status['state'] ?? '') === 'complete'
         && is_array($reply) && !isset($reply['purpose'])
         && in_array($reply['reason'] ?? '', ['cancelled', 'timeout'], true)) {
         $terminal = aiCoachTerminalReply('audience-ai:'.$mode, $reply['reason']);
@@ -57,8 +59,14 @@ function audienceAiRequestStatus(mysqli $conn, int $userId, string $role, string
 function audienceAiRequest(array $input,string $role):array
 {
     $mode=$input['mode']??'content';
-    if(!in_array($mode,['content','analytics'],true))throw new InvalidArgumentException('Choose writing or analytics assistance.');
-    if(!audienceAiCanAccess($role,$mode))throw new DomainException('Analytics AI requires a signed-in user; writing assistance requires an editor or administrator.');
+    if(!in_array($mode,['content','analytics','briefing'],true))throw new InvalidArgumentException('Choose a supported assistant.');
+    if(!audienceAiCanAccess($role,$mode))throw new DomainException('You do not have access to this assistant.');
+    $uuid=$input['request_id']??'';
+    if(!is_string($uuid)||!preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/D',$uuid))throw new InvalidArgumentException('Reload the assistant before trying again.');
+    if($mode==='briefing'){
+        $person=\Dnr\Http\RequestInput::positiveInt($input,'contact_id')??throw new InvalidArgumentException('Select a connection.');
+        return ['_audience_ai'=>1,'mode'=>$mode,'operation'=>'brief','contact_id'=>$person,'role'=>$role,'request_id'=>$uuid,'prompt'=>'Connection briefing'];
+    }
     $operation=$input['operation']??($mode==='analytics'?'analyze':'write');
     if(!in_array($operation,$mode==='analytics'?['analyze']:['write','rewrite','shorten','lengthen','tone','subject','generate','optimize'],true))throw new InvalidArgumentException('Choose a supported writing action.');
     $tone=$input['tone']??'friendly';if(!in_array($tone,['friendly','professional','warm','inspiring','plain'],true))throw new InvalidArgumentException('Choose a supported tone.');
@@ -70,8 +78,6 @@ function audienceAiRequest(array $input,string $role):array
     }
     if($values['prompt']===''&&$values['text']==='')throw new InvalidArgumentException('Describe what you need or add text to work on.');
     if(in_array($operation,['rewrite','shorten','lengthen','tone','optimize'],true)&&$values['text']==='')throw new InvalidArgumentException('Add the text you want to improve.');
-    $uuid=$input['request_id']??'';
-    if(!is_string($uuid)||!preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/D',$uuid))throw new InvalidArgumentException('Reload the assistant before trying again.');
     return ['_audience_ai'=>1,'mode'=>$mode,'operation'=>$operation,'tone'=>$tone,'role'=>$role,'request_id'=>$uuid]+$values;
 }
 
@@ -102,8 +108,25 @@ function audienceAiEvidence(array $overview,array $window):array
     return ['window'=>array_intersect_key($window,array_flip(['start','end','previous_from','previous_until','compare','bots','channel','messages_mode','messages','segment'])),'facts'=>$facts,'series'=>$series,'includes_samples'=>(bool)$overview['includes_samples'],'calculations'=>['accepted'=>'SES-Accepted Messages in the Selected UTC Range','delivery_rate'=>'Delivered / accepted × 100','open_rate'=>'Unique opened messages (including clicks) / (accepted − recorded failed deliveries) × 100','click_rate'=>'Unique clicked messages / (accepted − recorded failed deliveries) × 100','bounce_rate'=>'Bounced / accepted × 100','unsubscribe_rate'=>'Unsubscribed / (accepted − recorded failed deliveries) × 100','change'=>'(Current − previous) / |previous| × 100; unavailable for a zero baseline'],'limitations'=>['Rates are provisional while delivery receipts are pending. Known-bot filtering does not identify all privacy proxies or automation. Observations do not prove a person read an email.','Bot filtering and selected message/segment filters affect the results.','Long ranges use summed time buckets of consecutive days to keep the trend series bounded. Exact period totals remain unchanged.','Subscription or revenue causation cannot be established from these aggregate observations.']];
 }
 
+/** The assistant page and the JSON endpoint apply the same report permissions and filters. */
+function audienceAiAnalysisScope(array $input,string $role):array
+{
+    if (($input['dataset']??'')==='giving') {
+        audienceAiRequireGivingAccess($role);
+        $input['timezone']=userDisplayTimezoneName();
+    }
+    $window=audienceAiReportWindow($input);
+    return array_intersect_key($window,array_flip(['start','end','compare','bots','channel','messages_mode','messages','segment','dataset','source','scope','timezone']));
+}
+
 function audienceAiReportWindow(array $input):array
 {
+    if (($input['dataset']??'')==='giving') {
+        $giving=audienceAiGivingWindow($input);
+        return ['dataset'=>'giving','timezone'=>$giving['today']->getTimezone()->getName(),
+            'start'=>$giving['start']->format('Y-m-d'),'end'=>$giving['end']->format('Y-m-d'),
+            'compare'=>$giving['compare'],'scope'=>$giving['scope']];
+    }
     $window=audienceAnalyticsWindow($input);
     $dataset=audienceText($input,'dataset',20)?:'email';
     if(!in_array($dataset,['email','audience','forms','flows'],true))throw new InvalidArgumentException('Choose a supported analysis dataset.');
@@ -151,19 +174,22 @@ function audienceAiModelEvidence(array $evidence):array
     return $evidence;
 }
 
-function audienceAiContactPage(AudienceAiQueries $queries,array $evidence,string $tableId,int $offset,int $size=100):array
+function audienceAiContactPage(AudienceAiQueries $queries,array $evidence,string $tableId,int $offset,int $size=100,string $role=""):array
 {
     if(!preg_match('/^query_([0-9]+)_(contacts|result)$/D',$tableId,$match))throw new DomainException('Contact results not found.');
     $query=$evidence['queries'][(int)$match[1]]??null;
     if(!is_array($query))throw new DomainException('Contact results not found.');
     if($match[2]==='contacts'){
+        if ($query['tool']==='nearby' && in_array($tableId,array_column($evidence['tables']??[],'id'),true))
+            return $queries->nearbyPage($query,$offset,$size,$role)+['id'=>$tableId];
+        if ($query['tool']==='giving' && in_array($tableId,array_column($evidence['tables']??[],'id'),true))
+            return $queries->donationPage($query,$offset,$size,$role)+['id'=>$tableId];
         if($query['tool']!=='contacts'||!in_array($tableId,array_column($evidence['tables']??[],'id'),true))throw new DomainException('Contact results not found.');
     }else{
         if($query['tool']!=='count'||$query['field']!==''||!in_array($tableId,array_column($evidence['facts']??[],'id'),true))throw new DomainException('Contact results not found.');
         $query['tool']='contacts';
     }
-    $query['limit']=audiencePageSize(['per_page'=>$size],'per_page',100);
-    return $queries->contactPage($query,$offset)+['id'=>$tableId];
+    return $queries->contactPage($query,$offset,$size)+['id'=>$tableId];
 }
 
 function audienceAiPayload(array $request):array
@@ -273,17 +299,17 @@ function audienceAiInformationReply(string $kind,array $scope,string $timezone='
 {
     try{$zone=new DateTimeZone($timezone);}catch(Exception){$zone=new DateTimeZone('UTC');}
     $summary=match($kind){
-        'greeting'=>'Hello! I can help you explore your contacts and communication performance. What would you like to know?',
+        'greeting'=>'Hello! I can help you explore your audience connections and campaign results. Editors and administrators can also ask about giving.',
         'current_date'=>'Today Is '.($now??new DateTimeImmutable('now'))->setTimezone($zone)->format('l, F j, Y').' ('.$zone->getName().').',
-        'help'=>'I can look up saved contacts and analyze audience growth, email campaigns, signup forms, and automations. Ask a question about your records; use Write with AI to draft or revise text.',
-        'unsupported'=>'I can help with your saved contacts and communication analytics. Ask about your account data, or use Write with AI for drafting and rewriting.',
+        'help'=>'I can look up saved contacts and analyze audience growth, email campaigns, signup forms and automations. Editors and administrators can combine connection details with giving history, compare donations and check for gaps in support. Use Write with AI to draft or revise text.',
+        'unsupported'=>'I can help with saved contacts, campaign performance and audience growth. Editors and administrators can also analyze donations. Use Write with AI for drafting and rewriting.',
         default=>throw new InvalidArgumentException('Unsupported information classification.'),
     };
     $reply=audienceAiClarificationReply($summary,$scope,[],0);
     return array_replace($reply,['interpretation'=>'information','message'=>'Answer ready','telemetry'=>[]]);
 }
 
-function audienceAiGenerate(array $stored,float $deadline,?callable $cancelled=null,?callable $transport=null,?AudienceAiQueries $queries=null):array
+function audienceAiGenerate(array $stored,float $deadline,?callable $cancelled=null,?callable $transport=null,?AudienceAiQueries $queries=null,?AudienceStore $briefStore=null):array
 {
     $stage='validation';$calls=0;$metrics=[];$resolved=false;
     try{
@@ -295,10 +321,27 @@ function audienceAiGenerate(array $stored,float $deadline,?callable $cancelled=n
         $base=rtrim((string)getenv('DNR_AI_COACH_URL'),'/');$url=parse_url($base);
         if(!is_array($url)||!in_array($url['scheme']??'',['http','https'],true)||empty($url['host'])||isset($url['user'])||isset($url['pass'])||isset($url['query'])||isset($url['fragment'])||!in_array($url['path']??'',['','/'],true))throw new RuntimeException('The configured AI connection is unavailable.');
         $transport??='aiCoachModelCall';
+        if($request['mode']==='briefing'){
+            $stage='briefing';
+            if(!$briefStore)throw new RuntimeException('The connection is unavailable.');
+            return audienceAiBriefing($briefStore,$request,$base,$deadline,$cancelled,$transport);
+        }
         if($request['mode']==='analytics'&&isset($stored['analysis_scope'])){
             $stage='query-planning';
             if(!$queries)throw new RuntimeException('The read-only audience query tools are unavailable.');
-            return audienceAiDialogueGenerate($request+['analysis_scope'=>$stored['analysis_scope'],'previous_context'=>$stored['previous_context']??[]],$queries,$deadline,$cancelled,$transport,$base);
+            $request+=['analysis_scope'=>$stored['analysis_scope'],'previous_context'=>$stored['previous_context']??[]];
+            $dashboard=($stored['analysis_scope']['dataset']??'')==='giving';
+            if ($dashboard) audienceAiRequireGivingAccess($request['role']);
+            $nearby=$queries->nearbyReply($request,$cancelled);
+            if ($nearby!==null) return $nearby;
+            if ($dashboard && in_array($request['prompt'],AUDIENCE_AI_GIVING_QUESTIONS,true))
+                return $queries->givingReply($request['prompt'],$base,$deadline,$cancelled,$transport);
+            if ($dashboard || audienceAiDonationIntent($request['prompt'],$request['previous_context'])) {
+                if (!audienceAiCanAnalyzeGiving($request['role']))
+                    return audienceAiClarificationReply('Giving analysis requires an editor or administrator.',$stored['analysis_scope'],[],0);
+                return $queries->donationReply($request,$base,$deadline,$cancelled,$transport);
+            }
+            return audienceAiDialogueGenerate($request,$queries,$deadline,$cancelled,$transport,$base);
         }
         $stage='answer';$answerMetrics=[];$calls++;$raw=$transport($base,audienceAiPayload($request),$deadline,$cancelled,$answerMetrics);$metrics+=$answerMetrics;
         $stage='response-validation';
@@ -335,7 +378,7 @@ function audienceAiGenerate(array $stored,float $deadline,?callable $cancelled=n
 
 function audienceAiOwnedRequest(mysqli $db,int $actor,string $role,string $uuid):?array
 {
-    return $db->execute_query("SELECT id,manual_topic,question,ui_state_json FROM ai_coach_requests WHERE user_id=? AND user_role=? AND client_request_id=? AND guided_step='audience-ai' AND manual_topic IN ('audience-ai:content','audience-ai:analytics')",[$actor,$role,$uuid])->fetch_assoc();
+    return $db->execute_query("SELECT id,manual_topic,question,ui_state_json FROM ai_coach_requests WHERE user_id=? AND user_role=? AND client_request_id=? AND guided_step='audience-ai' AND manual_topic IN ('audience-ai:content','audience-ai:analytics','audience-ai:briefing')",[$actor,$role,$uuid])->fetch_assoc();
 }
 
 /** Read only the writing contract, after the caller has verified request ownership. */

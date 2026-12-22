@@ -21,6 +21,16 @@ function sendCoachError(int $status, string $message): never
 if (!isLoggedIn()) sendCoachError(401, 'Sign in again to use the coach.');
 requireLogin();
 if (!aiCoachEnabled()) sendCoachError(404, 'The coach is not enabled.');
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && isset($_GET['walkthroughs'])) {
+    releaseApplicationSessionLock();
+    try {
+        echo json_encode(aiCoachVerifiedWalkthroughs(), JSON_THROW_ON_ERROR);
+    } catch (Throwable $exception) {
+        applicationLog('error', 'Coach walkthrough verification failed', ['error'=>$exception->getMessage()]);
+        sendCoachError(503, 'Verified walkthroughs are currently unavailable.');
+    }
+    exit;
+}
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && isset($_GET['request_id'])) {
     $requestId = $_GET['request_id'];
     if (!is_string($requestId) || !preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/D', $requestId)) sendCoachError(400, 'Invalid request identifier.');

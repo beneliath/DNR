@@ -72,6 +72,12 @@ $task_selected_label = $task_selected_subject === 'general'
                 <noscript><p class="field-help">Enable JavaScript to search for another related record.</p></noscript>
             </div>
         </div>
+        <?php if (!empty($task_inbox_url)): ?>
+            <div class="form-group">
+                <strong>Original Message</strong>
+                <a href="<?= htmlspecialchars($task_inbox_url, ENT_QUOTES, 'UTF-8') ?>">Open Message in MessageMonkey</a>
+            </div>
+        <?php endif; ?>
         <div class="form-group">
             <label for="task-details">Notes</label>
             <textarea id="task-details" name="details" rows="6" maxlength="20000"><?php echo htmlspecialchars($task_form_values['details'] ?? '', ENT_QUOTES, 'UTF-8'); ?></textarea>

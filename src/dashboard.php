@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/dashboard_helpers.php';
+require_once __DIR__ . '/shared/christmas.php';
 require_once __DIR__ . '/follow_up_task_helpers.php';
 require_once __DIR__ . '/booking_inquiry_helpers.php';
 require_once __DIR__ . '/notification_helpers.php';
@@ -48,6 +49,13 @@ try {
         $upcoming_window_end
     );
 
+    $readiness_page = max(1, min(1000000, (int)($_GET['readiness_page'] ?? 1)));
+    $readiness_items = fetchDashboardUpcomingEngagements($conn, $business_date, $upcoming_window_end, 8, true, ($readiness_page-1)*8);
+    if (!$readiness_items && $readiness_page > 1) {
+        $readiness_page = 1;
+        $readiness_items = fetchDashboardUpcomingEngagements($conn, $business_date, $upcoming_window_end, 8, true);
+    }
+    $readiness_total = (int)($readiness_items[0]['dashboard_total'] ?? 0);
     $my_tasks = fetchDashboardMyTasks($conn, $user_id);
     $booking_inquiries = fetchDashboardBookingInquiries($conn, $user_id);
     $booking_inquiry_count = fetchDashboardOpenBookingInquiryCount(
@@ -88,17 +96,8 @@ try {
 $financial_closeout_count = $financial_closeouts === []
     ? 0
     : (int) $financial_closeouts[0]['dashboard_total'];
-$readiness_items = [];
-foreach ($upcoming_engagements as $upcoming_engagement) {
-    $issues = dashboardEngagementReadinessIssues($upcoming_engagement);
-    if ($issues === []) {
-        continue;
-    }
-    $upcoming_engagement['readiness_issues'] = $issues;
-    $readiness_items[] = $upcoming_engagement;
-    if (count($readiness_items) === 8) {
-        break;
-    }
+foreach ($readiness_items as $key => $item) {
+    $readiness_items[$key]['readiness_issues'] = dashboardEngagementReadinessIssues($item);
 }
 
 $displayed_upcoming_engagements = array_slice($upcoming_engagements, 0, 8);
@@ -123,9 +122,10 @@ $task_status_labels = followUpTaskStatuses();
 <?php include 'templates/header.php'; ?>
 <main class="container dashboard-page">
     <div class="page-heading dashboard-heading">
-        <div>
-            <h1>Good day, <?php echo htmlspecialchars($display_name, ENT_QUOTES, 'UTF-8'); ?></h1>
-            <p class="page-intro">Your day at a glance · <?php echo htmlspecialchars($business_date_label, ENT_QUOTES, 'UTF-8'); ?></p>
+        <?php include 'templates/landscape.php'; ?>
+        <div class="dashboard-greeting">
+            <h1><?= christmasDecorationsActive() ? '<span class="christmas-greeting">Merry Christmas</span>' : 'Good day' ?><span class="dashboard-name"><?= ', ' . htmlspecialchars($display_name, ENT_QUOTES, 'UTF-8') ?></span></h1>
+            <p class="page-intro"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg><?php echo htmlspecialchars($business_date_label, ENT_QUOTES, 'UTF-8'); ?></p>
         </div>
         <div class="page-heading-actions">
             <?php if ($can_manage): ?>
@@ -138,35 +138,35 @@ $task_status_labels = followUpTaskStatuses();
 
     <div class="summary-grid dashboard-summary-grid" aria-label="Daily Operations Summary">
         <a class="summary-card dashboard-summary-card" href="tasks.php?view=all">
-            <span class="summary-icon" aria-hidden="true">≡</span>
+            <span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1"/></svg></span>
             <span><small>All Active Tasks</small><strong><?php echo $task_summary['all']; ?></strong></span>
         </a>
         <a class="summary-card dashboard-summary-card" href="tasks.php?view=my">
-            <span class="summary-icon" aria-hidden="true">✓</span>
+            <span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 12v6q0 3-3 3H6q-3 0-3-3V6q0-3 3-3h10M8 11l4 4L22 5"/></svg></span>
             <span><small>My Active Tasks</small><strong><?php echo $task_summary['active']; ?></strong></span>
         </a>
         <a class="summary-card dashboard-summary-card summary-danger" href="tasks.php?view=overdue&amp;owner=me">
-            <span class="summary-icon" aria-hidden="true">!</span>
+            <span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1-0.01 0ZM12 8v5m0 3v.2"/></svg></span>
             <span><small>My Overdue Tasks</small><strong><?php echo $task_summary['overdue']; ?></strong></span>
         </a>
         <a class="summary-card dashboard-summary-card" href="inquiries.php?view=active">
-            <span class="summary-icon" aria-hidden="true">↗</span>
+            <span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 4h12v12M20 4 4 20"/></svg></span>
             <span><small>Booking Inquiries</small><strong><?php echo $booking_inquiry_count; ?></strong></span>
         </a>
         <?php if ($financial_closeout_count > 0): ?>
             <a class="summary-card dashboard-summary-card summary-review" href="#financial-closeouts" data-dashboard-highlight="financial-closeouts">
-                <span class="summary-icon" aria-hidden="true">$</span>
+                <span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="9" cy="6" rx="7" ry="3"/><path d="M2 6v10c0 1.7 3.1 3 7 3M2 11c0 1.7 3.1 3 7 3M16 6v4"/><circle cx="16" cy="16" r="6"/></svg></span>
                 <span><small>Financial Closeouts</small><strong><?php echo $financial_closeout_count; ?></strong></span>
             </a>
         <?php else: ?>
             <div class="summary-card dashboard-summary-card summary-review dashboard-summary-card-disabled" aria-disabled="true">
-                <span class="summary-icon" aria-hidden="true">$</span>
+                <span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="9" cy="6" rx="7" ry="3"/><path d="M2 6v10c0 1.7 3.1 3 7 3M2 11c0 1.7 3.1 3 7 3M16 6v4"/><circle cx="16" cy="16" r="6"/></svg></span>
                 <span><small>Financial Closeouts</small><strong>0</strong></span>
             </div>
         <?php endif; ?>
         <?php if ($can_manage): ?>
             <a class="summary-card dashboard-summary-card dashboard-summary-mail" href="inbound_mail.php?status=review">
-                <span class="summary-icon" aria-hidden="true">@</span>
+                <span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 5h14q3 0 3 3v8q0 3-3 3H5q-3 0-3-3V8q0-3 3-3ZM3 7l9 6 9-6"/></svg></span>
                 <span><small>Mail for Review</small><strong><?php echo $inbound_review_count; ?></strong></span>
             </a>
         <?php endif; ?>
@@ -184,6 +184,12 @@ $task_status_labels = followUpTaskStatuses();
             <?php if ($my_tasks === []): ?>
                 <div class="dashboard-empty-state"><strong>No active assigned work</strong><span>You are caught up.</span></div>
             <?php else: ?>
+                <div class="task-focus" role="group" aria-label="Filter Displayed Tasks" hidden>
+                    <button type="button" aria-pressed="true" data-focus-tasks="all">All</button>
+                    <button type="button" aria-pressed="false" data-focus-tasks="today">Due Today</button>
+                    <button type="button" aria-pressed="false" data-focus-tasks="overdue">Overdue</button>
+                    <span role="status"></span>
+                </div>
                 <ul class="dashboard-record-list dashboard-task-list">
                     <?php foreach ($my_tasks as $task): ?>
                         <?php
@@ -241,6 +247,8 @@ $task_status_labels = followUpTaskStatuses();
                         $status_class = str_replace('_', '-', (string) $engagement['confirmation_status']);
                         ?>
                         <li>
+                            <?php $tile_date = DateTimeImmutable::createFromFormat('!Y-m-d', (string) $engagement['event_start_date']); ?>
+                            <?php if ($tile_date): ?><time class="event-date-tile" aria-hidden="true" datetime="<?= $tile_date->format('Y-m-d') ?>"><?= $tile_date->format('M') ?><b><?= $tile_date->format('j') ?></b></time><?php endif; ?>
                             <div class="dashboard-record-main">
                                 <a class="record-link" href="view_engagement.php?id=<?php echo (int) $engagement['id']; ?>"><?php echo htmlspecialchars(dashboardEngagementLabel($engagement), ENT_QUOTES, 'UTF-8'); ?></a>
                                 <span><?php echo htmlspecialchars((string) $engagement['organization_name'], ENT_QUOTES, 'UTF-8'); ?> · <?php echo htmlspecialchars(dashboardDateRangeLabel($engagement['event_start_date'], $engagement['event_end_date']), ENT_QUOTES, 'UTF-8'); ?></span>
@@ -267,6 +275,13 @@ $task_status_labels = followUpTaskStatuses();
                 <div>
                     <h3 id="event-readiness-heading">Event Readiness</h3>
                     <p>Missing essentials for events in the next <?php echo $dashboard_upcoming_days; ?> days.</p>
+                    <?php if ($readiness_total > 8): ?>
+                        <nav aria-label="Event Readiness Pages">
+                            <?php if ($readiness_page > 1): ?><a href="?readiness_page=<?= $readiness_page-1 ?>#event-readiness">Previous</a><?php endif; ?>
+                            <?= ($readiness_page-1)*8+1 ?>–<?= min($readiness_page*8,$readiness_total) ?> of <?= $readiness_total ?>
+                            <?php if ($readiness_page*8 < $readiness_total): ?><a href="?readiness_page=<?= $readiness_page+1 ?>#event-readiness">Next</a><?php endif; ?>
+                        </nav>
+                    <?php endif; ?>
                 </div>
             </div>
             <?php if ($readiness_items === []): ?>

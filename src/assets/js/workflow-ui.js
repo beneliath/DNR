@@ -70,7 +70,7 @@
     });
 
     const route = window.location.pathname.split('/').pop();
-    const recordLists = ['tasks.php', 'contacts.php', 'organizations.php', 'speakers.php', 'engagements.php'];
+    const recordLists = ['tasks.php', 'contacts.php', 'organizations.php', 'speakers.php', 'engagements.php', 'media.php'];
     if (recordLists.includes(route)) {
         document.querySelectorAll('main table').forEach(function (table) {
             const headers = Array.from(table.querySelectorAll('thead th')).map(function (header) { return header.textContent.trim(); });

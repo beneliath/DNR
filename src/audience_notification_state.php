@@ -56,6 +56,8 @@ function audienceDismissBellItems(AudienceStore $store,array $keys): void
     // Only notifications visible to this authenticated user can be dismissed.
     $allowed=array_column(audienceBellItems($store),'key');
     $keys=array_values(array_intersect(array_unique($keys),$allowed));
+    // Overlapping batches from different tabs acquire their row locks in the same order.
+    sort($keys,SORT_STRING);
     $store->transaction(function()use($store,$keys):void{
         foreach($keys as $key)$store->write('INSERT IGNORE INTO marketing_notification_dismissals(audience_id,user_id,notification_key) VALUES (?,?,?)',[$store->audienceId,$store->actorId,$key]);
     });

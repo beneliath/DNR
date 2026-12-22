@@ -5,8 +5,11 @@
 .env
 backups
 secrets
-var/deployment
-var/backups
+var/
+.worktrees/
+.cursor/
+.env.*
+!.env.example
 vendor
 node_modules
 tmp

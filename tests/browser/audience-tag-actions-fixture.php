@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+$givingManaged=false;
 // Render Tag actions using a synthetic session and records only.
 require __DIR__.'/../../src/functions.php';
 require __DIR__.'/../../src/audience_store.php';
@@ -22,17 +23,53 @@ if(($argv[6]??'')==='unknown-dates')foreach($tags as&$tag)$tag['created_at']=nul
 if(($_GET['definition_status']??'')==='archived')foreach($tags as&$tag)$tag['archived_at']='2026-10-23 12:00:00';
 unset($tag);
 if($view==='contact'){
-    $id=7;$tab=($_GET['tab']??'')==='giving'?'giving':'overview';$events=$notes=$activityYears=[];$eventTotal=$activityYear=0;$eventSize=25;$eventPage=1;$eventFilter='';$days=30;
+    $id=7;$tab=($_GET['tab']??'')==='giving'?'giving':'overview';$events=$notes=$activityYears=[];$eventTotal=$activityYear=0;$eventFilter=[];
+    $days=(int)($_GET['activity_range']??90);
+    $activityDirection=($_GET['activity_direction']??'')==='asc'?'asc':'desc';
+    if(isset($_GET['fixture_activity'])){
+        $campaign=['campaign_id'=>57,'campaign'=>'December newsletter'];
+        $activity=[
+            ['email_delivered','Email activity',$campaign],
+            ['email_accepted','Email Delivery',$campaign],
+            ['tags_changed','Example User',[]],
+            ['email_hard-bounce','Email activity',['bounce'=>['status'=>'5.1.1','feedback_id'=>str_repeat('abc123',35)]]],
+            ['inbox_forward','Example User',['thread_id'=>31,'subject'=>'A question','recipients'=>[['state'=>'accepted','email'=>'team@example.test']]]],
+            ['donation_added','Example User',['donation_id'=>2,'amount'=>'50.00']],
+            ['thank_you_sent','Example User',['subject'=>'With gratitude','letter_id'=>32]],
+            ['contact_updated','Example User',[]],
+            ['contact_added','Example User',['consent_note'=>'Newsletter signup']],
+        ];
+        foreach($activity as $index=>[$type,$actor,$detail]){
+            $events[]=['event_type'=>$type,'actor_label'=>$actor,'details_json'=>json_encode($detail),
+                'created_at'=>sprintf('2026-12-15 16:%02d:00',57-$index)];
+        }
+        if($activityDirection==='asc')$events=array_reverse($events);
+        $eventTotal=count($events);
+        $profileActivity=['types'=>[...array_column($events,'event_type'),'dates_restored']];
+    }
     $givingRows=[['id'=>2,'version'=>1,'donated_at'=>'2026-11-30 12:00:00','amount'=>'50.00','running_total'=>'75.00','source'=>'Import'],['id'=>1,'version'=>1,'donated_at'=>'2026-11-01 12:00:00','amount'=>'25.00','running_total'=>'25.00','source'=>'Manual']];
     $givingSummary=['total'=>2,'amount'=>'75.00'];$givingSize=25;$givingPage=1;$givingDirection=($_GET['giving_direction']??'')==='asc'?'asc':'desc';
     if($givingDirection==='asc')$givingRows=array_reverse($givingRows);
+    if($tab==='giving' && isset($_GET['fixture_schedules'])){
+        require_once __DIR__.'/../../src/audience_giving_dashboard.php';
+        $givingFunds=[];
+        $schedules=['rows'=>array_fill(0,min(26,max(0,(int)$_GET['fixture_schedules'])),[
+            'status'=>'active','annual'=>12000,'amount_cents'=>1000,'previous_cents'=>null,
+            'frequency'=>'Monthly','designations'=>null,'started_at'=>null,'next_at'=>null,
+        ])];
+    }
     $contact=['id'=>$id,'version'=>1,'email'=>'subscribed@example.test','first_name'=>'Example','last_name'=>'Subscriber','email_status'=>'subscribed','is_archived'=>0,'deleted_at'=>null,'custom'=>[],'tag_ids'=>[],'group_ids'=>[],'language'=>'en','timezone'=>'America/Chicago','source'=>'Signup Form','notes'=>'','consent_note'=>'','created_at'=>'2026-10-25 12:00:00','updated_at'=>'2026-10-25 12:01:00'];
+    if(isset($_GET['fixture_no_name'])){
+        $contact['first_name']=$contact['last_name']='';
+        $contact['email']='long-address-for-a-connection-without-a-name@example.test';
+    }
     $marketingDetails=audienceMarketingDetails($contact,null,null);
     $activeTags=$tags;
 }
 $rules=['match'=>'all','rules'=>[]];$filters=['q'=>'','status'=>[],'source'=>[],'tags'=>[],'archived'=>'0'];$segment=$job=null;
 
 if($view==='add-person'){
+    $activeTags=$tags;
     $view='tags';ob_start();require __DIR__.'/../../src/templates/audience/workspace.php';ob_end_clean();$view='add-person';
     $contact=['id'=>0,'version'=>0,'first_name'=>'','last_name'=>'','email'=>'','custom'=>[],'email_status'=>'non-subscribed','consent_note'=>'','tag_ids'=>[],'group_ids'=>[],'language'=>'en','timezone'=>'America/Chicago','source'=>'Manual'];$groups=$fields=[];$baseForm=[];$id=0;$personModal=true;
     echo '<!doctype html><html>';renderPageHead('Add a connection fixture',['styles'=>['assets/css/pages/audience.min.css']]);echo '<body class="audience-app"><dialog id="add-person" class="audience-wide-dialog"><h2>Add a connection</h2>';require __DIR__.'/../../src/templates/audience/person-form.php';echo '</dialog></body></html>';exit;

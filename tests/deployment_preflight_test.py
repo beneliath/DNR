@@ -1,5 +1,6 @@
 """Regression cases for conditions that must block a release before preparation."""
 import copy
+import json
 from pathlib import Path
 import sys
 import tempfile
@@ -8,10 +9,37 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'scripts'))
-from deployment_preflight import account_issues, capacity_issues, network_issues, password_issues
+from deployment_preflight import (account_issues, capacity_issues, check_host, network_issues,
+                                  password_issues, release_timings, require_compose_version)
 
 
 class DeploymentPreflightTests(unittest.TestCase):
+    def test_compose_gate_checks_the_active_plugin_before_other_host_checks(self):
+        for version in ('v2.29.7', '2.9.11', '1.29.2', '2.30.0-rc.1', '', 'unknown'):
+            with self.subTest(version=version), patch('deployment_preflight.command', return_value=version) as run:
+                with self.assertRaisesRegex(ValueError, '2.30.0'):
+                    check_host(Path.cwd(), Path('unused'))
+                run.assert_called_once_with('docker', 'compose', 'version', '--short')
+        for version in ('2.30.0', 'v2.40.3', '2.40.3+build.1', '5.8.1'):
+            with self.subTest(version=version), patch('deployment_preflight.command', return_value=version):
+                self.assertEqual(require_compose_version(), version)
+
+    def test_estimate_uses_recent_verified_releases_with_matching_accounts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            records = Path(directory)
+            history = []
+            for index, duration in enumerate([50, 70, 600, 660, 1800, 100]):
+                commit = str(index) * 40
+                history.append(commit + ' 10000')
+                record = dict(commit=commit, phase='verified', outcome='failed' if index == 0 else 'success',
+                              accounts=[] if index == 1 else [{}],
+                              notice=dict(started_at=10000-duration, countdown_started_at=10000+duration*2))
+                (records / (commit + '.json')).write_text(json.dumps(record))
+            with patch('deployment_preflight.command', return_value='\n'.join(history)):
+                measured = release_timings(records, 1)
+                self.assertEqual((measured['samples'], measured['pre_merge'], measured['post_merge']), (3, 660, 1320))
+                self.assertEqual(release_timings(records, 2)['samples'], 0)
+
     def setUp(self):
         self.networks = [{'Name': 'edge', 'IPAM': {'Config': [
             {'Subnet': '172.29.255.0/24', 'IPRange': '172.29.255.128/25', 'Gateway': '172.29.255.1'}]}}]

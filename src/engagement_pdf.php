@@ -2,12 +2,12 @@
 
 require_once __DIR__ . '/follow_up_task_helpers.php';
 
-class DnrEngagementPdf extends \setasign\Fpdi\Tcpdf\Fpdi {
+class DnrEngagementPdf extends TCPDF {
     private $engagement_title = 'Engagement';
     private $document_label = 'Engagement';
     private $document_label_suffix = ' BRIEF';
     private $generated_date = '';
-    private $brand_logo_path = '';
+    private $brand_logo_data = '';
     private $brand_logo_type = '';
     private $brand_logo_width = 0.0;
     private $brand_logo_height = 0.0;
@@ -26,7 +26,7 @@ class DnrEngagementPdf extends \setasign\Fpdi\Tcpdf\Fpdi {
     }
 
     public function setBrandLogoPath($brand_logo_path) {
-        $this->brand_logo_path = '';
+        $this->brand_logo_data = '';
         $this->brand_logo_type = '';
         $this->brand_logo_width = 0.0;
         $this->brand_logo_height = 0.0;
@@ -36,7 +36,11 @@ class DnrEngagementPdf extends \setasign\Fpdi\Tcpdf\Fpdi {
             return;
         }
 
-        $image_info = @getimagesize($brand_logo_path);
+        // Workers can run outside the web root. Embed only this verified local
+        // asset without widening TCPDF's resource access for the whole report.
+        $logo = file_get_contents($brand_logo_path);
+        if ($logo === false || $logo === '') return;
+        $image_info = @getimagesizefromstring($logo);
         if (!is_array($image_info)
             || (int) ($image_info[0] ?? 0) < 1
             || (int) ($image_info[1] ?? 0) < 1
@@ -59,7 +63,7 @@ class DnrEngagementPdf extends \setasign\Fpdi\Tcpdf\Fpdi {
             $maximum_width / (float) $image_info[0],
             $maximum_height / (float) $image_info[1]
         );
-        $this->brand_logo_path = $brand_logo_path;
+        $this->brand_logo_data = '@' . $logo;
         $this->brand_logo_type = $image_type;
         $this->brand_logo_width = (float) $image_info[0] * $scale;
         $this->brand_logo_height = (float) $image_info[1] * $scale;
@@ -105,7 +109,7 @@ class DnrEngagementPdf extends \setasign\Fpdi\Tcpdf\Fpdi {
         $logo_height = 7.56;
         $label_x = $logo_x;
 
-        if ($this->brand_logo_path !== '') {
+        if ($this->brand_logo_data !== '') {
             $this->SetFillColor(255, 255, 255);
             $this->Rect(
                 $logo_x - 1,
@@ -115,7 +119,7 @@ class DnrEngagementPdf extends \setasign\Fpdi\Tcpdf\Fpdi {
                 'F'
             );
             $this->Image(
-                $this->brand_logo_path,
+                $this->brand_logo_data,
                 $logo_x,
                 $logo_y + (($logo_height - $this->brand_logo_height) / 2),
                 $this->brand_logo_width,

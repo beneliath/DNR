@@ -25,9 +25,8 @@ $defaultMigration = $read('migrations/20260901_default_daily_work_digest.sql');
 $reminderIndexMigration = $read('migrations/20260824_optimize_task_reminders.sql');
 $order = $read('migrations/order.txt');
 $helpers = $read('src/notification_helpers.php');
-$digestTemplate = $read('src/daily_digest_email.php');
-require_once __DIR__ . '/../src/email_ascii_footer.php';
-$digestFooter = renderEmailAsciiFooter();
+$digestTemplate = $read('src/daily_digest_email.php') . $read('src/templates/report-email-header.php')
+    . $read('src/templates/report-email-footer.php');
 $emailHelpers = $read('src/email_helpers.php');
 $worker = $read('scripts/process_email_outbox.php');
 $profile = $read('src/profile.php');
@@ -117,11 +116,7 @@ expectTaskNotificationsFeature(
         && str_contains($digestTemplate, '#d92d20')
         && str_contains($digestTemplate, '#e4f2ff')
         && str_contains($digestTemplate, '#2563eb')
-        && str_contains($digestTemplate, 'renderEmailAsciiFooter()')
-        && str_contains($digestFooter, 'aria-label="ASCII Art Cat"')
-        && str_contains(preg_replace('/<\/?a\b[^>]*>/', '', $digestFooter), 'Genesis 49:9,10 ... Revelation 5:5<br>Do you see Him?')
-        && str_contains($digestFooter, 'text-align:left;white-space:pre')
-        && str_contains($digestFooter, 'opacity:0.35')
+        && str_contains($digestTemplate, 'report-email-footer.php')
         && str_contains($digestTemplate, "dailyTaskDigestHtmlUrl('edit_task.php'")
         && str_contains($digestTemplate, "dailyTaskDigestHtmlUrl('view_engagement.php'")
         && str_contains($emailHelpers, 'Content-Type: multipart/alternative; boundary=')
@@ -131,7 +126,7 @@ expectTaskNotificationsFeature(
 expectTaskNotificationsFeature(
     is_array($emailLogoSize)
         && ($emailLogoSize[0] ?? 0) === 454
-        && ($emailLogoSize[1] ?? 0) === 78
+        && ($emailLogoSize[1] ?? 0) === 106
         && ($emailLogoSize['mime'] ?? '') === 'image/png',
     'the digest masthead should use the cropped, email-compatible 2x PNG artwork.'
 );

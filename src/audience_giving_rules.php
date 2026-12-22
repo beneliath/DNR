@@ -56,10 +56,28 @@ function audienceCompileGivingRule(array $node, array &$params): string
 {
     $key = $node['field']; $op = $node['operator'];
     $base = ' FROM marketing_donations gd WHERE gd.contact_id=c.id';
+    if ($key === 'giving:schedule') {
+        $schedules = 'SELECT 1 FROM marketing_giving_schedules gs WHERE gs.audience_id=c.audience_id AND gs.contact_id=c.id AND gs.published=1 AND gs.fresh=1';
+        if ($op === 'repeat') {
+            // An unavailable feed never establishes the absence of a commitment.
+            return "(SELECT COUNT(*)$base)>=2 AND (EXISTS (SELECT 1 FROM marketing_giving_schedules s WHERE s.audience_id=c.audience_id AND s.published=1 AND s.fresh=1)
+                OR EXISTS (SELECT 1 FROM marketing_subsplash_state s WHERE s.audience_id=c.audience_id AND JSON_EXTRACT(s.stats_json,'$.schedules')=TRUE))
+                AND NOT EXISTS ($schedules AND gs.status='active')";
+        }
+        $condition = match ($op) {
+            'new'=>"gs.status='active' AND gs.started_at BETWEEN UTC_TIMESTAMP()-INTERVAL 30 DAY AND UTC_TIMESTAMP()",
+            'long_term'=>"gs.status='active' AND gs.started_at<=UTC_TIMESTAMP()-INTERVAL 1 YEAR",
+            'increased','decreased'=>"gs.changed_at>=UTC_TIMESTAMP()-INTERVAL 30 DAY AND gs.amount_cents".($op==='increased'?'>':'<')."gs.previous_cents",
+            'active','paused','canceled','failed'=>"gs.status='$op'",
+            default=>throw new InvalidArgumentException('Choose a recurring gift filter.'),
+        };
+        return "EXISTS ($schedules AND $condition)";
+    }
     if ($key === 'giving:history') return ($op === 'never' ? 'NOT ' : '').'EXISTS (SELECT 1'.$base.')';
     $value = audienceText($node, 'value', 100);
-    if (in_array($key, ['giving:date','giving:first','giving:last'], true)) {
+    if (in_array($key, ['giving:date','giving:first','giving:last','giving:thank_you'], true)) {
         $expression = match ($key) {
+            'giving:thank_you' => 'm.occurred_at',
             'giving:first' => '(SELECT MIN(gd.donated_at)'.$base.')',
             'giving:last' => '(SELECT MAX(gd.donated_at)'.$base.')',
             default => 'gd.donated_at',
@@ -70,7 +88,7 @@ function audienceCompileGivingRule(array $node, array &$params): string
                 : "($expression>=DATE_SUB(UTC_TIMESTAMP(6), INTERVAL ? DAY) AND $expression<=UTC_TIMESTAMP(6))";
         } else {
             $start = audienceGivingRuleDay($value, $node);
-            if ($op === 'between') {
+            if ($op === 'between' || $op === 'not_between') {
                 $last = audienceGivingRuleDay(audienceText($node, 'end_date', 10), $node);
                 if ($last < $start) throw new InvalidArgumentException('The giving end date must be on or after the start date.');
             } else $last = $start;
@@ -82,7 +100,11 @@ function audienceCompileGivingRule(array $node, array &$params): string
                 $params[] = audienceGivingRuleInstant($last->modify('+1 day')->setTime(0, 0));
             }
         }
-        return $key === 'giving:date' ? 'EXISTS (SELECT 1'.$base.' AND '.$condition.')' : $condition;
+        return match ($key) {
+            'giving:thank_you' => ($op==='not_between' ? 'NOT ' : '').'EXISTS (SELECT 1'.AudienceStore::SENT_DONOR_MAIL_FOR_CONTACT.' AND '.$condition.')',
+            'giving:date' => 'EXISTS (SELECT 1'.$base.' AND '.$condition.')',
+            default => $condition,
+        };
     }
     if ($key === 'giving:change') {
         $current = '(SELECT COALESCE(SUM(gd.amount),0)'.$base.audienceGivingRulePeriod($node, $params).')';

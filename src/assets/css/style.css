@@ -113,26 +113,6 @@ header, footer {
   width: 100%;
 }
 
-/* ASCII Art in Footer */
-footer .ascii-art-container {
-  width: 100%;
-  text-align: center;
-  margin-top: 20px;
-  opacity: 0.2;
-}
-
-footer .ascii-art-container pre {
-  display: inline-block;
-  font-family: var(--font-family-monospace);
-  font-size: var(--font-size-extra-small);
-  white-space: pre-wrap;
-  word-wrap: break-word;
-  overflow-x: auto;
-  margin: 0 auto;
-  text-align: left;
-  max-width: 100%;
-}
-
 /* Shared site navigation */
 .site-navigation ul {
   list-style: none;
@@ -259,7 +239,8 @@ footer .ascii-art-container pre {
 
 /* Buttons */
 :where(
-  button:not(.logout-link-button, .sidebar-backdrop, .date-picker-trigger, .date-picker-calendar button),
+  button:not(.logout-link-button, .sidebar-backdrop, .date-picker-trigger, .date-picker-calendar button,
+    .quick-jump, .section-index button, [data-focus-tasks], [data-show-password], #landscape-motion, .jump-header button),
   input[type="button"],
   input[type="submit"],
   input[type="reset"],

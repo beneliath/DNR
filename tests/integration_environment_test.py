@@ -6,7 +6,7 @@ import sys
 import unittest
 from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'scripts'))
-from integration_environment import verify, allocate_test_networks, LABEL
+from integration_environment import verify, allocate_test_networks, test_bridge_config, LABEL
 from local_docker_storage import eligible_images, old_open_webui_images, remove_run_images
 from storage_encryption_preflight import contains_encryption, require_encrypted_upload_storage
 
@@ -25,8 +25,28 @@ class IsolationTests(unittest.TestCase):
             self.assertFalse(network.overlaps(ipaddress.ip_network('192.168.1.0/24')))
             self.assertTrue(all(not network.overlaps(other) for key, other in networks.items() if key != name))
 
+    def test_nested_restore_has_a_distinct_backend_and_protected_ingress(self):
+        with patch('integration_environment.secrets.randbelow', return_value=0):
+            existing = [{'IPAM': {'Config': [{'Subnet': '10.252.5.0/24'}]}}]
+            networks = allocate_test_networks(existing, include_backup=True)
+        backup = networks.pop('backup_backend')
+        self.assertEqual(str(backup), '10.252.6.0/24')
+        self.assertTrue(all(not backup.overlaps(other) for other in networks.values()))
+        pool = ipaddress.ip_network(test_bridge_config('backend', backup)['ip_range'])
+        self.assertTrue(pool.subnet_of(backup))
+        self.assertNotIn(backup.network_address + 254, pool)
+
+    def test_ingress_reservation_survives_a_stopped_container(self):
+        networks = allocate_test_networks([])
+        backend = networks['backend']
+        pool = ipaddress.ip_network(test_bridge_config('backend', backend)['ip_range'])
+        self.assertTrue(pool.subnet_of(backend))
+        self.assertNotIn(backend.network_address + 254, pool)
+        self.assertGreaterEqual(pool.num_addresses, 64)
+        self.assertNotIn('ip_range', test_bridge_config('egress', networks['egress']))
+
     def test_exhausted_test_pool_fails_without_automatic_docker_fallback(self):
-        with self.assertRaisesRegex(ValueError, 'five non-overlapping'):
+        with self.assertRaisesRegex(ValueError, '5 non-overlapping'):
             allocate_test_networks([{'IPAM': {'Config': [{'Subnet': '10.252.0.0/16'}]}}])
 
     def test_normal_project_is_refused_before_docker_access(self):

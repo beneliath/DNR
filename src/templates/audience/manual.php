@@ -1,19 +1,43 @@
 <?php
+require_once dirname(__DIR__) . '/manual-example.php';
+$manualExamples = [
+    'subsplash-sync' => ['subsplash-activity', 'Hourly Requests and Last Completed Sync'],
+    'giving-dashboard' => ['giving-dashboard', 'Compare Donations and Net Giving'],
+    'donate-block' => ['donate-block', 'Set a Subsplash Giving Link'],
+    'campaign-giving' => ['campaign-giving', 'Compare Giving After Delivery and Clicks'],
+    'giving-trigger' => ['giving-trigger', 'Set a Net Gift Threshold'],
+    'home-numbers' => ['home', 'Current Audience Totals and Email Snapshot'],
+    'quick-jump' => ['message-jump', 'Find Campaigns with Quick Jump'],
+    'connection-search' => ['connection-search', 'Find a Note and an Email About the Welcome Team'],
+    'profile-activity' => ['profile', 'Profile Tab Counts and the Last 90 Days of Activity'],
+    'connection-notes' => ['connection-notes', 'Search and Sort Connection Notes'],
+    'find-connection' => ['correspondence', 'Conversations Linked to a Connection'],
+    'inbox-history' => ['conversation', 'Two Emails Visible with Three Internal Notes Hidden'],
+    'inbox-forward' => ['inbox-forward', 'Forward a Message with a Private Note'],
+    'inbox-assign' => ['inbox-assign', 'Assign a Reply with a Due Date, Urgency and Note'],
+    'inbox-notes' => ['inbox-note-thread', 'Linked Notes with an Unrelated Note Collapsed'],
+];
+// Give the introduction, longer procedures and the Connection Notes example a full row.
+$manualWideTopics = [
+    'workspace', 'audience-settings', 'connection-search', 'profile-activity', 'connection-notes', 'import-donations', 'subsplash-sync',
+    'donate-block', 'campaign-giving', 'giving-trigger', 'presentation-giving',
+    'giving-dashboard', 'delivery-results', 'build-flow', 'publish-form', 'inbox-history', 'inbox-reply', 'inbox-notes', 'inbox-done',
+];
 /** @var bool $canManage Permission supplied by renderAudienceManual(). */
 /** @var bool $canDelete Permission supplied by renderAudienceManual(). */
 ?>
 <div class="audience-manual" id="manual-top">
     <section class="manual-intro" aria-labelledby="manual-intro-title">
         <div class="manual-intro-copy">
-            <div class="manual-brand-lockup"><img src="<?= $h(assetUrl('assets/audience-logo-transparent.svg')) ?>" alt="" width="116" height="116"><p class="manual-eyebrow">MessageMonkey Reference Guide</p></div>
+            <div class="manual-brand-lockup"><img src="<?= $h(assetUrl('assets/audience-logo-transparent.svg')) ?>" alt="" width="48" height="48"><p class="manual-eyebrow">MessageMonkey Reference Guide</p></div>
             <h1 id="manual-intro-title">User Manual</h1>
-            <p>From your first connection to your next campaign. Find practical steps for managing your audience, creating messages, and understanding the results.</p>
+            <p>Manage your audience, send campaigns, and understand your results.</p>
             <p class="manual-pdf-link"><a href="<?= $h(assetUrl('assets/docs/message-monkey-comprehensive-user-guide.pdf')) ?>" target="_blank" rel="noopener" aria-label="View Comprehensive User Guide (PDF, Opens in a New Tab)">View Comprehensive User Guide <span aria-hidden="true">↗</span></a></p>
         </div>
         <aside class="manual-role" aria-label="Your Current Access"><span>Your Access</span><strong><?= $h($manualRole) ?></strong><p><?= $h($manualRoleSummary) ?></p><a href="#manual-roles">Understand Roles and Access →</a></aside>
         <form class="manual-search" role="search" aria-label="Search the User Manual" data-manual-search-form>
             <label for="manual-search-input">Search the Manual</label>
-            <div class="manual-search-row"><div class="manual-search-input"><?php audienceNavIcon('search'); ?><input id="manual-search-input" type="search" placeholder="Try “Import”, “Schedule”, or “Unsubscribe”" autocomplete="off" aria-describedby="manual-search-help manual-search-status" data-manual-search></div><button type="button" data-manual-clear hidden>Clear</button></div>
+            <div class="manual-search-row"><div class="manual-search-input"><?php audienceNavIcon('search'); ?><input id="manual-search-input" type="search" placeholder="Try “Import” or “Tags”" autocomplete="off" aria-describedby="manual-search-help manual-search-status" data-manual-search></div><button type="button" data-manual-clear hidden>Clear</button></div>
             <div class="manual-search-meta"><span id="manual-search-status" role="status" aria-live="polite" data-manual-status>Showing all <?= count($manualChapters) ?> chapters.</span><span id="manual-search-help">Press <kbd>/</kbd> to search · <kbd>Enter</kbd> for the first match</span></div>
             <section class="manual-results" data-manual-results hidden aria-labelledby="manual-results-title"><h2 id="manual-results-title">Matching Topics</h2><ol data-manual-result-list></ol></section>
         </form>
@@ -33,7 +57,13 @@
                 <?php include __DIR__.'/manual-visuals.php'; ?>
                 <div class="manual-topic-grid">
                     <?php foreach($chapter['topics'] as [$topicId,$topicTitle,$topicBody]): ?>
-                    <article class="manual-topic"><h3 id="manual-<?= $h($topicId) ?>"><?= $h($topicTitle) ?></h3><?= str_replace('<ol>','<ol class="manual-steps" role="list">',$topicBody) ?></article>
+                    <article class="manual-topic<?= in_array($topicId, $manualWideTopics, true) ? ' manual-topic-wide' : '' ?>">
+                        <h3 id="manual-<?= $h($topicId) ?>"><span><?= $h($topicTitle) ?></span></h3>
+                        <div class="manual-topic-body">
+                            <?= str_replace('<ol>','<ol class="manual-steps" role="list">',$topicBody) ?>
+                            <?php if (isset($manualExamples[$topicId])) renderManualExample(...$manualExamples[$topicId]); ?>
+                        </div>
+                    </article>
                     <?php endforeach; ?>
                 </div>
             </section>

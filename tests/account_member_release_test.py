@@ -16,6 +16,22 @@ from deploy_release_host import reload_account_operators, active_account_worker
 
 
 class MemberReleaseTest(unittest.TestCase):
+    def test_session_defaults_upgrade_together_and_preserve_custom_limits(self):
+        idle, absolute = 'DNR_SESSION_IDLE_SECONDS', 'DNR_SESSION_ABSOLUTE_SECONDS'
+        defaults = {idle: '108000', absolute: '0'}
+        canonical = {'services': {'web': {'environment': defaults}}}
+        for previous, expected in [
+            ({}, defaults),
+            ({idle: '3600', absolute: '86400'}, defaults),
+            ({idle: '43200', absolute: '86400'}, defaults),
+            ({idle: '7200', absolute: '86400'}, {idle: '7200', absolute: '86400'}),
+            ({idle: '3600', absolute: '14400'}, {idle: '3600', absolute: '14400'}),
+        ]:
+            environment = {**previous, 'DNR_SESSION_ROTATION_SECONDS': '600'}
+            document = {'services': {'web': {'environment': environment}}}
+            release.refresh_worker_contracts(document, canonical)
+            self.assertEqual(environment, {**expected, 'DNR_SESSION_ROTATION_SECONDS': '600'})
+
     def test_existing_worker_gains_its_own_outbound_network(self):
         document = {'services': {'audience-jobs': {'networks': {'backend': {'aliases': ['jobs']}}}},
                     'networks': {'backend': {'internal': True}, 'egress': {'name': 'member_egress'}}}
@@ -269,7 +285,7 @@ class MemberReleaseTest(unittest.TestCase):
             def inspect(identifier):
                 if identifier.startswith('qualified-'): return {'Id': identifier + '-id'}
                 return {'Image': identifier + '-id', 'State': {'Health': {'Status': 'healthy'}}}
-            def compose(item, *args):
+            def compose(item, *args, **options):
                 if args[:2] == ('ps', '-aq'): return item['document']['services'][args[2]]['image']
                 return ''
             # Container names are distinct from their corresponding image refs.

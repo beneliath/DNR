@@ -24,7 +24,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--local-docker',action='store_true',required=True);parser.parse_args()
     config=json.loads((ROOT/'deploy/account-production.example.json').read_text())
-    config.update(commit='a'*40,images={k:'ghcr.io/example/'+k+'@sha256:'+'b'*64 for k in ['app','database','ingress']})
+    config.update(commit='a'*40,images={k:'ghcr.io/example/'+k+'@sha256:'+'b'*64 for k in ['app','database','ingress','scanner']})
     with tempfile.TemporaryDirectory(prefix='account-compose-contract-') as temporary:
         root=Path(temporary)
         map_key=root/'amazon-map-key';map_key.write_text('v1.public.synthetic')
@@ -73,6 +73,15 @@ def main():
         assert complete['services']['audience-jobs']['read_only']
         assert set(frozen['services']['audience-jobs']['networks']) == {'backend', 'egress'}
         assert not frozen['services']['audience-jobs'].get('ports')
+        assert {'document-scans', 'document-scanner'}.issubset(complete['x-moed-active-services'])
+        for name in ('web','downloads','receipt-previews','document-scans'):
+            assert complete['services'][name]['environment']['DNR_DOCUMENT_SCANNING'] == '1'
+        for job in ('monitor', 'migrator'):
+            worker = frozen['services']['file-' + job]
+            assert [s['source'] for s in worker['secrets']] == ['dnr_mysql_file_' + job + '_password']
+            assert worker['environment']['MYSQL_USER'] == 'dnrfile' + job
+        assert [name for name, service in frozen['services'].items()
+            if any(v.get('source') == 'passkeys' for v in service.get('volumes', []))] == ['web']
         assert not frozen['networks']['egress'].get('external')
         assert frozen['networks']['egress']['ipam']['config'][0]['subnet'] == metadata['networks']['egress']
         assert list(frozen['services']['web']['networks'])==['backend']
@@ -85,12 +94,15 @@ def main():
         assert frozen['services']['account-control']['extra_hosts']==['moed.beneliath.com=172.29.255.2']
         assert frozen['services']['web']['environment']['DNR_ACCOUNT_CONTROL_PROXY']=='http://account-control:8080'
         assert frozen['services']['web']['image']==config['images']['app']
+        assert complete['services']['document-scanner']['image']==config['images']['scanner']
         assert frozen['services']['web']['environment']['DNR_MAP_PROVIDER']=='amazon'
         assert frozen['secrets']['dnr_map_amazon_api_key']['file']==str(map_key)
         for name,service in frozen['services'].items():
             uses_map_key=any(s['source']=='dnr_map_amazon_api_key' for s in service.get('secrets',[]))
             assert uses_map_key==(name=='web'),name
         dispatch=frozen['services']['mail-dispatch']
+        assert dispatch['environment']['DNR_OUTBOUND_EMAIL_POLICY_REQUIRED'] == '0'
+        assert frozen['services']['web']['environment']['DNR_OUTBOUND_EMAIL_POLICY_REQUIRED'] == '0'
         for setting in ['host','port','encryption','username']:
             assert dispatch['environment']['DNR_SMTP_'+setting.upper()]==str(config['smtp'][setting])
         assert dispatch['environment']['DNR_MAIL_FROM']==config['smtp']['from']
@@ -108,7 +120,14 @@ def main():
         previous=json.loads(json.dumps(complete))
         del previous['services']['audience-jobs']
         previous['x-moed-active-services'].remove('audience-jobs')
-        private_volumes={'audience_exports','backup_jobs','backup_restore_work'}
+        for name in ('document-scans','document-scanner'):
+            previous['x-moed-active-services'].remove(name)
+        for name in ('web','downloads','document-scans','receipt-previews'):
+            previous['services'][name]['environment']['DNR_DOCUMENT_SCANNING']='0'
+        for name in ('file-monitor','file-migrator'):
+            previous['services'][name]['secrets']=previous['services']['web']['secrets']
+            previous['services'][name]['environment']=dict(previous['services']['web']['environment'])
+        private_volumes={'audience_exports','backup_jobs','backup_restore_work','passkeys'}
         for service in previous['services'].values():
             service['volumes']=[v for v in service.get('volumes',[])
                 if v.get('source') not in private_volumes]
@@ -120,6 +139,15 @@ def main():
         qualified={'commit':'c'*40,'images':config['images']}
         staged=release.stage_runtime(ROOT,directory,previous,qualified,'2026-11-24T00:00:00Z')
         production.verify_frozen_configuration(directory,staged)
+        assert {'document-scans','document-scanner'}.issubset(production.validate_active_services(staged))
+        assert staged['services']['document-scanner']['image']==qualified['images']['scanner']
+        for name in ('web','downloads','document-scans','receipt-previews'):
+            assert staged['services'][name]['environment']['DNR_DOCUMENT_SCANNING']=='1'
+        for role in ('monitor','migrator'):
+            job=staged['services']['file-'+role]
+            assert [s['source'] for s in job['secrets']]==['dnr_mysql_file_'+role+'_password']
+            assert job['environment']['MYSQL_USER']=='dnrfile'+role
+            assert 'DNR_PLATFORM_API_KEY_FILE' not in job['environment']
         staged_path=directory/'staged.compose.json';staged_path.write_text(json.dumps(staged))
         upgraded=json.loads(render(['docker','compose','-p','review-member-upgrade','-f',str(staged_path),
             '--profile','maintenance','config','--format','json']).stdout)

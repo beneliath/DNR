@@ -42,6 +42,12 @@ message bodies, credentials, or encrypted payloads.
 - Bulk jobs trigger attention after five minutes waiting or without progress.
 - Due mail/automation work and processing delivery claims trigger attention
   after fifteen minutes. Check the worker, database, provider limits, and budget.
+- Campaigns can have thousands of recipients due at once. Each send has its
+  own 15-minute timer. A provider acceptance resets the timer for that send.
+  A queued recipient triggers an alert when it has been due for 15 minutes
+  and the same send has had no acceptances during those 15 minutes. The
+  waiting count and oldest due time still show the actual backlog. Failed,
+  uncertain and stalled deliveries are checked independently.
 - Failures and completed jobs with row errors cover the previous 24 hours.
   Review their error details before retrying or importing corrected rows.
 - Unreviewed uncertain deliveries remain actionable. An Admin can review the
@@ -49,6 +55,40 @@ message bodies, credentials, or encrypted payloads.
   Sends**, confirming **Mark Reviewed — Outcome Unknown**. Those attempts remain
   uncertain in storage and in campaign reporting, but no longer fail queue health.
   New uncertain attempts still alert. The monitor never retries a delivery.
+
+For task digests, an unrestricted administrator can use **Operations → Review
+Task Notifications**. Match the displayed Message-ID to a provider receipt or
+Sent-folder submission. **Provider acceptance confirmed** records `sent`, clears
+the encrypted pending payload, and optionally saves the provider's UTC timestamp.
+It does not claim recipient inbox delivery. **Reviewed — outcome remains unknown**
+retains the uncertain state and acknowledges that specific alert. A later receipt
+can resolve a reviewed unknown outcome; new uncertain notifications still alert.
+Both actions preserve the attempt count, Message-ID, original send time and error,
+record the actor and full evidence in the audit log, and never send or retry mail.
+Changed attempts and stale review forms must be reloaded before reconciliation.
+
+SMTP waits up to ten minutes for the final reply after transmitting DATA, as
+recommended by [RFC 5321 §4.5.3.2.6](https://www.rfc-editor.org/rfc/rfc5321.html#section-4.5.3.2.6).
+`DNR_SMTP_FINAL_ACK_TIMEOUT_SECONDS` defaults to `600` in the SMTP Compose overlay
+and accepts 1–900 seconds; reducing it below 600 can recreate ambiguous sends.
+The wait has an overall monotonic deadline, including fragmented replies. During
+that wait the dispatch worker renews its current claim every 15 seconds, preserving
+the original send timestamp. A renewable 30-second health allowance covers this
+active wait without claiming a completed pass. An abandoned claim still expires
+under the existing ten-minute lease. A timeout, disconnect or lost claim after
+DATA remains uncertain and is never replayed automatically.
+
+Structured `SMTP final acknowledgement` logs include the stable `smtp_message_id`,
+`outcome` (`accepted`, `timeout`, `disconnect`, `read_error`, `invalid_response`,
+`rejected`, `data_write_failure`, or `progress_failure`), `status_code`, measured
+`acknowledgement_ms`, and `timeout_seconds`. They contain no body, recipient or
+credentials. Match their Message-ID to the queue record and provider evidence.
+
+Release this recovery feature with `20261208_reconcile_task_notifications.sql`,
+the corresponding column-level web grants, and the updated Test Account baseline
+operator. Apply the same qualified release to all active production accounts.
+The nightly operator clears task notifications and their reconciliation metadata
+before restoring examples, and rejects a partially installed reconciliation schema.
 
 Worker container health continues to measure liveness. Successful heartbeats
 cannot hide these separate delivery failures or stalled-job warnings.
@@ -112,6 +152,16 @@ The installer preserves unrelated cron entries, saves the previous schedule,
 and installs a once-per-minute check. State is private under `~/.local/state/moed-queues/`;
 syslog uses `moed-queue-monitor`. `--check-only` never sends mail or writes alert
 state. Source changes alone do not install this production schedule.
+
+On December 15, 2026, s1 received a temporary read-only campaign progress
+check so the newsletter could continue on 3.0.1. The installed monitor uses
+`queue-progress-3.0.1.php` alongside `queue_monitor.py` only for the original
+3.0.1 reporter and helper hashes. Other images use their bundled reporter.
+Include the progress check in the next application release. Once all active
+accounts run that release, verify the standard monitor with `--check-only`,
+restore the standard helper bundle, and retire the temporary PHP file.
+The previous monitor and installation record are under
+`~/.local/state/moed-queues/helper-backups/newsletter-progress-20261215T2142/`.
 
 [Gatus monitoring](gatus-monitoring.md) covers the deployed workers and host
 jobs, automatically enrolls newly deployed containers, and activates its queue

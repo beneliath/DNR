@@ -33,14 +33,17 @@ expectDeploymentConfig(
         && $moed->string('brand.logo_email') === 'assets/dnr-logo-email.png'
         && $moed->string('defaults.speaker') === 'Olivier Melnick'
         && $moed->string('inbound_email.emitted_marker_prefix') === 'MOED'
+        && $moed->string('inbound_email.proton_correspondence_account') === ''
+        && $moed->string('inbound_email.proton_correspondence_recipient') === ''
         && $moed->integer('workflow.pdf_max_tasks') === 250
         && count($moed->list('standard_event_tasks')) === 9,
-    'the tracked MOED profile should preserve current production behavior.'
+    'the shared MOED profile must leave the private correspondence mailbox unconfigured.'
 );
 expectDeploymentConfig(
     $example->string('brand.display_name') === 'Example Ministry'
         && $example->string('brand.logo_email') === 'assets/dnr-logo-email.png'
         && $example->string('defaults.timezone') === 'America/New_York'
+        && $example->string('inbound_email.proton_correspondence_account') === ''
         && $example->list('standard_event_tasks') === [],
     'an independent deployment profile should load without source changes.'
 );
@@ -109,6 +112,14 @@ try {
     $unknownRejected = str_contains($exception->getMessage(), 'brand.unsupported');
 }
 expectDeploymentConfig($unknownRejected, 'unknown YAML keys should fail validation.');
+
+file_put_contents($invalidPath, "inbound_email:\n  proton_correspondence_recipient: info@example.org\n");
+try {
+    DeploymentConfig::load($invalidPath, []);
+    throw new RuntimeException('An unscoped correspondence address was accepted.');
+} catch (InvalidArgumentException $exception) {
+    expectDeploymentConfig(str_contains($exception->getMessage(), 'Proton correspondence'), 'A recipient needs an explicit owning account.');
+}
 
 $timezoneRejected = false;
 file_put_contents($invalidPath, "defaults:\n  timezone: not/a-timezone\n");

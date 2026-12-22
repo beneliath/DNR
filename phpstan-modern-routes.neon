@@ -66,6 +66,7 @@ parameters:
         - src/contact_photo_helpers.php
         - src/contact_organization_helpers.php
         - src/dashboard_helpers.php
+        - src/shared/christmas.php
         - src/engagement_contact_helpers.php
         - src/engagement_location_helpers.php
         - src/engagement_lifecycle_helpers.php

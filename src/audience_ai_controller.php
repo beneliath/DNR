@@ -12,8 +12,9 @@ function renderAudienceAi(AudienceStore $store,array $audience,bool $canManage,b
     $catalog=[];$rules=['match'=>'all','rules'=>[]];$filters=audienceListFilters([]);$segment=null;$job=null;$csrf=csrfInput();$themeKey=currentAccountKey().':'.$actor.':1';
     $aiText='';$aiSubject='';$aiSourceName='';$aiImages=[];$aiWindow=[];$aiPrompt='';
     if($aiMode==='analytics'){
-        try{$aiWindow=audienceAiReportWindow($_GET);$aiPrompt=audienceText($_GET,'prompt',1500);}catch(InvalidArgumentException $e){http_response_code(400);$error=$e->getMessage();$aiWindow=audienceAiReportWindow([]);}
-        $aiWindow=array_intersect_key($aiWindow,array_flip(['start','end','compare','bots','channel','messages_mode','messages','segment','dataset','source']));
+        try{$aiWindow=audienceAiAnalysisScope($_GET,(string)$_SESSION['role']);$aiPrompt=audienceText($_GET,'prompt',1500);}
+        catch(DomainException $e){http_response_code(403);exit($e->getMessage());}
+        catch(InvalidArgumentException $e){http_response_code(400);$error=$e->getMessage();$aiWindow=audienceAiAnalysisScope([],(string)$_SESSION['role']);}
     }else{
         $sourceId=\Dnr\Http\RequestInput::positiveInt($_GET,'source_id')??0;
         if($sourceId){
@@ -30,5 +31,9 @@ function renderAudienceAi(AudienceStore $store,array $audience,bool $canManage,b
         catch(mysqli_sql_exception){/* The history endpoint can retry without interrupting the editor. */}
     }
     releaseApplicationSessionLock();
-    ?><!doctype html><html lang="en"><?php renderPageHead(applicationPageTitle($pageTitle),['styles'=>['assets/css/pages/audience.min.css','assets/css/pages/audience-ai.min.css'],'scripts'=>['assets/js/audience.min.js','assets/js/audience-ai.min.js']]);include __DIR__.'/templates/audience/workspace.php';?></html><?php
+
+    $workspacePageTitle = applicationPageTitle($pageTitle);
+    $workspaceHeadOptions = ['styles'=>['assets/css/pages/audience.min.css','assets/css/pages/audience-ai.min.css'],'scripts'=>['assets/js/audience.min.js','assets/js/audience-ai.min.js']];
+    $workspaceBodyTemplate = 'workspace';
+    require __DIR__ . '/templates/audience/page.php';
 }

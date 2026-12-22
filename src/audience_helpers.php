@@ -4,6 +4,11 @@ require_once __DIR__.'/user_time_helpers.php';
 require_once __DIR__.'/audience_pagination.php';
 require_once __DIR__.'/shared/csv.php';
 
+function audienceCanConfigureSubsplash(bool $canDelete): bool
+{
+    return $canDelete && accountSecurityAccessAllowed() && !isRestrictedDemoSession();
+}
+
 final class AudienceRateLimitException extends InvalidArgumentException
 {
     public function __construct(public readonly string $publicMessageKey,string $message)
@@ -57,6 +62,19 @@ function audienceText(array $input, string $key, int $max = 100): string
         throw new InvalidArgumentException(ucfirst(str_replace('_', ' ', $key)) . ' is too long or contains invalid characters.');
     }
     return $value;
+}
+
+/** Accept both existing single-type bookmarks and the Overview checkboxes. */
+function audienceActivityFilters(array $input): array
+{
+    $values = $input['activity_type'] ?? [];
+    if (!is_array($values)) $values = [$values];
+    $types = [];
+    foreach ($values as $value) {
+        $type = audienceText(['activity_type'=>$value], 'activity_type');
+        if ($type !== '') $types[] = $type;
+    }
+    return array_values(array_unique($types));
 }
 
 function audienceContactInput(array $input): array
@@ -229,6 +247,14 @@ function audienceMarketingDetails(array $person, ?array $permissionEvent, ?array
         if($parsed&&(!$errors||(!$errors['warning_count']&&!$errors['error_count']))){$date=$isImport?$parsed->format('M j, Y, g:i A').' (timezone not recorded)':formatUserTimestamp($parsed);$datetime=$parsed->format('Y-m-d\TH:i:s').($isImport?'':'Z');}
     }
     return ['label'=>$label,'date'=>$date,'datetime'=>$datetime,'source'=>$source,'note'=>$note];
+}
+
+/** Use the same Inbox permissions for profile navigation and direct tab requests. */
+function audienceProfileTabs(bool $canManage): array
+{
+    $tabs = ['overview'=>'Overview', 'insights'=>'Insights', 'notes'=>'Notes'];
+    if ($canManage) $tabs['correspondence'] = 'Correspondence';
+    return $tabs + ['giving'=>'Giving', 'settings'=>'Settings'];
 }
 
 /** Native history is stored in UTC; do not guess a zone for imported permission dates. */

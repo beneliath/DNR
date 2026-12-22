@@ -1,6 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const {EventEmitter, once} = require('node:events');
 const fs = require('node:fs');
 const path = require('node:path');
 const {execFileSync} = require('node:child_process');
@@ -29,8 +30,7 @@ const values = page => page.locator('#new-engagement-form').evaluate((form, name
             page.setDefaultTimeout(5000);
             const errors = [];
             page.on('pageerror', error => errors.push(error.message));
-            let pendingAddress;
-            let holdAddress = false;
+            const addressRoutes = new EventEmitter();
             let failAddress = false;
             let addressRequests = 0;
             await page.route('https://engagement.test/**', async route => {
@@ -40,7 +40,7 @@ const values = page => page.locator('#new-engagement-form').evaluate((form, name
                 }
                 if (url.pathname === '/organization_address.php') {
                     addressRequests += 1;
-                    if (holdAddress) { pendingAddress = route; return; }
+                    if (addressRoutes.emit('address', route)) return;
                     if (failAddress) return route.fulfill({status: 503, json: {error: 'Unavailable'}});
                     return route.fulfill({json: addressPayload(url.searchParams.get('organization_id'))});
                 }
@@ -109,25 +109,28 @@ const values = page => page.locator('#new-engagement-form').evaluate((form, name
             await copy();
             assert.deepEqual(await values(page), addresses[1]);
 
-            holdAddress = true;
-            const loading = page.waitForRequest('**/organization_address.php?organization_id=1');
-            await startCopy();
-            await loading;
+            // The request event can precede interception. Wait for the actual route
+            // for each copy so the second response cannot reuse the first route.
+            const startHeldCopy = async () => {
+                const [[route]] = await Promise.all([
+                    once(addressRoutes, 'address', {signal: AbortSignal.timeout(5000)}),
+                    startCopy(),
+                ]);
+                assert.match(route.request().url(), /\/organization_address\.php\?organization_id=1$/);
+                return route;
+            };
+            const pendingAddress = await startHeldCopy();
             await page.locator('#event_city').fill('User edit while loading');
             await pendingAddress.fulfill({json: addressPayload(1)});
             await page.waitForFunction(() => document.getElementById('organization-address-status').textContent.includes('changed while'));
             assert.equal((await values(page))[2], 'User edit while loading');
 
-            const staleLoading = page.waitForRequest('**/organization_address.php?organization_id=1');
-            await startCopy();
-            await staleLoading;
-            const staleRequest = pendingAddress;
+            const staleRequest = await startHeldCopy();
             await organization.selectOption('2');
             await organization.selectOption('1');
             await staleRequest.fulfill({json: addressPayload(1)});
             assert.equal(await status.textContent(), '');
             assert.equal((await values(page))[2], 'User edit while loading', 'An obsolete request cannot overwrite the location after an organization round trip');
-            holdAddress = false;
 
             await page.locator('[data-relationship-search-input]').fill('Search Result');
             await page.waitForFunction(() => document.querySelector('#organization_id option[value="6"]'));

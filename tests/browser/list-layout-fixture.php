@@ -72,10 +72,14 @@ if ($page === 'reimbursements' && isset($_GET['fixture_selection'])) {
 }
 eval('?>'.$body);
 if ($fixture) {
+ // Keep the same horizontal scroll boundary as the real directory pages.
+ $directory = in_array($page, ['engagements','organizations','contacts','speakers'], true);
+ if ($directory) echo '<div class="data-table-scroll">';
  echo (str_starts_with($page,'reimbursement')?'<div class="reimbursement-table-wrap">':'').$fixture['table'].$fixture['header'].'<tbody><tr>';
  preg_match_all('/<th\b.*?<\/th>/s',$fixture['header'],$headers);
  foreach ($headers[0] as $i=>$header) echo '<td data-field="'.htmlspecialchars(trim(preg_replace('/[↑↓↕]/u','',strip_tags($header)))).'">Example '.$i.'</td>';
  echo '</tr></tbody></table>';if(str_starts_with($page,'reimbursement'))echo '</div>';
+ if ($directory) echo '</div></div>';
 } else echo '<p>Example list content</p>';
 if ($page==='reimbursements') echo '</div></form></section>';
 if ($page === 'reimbursement_requests') echo '</section>';

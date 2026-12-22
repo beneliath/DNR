@@ -3,6 +3,7 @@ import datetime
 from contextlib import closing
 import fcntl
 import json
+import os
 import sqlite3
 from pathlib import Path
 import subprocess
@@ -12,6 +13,7 @@ import threading
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'scripts'))
@@ -21,9 +23,190 @@ from install_test_account_refresh_schedule import scheduled_crontab,BEGIN,END
 
 
 class BaselineRefreshTest(unittest.TestCase):
+    def test_media_sample_plan_has_two_pages_per_tab_and_relative_publish_dates(self):
+        script=str(ROOT/'scripts/test_account_media_samples.php')
+        for date in ('2026-03-09','2026-11-02','2028-02-29'):
+            anchor=datetime.date.fromisoformat(date)
+            plan=json.loads(subprocess.check_output(['php',script,'--as-of='+date]))
+            posts=plan['posts']
+            self.assertEqual(len({p['title'] for p in posts}),52)
+            for archived,count in [(False,28),(True,24)]:
+                group=[p for p in posts if p['archived']==archived]
+                self.assertEqual(len(group),count)
+                self.assertEqual({p['speaker_id'] for p in group},{22,23,24,25})
+                self.assertEqual(len({p['platform'] for p in group}),6)
+            days=[(datetime.datetime.fromisoformat(p['published_at']).date()-anchor).days
+                  for p in posts if p['published_at']]
+            self.assertEqual(len(days),51)
+            self.assertEqual(min(days),-72)
+            self.assertEqual([d for d in days if d>=0],[2,4,6])
+            self.assertTrue(all(p['post_url'].startswith('https://example.org/') for p in posts[:48]))
+            self.assertTrue(all(not p['post_url'] and not p['archived'] for p in posts[48:]))
+        invalid=subprocess.run(['php',script,'--as-of=2026-02-30'],capture_output=True)
+        self.assertNotEqual(invalid.returncode,0)
+        blocked=subprocess.run(['php',script,'--apply'],env={'PATH':os.environ['PATH'],
+            'DNR_ACCOUNT_KEY':'test-account','DNR_MAIL_TRANSPORT':'log'},capture_output=True,text=True)
+        self.assertIn('isolated Test Account staging',blocked.stdout+blocked.stderr)
+        self.assertNotEqual(blocked.returncode,0)
+
+    def test_media_validation_rejects_leftover_posts_missing_qr_codes_and_unpublished_visits(self):
+        summary=dict(active=28,archived=24,links=416,visit_rows=1152,visits=7000)
+        expected=['28\t24\t4\t6\t1\t3\t52','416\t416\t52\t416','1152\t7000\t48\t0']
+        anchor=datetime.date(2026,12,16)
+        with patch.object(refresh_operator,'query',side_effect=expected):
+            refresh_operator.validate_media_samples('stage',anchor,summary)
+        for index,bad in enumerate(['29\t24\t4\t6\t1\t3\t52','416\t416\t52\t415','1152\t7000\t48\t1']):
+            with patch.object(refresh_operator,'query',side_effect=expected[:index]+[bad]):
+                with self.assertRaises(RuntimeError):
+                    refresh_operator.validate_media_samples('stage',anchor,summary)
+
+    def test_media_links_check_both_post_and_speaker_on_restore(self):
+        self.assertIn('media_posts',refresh_operator.TABLES)
+        keys='short_links\tmedia_post_id\tmedia_posts\tid\nshort_links\tspeaker_id\tmedia_posts\tspeaker_id'
+        with patch.object(refresh_operator,'query',side_effect=[keys,'1']) as query:
+            self.assertEqual(refresh_operator.foreign_key_errors('staged'),[['short_links','media_post_id','media_posts',1]])
+        sql=query.call_args.args[1]
+        self.assertIn('m.id=l.media_post_id AND m.speaker_id=l.speaker_id',sql)
+        self.assertIn('l.media_post_id IS NOT NULL',sql)
+
+    def test_presentation_sample_follows_chicago_summer_and_winter_time(self):
+        for anchor,hour in [('2026-03-09',16),('2026-11-02',17),('2027-01-01',17)]:
+            day=datetime.date.fromisoformat(anchor)
+            date=day-datetime.timedelta(days=1)
+            times={897:'09:30',907:'11:00',915:'14:00',923:'09:30',939:'09:30',948:'11:00'}
+            records='\n'.join(f'{link}\t{date} {at}:00' for link,at in times.items())
+            future=sorted(refresh_operator.PRESENTATION_LOCATIONS.keys()-times.keys())
+            records+=''.join(f'\n{link}\t{day+datetime.timedelta(days=i)} 09:30:00' for i,link in enumerate(future))
+            with patch.object(refresh_operator,'query',return_value=records):
+                starts=refresh_operator.sample_presentation_starts('staged',day)
+            with patch.object(refresh_operator,'query',return_value='1'):
+                columns,visits=refresh_operator.presentation_visit_rows('stage',starts)
+                self.assertIn('visit_minute',columns)
+            with patch.object(refresh_operator,'query',return_value='0'):
+                columns,hourly=refresh_operator.presentation_visit_rows('stage',starts)
+                self.assertNotIn('visit_minute',columns)
+            rolled_up={}
+            for row in visits:
+                key=row[:2]+row[3:-1]
+                rolled_up[key]=rolled_up.get(key,0)+row[-1]
+            self.assertEqual(rolled_up,{r[:-1]:r[-1] for r in hourly})
+            gifts=refresh_operator.presentation_gifts(starts)
+            self.assertEqual(len({row[0] for row in gifts}),72)
+            self.assertEqual(len({row[:-1] for row in visits}),len(visits))
+            def utc(at):
+                return datetime.datetime.fromisoformat(at).replace(tzinfo=datetime.timezone.utc)
+            for link,start in starts.items():
+                start=start.astimezone(datetime.timezone.utc)
+                by_minute=[(utc(row[1])+datetime.timedelta(minutes=row[2]),row) for row in visits if row[0]==link]
+                def locations(window):
+                    end=start+datetime.timedelta(hours=window)
+                    return [row for at,row in by_minute if start<=at<end]
+                totals=[sum(row[-1] for row in locations(hours)) for hours in range(1,49)]
+                self.assertTrue(all(start<=at<start+datetime.timedelta(hours=48) for at,_ in by_minute))
+                self.assertEqual(len(set(totals[:6])),6)
+                self.assertLess(len(set(totals)),24)  # Quiet hours after the initial response.
+                self.assertGreater(totals[1],totals[-1]/2)
+                self.assertGreater(totals[-1],totals[11])
+                self.assertEqual(len({r[-2] for r in locations(2)}),5)
+                host=refresh_operator.PRESENTATION_LOCATIONS[link][1]
+                self.assertGreaterEqual(sum(r[-1] for r in locations(2) if r[-2]==host),totals[1]/2)
+                self.assertLess(len({r[-2] for r in locations(2)}),len({r[-2] for r in locations(6)}))
+                self.assertTrue(all(start<=utc(r[1]) and utc(r[1])+datetime.timedelta(hours=1)<=start+datetime.timedelta(hours=2)
+                                    for r in hourly if r[0]==link and utc(r[1])<start+datetime.timedelta(hours=2)))
+                self.assertTrue(any(start<=utc(r[1])<start+datetime.timedelta(hours=1) for r in gifts))
+                self.assertGreaterEqual(sum(start<=utc(r[1])<start+datetime.timedelta(hours=2) for r in gifts),2)
+            savannah=[row for row in visits if row[0]==939 and utc(row[1])<starts[939]+datetime.timedelta(hours=2)]
+            self.assertEqual(sum(row[-1] for row in savannah),17)
+            self.assertTrue(all(row[-3]=='Georgia' for row in savannah))
+            original=[row for row in visits if row[0]==948 and utc(row[1])<starts[948]+datetime.timedelta(hours=2)]
+            self.assertEqual(sum(row[-1] for row in original),12)
+            self.assertEqual(len({row[-2] for row in original}),5)
+            self.assertEqual({row[1] for row in original},{f'{date} {h}:00:00' for h in (hour,hour+1)})
+            script=str(ROOT/'scripts/test_account_subsplash_samples.php')
+            plan=json.loads(subprocess.check_output(['php',script,'--as-of='+anchor,'--presentation-gifts='+json.dumps(gifts)]))
+            base=json.loads(subprocess.check_output(['php',script,'--as-of='+anchor]))
+            self.assertEqual(plan['history_donations'],base['history_donations']+72+3*18)
+            self.assertEqual(plan['donations'],base['donations']+18)
+            self.assertEqual(plan['annual_donations'],4*(37+plan['donations']))
+            self.assertEqual(plan['annual_net_cents'],4*(729500+plan['total_cents']))
+            with patch.object(refresh_operator,'query',return_value=records.split('\n',1)[1]):
+                with self.assertRaisesRegex(RuntimeError,'presentation schedule'):
+                    refresh_operator.sample_presentation_starts('staged',day)
+
+    def test_subsplash_chart_rolls_forward_by_chicago_date(self):
+        script=str(ROOT/'scripts/test_account_subsplash_samples.php')
+        def plan(day):
+            return json.loads(subprocess.check_output(['php',script,'--as-of='+day.isoformat()]))
+
+        for date in ['2026-03-08','2026-11-01','2026-12-14','2026-12-23','2026-12-31','2028-02-29']:
+            with self.subTest(date=date):
+                day=datetime.date.fromisoformat(date)
+                current=plan(day)
+                following=plan(day+datetime.timedelta(days=1))
+                self.assertEqual((current['account'],current['anchor']),('test-account',date))
+                self.assertEqual((current['donors'],current['schedules'],current['funds']),(180,18,5))
+                self.assertGreater(current['history_donations'],current['donations']*5)
+                self.assertGreater(current['history_cents'],current['total_cents'])
+                self.assertEqual(set(current['payment_method_cents']),{'card','ach','check','cash','other'})
+                self.assertGreater(min(current['payment_method_cents'].values()),0)
+                self.assertEqual(sum(current['payment_method_cents'].values()),current['history_cents'])
+                self.assertTrue(all(current[key]>0 for key in ['recurring_gifts','split_gifts','fee_cents']))
+                self.assertEqual(len(current['bins']),90)
+                self.assertEqual(len(current['cents']),90)
+                self.assertEqual(sum(current['bins']),current['donations'])
+                self.assertEqual(sum(current['cents']),current['total_cents'])
+                self.assertEqual(current['annual_donations'],4*(37+sum(current['bins'])))
+                self.assertEqual(current['annual_net_cents'],4*(729500+sum(current['cents'])))
+                self.assertEqual([n>0 for n in current['bins']],[n>0 for n in current['cents']])
+                self.assertTrue(85<=current['active_days']<90)
+                self.assertGreaterEqual(current['peak'],25)
+                self.assertLessEqual(current['today'],4)
+                for key in ['bins','cents']:
+                    self.assertEqual(current[key][1:-1],following[key][:-2])
+                    self.assertLessEqual(current[key][-1],following[key][-2])
+        self.assertEqual(plan(datetime.date(2026,12,23))['today'],0)
+        self.assertNotEqual(subprocess.run(['php',script,'--as-of=2028-02-30'],capture_output=True).returncode,0)
+
+    def test_giving_methods_validate_both_columns_and_every_net_amount(self):
+        chart={'payment_method_cents':{'card':12000,'cash':5000},'history_cents':17000}
+        for replies in [['0'],['2','card\t12000\ncash\t5000','0']]:
+            with patch.object(refresh_operator,'query',side_effect=replies):
+                refresh_operator.check_giving_payment_methods('staged',chart)
+        for replies in [['1'],['2','card\t17000'],['2','card\t12000\ncash\t5000','1']]:
+            with patch.object(refresh_operator,'query',side_effect=replies), self.assertRaises(RuntimeError):
+                refresh_operator.check_giving_payment_methods('staged',chart)
+
+    def test_giving_periods_use_inclusive_chicago_days(self):
+        with patch.object(refresh_operator,'query',return_value='10\t9000\t40\t36000') as query:
+            self.assertEqual(refresh_operator.giving_period_totals('staged',datetime.date(2026,12,15)),
+                             (10,9000,40,36000))
+        sql=query.call_args.args[1]
+        for bound in [">='2025-12-16 06:00:00'",">='2026-09-17 05:00:00'","<'2026-12-15 08:00:00'"]:
+            self.assertIn(bound,sql)
+
+    def test_api_activity_samples_cover_24_hours_without_live_history(self):
+        for local in ['2026-03-08T03:00:00','2026-11-01T02:01:02','2028-02-29T21:32:40']:
+            at=datetime.datetime.fromisoformat(local).replace(tzinfo=ZoneInfo('America/Chicago'))
+            rows=refresh_operator.subsplash_api_samples(at)
+            self.assertEqual(len(rows),284)
+            self.assertEqual(len({r[1][:13] for r in rows}),24)
+            self.assertEqual(rows[-1][1],at.astimezone(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M:%S'))
+            self.assertTrue(all(r[0]==1 and r[2].startswith('demo-') and r[4]>0 for r in rows))
+            self.assertEqual(sum(r[3]!=200 for r in rows),4)
+            self.assertEqual(sum(r[3]==429 for r in rows),2)
+            self.assertEqual(sum(r[5] for r in rows),4)
+            actual='\n'.join('\t'.join(map(str,r)) for r in rows)
+            with patch.object(refresh_operator,'query',side_effect=[actual,'0',actual+'\nforeign']):
+                self.assertEqual(refresh_operator.validate_subsplash_api_samples('staged',at),len(rows))
+                with self.assertRaisesRegex(RuntimeError,'API Activity'):
+                    refresh_operator.validate_subsplash_api_samples('staged',at)
+
     def test_subsplash_configuration_is_preserved_and_runtime_state_is_cleared(self):
         self.assertIn('marketing_subsplash_settings', PRESERVE)
-        for table in ['marketing_subsplash_state','marketing_subsplash_profiles','marketing_subsplash_gifts']:
+        for table in ['marketing_giving_schedules','marketing_giving_funds']:
+            self.assertIn(table,MESSAGE_MONKEY_TABLES)
+            self.assertNotIn(table,CLEAR_TABLES)
+        for table in ['marketing_subsplash_state','marketing_subsplash_profiles','marketing_subsplash_gifts','marketing_subsplash_requests']:
             self.assertIn(table, CLEAR_TABLES)
             self.assertNotIn(table, PRESERVE)
 
@@ -69,6 +252,20 @@ class BaselineRefreshTest(unittest.TestCase):
         baseline='20261012_baseline.sql\t'+'a'*64+'\tapplied'
         for current in ['',baseline.replace('a'*64,'b'*64),baseline.replace('applied','applying'),baseline+'\n20261015_mileage.sql\t'+'b'*64+'\tfailed']:
             with self.assertRaises(RuntimeError):migration_plan(baseline,current)
+
+    def test_message_monkey_read_indexes_preserve_existing_refresh_tables(self):
+        indexes=refresh_operator.MESSAGE_MONKEY_READ_INDEXES
+        self.assertLessEqual({table for table,name in indexes},set(MESSAGE_MONKEY_TABLES))
+        ledger='20261216_optimize_message_monkey_reads.sql\t'+'a'*64+'\tapplied'
+        rows='\n'.join('\t'.join([table,name,columns]) for (table,name),columns in indexes.items())
+        with patch.object(refresh_operator,'query',return_value=rows) as query:
+            refresh_operator.check_message_monkey_read_indexes('fixture','20261216_add_media_posts.sql\t'+'b'*64+'\tapplied')
+            query.assert_not_called()
+            refresh_operator.check_message_monkey_read_indexes('fixture',ledger)
+            for invalid in ['',rows.replace('state,delivery_id','delivery_id,state')]:
+                query.return_value=invalid
+                with self.assertRaisesRegex(RuntimeError,'MessageMonkey index'):
+                    refresh_operator.check_message_monkey_read_indexes('fixture',ledger)
 
     def test_schema_upgrade_refuses_live_or_networked_databases_before_writing(self):
         for name,network,owner in [('moed-account-test-account-db-1','none','test-account-baseline-refresh'),
@@ -194,8 +391,12 @@ class BaselineRefreshTest(unittest.TestCase):
         self.assertIn('marketing_campaign_recipients',MESSAGE_MONKEY_TABLES)
         self.assertIn('marketing_inbox_attachments',MESSAGE_MONKEY_TABLES)
         self.assertIn('marketing_donations',MESSAGE_MONKEY_TABLES)
+        for table in ['marketing_jobs','marketing_job_items']:
+            self.assertIn(table,MESSAGE_MONKEY_TABLES)
+            self.assertNotIn(table,CLEAR_TABLES)
         self.assertIn('marketing_service_mail',CLEAR_TABLES)
         self.assertIn('marketing_inbox_forwards',CLEAR_TABLES)
+        self.assertIn('marketing_inbox_reply_tasks',CLEAR_TABLES)
         self.assertIn('marketing_notification_dismissals',CLEAR_TABLES)
         self.assertIn('marketing_notification_history',CLEAR_TABLES)
         self.assertIn('marketing_notification_history_state',CLEAR_TABLES)
@@ -206,6 +407,22 @@ class BaselineRefreshTest(unittest.TestCase):
         with patch('test_account_baseline_refresh.query',return_value='future_mail_records\tmarketing_service_mail'):
             with self.assertRaisesRegex(RuntimeError,'future_mail_records'):check_external_references()
 
+    def test_workflow_plan_has_stable_ledger_and_rejects_invalid_dates(self):
+        for date in ['2026-12-04','2028-02-29','2028-05-31','2026-03-09','2026-11-02','2027-01-01']:
+            result=subprocess.run(['php',str(ROOT/'scripts/test_account_workflow_scenarios.php'),'--as-of='+date],capture_output=True,text=True,check=True)
+            plan=json.loads(result.stdout)
+            self.assertEqual(plan['anchor'],date)
+            self.assertEqual((plan['donations'],plan['giving_total_cents']),(37,729500))
+            self.assertEqual((plan['giving_segments'],plan['imports'],plan['linked_moed_contacts']),(11,2,7))
+            self.assertEqual(plan['outgoing_jobs'],0)
+            start=datetime.datetime.fromisoformat(date).replace(tzinfo=ZoneInfo('America/Chicago')).astimezone(datetime.timezone.utc)
+            completed=datetime.datetime.fromisoformat(plan['completed_import_at']).replace(tzinfo=datetime.timezone.utc)
+            draft=datetime.datetime.fromisoformat(plan['draft_import_at']).replace(tzinfo=datetime.timezone.utc)
+            self.assertGreater(start-completed,datetime.timedelta(hours=24),'Historical row errors must never enter the recent-error window, even at midnight after DST changes')
+            self.assertLess(start-draft,datetime.timedelta(hours=24),'The editable draft remains recent')
+        result=subprocess.run(['php',str(ROOT/'scripts/test_account_workflow_scenarios.php'),'--as-of=2028-02-30'],capture_output=True)
+        self.assertNotEqual(result.returncode,0)
+
     def test_campaign_reviews_do_not_survive_baseline_replacement(self):
         for answers in [['0'], ['3', '0']]:
             with patch('test_account_baseline_refresh.query',side_effect=answers):
@@ -213,6 +430,14 @@ class BaselineRefreshTest(unittest.TestCase):
         for answers in [['2'], ['3', '1']]:
             with patch('test_account_baseline_refresh.query',side_effect=answers), self.assertRaises(RuntimeError):
                 refresh_operator.check_campaign_uncertainty_reviews('isolated-stage')
+
+    def test_task_notification_reviews_are_cleared_with_outbound_work(self):
+        for answers in [['0', '0'], ['5', '0']]:
+            with patch('test_account_baseline_refresh.query', side_effect=answers):
+                refresh_operator.check_task_notification_reconciliation('isolated-stage')
+        for answers in [['4'], ['5', '1'], ['0', '1']]:
+            with patch('test_account_baseline_refresh.query', side_effect=answers), self.assertRaises(RuntimeError):
+                refresh_operator.check_task_notification_reconciliation('isolated-stage')
 
     def test_report_and_logo_transfer_decodes_json_without_replacing_other_settings(self):
         with patch('test_account_baseline_refresh.query',return_value='5B5D\t226C6F676F22\t22616C7422'):
@@ -224,6 +449,40 @@ class BaselineRefreshTest(unittest.TestCase):
         for invalid in ['NULL','',"5B5D; DELETE FROM users\t226C6F676F22\t22616C7422",'5B5D\t123\t22616C7422']:
             with patch('test_account_baseline_refresh.query',return_value=invalid):
                 with self.assertRaises(RuntimeError):message_monkey_settings_import_sql('stage')
+
+
+class ScanWorkerStartupTest(unittest.TestCase):
+    def test_scanner_must_be_healthy_before_worker_start(self):
+        events=[]
+        def run(args, **kwargs):
+            self.assertTrue(kwargs['check'])
+            self.assertEqual(args[:9], ['compose','up','-d','--no-build','--no-deps',
+                                         '--no-recreate','--wait','--wait-timeout','600'])
+            events.append(args[9:])
+        def inspect(container):
+            self.assertEqual(container, 'moed-account-test-account-document-scanner-1')
+            events.append('scanner ready')
+            return {'State': {'Running':True, 'Health':{'Status':'healthy'}}}
+        with patch.object(refresh_operator.subprocess, 'run', side_effect=run), \
+             patch.object(refresh_operator, 'inspect', side_effect=inspect):
+            refresh_operator.resume_services(['compose'], ['document-scans','backup','document-scanner'])
+            self.assertEqual(events, [['backup','document-scanner'],'scanner ready',['document-scans']])
+            events.clear()
+            refresh_operator.resume_services(['compose'], ['backup','ingress'])
+            self.assertEqual(events, [['backup','ingress']])
+
+    def test_timeout_or_missing_scanner_health_never_starts_worker(self):
+        for status in ('starting', 'unhealthy', None, 'timeout'):
+            state={'Running':True}
+            if status:
+                state['Health']={'Status':status}
+            error=subprocess.CalledProcessError(1,'compose') if status=='timeout' else None
+            with self.subTest(status=status), patch.object(refresh_operator.subprocess,'run',side_effect=error) as run, \
+                 patch.object(refresh_operator,'inspect',return_value={'State':state}), \
+                 self.assertRaises((RuntimeError,subprocess.CalledProcessError)):
+                refresh_operator.resume_services(['compose'],['document-scanner','document-scans'])
+            self.assertEqual(run.call_count,1)
+            self.assertNotIn('document-scans',run.call_args.args[0])
 
 
 class RefreshLockTest(unittest.TestCase):

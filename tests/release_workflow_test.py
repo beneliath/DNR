@@ -9,11 +9,12 @@ import sys
 import tempfile
 import unittest
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'scripts'))
 import release_manifest
+import account_release
 import deploy_release_host
 import release_s1
 from deployment_notice import DeploymentNotice
@@ -25,6 +26,55 @@ loader.exec_module(prepare)
 
 
 class BoundedReleaseRunner(unittest.TestCase):
+    def test_scheduled_projection_uses_later_of_requested_time_and_qualification(self):
+        timings = {'pre_merge': 600, 'post_merge': 1500, 'maintenance': 420}
+        with patch.dict(release_s1.os.environ, {'DNR_SAVE_WINDOW_NOT_BEFORE': '1797744600',
+                                                'DNR_MAINTENANCE_ESTIMATE_MINUTES': ''}), \
+                patch.object(release_s1, 'release_clock', side_effect=str) as clock, \
+                patch.object(release_s1, 'milestone'):
+            for now, start in [(1797744000, 1797744600), (1797744550, 1797744730)]:
+                clock.reset_mock()
+                with patch.object(release_s1.time, 'time', return_value=now):
+                    release_s1.project_cutover(timings, 'publication')
+                self.assertEqual([call.args[0] for call in clock.call_args_list],
+                                 [start, start + 300, start + 720])
+
+    def test_estimates_refresh_without_shortening_save_window(self):
+        timings = {'pre_merge': 600, 'post_merge': 1500, 'maintenance': 420}
+        with patch.object(release_s1.time, 'time', return_value=10000), \
+                patch.dict(release_s1.os.environ, {'DNR_MAINTENANCE_ESTIMATE_MINUTES': ''}), \
+                patch.object(release_s1, 'release_clock', side_effect=str) as clock, \
+                patch.object(release_s1, 'milestone') as output:
+            release_s1.project_cutover(None, 'PR')
+            output.assert_not_called()
+            for phase, elapsed, guides, countdown in [('PR', 0, 600, 12700), ('PR', 300, 0, 11800),
+                                                       ('CI', 600, 0, 10900), ('CI', 1800, 0, 10240),
+                                                       ('publication', 0, 0, 10180)]:
+                clock.reset_mock()
+                release_s1.project_cutover(timings, phase, elapsed, guides)
+                self.assertEqual([call.args[0] for call in clock.call_args_list],
+                                 [countdown, countdown + 300, countdown + 720])
+
+    def test_changed_moed_guide_must_match_release_before_install_and_index(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'VERSION').write_text('3.1.4')
+            report = root / 'docs/user-manual/verification.json'
+            report.parent.mkdir(parents=True)
+            report.write_text('{"release":{"version":"3.1.3"}}')
+            with patch.object(release_s1, 'ROOT', root), patch.object(release_s1, 'guide_changed_since', return_value=True), \
+                    patch.object(release_s1, 'run') as run, patch.object(release_s1.shutil, 'copyfile') as install:
+                with self.assertRaisesRegex(ValueError, '3.1.4'):
+                    release_s1.verify_guide_if_changed('deployed')
+                install.assert_not_called()
+                report.write_text('{"release":{"version":"3.1.4"}}')
+                run.reset_mock()
+                release_s1.verify_guide_if_changed('deployed')
+                install.assert_called_once()
+                self.assertEqual([call.args[0][1] for call in run.call_args_list], [
+                    'scripts/manual/build.py', 'scripts/manual/verify.py',
+                    'scripts/ai_help/index_comprehensive_manual.py', 'scripts/build-asset-manifest.mjs'])
+
     def test_changed_message_monkey_guide_is_verified_before_installation(self):
         commands = []
         with patch.object(release_s1, 'guide_changed_since', return_value=True) as changed, \
@@ -245,7 +295,7 @@ class ReleaseWorkflow(unittest.TestCase):
     def test_release_manifest_rejects_unqualified_inputs(self):
         m=dict(format=1,commit='a'*40,version=(ROOT/'VERSION').read_text().strip(),
                migrations=release_manifest.migration_manifest(ROOT),
-               images={k:'ghcr.io/example/dnr/'+k+'@sha256:'+'b'*64 for k in ('app','ingress','bridge','database')},
+               images={k:'ghcr.io/example/dnr/'+k+'@sha256:'+'b'*64 for k in ('app','ingress','bridge','database','scanner')},
                plugin_sha256='c'*64,plugin_version=json.loads((ROOT/'mattermost-plugin/plugin.json').read_text())['version'],
                migration_mode='pause-writers',ci_run_id='1')
         release_manifest.validate(m)
@@ -298,7 +348,7 @@ class ReleaseWorkflow(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory); (root/'.git').mkdir()
             manifest=root/'manifest.json'; expected='a'*40
-            manifest.write_text(json.dumps(dict(commit=expected,migration_mode='pause-writers',images={k:'ghcr.io/example/dnr/'+k+'@sha256:'+'b'*64 for k in ('app','ingress','bridge','database')})))
+            manifest.write_text(json.dumps(dict(commit=expected,migration_mode='pause-writers',images={k:'ghcr.io/example/dnr/'+k+'@sha256:'+'b'*64 for k in ('app','ingress','bridge','database','scanner')})))
             calls=[]
             def run(args,**kwargs):
                 calls.append(args)
@@ -363,14 +413,59 @@ class CandidateMigrationRehearsal(unittest.TestCase):
                          dict(source='verify-clone', image='app@digest', database='db@digest', staging='migrations'))
 
 
+COMPOSE_CRASH = ('fatal error: concurrent map writes\n\ngoroutine 107 [running]:\n'
+                 'github.com/docker/compose/v2/pkg/compose.(*convergence).stopDependentContainers(...)\n'
+                 '\tgithub.com/docker/compose/v2/pkg/compose/convergence.go:235 +0x1b4\n')
+
+
+class ComposeRecovery(unittest.TestCase):
+    def test_only_qualified_runtime_services_can_be_retried(self):
+        images = {'app': 'app@digest', 'ingress': 'gateway@digest'}
+        services = {'web': {'image': images['app']}, 'ingress': {'image': images['ingress']}}
+        member = {'document': {'services': services}, 'active': ['web', 'ingress']}
+        self.assertEqual(deploy_release_host.retry_targets(None, member, images), member['active'])
+        for invalid in ('db', 'migrator', 'file-migrator', 'maintenance', 'key-rotation'):
+            with self.subTest(service=invalid), self.assertRaisesRegex(ValueError, 'Unsafe'):
+                deploy_release_host.retry_targets(None, dict(member, active=['web', 'ingress', invalid]), images)
+        services['web']['image'] = 'different-image'
+        with self.assertRaisesRegex(ValueError, 'unqualified'):
+            deploy_release_host.retry_targets(None, member, images)
+
+    def test_unrelated_failures_never_retry(self):
+        for code, message in [(1, COMPOSE_CRASH), (2, 'unhealthy'), (2, 'fatal error: concurrent map writes'),
+                              (2, COMPOSE_CRASH.replace('stopDependentContainers', 'pullRequiredImages'))]:
+            with self.subTest(code=code, message=message), patch('sys.stderr', io.StringIO()):
+                invoke = Mock(side_effect=subprocess.CalledProcessError(code, ['up'], stderr=message))
+                retry = Mock()
+                with self.assertRaises(subprocess.CalledProcessError):
+                    account_release.start_services(invoke, retry)
+                invoke.assert_called_once()
+                retry.assert_not_called()
+
+    def test_member_retry_is_limited_after_environment_cleanup(self):
+        member = {'command': ['docker', 'compose', '-p', 'member'], 'active': ['web', 'ingress']}
+        crash = subprocess.CalledProcessError(2, ['up'], stderr=COMPOSE_CRASH)
+        retry = Mock(return_value=member['active'])
+        with patch('provision_local_account.clean_environment', return_value={'PATH': '/bin'}), \
+                patch('account_release.subprocess.check_output', side_effect=[crash, '']) as run:
+            account_release.start_services(lambda *a, **kw: account_release.compose(member, *a, **kw), retry, member)
+        retry.assert_called_once_with(member)
+        first, second = run.call_args_list
+        self.assertEqual(first.args, second.args)
+        self.assertEqual(second.args[0][-3:], ['--no-deps', 'web', 'ingress'])
+        self.assertEqual(first.kwargs['env'], {'PATH': '/bin'})
+        self.assertEqual(second.kwargs['env'], {'PATH': '/bin', 'COMPOSE_PARALLEL_LIMIT': '1', 'GOMAXPROCS': '1'})
+
+
 class DeploymentBackupGate(unittest.TestCase):
     def exercise(self, backup_fails, seed_fails=False, photo_fails=False, qr_fails=False, guard_fails=False,
-                 complete_release=False, withdraw_fails=False, rehearsal_fails=False):
+                 complete_release=False, withdraw_fails=False, rehearsal_fails=False, correspondence=False,
+                 compose_crashes=0, old_compose=False):
         import datetime, hashlib, os
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory); (root/'.git').mkdir()
             expected='a'*40; previous='c'*40
-            images={k:'ghcr.io/example/dnr/'+k+'@sha256:'+'b'*64 for k in ('app','ingress','bridge','database')}
+            images={k:'ghcr.io/example/dnr/'+k+'@sha256:'+'b'*64 for k in ('app','ingress','bridge','database','scanner')}
             manifest=root/'manifest.json'
             manifest.write_text(json.dumps(dict(commit=expected,version='1.11.7',migration_mode='pause-writers',images=images,
                 migrations={'001.sql':hashlib.sha256(b'SELECT 1;').hexdigest()})))
@@ -382,7 +477,7 @@ class DeploymentBackupGate(unittest.TestCase):
             events=[]
             clock=[1000.0]
             def sleep(seconds):
-                self.assertEqual(len([event for event in events if event[:2] == ['docker', 'pull']]), 4,
+                self.assertEqual(len([event for event in events if event[:2] == ['docker', 'pull']]), len(images),
                                  'Download all qualified images before the countdown')
                 clock[0] += seconds
             notice=DeploymentNotice(root, clock=lambda:clock[0], sleep=sleep)
@@ -394,19 +489,38 @@ class DeploymentBackupGate(unittest.TestCase):
                     self.assertEqual(notice.read()['phase'], 'preparing')
                 if args==['git','branch','--show-current']: return 'main'
                 if args[:2]==['git','status']: return ''
-                if args==['git','rev-parse','HEAD']: return previous
+                if args==['git','rev-parse','HEAD']:
+                    return expected if ['git','merge','--ff-only',expected] in events else previous
                 if args==['git','rev-parse','origin/main']: return expected
                 if args[:2]==['git','show']:
                     if args[-1].endswith(':VERSION'): return '1.11.7' if args[-1].startswith(expected) else '1.11.6'
                     if args[-1].endswith(':migrations/order.txt'): return '001.sql'
                     return '2026-09-05T15:51:40+02:00'
                 if args[:2]==['docker','inspect']:
-                    return json.dumps([dict(Id='image-id',Image='image-id',Config={'Env':[], 'Image':'mysql:8.4@sha256:'+'e'*64,'Labels':{'org.opencontainers.image.revision':expected}},State={'Health':{'Status':'healthy'}})])
+                    return json.dumps([dict(Id='image-id',Image='image-id',Config={'Env':['DNR_DOCUMENT_SCANNING=1'], 'Image':'mysql:8.4@sha256:'+'e'*64,'Labels':{'org.opencontainers.image.revision':expected}},State={'Health':{'Status':'healthy'}})])
                 if args[:2] == ['docker', 'exec'] and args[-1] == '/opt/dnr/VERSION': return '1.11.7'
                 if args[0] == 'curl':
                     return json.dumps({'status': 'ready' if args[-1].endswith('/ready.php') else 'ok', 'version': '1.11.7'})
                 if args[:3]==['sh','scripts/compose_with_provenance.sh','production-ubuntu-proton-mattermost']:
                     self.assertEqual(kwargs['env']['DNR_BUILD_TIMESTAMP'], '2026-09-05T13:51:40Z')
+                    if args[3:]==['config','--format','json']:
+                        return 'DNR build provenance: release\n' + json.dumps({'services': {
+                            name: {'image': images['app'], 'restart': 'no' if 'migrator' in name else 'unless-stopped'}
+                            for name in ('web', 'ingress', 'db', 'migrator', 'file-migrator')}})
+                    if compose_crashes and '--wait-timeout' in args:
+                        attempt = sum('--wait-timeout' in event for event in events)
+                        if attempt == 2:
+                            self.assertEqual(kwargs['env']['COMPOSE_PARALLEL_LIMIT'], '1')
+                            self.assertEqual(kwargs['env']['GOMAXPROCS'], '1')
+                            self.assertEqual(args[-3:], ['--no-deps', 'web', 'ingress'])
+                            self.assertEqual(notice.read()['phase'], 'deploying')
+                            self.assertNotIn(['guard-withdrawn'], events)
+                        if attempt <= compose_crashes:
+                            raise subprocess.CalledProcessError(2, args, stderr=COMPOSE_CRASH)
+                    if correspondence and args[3:]==['config','--services']:
+                        return 'correspondence-bridge\ncorrespondence-ingest'
+                    if correspondence and args[3:5]==['ps','-aq'] and args[-1].startswith('correspondence-'):
+                        return ('d' if args[-1]=='correspondence-bridge' else 'e')*64
                     if args[3:5]==['ps','-aq']: return args[-1]
                     if args[3]=='stop': self.assertGreaterEqual(clock[0],1480.0)
                     if args[3:5]==['run','--rm'] and not complete_release:
@@ -440,7 +554,13 @@ class DeploymentBackupGate(unittest.TestCase):
                 return {'schema_rehearsed': True}
             cwd=Path.cwd()
             try:
+                expected_result = nullcontext() if complete_release and not withdraw_fails else self.assertRaisesRegex(ValueError,'synthetic')
+                if old_compose:
+                    expected_result = self.assertRaisesRegex(ValueError, '2.30.0')
+                elif compose_crashes == 2:
+                    expected_result = self.assertRaises(subprocess.CalledProcessError)
                 with patch.object(deploy_release_host, 'account_release_configuration', return_value={'config': {'primary_key': 'primary-account', 'origin': 'https://example.test'}}), \
+                        patch('deployment_preflight.command', return_value='2.29.7' if old_compose else '2.40.3'), \
                         patch.object(deploy_release_host, 'active_account_worker', return_value=None), \
                         patch.object(deploy_release_host, 'discover_members', return_value=[]), \
                         patch.object(deploy_release_host, 'reload_account_operators'), \
@@ -448,7 +568,7 @@ class DeploymentBackupGate(unittest.TestCase):
                         patch.object(deploy_release_host, 'public_login_available', side_effect=lambda url, options=(): events.append(['login-probe' if options else 'public-login']) or clock[0] + 1), \
                         patch.object(deploy_release_host, 'DeploymentGuard') as guard, \
                         patch.object(deploy_release_host,'require_encrypted_upload_storage',return_value={'encryption':'dm-crypt'}), patch.object(deploy_release_host,'DeploymentNotice',return_value=notice), patch.object(deploy_release_host,'run',side_effect=run), patch.object(deploy_release_host,'create_verified_backup',side_effect=backup), patch.object(deploy_release_host.subprocess,'run'), patch.object(deploy_release_host.subprocess,'check_output',return_value=b'SELECT 1;'), patch.object(sys,'argv',['host',str(root),expected,str(manifest),'/password','https://example.test','e'*32,seed_sha]), \
-                        (nullcontext() if complete_release and not withdraw_fails else self.assertRaisesRegex(ValueError,'synthetic')):
+                        expected_result:
                     guard.return_value.start.side_effect = ValueError('synthetic guard failure') if guard_fails else lambda: events.append(['maintenance-protected'])
                     guard.return_value.name = 'fixture-maintenance'
                     guard.return_value.marker = root / 'var/deployment/fixture.draining'
@@ -456,8 +576,37 @@ class DeploymentBackupGate(unittest.TestCase):
                     guard.return_value.withdraw.side_effect = ValueError('synthetic handoff failure') if withdraw_fails else lambda: events.append(['guard-withdrawn'])
                     guard.return_value.remove.side_effect = lambda: events.append(['guard-removed', notice.read()['phase']])
                     deploy_release_host.main()
+                if old_compose:
+                    self.assertEqual(notice.read()['phase'], 'preparing')
+                    guard.return_value.start.assert_not_called()
+                    self.assertNotIn(['backup'], events)
+                    self.assertFalse(any('scripts/compose_with_provenance.sh' in event for event in events))
+                    return
                 record=json.loads((root/'.git/dnr-deploy'/f'{expected}.json').read_text())
+                self.assertEqual(record['compose_version'], '2.40.3')
+                if compose_crashes:
+                    self.assertEqual(record['compose_retry']['parallel_limit'], 1)
+                    self.assertEqual(sum('--wait-timeout' in event for event in events), 2)
+                    self.assertEqual(events.count(['backup']), 1)
+                    self.assertEqual(sum(event[-1:] == ['migrator'] for event in events), 1)
+                    guard.return_value.wait_for_route.assert_called_once_with(protected=True)
+                    if compose_crashes == 2:
+                        self.assertEqual((record['outcome'], record['phase']), ('failed', 'starting'))
+                        self.assertEqual(notice.read()['phase'], 'failed')
+                        self.assertIn('stop', events[-1])
+                        guard.return_value.protect.assert_called_once()
+                        guard.return_value.withdraw.assert_not_called()
+                        return
                 if complete_release and not withdraw_fails:
+                    if correspondence:
+                        pause = next(event for event in events if 'stop' in event)
+                        self.assertIn('correspondence-ingest', pause)
+                        self.assertNotIn('correspondence-bridge', pause)
+                        self.assertLess(events.index(pause), events.index(['backup']))
+                        for service in ('correspondence-bridge', 'correspondence-ingest'):
+                            self.assertIn(service, record['previous_images'])
+                            self.assertTrue(any(event[-3:] == ['ps', '-aq', service]
+                                                for event in events[events.index(['backup']):]))
                     self.assertEqual(record['outcome'], 'success')
                     self.assertTrue(record['backup']['restore_qualification']['schema_rehearsed'])
                     self.assertEqual(notice.read()['phase'], 'complete')
@@ -503,8 +652,15 @@ class DeploymentBackupGate(unittest.TestCase):
                 self.assertIn('stop',events[-1], 'Failure must leave writers paused')
             finally: os.chdir(cwd)
     def test_backup_failure_prevents_checkout_and_database_upgrade(self): self.exercise(True)
+    def test_direct_deploy_rechecks_compose_before_countdown(self): self.exercise(False, old_compose=True)
+    def test_recovered_startup_still_checks_login_and_drains_guard(self):
+        self.exercise(False, complete_release=True, compose_crashes=1)
+    def test_second_crash_preserves_maintenance_and_pauses_writers(self):
+        self.exercise(False, complete_release=True, compose_crashes=2)
     def test_missing_maintenance_route_never_stops_writers(self): self.exercise(False, guard_fails=True)
     def test_success_drains_routes_before_recording_login_and_releasing_browsers(self): self.exercise(False, complete_release=True)
+    def test_correspondence_pauses_for_backup_and_is_verified_after_release(self):
+        self.exercise(False, complete_release=True, correspondence=True)
     def test_failed_handoff_reactivates_maintenance_and_never_announces_completion(self): self.exercise(False, complete_release=True, withdraw_fails=True)
     def test_migration_failure_retains_verified_recovery_record(self): self.exercise(False)
     def test_schema_rehearsal_failure_blocks_checkout_and_live_migrations(self):

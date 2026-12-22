@@ -1,11 +1,9 @@
-import {$, $$, el, button, setValue, hidden, request, workspaceUrl} from './dom.mjs';
+import {$, $$, el, button, setValue, hidden, request, workspaceUrl, bindPopoverPosition} from './dom.mjs';
 import {initializeSegmentBuilder} from './segments.mjs';
-import {initializeTooltipDismissal} from '../tooltip-dismissal.mjs';
-
-export const iconTooltipCaretLeft = (rect, tooltipLeft, tooltipWidth) =>
-    Math.max(6, Math.min(tooltipWidth - 20, rect.left + rect.width / 2 - tooltipLeft - 7));
+import {initializeConnectionBriefing} from './connection-briefing.mjs';
 
 export function initializeConnectionsWorkspace(config, show) {
+    initializeConnectionBriefing(config, show);
     const audienceUrl = params => workspaceUrl(config, params);
     $('[data-donation-now]')?.addEventListener('click', event => {
         const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US-u-nu-latn', {
@@ -62,6 +60,58 @@ export function initializeConnectionsWorkspace(config, show) {
         options.forEach(choice => { choice.hidden = !choice.textContent.toLowerCase().includes(input.value.toLowerCase()); });
         $('[data-filter-empty]', panel).hidden = options.some(choice => !choice.hidden) || !options.length;
     }));
+    const activityPicker = $('#activity-types');
+    if (activityPicker) {
+        const types = $$('input[type=checkbox]', activityPicker);
+        const apply = $('button[type=submit]', activityPicker);
+        const search = $('[data-filter-search]', activityPicker);
+        const refresh = () => { apply.disabled = !types.some(input => input.checked); };
+        const selectAll = checked => {
+            types.forEach(input => { input.checked = checked; });
+            refresh();
+        };
+        $('[data-activity-select-all]', activityPicker).addEventListener('click', () => selectAll(true));
+        $('[data-activity-clear-all]', activityPicker).addEventListener('click', () => selectAll(false));
+        activityPicker.addEventListener('change', refresh);
+        apply.form.addEventListener('formdata', event => {
+            // All Activity has no type restriction, including for newly introduced types.
+            if (types.every(input => input.checked)) event.formData.delete('activity_type[]');
+        });
+        activityPicker.addEventListener('beforetoggle', event => {
+            if (event.newState !== 'closed') return;
+            // Dismissed changes must not be submitted by the separate Range control.
+            types.forEach(input => { input.checked = input.defaultChecked; });
+            refresh();
+            search.value = '';
+            search.dispatchEvent(new Event('input'));
+            $('.filter-choice-scroll', activityPicker).scrollTop = 0;
+        });
+        refresh();
+    }
+    const tagPicker = $('#person-add-tag');
+    if (tagPicker) {
+        const form = $('form', tagPicker), submit = $('button[type=submit]', form);
+        const search = $('[data-filter-search]', tagPicker);
+        const refresh = () => {
+            const selected = $$('input:checked', form).map(input => input.labels[0].textContent);
+            const names = [...selected, ...form.elements.new_tags.value.split('\n')];
+            const count = new Set(names.map(name => name.trim().toLowerCase()).filter(Boolean)).size;
+            submit.disabled = count === 0;
+            submit.textContent = count ? `Add ${count} ${count === 1 ? 'Tag' : 'Tags'}` : 'Add Tags';
+        };
+        form.addEventListener('input', refresh);
+        tagPicker.addEventListener('toggle', event => {
+            if (event.newState === 'closed') {
+                form.reset();
+                if (search) {
+                    search.value = '';
+                    search.dispatchEvent(new Event('input'));
+                }
+            }
+            refresh();
+        });
+        refresh();
+    }
     const filterForm = $('.audience-filter-popovers'), peopleResults = $('[data-audience-results]'), filterSummary = $('[data-audience-filter-summary]');
     if (peopleResults && document.body.classList.contains('audience-connections-mode')) {
         // Wrapped controls and bulk actions must always leave room for connection rows.
@@ -144,80 +194,46 @@ export function initializeConnectionsWorkspace(config, show) {
     filterForm?.addEventListener('submit',event => { event.preventDefault(); refreshFilters(); });
     $('#contact-search')?.addEventListener('input',() => { clearTimeout(filterSearchTimer); filterSearchTimer = setTimeout(refreshFilters,300); });
     $('#contact-search')?.addEventListener('search',refreshFilters);
-    document.addEventListener('click', event => {
-        $$('details.audience-menu[open], details.audience-filter[open]').forEach(menu => { if (!menu.contains(event.target)) menu.open = false; });
-    });
-
-    // Reference hover help is also available on keyboard focus and remains hoverable.
-    let openTooltip = null;
-    const hideTooltip = tooltip => { tooltip.hidePopover(); tooltip.hidden = true; if (openTooltip === tooltip) openTooltip = null; };
-    const tooltipDisplays = new WeakMap();
-    initializeTooltipDismissal({
-        onDismiss: () => { if (openTooltip) hideTooltip(openTooltip); },
-        onPointerReentry: target => tooltipDisplays.get(target)?.(),
-    });
-    $$('[data-audience-tooltip], .action-icon-button[data-tooltip], .audience-account-tools>[data-tooltip]').forEach((target, index) => {
-        const icon = target.matches('.action-icon-button, .audience-account-tools>[data-tooltip]');
-        const tooltip = el('div', {id: `audience-tooltip-${index}`, role: 'tooltip', class: `audience-tooltip${icon ? ' audience-icon-tooltip' : ''}`, popover: 'manual', hidden: true}, target.dataset.audienceTooltip || target.dataset.tooltip);
-        document.body.append(tooltip); target.setAttribute('aria-describedby', tooltip.id);
-        let timer;
-        const hide = () => { window.clearTimeout(timer); hideTooltip(tooltip); };
-        const display = () => {
-            if (target.hasAttribute('data-tooltip-dismissed')) return;
-            if (target.matches('.audience-nav-item.selected') && document.body.classList.contains('audience-sidebar-collapsed') && !mobileNavigation.matches) return;
-            window.clearTimeout(timer); if (openTooltip && openTooltip !== tooltip) hideTooltip(openTooltip);
-            tooltip.textContent = target.dataset.audienceTooltip || target.dataset.tooltip;
-            tooltip.hidden = false; tooltip.showPopover(); openTooltip = tooltip;
-            const rect = target.getBoundingClientRect(), box = tooltip.getBoundingClientRect();
-            const beside = !icon && rect.right + box.width + 20 <= innerWidth;
-            const above = icon && !target.closest('.admin-unlock-banner, .audience-account-tools') && rect.top >= box.height + 16;
-            tooltip.classList.toggle('tooltip-below', !beside && !above);
-            tooltip.classList.toggle('tooltip-above', above);
-            const left = beside ? rect.right + 12 : Math.max(8, Math.min(rect.left, innerWidth - box.width - 8));
-            tooltip.style.left = `${left}px`;
-            if (icon) tooltip.style.setProperty('--audience-tooltip-caret-left', `${iconTooltipCaretLeft(rect, left, box.width)}px`);
-            tooltip.style.top = `${Math.max(8, Math.min(beside ? rect.top + (rect.height - box.height) / 2 : above ? rect.top - box.height - 8 : rect.bottom + 8, innerHeight - box.height - 8))}px`;
-        };
-        const hideLater = () => { timer = window.setTimeout(() => { if (!target.matches(':hover,:focus') && !tooltip.matches(':hover')) hide(); }, 140); };
-        tooltipDisplays.set(target, display);
-        target.addEventListener('mouseenter', display); target.addEventListener('focus', display);
-        target.addEventListener('mouseleave', hideLater); target.addEventListener('blur', hideLater);
-        tooltip.addEventListener('mouseenter', () => window.clearTimeout(timer)); tooltip.addEventListener('mouseleave', hideLater);
-    });
-    document.addEventListener('keydown', event => { if (event.key === 'Escape' && openTooltip) { hideTooltip(openTooltip); } });
-    window.addEventListener('scroll', () => { if (openTooltip) { hideTooltip(openTooltip); } }, true);
-
     // Native popovers render above table clipping and retain light-dismiss / Escape behavior.
     $$('[popovertarget]').filter(trigger => trigger.getAttribute('popovertargetaction') !== 'hide').forEach(trigger => {
         const panel = document.getElementById(trigger.getAttribute('popovertarget'));
-        if (!panel) return;
-        const place = () => {
+        // Analytics owns its range and message panels, including their widths.
+        if (!panel || panel.matches('.analytics-range-popover, .analytics-message-popover')) return;
+        const place = bindPopoverPosition(trigger, panel, () => {
             const rect = trigger.getBoundingClientRect(), gap = panel.hasAttribute('data-filter-panel') ? 12 : 8;
             const availableBelow = innerHeight - rect.bottom - gap - 8;
             const height = Math.min(panel.scrollHeight, innerHeight - 16);
             const below = availableBelow >= height || availableBelow >= rect.top - 16;
-            const columns = panel.id === 'columns';
-            panel.style.maxHeight = `${columns ? innerHeight - 16 : Math.max(120, below ? availableBelow : rect.top - gap - 8)}px`;
+            // Keep the list and submit controls usable even when the trigger is mid-screen.
+            const useViewport = panel.id === 'columns' || ((panel === tagPicker || panel === activityPicker) && height > Math.max(availableBelow, rect.top - gap - 8));
+            panel.style.maxHeight = `${useViewport ? innerHeight - 16 : Math.max(120, below ? availableBelow : rect.top - gap - 8)}px`;
             const box = panel.getBoundingClientRect();
             panel.style.left = `${Math.max(8, Math.min(panel.hasAttribute('data-filter-panel') ? rect.left : rect.right - box.width, innerWidth - box.width - 8))}px`;
-            panel.style.top = `${Math.max(8, columns ? Math.min(rect.bottom + gap, innerHeight - box.height - 8) : below ? rect.bottom + gap : rect.top - box.height - gap)}px`;
-        };
-        panel.addEventListener('toggle', event => {
-            trigger.setAttribute('aria-expanded', String(event.newState === 'open'));
-            if (event.newState === 'open') place();
+            panel.style.top = `${Math.max(8, useViewport ? Math.min(rect.bottom + gap, innerHeight - box.height - 8) : below ? rect.bottom + gap : rect.top - box.height - gap)}px`;
         });
-        window.addEventListener('resize', () => { if (panel.matches(':popover-open')) place(); });
-        window.addEventListener('scroll', event => { if (panel.matches(':popover-open') && !panel.contains(event.target)) place(); }, true);
         if (panel.hasAttribute('data-filter-panel')) {
-            const choices = () => $$('input, a[href]', panel).filter(node => !node.closest('[hidden]'));
-            const enter = () => choices()[0]?.focus();
+            const choices = () => $$('input:not([type=hidden]), a[href]', panel).filter(node => !node.closest('[hidden]'));
+            const enter = () => {
+                const current = $('input[type=radio]:checked', panel);
+                if (current) current.focus();
+                else (choices()[0] || $('textarea', panel))?.focus({preventScroll: true});
+            };
             trigger.addEventListener('keydown', event => { if (event.key === 'ArrowDown') { event.preventDefault(); panel.showPopover(); place(); enter(); } });
-            panel.addEventListener('toggle', event => { if (event.newState === 'open') enter(); });
+            // The queued toggle can arrive after the user has already moved to a choice.
+            panel.addEventListener('toggle', event => {
+                if (event.newState === 'open' && !panel.contains(document.activeElement)) enter();
+            });
             panel.addEventListener('keydown', event => {
                 if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); panel.hidePopover(); trigger.focus(); return; }
-                if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return;
+                if (event.target.matches('input[type=radio]') && event.key === 'Enter') {
+                    event.preventDefault(); event.target.click(); return;
+                }
+                if (event.target.matches('textarea') || !['ArrowDown', 'ArrowUp'].includes(event.key)) return;
                 const items = choices(), index = items.indexOf(document.activeElement);
                 event.preventDefault(); items[(index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+            });
+            panel.addEventListener('click', event => {
+                if (event.target.matches('input[type=radio][data-auto-submit]')) { panel.hidePopover(); trigger.focus(); }
             });
             if (panel.hasAttribute('data-reopen-filter')) { panel.showPopover(); $('[data-filter-search]',panel)?.dispatchEvent(new Event('input')); }
         }
@@ -345,7 +361,7 @@ export function initializeConnectionsWorkspace(config, show) {
     const updateSelection = () => {
         const ids = selectedBoxes.filter(input => input.checked).map(input => input.value);
         const active = allMatching || ids.length > 0;
-        const label = allMatching ? 'All matching connections selected' : `${ids.length} connections selected`;
+        const label = allMatching ? 'All matching connections selected' : `${ids.length} ${ids.length === 1 ? 'connection' : 'connections'} selected`;
         const toolbar = $('[data-bulk-toolbar]'); if (toolbar) toolbar.hidden = !active;
         if ($('[data-selection-count]')) $('[data-selection-count]').textContent = label;
         if ($('[data-bulk-summary]')) $('[data-bulk-summary]').textContent = label;

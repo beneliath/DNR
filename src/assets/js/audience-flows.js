@@ -208,7 +208,19 @@ import {initializeGivingRule, givingRuleControls} from './message-monkey/giving-
         return node.type === 'until' ? node.time : config.types[node.type];
     };
     function triggerFields(parent, trigger, wait = false) {
-        field(parent, 'Trigger', options(wait?Object.fromEntries(Object.entries(config.triggers).filter(([key])=>!['date','birthday','anniversary','manual','status'].includes(key))):config.triggers, trigger.type, value => { edit(trigger,'type',value); renderInspector(); renderSettings(); }));
+        field(parent, 'Trigger', options(wait?Object.fromEntries(Object.entries(config.triggers).filter(([key])=>!key.startsWith('gift_')&&!['date','birthday','anniversary','manual','status'].includes(key))):config.triggers, trigger.type, value => {
+            checkpoint();
+            Object.assign(trigger,{type:value,id:0,field:'',value:['gift_resumed','gift_lapsed'].includes(value)?'90':'',offset:0,time:'09:00'});
+            changed(); renderInspector(); renderSettings();
+        }));
+        if (trigger.type.startsWith('gift_')) {
+            if (['gift_large','gift_milestone'].includes(trigger.type)) field(parent, trigger.type==='gift_large'?'Net Gift Over (USD)':'Lifetime Net Giving (USD)',
+                input('number',trigger.value,v=>edit(trigger,'value',String(v)),{min:0.01,step:0.01}));
+            if (trigger.type==='gift_fund') field(parent,'Fund or Sub-Fund',options({'':'Choose a Fund',...config.givingFunds},trigger.value,v=>edit(trigger,'value',v)));
+            if (['gift_lapsed','gift_resumed'].includes(trigger.type)) field(parent,'Days Without a Gift',input('number',trigger.value,v=>edit(trigger,'value',String(v)),{min:1,max:3650}));
+            if (['gift_anniversary','gift_lapsed'].includes(trigger.type)) field(parent,'Local Time',input('time',trigger.time,v=>edit(trigger,'time',v)));
+            parent.append(el('p',{class:'audience-help'},'Only new events after activation can start this flow. Imports never start a flow. Email requires a subscribed connection.'));
+        }
         let choices;
         if (['tag','untag'].includes(trigger.type)) choices = tagChoices();
         if (['group','ungroup'].includes(trigger.type)) choices = groupChoices();
@@ -332,6 +344,13 @@ import {initializeGivingRule, givingRuleControls} from './message-monkey/giving-
             form.append(footer); return;
         }
         form.append(el('h2', {}, config.types[node.type])); field(form,'Step Name',input('text',node.label,value => edit(node,'label',value),{maxlength:100}));
+        if (node.type === 'task') {
+            field(form,'Assign To',options({'0':'Choose an Owner',...Object.fromEntries((config.taskOwners||[]).map(u=>[u.id,u.username]))},
+                node.assignee||0,v=>edit(node,'assignee',Number(v))));
+            field(form,'Due in Days',input('number',node.due_days??0,v=>edit(node,'due_days',Number(v)),{min:0,max:365}));
+            field(form,'Task Notes',input('text',node.value||'',v=>edit(node,'value',v),{maxlength:1000}));
+            form.append(el('p',{class:'audience-help'},'The step name becomes the MOED task title. A link to the connection is included. Keep private giving details out of shared tasks.'));
+        }
         if (node.type === 'email') {
             field(form,'Email',options(campaignChoices(),node.campaign_id,value => { edit(node,'campaign_id',Number(value)); renderInspector(); }));
             if (node.campaign_id) { const actions = el('div', {class:'audience-actions'}); actions.append(el('a', {href:`audience.php?view=campaign&id=${node.campaign_id}`,target:'_blank',rel:'noopener'},'Edit email settings'),el('a',{href:`audience.php?view=designer&kind=campaign&id=${node.campaign_id}`,target:'_blank',rel:'noopener'},'Design Email')); form.append(actions); }
@@ -415,7 +434,13 @@ import {initializeGivingRule, givingRuleControls} from './message-monkey/giving-
     $$('form[data-flow-needs-save]').forEach(form=>form.addEventListener('submit',async event=>{if(!dirty)return;event.preventDefault();if(await save())form.requestSubmit();}));
     const restoreHistory = backwards => { if(!config.editable)return; const source=backwards?undo:redo,dest=backwards?redo:undo;if(!source.length)return;dest.push(clone({doc,name}));const previous=source.pop();doc=previous.doc;name=previous.name;changed();renderInspector();renderSettings(); };
     $('[data-flow-undo]')?.addEventListener('click',()=>restoreHistory(true));$('[data-flow-redo]')?.addEventListener('click',()=>restoreHistory(false));
-    document.addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){event.preventDefault();saveWithFeedback();}});
+    document.addEventListener('keydown',event=>{
+        // Control + Command + S belongs to workspace navigation.
+        if (event.ctrlKey !== event.metaKey && event.key.toLowerCase()==='s') {
+            event.preventDefault();
+            saveWithFeedback();
+        }
+    });
     window.addEventListener('beforeunload',event=>{if(dirty||saving){remember();event.preventDefault();event.returnValue='';}});
     try{const recovered=JSON.parse(localStorage.getItem(storageKey)||'null');if(recovered&&config.editable){const banner=el('div',{class:'audience-notice flow-recovery'},'A recovered flow draft is available ');banner.append(button('Recover Draft',()=>{checkpoint();doc=recovered.doc;name=recovered.name;changed();renderInspector();renderSettings();banner.remove();}),button('Discard',()=>{localStorage.removeItem(storageKey);banner.remove();}));if(recovered.version!==version)banner.prepend(el('strong',{},'The saved flow changed since this draft was kept. Review differences before saving. '));$('.flow-editor').prepend(banner);}}catch(_){/* Storage is optional. */}
     const scroll = $('.flow-map-scroll'), plane = el('div', {class:'flow-map-plane'});

@@ -14,7 +14,7 @@ $request=static function(string $path,?array $post=null,string $cookie='',array 
  $r=curl_exec($c);expectLinkHttp(is_string($r),'HTTP request failed: '.curl_error($c));$size=(int)curl_getinfo($c,CURLINFO_HEADER_SIZE);
  return ['status'=>(int)curl_getinfo($c,CURLINFO_RESPONSE_CODE),'headers'=>substr($r,0,$size),'body'=>substr($r,$size)];
 };
-$speaker=saveSpeaker($conn,['name'=>'HTTP QR Fixture '.bin2hex(random_bytes(3)),'email'=>'qr-http@example.com','phone'=>'+19494002892','website_url'=>'https://example.com/path?a=1&b=2']);
+$speaker=saveSpeaker($conn,['name'=>'HTTP QR Fixture '.bin2hex(random_bytes(3)),'email'=>'qr-http@example.com','phone'=>'+19494002892','website_url'=>'https://example.com/path?a=1&b=2','donation_url'=>'https://example.com/give']);
 $conn->query("INSERT INTO organizations(organization_name) VALUES ('HTTP QR Fixture ".bin2hex(random_bytes(4))."')");$org=(int)$conn->insert_id;
 $conn->query("INSERT INTO engagements(organization_id,event_title,event_start_date,event_end_date,event_type,confirmation_status) VALUES ($org,'HTTP QR Fixture','2026-10-01','2026-10-01','conference','under_review')");$event=(int)$conn->insert_id;
 $conn->begin_transaction();syncEngagementPresentations($conn,$event,normalizeEngagementPresentations([['speaker_id'=>$speaker,'topic_title'=>'HTTP QR Fixture']],'2026-10-01','2026-10-01',$speaker));$conn->commit();
@@ -32,7 +32,7 @@ try{
  $request('surls/'.$web['code'],null,'',['User-Agent: Googlebot']);
  expectLinkHttp($count()===1,'HEAD and bots excluded');
  expectLinkHttp($request('surls/ffffffffffffffff')['status']===404,'Unknown short link returns 404');
- expectLinkHttp(count($links)===1,'New presentation without PDF has no notes link');
+ expectLinkHttp(array_column($links,'link_type')===['website','donation'],'New presentation without PDF has only website and donation links');
  $pdf="%PDF-1.4\nNotes fixture\nstartxref\n0\n%%EOF\n";
  $asset=['data'=>$pdf,'filename'=>'http-notes.pdf','size'=>strlen($pdf),'sha256'=>hash('sha256',$pdf,true)];
  $conn->begin_transaction();
@@ -77,6 +77,91 @@ try{
  expectLinkHttp($request($notesDownload,[])['status']===405,'PDF endpoint rejects unsupported methods');
  expectLinkHttp($request('surls/'.$web['code'].'/speaker-notes.pdf')['status']===404,'PDF endpoint cannot redirect a different resource type');
  expectLinkHttp($conn->query('SELECT * FROM short_link_qr_images WHERE link_id='.(int)$notes['id'])->fetch_assoc()===$notesQrBefore,'Download routing preserves stored QR images and their URL');
+ $donate=(int)array_column($links,'id','link_type')['donation'];
+ $conn->begin_transaction();
+ try {
+  $conn->execute_query("INSERT INTO marketing_contacts(audience_id,email,notes,custom_json) VALUES (1,?,'',JSON_OBJECT())",['qr-'.bin2hex(random_bytes(6)).'@example.invalid']);
+  $giver=(int)$conn->insert_id;
+  $conn->execute_query("UPDATE marketing_contacts SET first_name='Casey',last_name='A & B' WHERE id=?",[$giver]);
+  $conn->execute_query("INSERT INTO short_link_stats_archive(link_id,visit_hour,visits) VALUES (?,'2018-05-01 22:00:00',2)",[$donate]);
+  foreach ([[$donate,'2018-05-01 23:00:00'],[$web['id'],'2018-05-01 10:00:00'],[$donate,'2018-05-02 00:00:00']] as [$resource,$hour]) {
+   $conn->execute_query("INSERT INTO short_link_stats(link_id,visit_hour,browser,os,country,referrer,visits) VALUES (?,?,'Chrome','Linux','US','',3)",[$resource,$hour]);
+  }
+  foreach (['2018-05-01 21:59:59','2018-05-01 22:00:00','2018-05-02 14:00:00','2018-05-02 22:59:59','2018-05-02 23:00:00'] as $time) {
+   $conn->execute_query("INSERT INTO marketing_donations(contact_id,donated_at,amount,source,actor_label) VALUES (?,?,12.34,'Manual Entry','QR fixture')",[$giver,$time]);
+  }
+  $start=new DateTimeImmutable('2018-05-01 22:00:00 UTC');
+  $giving=shortLinkGivingContext($conn,$donate,$start,1);
+  expectLinkHttp($giving['min_visits']===2 && $giving['max_visits']===2 && $giving['cents']===1234,'One hour includes the start and excludes the next hour');
+  $giving=shortLinkGivingContext($conn,$donate,$start,25);
+  expectLinkHttp($giving['gifts']===3 && $giving['donors']===1 && $giving['cents']===3702 && $giving['min_visits']===8,'Count account gifts up to but excluding the exact end of a multi-day presentation window');
+  expectLinkHttp(!isset($giving['donations']) && !isset($giving['locations']),'Card does not fetch donor or visit details');
+  $conn->execute_query("UPDATE short_link_stats SET region='Texas',city='Dallas' WHERE link_id=? AND visit_hour='2018-05-01 23:00:00'",[$donate]);
+  $giving=shortLinkGivingContext($conn,$donate,$start,25,['donations_page'=>90]);
+  expectLinkHttp(array_column($giving['donations'],'donor')===array_fill(0,3,'Casey A & B') &&
+      (int)array_sum(array_column($giving['donations'],'cents'))===$giving['cents'] && $giving['donations_pager']['page']===1,
+      'Donor names, individual gifts and page limits reconcile to summary');
+  expectLinkHttp($giving['places']===3 && array_sum(array_column($giving['locations'],'max_visits'))===8,
+      'City estimates, country-only visits and archived counts appear separately');
+  $linkId=$donate; $givingHours=25;
+  $h=static fn($value)=>htmlspecialchars((string)$value,ENT_QUOTES,'UTF-8');
+  $visitCount=static fn($row)=>number_format((int)$row['max_visits']);
+  require_once $source.'/audience_giving.php';
+  ob_start();
+  require $source.'/templates/presentation_giving_details.php';
+  $details=ob_get_clean();
+  expectLinkHttp(substr_count($details,'Casey A &amp; B')===3 && substr_count($details,'$12.34')===3 &&
+      str_contains($details,'Dallas, Texas, United States') && str_contains($details,'Location unavailable'),
+      'Display escaped donors and amounts separately from anonymous locations');
+  $giving=shortLinkGivingContext($conn,$donate,$start->modify('+15 minutes'),1,[]);
+  expectLinkHttp($giving['min_visits']===0 && $giving['max_visits']===5 && $giving['gifts']===0,'Partial hours bound uncertain visits, with exact gift timestamps');
+  expectLinkHttp(!$giving['donations'] && array_sum(array_column($giving['locations'],'min_visits'))===0 &&
+      array_sum(array_column($giving['locations'],'max_visits'))===5,'Partial-hour locations share the visit bounds');
+  // 22:15 is included, 23:15 is excluded. Minute zero is distinct from the old hourly total.
+  foreach ([['22',14],['22',15],['23',0],['23',14],['23',15]] as [$hour,$minute]) {
+   $conn->execute_query("INSERT INTO short_link_stats(link_id,visit_hour,visit_minute,browser,os,country,referrer,region,city)
+       VALUES (?,?,?,'Chrome','Linux','US','','Texas','Dallas')",[$donate,"2018-05-01 $hour:00:00",$minute]);
+  }
+  $giving=shortLinkGivingContext($conn,$donate,$start->modify('+15 minutes'),1,[]);
+  expectLinkHttp($giving['min_visits']===3 && $giving['max_visits']===8 && $giving['places']===2 &&
+      (int)$giving['locations'][0]['min_visits']===3 && (int)$giving['locations'][0]['max_visits']===6,
+      'Only in-window minute visits count alongside older hourly totals');
+  $giving=shortLinkGivingContext($conn,$donate,$start->modify('+74 minutes'),1,[]);
+  expectLinkHttp($giving['min_visits']===2 && $giving['max_visits']===8,'A later start uses the same minute counts');
+  $giving=shortLinkGivingContext($conn,$donate,$start->modify('+16 hours'),1,[]);
+  expectLinkHttp(!$giving['locations'] && count($giving['donations'])===1 && (int)$giving['donations'][0]['contact_id']===$giver,'Account-wide giving is context even without visits');
+  $dst=new DateTimeImmutable('2025-03-09 01:15:00',new DateTimeZone('America/Chicago'));
+  expectLinkHttp(shortLinkGivingContext($conn,$donate,$dst,48)['end']->format('Y-m-d H:i')==='2025-03-11 02:15','Window counts elapsed hours over daylight saving');
+  // Render the actual card inside the fixture transaction so no test donor survives rollback.
+  $localStart=$start->setTimezone(applicationTimezone());
+  $conn->execute_query('UPDATE presentations SET presentation_date=?,presentation_time=? WHERE id=?',
+      [$localStart->format('Y-m-d'),$localStart->format('H:i:s'),$pid]);
+  $short_link_presentation_id=$pid;
+  $engagement_id=$event;
+  $_SESSION['role']='editor';
+  ob_start();
+  require $source.'/templates/presentation_short_links.php';
+  $cards=ob_get_clean();
+  expectLinkHttp(substr_count($cards,'Account net giving · 2 hours')===1 && str_contains($cards,'1 donation · $12.34'),'Only Donate shows gifts in the fixed two-hour window');
+  expectLinkHttp(str_contains($details,'Hide Non-First Recurring Gifts') && str_contains($details,'aria-checked="true"'),
+      'The recurring filter is visible and defaults to hiding later installments');
+  $planA='aaaaaaaa-0000-4000-8000-000000000001';
+  $planB='bbbbbbbb-0000-4000-8000-000000000002';
+  $conn->execute_query("UPDATE marketing_donations SET frequency='recurring',recurring_id=? WHERE contact_id=? AND donated_at<=?",
+      [$planA,$giver,'2018-05-01 22:00:00']);
+  // A different first payment, a tied second payment, a gift with no plan and a one-time gift.
+  foreach ([[$planB,'recurring',25],[$planB,'recurring',30],[null,'recurring',10],[null,'one_time',5]] as [$plan,$frequency,$amount]) {
+   $conn->execute_query("INSERT INTO marketing_donations(contact_id,donated_at,amount,source,actor_label,frequency,recurring_id)
+       VALUES (?,'2018-05-01 22:15:00',?,'Manual Entry','QR fixture',?,?)",[$giver,$amount,$frequency,$plan]);
+  }
+  $all=shortLinkGivingContext($conn,$donate,$start,2,['hide_repeats'=>'0']);
+  $filtered=shortLinkGivingContext($conn,$donate,$start,2,[]);
+  expectLinkHttp(shortLinkGivingContext($conn,$donate,$start,2)['cents']===$filtered['cents'],'Card matches the default report');
+  expectLinkHttp($all['gifts']===5 && $all['cents']===8234 && $filtered['gifts']===3 && $filtered['cents']===4000 &&
+      $filtered['donors']===1 && $filtered['donations_pager']['total']===3 && count($filtered['donations'])===3 &&
+      $filtered['locations']===$all['locations'],'Filter prior plan installments across the full history without altering anonymous visits');
+  unset($_SESSION['role']);
+ } finally { $conn->rollback(); }
  foreach(['admin','editor','reviewer']as$role){
   $name='qr-http-'.bin2hex(random_bytes(5));$hash=password_hash(bin2hex(random_bytes(20)),PASSWORD_DEFAULT);
   $stmt=$conn->prepare('INSERT INTO users(username,password,role) VALUES(?,?,?)');$stmt->bind_param('sss',$name,$hash,$role);$stmt->execute();$uid=(int)$conn->insert_id;$userIds[]=$uid;
@@ -112,6 +197,26 @@ try{
   expectLinkHttp($qrXpath->query('//select[@name="speaker_id" or @name="type"]')->length===0,'QR report offers date filters without cross-speaker filters');
   $engagementView=$request('view_engagement.php?id='.$event,null,$cookie);
   $viewDoc=new DOMDocument();@$viewDoc->loadHTML($engagementView['body']);$viewXpath=new DOMXPath($viewDoc);
+  $allowed=$role!=='reviewer';
+  expectLinkHttp($viewXpath->query('//details[@class="presentation-resources" and @open]/summary[normalize-space()="Files and QR Codes"]')->length>0,'Presentation resources start expanded: '.$role);
+  expectLinkHttp($viewXpath->query('//div[@class="presentation-qr-giving"]')->length===(int)$allowed,'Only editors and admins see the Donate giving summary');
+  $donateUrl='short_links.php?id='.$donate.'&giving_hours=';
+  $donateReport=$request($donateUrl.'2',null,$cookie);
+  expectLinkHttp($viewXpath->query('//a[@href="'.$donateUrl.'2" and normalize-space()="Giving Response"]')->length===(int)$allowed,'Donate QR tile role guard: '.$role);
+  expectLinkHttp($donateReport['status']===($allowed?200:403),'Direct Donate URL role guard: '.$role);
+  if($allowed){
+   expectLinkHttp(str_contains($donateReport['body'],'value="2" selected>2 Hours') && str_contains($request('short_links.php?id='.$donate,null,$cookie)['body'],'giving_hours=2"'), 'Both entry points default to two hours');
+   expectLinkHttp(str_contains($donateReport['body'],'Edit Presentations')&&!str_contains($donateReport['body'],'Account Net Giving'),'Missing start cannot invent a giving window');
+   $conn->query("UPDATE presentations SET presentation_date='2026-10-01',presentation_time='10:15:00' WHERE id=$pid");
+   $timed=$request($donateUrl.'37&from=unused&to=unused',null,$cookie);
+   expectLinkHttp(str_contains($timed['body'],'id="giving-donations"') && str_contains($timed['body'],'id="giving-locations"'),'Both detail sections on the authorized report');
+   $conn->query("UPDATE presentations SET presentation_date=NULL,presentation_time=NULL WHERE id=$pid");
+   expectLinkHttp($timed['status']===200 && str_contains($timed['body'],'Presentation Attribution') && str_contains($timed['body'],'Account Net Giving') && str_contains($timed['body'],'37 Hours')
+       && str_contains($timed['body'],'Oct 2, 2026, 11:15 PM') && !str_contains($timed['body'],'from_filter') && !str_contains($timed['body'],'to_filter'),'Presentation schedule sets the entire window');
+   foreach(['0','49','1.5','bogus'] as $invalid) expectLinkHttp($request($donateUrl.$invalid,null,$cookie)['status']===400,'Invalid hours');
+   expectLinkHttp($request('short_links.php?id='.$web['id'].'&giving_hours=1',null,$cookie)['status']===404,'Only Donate links have giving reports');
+  }
+  expectLinkHttp(!str_contains($qrReport['body'],'id="giving-response"') && !str_contains($r['body'],'id="giving-response"'),'No giving report for website or combined statistics');
   foreach($links as$generatedLink)expectLinkHttp($viewXpath->query('//div[contains(@class,"presentation-qr-display")]//a[@href="short_links.php?id='.$generatedLink['id'].'"]')->length===1,'Each presentation QR card opens its own statistics: '.$role);
   expectLinkHttp($viewXpath->query('//a[@href="short_links.php?presentation_id='.$pid.'" and normalize-space()="Statistics"]')->length===1,'Each presentation offers combined statistics alongside its per-code links');
   expectLinkHttp($viewXpath->query('//a[starts-with(@href,"reset_presentation_stats.php?")]')->length===0,'View Engagement hides all link and presentation reset controls for every role');
@@ -219,17 +324,44 @@ try{
  $knownReferrer='fixture-0.example.test';
  expectLinkHttp($request('surls/'.$missingCode,null,'',['Referer: https://'.$knownReferrer.'/'])['status']===302,'A visit records its initial breakdown');
  $seed=$conn->execute_query('SELECT visit_hour,browser,os,country FROM short_link_stats WHERE link_id=?',[$missingId])->fetch_assoc();
+ // Put the first visit in a different minute so the repeat always exercises the hourly limit across minutes.
+ $conn->execute_query('UPDATE short_link_stats SET visit_minute=MOD(visit_minute+30,60) WHERE link_id=? AND visit_minute>=0',[$missingId]);
  for($i=1;$i<512;$i++){
   $conn->execute_query('INSERT INTO short_link_stats(link_id,visit_hour,browser,os,country,referrer) VALUES (?,?,?,?,?,?)',[$missingId,...array_values($seed),'fixture-'.$i.'.example.test']);
  }
  foreach([$knownReferrer,'another.example.test','different.example.test'] as $referrer){
   expectLinkHttp($request('surls/'.$missingCode,null,'',['Referer: https://'.$referrer.'/'])['status']===302,'A full analytics budget leaves redirects available');
  }
- $cappedStats=$conn->execute_query("SELECT COUNT(*) AS buckets,SUM(visits) AS total,
+ $cappedStats=$conn->execute_query("SELECT COUNT(DISTINCT browser,os,country,referrer,region,city) AS buckets,SUM(visits) AS total,
+   COUNT(DISTINCT IF(referrer=?,visit_minute,NULL)) AS known_minutes,
    SUM(IF(browser='Unclassified',visits,0)) AS overflow,SUM(IF(referrer=?,visits,0)) AS known
-   FROM short_link_stats WHERE link_id=? AND visit_hour=?",[$knownReferrer,$missingId,$seed['visit_hour']])->fetch_assoc();
+   FROM short_link_stats WHERE link_id=? AND visit_hour=?",[$knownReferrer,$knownReferrer,$missingId,$seed['visit_hour']])->fetch_assoc();
+ expectLinkHttp((int)$cappedStats['known_minutes']===2,'Repeated visits retain both minutes within the same hourly dimension');
  expectLinkHttp((int)$cappedStats['buckets']===513&&(int)$cappedStats['total']===515&&(int)$cappedStats['overflow']===2&&(int)$cappedStats['known']===2,
    'A link hour retains 512 detailed buckets and one overflow bucket while counting all visits');
+ expectLinkHttp((int)$conn->execute_query('SELECT SUM(visits) FROM short_link_stats WHERE link_id=? AND visit_minute>=0',
+     [$missingId])->fetch_row()[0]===4,'Normal and overflow visits retain their minute');
+ // Different cities can share every other dimension. A one-row batch must retire only its own bucket.
+ require_once $source.'/data_maintenance_helpers.php';
+ foreach(['Dallas'=>3,'Houston'=>2] as $city=>$visits) {
+  $conn->execute_query("INSERT INTO short_link_stats(link_id,visit_hour,browser,os,country,region,city,referrer,visits)
+      VALUES (?,'2001-01-01 00:00:00','Chrome','Linux','US','Texas',?,'',?)",[$donate,$city,$visits]);
+ }
+ foreach([1,0] as $remaining) {
+  expectLinkHttp(archiveShortLinkStatistics($conn,1)===1,'Archive one place at a time');
+  $archived=$conn->execute_query("SELECT SUM(visits),SUM(city<>'') FROM short_link_report_stats
+      WHERE link_id=? AND visit_hour='2001-01-01 00:00:00'",[$donate])->fetch_row();
+  expectLinkHttp((int)$archived[0]===5 && (int)$archived[1]===$remaining,'Archiving removes places without losing counts');
+ }
+ foreach([14,15] as $minute) {
+  $conn->execute_query("INSERT INTO short_link_stats(link_id,visit_hour,visit_minute,browser,os,country,referrer,visits)
+      VALUES (?,'2001-01-02 09:00:00',?,'Chrome','Linux','US','',2)",[$donate,$minute]);
+ }
+ foreach([1,0] as $remaining) {
+  expectLinkHttp(archiveShortLinkStatistics($conn,1)===1,'Archive a single minute');
+  $old=shortLinkGivingContext($conn,$donate,new DateTimeImmutable('2001-01-02 09:15:00 UTC'),1);
+  expectLinkHttp($old['min_visits']===2 && $old['max_visits']===2,'Archive preserves exact minute boundaries');
+ }
 }finally{
  $conn->query("DELETE FROM engagements WHERE id=$event");$conn->query("DELETE FROM organizations WHERE id=$org");foreach($userIds as$uid)$conn->query("DELETE FROM users WHERE id=$uid");
  foreach($sessionIds as$id){if(session_status()===PHP_SESSION_ACTIVE)session_write_close();session_id($id);session_start();session_destroy();}

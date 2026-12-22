@@ -1,4 +1,4 @@
-(function () {
+(function initializeCoach(catalog, requested) {
     'use strict';
     const workflowLabels = { engagement: 'Add a New Event', notes: 'Add Speaker Notes PDF', presentation: 'Add a PowerPoint', waiting: 'Understand Waiting Tasks' };
 
@@ -125,6 +125,52 @@
     if (typeof document === 'undefined') return;
     const panel = document.querySelector('[data-coach]');
     if (!panel) return;
+    if (panel.dataset.walkthroughs && !catalog) {
+        const launchers = Array.from(document.querySelectorAll('[data-coach-open]'));
+        let loading = false;
+        let openRequested = false;
+        async function load(event) {
+            if (event) {
+                openRequested = true;
+                if (event.currentTarget.closest('#app-sidebar') && document.body.classList.contains('navigation-open')) {
+                    document.querySelector('[data-nav-close]')?.click();
+                }
+            }
+            if (loading) return;
+            loading = true;
+            launchers.forEach(button => button.setAttribute('aria-busy', 'true'));
+            try {
+                const response = await fetch(panel.dataset.walkthroughs, {credentials:'same-origin', signal:AbortSignal.timeout(15000)});
+                if (!response.ok) throw new Error('Walkthroughs unavailable');
+                const payload = await response.json();
+                if (!payload.steps || !payload.workflows || !payload.controls || !payload.revision) throw new Error('Incomplete guidance');
+                const starters = panel.querySelector('[data-coach-starters]');
+                for (const [id, definition] of Object.entries(payload.workflows)) {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'button-secondary';
+                    button.dataset.coachWorkflow = id;
+                    button.textContent = definition.label;
+                    starters.append(button);
+                }
+                launchers.forEach(button => button.removeEventListener('click', load));
+                initializeCoach(payload, openRequested);
+            } catch (_) {
+                loading = false;
+                document.body.classList.remove('coach-open');
+                launchers.forEach(button => { button.textContent = 'Retry AI Coach'; });
+            } finally {
+                launchers.forEach(button => button.removeAttribute('aria-busy'));
+            }
+        }
+        launchers.forEach(button => button.addEventListener('click', load));
+        try {
+            const saved = JSON.parse(window.DnrAccountContext.session.getItem('moed-coach-session') || '{}');
+            if ((saved.key === panel.dataset.storageKey && (saved.workflow || saved.pending || saved.open))
+                || (saved.paneKey === panel.dataset.paneKey && saved.open)) load();
+        } catch (_) { /* The launcher works without session storage. */ }
+        return;
+    }
     const guideCard = panel.querySelector('[data-coach-step]');
     const guideFields = ['workflow-title', 'step-message', 'show', 'go', 'source', 'step-note', 'acknowledge', 'end', 'missing'];
     const find = function (name) {
@@ -132,9 +178,9 @@
         return (guideFields.includes(name) ? guideCard : panel).querySelector('[data-coach-' + name + ']');
     };
     const messageNodes = new Map();
-    const steps = JSON.parse(find('steps').textContent);
-    const definitions = JSON.parse(panel.querySelector('[data-coach-workflows]')?.textContent || '{}');
-    const controls = JSON.parse(panel.querySelector('[data-coach-controls]')?.textContent || '{}');
+    const steps = catalog?.steps || JSON.parse(find('steps').textContent);
+    const definitions = catalog?.workflows || JSON.parse(panel.querySelector('[data-coach-workflows]')?.textContent || '{}');
+    const controls = catalog?.controls || JSON.parse(panel.querySelector('[data-coach-controls]')?.textContent || '{}');
     Object.entries(definitions).forEach(([id, definition]) => { workflowLabels[id] = definition.label; });
     const page = panel.dataset.page;
     const role = panel.dataset.role;
@@ -692,7 +738,7 @@
         if (pending) { controller = new AbortController(); pollPending(controller, requestNumber); }
     });
     renderMessages();
-    setOpen(page !== 'help.php' && saved.open === true, false);
+    setOpen(requested || (page !== 'help.php' && saved.open === true), !!requested);
     if (pending) {
         controller = new AbortController();
         const number = ++requestNumber;

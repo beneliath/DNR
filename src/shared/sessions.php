@@ -74,6 +74,12 @@ function resumeApplicationSessionTransition(): void {
     }
 }
 
+/** @return array{idle:int,absolute:int,rotation:int} */
+function applicationSessionLimits(): array
+{
+    return \Dnr\Config\DeploymentConfig::sessionLimits();
+}
+
 // Start a cookie-only session with safe defaults for HTTP development and HTTPS deployment.
 function startSecureSession() {
     if (session_status() !== PHP_SESSION_NONE) {
@@ -82,6 +88,9 @@ function startSecureSession() {
 
     ini_set('session.use_strict_mode', '1');
     ini_set('session.use_only_cookies', '1');
+    $limits = applicationSessionLimits();
+    // PHP may otherwise collect the session file before the idle window ends.
+    ini_set('session.gc_maxlifetime', (string) $limits['idle']);
 
     $is_https = requestUsesHttps();
     if (applicationRequiresHttps() && !$is_https) {
@@ -111,21 +120,22 @@ function startSecureSession() {
     }
 
     $now = time();
-    $idle_timeout = max(300, (int) (getenv('DNR_SESSION_IDLE_SECONDS') ?: 43200));
-    $absolute_timeout = max($idle_timeout, (int) (getenv('DNR_SESSION_ABSOLUTE_SECONDS') ?: 86400));
-    $rotation_interval = max(300, (int) (getenv('DNR_SESSION_ROTATION_SECONDS') ?: 900));
     $started_at = (int) ($_SESSION['_session_started_at'] ?? $now);
     $last_seen_at = (int) ($_SESSION['_session_last_seen_at'] ?? $now);
 
-    if (($now - $last_seen_at) > $idle_timeout || ($now - $started_at) > $absolute_timeout) {
+    if ($last_seen_at > $now || $started_at > $now
+        || $now - $last_seen_at >= $limits['idle']
+        || ($limits['absolute'] > 0 && $now - $started_at >= $limits['absolute'])) {
         session_unset();
         session_regenerate_id(true);
         $started_at = $now;
-    } elseif (($now - (int) ($_SESSION['_session_rotated_at'] ?? $started_at)) >= $rotation_interval) {
+        $_SESSION['_restore_generation'] = $restoreGeneration;
+    } elseif (($now - (int) ($_SESSION['_session_rotated_at'] ?? $started_at)) >= $limits['rotation']) {
         rotateApplicationSession($now);
     }
 
     $_SESSION['_session_started_at'] = $started_at;
+    // Every request using the session, including a background poll, renews it after the expiry check.
     $_SESSION['_session_last_seen_at'] = $now;
     $_SESSION['_session_rotated_at'] = (int) ($_SESSION['_session_rotated_at'] ?? $now);
 }

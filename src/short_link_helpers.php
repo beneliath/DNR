@@ -10,6 +10,7 @@ require_once __DIR__ . '/presentation_asset_helpers.php';
 const SHORT_LINK_TYPES = ['website' => 'Website', 'bio' => 'Bio', 'donation' => 'Donate',
     'connection' => 'Connection', 'blog' => 'Blog', 'books' => 'Books', 'notes' => 'Speaker Notes', 'slidedeck' => 'PPT Slidedeck', 'custom' => 'Custom Links'];
 const SHORT_LINK_HOURLY_DIMENSION_LIMIT = 512;
+const SHORT_LINK_GIVING_DEFAULT_HOURS = 2;
 
 function shortLinkLabel(array $link): string
 {
@@ -24,6 +25,12 @@ function ensureSpeakerCustomShortLinks(mysqli $conn, int $speakerId): void
     $stmt->execute();
     foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $presentation) {
         ensurePresentationShortLinks($conn, (int) $presentation['id'], true);
+    }
+    $speaker = fetchSpeaker($conn, $speakerId);
+    if (!$speaker) return;
+    $posts = $conn->execute_query('SELECT id FROM media_posts WHERE speaker_id = ? AND is_archived = 0 ORDER BY id FOR UPDATE', [$speakerId]);
+    foreach ($posts as $post) {
+        ensureMediaShortLinks($conn, (int) $post['id'], $speaker, true);
     }
 }
 
@@ -86,9 +93,26 @@ function ensurePresentationShortLinks(mysqli $conn, int $presentationId, bool $c
     $stmt->execute();
     $speaker = $stmt->get_result()->fetch_assoc();
     if (!$speaker) throw new RuntimeException('Presentation not found.');
-    $existing = $conn->prepare('SELECT l.id, l.code, l.link_type, l.custom_link_key, q.link_id AS image_id FROM short_links l
-        LEFT JOIN short_link_qr_images q ON q.link_id = l.id WHERE l.presentation_id = ? AND l.speaker_id = ?');
-    $existing->bind_param('ii', $presentationId, $speaker['speaker_id']);
+    return ensureSourceShortLinks($conn, $speaker, $presentationId, null, $customOnly, $copyFromId);
+}
+
+/** Called with the speaker and post locked. Only profile destinations apply to media. */
+function ensureMediaShortLinks(mysqli $conn, int $postId, array $speaker, bool $customOnly = false): bool
+{
+    $speaker['speaker_id'] = $speaker['id'];
+    $speaker['engagement_id'] = null;
+    $speaker['needs_notes_link'] = $speaker['needs_slidedeck_link'] = false;
+    return ensureSourceShortLinks($conn, $speaker, null, $postId, $customOnly, null);
+}
+
+/** Preserve each published destination and its original label, including retired custom keys. */
+function ensureSourceShortLinks(mysqli $conn, array $speaker, ?int $presentationId, ?int $postId, bool $customOnly, ?int $copyFromId): bool
+{
+    $owner = $postId === null ? 'presentation_id' : 'media_post_id';
+    $ownerId = $postId ?? $presentationId;
+    $existing = $conn->prepare("SELECT l.id, l.code, l.link_type, l.custom_link_key, q.link_id AS image_id FROM short_links l
+        LEFT JOIN short_link_qr_images q ON q.link_id = l.id WHERE l.$owner = ? AND l.speaker_id = ?");
+    $existing->bind_param('ii', $ownerId, $speaker['speaker_id']);
     $existing->execute();
     $types = [];
     foreach ($existing->get_result()->fetch_all(MYSQLI_ASSOC) as $link) {
@@ -136,12 +160,12 @@ function ensurePresentationShortLinks(mysqli $conn, int $presentationId, bool $c
         // Existing profile validation already restricts URLs to HTTP(S).
         if ($target !== null) $target = shortLinkTarget($target);
         $insert = $conn->prepare('INSERT INTO short_links
-            (code, engagement_id, presentation_id, speaker_id, link_type, target_url, custom_link_key, custom_label, is_enabled)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+            (code, engagement_id, presentation_id, media_post_id, speaker_id, link_type, target_url, custom_link_key, custom_label, is_enabled)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
         $enabled = $definition['enabled'] ?? 1;
         for ($attempt = 0; $attempt < 5; $attempt++) {
             $code = bin2hex(random_bytes(8));
-            $insert->bind_param('siiissssi', $code, $speaker['engagement_id'], $presentationId, $speaker['speaker_id'],
+            $insert->bind_param('siiiissssi', $code, $speaker['engagement_id'], $presentationId, $postId, $speaker['speaker_id'],
                 $type, $target, $definition['key'], $definition['label'], $enabled);
             try { $insert->execute(); break; }
             catch (mysqli_sql_exception $exception) {
@@ -157,8 +181,9 @@ function ensurePresentationShortLinks(mysqli $conn, int $presentationId, bool $c
 function fetchPresentationShortLinks(mysqli $conn, int $presentationId): array
 {
     $stmt = $conn->prepare('SELECT l.*, q.encoded_url AS qr_url, q.png AS qr_png,
-        (SELECT COALESCE(SUM(v.visits), 0) FROM short_link_stats v WHERE v.link_id = l.id) AS tracked_visits,
-        s.name AS speaker_name, p.speaker_id AS current_speaker_id,
+        (SELECT COALESCE(SUM(v.visits), 0) FROM short_link_report_stats v WHERE v.link_id = l.id) AS tracked_visits,
+        s.name AS speaker_name, p.speaker_id AS current_speaker_id, p.engagement_id AS current_engagement_id,
+        p.presentation_date, p.presentation_time,
         EXISTS(SELECT 1 FROM presentation_notes n WHERE n.presentation_id = l.presentation_id
             AND n.speaker_id = l.speaker_id AND (n.storage_key IS NOT NULL OR n.pdf IS NOT NULL)) AS has_notes,
         EXISTS(SELECT 1 FROM presentation_slidedecks d WHERE d.presentation_id = l.presentation_id
@@ -272,7 +297,7 @@ function applyPresentationNotesChange(mysqli $conn, int $presentationId, int $en
 }
 
 /** Country headers are accepted only from the configured Cloudflare path. */
-function shortLinkCountry(array $server): string
+function shortLinkEdgeCountry(array $server): ?string
 {
     $country = strtoupper((string) ($server['HTTP_CF_IPCOUNTRY'] ?? ''));
     $remote = (string) ($server['REMOTE_ADDR'] ?? '');
@@ -287,19 +312,30 @@ function shortLinkCountry(array $server): string
     if ($cloudflare && preg_match('/\A[0-9a-f]{16,32}(?:-[a-z]{3})?\z/i', (string) ($server['HTTP_CF_RAY'] ?? ''))
         && filter_var($server['HTTP_CF_CONNECTING_IP'] ?? '', FILTER_VALIDATE_IP)
         && preg_match('/\A[A-Z]{2}\z/', $country) && $country !== 'XX') return $country;
-    $database = (string) (getenv('DNR_GEOIP_DATABASE') ?: '');
+    return null;
+}
+
+/** All QR destinations share the same coarse estimate. Never persist the request IP. */
+function shortLinkVisitLocation(array $server, ?callable $lookup = null): array
+{
+    $edge = shortLinkEdgeCountry($server);
+    $place = ['country' => $edge ?? 'ZZ', 'region' => '', 'city' => ''];
     $ip = requestIpAddress($server);
-    if ($database !== '' && $ip !== null) {
-        try {
-            $reader = new \MaxMind\Db\Reader($database);
-            try { $record = $reader->get($ip); } finally { $reader->close(); }
-            $country = strtoupper((string) ($record['country']['iso_code'] ?? ''));
-            if (preg_match('/\A[A-Z]{2}\z/', $country)) return $country;
-        } catch (Throwable $exception) {
-            applicationLog('warning', 'Short-link GeoIP lookup unavailable');
-        }
-    }
-    return 'ZZ';
+    if ($ip === null) return $place;
+
+    require_once __DIR__ . '/audience_interaction_location.php';
+    $geo = audienceInteractionIpLookup($ip, $lookup);
+    // Never attach an estimate to a conflicting trusted edge country.
+    if (!$geo || ($edge !== null && $edge !== $geo['country_code'])) return $place;
+    $place['country'] = $geo['country_code'];
+    $place['region'] = $geo['region'] ?? '';
+    $place['city'] = $geo['city'] ?? '';
+    return $place;
+}
+
+function shortLinkCountry(array $server): string
+{
+    return shortLinkVisitLocation($server)['country'];
 }
 
 function shortLinkVisitDimensions(array $server): ?array
@@ -312,7 +348,7 @@ function shortLinkVisitDimensions(array $server): ?array
     if (!preg_match('/\A[a-z0-9.\-]{1,253}\z/', $referrer)) $referrer = '';
     return ['browser' => mb_substr((string) ($detector->getClient('name') ?: 'Other'), 0, 64),
         'os' => mb_substr((string) ($detector->getOs('name') ?: 'Other'), 0, 64),
-        'country' => shortLinkCountry($server), 'referrer' => $referrer];
+        'referrer' => $referrer] + shortLinkVisitLocation($server);
 }
 
 /** The caller holds a transaction unless a standalone public request explicitly owns it here. */
@@ -322,8 +358,11 @@ function recordShortLinkVisit(mysqli $conn, int $linkId, array $server, bool $st
     try {
         $dimensions = shortLinkVisitDimensions($server);
         if ($dimensions === null) return;
-        $hour = gmdate('Y-m-d H:00:00');
-        $params = [$linkId, $hour, $dimensions['browser'], $dimensions['os'], $dimensions['country'], $dimensions['referrer']];
+        $now = time();
+        $hour = gmdate('Y-m-d H:00:00', $now);
+        $minute = (int) gmdate('i', $now);
+        $params = [$linkId, $hour, $dimensions['browser'], $dimensions['os'],
+            $dimensions['country'], $dimensions['referrer'], $dimensions['region'], $dimensions['city']];
         // START TRANSACTION would commit any transaction already held by the caller.
         if ($standalone) {
             $conn->begin_transaction();
@@ -332,15 +371,18 @@ function recordShortLinkVisit(mysqli $conn, int $linkId, array $server, bool $st
         // Serialize new dimension rows for this link. Referer is supplied by the client.
         $link = $conn->execute_query('SELECT id FROM short_links WHERE id=? FOR UPDATE', [$linkId])->fetch_row();
         if ($link) {
-            $conn->execute_query('UPDATE short_link_stats SET visits=visits+1
-                WHERE link_id=? AND visit_hour=? AND browser=? AND os=? AND country=? AND referrer=?', $params);
+            $match = 'link_id=? AND visit_hour=? AND browser=? AND os=? AND country=? AND referrer=? AND region=? AND city=?';
+            $conn->execute_query("UPDATE short_link_stats SET visits=visits+1 WHERE $match AND visit_minute=?", [...$params, $minute]);
             if ($conn->affected_rows === 0) {
+                // Repeated minutes of an existing dimension do not consume the hourly dimension budget.
                 $atCapacity = $conn->execute_query('SELECT 1 FROM short_link_stats
-                    WHERE link_id=? AND visit_hour=? LIMIT 1 OFFSET ?',
+                    WHERE link_id=? AND visit_hour=? GROUP BY browser, os, country, referrer, region, city LIMIT 1 OFFSET ?',
                     [$linkId, $hour, SHORT_LINK_HOURLY_DIMENSION_LIMIT - 1])->fetch_row();
-                if ($atCapacity) $params = [$linkId, $hour, 'Unclassified', 'Unclassified', 'ZZ', ''];
-                $conn->execute_query('INSERT INTO short_link_stats (link_id, visit_hour, browser, os, country, referrer)
-                    VALUES (?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE visits=visits+1', $params);
+                if ($atCapacity && !$conn->execute_query("SELECT 1 FROM short_link_stats WHERE $match LIMIT 1", $params)->fetch_row()) {
+                    $params = [$linkId, $hour, 'Unclassified', 'Unclassified', 'ZZ', '', '', ''];
+                }
+                $conn->execute_query('INSERT INTO short_link_stats (link_id, visit_hour, browser, os, country, referrer, region, city, visit_minute)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE visits=visits+1', [...$params, $minute]);
             }
         }
         if ($ownsTransaction) $conn->commit();
@@ -514,6 +556,81 @@ function shortLinkStatsDates(string $from, string $to): array
     return [applicationDateBoundaryUtc($from), applicationDateBoundaryUtc($to, true)];
 }
 
+/**
+ * The schedule is in the account timezone. Add elapsed hours so DST changes
+ * cannot shorten or extend the report. Only legacy hourly rows can straddle a
+ * boundary. Both the summary and the location list use the same cutoff.
+ */
+function shortLinkGivingContext(mysqli $conn, int $linkId, DateTimeImmutable $start, int $hours, ?array $detail = null): array
+{
+    if ($hours < 1 || $hours > 48) throw new InvalidArgumentException('Choose 1 to 48 hours.');
+    $end = $start->setTimestamp($start->getTimestamp() + $hours * 3600);
+    $now = new DateTimeImmutable('now', $start->getTimezone());
+    if ($start > $now) return ['end' => $end, 'status' => 'upcoming'];
+
+    $fromUtc = gmdate('Y-m-d H:i:s', $start->getTimestamp());
+    $untilUtc = gmdate('Y-m-d H:i:s', $end->getTimestamp());
+    $hourUtc = gmdate('Y-m-d H:00:00', $start->getTimestamp());
+    $nowUtc = $now->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s.u');
+    $visitTotals = 'COALESCE(SUM(visits), 0) AS max_visits,
+        COALESCE(SUM(CASE WHEN visit_minute >= 0 OR (visit_hour >= ? AND DATE_ADD(visit_hour, INTERVAL 1 HOUR) <= ?)
+            THEN visits ELSE 0 END), 0) AS min_visits';
+    $visitsFrom = 'FROM short_link_report_stats WHERE link_id = ? AND visit_hour >= ? AND visit_hour < ?
+        AND visit_hour <= ? AND (visit_minute = -1 OR (
+            DATE_ADD(visit_hour, INTERVAL visit_minute MINUTE) >= ? AND
+            DATE_ADD(visit_hour, INTERVAL visit_minute MINUTE) < ? AND
+            DATE_ADD(visit_hour, INTERVAL visit_minute MINUTE) <= ?))';
+    $visitParams = [$fromUtc, $untilUtc, $linkId, $hourUtc, $untilUtc, $nowUtc, $fromUtc, $untilUtc, $nowUtc];
+    $giftsFrom = 'FROM marketing_donations d JOIN marketing_contacts c ON c.id = d.contact_id
+        WHERE c.audience_id = 1 AND c.deleted_at IS NULL
+            AND d.donated_at >= ? AND d.donated_at < ? AND d.donated_at <= ?';
+    $giftParams = [$fromUtc, $untilUtc, $nowUtc];
+    $hideRepeats = ($detail['hide_repeats'] ?? '1') !== '0';
+    if ($hideRepeats) {
+        // Compare each plan against its full history, even before the presentation.
+        // Without a plan ID a later installment cannot be established.
+        $giftsFrom .= " AND NOT EXISTS (
+            SELECT 1 FROM marketing_donations earlier
+            JOIN marketing_contacts owner ON owner.id = earlier.contact_id
+            WHERE earlier.recurring_id = d.recurring_id AND earlier.frequency = 'recurring'
+                AND d.frequency = 'recurring' AND owner.audience_id = c.audience_id AND owner.deleted_at IS NULL
+                AND (earlier.donated_at < d.donated_at OR (earlier.donated_at = d.donated_at AND earlier.id < d.id))
+        )";
+    }
+    // The presentation card needs totals only. Load names and places only on the authorized report.
+    $placeCount = $detail === null ? '' : ", COUNT(DISTINCT country, region, city) AS places,
+        MAX(country <> 'ZZ' AND browser <> 'Sample QR visit') AS has_ip_locations";
+    $row = $conn->execute_query(
+        "SELECT traffic.*, giving.* FROM (SELECT $visitTotals $placeCount $visitsFrom) traffic CROSS JOIN (
+            SELECT COUNT(*) AS gifts, COUNT(DISTINCT d.contact_id) AS donors, COALESCE(SUM(d.amount), 0) * 100 AS cents
+            $giftsFrom
+        ) giving", [...$visitParams, ...$giftParams]
+    )->fetch_assoc();
+    $report = ['end' => $end, 'as_of' => $now, 'status' => $end > $now ? 'in_progress' : 'complete'] + array_map('intval', $row);
+    if ($detail === null) return $report;
+    $report['hide_repeats'] = $hideRepeats;
+
+    require_once __DIR__ . '/pagination_helpers.php';
+    foreach (['donations' => 'gifts', 'locations' => 'places'] as $list => $count) {
+        $size = paginationPageSize($detail[$list . '_size'] ?? null);
+        $report[$list . '_pager'] = paginationState($report[$count], $size, $detail[$list . '_page'] ?? null) + ['size' => $size];
+    }
+    $pager = $report['donations_pager'];
+    $report['donations'] = !$report['gifts'] ? [] : $conn->execute_query(
+        "SELECT d.donated_at, d.amount * 100 AS cents, c.id AS contact_id,
+            COALESCE(NULLIF(TRIM(CONCAT_WS(' ', c.first_name, c.last_name)), ''), c.email) AS donor
+         $giftsFrom ORDER BY d.donated_at DESC, d.id DESC LIMIT ? OFFSET ?",
+        [...$giftParams, $pager['size'], $pager['offset']]
+    )->fetch_all(MYSQLI_ASSOC);
+    $pager = $report['locations_pager'];
+    $report['locations'] = !$report['places'] ? [] : $conn->execute_query(
+        "SELECT country AS country_code, region, city, $visitTotals $visitsFrom
+         GROUP BY country, region, city ORDER BY max_visits DESC, country, region, city LIMIT ? OFFSET ?",
+        [...$visitParams, $pager['size'], $pager['offset']]
+    )->fetch_all(MYSQLI_ASSOC);
+    return $report;
+}
+
 function shortLinkStats(mysqli $conn, string $where, string $start, string $end): array
 {
     $stats = [];
@@ -532,12 +649,14 @@ function shortLinkStats(mysqli $conn, string $where, string $start, string $end)
     }
     $period = 'v.visit_hour';
     $stmt = $conn->prepare("SELECT $period AS label, l.id AS link_id, l.link_type, l.custom_label,
-        e.event_title, p.topic_title, l.engagement_id, l.presentation_id, SUM(v.visits) AS total
+        e.event_title, p.topic_title, l.engagement_id, l.presentation_id,
+        l.media_post_id, m.platform, m.title AS media_title, SUM(v.visits) AS total
         FROM short_link_report_stats v JOIN short_links l ON l.id = v.link_id
-        JOIN engagements e ON e.id = l.engagement_id JOIN presentations p ON p.id = l.presentation_id
+        LEFT JOIN engagements e ON e.id = l.engagement_id LEFT JOIN presentations p ON p.id = l.presentation_id
+        LEFT JOIN media_posts m ON m.id = l.media_post_id
         WHERE $where AND v.visit_hour >= ? AND v.visit_hour < ?
         GROUP BY $period, l.id, l.link_type, l.custom_label, e.event_title, p.topic_title,
-            l.engagement_id, l.presentation_id
+            l.engagement_id, l.presentation_id, l.media_post_id, m.platform, m.title
         HAVING SUM(v.visits) > 0 ORDER BY label, e.event_title, p.topic_title, l.id");
     $stmt->bind_param('ss', $start, $end);
     $stmt->execute();

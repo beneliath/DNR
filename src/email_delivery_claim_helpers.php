@@ -49,3 +49,25 @@ function expireUncertainEmailDeliveries(mysqli $conn, string $table, int $leaseS
         WHERE status = 'processing' AND delivery_started_at IS NOT NULL
         AND processing_started_at <= DATE_SUB(UTC_TIMESTAMP(), INTERVAL {$leaseSeconds} SECOND)");
 }
+
+/** Renew only the current claim during the bounded final SMTP acknowledgement wait. */
+function smtpDeliveryProgress(mysqli $db, string $table, int $id, string $token): Closure
+{
+    if (in_array($table, ['marketing_service_mail', 'marketing_delivery_setup_jobs'], true)) {
+        [$state, $started] = ['state', 'started_at'];
+    } else {
+        $table = emailDeliveryTable($table);
+        [$state, $started] = ['status', 'processing_started_at'];
+    }
+    $lastRefresh = hrtime(true);
+    return static function () use ($db, $table, $id, $token, $state, $started, &$lastRefresh): void {
+        if (hrtime(true) - $lastRefresh < 15_000_000_000) return;
+        $db->execute_query("UPDATE {$table} SET {$started}=UTC_TIMESTAMP()
+            WHERE id=? AND claim_token=? AND {$state}='processing' AND delivery_started_at IS NOT NULL
+              AND {$started}>UTC_TIMESTAMP()-INTERVAL 600 SECOND", [$id, $token]);
+        if ($db->affected_rows !== 1) throw new RuntimeException('The SMTP delivery claim is no longer current.');
+        require_once __DIR__ . '/worker_health_helpers.php';
+        recordWorkerHeartbeat('mail-dispatch', false, time() + 30);
+        $lastRefresh = hrtime(true);
+    };
+}

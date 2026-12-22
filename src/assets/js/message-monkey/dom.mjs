@@ -30,6 +30,27 @@ export const setValue = (form, name, value) => {
     if (control.dataset?.datePicker) control.dispatchEvent(new Event('date-picker:refresh'));
 };
 export const hidden = (name, value) => el('input', {type: 'hidden', name, value});
+export function bindPopoverPosition(trigger, panel, position) {
+    // The browser can paint a native popover before it dispatches the queued
+    // toggle event. Keep it measurable but out of sight until it is anchored.
+    panel.addEventListener('beforetoggle', event => {
+        if (event.newState === 'open') panel.style.visibility = 'hidden';
+    });
+    const place = () => {
+        if (!panel.matches(':popover-open')) return;
+        position();
+        panel.style.removeProperty('visibility');
+    };
+    panel.addEventListener('toggle', event => {
+        trigger.setAttribute('aria-expanded', String(event.newState === 'open'));
+        if (event.newState === 'open') place();
+    });
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', event => {
+        if (!panel.contains(event.target)) place();
+    }, true);
+    return place;
+}
 export const request = async (url, options) => {
     const response = await fetch(url, {credentials: 'same-origin', ...options});
     if (!response.headers.get('content-type')?.includes('application/json')) throw new Error(response.redirected || response.status === 401 ? 'Your session has expired. Sign in and reload this page.' : `Unable to read the operation status (HTTP ${response.status}). Reload the page to retry.`);

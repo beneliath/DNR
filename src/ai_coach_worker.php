@@ -33,7 +33,8 @@ while (true) {
             if (($stored['_audience_ai'] ?? null) === 1) {
                 $stored['role'] = $job['user_role'];
                 $queries=isset($stored['analysis_scope'])?new AudienceAiQueries(new AudienceStore($conn,1,(int)$job['user_id'],'Analytics AI'),audienceAiReportWindow($stored['analysis_scope'])):null;
-                $reply = audienceAiGenerate($stored, $start + max(0, (float) $job['remaining']), $check,null,$queries);
+                $briefStore=($stored['mode']??'')==='briefing'?new AudienceStore($conn,1,(int)$job['user_id'],'Connection Briefing'):null;
+                $reply = audienceAiGenerate($stored, $start + max(0, (float) $job['remaining']), $check,null,$queries,$briefStore);
             } else {
                 $request = aiCoachValidateRequest($stored, $job['user_role']);
                 $reply = aiCoachGenerate($request, $start + max(0, (float) $job['remaining']), $check);

@@ -13,7 +13,7 @@ import socket
 import subprocess
 import sys
 from types import SimpleNamespace
-from integration_environment import allocate_test_networks
+from integration_environment import allocate_test_networks, test_bridge_config
 from provision_local_account import ROOT, run, private_file, provision, clean_environment, control
 
 
@@ -35,7 +35,7 @@ def main():
     # Compose inputs below contain host paths. Keep them out of the container
     # environment, which already references mounted /run/secrets files.
     runtime_values=values.copy()
-    for role in ['ROOT','APP','BACKUP','MAINTENANCE','GEOCODER','MAIL_INGEST','MAIL_DISPATCH']:
+    for role in ['ROOT','APP','BACKUP','MAINTENANCE', 'FILE_MONITOR', 'FILE_MIGRATOR','GEOCODER','MAIL_INGEST','MAIL_DISPATCH']:
         path=secret_dir/('mysql_'+role.lower()+'_password');private_file(path,secrets.token_hex(32));path.chmod(0o444)
         values['DNR_MYSQL_'+role+'_PASSWORD_FILE']=str(path)
     for var,name in [('DNR_2FA_KEY_FILE','dnr_2fa_encryption_key'),('DNR_INBOUND_ROUTING_KEY_FILE','dnr_inbound_routing_key'),('DNR_BACKUP_PASSWORD_FILE','backup_password')]:
@@ -45,10 +45,10 @@ def main():
     ids=run(['docker','network','ls','-q'],capture_output=True).stdout.split()
     used=json.loads(run(['docker','network','inspect',*ids],capture_output=True).stdout) if ids else []
     networks=allocate_test_networks(used)
-    values.update(DNR_BACKEND_SUBNET=str(networks['backend']),DNR_INGRESS_PROXY_IP=str(networks['backend'].network_address+254))
+    values.update(DNR_BACKEND_IP_RANGE=str(next(networks['backend'].subnets())),DNR_BACKEND_SUBNET=str(networks['backend']),DNR_INGRESS_PROXY_IP=str(networks['backend'].network_address+254))
     private_file(ROOT/'.env',''.join(k+'='+v+'\n' for k,v in values.items()))
     output=ROOT/'var/deployment';output.mkdir(parents=True,exist_ok=True)
-    overlay={'services':{},'networks':{k:{'ipam':{'config':[{'subnet':str(v)}]}} for k,v in networks.items()}}
+    overlay={'services':{},'networks':{k:{'ipam':{'config':[test_bridge_config(k, v)]}} for k,v in networks.items()}}
     overlay['networks']['account_control']={'external':True,'name':'moed-account-control'}
     for svc in ['web','downloads','backup','geocoder','mail-dispatch']:
         overlay['services'][svc]={'environment':runtime_values.copy(),'mem_limit':'512m','cpus':1}

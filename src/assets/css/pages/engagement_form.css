@@ -25,6 +25,14 @@ html:not(.has-js) :is(#new-engagement-form, #engagement-edit-form) :is([data-for
     box-shadow: var(--shadow-sm);
 }
 
+/* Stacked status and date fields can otherwise pin over the entire form. */
+@media (max-width: 23.125rem), (max-height: 30rem), (max-width: 44rem) and (max-height: 42rem) {
+    :is(#new-engagement-form, #engagement-edit-form) .engagement-lifecycle-section {
+        position: static;
+        top: auto;
+    }
+}
+
 :is(#new-engagement-form, #engagement-edit-form) .engagement-lifecycle-grid {
     grid-template-columns: repeat(2, minmax(0, 12rem)) minmax(0, 1fr) max-content;
 }
@@ -79,11 +87,17 @@ html:not(.has-js) :is(#new-engagement-form, #engagement-edit-form) :is([data-for
 
     :is(#new-engagement-form, #engagement-edit-form) [data-sticky-toolbar] .engagement-schedule-row .engagement-schedule-field {
         flex: 1 1 calc(50% - .25rem);
+        min-width: min(8.75rem, 100%);
         max-width: none;
     }
 }
 
 @container (max-width: 29rem) {
+    :is(#new-engagement-form, #engagement-edit-form) .engagement-lifecycle-grid {
+        grid-template-columns: minmax(0, 1fr) minmax(10.5rem, 1fr);
+        column-gap: .5rem;
+    }
+
     :is(#new-engagement-form, #engagement-edit-form) .engagement-lifecycle-grid [data-confirmation-field] {
         grid-area: 1 / 2 / span 2;
     }
@@ -91,6 +105,15 @@ html:not(.has-js) :is(#new-engagement-form, #engagement-edit-form) :is([data-for
     :is(#new-engagement-form, #engagement-edit-form) :is(.lifecycle-field, .engagement-schedule-field) label {
         white-space: normal;
     }
+}
+
+@container (max-width: 19rem) {
+    :is(#new-engagement-form, #engagement-edit-form) .engagement-lifecycle-grid {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .engagement-lifecycle-grid .lifecycle-field { row-gap: 7px; }
 }
 
 .engagement-form .engagement-contact-caller {

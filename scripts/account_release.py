@@ -1,8 +1,10 @@
 """Upgrade active member Accounts inside the primary's guarded release transaction."""
 import copy
+from functools import partial
 import hashlib
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -48,10 +50,38 @@ def discover_members(root, config):
     return members
 
 
-def compose(member, *arguments):
+def compose(member, *arguments, **options):
     from provision_local_account import clean_environment
     return subprocess.check_output(member['command'] + list(arguments),
-        env=clean_environment(), text=True).strip()
+        text=True, **compose_options(clean_environment(), **options)).strip()
+
+
+def compose_options(env, *, serial=False, stderr=None):
+    # Apply retry limits after cleaning the member environment. Never change the
+    # parent process, the running services or subsequent deployment commands.
+    if serial:
+        env = dict(env, COMPOSE_PARALLEL_LIMIT='1', GOMAXPROCS='1')
+    return dict(env=env, stderr=stderr)
+
+
+def start_services(invoke, before_retry, member=None):
+    """Retry only the Compose dependency-recreation crash, inside the host transaction."""
+    args = ['up', '-d', '--no-build', '--wait', '--wait-timeout', '600']
+    targets = ['--no-deps', *member['active']] if member is not None else []
+    try:
+        invoke(*args, *targets, stderr=subprocess.PIPE)
+    except subprocess.CalledProcessError as error:
+        diagnostic = error.stderr or ''
+        if (before_retry is None or error.returncode != 2
+                or 'fatal error: concurrent map writes' not in diagnostic.splitlines()
+                or not re.search(r'(?m)^github\.com/docker/compose/v\d+/pkg/compose\.\(\*convergence\)\.stopDependentContainers\(', diagnostic)):
+            print(diagnostic[-2000:], file=sys.stderr)
+            raise
+        services = before_retry(member)
+        if not services:
+            raise
+        # No recursive retry and no implicit database or migration dependencies.
+        invoke(*args, '--no-deps', *services, serial=True)
 
 
 def pause_members(members):
@@ -81,15 +111,17 @@ def shared_runtime_template(root):
     """Read release-owned contracts without host overrides or container changes."""
     from provision_local_account import clean_environment
     command = ['docker', 'compose', '--env-file', '/dev/null', '--project-directory', str(root),
-               '-f', str(root / 'docker-compose.yaml'), '--profile', 'maintenance', 'config', '--format', 'json']
+               '-f', str(root / 'docker-compose.yaml'), '--profile', 'maintenance', '--profile', 'scanning', 'config', '--format', 'json']
     return json.loads(subprocess.check_output(command, env=clean_environment(), text=True, timeout=45))
 
 
 def refresh_worker_contracts(document, canonical):
     """Upgrade storage/startup contracts while retaining Account settings and topology."""
-    private_volumes = {'audience_exports', 'backup_jobs', 'backup_restore_work'}
+    private_volumes = {'audience_exports', 'backup_jobs', 'backup_restore_work', 'passkeys'}
     for name, service in document['services'].items():
         template = canonical['services'].get(name, {})
+        if 'logging' in template:
+            service['logging'] = copy.deepcopy(template['logging'])
         if name == 'audience-jobs' and 'egress' in template.get('networks', {}):
             # Frozen member runtimes must receive the same read-only provider
             # access as newly provisioned Accounts, using their own network.
@@ -97,7 +129,16 @@ def refresh_worker_contracts(document, canonical):
                 raise ValueError('Account outbound network is missing')
             service.setdefault('networks', {}).setdefault('egress', {})
         environment = service.setdefault('environment', {})
-        for key, value in template.get('environment', {}).items():
+        defaults = template.get('environment', {})
+        # Frozen Compose files contain the old defaults as explicit values.
+        # Upgrade the pair together so a custom policy stays intact.
+        idle, absolute = 'DNR_SESSION_IDLE_SECONDS', 'DNR_SESSION_ABSOLUTE_SECONDS'
+        if (idle in defaults and absolute in defaults
+                and environment.get(idle) in (None, '3600', '43200')
+                and environment.get(absolute) in (None, '86400')):
+            environment[idle] = defaults[idle]
+            environment[absolute] = defaults[absolute]
+        for key, value in defaults.items():
             if not key.startswith(('DNR_DATABASE_BACKUP_', 'DNR_AUDIENCE_EXPORT_')):
                 continue
             if key not in environment or key == 'DNR_DATABASE_BACKUP_TEMP_PATH' or (
@@ -124,6 +165,39 @@ def refresh_worker_contracts(document, canonical):
                 {'name': document['name'] + '_' + volume['source']})
 
 
+def secure_account_services(document, canonical, directory):
+    """Bring previously frozen Accounts up to the same contracts as fresh provisioning."""
+    from storage_worker_secrets import prepare
+    templates = canonical['services']
+    services = document['services']
+    if 'file-monitor' in templates:
+        credentials = prepare(directory, member=True)
+        for secret, path in credentials.items():
+            document.setdefault('secrets', {})[secret] = {'file': str(path), 'name': document['name'] + '_' + secret}
+        for name in ('db', 'migrator'):
+            service = services[name]
+            for entry in templates[name]['secrets']:
+                if entry['source'] not in credentials:
+                    continue
+                if entry['source'] not in {s['source'] for s in service['secrets']}:
+                    service['secrets'].append(copy.deepcopy(entry))
+            service['environment'].update({k:v for k,v in templates[name]['environment'].items()
+                                           if k.startswith('MYSQL_FILE_')})
+        for name in ('file-monitor', 'file-migrator'):
+            for field in ('environment', 'secrets'):
+                services[name][field] = copy.deepcopy(templates[name][field])
+    if 'document-scanner' in templates:
+        for name in ('document-scanner', 'document-scans'):
+            if name not in services:
+                raise ValueError('Missing frozen scanner configuration. Requalify this Account before activation.')
+            if name not in document['x-moed-active-services']:
+                document['x-moed-active-services'].append(name)
+        for name, service in services.items():
+            env = service.get('environment', {})
+            if 'DNR_DOCUMENT_SCANNING' in env or name in ('web','downloads','document-scans','receipt-previews'):
+                env['DNR_DOCUMENT_SCANNING'] = '1'
+
+
 def stage_runtime(root, directory, document, release, timestamp):
     """Preserve topology/settings; refresh qualified code binds into a new frozen tree."""
     from account_production import configuration_digest, ingress_security_configuration
@@ -147,6 +221,9 @@ def stage_runtime(root, directory, document, release, timestamp):
     if 'audience-jobs' not in updated['x-moed-active-services']:
         updated['x-moed-active-services'].append('audience-jobs')
     refresh_worker_contracts(updated, canonical)
+    secure_account_services(updated, canonical, directory)
+    if 'document-scanner' in updated['services']:
+        updated['services']['document-scanner']['image'] = release['images']['scanner']
     original_images = {kind:document['services'][service]['image'] for kind, service in
         [('app', 'web'), ('database', 'db'), ('ingress', 'ingress')]}
     replacements = {value:release['images'][kind] for kind, value in original_images.items()}
@@ -242,12 +319,12 @@ def apply_members(root, members, release, timestamp):
             raise ValueError('Account settings or authentication identities changed during release')
 
 
-def start_and_verify_members(members, config, release, probe_options=()):
+def start_and_verify_members(members, config, release, probe_options=(), *, before_retry=None):
     from account_production import control
     from account_lifecycle_local import inspect
     results = []
     for member in members:
-        compose(member, 'up', '-d', '--no-build', '--no-deps', '--wait', '--wait-timeout', '180', *member['active'])
+        start_services(partial(compose, member), before_retry, member)
         for service in ['db', *member['active']]:
             image = member['document']['services'][service]['image']
             expected_id = inspect(image)['Id']

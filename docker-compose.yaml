@@ -42,8 +42,8 @@ x-app-environment: &app-environment
   DNR_DATABASE_BACKUP_MAX_BYTES: ${DNR_DATABASE_BACKUP_MAX_BYTES:-0}
   DNR_GITHUB_REPOSITORY: ${DNR_GITHUB_REPOSITORY:-beneliath/DNR}
   DNR_REQUIRE_HTTPS: ${DNR_REQUIRE_HTTPS:-1}
-  DNR_SESSION_IDLE_SECONDS: ${DNR_SESSION_IDLE_SECONDS:-43200}
-  DNR_SESSION_ABSOLUTE_SECONDS: ${DNR_SESSION_ABSOLUTE_SECONDS:-86400}
+  DNR_SESSION_IDLE_SECONDS: ${DNR_SESSION_IDLE_SECONDS:-108000}
+  DNR_SESSION_ABSOLUTE_SECONDS: ${DNR_SESSION_ABSOLUTE_SECONDS:-0}
   DNR_SESSION_ROTATION_SECONDS: ${DNR_SESSION_ROTATION_SECONDS:-900}
   DNR_MAP_PAST_DAYS: ${DNR_MAP_PAST_DAYS:-}
   DNR_MAP_FUTURE_DAYS: ${DNR_MAP_FUTURE_DAYS:-}
@@ -57,14 +57,25 @@ x-app-environment: &app-environment
   DNR_MAP_ATTRIBUTION_TEXT: ${DNR_MAP_ATTRIBUTION_TEXT:-}
   DNR_MAP_ATTRIBUTION_URL: ${DNR_MAP_ATTRIBUTION_URL:-}
   DNR_MAP_MAXIMUM_ZOOM: ${DNR_MAP_MAXIMUM_ZOOM:-}
+  DNR_OUTBOUND_EMAIL_POLICY_FILE: ${DNR_OUTBOUND_EMAIL_POLICY_FILE:-}
+  DNR_OUTBOUND_EMAIL_POLICY_REQUIRED: ${DNR_OUTBOUND_EMAIL_POLICY_REQUIRED:-0}
   DNR_MAIL_TRANSPORT: ${DNR_MAIL_TRANSPORT:-disabled}
 
 x-watchtower-disabled-labels: &watchtower-disabled-labels
   com.centurylinklabs.watchtower.enable: "false"
 
+x-bounded-logging: &bounded-logging
+  driver: local
+  options: {max-size: "10m", max-file: "5"}
+
 services:
   document-scanner:
-    image: clamav/clamav:stable_base@sha256:7769870154c74ce31b0047dd8771e81f7c4269278bc005782e9e419e4922c73d
+    logging: *bounded-logging
+    image: ${DNR_SCANNER_IMAGE:-dnr-scanner:local}
+    build:
+      context: .
+      dockerfile: docker/document-scanner.Dockerfile
+      platforms: [linux/amd64]
     platform: linux/amd64
     profiles: [scanning]
     restart: unless-stopped
@@ -90,6 +101,7 @@ services:
     labels: *watchtower-disabled-labels
 
   receipt-previews:
+    logging: *bounded-logging
     image: ${DNR_APP_IMAGE:-dnr-app:local}
     profiles: [reimbursements]
     # Process execution is enabled only in this isolated CLI worker, never Apache.
@@ -121,6 +133,7 @@ services:
       retries: 3
 
   document-scans:
+    logging: *bounded-logging
     image: ${DNR_APP_IMAGE:-dnr-app:local}
     profiles: [scanning]
     entrypoint: ["php", "/opt/dnr/bin/process_document_scans.php", "--loop"]
@@ -155,6 +168,7 @@ services:
       start_period: 180s
 
   data-maintenance:
+    logging: *bounded-logging
     depends_on:
       migrator:
         condition: service_completed_successfully
@@ -188,6 +202,7 @@ services:
       start_period: 90s
 
   audience-jobs:
+    logging: *bounded-logging
     depends_on:
       migrator:
         condition: service_completed_successfully
@@ -218,6 +233,7 @@ services:
       start_period: 30s
 
   ai-coach-worker:
+    logging: *bounded-logging
     image: ${DNR_APP_IMAGE:-dnr-app:local}
     profiles: [coach]
     command: ["php", "/var/www/html/ai_coach_worker.php"]
@@ -249,6 +265,7 @@ services:
       start_period: 20s
 
   web:
+    logging: *bounded-logging
     image: ${DNR_APP_IMAGE:-dnr-app:local}
     mem_limit: 14g
     cpus: 2.0
@@ -281,6 +298,7 @@ services:
     environment: *app-environment
     volumes:
       - app_sessions:/var/lib/php/sessions
+      - passkeys:/var/lib/dnr/passkeys
       - audience_exports:/var/lib/dnr/audience-exports:ro
       - uploaded_files:/var/lib/dnr/files
       - ${DNR_CONFIG_FILE_HOST:-./deployments/moed/application.yaml}:/run/dnr/config/application.yaml:ro
@@ -294,6 +312,7 @@ services:
       start_period: 20s
 
   downloads:
+    logging: *bounded-logging
     image: ${DNR_APP_IMAGE:-dnr-app:local}
     restart: unless-stopped
     read_only: true
@@ -331,6 +350,7 @@ services:
       start_period: 30s
 
   file-monitor:
+    logging: *bounded-logging
     image: ${DNR_APP_IMAGE:-dnr-app:local}
     restart: unless-stopped
     read_only: true
@@ -346,8 +366,15 @@ services:
     depends_on:
       file-migrator:
         condition: service_completed_successfully
-    environment: *app-environment
-    secrets: [dnr_mysql_app_password, dnr_2fa_encryption_key, dnr_inbound_routing_key]
+    environment:
+      DB_HOST: db
+      MYSQL_DATABASE: dnr
+      DNR_STORAGE_MIN_FREE_BYTES: ${DNR_STORAGE_MIN_FREE_BYTES:-134217728}
+      MYSQL_USER: dnrfilemonitor
+      MYSQL_PASSWORD_FILE: /run/secrets/dnr_mysql_file_monitor_password
+      DNR_FILE_STORAGE_PATH: /var/lib/dnr/files
+      DNR_CONFIG_FILE: /run/dnr/config/application.yaml
+    secrets: [dnr_mysql_file_monitor_password]
     volumes:
       - uploaded_files:/var/lib/dnr/files
       - ${DNR_CONFIG_FILE_HOST:-./deployments/moed/application.yaml}:/run/dnr/config/application.yaml:ro
@@ -360,6 +387,7 @@ services:
       start_period: 60s
 
   file-migrator:
+    logging: *bounded-logging
     image: ${DNR_APP_IMAGE:-dnr-app:local}
     restart: "no"
     read_only: true
@@ -374,17 +402,21 @@ services:
     depends_on:
       migrator:
         condition: service_completed_successfully
-    environment: *app-environment
-    secrets:
-      - dnr_mysql_app_password
-      - dnr_2fa_encryption_key
-      - dnr_inbound_routing_key
+    environment:
+      DB_HOST: db
+      MYSQL_DATABASE: dnr
+      MYSQL_USER: dnrfilemigrator
+      MYSQL_PASSWORD_FILE: /run/secrets/dnr_mysql_file_migrator_password
+      DNR_FILE_STORAGE_PATH: /var/lib/dnr/files
+      DNR_CONFIG_FILE: /run/dnr/config/application.yaml
+    secrets: [dnr_mysql_file_migrator_password]
     volumes:
       - uploaded_files:/var/lib/dnr/files
       - ${DNR_CONFIG_FILE_HOST:-./deployments/moed/application.yaml}:/run/dnr/config/application.yaml:ro
     networks: [backend]
 
   backup:
+    logging: *bounded-logging
     image: ${DNR_APP_IMAGE:-dnr-app:local}
     entrypoint: ["/usr/local/bin/dnr-backup-entrypoint"]
     restart: unless-stopped
@@ -432,6 +464,7 @@ services:
       retries: 5
 
   ingress:
+    logging: *bounded-logging
     image: ${DNR_INGRESS_IMAGE:-dnr-ingress:local}
     build:
       context: .
@@ -468,6 +501,7 @@ services:
       start_period: 20s
 
   geocoder:
+    logging: *bounded-logging
     healthcheck:
       test: ["CMD", "php", "/opt/dnr/bin/check_worker_health.php", "geocoder"]
       interval: 30s
@@ -517,6 +551,7 @@ services:
     networks: [backend, egress]
 
   key-rotation:
+    logging: *bounded-logging
     extends:
       service: maintenance
     entrypoint: ["php", "/opt/dnr/bin/rotate_application_key.php"]
@@ -526,6 +561,7 @@ services:
       DNR_2FA_ENCRYPTION_KEY_FILE: /run/secrets/dnr_2fa_encryption_key
 
   maintenance:
+    logging: *bounded-logging
     image: ${DNR_APP_IMAGE:-dnr-app:local}
     mem_limit: 1g
     cpus: 1.0
@@ -555,6 +591,8 @@ services:
       - ${DNR_CONFIG_FILE_HOST:-./deployments/moed/application.yaml}:/run/dnr/config/application.yaml:ro
     secrets:
       - dnr_mysql_maintenance_password
+      - dnr_mysql_file_monitor_password
+      - dnr_mysql_file_migrator_password
       - dnr_mysql_backup_password
       - dnr_backup_password
     environment:
@@ -573,6 +611,7 @@ services:
     networks: [backend]
 
   db:
+    logging: *bounded-logging
     image: ${DNR_DATABASE_IMAGE:-dnr-database:local}
     build:
       context: .
@@ -593,6 +632,8 @@ services:
       MYSQL_BACKUP_PASSWORD_FILE: /run/secrets/dnr_mysql_backup_password
       MYSQL_MAINTENANCE_USER: dnrmaintenance
       MYSQL_MAINTENANCE_PASSWORD_FILE: /run/secrets/dnr_mysql_maintenance_password
+      MYSQL_FILE_MONITOR_PASSWORD_FILE: /run/secrets/dnr_mysql_file_monitor_password
+      MYSQL_FILE_MIGRATOR_PASSWORD_FILE: /run/secrets/dnr_mysql_file_migrator_password
       MYSQL_GEOCODER_USER: dnrgeocoder
       MYSQL_GEOCODER_PASSWORD_FILE: /run/secrets/dnr_mysql_geocoder_password
       MYSQL_MAIL_INGEST_USER: dnrmailingest
@@ -604,6 +645,8 @@ services:
       - dnr_mysql_app_password
       - dnr_mysql_backup_password
       - dnr_mysql_maintenance_password
+      - dnr_mysql_file_monitor_password
+      - dnr_mysql_file_migrator_password
       - dnr_mysql_geocoder_password
       - dnr_mysql_mail_ingest_password
       - dnr_mysql_mail_dispatch_password
@@ -623,6 +666,7 @@ services:
       start_period: 20s
 
   migrator:
+    logging: *bounded-logging
     image: ${DNR_DATABASE_IMAGE:-dnr-database:local}
     build:
       context: .
@@ -644,6 +688,8 @@ services:
       - dnr_mysql_app_password
       - dnr_mysql_backup_password
       - dnr_mysql_maintenance_password
+      - dnr_mysql_file_monitor_password
+      - dnr_mysql_file_migrator_password
       - dnr_mysql_geocoder_password
       - dnr_mysql_mail_ingest_password
       - dnr_mysql_mail_dispatch_password
@@ -655,6 +701,8 @@ services:
       MYSQL_BACKUP_PASSWORD_FILE: /run/secrets/dnr_mysql_backup_password
       MYSQL_MAINTENANCE_USER: dnrmaintenance
       MYSQL_MAINTENANCE_PASSWORD_FILE: /run/secrets/dnr_mysql_maintenance_password
+      MYSQL_FILE_MONITOR_PASSWORD_FILE: /run/secrets/dnr_mysql_file_monitor_password
+      MYSQL_FILE_MIGRATOR_PASSWORD_FILE: /run/secrets/dnr_mysql_file_migrator_password
       MYSQL_GEOCODER_USER: dnrgeocoder
       MYSQL_GEOCODER_PASSWORD_FILE: /run/secrets/dnr_mysql_geocoder_password
       MYSQL_MAIL_INGEST_USER: dnrmailingest
@@ -675,6 +723,7 @@ volumes:
   backup_jobs:
   backup_restore_work:
   scanner_signatures:
+  passkeys:
   app_sessions:
     driver_opts:
       type: tmpfs
@@ -698,6 +747,7 @@ networks:
     ipam:
       config:
         - subnet: ${DNR_BACKEND_SUBNET:-172.30.255.0/24}
+          ip_range: ${DNR_BACKEND_IP_RANGE:-172.30.255.0/25}
   egress:
 
 secrets:
@@ -713,6 +763,10 @@ secrets:
     file: ${DNR_MYSQL_BACKUP_PASSWORD_FILE:-./secrets/mysql_backup_password}
   dnr_mysql_maintenance_password:
     file: ${DNR_MYSQL_MAINTENANCE_PASSWORD_FILE:-./secrets/mysql_maintenance_password}
+  dnr_mysql_file_monitor_password:
+    file: ${DNR_MYSQL_FILE_MONITOR_PASSWORD_FILE:-./secrets/mysql_file_monitor_password}
+  dnr_mysql_file_migrator_password:
+    file: ${DNR_MYSQL_FILE_MIGRATOR_PASSWORD_FILE:-./secrets/mysql_file_migrator_password}
   dnr_mysql_geocoder_password:
     file: ${DNR_MYSQL_GEOCODER_PASSWORD_FILE:-./secrets/mysql_geocoder_password}
   dnr_mysql_mail_ingest_password:

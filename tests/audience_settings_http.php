@@ -3,6 +3,7 @@
 require_once $source.'/audience_notification_runtime.php';
 $noticeStart=$checks;
 $noticeAudience=$campaignStore->one('SELECT * FROM marketing_audiences WHERE id=1');
+$noticePriorState=$campaignStore->one('SELECT * FROM marketing_audience_notification_state WHERE audience_id=1');
 $noticeStaff=$campaignStore->one('SELECT id,email,email_verified_at FROM users WHERE username=?',['audience-editor-'.$suffix]);
 $noticeUser=(int)$noticeStaff['id'];$noticeEmail='notice-staff@example.test';
 $conn->execute_query('UPDATE users SET email=?,email_verified_at=UTC_TIMESTAMP() WHERE id=?',[$noticeEmail,$noticeUser]);
@@ -43,6 +44,10 @@ audienceHttpExpect($noticeUnchanged['generation']===$noticePrefs['generation'],'
 $noticeCampaign=$campaignStore->createCampaign(['name'=>'Defaults qualification','campaign_type'=>'regular']);$noticeDraft=$campaignStore->campaign($noticeCampaign)['draft'];
 audienceHttpExpect($noticeDraft['subject']==='Community news *|FNAME|*'&&$noticeDraft['from_name']==='Community team'&&$noticeDraft['from_email']==='sender@example.test','New drafts inherit subject and sender defaults');
 audienceHttpExpect($campaignStore->subscriberNotifications()===[],'Enabling alerts does not replay historical changes');
+// Isolate the individual-alert assertions from a real 23:11 Chicago slot change.
+$noticeClock=time();
+$campaignStore->write('INSERT INTO marketing_audience_notification_state(audience_id,generation,event_cursor,digest_day) VALUES (1,?,?,?) ON DUPLICATE KEY UPDATE generation=VALUES(generation),event_cursor=VALUES(event_cursor),digest_day=VALUES(digest_day)',
+    [$noticePrefs['generation'],$noticePrefs['start_event'],gmdate('Y-m-d',audienceDailySummaryDue($noticeClock))]);
 $noticePerson=$campaignStore->savePerson(['email'=>'notice-person@example.test','email_status'=>'non-subscribed']);
 $campaignStore->event($noticePerson,'subscription_changed',['from'=>'non-subscribed','to'=>'subscribed']);
 $campaignStore->event($noticePerson,'subscription_changed',['from'=>'subscribed','to'=>'unsubscribed']);
@@ -51,8 +56,8 @@ $noticeBell=$campaignStore->subscriberNotifications();
 audienceHttpExpect(count($noticeBell)===2&&array_column($noticeBell,'kind')===['unsubscribe','signup'],'Bell shows real changes and excludes imported snapshots');
 $noticeSes=$campaignStore->one('SELECT * FROM marketing_ses_settings WHERE audience_id=1');
 $campaignStore->write('UPDATE marketing_ses_settings SET enabled=1 WHERE audience_id=1');
-$noticeQueued=queueAudienceChangeAlerts($conn,500);
-audienceHttpExpect($noticeQueued===2&&queueAudienceChangeAlerts($conn,500)===0,'Individual alerts queue once despite repeated worker passes');
+$noticeQueued=queueAudienceChangeAlerts($conn,500,$noticeClock);
+audienceHttpExpect($noticeQueued===2&&queueAudienceChangeAlerts($conn,500,$noticeClock)===0,'Individual alerts queue once despite repeated worker passes');
 $noticeJobs=$campaignStore->all("SELECT * FROM marketing_service_mail WHERE kind='audience-alert' AND actor_id=? ORDER BY id",[$noticeUser]);
 $noticeMessage=audienceJson(\Dnr\Security\ApplicationKey::open($noticeJobs[0]['payload_ciphertext']))['message'];
 audienceChangeAlertReady($conn,$noticeMessage);
@@ -61,7 +66,11 @@ $campaignStore->write('UPDATE users SET email_verified_at=NULL WHERE id=?',[$not
 $noticeRejected=false;try{audienceChangeAlertReady($conn,$noticeMessage);}catch(DomainException){$noticeRejected=true;}
 audienceHttpExpect($noticeRejected,'Dispatch rechecks staff verification');
 $campaignStore->write('UPDATE users SET email_verified_at=UTC_TIMESTAMP() WHERE id=?',[$noticeUser]);
-$clockTomorrow=(new DateTimeImmutable(gmdate('Y-m-d').' 23:11:00',new DateTimeZone('America/Chicago')))->getTimestamp();$digest=audienceNotificationDigest($conn,1,$noticePrefs,$clockTomorrow);
+$clockTomorrow=(new DateTimeImmutable('@'.audienceDailySummaryDue($noticeClock)))->setTimezone(new DateTimeZone('America/Chicago'))->modify('+1 day')->getTimestamp();
+// Noon on the previous UTC day is inside both this counter's UTC-day window
+// and the next 23:11 Chicago summary window, including DST days.
+$campaignStore->write('UPDATE marketing_contact_events SET created_at=? WHERE contact_id=?',[gmdate('Y-m-d',$clockTomorrow-86400).' 12:00:00',$noticePerson]);
+$digest=audienceNotificationDigest($conn,1,$noticePrefs,$clockTomorrow);
 audienceHttpExpect($digest===['signup'=>1,'unsubscribe'=>1],'Daily digest counts observed changes once and ignores imports');
 audienceHttpExpect(queueAudienceChangeAlerts($conn,500,$clockTomorrow)===1&&queueAudienceChangeAlerts($conn,500,$clockTomorrow)===0,'One daily summary per staff recipient at the Chicago send time');
 $noticeChanged=$noticeDefaults;$noticeChanged['signup_emails']='';$campaignStore->saveAudienceDefaults($noticeChanged,$noticeVersion());
@@ -94,5 +103,8 @@ audienceHttpExpect($disableArchive['status']===302 && $savedAfterDisable['auto_a
 $campaignStore->write("UPDATE marketing_service_mail SET state='cancelled' WHERE kind='audience-alert'");
 $campaignStore->write('UPDATE marketing_ses_settings SET enabled=? WHERE audience_id=1',[$noticeSes['enabled']]);
 $campaignStore->write('UPDATE marketing_audiences SET settings_json=?,version=version+1 WHERE id=1',[$noticeAudience['settings_json']]);
+// The application role can update this checkpoint, but cannot delete it.
+$noticeRestoreState=$noticePriorState??['generation'=>str_repeat('0',32),'event_cursor'=>0,'digest_day'=>gmdate('Y-m-d',audienceDailySummaryDue(time()))];
+$campaignStore->write('UPDATE marketing_audience_notification_state SET generation=?,event_cursor=?,digest_day=? WHERE audience_id=1',[$noticeRestoreState['generation'],$noticeRestoreState['event_cursor'],$noticeRestoreState['digest_day']]);
 $campaignStore->write('UPDATE users SET email=?,email_verified_at=? WHERE id=?',[$noticeStaff['email'],$noticeStaff['email_verified_at'],$noticeUser]);
 echo 'Audience defaults and notifications: '.($checks-$noticeStart)." checks passed; no external mail.\n";

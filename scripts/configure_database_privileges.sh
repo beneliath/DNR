@@ -113,6 +113,19 @@ if [ "${#mail_dispatch_password}" -lt 32 ]; then
     exit 1
 fi
 
+file_monitor_password=${MYSQL_FILE_MONITOR_PASSWORD:-}
+if [ -n "${MYSQL_FILE_MONITOR_PASSWORD_FILE:-}" ]; then file_monitor_password=$(cat "$MYSQL_FILE_MONITOR_PASSWORD_FILE"); fi
+case "$file_monitor_password" in
+    ''|*[!A-Za-z0-9]*) echo "Invalid file_monitor database password" >&2; exit 1 ;;
+esac
+[ "${#file_monitor_password}" -ge 32 ] || { echo "Short file_monitor database password" >&2; exit 1; }
+file_migrator_password=${MYSQL_FILE_MIGRATOR_PASSWORD:-}
+if [ -n "${MYSQL_FILE_MIGRATOR_PASSWORD_FILE:-}" ]; then file_migrator_password=$(cat "$MYSQL_FILE_MIGRATOR_PASSWORD_FILE"); fi
+case "$file_migrator_password" in
+    ''|*[!A-Za-z0-9]*) echo "Invalid file_migrator database password" >&2; exit 1 ;;
+esac
+[ "${#file_migrator_password}" -ge 32 ] || { echo "Short file_migrator database password" >&2; exit 1; }
+
 mysql_admin() {
     if [ -n "${DNR_PRIVILEGE_SQL_FILE:-}" ]; then
         cat > "$DNR_PRIVILEGE_SQL_FILE"
@@ -151,7 +164,7 @@ GRANT SELECT, INSERT ON \`${MYSQL_DATABASE}\`.security_audit_log TO '${MYSQL_USE
 GRANT SELECT, INSERT, UPDATE ON \`${MYSQL_DATABASE}\`.marketing_sending_domains TO '${MYSQL_USER}'@'%';
 GRANT SELECT, INSERT, UPDATE ON \`${MYSQL_DATABASE}\`.marketing_sending_addresses TO '${MYSQL_USER}'@'%';
 GRANT SELECT, INSERT, UPDATE ON \`${MYSQL_DATABASE}\`.marketing_delivery_setup_jobs TO '${MYSQL_USER}'@'%';
-GRANT SELECT (status,next_attempt_at,processing_started_at,created_at,updated_at) ON \`${MYSQL_DATABASE}\`.notification_outbox TO '${MYSQL_USER}'@'%';
+GRANT SELECT (id,user_id,notification_type,digest_date,status,attempts,smtp_message_id,delivery_started_at,sent_at,last_error,next_attempt_at,processing_started_at,created_at,updated_at,reconciled_at,reconciled_by,reconciled_by_label,reconciliation_outcome,reconciliation_note), UPDATE (status,sent_at,payload_ciphertext,reconciled_at,reconciled_by,reconciled_by_label,reconciliation_outcome,reconciliation_note) ON \`${MYSQL_DATABASE}\`.notification_outbox TO '${MYSQL_USER}'@'%';
 GRANT SELECT, UPDATE ON \`${MYSQL_DATABASE}\`.marketing_ses_settings TO '${MYSQL_USER}'@'%';
 GRANT SELECT (audience_id), UPDATE (credential_ciphertext) ON \`${MYSQL_DATABASE}\`.marketing_ses_credentials TO '${MYSQL_USER}'@'%';
 GRANT SELECT ON \`${MYSQL_DATABASE}\`.marketing_ses_usage TO '${MYSQL_USER}'@'%';
@@ -196,6 +209,9 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON \`${MYSQL_DATABASE}\`.marketing_subsplas
 GRANT SELECT, INSERT, UPDATE, DELETE ON \`${MYSQL_DATABASE}\`.marketing_subsplash_state TO '${MYSQL_USER}'@'%';
 GRANT SELECT, INSERT, UPDATE, DELETE ON \`${MYSQL_DATABASE}\`.marketing_subsplash_profiles TO '${MYSQL_USER}'@'%';
 GRANT SELECT, INSERT, UPDATE, DELETE ON \`${MYSQL_DATABASE}\`.marketing_subsplash_gifts TO '${MYSQL_USER}'@'%';
+GRANT SELECT, INSERT, UPDATE, DELETE ON \`${MYSQL_DATABASE}\`.marketing_giving_funds TO '${MYSQL_USER}'@'%';
+GRANT SELECT, INSERT, UPDATE, DELETE ON \`${MYSQL_DATABASE}\`.marketing_giving_schedules TO '${MYSQL_USER}'@'%';
+GRANT SELECT, INSERT, UPDATE, DELETE ON \`${MYSQL_DATABASE}\`.marketing_subsplash_requests TO '${MYSQL_USER}'@'%';
 GRANT SELECT, INSERT ON \`${MYSQL_DATABASE}\`.marketing_deleted_emails TO '${MYSQL_USER}'@'%';
 GRANT SELECT, INSERT, UPDATE ON \`${MYSQL_DATABASE}\`.marketing_jobs TO '${MYSQL_USER}'@'%';
 GRANT SELECT, INSERT, UPDATE ON \`${MYSQL_DATABASE}\`.marketing_job_items TO '${MYSQL_USER}'@'%';
@@ -259,6 +275,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON \`${MYSQL_DATABASE}\`.contact_chron_entr
 GRANT SELECT, INSERT, UPDATE, DELETE ON \`${MYSQL_DATABASE}\`.organization_chron_entries TO '${MYSQL_USER}'@'%';
 GRANT SELECT, INSERT, UPDATE, DELETE ON \`${MYSQL_DATABASE}\`.presentations TO '${MYSQL_USER}'@'%';
 GRANT SELECT, INSERT, UPDATE, DELETE ON \`${MYSQL_DATABASE}\`.speakers TO '${MYSQL_USER}'@'%';
+GRANT SELECT, INSERT, UPDATE, DELETE ON \`${MYSQL_DATABASE}\`.media_posts TO '${MYSQL_USER}'@'%';
 GRANT SELECT, INSERT, UPDATE ON \`${MYSQL_DATABASE}\`.short_links TO '${MYSQL_USER}'@'%';
 GRANT SELECT, INSERT ON \`${MYSQL_DATABASE}\`.short_link_qr_images TO '${MYSQL_USER}'@'%';
 GRANT SELECT, INSERT, UPDATE ON \`${MYSQL_DATABASE}\`.presentation_slidedecks TO '${MYSQL_USER}'@'%';
@@ -300,6 +317,7 @@ GRANT SELECT, INSERT, UPDATE ON \`${MYSQL_DATABASE}\`.marketing_inbox_routes TO 
 GRANT SELECT, INSERT ON \`${MYSQL_DATABASE}\`.marketing_inbox_route_receipts TO '${MYSQL_USER}'@'%';
 GRANT SELECT, INSERT, UPDATE, DELETE ON \`${MYSQL_DATABASE}\`.marketing_inbox_messages TO '${MYSQL_USER}'@'%';
 GRANT SELECT, INSERT ON \`${MYSQL_DATABASE}\`.marketing_inbox_forwards TO '${MYSQL_USER}'@'%';
+GRANT SELECT, INSERT ON \`${MYSQL_DATABASE}\`.marketing_inbox_reply_tasks TO '${MYSQL_USER}'@'%';
 GRANT SELECT, INSERT, UPDATE, DELETE ON \`${MYSQL_DATABASE}\`.marketing_inbox_drafts TO '${MYSQL_USER}'@'%';
 GRANT SELECT, INSERT, UPDATE, DELETE ON \`${MYSQL_DATABASE}\`.marketing_inbox_attachments TO '${MYSQL_USER}'@'%';
 GRANT SELECT, INSERT, UPDATE ON \`${MYSQL_DATABASE}\`.marketing_inbox_labels TO '${MYSQL_USER}'@'%';
@@ -346,6 +364,9 @@ GRANT INSERT ON \`${MYSQL_DATABASE}\`.mattermost_reply_notifications TO '${mail_
 
 GRANT SELECT ON \`${MYSQL_DATABASE}\`.marketing_inbox_settings TO '${mail_ingest_user}'@'%';
 GRANT SELECT ON \`${MYSQL_DATABASE}\`.marketing_inbox_routes TO '${mail_ingest_user}'@'%';
+-- Match genuine MessageMonkey replies without access to frozen mail, credentials or sending.
+GRANT SELECT (id,audience_id,kind,state,contact_id,recipient_hash,provider_region,provider_message_id) ON \`${MYSQL_DATABASE}\`.marketing_service_mail TO '${mail_ingest_user}'@'%';
+GRANT SELECT (id,audience_id,state,contact_id,email_hash,message_id,provider,provider_region,provider_message_id) ON \`${MYSQL_DATABASE}\`.marketing_campaign_recipients TO '${mail_ingest_user}'@'%';
 GRANT SELECT, INSERT ON \`${MYSQL_DATABASE}\`.marketing_inbox_route_receipts TO '${mail_ingest_user}'@'%';
 GRANT SELECT ON \`${MYSQL_DATABASE}\`.marketing_inbox_thread_labels TO '${mail_ingest_user}'@'%';
 GRANT SELECT (id) ON \`${MYSQL_DATABASE}\`.marketing_audiences TO '${mail_ingest_user}'@'%';
@@ -383,13 +404,18 @@ GRANT SELECT, UPDATE (first_name,last_name,custom_json,language,timezone,email_s
 GRANT SELECT (id,contact_id,actor_type,event_type,details_json,created_at), INSERT ON \`${MYSQL_DATABASE}\`.marketing_contact_events TO '${mail_dispatch_user}'@'%';
 GRANT SELECT, INSERT ON \`${MYSQL_DATABASE}\`.marketing_email_optouts TO '${mail_dispatch_user}'@'%';
 GRANT SELECT ON \`${MYSQL_DATABASE}\`.marketing_deleted_emails TO '${mail_dispatch_user}'@'%';
+-- Giving flow eligibility and the explicitly configured MOED task action.
+GRANT SELECT (id,contact_id,donated_at,amount,source,version,created_at,subsplash_id,designations) ON \`${MYSQL_DATABASE}\`.marketing_donations TO '${mail_dispatch_user}'@'%';
+GRANT SELECT (audience_id,contact_id,remote_id,published,fresh,status,started_at,changed_at,previous_cents,amount_cents) ON \`${MYSQL_DATABASE}\`.marketing_giving_schedules TO '${mail_dispatch_user}'@'%';
+GRANT SELECT (audience_id,stats_json) ON \`${MYSQL_DATABASE}\`.marketing_subsplash_state TO '${mail_dispatch_user}'@'%';
+GRANT INSERT (title,details,status,priority,due_date,waiting_on,subject_type,engagement_id,organization_id,contact_id,inquiry_id,assigned_to,created_by,completed_by,completed_at) ON \`${MYSQL_DATABASE}\`.follow_up_tasks TO '${mail_dispatch_user}'@'%';
 GRANT SELECT, UPDATE (cursor_json) ON \`${MYSQL_DATABASE}\`.marketing_flows TO '${mail_dispatch_user}'@'%';
 GRANT SELECT ON \`${MYSQL_DATABASE}\`.marketing_flow_revisions TO '${mail_dispatch_user}'@'%';
 GRANT SELECT, INSERT, UPDATE ON \`${MYSQL_DATABASE}\`.marketing_flow_runs TO '${mail_dispatch_user}'@'%';
 GRANT SELECT, INSERT, UPDATE ON \`${MYSQL_DATABASE}\`.marketing_flow_steps TO '${mail_dispatch_user}'@'%';
 GRANT SELECT ON \`${MYSQL_DATABASE}\`.marketing_fields TO '${mail_dispatch_user}'@'%';
 GRANT SELECT ON \`${MYSQL_DATABASE}\`.marketing_tags TO '${mail_dispatch_user}'@'%';
-GRANT SELECT (id,audience_id,filters_json) ON \`${MYSQL_DATABASE}\`.marketing_segments TO '${mail_dispatch_user}'@'%';
+GRANT SELECT (id,audience_id,name,filters_json) ON \`${MYSQL_DATABASE}\`.marketing_segments TO '${mail_dispatch_user}'@'%';
 GRANT SELECT, INSERT, DELETE ON \`${MYSQL_DATABASE}\`.marketing_contact_tags TO '${mail_dispatch_user}'@'%';
 GRANT SELECT ON \`${MYSQL_DATABASE}\`.marketing_group_categories TO '${mail_dispatch_user}'@'%';
 GRANT SELECT ON \`${MYSQL_DATABASE}\`.marketing_group_options TO '${mail_dispatch_user}'@'%';
@@ -408,7 +434,7 @@ GRANT SELECT ON \`${MYSQL_DATABASE}\`.stored_files TO '${mail_dispatch_user}'@'%
 GRANT SELECT (
     id, username, first_name, email, email_verified_at, role,
     auth_version, account_status, task_digest_enabled,
-    task_digest_time, task_digest_days
+    task_digest_time, task_digest_days, display_timezone
 ) ON \`${MYSQL_DATABASE}\`.users TO '${mail_dispatch_user}'@'%';
 GRANT SELECT (
     id, title, status, priority, due_date, waiting_on, assigned_to, is_archived,
@@ -457,5 +483,18 @@ GRANT SELECT ON \`${MYSQL_DATABASE}\`.account_profile TO '${maintenance_user}'@'
 GRANT SELECT, INSERT, UPDATE, DELETE ON \`${MYSQL_DATABASE}\`.* TO '${maintenance_user}'@'%';
 GRANT EXECUTE ON PROCEDURE \`${MYSQL_DATABASE}\`.prune_security_audit_log TO '${maintenance_user}'@'%';
 GRANT EXECUTE ON PROCEDURE \`${MYSQL_DATABASE}\`.prune_operational_mail_history TO '${maintenance_user}'@'%';
+CREATE USER IF NOT EXISTS 'dnrfilemonitor'@'%' IDENTIFIED BY '$file_monitor_password';
+ALTER USER 'dnrfilemonitor'@'%' IDENTIFIED BY '$file_monitor_password';
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'dnrfilemonitor'@'%';
+GRANT SELECT (storage_key,filename,content_type,size,checksum) ON \`${MYSQL_DATABASE}\`.stored_files TO 'dnrfilemonitor'@'%';
+CREATE USER IF NOT EXISTS 'dnrfilemigrator'@'%' IDENTIFIED BY '$file_migrator_password';
+ALTER USER 'dnrfilemigrator'@'%' IDENTIFIED BY '$file_migrator_password';
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'dnrfilemigrator'@'%';
+GRANT SELECT (storage_key,filename,content_type,size,checksum) ON \`${MYSQL_DATABASE}\`.stored_files TO 'dnrfilemigrator'@'%';
+GRANT INSERT (storage_key,filename,content_type,size,checksum), UPDATE (storage_key) ON \`${MYSQL_DATABASE}\`.stored_files TO 'dnrfilemigrator'@'%';
+GRANT SELECT (presentation_id,speaker_id,pdf,filename,storage_key,size,sha256), UPDATE (storage_key,pdf) ON \`${MYSQL_DATABASE}\`.presentation_notes TO 'dnrfilemigrator'@'%';
+GRANT SELECT (id,profile_picture,profile_picture_thumbnail,profile_picture_key,profile_picture_thumbnail_key,profile_picture_mime,profile_picture_thumbnail_mime), UPDATE (profile_picture,profile_picture_thumbnail,profile_picture_key,profile_picture_thumbnail_key) ON \`${MYSQL_DATABASE}\`.users TO 'dnrfilemigrator'@'%';
+GRANT SELECT (id,contact_photo,contact_photo_thumbnail,contact_photo_key,contact_photo_thumbnail_key,contact_photo_mime,contact_photo_thumbnail_mime), UPDATE (contact_photo,contact_photo_thumbnail,contact_photo_key,contact_photo_thumbnail_key) ON \`${MYSQL_DATABASE}\`.contacts TO 'dnrfilemigrator'@'%';
+GRANT SELECT (id,photo,photo_thumbnail,photo_key,photo_thumbnail_key,photo_mime,photo_thumbnail_mime), UPDATE (photo,photo_thumbnail,photo_key,photo_thumbnail_key) ON \`${MYSQL_DATABASE}\`.speakers TO 'dnrfilemigrator'@'%';
 FLUSH PRIVILEGES;
 SQL

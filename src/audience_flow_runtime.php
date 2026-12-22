@@ -30,21 +30,81 @@ function audienceFlowEnroll(AudienceStore $store,array $flow,array $d,int $perso
     $store->event($person,'flow_started',['flow_id'=>(int)$flow['id'],'run_id'=>$id]);return $id;
 }
 
-function audienceFlowDateEntries(AudienceStore $store,array $flow,array $d,array &$cursor,int $now): void
+/** Return the local occurrence, including the February 28 fallback and DST normalization. */
+function audienceFlowDueDate(string $value, array $trigger, DateTimeZone $zone, int $after, int $through): ?string
 {
-    $people=$store->all('SELECT id,created_at,custom_json,timezone FROM marketing_contacts WHERE audience_id=? AND id>? AND deleted_at IS NULL AND is_archived=0 ORDER BY id LIMIT 100',[$store->audienceId,(int)($cursor['date']??0)]);
-    foreach($people as$p){
-        $cursor['date']=(int)$p['id'];$s=$d['settings'];$tz=$s['recipient_timezone']&&in_array($p['timezone'],DateTimeZone::listIdentifiers(),true)?$p['timezone']:$s['timezone'];$zone=new DateTimeZone($tz);$local=(new DateTimeImmutable('@'.$now))->setTimezone($zone);$t=$d['trigger'];
-        if($local->format('H:i')<$t['time'])continue;
-        $value=$t['type']==='anniversary'?substr($p['created_at'],0,10):(audienceJson($p['custom_json'])[$t['field']]??'');if(!is_string($value)||$value==='')continue;
-        if($t['type']==='date'){
-            if(!preg_match('/^\d{4}-\d{2}-\d{2}$/D',$value))continue;$dates=[$value];
-        }else{
-            $md=preg_match('/^(?:\d{4}-)?(\d{2}-\d{2})$/D',$value,$match)?$match[1]:'';if($md==='')continue;$year=(int)$local->format('Y');$dates=[];foreach([$year-1,$year,$year+1]as$y){$date=$y.'-'.$md;if($md==='02-29'&&!checkdate(2,29,$y))$date=$y.'-02-28';$dates[]=$date;}
+    $local = (new DateTimeImmutable('@'.$through))->setTimezone($zone);
+    if ($trigger['type'] === 'date') {
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value)) return null;
+        $dates = [$value];
+    } else {
+        if (!preg_match('/^(?:\d{4}-)?(\d{2}-\d{2})$/D', $value, $match)) return null;
+        $year = (int)$local->format('Y');
+        $dates = [];
+        foreach ([$year-1, $year, $year+1] as $y) {
+            $dates[] = $y.'-'.($match[1] === '02-29' && !checkdate(2,29,$y) ? '02-28' : $match[1]);
         }
-        foreach($dates as$date){$target=(new DateTimeImmutable($date.' '.$t['time'],$zone))->modify(($t['offset']>=0?'+':'').$t['offset'].' days');if($target->format('Y-m-d')===$local->format('Y-m-d'))audienceFlowEnroll($store,$flow,$d,(int)$p['id'],'date:'.$target->format('Y-m-d'),$now);}
     }
-    if(count($people)<100)$cursor['date']=0;
+    foreach ($dates as $date) {
+        $day = (new DateTimeImmutable($date.' 12:00', $zone))->modify(sprintf('%+d days', $trigger['offset']))->format('Y-m-d');
+        $due = (new DateTimeImmutable($day.' '.$trigger['time'], $zone))->getTimestamp();
+        if ($due <= $through && ($due > $after || $day === $local->format('Y-m-d'))) return $day;
+    }
+    return null;
+}
+
+function audienceFlowDateEntries(AudienceStore $store, array $flow, array $d, array &$cursor, int $now, int $index = 0): void
+{
+    $key = $index ? 'date_'.$index : 'date';
+    $scan = $cursor['date_windows'][$key] ?? [];
+    // Freeze both ends and the last contact for the entire scan. New contacts
+    // join the next pass. A delayed worker catches up at most one day.
+    if (!isset($scan['through'])) {
+        $scan = [
+            'after'=>max($now-86400, (int)($scan['completed'] ?? $now)),
+            'through'=>$now,
+            'last'=>(int)$store->one('SELECT MAX(id) last_id FROM marketing_contacts WHERE audience_id=?', [$store->audienceId])['last_id'],
+        ];
+        $cursor[$key] = 0;
+    }
+    $trigger = $d['trigger'];
+    $givingDate = in_array($trigger['type'],['gift_anniversary','gift_lapsed'],true);
+    $givingFields = '';
+    if ($givingDate) {
+        $order = $trigger['type']==='gift_anniversary' ? 'ASC' : 'DESC';
+        $gift = "FROM marketing_donations gd WHERE gd.contact_id=marketing_contacts.id ORDER BY gd.donated_at $order,gd.id $order LIMIT 1";
+        $givingFields = ",(SELECT gd.donated_at $gift) gift_at,(SELECT gd.created_at $gift) gift_recorded";
+    }
+    $people = $store->all('SELECT id,created_at,custom_json,timezone'.$givingFields.' FROM marketing_contacts
+        WHERE audience_id=? AND id>? AND id<=? AND deleted_at IS NULL AND is_archived=0 ORDER BY id LIMIT 100',
+        [$store->audienceId,$cursor[$key],$scan['last']]);
+    $settings = $d['settings'];
+    static $zones = null;
+    $zones ??= array_flip(DateTimeZone::listIdentifiers());
+    foreach ($people as $person) {
+        $cursor[$key] = (int)$person['id'];
+        $tz = $settings['recipient_timezone'] && isset($zones[$person['timezone']]) ? $person['timezone'] : $settings['timezone'];
+        if ($givingDate) {
+            if (isset($cursor['giving_after'])) {
+                $day=audienceGivingFlowDay($person,$trigger,new DateTimeZone($tz),$cursor['giving_after']['at'],$scan['after'],$scan['through']);
+                if ($day!==null) audienceFlowEnroll($store,$flow,$d,(int)$person['id'],$trigger['type'].':'.$day,$now);
+            }
+            continue;
+        }
+        $value = $trigger['type'] === 'anniversary' ? substr($person['created_at'],0,10)
+            : (audienceJson($person['custom_json'])[$trigger['field']] ?? '');
+        if (!is_string($value) || $value === '') continue;
+        $day = audienceFlowDueDate($value, $trigger, new DateTimeZone($tz), $scan['after'], $scan['through']);
+        if ($day !== null) {
+            // Keep the legacy primary key so upgrading during a scan cannot repeat it.
+            audienceFlowEnroll($store, $flow, $d, (int)$person['id'], $key.':'.$day, $now);
+        }
+    }
+    if (count($people)<100 || $cursor[$key] >= $scan['last']) {
+        $cursor[$key] = 0;
+        $scan = ['completed'=>$scan['through']];
+    }
+    $cursor['date_windows'][$key] = $scan;
 }
 
 function audienceFlowQueueEmail(AudienceStore $store,array $run,array $node,array $d,array $person,int $now): int
@@ -55,7 +115,7 @@ function audienceFlowQueueEmail(AudienceStore $store,array $run,array $node,arra
     foreach($store->fields()as$f){$value=$person['custom'][$f['id']]??$f['default_value'];if($value===''||$value===[])$value=$f['default_value'];$context[$f['merge_tag']]=is_array($value)?implode(', ',$value):(string)$value;}
     foreach($store->tags(true)as$t)$context['tag:'.$t['id']]=in_array((int)$t['id'],$person['tag_ids'],true)?'1':'';
     foreach($store->groups(true)as$g)foreach($g['options']as$o)$context['group:'.$o['id']]=in_array((int)$o['id'],$person['group_ids'],true)?'1':'';
-    $token=bin2hex(random_bytes(32));$mid='<flow-'.bin2hex(random_bytes(24)).'@'.parse_url($snapshot['base'],PHP_URL_HOST).'>';
+    $token=bin2hex(random_bytes(32));$mid=audienceCampaignMessageId($snapshot,'flow');
     audienceDispatchMessage($snapshot,$context,$token,$mid);
     $store->write("INSERT INTO marketing_campaign_deliveries(audience_id,campaign_id,confirmed_version,state,due_at,timezone,snapshot_ciphertext,asset_key,recipient_count,actor_id,actor_label,flow_run_id,flow_node) VALUES (?,?,?,'sending',?,?,?,?,1,0,'Automation flow',?,?)",[$store->audienceId,$snapshot['campaign_id'],$snapshot['campaign_version'],gmdate('Y-m-d H:i:s',$now),$d['settings']['timezone'],\Dnr\Security\ApplicationKey::seal(json_encode($snapshot,JSON_THROW_ON_ERROR)),$snapshot['asset_key'],$run['id'],$node['id']]);$delivery=(int)$store->db->insert_id;
     $store->write('INSERT INTO marketing_campaign_recipients(audience_id,delivery_id,contact_id,email_hash,context_ciphertext,token_hash,message_id,next_attempt_at) VALUES (?,?,?,?,?,?,?,?)',[$store->audienceId,$delivery,$person['id'],audienceDispatchEmailHash($person['email']),\Dnr\Security\ApplicationKey::seal(json_encode(['context'=>$context,'token'=>$token],JSON_THROW_ON_ERROR)),hash('sha256',$token),$mid,gmdate('Y-m-d H:i:s',$now)]);
@@ -110,6 +170,9 @@ function audienceFlowAdvance(AudienceStore $store,array $flow,array $run,array $
             }break;
         case 'condition':$result=['path'=>$store->flowMatches((int)$p['id'],$node['rules'])?'yes':'no'];$next=$node[$result['path']];break;
         case 'split':$bucket=hexdec(substr(hash('sha256',$run['id'].':'.$run['revision_id'].':'.$node['id']),0,8))%100;$result=['bucket'=>$bucket,'path'=>$bucket<$node['percent']?'yes':'no'];$next=$node[$result['path']];break;
+        case 'task':
+            $result=['task_id'=>audienceFlowCreateTask($store,$d,$node,(int)$p['id'],$now)];
+            break;
         case 'tag':case 'group':
             $kind=$node['type'];$key=$kind==='tag'?'tag_id':'option_id';$ids=$kind==='tag'?$person['tag_ids']:$person['group_ids'];$present=in_array((int)$node[$key],$ids,true);
             if($present!==!$node['remove'])$store->mutatePerson((int)$p['id'],(int)$p['version'],$node['remove']?'un'.$kind:$kind,[$key=>$node[$key]]);
@@ -169,12 +232,18 @@ function processAudienceFlows(mysqli $db,int $limit=25,?int $now=null): int
             $store->transaction(function()use($store,$flow,$d,$now):void{
                 $cursor=audienceJson($flow['cursor_json']);
                 $triggers=[$d['trigger'],...($d['additional_triggers']??[])];
-                foreach($triggers as$index=>$trigger)if(in_array($trigger['type'],['date','birthday','anniversary'],true)){
-                    $dateKey=$index?'date_'.$index:'date';$dateCursor=['date'=>$cursor[$dateKey]??0];
-                    audienceFlowDateEntries($store,$flow,array_replace($d,['trigger'=>$trigger]),$dateCursor,$now);$cursor[$dateKey]=$dateCursor['date'];
+                foreach($triggers as$index=>$trigger)if(in_array($trigger['type'],['date','birthday','anniversary','gift_lapsed','gift_anniversary'],true)){
+                    audienceFlowDateEntries($store, $flow, array_replace($d,['trigger'=>$trigger]), $cursor, $now, $index);
                 }
                 foreach(audienceFlowEvents($store,$cursor)as$event){
                     $cursor[$event['source']]=$event['id'];
+                    if (isset($cursor['giving_after'])) {
+                        $key=audienceFlowGivingKey($store,$triggers,$event,$cursor['giving_after'],$now);
+                        if ($key!==null) {
+                            audienceFlowEnroll($store,$flow,$d,$event['contact'],$key,$now);
+                            continue;
+                        }
+                    }
                     if($event['type']==='email_complaint'&&$event['id']<=($cursor['complaint_after'][$event['source']]??0))continue;
                     foreach($triggers as$trigger)if(audienceFlowEventMatches($trigger,$event)){audienceFlowEnroll($store,$flow,$d,$event['contact'],$event['source'].':'.$event['id'],$now);break;}
                 }

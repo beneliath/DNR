@@ -11,6 +11,11 @@ import subprocess
 import sys
 import tempfile
 import time
+import zipfile
+
+import release_image_reviews
+from deployment_notice import SAVE_WINDOW_SECONDS, earliest_save_window
+from release_timestamp import release_clock
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -78,8 +83,30 @@ def milestone(message):
     print(f'RELEASE: {message}', flush=True)
 
 
+def project_cutover(timings, phase, elapsed=0, guide_seconds=0):
+    """Report an advisory forecast only. The host owns the actual save deadline."""
+    if not timings:
+        return
+    # Keep time for publication, host preflight and image pulls after CI.
+    publication = 3 * 60
+    if phase == 'PR':
+        remaining = max(60, timings['pre_merge'] - elapsed) + timings['post_merge']
+    elif phase == 'CI':
+        remaining = max(publication + 60, timings['post_merge'] - elapsed)
+    else:
+        remaining = publication
+    countdown = max(time.time() + remaining + guide_seconds, earliest_save_window())
+    cutover = countdown + SAVE_WINDOW_SECONDS
+    maintenance = timings['maintenance']
+    override = os.environ.get('DNR_MAINTENANCE_ESTIMATE_MINUTES', '')
+    if re.fullmatch('[0-9]{1,3}', override) and 5 <= int(override) <= 240:
+        maintenance = int(override) * 60
+    milestone(f'Projected save window {release_clock(countdown)}, cut-over {release_clock(cutover)}, '
+              f'sign-in {release_clock(cutover + maintenance)}')
+
+
 def require_tools():
-    missing = [name for name in ('git', 'gh', 'ssh', 'scp', 'python3') if not shutil.which(name)]
+    missing = [name for name in ('git', 'gh', 'ssh', 'scp', 'python3', 'docker') if not shutil.which(name)]
     if missing:
         raise ValueError('Missing release tools: ' + ', '.join(missing))
 
@@ -120,6 +147,8 @@ def quick_preflight():
     run(['git', 'diff', '--check'])
     run(['gh', 'auth', 'status'], capture=True)
     run(['php', 'tests/minified_assets_test.php'], capture=True)
+    for test in ('ui_label_title_case_test.php', 'label_punctuation_test.php'):
+        run(['php', 'tests/' + test])
     remote_heads = [git('ls-remote', '--exit-code', remote, 'refs/heads/main').split()[0]
                     for remote in EXPECTED_REMOTES]
     if len(set(remote_heads)) != 1:
@@ -138,6 +167,7 @@ def quick_preflight():
     if result.returncode:
         raise ValueError(result.stderr.strip() or 's1 deployment preflight failed')
     milestone('Quick deployment preflight passed: ' + result.stdout.strip())
+    return json.loads(result.stdout)
 
 
 def guide_changed_since(commit, paths=GUIDE_PATHS):
@@ -181,12 +211,17 @@ def verify_guide_if_changed(commit):
     if not guide_changed_since(commit):
         milestone('Comprehensive Guide unchanged since the deployed revision')
         return
-    milestone('Verifying the changed Comprehensive Guide')
-    run(['python3', 'scripts/manual/verify.py'])
+    milestone('Building and verifying the changed Comprehensive Guide for this release')
+    run([sys.executable, 'scripts/manual/build.py'])
+    run([sys.executable, 'scripts/manual/verify.py'])
     version = (ROOT / 'VERSION').read_text().strip()
     report = json.loads((ROOT / 'docs/user-manual/verification.json').read_text())
     if report.get('release', {}).get('version') != version:
         raise ValueError('Changed Comprehensive Guide does not identify release ' + version)
+    shutil.copyfile(ROOT / 'output/pdf/moed-comprehensive-user-manual.pdf',
+                    ROOT / 'src/assets/docs/moed-comprehensive-user-manual.pdf')
+    run([sys.executable, 'scripts/ai_help/index_comprehensive_manual.py'])
+    run(['node', 'scripts/build-asset-manifest.mjs'])
 
 
 def prepare_message_monkey_guide_if_changed(commit):
@@ -242,8 +277,10 @@ def open_or_update_pr(branch, title, body):
     return {'number': int(number), 'url': url}
 
 
-def wait_for_pr(pr, head, timeout_minutes):
+def wait_for_pr(pr, head, timeout_minutes, timings=None):
     milestone(f'Waiting for protected checks on PR #{pr}')
+    started = time.monotonic()
+    project_cutover(timings, 'PR')
     deadline = time.monotonic() + timeout_minutes * 60
     next_update = time.monotonic() + 300
     while time.monotonic() < deadline:
@@ -261,6 +298,7 @@ def wait_for_pr(pr, head, timeout_minutes):
         if time.monotonic() >= next_update:
             pending = [check['name'] for check in checks if check['bucket'] == 'pending']
             milestone('PR checks still running' + (': ' + ', '.join(pending) if pending else ''))
+            project_cutover(timings, 'PR', time.monotonic() - started)
             next_update = time.monotonic() + 300
         time.sleep(30)
     else:
@@ -290,8 +328,10 @@ def find_main_ci(commit):
     raise TimeoutError('Final-main CI did not start within five minutes')
 
 
-def wait_for_main_ci(run_id, timeout_minutes):
+def wait_for_main_ci(run_id, timeout_minutes, timings=None):
     milestone(f'Waiting internally for final-main CI run {run_id}')
+    started = time.monotonic()
+    project_cutover(timings, 'CI')
     deadline = time.monotonic() + timeout_minutes * 60
     next_update = time.monotonic() + 300
     while time.monotonic() < deadline:
@@ -306,6 +346,7 @@ def wait_for_main_ci(run_id, timeout_minutes):
         if time.monotonic() >= next_update:
             active = [job['name'] for job in state['jobs'] if job['status'] == 'in_progress']
             milestone('CI still running' + (': ' + ', '.join(active) if active else ''))
+            project_cutover(timings, 'CI', time.monotonic() - started)
             next_update = time.monotonic() + 300
         time.sleep(30)
     raise TimeoutError(f'Final-main CI exceeded {timeout_minutes} minutes')
@@ -333,9 +374,16 @@ def parse_args(argv=None):
         parser.error('--ci-timeout-minutes must be between 10 and 180')
     if not args.summary.strip() or '\n' in args.summary:
         parser.error('--summary must be one non-empty line')
+    try:
+        earliest_save_window()
+    except ValueError as exc:
+        parser.error(str(exc))
     if args.resume_version and not re.fullmatch(r'(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)', args.resume_version):
         parser.error('--resume-version must be x.y.z')
     return args
+
+
+RELEASE_ERRORS = (ValueError, KeyError, OSError, zipfile.BadZipFile, subprocess.SubprocessError)
 
 
 def main(argv=None):
@@ -347,7 +395,9 @@ def main(argv=None):
         print(json.dumps({
             'branch': branch,
             'bump': args.bump,
-            'stages': ['AI Coach source hashes', 'notice', 'prepare', 'commit', 'publish branch', 'protected PR checks',
+            'stages': ['AI Coach source hashes', 'preflight and UI labels', 'deployed inventory advisory check',
+                       'notice', 'prepare',
+                       'image reviews', 'guides', 'commit', 'publish branch', 'protected PR checks',
                        'merge', 'publish main', 'final-main CI', 'publish tag',
                        'retain qualified release' if args.qualify_only else 'verified backup and s1 deployment', 'receipt'],
             'polling': 'internal; one progress line every five minutes',
@@ -361,22 +411,37 @@ def main(argv=None):
     receipt = {}
     stage = 'quick deployment preflight'
     try:
-        quick_preflight()
-        stage = 'starting deployment notice'
-        notice_id = run(['scripts/deployment_notice.sh', 'start'], capture=True)
-        notice_started = True
-        milestone('Preparation notice active')
-        stage = 'preparing release metadata'
-        run(['git', 'fetch', 'origin'])
-        if not succeeds(['git', 'merge-base', '--is-ancestor', 'origin/main', 'HEAD']):
-            raise ValueError('Update the release branch to include current origin/main')
-        deployed = deployed_commit()
-        prepare_version(args, deployed)
+        evidence = quick_preflight()
+        timings = None if args.qualify_only else evidence.get('timings')
+        stage = 'screening deployed image inventories'
+        with release_image_reviews.verified_scan(evidence) as archive:
+            release_image_reviews.screen_deployed_images(ROOT, evidence, archive)
+            milestone('Deployed inventories checked for new advisories')
+            stage = 'starting deployment notice'
+            notice_id = run(['scripts/deployment_notice.sh', 'start'], capture=True)
+            notice_started = True
+            milestone('Preparation notice active')
+            stage = 'preparing release metadata'
+            run(['git', 'fetch', 'origin'])
+            if not succeeds(['git', 'merge-base', '--is-ancestor', 'origin/main', 'HEAD']):
+                raise ValueError('Update the release branch to include current origin/main')
+            deployed = deployed_commit()
+            if evidence['commit'] != deployed:
+                raise ValueError('Deployment changed during release preparation. Run preflight again.')
+            if timings:
+                # Budget the native-resolution builds separately from normal CI.
+                guide_seconds = (360 * guide_changed_since(deployed)
+                                 + 240 * guide_changed_since(deployed, MESSAGE_MONKEY_GUIDE_PATHS))
+                project_cutover(timings, 'PR', guide_seconds=guide_seconds)
+            prepare_version(args, deployed)
+            stage = 'checking image reviews'
+            version = (ROOT / 'VERSION').read_text().strip()
+            carried = release_image_reviews.prepare(ROOT, evidence, version, archive=archive)
+            milestone(f'Image reviews checked. Matched {carried} records against the prior qualified scan.')
         stage = 'verifying release guides'
         verify_guide_if_changed(deployed)
         prepare_message_monkey_guide_if_changed(deployed)
         run(['git', 'diff', '--check'])
-        version = (ROOT / 'VERSION').read_text().strip()
         title = f'Release {version}: {args.summary.strip().rstrip(".")}'
         run(['git', 'add', '-A'])
         staged = not succeeds(['git', 'diff', '--cached', '--quiet'])
@@ -392,7 +457,7 @@ def main(argv=None):
         stage = 'protected PR checks and merge'
         pr = open_or_update_pr(branch, title, release_body(version, args.summary.strip()))
         milestone('Release PR: ' + pr['url'])
-        merged = wait_for_pr(pr['number'], head, args.ci_timeout_minutes)
+        merged = wait_for_pr(pr['number'], head, args.ci_timeout_minutes, timings)
         milestone(f'PR #{pr["number"]} merged as {merged[:12]}')
         run(['git', 'fetch', 'origin'])
         run(['git', 'switch', 'main'])
@@ -404,8 +469,9 @@ def main(argv=None):
             run(['git', 'push', remote, f'{merged}:refs/heads/main'])
         stage = 'final-main CI and image qualification'
         ci = find_main_ci(merged)
-        wait_for_main_ci(ci['databaseId'], args.ci_timeout_minutes)
+        wait_for_main_ci(ci['databaseId'], args.ci_timeout_minutes, timings)
         milestone('Final-main CI and immutable image qualification passed')
+        project_cutover(timings, 'publication')
         with tempfile.TemporaryDirectory(prefix='dnr-release-') as directory:
             release_directory = Path(directory)
             run(['gh', 'run', 'download', str(ci['databaseId']), '--name', f'release-{merged}', '--dir', release_directory])
@@ -427,7 +493,7 @@ def main(argv=None):
         completed = True
         milestone(f'{"Release qualified; s1 unchanged" if args.qualify_only else "Deployment verified"}; receipt {receipt_path}')
         print(json.dumps(receipt, indent=2, sort_keys=True))
-    except (ValueError, TimeoutError, subprocess.CalledProcessError) as error:
+    except RELEASE_ERRORS as error:
         write_receipt({'status': 'failed', 'stage': stage, 'error': str(error)})
         raise
     finally:
@@ -438,5 +504,5 @@ def main(argv=None):
 if __name__ == '__main__':
     try:
         main()
-    except (ValueError, TimeoutError, subprocess.CalledProcessError) as error:
+    except RELEASE_ERRORS as error:
         raise SystemExit(str(error))

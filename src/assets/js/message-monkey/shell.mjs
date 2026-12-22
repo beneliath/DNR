@@ -38,14 +38,6 @@ export function initializeMessageMonkeyShell() {
     });
     // Never reuse browser form history from the rest of MOED. Explicit credential hints remain intact.
     $$('form:not([autocomplete]), input:not([autocomplete]), textarea:not([autocomplete])').forEach(control => control.setAttribute('autocomplete', 'off'));
-    const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
-    const syncTheme = () => {
-        let savedTheme; try { savedTheme = localStorage.getItem('theme'); } catch (_) { /* Storage can be disabled. */ }
-        document.documentElement.classList.toggle('dark-mode', savedTheme === 'dark' || (!savedTheme && systemTheme.matches));
-    };
-    window.addEventListener('storage', event => { if (event.key === 'theme' || event.key === null) syncTheme(); });
-    window.addEventListener('pageshow', syncTheme);
-    systemTheme.addEventListener('change', syncTheme);
     const sidebarToggle = $('[data-sidebar-toggle]');
     const sidebarKey = 'moed:audience:sidebar-collapsed';
     const mobileNavigation = window.matchMedia(audienceMobileQuery);
@@ -60,7 +52,9 @@ export function initializeMessageMonkeyShell() {
         if (sidebarToggle) {
             sidebarToggle.setAttribute('aria-expanded', String(!collapsed));
             sidebarToggle.setAttribute('aria-label', collapsed ? 'Expand Navigation' : 'Minimize Navigation');
-            sidebarToggle.title = collapsed ? 'Expand Navigation' : 'Minimize Navigation';
+            sidebarToggle.dataset.audienceTooltip = collapsed
+                ? 'Show labels next to the sidebar icons.'
+                : 'Hide sidebar labels to make more room for the page.';
         }
         sidebarPosition();
     };

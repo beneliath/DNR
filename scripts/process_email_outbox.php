@@ -156,7 +156,8 @@ do {
             startEmailDelivery($conn, 'marketing_ses_alert_outbox', $queued['id'], $queued['claim_token']);
             deliverApplicationEmailWithSession(
                 $smtpSession, $message['recipient'], $message['subject'], $message['body'],
-                messageId: $queued['smtp_message_id'], budgetDb: $conn
+                messageId: $queued['smtp_message_id'], budgetDb: $conn,
+                progress: smtpDeliveryProgress($conn, 'marketing_ses_alert_outbox', $queued['id'], $queued['claim_token'])
             );
             $accepted = true;
             completeQueuedAudienceSesAlert($conn, $queued['id'], $queued['claim_token']);
@@ -198,7 +199,8 @@ do {
                 $message['recipient'],
                 $message['subject'],
                 $message['body'],
-                messageId: $queued['smtp_message_id'], budgetDb: $conn
+                messageId: $queued['smtp_message_id'], budgetDb: $conn,
+                progress: smtpDeliveryProgress($conn, 'email_outbox', $queued['id'], $queued['claim_token'])
             );
             $accepted = true;
             $conn->begin_transaction();
@@ -261,7 +263,8 @@ do {
                 '',
                 is_string($message['html_body'] ?? null) ? $message['html_body'] : null,
                 messageId: $queued['smtp_message_id'],
-                attachments: $message['inline_images'], budgetDb: $conn
+                attachments: $message['inline_images'], budgetDb: $conn,
+                progress: smtpDeliveryProgress($conn, 'notification_outbox', $queued['id'], $queued['claim_token'])
             );
             $accepted = true;
             completeQueuedNotificationEmail($conn, $queued['id'], $queued['claim_token']);
@@ -308,7 +311,8 @@ do {
                 $message['body'],
                 $message['reply_to'],
                 visibleRecipients: $message['visible_recipients'],
-                messageId: $queued['smtp_message_id'], budgetDb: $conn
+                messageId: $queued['smtp_message_id'], budgetDb: $conn,
+                progress: smtpDeliveryProgress($conn, 'engagement_email_deliveries', $queued['id'], $queued['claim_token'])
             );
             $accepted = true;
             completeQueuedEngagementEmail($conn, $queued['id'], $queued['claim_token']);
@@ -359,7 +363,8 @@ do {
                 htmlBody: $message['html_body'],
                 visibleRecipients: $message['visible_recipients'],
                 messageId: $queued['smtp_message_id'],
-                attachments: [...$attachments, ...$message['inline_images']], budgetDb: $conn
+                attachments: [...$attachments, ...$message['inline_images']], budgetDb: $conn,
+                progress: smtpDeliveryProgress($conn, 'reimbursement_email_deliveries', $queued['id'], $queued['claim_token'])
             );
             $accepted = true;
             completeQueuedReimbursementEmail($conn, $queued['id'], $queued['claim_token']);

@@ -12,8 +12,8 @@ try{for(const dark of [false,true])for(const width of [390,1600]){
  for(const view of ['surveys','preferences','landing-pages','form-settings']){
   await page.goto('https://brand.test/audience.php?view='+view);await page.mouse.move(0,0);const create=page.locator('.audience-actions a.primary').first();
   const button=await create.count()?create:page.locator('a.audience-button.primary').first();
-  assert.deepEqual(await button.evaluate(el=>({bg:getComputedStyle(el).backgroundColor,color:getComputedStyle(el).color})),{bg:'rgb(0, 124, 137)',color:'rgb(255, 255, 255)'});
-  await button.hover();assert.deepEqual(await button.evaluate(el=>({bg:getComputedStyle(el).backgroundColor,color:getComputedStyle(el).color})),{bg:'rgb(0, 105, 115)',color:'rgb(255, 255, 255)'});checks+=2;
+  assert.deepEqual(await button.evaluate(el=>({bg:getComputedStyle(el).backgroundColor,color:getComputedStyle(el).color})),{bg:dark?'rgb(100, 88, 220)':'rgb(81, 70, 206)',color:'rgb(255, 255, 255)'});
+  await button.hover();assert.deepEqual(await button.evaluate(el=>({bg:getComputedStyle(el).backgroundColor,color:getComputedStyle(el).color})),{bg:dark?'rgb(85, 72, 203)':'rgb(62, 52, 180)',color:'rgb(255, 255, 255)'});checks+=2;
  }
  await page.goto('https://brand.test/audience.php?view=brand');
  const form=page.locator('[data-brand-form]'),save=page.locator('[data-brand-save]');assert.equal(await save.count(),2);assert.equal(await page.locator('.brand-save-unsaved').count(),0);checks+=2;
@@ -39,8 +39,8 @@ try{for(const dark of [false,true])for(const width of [390,1600]){
    '<div class="designer-color-dialog"><footer><button class="primary">Create designer</button></footer></div>'
   ].join('');document.querySelector('.audience-page-body').append(matrix);});
   for(const button of await page.locator('#primary-button-matrix .primary').all()){
-   await page.mouse.move(0,0);assert.deepEqual(await button.evaluate(el=>({bg:getComputedStyle(el).backgroundColor,color:getComputedStyle(el).color})),{bg:'rgb(0, 124, 137)',color:'rgb(255, 255, 255)'});
-   await button.hover();assert.deepEqual(await button.evaluate(el=>({bg:getComputedStyle(el).backgroundColor,color:getComputedStyle(el).color})),{bg:'rgb(0, 105, 115)',color:'rgb(255, 255, 255)'},await button.textContent());checks+=2;
+   await page.mouse.move(0,0);assert.deepEqual(await button.evaluate(el=>({bg:getComputedStyle(el).backgroundColor,color:getComputedStyle(el).color})),{bg:dark?'rgb(100, 88, 220)':'rgb(81, 70, 206)',color:'rgb(255, 255, 255)'});
+   await button.hover();assert.deepEqual(await button.evaluate(el=>({bg:getComputedStyle(el).backgroundColor,color:getComputedStyle(el).color})),{bg:dark?'rgb(85, 72, 203)':'rgb(62, 52, 180)',color:'rgb(255, 255, 255)'},await button.textContent());checks+=2;
   }
  }
  await page.goto('https://brand.test/audience.php?view=brand&role=editor');assert.equal(await save.first().isDisabled(),true);assert.equal(await save.last().isDisabled(),true);checks++;

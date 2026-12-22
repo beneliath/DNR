@@ -205,7 +205,18 @@ html.dark-mode .dashboard-page {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 18px;
+}
+
+.dashboard-primary-grid {
     align-items: start;
+}
+
+/* Share header and list heights, including when only one heading has pagination. */
+.dashboard-attention-grid > .dashboard-panel {
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    row-gap: 0;
 }
 
 .dashboard-panel {
@@ -218,8 +229,7 @@ html.dark-mode .dashboard-page {
 }
 
 .dashboard-panel#financial-closeouts {
-    border-color: color-mix(in srgb, var(--warning) 45%, var(--border));
-    background: var(--warning-subtle) !important;
+    background: color-mix(in srgb, var(--iris-tint) 55%, var(--surface)) !important;
 }
 
 .dashboard-panel-heading {

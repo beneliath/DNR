@@ -31,7 +31,7 @@ function processAudienceLifecycle(mysqli $db,?callable $progress=null):void
                 $rows=$db->execute_query("SELECT r.* FROM marketing_campaign_recipients r WHERE r.delivery_id=? AND r.state='accepted' AND r.phase<>'resend' $engagementWhere AND r.id>? ORDER BY r.id LIMIT 200",[...($membershipOnly?[$job['id']]:[$job['id'],$kind]),$last])->fetch_all(MYSQLI_ASSOC);
                 foreach($rows as$r){$last=(int)$r['id'];if(isset($snapshot['resend_allowed_ids'])&&!in_array((int)$r['contact_id'],$snapshot['resend_allowed_ids'],true))continue;$sealed=json_decode(\Dnr\Security\ApplicationKey::open($r['context_ciphertext']),true,64,JSON_THROW_ON_ERROR);
                     if(!empty($snapshot['resend_membership_frozen'])&&empty($sealed['resend_allowed']))continue;
-                    $sealed['token']=bin2hex(random_bytes(32));$mid='<resend-'.bin2hex(random_bytes(20)).'@message-monkey.invalid>';
+                    $sealed['token']=bin2hex(random_bytes(32));$mid=audienceCampaignMessageId($snapshot,'resend');
                     $db->execute_query("INSERT IGNORE INTO marketing_campaign_recipients(audience_id,delivery_id,contact_id,email_hash,context_ciphertext,token_hash,message_id,next_attempt_at,variant_key,phase,original_recipient_id) VALUES (1,?,?,?,?,?,?,UTC_TIMESTAMP(),?,'resend',?)",[$job['id'],$r['contact_id'],$r['email_hash'],\Dnr\Security\ApplicationKey::seal(json_encode($sealed,JSON_THROW_ON_ERROR)),hash('sha256',$sealed['token']),$mid,$r['variant_key'],$r['id']]);$n+=$db->affected_rows;
                 }
                 }while(count($rows)===200);
@@ -53,10 +53,11 @@ function processAudienceServiceMail(mysqli $db,int $limit=5,?callable $deliver=n
     for($i=0;$i<min(20,max(1,$limit));$i++){
         $db->begin_transaction();try{$job=$db->query("SELECT * FROM marketing_service_mail WHERE audience_id=1 AND state='queued' AND next_attempt_at<=UTC_TIMESTAMP() AND expires_at>UTC_TIMESTAMP() ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED")->fetch_assoc();if(!$job){$db->commit();break;}$claim=bin2hex(random_bytes(16));$db->execute_query("UPDATE marketing_service_mail SET state='processing',attempts=attempts+1,claim_token=?,started_at=UTC_TIMESTAMP(),delivery_started_at=NULL WHERE id=?",[$claim,$job['id']]);$db->commit();}catch(Throwable $e){$db->rollback();throw $e;}
         $state='failed';$error='';$retry=gmdate('Y-m-d H:i:s',time()+120);$deferred=false;$started=false;$inboxLock=null;
-        $forward=$job['kind']==='inbox-forward';
+        $internal=$job['kind']==='inbox-forward';
         try{$payload=json_decode(\Dnr\Security\ApplicationKey::open($job['payload_ciphertext']),true,64,JSON_THROW_ON_ERROR);$message=$payload['message'];
+            $internal=$internal||($job['kind']==='inbox-alert'&&isset($message['inbox_reply_task_id']));
             if($job['kind']==='test')audienceDispatchWorkerReady($db,1,$payload['snapshot'],null,true);
-            elseif(!$forward)audienceSesWorkerReady($db,1,$message['from_email'],$message['ses_binding']??[]);
+            elseif(!$internal)audienceSesWorkerReady($db,1,$message['from_email'],$message['ses_binding']??[]);
             if($job['kind']==='confirmation'){$person=$db->execute_query('SELECT id,email,email_status,is_archived,deleted_at FROM marketing_contacts WHERE audience_id=1 AND id=?',[$job['contact_id']])->fetch_assoc();$challenge=$db->execute_query('SELECT id FROM marketing_consent_challenges WHERE service_mail_id=? AND used_at IS NULL AND expires_at>UTC_TIMESTAMP()',[$job['id']])->fetch_assoc();if(!$person||!$challenge||$person['deleted_at']||!audienceConfirmationArchiveAllowed($db,1,$person,(int)$challenge['id'])||$person['email_status']==='cleaned'||strtolower($person['email'])!==strtolower($message['email']))throw new DomainException('Confirmation is no longer eligible.');}
             if($job['kind']==='subscription-notice'){
                 $person=$db->execute_query("SELECT id FROM marketing_contacts WHERE audience_id=1 AND id=? AND email=? AND email_status='subscribed' AND is_archived=0 AND deleted_at IS NULL",[$job['contact_id'],$message['email']])->fetch_assoc();
@@ -68,24 +69,25 @@ function processAudienceServiceMail(mysqli $db,int $limit=5,?callable $deliver=n
             if($job['kind']==='audience-alert'){require_once __DIR__.'/audience_notification_runtime.php';$message=audienceChangeAlertReady($db,$message);}
             if(in_array($job['kind'],['inbox','inbox-alert','inbox-forward'],true)){
                 require_once __DIR__.'/audience_inbox_runtime.php';
-                if($job['kind']!=='inbox-alert'){$candidate='mm-inbox-1-'.(int)($message['inbox_thread_id']??0);if((int)$db->execute_query('SELECT GET_LOCK(?,0) acquired',[$candidate])->fetch_assoc()['acquired']!==1)throw new MailBudgetDeferredException(gmdate('Y-m-d H:i:s',time()+5),'This Inbox conversation is busy.');$inboxLock=$candidate;}
-                audienceInboxServiceReady($db,$job,$message);$message=audienceInboxDeliveryMessage($message);
+                if($job['kind']!=='inbox-alert'||$internal){$candidate='mm-inbox-1-'.(int)($message['inbox_thread_id']??0);if((int)$db->execute_query('SELECT GET_LOCK(?,0) acquired',[$candidate])->fetch_assoc()['acquired']!==1)throw new MailBudgetDeferredException(gmdate('Y-m-d H:i:s',time()+5),'This Inbox conversation is busy.');$inboxLock=$candidate;}
+                $message=audienceInboxServiceReady($db,$job,$message);
+                $message=audienceInboxDeliveryMessage($message);
             }
             $db->execute_query("UPDATE marketing_service_mail SET delivery_started_at=UTC_TIMESTAMP() WHERE id=? AND claim_token=? AND state='processing' AND delivery_started_at IS NULL",[$job['id'],$claim]);
             if($db->affected_rows!==1)throw new DomainException('The service delivery claim changed.');
             $started=true;$message['native_service_id']=(int)$job['id'];$message['claim_token']=$claim;if($job['kind']==='test')$message['ses_binding']=$payload['snapshot']['ses']??[];
-            $state=$forward?audienceInboxForwardViaSmtp($db,$message):$deliver($message,$job['kind']);
+            $state=$internal?audienceInboxInternalViaSmtp($db,$message):$deliver($message,$job['kind']);
             if(!in_array($state,['accepted','development'],true))throw new RuntimeException('Invalid mail receipt.');
         }catch(MailBudgetDeferredException $e){$state='queued';$retry=$e->retryAt;$error=$e->getMessage();$deferred=true;}
         catch(SmtpPreDataException $e){$state=(int)$job['attempts']<2?'queued':'failed';$error='SMTP connection failed before DATA.';}
         catch(SmtpResponseException $e){$state=$e->statusCode()<500&&(int)$job['attempts']<2?'queued':'failed';$error='The SMTP relay declined the request.';}
         catch(AudienceSesMessageException $e){$state='failed';$error=$e->getMessage();}
-        catch(DomainException|InvalidArgumentException $e){$state='failed';$error=$forward?'The forward is no longer eligible or the SMTP relay rejected it.':'The request is no longer eligible or SES rejected it.';}
-        catch(Throwable $e){$state=$started?'uncertain':'failed';$error=$started?($forward?'SMTP':'SES').' acceptance is uncertain. This message will not be replayed automatically.':'Unable to prepare this message.';}
+        catch(DomainException|InvalidArgumentException $e){$state='failed';$error=$internal?'The internal email is no longer eligible or the SMTP relay rejected it.':'The request is no longer eligible or SES rejected it.';}
+        catch(Throwable $e){$state=$started?'uncertain':'failed';$error=$started?($internal?'SMTP':'SES').' acceptance is uncertain. This message will not be replayed automatically.':'Unable to prepare this message.';}
         finally{if($inboxLock!==null)$db->execute_query('SELECT RELEASE_LOCK(?)',[$inboxLock]);}
         // A callback may arrive before a timed-out send returns. Its verified receipt
         // resolves acceptance just as a callback arriving after this pass would.
-        if(!$forward&&$state==='uncertain'&&audienceInboxInstalled($db)&&(int)$db->execute_query('SELECT COUNT(*) n FROM marketing_inbox_delivery_events WHERE audience_id=1 AND service_mail_id=?',[$job['id']])->fetch_assoc()['n']>0){$state='accepted';$error='';}
+        if(!$internal&&$state==='uncertain'&&audienceInboxInstalled($db)&&(int)$db->execute_query('SELECT COUNT(*) n FROM marketing_inbox_delivery_events WHERE audience_id=1 AND service_mail_id=?',[$job['id']])->fetch_assoc()['n']>0){$state='accepted';$error='';}
         $db->execute_query("UPDATE marketing_service_mail SET state=?,error_message=?,next_attempt_at=?,attempts=attempts-?,payload_ciphertext=IF(kind IN ('confirmation','subscription-notice') AND ?<>'queued','',payload_ciphertext),claim_token=NULL WHERE id=? AND claim_token=? AND state='processing'",[$state,$error,$retry,$deferred?1:0,$state,$job['id'],$claim]);$count++;
     }return $count;
 }

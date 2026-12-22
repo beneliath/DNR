@@ -39,23 +39,6 @@ function activeRolePreview()
     return authenticatedSuperAdmin() ? ($_SESSION['_role_preview'] ?? null) : null;
 }
 
-// The shared Account banner needs a profile, but this render test has no database.
-function applicationDatabaseConnection()
-{
-    return new class {
-        public function query(string $query): object
-        {
-            return new class {
-                public function fetch_assoc(): array
-                {
-                    return ['account_key' => currentAccountKey(), 'name' => 'Test Ministry',
-                        'settings' => '{}', 'version' => 1];
-                }
-            };
-        }
-    };
-}
-
 $_SERVER['PHP_SELF'] = '/contacts.php';
 $_SERVER['QUERY_STRING'] = 'status=archived&cursor=example';
 $_SESSION = [
@@ -72,11 +55,11 @@ expectHeaderScope($current_page === 2, 'The shared header must not overwrite a p
 expectHeaderScope($shell_current_page === 'contacts.php', 'The header should retain its own active-page state.');
 expectHeaderScope(
     substr_count($header_markup, 'class="app-brand-logo"') === 1
-        && str_contains($header_markup, 'src="assets/dnr-logo.svg?rev=sidebar-crop-1&amp;v=test"')
-        && str_contains($header_markup, 'data-theme-logo')
-        && str_contains($header_markup, 'data-dark-src="assets/dnr-logo-dark.svg?rev=sidebar-dark-1&amp;v=test"')
-        && str_contains($header_markup, 'width="228" height="39"'),
-    'The desktop sidebar should render one logo element with versioned light- and dark-theme sources.'
+        && str_contains($header_markup, 'class="app-brand-logo" data-theme-logo')
+        && str_contains($header_markup, '<noscript><img src="assets/dnr-logo-sidebar.svg?v=test"')
+        && str_contains($header_markup, 'data-light-src="assets/dnr-logo-sidebar.svg?v=test" data-dark-src="assets/dnr-logo-dark.svg?v=test"')
+        && str_contains($header_markup, 'width="168" height="39"'),
+    'The sidebar should use the sun or moon logo without changing the dark-background lettering.'
 );
 expectHeaderScope(
     str_contains($header_markup, 'data-nav-preference-cookie="dnr_sidebar_')
@@ -90,18 +73,19 @@ include __DIR__ . '/../src/templates/header.php';
 $saved_header_markup = ob_get_clean();
 unset($_COOKIE[$nav_cookie]);
 expectHeaderScope(
-    preg_match('/data-nav-group="work">\s*<summary>/', $saved_header_markup) === 1
-        && preg_match('/data-nav-group="schedule">\s*<summary>/', $saved_header_markup) === 1
-        && preg_match('/data-nav-group="relationships">\s*<summary>/', $saved_header_markup) === 1
-        && preg_match('/data-nav-group="administration" open>\s*<summary>/', $saved_header_markup) === 1,
+    preg_match('/data-nav-group="work">\s*<summary\s+data-tooltip="/', $saved_header_markup) === 1
+        && preg_match('/data-nav-group="schedule">\s*<summary\s+data-tooltip="/', $saved_header_markup) === 1
+        && preg_match('/data-nav-group="relationships">\s*<summary\s+data-tooltip="/', $saved_header_markup) === 1
+        && preg_match('/data-nav-group="administration" open>\s*<summary\s+data-tooltip="/', $saved_header_markup) === 1,
     'The server should render saved sidebar groups before the browser paints the next page.'
 );
 expectHeaderScope(
     substr_count($header_markup, 'class="mobile-brand-logo"') === 1
-        && str_contains($header_markup, 'src="assets/dnr-logo.svg?rev=mobile-crop-1&amp;v=test"')
+        && str_contains($header_markup, 'class="mobile-brand-logo" data-theme-logo')
+        && str_contains($header_markup, '<noscript><img src="assets/dnr-logo.svg?rev=mobile-crop-1&amp;v=test"')
         && str_contains($header_markup, 'data-light-src="assets/dnr-logo.svg?rev=mobile-crop-1&amp;v=test"')
         && str_contains($header_markup, 'data-dark-src="assets/dnr-logo-dark.svg?rev=mobile-dark-1&amp;v=test"')
-        && str_contains($header_markup, 'width="180" height="31"'),
+        && str_contains($header_markup, 'width="160" height="37"'),
     'The current theme-aware DNR logo should render in the mobile application bar.'
 );
 expectHeaderScope(!str_contains($header_markup, 'app-brand-copy'), 'The desktop sidebar should not retain the previous text-only brand.');
@@ -112,7 +96,7 @@ expectHeaderScope(
 );
 expectHeaderScope(
     preg_match(
-        '/id="nav-work">Work<\/h2>.*<span>Dashboard<\/span>.*<span>Tasks<\/span>.*<span>Booking Pipeline<\/span>.*<span>Inbox<\/span>.*id="nav-schedule">Schedule<\/h2>.*<span>Engagements<\/span>.*<span>Calendar<\/span>.*<span>Map<\/span>.*id="nav-relationships">Relationships<\/h2>.*<span>Organizations<\/span>.*<span>Contacts<\/span>.*id="nav-administration">Administration<\/h2>/s',
+        '/id="nav-work">Work<\/h2>.*<span>Dashboard<\/span>.*<span>Tasks<\/span>.*<span>Booking Pipeline<\/span>.*<span>Inbox<\/span>.*id="nav-schedule">Schedule<\/h2>.*<span>Engagements<\/span>.*<span>Media<\/span>.*<span>Calendar<\/span>.*<span>Map<\/span>.*id="nav-relationships">Relationships<\/h2>.*<span>Organizations<\/span>.*<span>Contacts<\/span>.*id="nav-administration">Administration<\/h2>/s',
         $header_markup
     ) === 1,
     'Navigation should group daily work, scheduling, relationships, and administration with Calendar in Schedule.'
@@ -183,12 +167,33 @@ foreach (['editor', 'reviewer'] as $non_admin_role) {
     include __DIR__ . '/../src/templates/header.php';
     $non_admin_markup = ob_get_clean();
     expectHeaderScope(
+        str_contains($non_admin_markup, 'data-can-manage-audience') === ($non_admin_role === 'editor'),
+        'Inbox, Subsplash Sync and Giving Dashboard shortcuts must follow the effective role.'
+    );
+    expectHeaderScope(
         !str_contains($non_admin_markup, 'class="role-preview-control"'),
         ucfirst($non_admin_role) . ' accounts must not see the Administrator role-preview control.'
     );
 }
 
 putenv('DNR_ACCOUNTS_ENABLED=1');
+$_SESSION = ['username' => 'Test User', 'role' => 'admin', 'authenticated_role' => 'admin', 'auth_complete' => true];
+ob_start();
+include __DIR__ . '/../src/templates/header.php';
+$account_admin_markup = ob_get_clean();
+expectHeaderScope(!str_contains($account_admin_markup, 'Switch Account'), 'Account administrators cannot switch accounts.');
+$_SESSION['is_superadmin'] = true;
+$_SERVER['PHP_SELF'] = '/accounts.php';
+ob_start();
+include __DIR__ . '/../src/templates/header.php';
+$superadmin_markup = ob_get_clean();
+$_SERVER['PHP_SELF'] = '/contacts.php';
+expectHeaderScope(
+    !str_contains($superadmin_markup, 'account-identity-banner')
+        && substr_count($superadmin_markup, 'href="accounts.php"') === 1
+        && preg_match('~data-nav-group="administration"[^>]*>(?:(?!</details>).)*href="accounts.php"[^>]*aria-current="page"[^>]*>\s*<svg.*?</svg><span>Switch Account</span>~s', $superadmin_markup) === 1,
+    'SuperAdmins get a single Switch Account link under Administration with the active page indicated.'
+);
 $_SESSION = [
     'username' => 'Test User',
     'role' => 'reviewer',
@@ -201,11 +206,10 @@ ob_start();
 include __DIR__ . '/../src/templates/header.php';
 $reviewer_preview_markup = ob_get_clean();
 expectHeaderScope(
-    str_contains($reviewer_preview_markup, '<section class="account-identity-banner"')
-        && strpos($reviewer_preview_markup, 'class="account-identity-banner"') < strpos($reviewer_preview_markup, 'class="role-preview-banner"')
-        && preg_match('/class="account-identity-switch-form".*name="role" value="superadmin".*name="return_to" value="accounts\\.php"/s', $reviewer_preview_markup) === 1
+    !str_contains($reviewer_preview_markup, 'account-identity-banner')
+        && preg_match('~data-nav-group="administration".*class="account-identity-switch-form".*name="role" value="superadmin".*name="return_to" value="accounts\.php".*<span>Switch Account</span>~s', $reviewer_preview_markup) === 1
         && !str_contains($reviewer_preview_markup, 'href="accounts.php"'),
-    'Account context stacks above Viewing As and switching requires the SuperAdmin return form.'
+    'Switch Account in role preview must leave preview via the SuperAdmin return form.'
 );
 expectHeaderScope(
     str_contains($reviewer_preview_markup, 'data-role-preview-banner')
@@ -223,8 +227,8 @@ expectHeaderScope(
         && !str_contains($reviewer_preview_markup, '<span>Users</span>')
         && !str_contains($reviewer_preview_markup, '<span>Database</span>')
         && !str_contains($reviewer_preview_markup, '<span>Network</span>')
-        && str_contains($reviewer_preview_markup, '<option value="reviewer" selected>Reviewer</option>'),
-    'Reviewer preview should hide Editor and Administrator navigation while retaining the preview control.'
+        && !str_contains($reviewer_preview_markup, 'data-preview-trigger'),
+    'Reviewer preview should hide Editor and Administrator navigation while retaining the return banner.'
 );
 
 $_SESSION = [
@@ -318,7 +322,7 @@ expectHeaderScope(
         && str_contains($login_markup, 'data-theme-logo')
         && str_contains($login_markup, "assetUrl(applicationBrandLogo('light') . '?rev=sidebar-crop-1')")
         && str_contains($login_markup, "assetUrl(applicationBrandLogo('dark') . '?rev=sidebar-dark-1')")
-        && str_contains($login_markup, 'width="320" height="55"'),
+        && str_contains($login_markup, 'width="320" height="74"'),
     'The login page should render one responsive DNR logo with light- and dark-theme sources.'
 );
 
@@ -328,7 +332,7 @@ expectHeaderScope(
         && str_contains($verification_markup, 'data-theme-logo')
         && str_contains($verification_markup, "assetUrl(applicationBrandLogo('light') . '?rev=sidebar-crop-1')")
         && str_contains($verification_markup, "assetUrl(applicationBrandLogo('dark') . '?rev=sidebar-dark-1')")
-        && str_contains($verification_markup, 'width="320" height="55"'),
+        && str_contains($verification_markup, 'width="320" height="74"'),
     'The verification page should render one responsive DNR logo with light- and dark-theme sources.'
 );
 
@@ -362,28 +366,35 @@ expectHeaderScope(
     'The footer project name and version should safely open the GitHub project page in a new tab.'
 );
 expectHeaderScope(
-    str_contains($footer_source, "'https://github.com/' . rawurlencode(\$footer_repository_owner)"),
-    'The footer author should safely open the GitHub profile in a new tab.'
-);
-expectHeaderScope(
     preg_match('/\.footer-link\s*\{[^}]*text-decoration:\s*none;/s', $modern_styles) === 1,
     'Footer links should not be underlined.'
 );
-expectHeaderScope(
-    str_contains($footer_source, 'class="footer-ascii-cat"')
-        && str_contains($footer_source, 'aria-label="ASCII Art Cat"')
-        && str_contains(preg_replace('/<\/?(?:a|button)\b[^>]*>/', '', $footer_source), "  (il),-''  (li),'  ((!.-'\n\nGenesis 49:9,10 ... Revelation 5:5")
-        && str_contains($footer_source, 'Do you see Him?'),
-    'The shared footer should leave one blank line between the ASCII cat and the Genesis/Revelation line.'
-);
-expectHeaderScope(
-    preg_match('/\.app-footer \.footer-ascii-cat\s*\{[^}]*margin:\s*2lh 0 0;/s', $modern_styles) === 1
-        && preg_match('/\.app-footer \.footer-ascii-cat\s*\{[^}]*font-family:\s*ui-monospace/s', $modern_styles) === 1
-        && preg_match('/\.app-footer \.footer-ascii-cat\s*\{[^}]*font-size:\s*clamp\(0\.45rem, 1\.935vw, 0\.522rem\);/s', $modern_styles) === 1
-        && preg_match('/\.app-footer \.footer-ascii-cat\s*\{[^}]*opacity:\s*0\.35;/s', $modern_styles) === 1
-        && preg_match('/\.app-footer \.footer-ascii-cat\s*\{[^}]*white-space:\s*pre;/s', $modern_styles) === 1,
-    'The ASCII cat should sit two lines below the copyright notice in a small, 35%-opacity, space-preserving monospace font.'
-);
+$originalScript = $_SERVER['SCRIPT_NAME'];
+foreach (['/dashboard.php', '/a/example/dashboard.php', '/contacts.php', '/a/example/audience.php', '/help.php'] as $script) {
+    $_SERVER['SCRIPT_NAME'] = $script;
+    ob_start();
+    include __DIR__ . '/../src/templates/app-footer.php';
+    $footer = ob_get_clean();
+    $dashboard = basename($script) === 'dashboard.php';
+    expectHeaderScope(
+        str_contains(strip_tags($footer), '&copy; ' . date('Y') . ' · ' . githubRepositoryParts()[1] . ' ')
+            && str_contains($footer, 'class="footer-link" href="' . githubRepositoryUrl() . '"'),
+        "Show the copyright year and linked project without the repository owner on $script."
+    );
+    expectHeaderScope(!str_contains($footer, 'footer-ascii-cat'), 'The old artwork has been removed.');
+    foreach ([
+        'class="footer-dedication"',
+        'Sub-creation of this app is dedicated to the Creator of the universe —<br>by Whom, through Whom, and for Whom all things were created, and in Whom all things consist.',
+        '<strong>His name is Jesus!</strong>',
+    ] as $marker) {
+        expectHeaderScope(substr_count($footer, $marker) === (int) $dashboard, "Only the MOED dashboard displays the dedication by default ($script).");
+    }
+    expectHeaderScope(
+        !$dashboard || str_ends_with(trim(strip_tags($footer)), 'His name is Jesus!'),
+        'The dedication ends with the bold closing sentence.'
+    );
+}
+$_SERVER['SCRIPT_NAME'] = $originalScript;
 expectHeaderScope(
     preg_match('/@media \(max-width: 860px\).*?\.mobile-app-bar\s*\{(?=[^}]*display:\s*flex\s*!important)(?=[^}]*background:\s*var\(--surface\)\s*!important)(?![^}]*backdrop-filter)[^}]*\}/s', $modern_styles) === 1,
     'The responsive mobile application bar should override the desktop hidden state with a solid theme surface.'
@@ -396,7 +407,7 @@ expectHeaderScope(
 expectHeaderScope(
     preg_match('/\.app-brand-logo\s*\{[^}]*width:\s*100%;[^}]*max-width:\s*100%;[^}]*height:\s*auto;/s', $modern_styles) === 1
         && preg_match('/\.auth-brand-logo\s*\{[^}]*width:\s*100%;[^}]*max-width:\s*320px;[^}]*height:\s*auto;/s', $modern_styles) === 1
-        && preg_match('/\.mobile-brand-logo\s*\{[^}]*width:\s*min\(100%, 180px\);[^}]*height:\s*auto;[^}]*max-height:\s*38px;/s', $modern_styles) === 1
+        && preg_match('/\.mobile-brand-logo\s*\{[^}]*width:\s*min\(100%, 160px\);[^}]*height:\s*auto;[^}]*max-height:\s*38px;/s', $modern_styles) === 1
         && preg_match('/html\.dark-mode \.app-sidebar nav\s*\{[^}]*background:\s*transparent\s*!important;/s', $modern_styles) === 1
         && preg_match('/\.auth-brand-copy strong\s*\{[^}]*font-size:\s*2\.53125rem;/s', $modern_styles) === 1,
     'The desktop, mobile, and authentication logos should scale cleanly and adapt to dark mode.'
@@ -409,10 +420,11 @@ expectHeaderScope(
     'Admin navigation should use accessible burnt-orange colors in light and dark themes.'
 );
 expectHeaderScope(
-    preg_match('/html body \.role-preview-control \.role-preview-fields select,\s*html body \.role-preview-control \.role-preview-fields button\s*\{[^}]*height:\s*36px\s*!important;[^}]*align-self:\s*center;/s', $modern_styles) === 1
-        && preg_match('/html body \.role-preview-control \.role-preview-fields button\s*\{[^}]*align-items:\s*center;[^}]*justify-content:\s*center;/s', $modern_styles) === 1
-        && preg_match('/\.role-preview-control small\s*\{[^}]*text-align:\s*left;/s', $modern_styles) === 1,
-    'The role-preview Apply button should match the adjacent dropdown height and center its label.'
+    !str_contains($admin_preview_markup, 'role-preview-disclosure')
+        && str_contains($admin_preview_markup, 'data-preview-trigger')
+        && !str_contains($header_markup, 'data-preview-trigger')
+        && preg_match('~</header>\s*<dialog [^>]*id="role-preview-dialog".*<form method="post" action="role_preview.php".*name="return_to".*id="role-preview-role".*data-cancel-preview.*>Apply</button>.*</dialog>~s', $admin_preview_markup) === 1,
+    'Only a SuperAdmin with Administration navigation gets the preview shortcut and a dialog outside the sidebar.'
 );
 expectHeaderScope(
     str_contains($theme_source, "document.querySelectorAll('[data-theme-logo]')")

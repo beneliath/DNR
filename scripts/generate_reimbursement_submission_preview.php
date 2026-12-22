@@ -4,7 +4,7 @@ declare(strict_types=1);
 if (PHP_SAPI !== 'cli') exit('CLI only.');
 $root = dirname(__DIR__);
 putenv('DNR_CONFIG_FILE=' . $root . '/deployments/moed/application.yaml');
-putenv('DNR_PUBLIC_BASE_URL=http://localhost:8080');
+putenv('DNR_PUBLIC_BASE_URL=https://moed.example.test');
 require_once $root . '/vendor/autoload.php';
 require_once $root . '/src/reimbursement_helpers.php';
 require_once $root . '/src/reimbursement_submission_helpers.php';
@@ -30,9 +30,8 @@ foreach ($examples as $index => [$merchant, $description, $number, $account, $am
     $context['receipts'][] = ['expense_id' => $id, 'id' => $id, 'filename' => $filename, 'content_type' => 'application/pdf'];
 }
 $message = reimbursementSubmissionMessage($context);
-$logo = $root . '/src/' . ltrim(applicationBrandEmailLogo(), '/');
-$html = str_replace(applicationPublicUrl(applicationBrandEmailLogo()),
-    'data:' . mime_content_type($logo) . ';base64,' . base64_encode(file_get_contents($logo)), $message['html_body']);
+require_once __DIR__ . '/reimbursement_preview_artwork.php';
+$html = reimbursementPreviewArtwork($message['html_body']);
 $destination = $argv[1] ?? $root . '/output/reimbursement-submission/sample-email.html';
 if (!is_dir(dirname($destination))) mkdir(dirname($destination), 0755, true);
 file_put_contents($destination, $html);

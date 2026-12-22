@@ -160,6 +160,21 @@ fi
 # A provisioned tunnel identity opts this host into ai coach on every release.
 # The key is never mounted into web or database workers.
 coach_compose_environment=$(docker compose -f docker-compose.yaml config --environment)
+case "$mode" in
+    production-ubuntu-proton*|prod-ubuntu-proton*)
+        # A second login opts in only on the host that owns the correspondence account.
+        correspondence_user=$(printf '%s\n' "$coach_compose_environment" | sed -n 's/^DNR_CORRESPONDENCE_IMAP_USERNAME=//p')
+        donor_file=$(printf '%s\n' "$coach_compose_environment" | sed -n 's/^DNR_DONOR_CORRESPONDENCE_FILE=//p')
+        if [ -n "$donor_file" ]; then
+            [ -n "$correspondence_user" ] || { echo 'Donor mail requires the correspondence Bridge.' >&2; exit 1; }
+            [ -s "$donor_file" ] || { echo 'The private donor correspondence file is missing or empty.' >&2; exit 1; }
+            set -- -f docker-compose.donor-correspondence.yaml "$@"
+        fi
+        if [ -n "$correspondence_user" ]; then
+            set -- --profile correspondence "$@"
+        fi
+        ;;
+esac
 coach_key_file=$(printf '%s\n' "$coach_compose_environment" | sed -n 's/^DNR_AI_COACH_SSH_KEY_FILE=//p')
 coach_hosts_file=$(printf '%s\n' "$coach_compose_environment" | sed -n 's/^DNR_AI_COACH_KNOWN_HOSTS_FILE=//p')
 unset coach_compose_environment
@@ -173,7 +188,13 @@ if [ -s "$coach_key_file" ]; then
 fi
 # Reimbursement receipt previews are part of every production application release.
 case "$mode" in
-    production*|prod*) set -- --profile reimbursements "$@" ;;
+    production*|prod*)
+        export DNR_DOCUMENT_SCANNING=1
+        export DNR_OUTBOUND_EMAIL_POLICY_DEFAULT=0
+        set -- --profile reimbursements --profile scanning "$@" ;;
+esac
+case "$mode" in
+    development*"-smtp"*|dev*"-smtp"*) set -- -f docker-compose.dev-smtp.yaml "$@" ;;
 esac
 case "$mode" in
     development|dev)

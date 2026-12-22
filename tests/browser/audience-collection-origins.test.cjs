@@ -1,4 +1,5 @@
 'use strict';
+const {expandHeadingActions}=require('./helpers/responsive-workspace.cjs');
 // Real editor templates and bundles; synthetic publish responses, no database or mail.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{execFileSync}=require('node:child_process');
 const {chromium}=require(process.env.DNR_PLAYWRIGHT_MODULE||'playwright');
@@ -36,6 +37,7 @@ try{for(const kind of ['popup','embedded'])for(const dark of [false,true])for(co
     assert.match(await page.locator('[data-collection-embed-code]').inputValue(),/^<script/);
     assert.equal(await page.locator('[data-copy-collection-embed]').isDisabled(),true);checks+=2;
     await page.locator('[data-collection-rail="design"]').click();await page.locator('[data-doc="title"]').fill('Keep my unsaved heading');
+    await expandHeadingActions(page);
     await page.locator('[data-collection-focus-preview]').click();
     const top=await page.locator('.collection-editor-top').evaluate(el=>el.getBoundingClientRect().top);
     const publish=page.locator('[data-open-dialog="collection-publish"]'),dialog=page.locator('#collection-publish');
@@ -48,8 +50,16 @@ try{for(const kind of ['popup','embedded'])for(const dark of [false,true])for(co
     assert.equal(await input.evaluate(el=>getComputedStyle(el).outlineWidth),'2px');
     assert.equal(posts.length,0);assert.equal(JSON.parse(await page.locator('[data-collection-document]').inputValue()).title,'Keep my unsaved heading');checks+=8;
     const geometry=await input.evaluate(el=>{const field=el.getBoundingClientRect(),pane=el.closest('form').getBoundingClientRect();return {visible:field.top>=pane.top&&field.bottom<=pane.bottom,scroll:scrollY,bodyOverflow:document.documentElement.scrollHeight>innerHeight+1};});
-    assert.equal(geometry.visible,true);assert.equal(geometry.scroll,0);assert.equal(geometry.bodyOverflow,false);
-    assert.equal(await page.locator('.collection-editor-top').evaluate(el=>el.getBoundingClientRect().top),top);checks+=4;
+    assert.equal(geometry.visible,true);
+    if(width===390){
+        const box=await input.boundingBox();assert(box.y>0&&box.y+box.height<=1000);
+        assert.equal(await page.locator('.collection-preview').isVisible(),false);
+        assert(await input.evaluate(el=>{const r=el.getBoundingClientRect();return document.elementFromPoint(r.x+5,r.y+5)===el;}));
+    }else{
+        assert.equal(geometry.scroll,0);assert.equal(geometry.bodyOverflow,false);
+        assert.equal(await page.locator('.collection-editor-top').evaluate(el=>el.getBoundingClientRect().top),top);
+    }
+    checks+=4;
     await input.fill('https://website.example');assert.equal(await error.isHidden(),true);assert.equal(await input.getAttribute('aria-invalid'),null);checks+=2;
     await publish.click();await dialog.getByRole('button',{name:'Publish',exact:true}).click();
     await page.waitForFunction(()=>!document.querySelector('.collection-publish-pending'));
@@ -63,6 +73,7 @@ try{for(const kind of ['popup','embedded'])for(const dark of [false,true])for(co
     assert.equal(await input.getAttribute('aria-invalid'),'true');assert.equal(await page.locator('[data-collection-tab="setup"]').getAttribute('aria-pressed'),'true');
     assert.equal(JSON.parse(await page.locator('[data-collection-document]').inputValue()).title,'Recovered unsaved heading');checks+=4;
     // Origins stay optional when saving a draft, including after a publication error.
+    await expandHeadingActions(page);
     await page.locator('[data-collection-save]').first().click();await page.waitForFunction(()=>!document.querySelector('.collection-save-unsaved'));
     assert.equal(posts.at(-1).action,'collection_save');assert.deepEqual(JSON.parse(posts.at(-1).document_json).origins,[]);checks+=2;
     assert.deepEqual(errors,[]);checks++;await page.close();

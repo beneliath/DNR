@@ -23,15 +23,32 @@ foreach(['reviewer','editor','admin'] as $role){
     manualExpect($xpath->query('//*[@data-manual-search and @type="search"]')->length===1,'Manual search has a search input');
     manualExpect($xpath->query('//*[@data-manual-status and @aria-live="polite"]')->length===1,'Search exposes accessible result status');
     manualExpect($xpath->query('//*[@data-manual-empty-clear]')->length===1,'An empty search can be cleared');
+    manualExpect(str_contains($html, 'Hover over a sidebar entry or use <kbd>Tab</kbd>')
+        && str_contains($html, 'Press <kbd>Esc</kbd> to dismiss the tooltip.')
+        && str_contains($html, 'keys beside the menu label'), 'The guide explains sidebar tooltips and shortcuts');
+    manualExpect(str_contains($html, 'set up Subsplash API access under <strong>Connect Subsplash Giving</strong>'), 'The guide identifies where authorized administrators configure Subsplash');
+    foreach (['Command + Shift + Period', 'Command + Shift + I', 'Command + Shift + Z', 'Command + Shift + Comma', 'Control + Command + R', 'Control + Command + S', 'Control + Command + L'] as $shortcut) {
+        manualExpect(str_contains($html, "<kbd>$shortcut</kbd>"), "Missing keyboard shortcut for $shortcut");
+    }
     manualExpect($xpath->query('//figure[contains(@class,"manual-visual")]')->length===9,'Nine workflows have visual summaries');
     manualExpect($xpath->query('//figure[contains(@class,"manual-action-legend")]//li')->length===6,'The guide illustrates the six common actions');
     manualExpect($xpath->query('//figure[contains(@class,"manual-action-legend")]//svg')->length===6,'Every illustrated action has its real icon');
     manualExpect($xpath->query('//*[contains(@class,"is-current-role")]')->length===1,'Role cards highlight the current role');
     manualExpect($xpath->query('//ol[contains(@class,"manual-steps")]')->length>=8,'Procedures use accessible numbered step trails');
     foreach(['assets/css/pages/audience-manual.min.css','assets/js/user-manual.min.js'] as $asset)manualExpect(str_contains($html,$asset),'Production manual assets are included');
+    manualExpect(str_contains($html, 'All Activity</strong> for the <strong>Last 90 Days') && str_contains($html, 'counts individual donations across all pages'), 'Overview defaults and lifetime counts are explained');
+    manualExpect(str_contains($html, 'latest matching message') && str_contains($html, 'Internal Inbox notes and attachments are outside this search'), 'Workspace search scope and destinations are explained');
+    foreach (['home', 'message-jump', 'connection-search', 'profile', 'connection-notes', 'correspondence', 'conversation', 'inbox-forward', 'inbox-assign', 'inbox-note-thread', 'subsplash-activity', 'giving-dashboard', 'donate-block', 'campaign-giving', 'giving-trigger'] as $example) {
+        $images = $xpath->query('//figure[@class="manual-screenshot"]/a[@target="_blank"]/img[contains(@src,"/' . $example . '.png") and @alt!="" and @loading="lazy"]');
+        manualExpect($images->length === 1 && is_file(__DIR__ . "/../src/assets/docs/examples/$example.png"), "Illustrated $example topic for $role");
+    }
     $pdfLink=$xpath->query('//a[contains(@href,"assets/docs/message-monkey-comprehensive-user-guide.pdf")]');
     manualExpect($pdfLink->length===1&&$pdfLink->item(0)->getAttribute('target')==='_blank','Every role can open the comprehensive PDF guide in a new tab');
     $guideLinks=$xpath->query('//*[contains(concat(" ",normalize-space(@class)," ")," manual-screen-links ")]//a');
+    foreach (['Giving Dashboard','Subsplash Sync'] as $pageName) {
+        $visible=$xpath->query('//nav[contains(@class,"manual-screen-links")]/a[contains(.,"'.$pageName.'")]')->length;
+        manualExpect($visible===($role==='reviewer'?0:1), "$pageName manual link follows role access");
+    }
     $views=[];foreach($guideLinks as $link){parse_str(parse_url($link->getAttribute('href'),PHP_URL_QUERY),$params);$views[]=$params['view'];}
     manualExpect(in_array('inbox',$views,true)===($role!=='reviewer'),'Inbox links follow role access');
     manualExpect(in_array('import',$views,true)===($role!=='reviewer'),'Import links follow role access');

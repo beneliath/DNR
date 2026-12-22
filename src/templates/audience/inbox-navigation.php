@@ -36,55 +36,81 @@
 <?php include __DIR__.'/inbox-drafts.php'; ?>
 <?php elseif(!$panel): ?>
 <section class="inbox-list" id="inbox-conversations" aria-label="Conversations">
-    <header class="inbox-list-heading"><div><span class="inbox-eyebrow">CONVERSATIONS</span><h1><?= $h($statusNames[$list['status']]) ?><span><?= (int)$list['total'] ?></span></h1></div><a class="inbox-icon-button" href="<?= $h($filterUrl()) ?>" aria-label="Refresh Messages" title="Refresh"><?php $icon('refresh'); ?></a></header>
+    <header class="inbox-list-heading">
+        <span class="inbox-eyebrow">CONVERSATIONS</span>
+        <h1><?= $h($statusNames[$list['status']]) ?><span><?= (int)$list['total'] ?></span></h1>
+        <div class="inbox-list-tools">
+            <form method="get" class="inbox-unread-form"><input type="hidden" name="view" value="inbox"><?php foreach($baseFilters as$key=>$value)if($key!=='unread'): ?><input type="hidden" name="<?= $h($key) ?>" value="<?= $h($value) ?>"><?php endif; ?><button class="inbox-unread-filter" name="unread" value="<?= empty($list['unread'])?'1':'0' ?>" aria-pressed="<?= !empty($list['unread'])?'true':'false' ?>"><span class="inbox-switch-track" aria-hidden="true"><span></span></span><span>Unread Only</span><strong class="inbox-filter-state"><?= !empty($list['unread'])?'On':'Off' ?></strong></button></form>
+            <form method="get" class="inbox-sort-form">
+                <input type="hidden" name="view" value="inbox">
+                <?php foreach($baseFilters as$key=>$value)if($key!=='sort'): ?><input type="hidden" name="<?= $h($key) ?>" value="<?= $h($value) ?>"><?php endif; ?>
+                <input type="hidden" name="per_page" value="<?= (int)$list['per_page'] ?>">
+                <label class="sr-only" for="inbox-sort">Sort Conversations</label>
+                <select id="inbox-sort" name="sort" data-auto-submit>
+                    <option value="newest"<?= $sort==='newest'?' selected':'' ?>>Newest First</option>
+                    <option value="oldest"<?= $sort==='oldest'?' selected':'' ?>>Oldest First</option>
+                </select>
+                <noscript><button type="submit">Sort</button></noscript>
+            </form>
+        </div>
+        <a class="inbox-icon-button" href="<?= $h($filterUrl()) ?>" aria-label="Refresh Messages" title="Refresh"><?php $icon('refresh'); ?></a>
+    </header>
     <form class="inbox-search inbox-search-manual mm-search-row" method="get">
         <input type="hidden" name="view" value="inbox">
         <?php foreach($baseFilters as$key=>$value)if(!in_array($key,['q','page'],true)): ?><input type="hidden" name="<?= $h($key) ?>" value="<?= $h($value) ?>"><?php endif; ?>
         <label class="sr-only" for="inbox-search">Search Messages</label>
         <span class="inbox-search-field"><?php $icon('search'); ?><input id="inbox-search" type="search" name="q" placeholder="Search Messages…" maxlength="100" value="<?= $h($list['q']??'') ?>" autocomplete="off"><kbd aria-hidden="true">/</kbd></span><button type="submit" data-mm-search-text="inbox-search">Search</button><a class="mm-clear-all" href="<?= $h($clearFiltersUrl) ?>">Clear All</a>
     </form>
-    <div class="inbox-list-tools">
-        <form method="get" class="inbox-unread-form"><input type="hidden" name="view" value="inbox"><?php foreach($baseFilters as$key=>$value)if($key!=='unread'): ?><input type="hidden" name="<?= $h($key) ?>" value="<?= $h($value) ?>"><?php endif; ?><button class="inbox-unread-filter" name="unread" value="<?= empty($list['unread'])?'1':'0' ?>" aria-pressed="<?= !empty($list['unread'])?'true':'false' ?>"><span class="inbox-switch-track" aria-hidden="true"><span></span></span><span>Unread Only</span><strong class="inbox-filter-state"><?= !empty($list['unread'])?'On':'Off' ?></strong></button></form>
-        <form method="get" class="inbox-sort-form">
-            <input type="hidden" name="view" value="inbox">
-            <?php foreach($baseFilters as$key=>$value)if($key!=='sort'): ?><input type="hidden" name="<?= $h($key) ?>" value="<?= $h($value) ?>"><?php endif; ?>
-            <?php if($list['status']==='review'): ?><input type="hidden" name="per_page" value="<?= (int)$list['per_page'] ?>"><?php endif; ?>
-            <label class="sr-only" for="inbox-sort">Sort Conversations</label>
-            <select id="inbox-sort" name="sort" data-auto-submit>
-                <option value="newest"<?= $sort==='newest'?' selected':'' ?>>Newest First</option>
-                <option value="oldest"<?= $sort==='oldest'?' selected':'' ?>>Oldest First</option>
-            </select>
-            <noscript><button type="submit">Sort</button></noscript>
-        </form>
-    </div>
     <?php if($filtered): ?><div class="inbox-active-filters"><span><?= !empty($list['source'])?$h($sourceNames[$list['source']]).' · ':'' ?><?= !empty($list['label'])?'Label · ':'' ?><?= !empty($list['q'])?'“'.$h($list['q']).'” · ':'' ?><?= (int)$list['total'] ?> result<?= $list['total']===1?'':'s' ?></span><a href="<?= $h($clearFiltersUrl) ?>">Clear Filters</a></div><?php endif; ?>
-    <?php if($list['status']==='trash'&&$canDelete&&$list['items']): ?><form id="inbox-trash-bulk" class="inbox-trash-bulk" method="post" data-admin-unlock-required data-confirm="Permanently delete the selected conversations and all their messages, drafts, and attachments from Inbox? This cannot be undone. Delivery receipts are kept."><?php $form('inbox_thread_bulk_purge'); ?><label><input type="checkbox" data-inbox-trash-all> Select All Shown</label><span data-inbox-trash-count>0 selected</span><button type="submit" class="danger-text" data-admin-unlock-required data-inbox-trash-delete disabled>Delete Selected Permanently</button></form><?php endif; ?>
-    <div class="inbox-thread-list">
+    <?php $bulkEnabled=$canManage&&$list['items']&&in_array($list['status'],['trash','done'],true); ?>
+    <?php if($bulkEnabled): ?>
+    <?php // Reserve two POST fields for the CSRF token and the clicked action. ?>
+    <form id="inbox-thread-bulk" method="post" data-max-selected="<?= min(1000,(int)ini_get('max_input_vars')-2) ?>">
+        <?= $csrf ?>
+        <label><input type="checkbox" data-inbox-select-all> Select All Shown</label>
+        <span data-inbox-selected-count aria-live="polite">0 Selected</span>
+        <div class="inbox-bulk-actions">
+            <?php if($list['status']==='done'): ?>
+                <button type="submit" name="action" value="inbox_thread_bulk_reopen" disabled>Reopen Selected</button>
+            <?php else: ?>
+                <button type="submit" name="action" value="inbox_thread_bulk_restore" disabled>Restore Selected</button>
+                <?php if($canDelete): ?>
+                <button type="submit" name="action" value="inbox_thread_bulk_purge" class="danger-text" data-admin-unlock-required data-confirm="Permanently delete the selected conversations and all their messages, drafts, and attachments from Inbox? This cannot be undone. Delivery receipts are kept." disabled>Delete Selected Permanently</button>
+                <?php endif; ?>
+            <?php endif; ?>
+        </div>
+    </form>
+    <?php endif; ?>
+    <div class="inbox-thread-list" data-page="<?= $list['page'] ?>" data-pages="<?= max(1,ceil($list['total']/$list['per_page'])) ?>" data-folder="<?= $h($list['status']) ?>">
         <?php foreach($list['items']as$item): $selected=$threadId===(int)$item['id']; ?>
-        <?php if($list['status']==='trash'&&$canDelete): ?><div class="inbox-trash-row"><label class="inbox-trash-select"><input type="checkbox" name="threads[]" value="<?= (int)$item['id'].':'.(int)$item['version'] ?>" form="inbox-trash-bulk" data-inbox-trash-select aria-label="Select <?= $h($item['subject']) ?> for Permanent Deletion"></label><?php endif; ?>
-        <a class="inbox-thread-item<?= $selected?' selected':'' ?><?= $item['unread']?' unread':'' ?>" href="<?= $h($filterUrl(['thread'=>(int)$item['id']])) ?>"<?= $selected?' aria-current="true"':'' ?>>
+        <?php if($bulkEnabled): ?><div class="inbox-bulk-row"><label class="inbox-bulk-select"><input type="checkbox" name="threads[]" value="<?= (int)$item['id'].':'.(int)$item['version'] ?>" form="inbox-thread-bulk" aria-label="Select <?= $h($item['subject']) ?>"></label><?php endif; ?>
+        <a data-edge="<?= $h($item['last_activity_at'].':'.$item['id']) ?>" data-thread="<?= (int)$item['id'] ?>" class="inbox-thread-item<?= $selected?' selected':'' ?><?= $item['unread']?' unread':'' ?>" href="<?= $h($filterUrl(['thread'=>(int)$item['id']])) ?>"<?= $selected?' aria-current="true"':'' ?>>
             <span class="inbox-avatar inbox-avatar-<?= $h($item['source']) ?>" aria-hidden="true"><?= $h($initials($item['sender_name']?:$item['sender_email'])) ?></span>
             <div class="inbox-thread-copy">
-                <div class="inbox-thread-meta"><strong><?= $h($item['sender_name']?:$item['sender_email']) ?></strong><?php $time($item['last_activity_at'],true); ?></div>
+                <div class="inbox-thread-meta">
+                    <strong><?= $h($item['sender_name']?:$item['sender_email']) ?></strong>
+                    <?php $time($item['last_activity_at']); ?>
+                </div>
                 <div class="inbox-thread-subject"><?= $h($item['subject']) ?></div>
                 <p><?= $item['direction']==='comment'?'Team note: ':($item['direction']==='outbound'?'You: ':'') ?><?= $h(mb_substr($item['preview']??'',0,140)) ?></p>
-                <div class="inbox-thread-tags"><span class="inbox-source-tag"><?php $icon($item['source']); ?><?= $h($sourceNames[$item['source']]) ?></span>
-                    <?php if (($item['folder']??'')==='review'): ?><span class="inbox-label-tag">Unverified Sender</span><?php endif; ?>
+                <div class="inbox-thread-tags">
+                    <span class="inbox-message-count"><?= $messageCount((int)$item['message_count']) ?></span>
+                    <?php if (($item['folder']??'')==='review'): ?><span class="inbox-label-tag"><?= $item['sender_verified']?'Unmatched Sender':'Unverified Sender' ?></span><?php endif; ?>
                     <?php if(!empty($item['forward_state'])): $forwardLabel=$item['forward_state']==='forwarded'?'Contains a Forwarded Email':'Email forward queued'; ?>
                         <span class="inbox-forward-marker" role="img" aria-label="<?= $forwardLabel ?>" title="<?= $forwardLabel ?>" data-forward-state="<?= $h($item['forward_state']) ?>" data-forward-thread="<?= (int)$item['id'] ?>"><?php $icon('forward'); $icon('clock'); ?></span>
                     <?php endif; ?>
                     <?php foreach(array_slice($item['labels'],0,1)as$name): ?><span class="inbox-label-tag"><?= $h($name) ?></span><?php endforeach; ?><?php if(count($item['labels'])>1): ?><span class="inbox-more-labels">+<?= count($item['labels'])-1 ?></span><?php endif; ?>
+                    <span class="inbox-source-tag"><?php $icon($item['source']); ?><?= $h(audienceIsDonorMail($item) ? 'Donor Correspondence' : $sourceNames[$item['source']]) ?></span>
                 </div>
             </div>
             <?php if($item['unread']): ?><span class="inbox-unread-dot" role="img" aria-label="Unread"></span><?php endif; ?>
         </a>
-        <?php if($list['status']==='trash'&&$canDelete): ?></div><?php endif; ?>
+        <?php if($bulkEnabled): ?></div><?php endif; ?>
         <?php endforeach; ?>
         <?php if(!$list['items']): ?><div class="inbox-list-empty"><div class="inbox-empty-icon"><?php $icon($filtered?'search':($list['status']==='todo'?'done':'todo')); ?></div><h2><?= $filtered?'No Matching Conversations':($list['status']==='todo'?'All Caught Up':'No Conversations Here') ?></h2><p><?= $filtered?'Try another search or clear your filters.':($list['status']==='todo'?'New messages will appear here when they arrive.':'Conversations in this folder will appear here.') ?></p><?php if($filtered): ?><a href="<?= $h($clearFiltersUrl) ?>">Clear Filters</a><?php endif; ?></div><?php endif; ?>
     </div>
-    <?php if ($list['status'] === 'review'): ?>
-        <?php audiencePagination(['total'=>$list['total'],'page'=>$list['page'],'size'=>$list['per_page'],'label'=>'Campaign Replies Needing Review','url'=>$filterUrl]); ?>
-    <?php endif; ?>
+    <?php audiencePagination(['total'=>$list['total'],'page'=>$list['page'],'size'=>$list['per_page'],
+        'label'=>$list['status']==='review'?'Conversations Needing Review':'Conversation Pages','url'=>$filterUrl]); ?>
     <div class="inbox-pane-resizer" role="separator" aria-orientation="vertical" aria-label="Resize Conversations Pane" aria-controls="inbox-conversations inbox-main" aria-valuemin="280" aria-valuemax="840" aria-valuenow="400" tabindex="0" title="Drag to resize · Arrow keys to adjust · Double-click to reset" data-inbox-divider></div>
 </section>
 <?php endif; ?>
