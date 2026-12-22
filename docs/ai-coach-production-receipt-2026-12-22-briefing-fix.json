@@ -1,0 +1,184 @@
+{
+  "schema_version": 1,
+  "redacted": true,
+  "reviewed_date": "2026-12-22",
+  "source": {
+    "host": "192.168.1.150",
+    "container": "moed-web-1",
+    "environment": "production",
+    "application_version": "3.2.16"
+  },
+  "production_guidance_revision": "c3cfc3795a3367f14833ed53b9b119ab30770c6d08325fc79f9bcf788261726f",
+  "investigation_environment": "LOCAL disposable tests and fictional local-model calls; production metadata read-only",
+  "tested_base_commit": "6273b0ec389b0c34dfdb13c0c1be882d88af7a6c",
+  "merged_main_commit": "7a7a1b8fa2ffa571461b9e9fc0911af09e2ea848",
+  "follow_up_to": "docs/ai-coach-production-receipt-2026-12-22.json",
+  "requests": [
+    {
+      "id": 63,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "unavailable",
+      "role": "admin",
+      "original_application_version": "3.2.14",
+      "original_guidance_revision": "cd210b2288f1b338665f0b9a7dd49e95350117646732b0f8e89b8874fedcfc52",
+      "disposition": "local_structural_fix_verified_original_cause_unconfirmed",
+      "original_duration_ms": 24891,
+      "original_queue_ms": 32,
+      "failure_code": "invalid_response",
+      "failure_stage": "briefing",
+      "summary": "A fictional correspondence fixture with the production size profile reproduced a 650-token truncated JSON response. Enforced generation and validation bounds fix this reproduced failure. The original raw model response remains unavailable, so its exact cause is unconfirmed."
+    }
+  ],
+  "investigation": {
+    "production_metadata_only": {
+      "request_id": 63,
+      "note_count": 0,
+      "correspondence_count": 9,
+      "message_body_char_range": [
+        728,
+        885
+      ],
+      "predict_budget": 650
+    },
+    "privacy": "Only content-free counts and lengths were retrieved through an approved read-only query. Export of private source records was rejected by automatic approval review and was not performed. No production replay, inference, file installation, feedback write or review completion.",
+    "root_cause_reproduced": "The prompt requested concision but the JSON grammar allowed unlimited strings. Conversation generation consumed all 650 output tokens and stopped with done_reason=length, rejected by the existing strict decoder.",
+    "correction": "Schema-enforced 600-character summary and 300-character conversation limits, mirrored by server validation. Prompt gives concise sentence targets and explicit outbound staff attribution. The model token budget remains 650. Truncated responses remain rejected.",
+    "parity": "Briefing source was unchanged between original 3.2.14 and current 3.2.16 main. Clean coach branch already includes current main; shared uncommitted work was not used.",
+    "manual_verification": "The Comprehensive Manual online Audience profile section documents the AI Connection Briefing for editors/administrators and requires checking personal details against original records. No control, documentation, PDF or index change.",
+    "accuracy_limitations": "Mixed notes/inbound/outbound replay preserved documented email preference, graduation and schedule follow-up. The server preserves milestone highlights independently of model selection. Long outbound-only replay still inferred a pronoun; bounded conversation ended with an incomplete phrase. Empty-source replay returned unnecessary prose instead of an empty string. These are failed semantic checks, not accuracy passes, and remain deferred. Do not treat syntactic success as factual verification.",
+    "deferred_review": "Earlier email/subscription latency and MOED control-visibility findings remain open. This change addresses only the reproduced briefing token-limit failure."
+  },
+  "verification": {
+    "regression_failed_before": true,
+    "focused_checks": 57,
+    "http_briefing_regressions": "Reject overlong Unicode notes, correspondence and conversation; reject token-limit responses even if JSON parses; existing role, CSRF, audience scope, source-selection, encryption and ownership checks.",
+    "integration_status": "partial: all Audience PHP integration suites passed, including AI HTTP 190 checks and Audience HTTP 2549 checks; later SMTP-forward worker qualification exited 1",
+    "original_failure_reproduced": false,
+    "matching_failure_class_reproduced": true,
+    "model": "qwen3.5:9b-q4_K_M",
+    "latency_before": {
+      "seconds": 23.652,
+      "done_reason": "length",
+      "context_chars": 5381,
+      "metrics": {
+        "load_ms": 3.16,
+        "prompt_eval_ms": 3450.55,
+        "eval_ms": 20177.71,
+        "total_ms": 23647.38,
+        "prompt_eval_count": 1397,
+        "eval_count": 650
+      }
+    },
+    "latency_after": {
+      "seconds": 6.617,
+      "done_reason": "stop",
+      "context_chars": 5381,
+      "metrics": {
+        "load_ms": 3.06,
+        "prompt_eval_ms": 3720.82,
+        "eval_ms": 2839.18,
+        "total_ms": 6612.48,
+        "prompt_eval_count": 1512,
+        "eval_count": 85
+      }
+    },
+    "latency_note": "Single fictional fixture replays, not a production benchmark or latency guarantee. Intermediate bounded replays completed in 6.739 and 6.311 seconds; final prompt replay in 6.617 seconds.",
+    "nearby_probes": [
+      {
+        "case": "mixed",
+        "seconds": 4.238,
+        "done_reason": "stop",
+        "metrics": {
+          "load_ms": 2.72,
+          "prompt_eval_ms": 1467.73,
+          "eval_ms": 2716.15,
+          "total_ms": 4234.71,
+          "prompt_eval_count": 554,
+          "eval_count": 90
+        }
+      },
+      {
+        "case": "empty",
+        "seconds": 2.888,
+        "done_reason": "stop",
+        "metrics": {
+          "load_ms": 0.75,
+          "prompt_eval_ms": 1142.84,
+          "eval_ms": 1739,
+          "total_ms": 2885.1,
+          "prompt_eval_count": 445,
+          "eval_count": 50
+        }
+      }
+    ],
+    "integration_failure": {
+      "stage": "verify_inbox_forward_smtp / tests/audience_inbox_forward_worker.php",
+      "exception_request_id": "dc1a4eff504f122dd04061fd",
+      "visible_error": "runtime.exception; The application encountered an unexpected error.",
+      "limitation": "Full-suite exit 1. Exact SMTP exception was not exposed in captured diagnostics. Disposable environment was cleaned up; no mail/SMTP implementation changes were made."
+    },
+    "reproduction_caveat": "Production supplied counts and lengths only. Fictional letters approximate its bounded size profile; they are not a reconstruction of private source text."
+  },
+  "sources": [
+    {
+      "path": "src/audience_ai_briefing.php",
+      "sha256": "deff7d8a1e6076d1cd1fe9bc5dfd43762b5c369d3e56a37c3e4158e72259bf2f"
+    },
+    {
+      "path": "src/audience_ai.php",
+      "sha256": "ec373eb26f240f540157021ca23b04f1d44a15d863abfd415f3dae70716c57c6"
+    },
+    {
+      "path": "src/ai_coach_helpers.php",
+      "sha256": "6d466c744a0fb5ccd20773553b3ace4602e7c3cb49dab72a600026616ab14710"
+    },
+    {
+      "path": "tests/audience_ai_test.php",
+      "sha256": "8709a206bc1c9f66d65a5dd3577dc8566174179660f12357eae43a0652a1af06"
+    },
+    {
+      "path": "tests/audience_ai_briefing_http.php",
+      "sha256": "312f4904dfd86313fb9b9968d0fb9e17050a03c3f5b8a93cd39522a98c43e642"
+    },
+    {
+      "path": "src/templates/audience/manual-content.php",
+      "sha256": "f413a401c86017371dfc47f030fbad34df6f50934713e31e4125f2fdfbaaf3a4"
+    }
+  ],
+  "worktree": "/Users/dgilmore/.codex/worktrees/moed-feedback-review/DNR",
+  "shared_files_written_by_run": false,
+  "shared_services_restarted": false,
+  "production_feedback_writes": false,
+  "production_inference": false,
+  "deployment": false,
+  "pushed": false,
+  "tests": [
+    {
+      "command": "Focused audience_ai_test.php via network-disabled PHP container with dedicated src/tests mounts",
+      "exit_code": 0,
+      "checks": 57
+    },
+    {
+      "command": "python3 scripts/integration_environment.py audience",
+      "exit_code": 1,
+      "ai_http_checks_passed": 190,
+      "audience_http_checks_passed": 2549
+    },
+    {
+      "command": "Fictional local model probes via disposable PHP containers sharing the existing local model-tunnel network namespace",
+      "exit_code": 0,
+      "count": 6
+    },
+    {
+      "command": "git diff --check",
+      "exit_code": 0
+    }
+  ],
+  "shared_checkout_observation": {
+    "starting_branch": "codex/continued-development-patch-2026-12-22",
+    "starting_head": "7a7a1b8fa2ffa571461b9e9fc0911af09e2ea848",
+    "observed_head_before_commit": "5c009980f1b503ff503f9ea991dc01b33f20d9c4",
+    "note": "Shared branch remained unchanged; its HEAD advanced concurrently during this run. This task wrote no shared files or branch state and did not attempt to undo that work. Main remains 7a7a1b8."
+  }
+}

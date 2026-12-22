@@ -31,6 +31,23 @@ $briefTransport = static function (string $base, array $payload): array {
         'conversation'=>'Ask about the graduation.', 'giving'=>['lifetime'=>'spoofed'],
     ], JSON_THROW_ON_ERROR)]];
 };
+// Malformed or truncated briefings remain unavailable, even if a transport ignores the schema.
+foreach (['notes_summary'=>601, 'correspondence_summary'=>601, 'conversation'=>301] as $field=>$length) {
+    $invalidTransport = static function (string $base, array $payload) use ($briefTransport, $field, $length): array {
+        $raw = $briefTransport($base, $payload);
+        $value = audienceJson($raw['message']['content']);
+        $value[$field] = str_repeat('é', $length);
+        $raw['message']['content'] = json_encode($value, JSON_THROW_ON_ERROR);
+        return $raw;
+    };
+    $invalid = audienceAiGenerate(audienceJson($briefJob['request_json']), microtime(true)+30, null, $invalidTransport, null, $briefStore);
+    audienceHttpExpect(($invalid['failure']['code'] ?? '') === 'invalid_response' && !isset($invalid['briefing_ciphertext']), 'Reject overlong '.$field.' without publishing a partial briefing');
+}
+$truncatedTransport = static function (string $base, array $payload) use ($briefTransport): array {
+    return array_replace($briefTransport($base, $payload), ['done_reason'=>'length']);
+};
+$invalid = audienceAiGenerate(audienceJson($briefJob['request_json']), microtime(true)+30, null, $truncatedTransport, null, $briefStore);
+audienceHttpExpect(($invalid['failure']['code'] ?? '') === 'invalid_response' && !isset($invalid['briefing_ciphertext']), 'A token-limit response is rejected even when its JSON is parseable');
 $briefResult = audienceAiGenerate(audienceJson($briefJob['request_json']), microtime(true)+30, null, $briefTransport, null, $briefStore);
 audienceHttpExpect(isset($briefResult['briefing_ciphertext']) && !str_contains(json_encode($briefResult),'graduation'), 'The generic history stores no readable briefing');
 aiCoachCompleteRequest($conn, (int)$briefJob['request_id'], $briefResult, 1);

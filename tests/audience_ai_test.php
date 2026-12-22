@@ -25,6 +25,15 @@ $recent = array_fill(0, 20, ['body'=>'Routine follow-up.']);
 $selected = audienceBriefingNotes([...$recent, ['body'=>'Their anniversary is June 5. Their niece Jo is coming.']]);
 $expect(in_array('Their anniversary is June 5.', $selected, true) && in_array('Their niece Jo is coming.', $selected, true), 'Older milestones and relationships survive routine updates');
 $expect(audienceBriefingPayload(['notes'=>[], 'correspondence'=>[]])['format']['required'] === ['conversation'], 'Empty sources cannot produce fabricated summaries');
+foreach ([['notes'=>[], 'correspondence'=>[]], ['notes'=>[1=>'Prefers email.'], 'correspondence'=>[]],
+    ['notes'=>[], 'correspondence'=>[['direction'=>'outbound','subject'=>'Program','body'=>str_repeat('Staff program update. ',240)]]],
+    ['notes'=>[1=>'Graduation on June 4.'], 'correspondence'=>[['direction'=>'inbound','subject'=>'Schedule','body'=>'Please send the schedule.']]]] as $context) {
+    $payload = audienceBriefingPayload($context);
+    $strings = array_filter($payload['format']['properties'], static fn($field)=>$field['type']==='string');
+    $expect(array_sum(array_column($strings,'maxLength')) > 0 && count(array_filter($strings,static fn($field)=>isset($field['maxLength']) && $field['maxLength']<=600))===count($strings), 'Every generated briefing paragraph has a grammar-enforced bound, including outbound-only and empty-source briefings.');
+    $expect($payload['format']['properties']['conversation']['maxLength']<=300, 'Conversation preparation cannot expand into a token-budget-exhausting essay.');
+}
+
 foreach(['reviewer','guest','']as$role)$reject(static fn()=>audienceAiRequest($base,$role),'Unprivileged writing is rejected');
 foreach(['superadmin','admin','editor','reviewer']as$role){
     $analysisRequest=audienceAiRequest(array_replace($base,['mode'=>'analytics','operation'=>'analyze','role'=>'admin']),$role);
