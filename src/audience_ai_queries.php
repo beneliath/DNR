@@ -3,13 +3,15 @@ declare(strict_types=1);
 
 /** The model supplies arguments to these read-only tools, never SQL or account identifiers. */
 require_once __DIR__.'/audience_ai_dialogue.php';
+require_once __DIR__.'/audience_ai_donations.php';
+require_once __DIR__.'/audience_ai_nearby.php';
 require_once __DIR__.'/audience_pagination.php';
 require_once __DIR__.'/shared/addresses.php';
 
 final class AudienceAiQueries
 {
     private const EMAIL_REPORT_SCOPE = 'Email reports use campaign-recipient records. Test emails are tracked separately in Email delivery → Activity. Provider acceptance is not confirmed delivery; confirmed delivery counts require delivery receipts.';
-    use AudienceAiPlanning;
+    use AudienceAiPlanning, AudienceAiDonations, AudienceAiNearby;
 
     private array $fields;
     private array $queryNotices=[];
@@ -24,6 +26,8 @@ final class AudienceAiQueries
     public function __construct(private readonly AudienceStore $store,private readonly array $window)
     {
         $this->fields=[
+            'tag'=>['label'=>'Tag','type'=>'membership','description'=>'Filter by exact tag name with eq, or use is_empty or is_not_empty for tag membership.'],
+            'group'=>['label'=>'Group','type'=>'membership','description'=>'Filter by exact group option name with eq, or use is_empty or is_not_empty for group membership.'],
             'first_name'=>['label'=>'First Name','type'=>'text','sql'=>'c.first_name'],
             'last_name'=>['label'=>'Last Name','type'=>'text','sql'=>'c.last_name'],
             'full_name'=>['label'=>'Full Name','type'=>'text','sql'=>"TRIM(CONCAT(c.first_name,' ',c.last_name))"],
@@ -63,29 +67,14 @@ final class AudienceAiQueries
 
     public function givingReply(string $prompt,string $base,float $deadline,?callable $cancelled,callable $transport): array
     {
+        $topic=array_search($prompt,AUDIENCE_AI_GIVING_QUESTIONS,true);
+        if ($topic===false) throw new InvalidArgumentException('Choose a Giving Dashboard report.');
+        return $this->dashboardReply($topic,['route'=>'audience-ai','model_calls'=>0]);
+    }
+
+    private function dashboardReply(string $topic,array $metrics): array
+    {
         $w = audienceAiGivingWindow($this->window);
-        $metrics = ['route'=>'audience-ai','model_calls'=>0];
-        // Presets select their report directly. For edited questions the model sees only
-        // the prompt and the report choices. The dashboard computes all amounts.
-        $topic = array_search($prompt,AUDIENCE_AI_GIVING_QUESTIONS,true);
-        if ($topic===false) {
-            $schema = ['topic'=>['type'=>'string','enum'=>[...array_keys(AUDIENCE_AI_GIVING_QUESTIONS),'unsupported']]];
-            $payload = $this->dialoguePayload($schema,
-                'Choose the Giving Dashboard report that answers the question. Assume the applied date range unless the user asks for a different one. Choose unsupported for individual donors, different dates, advice or unavailable metrics.',
-                ['question'=>$prompt,'reports'=>[
-                    'change'=>'Net giving, change in dollars and percent versus the comparison period, donation count and average gift.',
-                    'fees'=>'Processing fees in dollars, fee rate as a percentage of gross giving, gross giving and net after fees.',
-                    'recurring'=>'Recurring and one-time gifts in dollars and as shares of total net giving.',
-                ]],60);
-            $metrics['model_calls'] = 1;
-            $metrics['classification'] = [];
-            $result = aiCoachDecodeObject($transport($base,$payload,$deadline,$cancelled,$metrics['classification']));
-            $topic = $result['topic'] ?? null;
-        }
-        if (!is_string($topic) || !isset(AUDIENCE_AI_GIVING_QUESTIONS[$topic])) {
-            return audienceAiClarificationReply('I can compare net giving, calculate processing fees or break down recurring gifts for these dates. Which would you like to see?',
-                $this->window,$metrics,$metrics['model_calls']);
-        }
         $report = $this->store->transaction(fn()=>audienceAiGivingReport($topic,givingDashboard($this->store,$w),$w));
         $scope = 'Giving Dashboard · '.$this->window['start'].' to '.$this->window['end'].' '.$this->window['timezone']
             .($w['scope']==='subsplash' ? ' · Includes unmatched gifts' : ' · Matched gifts only');
@@ -103,7 +92,7 @@ final class AudienceAiQueries
 
     private function toolSpecification():array
     {
-        $displayFields=array_keys(array_filter($this->fields,static fn($item)=>!in_array($item['type'],['region','country','continent'],true)));
+        $displayFields=array_keys(array_filter($this->fields,static fn($item)=>!in_array($item['type'],['region','country','continent','membership'],true)));
         $field=['type'=>'string','enum'=>['',...$displayFields],'description'=>'Calculation or display column ONLY, never a filter. For count, OMIT field to count people matching filters; a field instead counts only its nonblank values. Frequency/sum/average require a field. For contacts, field adds a returned column. Put every required value or presence/absence condition in filters.'];
         $condition=['type'=>'object','additionalProperties'=>false,'properties'=>['field'=>['type'=>'string','enum'=>array_keys($this->fields)],'operator'=>['type'=>'string','enum'=>['eq','contains','starts_with','gte','lte','is_empty','is_not_empty']],'value'=>['type'=>'string','description'=>'Required except for is_empty and is_not_empty.']],'required'=>['field','operator']];
         $shape=static fn(array $properties):array=>['type'=>'object','properties'=>$properties,'required'=>array_keys($properties),'additionalProperties'=>false];
@@ -168,7 +157,7 @@ final class AudienceAiQueries
                 }elseif($period['kind']==='dates'){$query['start']=$period['start'];$query['end']=$period['end'];}
             }
             $query+=$defaults;
-            if(!in_array($query['tool'],['contacts','frequency','count','sum','average','report'],true)||!is_string($query['field'])||($query['field']!==''&&(!isset($this->fields[$query['field']])||in_array($this->fields[$query['field']]['type'],['region','country','continent'],true))))throw new InvalidArgumentException('Unsupported analytics tool or field.');
+            if(!in_array($query['tool'],['contacts','frequency','count','sum','average','report'],true)||!is_string($query['field'])||($query['field']!==''&&(!isset($this->fields[$query['field']])||in_array($this->fields[$query['field']]['type'],['region','country','continent','membership'],true))))throw new InvalidArgumentException('Unsupported analytics tool or field.');
             audienceText($query,'search',200);
             if(!is_int($query['limit'])||$query['limit']<1||$query['limit']>($query['tool']==='contacts'?100:10)||!is_array($query['filters'])||!array_is_list($query['filters'])||count($query['filters'])>4)throw new InvalidArgumentException('Analytics query exceeds its result limits.');
             foreach($query['filters']as&$filter){
@@ -177,6 +166,7 @@ final class AudienceAiQueries
                 if($filter['operator']==='eq'&&trim($filter['value'])==='')$filter['operator']='is_empty';
                 if(in_array($filter['operator'],['is_empty','is_not_empty'],true))$filter['value']='';
                 elseif(trim($filter['value'])==='')throw new InvalidArgumentException('This comparison needs a value; use is_empty or is_not_empty for field presence.');
+                if($this->fields[$filter['field']]['type']==='membership'&&!in_array($filter['operator'],['eq','is_empty','is_not_empty'],true))throw new InvalidArgumentException('Choose a tag or group name, or check for membership.');
                 if($this->fields[$filter['field']]['type']==='region'&&($filter['operator']!=='eq'||!isset(addressRegionChoices('US')[normalizeAddressRegion('US',$filter['value'])??''])))throw new InvalidArgumentException('Choose a valid US state for an address state filter.');
                 if($this->fields[$filter['field']]['type']==='country'&&($filter['operator']!=='eq'||!isset(addressCountryChoices()[normalizeAddressCountryCode($filter['value'])??''])))throw new InvalidArgumentException('Choose a valid country for an address country filter.');
                 if($this->fields[$filter['field']]['type']==='continent'&&($filter['operator']!=='eq'||strcasecmp($filter['value'],'Africa')!==0))throw new InvalidArgumentException('Choose a supported continent for an address continent filter.');
@@ -251,7 +241,7 @@ final class AudienceAiQueries
             $shape=$shapes[0];unset($shape['properties']['tool']);$shape['required']=[];
             if($operation==='count')unset($shape['properties']['field'],$shape['properties']['limit']);
             elseif(in_array($operation,['frequency','sum','average'],true)){
-                $shape['required']=['field'];$shape['properties']['field']['enum']=array_keys(array_filter($this->fields,static fn($f)=>!in_array($f['type'],['region','country','continent'],true)&&($operation==='frequency'||$f['type']==='number')));
+                $shape['required']=['field'];$shape['properties']['field']['enum']=array_keys(array_filter($this->fields,static fn($f)=>!in_array($f['type'],['region','country','continent','membership'],true)&&($operation==='frequency'||$f['type']==='number')));
                 $shape['properties']['field']['description']='Required field to group or calculate. Conditions belong in filters.';
                 if($operation==='frequency')$shape['properties']['limit']['maximum']=10;
                 else unset($shape['properties']['limit']);
@@ -332,6 +322,16 @@ final class AudienceAiQueries
         $like=static fn(string $value):string=>strtr($value,['!'=>'!!','%'=>'!%','_'=>'!_']);
         foreach($query['filters']as$filter){
             $definition=$this->fields[$filter['field']];$value=$filter['value'];
+            if($definition['type']==='membership'){
+                $membership=$filter['field']==='tag'
+                    ? 'marketing_contact_tags m JOIN marketing_tags t ON t.id=m.tag_id'
+                    : 'marketing_contact_groups m JOIN marketing_group_options t ON t.id=m.option_id JOIN marketing_group_categories g ON g.id=t.category_id';
+                $audience=$filter['field']==='tag'?'t.audience_id':'g.audience_id';
+                $name=$filter['operator']==='eq'?' AND t.name=?':'';
+                if($name!=='')$params[]=$value;
+                $where[]=($filter['operator']==='is_empty'?'NOT ':'')."EXISTS (SELECT 1 FROM $membership WHERE m.contact_id=c.id AND $audience=c.audience_id$name)";
+                continue;
+            }
             if($definition['type']==='region'){
                 $code=normalizeAddressRegion('US',$value);$name=addressRegionName('US',$code);
                 $address="REPLACE(COALESCE(({$definition['address_sql']}),''),CHAR(13),'')";

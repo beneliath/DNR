@@ -1,0 +1,11 @@
+Analytics AI uses US postal codes and populated places from GeoNames, downloaded December 21, 2026.
+https://www.geonames.org/
+https://download.geonames.org/export/zip/US.zip
+https://download.geonames.org/export/dump/cities500.zip
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+scripts/build-analytics-locations.py selects US ZIP codes and cities, keeps the
+most populous match per city and state, and averages ZIP coordinates for places
+without a city center. The compressed data contains ZIP code (empty for city
+centers), place, state, latitude and longitude. All locations are approximate.

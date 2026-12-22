@@ -60,6 +60,7 @@ export function initializeConnectionBriefing(config, show) {
     });
     let pending;
     const reset = () => {
+        content.removeAttribute('aria-busy');
         content.replaceChildren();
         body.value = '';
         copy.disabled = save.disabled = retry.hidden = disclosure.hidden = true;

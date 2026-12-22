@@ -7,9 +7,14 @@ const AUDIENCE_AI_GIVING_QUESTIONS = [
     'recurring'=>'What share of net giving came from recurring gifts?',
 ];
 
+function audienceAiCanAnalyzeGiving(string $role): bool
+{
+    return in_array($role,['admin','editor'],true);
+}
+
 function audienceAiRequireGivingAccess(string $role): void
 {
-    if (!in_array($role,['admin','editor'],true)) {
+    if (!audienceAiCanAnalyzeGiving($role)) {
         throw new DomainException('Giving analysis requires an editor or administrator.');
     }
 }
