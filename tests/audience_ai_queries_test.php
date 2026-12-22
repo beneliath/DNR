@@ -576,5 +576,32 @@ foreach(array_keys(AUDIENCE_AI_GIVING_QUESTIONS) as $topic) {
     $empty=audienceAiGivingReport($topic,array_replace($noFees,['net'=>0,'count'=>0,'groups'=>['Gift Type'=>[]]]),$dates);
     $expect(str_contains($empty['summary'],'No donations'),'Each report explains an empty period.');
 }
+$streak=['period'=>'last_years','length'=>2,'cadence'=>'month','metric'=>'connections','cohort'=>'donors'];
+$months=audienceAiDonationPeriod($streak,[],'America/Chicago','2026-01-31');
+$expect($months['buckets']===24 && $months['start']->format('Y-m-d')==='2024-01-01' && $months['end']->format('Y-m-d')==='2026-01-01',
+    'A two-year monthly streak includes leap February and excludes the current partial month.');
+$days=audienceAiDonationPeriod(['period'=>'dates','start'=>'2024-03-09','end'=>'2024-03-11','cadence'=>'day']+$streak,[],'America/Chicago','2024-03-12');
+$expect($days['buckets']===3 && $days['end']->getTimestamp()-$days['start']->getTimestamp()===71*3600,
+    'Spring daylight saving time preserves three local calendar days.');
+$reject(fn()=>audienceAiDonationPeriod(['period'=>'dates','start'=>'2024-03-02','end'=>'2024-03-31']+$streak,[],'UTC','2024-04-01'),
+    'A partial month alone cannot qualify a donor.');
+$before=$store->reads;
+$denied=$request;
+$denied['role']='reviewer';
+$denied['prompt']='How many donors gave every month for two years?';
+$reject(fn()=>$tools->donationReply($denied,'',microtime(true)+10,null,$raw),'Reviewers cannot run donation plans.');
+$malformed=$tools->donationReply(['prompt'=>'Show giving by state']+$request,'',microtime(true)+15,null,static function($base,$payload)use($raw){
+    $plan=json_decode($payload['messages'][1]['content'],true,16,JSON_THROW_ON_ERROR)['defaults'];
+    $plan['thresholds']=[['field'=>'net','operator'=>'gte','value'=>'invalid']];
+    return $raw($plan);
+});
+$expect($malformed['interpretation']==='clarification' && $before===$store->reads,'Invalid or unauthorized financial conditions do not read records.');
+$locations=AudienceAiLocations::index();
+$expect($locations->address('123 Test St, Savannah, Georgia') === $locations->origin('Savannah, GA'),
+    'An imported street and full state name resolve to the matching city without a ZIP.');
+$expect($locations->address("123 Test St\n\nPort Royal\nSC\n29935-1234\nUS") === $locations->address('29935'),
+    'A structured ZIP+4 resolves to the ZIP area.');
+$expect($locations->address("123 Test St\n\nVancouver\nBC\n29935\nCA")===null && $locations->address('')===null,
+    'Missing and foreign addresses do not become US candidates.');
 putenv('DNR_AI_COACH_URL');
 echo "Audience AI read-only query tools passed ($checks checks).\n";

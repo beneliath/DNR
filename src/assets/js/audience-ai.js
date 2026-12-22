@@ -1,4 +1,5 @@
 import { audiencePageSizes, renderAudiencePagination } from './audience-pagination.mjs';
+import { copyAnalyticsResponse } from './audience-ai-clipboard.mjs';
 (() => {
   'use strict';
   const configNode = document.getElementById('audience-ai-config');
@@ -26,15 +27,19 @@ import { audiencePageSizes, renderAudiencePagination } from './audience-paginati
   let active = '', completed = '', previous = '', displayedRequest = '', generation = 0, target = null, busy = false;
   const node = (tag, text, className) => { const element = document.createElement(tag); if (text !== undefined) element.textContent = text; if (className) element.className = className; return element; };
   const announce = text => { status.textContent = text; };
-  function copyPromptButton(text, className) {
-    const copy = node('button', undefined, className); copy.type = 'button';
-    copy.setAttribute('aria-label', `Copy Prompt: ${text}`); copy.dataset.tooltip = 'Copy Prompt';
+  function copyIcon() {
     const namespace = 'http://www.w3.org/2000/svg', icon = document.createElementNS(namespace, 'svg');
     const sheet = document.createElementNS(namespace, 'rect'), back = document.createElementNS(namespace, 'path');
     icon.setAttribute('viewBox', '0 0 24 24'); icon.setAttribute('aria-hidden', 'true');
     sheet.setAttribute('x', '8'); sheet.setAttribute('y', '7'); sheet.setAttribute('width', '12'); sheet.setAttribute('height', '14'); sheet.setAttribute('rx', '2');
     back.setAttribute('d', 'M16 7V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2');
-    icon.append(back, sheet); copy.append(icon);
+    icon.append(back, sheet);
+    return icon;
+  }
+  function copyPromptButton(text, className) {
+    const copy = node('button', undefined, className); copy.type = 'button';
+    copy.setAttribute('aria-label', `Copy Prompt: ${text}`); copy.dataset.tooltip = 'Copy Prompt';
+    copy.append(copyIcon());
     copy.addEventListener('click', async () => {
       try {
         await navigator.clipboard.writeText(text);
@@ -43,6 +48,27 @@ import { audiencePageSizes, renderAudiencePagination } from './audience-paginati
       } catch { announce('The prompt could not be copied. Select its text and copy it with your keyboard'); }
     });
     return copy;
+  }
+  function responseHeading(title, box, recommendations, series) {
+    const heading = node('div', undefined, 'analytics-ai-response-heading');
+    const copy = node('button', undefined, 'analytics-ai-copy-response');
+    const label = node('span', 'Copy as HTML');
+    label.setAttribute('aria-live', 'polite');
+    copy.type = 'button';
+    copy.append(copyIcon(), label);
+    let reset;
+    copy.addEventListener('click', async () => {
+      clearTimeout(reset);
+      try {
+        label.textContent = await copyAnalyticsResponse(box, recommendations, series);
+      } catch {
+        label.textContent = 'Copy Failed';
+        announce('Could not copy this response. Check clipboard access or select the text and copy it with your keyboard');
+      }
+      reset = setTimeout(() => { label.textContent = 'Copy as HTML'; }, 2400);
+    });
+    heading.append(node('h3', title), copy);
+    return heading;
   }
   const clearPending = () => { try { sessionStorage.removeItem(storageKey); } catch { /* Recovery is optional. */ } };
   function scrollWithinWorkspace(element) {
@@ -59,7 +85,9 @@ import { audiencePageSizes, renderAudiencePagination } from './audience-paginati
     transcript.replaceChildren(); transcript.hidden = true; shownQuestions.clear(); shownAnswers.clear(); questionTexts.clear();
     displayedRequest='';renderHistory();
     find('[data-ai-welcome]').hidden = false; find('[data-ai-chat-suggestions]').hidden = false;
-    form.elements.prompt.value = ''; if (focusPrompt) form.elements.prompt.focus();
+    form.elements.prompt.value = '';
+    form.elements.prompt.dispatchEvent(new Event('input'));
+    if (focusPrompt) form.elements.prompt.focus();
   }
   function question(text, uuid, reveal = true) {
     if (!chat || shownQuestions.has(uuid)) return;
@@ -100,10 +128,13 @@ import { audiencePageSizes, renderAudiencePagination } from './audience-paginati
       const button = find(selector); if (button) button.hidden = !visible;
     }
   }
+  const syncGenerate = () => {
+    find('[data-ai-generate]').disabled = busy || !config.enabled || (chat && !form.elements.prompt.value.trim());
+  };
   const setBusy = (value, reveal = true) => {
     busy = value;
     if (value) writingActions(true);
-    find('[data-ai-generate]').disabled = value || !config.enabled;
+    syncGenerate();
     find('[data-ai-stop]').hidden = !value;
     const thinking = find('[data-ai-thinking]');
     if (thinking) {
@@ -182,7 +213,8 @@ import { audiencePageSizes, renderAudiencePagination } from './audience-paginati
     if (reply.mode === 'analytics') {
       question(prompt || form.elements.prompt.value || 'Saved analytics request', uuid, reveal);
       const box = chat ? node('article', undefined, 'analytics-ai-message analytics-ai-answer') : find('[data-ai-analysis]'); box.hidden = false; box.replaceChildren();
-      box.append(node('h3',reply.interpretation === 'information' ? 'Analytics AI' : reply.interpretation === 'clarification' ? 'A quick clarification' : reply.interpretation === 'calculated' ? 'Report Results' : reply.interpretation === 'data-only' ? 'Query results' : 'AI Interpretation'));
+      const title = reply.interpretation === 'information' ? 'Analytics AI' : reply.interpretation === 'clarification' ? 'A quick clarification' : reply.interpretation === 'calculated' ? 'Report Results' : reply.interpretation === 'data-only' ? 'Query results' : 'AI Interpretation';
+      box.append(responseHeading(title, box, recommendations, reply.evidence?.series));
       if (reply.summary) box.append(node('p',reply.summary));
       if (reply.interpretation === 'information') {
         if (chat) { shownAnswers.add(uuid); transcript.append(box); if(reveal)box.scrollIntoView({block:'start'});else scrollWithinWorkspace(box); }
@@ -196,6 +228,7 @@ import { audiencePageSizes, renderAudiencePagination } from './audience-paginati
       chart(evidence,box);
       for (const result of evidence.tables || []) {
         const scroll=node('div',undefined,'analytics-ai-table-scroll'),table=node('table'),caption=node('caption');scroll.id=`ai-evidence-${uuid}-${result.id}`;
+        if(result.columns.some(column=>column.key==='gifts')) table.classList.add('analytics-ai-giving-table');
         let loaded=result.rows.length;
         const updateCaption=total=>{caption.textContent=Number.isInteger(total)?`${result.title} · Showing ${loaded} of ${total}`:result.title;};updateCaption(result.total);table.append(caption);
         const header=node('tr');result.columns.forEach(column=>{const cell=node('th',column.label);cell.setAttribute('scope','col');header.append(cell);});const head=node('thead');head.append(header);table.append(head);
@@ -214,11 +247,15 @@ import { audiencePageSizes, renderAudiencePagination } from './audience-paginati
             } catch(error) { notice.textContent=error.message; }
             finally { draw(); }
           };
-          const draw=()=>renderAudiencePagination(pages,{total,page:currentPage,pageSize,label:'Audience Result Pages',onChange:load});
+          const draw=()=>{
+            pages.hidden=total<=pageSize;
+            if(pages.hidden){pages.replaceChildren();return;}
+            renderAudiencePagination(pages,{total,page:currentPage,pageSize,label:'Audience Result Pages',onChange:load});
+          };
           draw();
           if(loaded<Math.min(pageSize,total))load({page:1,pageSize});
         }
-        if (!result.rows.length) box.append(node('p','No audience records matched this lookup.'));
+        if (!result.rows.length && !result.total) box.append(node('p','No audience records matched this lookup.'));
       }
       const displayedFacts = reply.interpretation === 'data-only' ? evidence.facts : evidence.facts.filter(fact=>cited.has(fact.id));
       const cards = node('dl',undefined,'ai-facts');
@@ -250,7 +287,7 @@ import { audiencePageSizes, renderAudiencePagination } from './audience-paginati
         });
         box.append(p,...sourcePanels);
       });
-      const detail = node('details'); detail.append(node('summary','Source calculations and limitations'));
+      const detail = node('details',undefined,'analytics-ai-sources'); detail.append(node('summary','Source calculations and limitations'));
       Object.entries(evidence.calculations).forEach(([key,text])=>detail.append(node('p',`${key}: ${text}`)));
       evidence.limitations.forEach(text=>detail.append(node('p',text))); box.append(detail);
       if (chat) { shownAnswers.add(uuid); box.append(recommendations); transcript.append(box); if(reveal)box.scrollIntoView({block:'start'});else scrollWithinWorkspace(box); }
@@ -388,7 +425,7 @@ import { audiencePageSizes, renderAudiencePagination } from './audience-paginati
     if(uuid&&token===generation)history();
   }
   form.addEventListener('submit',async event=>{
-    event.preventDefault();if(busy)return;
+    event.preventDefault();if(busy || !config.enabled)return;
     const values=Object.fromEntries(new FormData(form)); delete values.csrf_token;
     if (chat && !values.prompt?.trim()) return;
     if (chat) form.elements.prompt.style.height = '';
@@ -413,9 +450,19 @@ import { audiencePageSizes, renderAudiencePagination } from './audience-paginati
   for (const event of ['input','change']) form.addEventListener(event,()=>{if(!busy)writingActions(true);});
   root.querySelectorAll('[data-ai-starter]').forEach(button=>button.addEventListener('click',()=>{if(busy)return;if(chat&&button.dataset.aiWindow)updateScope(JSON.parse(button.dataset.aiWindow));form.elements.prompt.value=button.textContent;form.elements.prompt.dispatchEvent(new Event('input'));form.elements.prompt.focus();}));
   if (chat) {
-    const resize = () => { const input=form.elements.prompt; input.style.height='auto'; input.style.height=`${Math.min(160,input.scrollHeight)}px`; };
-    form.elements.prompt.addEventListener('input',resize); resize();
-    form.elements.prompt.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();form.requestSubmit();}});
+    const input = form.elements.prompt;
+    const updateComposer = () => {
+      syncGenerate();
+      input.style.height='auto';
+      input.style.height=`${Math.min(160,input.scrollHeight)}px`;
+    };
+    input.addEventListener('input', updateComposer);
+    updateComposer();
+    input.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+      event.preventDefault();
+      if (!event.repeat && !busy && config.enabled && input.value.trim()) form.requestSubmit();
+    });
   }
   const historyToggle=find('[data-ai-history-toggle]'),historyPanel=find('[data-ai-history-panel]');
   if(historyToggle&&historyPanel){

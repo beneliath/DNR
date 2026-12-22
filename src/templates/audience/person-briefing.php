@@ -5,7 +5,10 @@
     </div>
     <p class="briefing-name"><?= $h($profileName ?: $contact['email']) ?></p>
     <div data-briefing-content></div>
-    <p class="audience-help" data-briefing-status role="status"></p>
+    <p class="audience-help briefing-feedback" role="status">
+        <?php include __DIR__.'/ai-thinking-dots.php'; ?>
+        <span data-briefing-status></span>
+    </p>
     <form method="post" action="<?= $h($url(['view'=>'contact','id'=>$id,'tab'=>'notes'])) ?>">
         <?= $csrf ?><?php audienceInputs($baseForm+['action'=>'save_note','id'=>$id]); ?>
         <input type="hidden" name="body" value="">

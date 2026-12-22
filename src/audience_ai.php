@@ -174,12 +174,16 @@ function audienceAiModelEvidence(array $evidence):array
     return $evidence;
 }
 
-function audienceAiContactPage(AudienceAiQueries $queries,array $evidence,string $tableId,int $offset,int $size=100):array
+function audienceAiContactPage(AudienceAiQueries $queries,array $evidence,string $tableId,int $offset,int $size=100,string $role=""):array
 {
     if(!preg_match('/^query_([0-9]+)_(contacts|result)$/D',$tableId,$match))throw new DomainException('Contact results not found.');
     $query=$evidence['queries'][(int)$match[1]]??null;
     if(!is_array($query))throw new DomainException('Contact results not found.');
     if($match[2]==='contacts'){
+        if ($query['tool']==='nearby' && in_array($tableId,array_column($evidence['tables']??[],'id'),true))
+            return $queries->nearbyPage($query,$offset,$size,$role)+['id'=>$tableId];
+        if ($query['tool']==='giving' && in_array($tableId,array_column($evidence['tables']??[],'id'),true))
+            return $queries->donationPage($query,$offset,$size,$role)+['id'=>$tableId];
         if($query['tool']!=='contacts'||!in_array($tableId,array_column($evidence['tables']??[],'id'),true))throw new DomainException('Contact results not found.');
     }else{
         if($query['tool']!=='count'||$query['field']!==''||!in_array($tableId,array_column($evidence['facts']??[],'id'),true))throw new DomainException('Contact results not found.');
@@ -295,10 +299,10 @@ function audienceAiInformationReply(string $kind,array $scope,string $timezone='
 {
     try{$zone=new DateTimeZone($timezone);}catch(Exception){$zone=new DateTimeZone('UTC');}
     $summary=match($kind){
-        'greeting'=>'Hello! I can help you explore your contacts and communication performance. What would you like to know?',
+        'greeting'=>'Hello! I can help you explore your audience connections and campaign results. Editors and administrators can also ask about giving.',
         'current_date'=>'Today Is '.($now??new DateTimeImmutable('now'))->setTimezone($zone)->format('l, F j, Y').' ('.$zone->getName().').',
-        'help'=>'I can look up saved contacts and analyze audience growth, email campaigns, signup forms, and automations. Ask a question about your records; use Write with AI to draft or revise text.',
-        'unsupported'=>'I can help with your saved contacts and communication analytics. Ask about your account data, or use Write with AI for drafting and rewriting.',
+        'help'=>'I can look up saved contacts and analyze audience growth, email campaigns, signup forms and automations. Editors and administrators can combine connection details with giving history, compare donations and check for gaps in support. Use Write with AI to draft or revise text.',
+        'unsupported'=>'I can help with saved contacts, campaign performance and audience growth. Editors and administrators can also analyze donations. Use Write with AI for drafting and rewriting.',
         default=>throw new InvalidArgumentException('Unsupported information classification.'),
     };
     $reply=audienceAiClarificationReply($summary,$scope,[],0);
@@ -325,11 +329,19 @@ function audienceAiGenerate(array $stored,float $deadline,?callable $cancelled=n
         if($request['mode']==='analytics'&&isset($stored['analysis_scope'])){
             $stage='query-planning';
             if(!$queries)throw new RuntimeException('The read-only audience query tools are unavailable.');
-            if (($stored['analysis_scope']['dataset']??'')==='giving') {
-                audienceAiRequireGivingAccess($request['role']);
+            $request+=['analysis_scope'=>$stored['analysis_scope'],'previous_context'=>$stored['previous_context']??[]];
+            $dashboard=($stored['analysis_scope']['dataset']??'')==='giving';
+            if ($dashboard) audienceAiRequireGivingAccess($request['role']);
+            $nearby=$queries->nearbyReply($request,$cancelled);
+            if ($nearby!==null) return $nearby;
+            if ($dashboard && in_array($request['prompt'],AUDIENCE_AI_GIVING_QUESTIONS,true))
                 return $queries->givingReply($request['prompt'],$base,$deadline,$cancelled,$transport);
+            if ($dashboard || audienceAiDonationIntent($request['prompt'],$request['previous_context'])) {
+                if (!audienceAiCanAnalyzeGiving($request['role']))
+                    return audienceAiClarificationReply('Giving analysis requires an editor or administrator.',$stored['analysis_scope'],[],0);
+                return $queries->donationReply($request,$base,$deadline,$cancelled,$transport);
             }
-            return audienceAiDialogueGenerate($request+['analysis_scope'=>$stored['analysis_scope'],'previous_context'=>$stored['previous_context']??[]],$queries,$deadline,$cancelled,$transport,$base);
+            return audienceAiDialogueGenerate($request,$queries,$deadline,$cancelled,$transport,$base);
         }
         $stage='answer';$answerMetrics=[];$calls++;$raw=$transport($base,audienceAiPayload($request),$deadline,$cancelled,$answerMetrics);$metrics+=$answerMetrics;
         $stage='response-validation';

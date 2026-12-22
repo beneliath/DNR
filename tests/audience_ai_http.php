@@ -146,5 +146,6 @@ foreach(['audience-ai:analytics','audience-ai:content']as$historyTopic){
 foreach($aiIds as$fixtureId)$conn->execute_query('DELETE FROM ai_coach_requests WHERE id=?',[$fixtureId]);
 audienceHttpExpect($conn->query('SELECT COUNT(*) FROM marketing_campaign_deliveries')->fetch_row()[0]===$sendingBefore,'Assistant generation and applying never create delivery jobs');
 audienceHttpExpect($conn->query("SELECT GROUP_CONCAT(CONCAT(id,':',email_status) ORDER BY id) FROM marketing_contacts WHERE audience_id=1")->fetch_row()[0]===$consentBefore,'Assistant generation and applying never alter subscription consent');
+require __DIR__.'/audience_ai_donations_http.php';
 require __DIR__.'/audience_ai_briefing_http.php';
 echo 'MessageMonkey AI HTTP qualification passed ('.($checks-$aiStart)." checks).\n";

@@ -15,6 +15,15 @@ const savedRequestId = 'saved-invitation';
 const savedReply = {...reply, headline: 'An invitation', text: 'Please join our next community gathering.',
     checks: {...checks, facts: [{label: 'Word Count', value: 7, note: 'Counted from the supplied text'}]}};
 const analyticsReply = {purpose: 'audience-ai', mode: 'analytics', reason: '', interpretation: 'information', summary: 'Saved report details. '.repeat(120), recommendations: []};
+const campaignReply = {...analyticsReply, interpretation: 'data-only', summary: 'Campaign summary', observations: [{text: 'Check the comparison.', evidence_id: 'accepted'}],
+    evidence: {window: {dataset: 'email'}, scope_description: 'Last week', calculations: {}, limitations: [],
+        series: [{day: '2026-11-02', accepted: 19}], facts: [{id: 'accepted', label: 'Accepted messages', value: 19, previous: 20, change: -5, unit: 'messages'}]}};
+const givingReply = {...analyticsReply, interpretation: 'calculated', summary: 'One matching donor.', observations: [], recommendations: ['Review <b>details</b> & follow up.'],
+    evidence: {window: {}, scope_description: 'Posted gifts', facts: [], series: [], calculations: {Population: 'Current connections.'}, limitations: ['Posted gifts only.'],
+        tables: [{id: 'query_0_contacts', title: 'Connections', total: 1,
+            columns: ['Name', 'Email', 'Gifts', 'Net giving', 'Largest gift', 'Lifetime giving', 'First gift', 'Last gift'].map(label => ({key: label.toLowerCase(), label})),
+            rows: [{name: 'Foundation for Friends <img src=x> & Community', email: 'foundation.office@example.invalid', gifts: '29', 'net giving': '$14,023.40',
+                'largest gift': '$2,075.83', 'lifetime giving': '$18,349.07', 'first gift': 'Jul 15, 2024', 'last gift': 'Dec 14, 2026'}]}]}};
 const visibleInPane = (page, selector, paneSelector = '.writing-ai-content') => page.waitForFunction(({selector, paneSelector}) => {
     const element = document.querySelector(selector), pane = document.querySelector(paneSelector);
     if (!element || !pane) return false;
@@ -49,6 +58,10 @@ const visibleInPane = (page, selector, paneSelector = '.writing-ai-content') => 
                             const body = route.request().postDataJSON();
                             if (body.action === 'checks') data = checks;
                             else { submitted = true; requestId = body.request_id; data = {state: 'pending'}; }
+                        } else if (analytics && completed && url.searchParams.get('request_id') === 'third') {
+                            data = {state: 'complete', response: givingReply};
+                        } else if (analytics && completed && url.searchParams.get('request_id') === 'second') {
+                            data = {state: 'complete', response: campaignReply};
                         } else data = completed ? {state: 'complete', response: analytics ? analyticsReply : url.searchParams.get('request_id') === savedRequestId ? savedReply : reply} : {state: 'pending', stage: 'generating'};
                         return route.fulfill({contentType: 'application/json', body: JSON.stringify(data)});
                     }
@@ -113,11 +126,33 @@ const visibleInPane = (page, selector, paneSelector = '.writing-ai-content') => 
                 page.on('pageerror', error => errors.push(error.message));
                 await page.route('https://ai.test/**', handleRoute);
                 await page.goto('https://ai.test/audience.php?view=assistant&mode=analytics', {waitUntil: 'networkidle'});
+                // Use the browser's ClipboardItem implementation without touching the system clipboard.
+                await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {value: {
+                    async write([item]) {
+                        const html = await (await item.getType('text/html')).text();
+                        const plain = await (await item.getType('text/plain')).text();
+                        const body = new DOMParser().parseFromString(html, 'text/html').body;
+                        window.copied = {plain, text: body.textContent, rows: body.querySelectorAll('tbody tr').length,
+                            headers: body.querySelectorAll('th[style]').length, steps: body.querySelectorAll('li').length,
+                            unsafe: !!body.querySelector('img, b, a, button, input, select, script, [id], [class]')};
+                    }
+                }}));
                 await page.evaluate(() => { const banner=document.createElement('div');banner.textContent='Account banner';banner.style.cssText='height:64px;flex:none';document.body.prepend(banner); });
                 assert.equal(await page.locator('.analytics-ai-compose-area').evaluate(el => getComputedStyle(el).marginBottom), '50px');
+                const prompt = page.locator('[name=prompt]');
+                const send = page.locator('[data-ai-generate]');
+                const errorsInPrompt = page.locator('.analytics-ai-composer :is(.form-field-error, [data-client-errors], [aria-invalid="true"])');
+                await prompt.press('Enter');
+                await prompt.fill('   ');
+                await prompt.press('Enter');
+                assert.ok(await send.isDisabled());
+                assert.equal(await errorsInPrompt.count(), 0);
                 await page.locator('[name=prompt]').fill('How can I improve my email performance? '.repeat(24));
-                await page.locator('[data-ai-generate]').click();
+                assert.ok(await send.isEnabled());
+                await prompt.press('Enter');
+                await prompt.press('Enter');
                 await visibleInPane(page, '[data-ai-thinking]', '.analytics-ai-conversation');
+                assert.equal(await errorsInPrompt.count(), 0);
                 assert.equal(await page.locator('.ai-thinking-dots i').first().evaluate(el => getComputedStyle(el).animationName), 'ai-thinking-bounce');
                 await page.locator('[data-ai-stop]').click();
                 await page.waitForLoadState('networkidle');
@@ -134,11 +169,65 @@ const visibleInPane = (page, selector, paneSelector = '.writing-ai-content') => 
                     await page.waitForLoadState('networkidle');
                     await visibleInPane(page, '.analytics-ai-answer h3', '.analytics-ai-conversation');
                     assert.equal(await page.locator('[data-ai-history] li').count(), 3);
+                    if (index === 2) {
+                        const report = page.locator('.analytics-ai-answer').last();
+                        const gifts = report.locator('th').filter({hasText: /^Gifts$/});
+                        assert.equal(await report.locator('[data-mm-pagination]').count(), 0);
+                        assert.equal(await gifts.evaluate(cell => {
+                            const text = document.createRange();
+                            text.selectNodeContents(cell);
+                            return text.getClientRects().length;
+                        }), 1, 'The Gifts heading must stay on one line');
+                        const copy = report.getByRole('button', {name: 'Copy as HTML'});
+                        await copy.click();
+                        await report.getByText('Copied', {exact: true}).waitFor();
+                        const copied = await page.evaluate(() => window.copied);
+                        assert.equal(copied.rows, 1);
+                        assert.equal(copied.headers, 8);
+                        assert.equal(copied.steps, 1);
+                        assert.equal(copied.unsafe, false);
+                        for (const content of [copied.text, copied.plain]) {
+                            assert.ok(content.includes(givingReply.evidence.tables[0].rows[0].name));
+                            assert.ok(content.includes(givingReply.recommendations[0]));
+                            assert.ok(content.includes('$14,023.40'));
+                            assert.doesNotMatch(content, /Posted gifts only|Copy as HTML|Saved third analysis|Items Per Page/);
+                        }
+                        await report.locator('summary').click();
+                        await report.locator('.analytics-ai-copy-response').click();
+                        await page.waitForFunction(() => window.copied.plain.includes('Posted gifts only.'));
+                    } else if (index === 0) {
+                        const answer = page.locator('.analytics-ai-answer').last();
+                        await answer.getByRole('button', {name: 'Copy as HTML'}).click();
+                        await page.waitForFunction(() => window.copied?.plain.includes('Saved report details.'));
+                        assert.equal(await page.evaluate(() => window.copied.rows), 0);
+                    } else {
+                        const answer = page.locator('.analytics-ai-answer').last();
+                        await answer.getByRole('button', {name: 'Copy as HTML'}).click();
+                        await page.waitForFunction(() => window.copied?.plain.includes('Campaign summary'));
+                        const campaign = await page.evaluate(() => window.copied);
+                        assert.equal(campaign.rows, 2, 'Chart data and comparisons both paste as tables');
+                        assert.equal(campaign.unsafe, false);
+                        assert.match(campaign.plain, /2026-11-02\t19/);
+                        assert.match(campaign.text, /Previous: 20 · ↓ 5%/);
+                        assert.match(campaign.text, /Check the comparison/);
+                        assert.doesNotMatch(campaign.text, /Saved report details|Source:|example.invalid/);
+                    }
                     if (viewport.width > 700) {
                         assert.ok(Math.abs(await page.evaluate(() => window.scrollY) - pageScroll) <= 1, 'Opening analytics history must not scroll the document');
                         await visibleInPane(page, '[data-ai-history] .ai-history-open.is-current', '[data-ai-history-panel]');
                     }
                 }
+                await page.evaluate(() => {
+                    navigator.clipboard.write = undefined;
+                    navigator.clipboard.writeText = async text => { window.textFallback = text; };
+                });
+                const copyAgain = page.locator('.analytics-ai-copy-response').last();
+                await copyAgain.click();
+                await page.waitForFunction(() => window.textFallback?.includes('Posted gifts only.'));
+                assert.equal(await copyAgain.textContent(), 'Copied as Text');
+                await page.evaluate(() => { navigator.clipboard.writeText = async () => { throw new Error('Denied'); }; });
+                await copyAgain.click();
+                await page.getByText('Copy Failed', {exact: true}).waitFor();
                 await page.locator('[data-ai-history-reset]').click();
                 await page.locator('[data-ai-history-confirm-submit]').click();
                 await page.locator('[data-ai-welcome]').waitFor({state: 'visible'});
