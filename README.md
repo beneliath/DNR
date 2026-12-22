@@ -1580,8 +1580,13 @@ deployment backup procedure for scheduled/off-host recovery copies. Qualify chan
 `python3 scripts/integration_environment.py backups`: it uses disposable accounts, checks authentication
 and resumable HTTP delivery, and restores a synthetic archive larger than 2 GiB.
 
-A restore is accepted only when the backup schema exactly matches the deployed database schema.
-Install the matching DNR version and run its migrations before restoring. The data replacement is
+Restore verifies the original archive schema fingerprint and compares it with the target schema.
+The reader recognizes historical contact notes and photo column order, the two contact index
+positions and the original MySQL key names on contacts, engagements and presentations. It binds
+values by the archive's column names. Column types, index contents, foreign-key targets and
+actions must still match. Install the matching schema and run its migrations before restoring.
+Restore replays the saved notes cache purge queue after the links, preserving pending jobs and
+removing work generated solely by the restore. Leave all triggers enabled. The data replacement is
 transactional and automatically rolls back on failure. Restore first validates the complete archive,
 then installs and verifies its immutable files before changing database rows. Existing files are
 never overwritten or deleted, so a failed restore preserves the old database and its files; it
@@ -1668,7 +1673,15 @@ reserve (1 GiB by default). A small compressed download can require substantiall
 Normal success and failure remove decrypted staging; a later restore removes staging left by
 an interrupted process after acquiring the account's restore lock.
 
-1. Check out the exact DNR release that created the backup. Restore the matching
+MySQL also uses the database container's private `/tmp` for the transaction's binary log cache.
+The default `DNR_MYSQL_TMPFS_SIZE=2g` limits memory used by this mount. Verify the effective
+mount and available host and container memory before restoring a larger database. Allow for
+deleting existing rows as well as inserting the snapshot. Changing the mount requires recreating
+the database container with its existing data and keyring volumes during planned maintenance.
+
+1. Use the DNR release that created the backup or a compatible maintenance patch with the
+   same migrations. For archives from installations predating the baseline, use the patched
+   reader that recognizes historical key names. Restore the matching
    `secrets/dnr_2fa_encryption_key`; create or restore the independent root, application,
    backup-reader, maintenance, geocoder, inbound-mail, and outbound-mail database secret files;
    create an empty mode-`600` `secrets/backup_password`; and confirm `.env` points to those nine

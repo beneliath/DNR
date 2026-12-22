@@ -618,8 +618,10 @@ services:
       dockerfile: docker/mysql.Dockerfile
     command: ["--max-allowed-packet=128M"]
     restart: unless-stopped
+    # MySQL spills the binary log cache for a single atomic restore into /tmp.
+    # This is a ceiling, charged only as pages are used.
     tmpfs:
-      - /tmp:rw,noexec,nosuid,size=512m
+      - /tmp:rw,noexec,nosuid,size=${DNR_MYSQL_TMPFS_SIZE:-2g}
     security_opt:
       - no-new-privileges:true
     labels: *watchtower-disabled-labels

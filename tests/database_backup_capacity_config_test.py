@@ -33,6 +33,12 @@ class BackupCapacityConfigurationTest(unittest.TestCase):
             with self.subTest(service=name):
                 self.assertEqual(int(self.services[name]['environment']['DNR_DATABASE_BACKUP_MAX_BYTES']), 0)
 
+    def test_atomic_restore_has_private_mysql_spill_space(self):
+        self.assertGreaterEqual(self.temporary_bytes('db'), 2 * GIB)
+        mount, = [item for item in self.services['db']['tmpfs'] if item.startswith('/tmp:')]
+        self.assertTrue({'rw', 'noexec', 'nosuid'} <= set(mount.split(':', 1)[1].split(',')))
+        self.assertIn('tmpdir=/tmp', (ROOT / 'docker/mysql-encryption.cnf').read_text())
+
     def test_disk_backed_storage_is_isolated(self):
         backup = self.services['backup']
         self.assertLessEqual(self.temporary_bytes('backup'), 64 * MIB)

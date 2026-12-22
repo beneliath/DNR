@@ -167,7 +167,7 @@ class BoundedReleaseRunner(unittest.TestCase):
                 patch.object(release_s1, 'prepare_version') as prepare_version, \
                 patch.object(release_s1, 'write_receipt') as receipt, \
                 self.assertRaisesRegex(ValueError, 'Free disk space'):
-            release_s1.main(['patch', '--summary', 'Fixture'])
+            release_s1.main(['patch', '--summary', 'Fixture', '--backup-review', 'unchanged', 'Label only.'])
         prepare_version.assert_not_called()
         self.assertFalse(any('scripts/deployment_notice.sh' in call.args[0] for call in run.call_args_list))
         self.assertEqual(receipt.call_args.args[0]['stage'], 'quick deployment preflight')
@@ -202,15 +202,64 @@ class BoundedReleaseRunner(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'requested bump'):
                     release_s1.prepare_version(args, 'deployed')
 
+    def test_release_requires_backup_review_before_any_external_work(self):
+        for review in ([], ['--backup-review', 'pending', 'Check later'],
+                       ['--backup-review', 'unchanged', ' '], ['--backup-review', 'updated', 'a\nb']):
+            with self.subTest(review=review), patch.object(release_s1, 'require_tools') as tools, \
+                    patch('sys.stderr', new_callable=io.StringIO) as error, self.assertRaises(SystemExit):
+                release_s1.main(['patch', '--summary', 'Fixture', '--qualify-only', *review])
+            self.assertIn('--backup-review', error.getvalue())
+            tools.assert_not_called()
+
+    def test_backup_review_includes_committed_staged_deleted_and_untracked_paths(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(release_s1, 'ROOT', Path(directory)):
+            root = Path(directory)
+            git = release_s1.git
+            git('init', '--quiet')
+            (root / 'docker-compose.yaml').touch()
+            git('add', 'docker-compose.yaml')
+            git('-c', 'user.email=test@example.com', '-c', 'user.name=Tester', 'commit', '-qm', 'base')
+            base = git('rev-parse', 'HEAD')
+            (root / 'migrations').mkdir()
+            (root / 'migrations/order.txt').touch()
+            git('add', 'migrations')
+            git('-c', 'user.email=test@example.com', '-c', 'user.name=Tester', 'commit', '-qm', 'schema')
+            (root / 'docker-compose.yaml').unlink()
+            (root / 'restore.php').touch()
+            git('add', 'restore.php')
+            (root / 'persistent_file_helpers.php').touch()
+            self.assertCountEqual(release_s1.backup_review_areas(base), [
+                'schema, triggers and database permissions', 'database runtime and capacity',
+                'backup and restore', 'stored files and encryption',
+            ])
+
+    def test_backup_review_plan_is_read_only_and_actual_review_appears_in_pr(self):
+        with patch.object(release_s1, 'require_tools'), patch.object(release_s1, 'run'), \
+                patch.object(release_s1, 'validate_checkout', return_value='codex/fixture'), \
+                patch.object(release_s1, 'backup_review_areas', return_value=['backup and restore']) as areas, \
+                patch.object(release_s1, 'quick_preflight') as preflight, patch('sys.stdout', new_callable=io.StringIO) as out:
+            release_s1.main(['minor', '--summary', 'Fixture', '--plan'])
+        plan = json.loads(out.getvalue())
+        areas.assert_called_once_with('origin/main')
+        self.assertEqual(plan['backup_review_areas_vs_origin_main'], ['backup and restore'])
+        self.assertLess(plan['stages'].index('database backup and restore review'), plan['stages'].index('notice'))
+        preflight.assert_not_called()
+        review = {'decision': 'updated', 'reason': 'Verified file hashes after an isolated restore.'}
+        body = release_s1.release_body('3.2.17', 'Fixture', review)
+        self.assertIn(review['decision'], body)
+        self.assertIn(review['reason'], body)
+
     def test_cli_uses_semver_bumps_for_application_and_plugin(self):
         for kind in ('major', 'minor', 'patch'):
             with self.subTest(bump=kind):
-                args = release_s1.parse_args([kind, '--plugin-bump', kind, '--summary', 'SemVer release'])
+                args = release_s1.parse_args([kind, '--plugin-bump', kind, '--summary', 'SemVer release',
+                                              '--backup-review', 'updated', 'Verified an isolated restore.'])
                 self.assertEqual((args.bump, args.plugin_bump), (kind, kind))
         for arguments in (['super'], ['patch', '--plugin-bump', 'super']):
             with self.subTest(arguments=arguments), patch('sys.stderr', new_callable=io.StringIO), \
                     self.assertRaises(SystemExit) as error:
-                release_s1.parse_args([*arguments, '--summary', 'SemVer release'])
+                release_s1.parse_args([*arguments, '--summary', 'SemVer release',
+                                       '--backup-review', 'unchanged', 'Label only.'])
             self.assertEqual(error.exception.code, 2)
 
     def test_qualification_only_retains_release_without_deploying(self):

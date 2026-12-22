@@ -91,6 +91,28 @@ The final build still scans all five immutable images. A fixable high or
 critical issue blocks publication, as does an unassigned finding at either
 severity. Never edit a deadline just to pass a build.
 
+#### 3.2.17 app and ingress review, December 22, 2026 UTC
+
+The pinned scanner rechecked the verified inventories from
+[run 50965698514](https://github.com/beneliath/DNR/actions/runs/50965698514)
+using the December 22, 13:16 UTC advisory database. The app had 99 high or
+critical package findings and ingress had 80. Each gained six HIGH findings
+across two advisories. The scanner reported no fixed package versions.
+
+- [CVE-2026-144713](https://security-tracker.debian.org/tracker/CVE-2026-144713)
+  concerns cross-realm Kerberos principal mapping. Neither image had a Kerberos
+  configuration, keytab or enabled Apache Kerberos authentication module in
+  the runtime check. MOED does not configure Kerberos realm mapping.
+- [CVE-2026-146838](https://security-tracker.debian.org/tracker/CVE-2026-146838)
+  concerns CP1255 and CP1258 character conversion. Both images offered only
+  `C`, `C.utf8` and `POSIX` locales. PHP used `C.UTF-8`.
+
+The s1 check matched 29 app and four ingress containers to the verified image
+IDs and found no relevant environment overrides or mounts. Neither build
+recipe changed. The [review register](../operations/release-image-reviews.json)
+retains its owner and December 27 UTC deadline. Reassess if locale or Kerberos
+configuration changes. The final image scan still blocks available fixes.
+
 #### 3.2.8 app and ingress review, December 21, 2026 UTC
 
 The pinned scanner rechecked all five verified inventories from

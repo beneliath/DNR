@@ -271,6 +271,80 @@ try {
     );
 }
 
+// Historical installations added contact notes before photo metadata. The
+// archive's positional values must still be bound by their original names.
+$photos = ['contact_photo', 'contact_photo_thumbnail', 'contact_photo_thumbnail_mime',
+    'contact_photo_mime', 'contact_photo_sha256', 'contact_photo_updated_at'];
+$contactsLayout = static function (bool $legacy) use ($photos): array {
+    $names = $legacy ? ['contact_notes', ...$photos] : [...$photos, 'contact_notes'];
+    $columns = ['id', 'organization_id', 'contact_first_name', 'contact_last_name', ...$names,
+        'is_deleted', 'contact_photo_key', 'contact_photo_thumbnail_key', 'merged_into_id'];
+    $indexes = ['  KEY `idx_contacts_archived` (`is_deleted`),',
+        '  KEY `idx_contacts_last_first` (`contact_last_name`,`contact_first_name`),'];
+    $keys = $legacy ? ['contacts_ibfk_1' => 'organization_id', 'contacts_ibfk_2' => 'contact_photo_key',
+        'contacts_ibfk_3' => 'contact_photo_thumbnail_key'] : ['contacts_ibfk_1' => 'contact_photo_key',
+        'contacts_ibfk_2' => 'contact_photo_thumbnail_key', 'fk_baseline_contact_organization' => 'organization_id'];
+    $foreign = [];
+    foreach ($keys as $key => $column) {
+        $target = $column === 'organization_id' ? '`organizations` (`id`)' : '`stored_files` (`storage_key`)';
+        $foreign[] = "  CONSTRAINT `$key` FOREIGN KEY (`$column`) REFERENCES $target,";
+    }
+    return [
+        'name' => 'contacts', 'engine' => 'InnoDB',
+        'columns' => array_map(static fn($name) => ['name' => $name, 'type' => 'text'], $columns),
+        'definition' => implode("\n", [
+            'CREATE TABLE `contacts` (',
+            ...array_map(static fn($name) => "  `$name` text,", $columns),
+            ...($legacy ? array_reverse($indexes) : $indexes),
+            ...$foreign,
+            '  CONSTRAINT `fk_contact_merge_target` FOREIGN KEY (`merged_into_id`) REFERENCES `contacts` (`id`)',
+            ') ENGINE=InnoDB',
+        ]),
+    ];
+};
+$upgraded = [$contactsLayout(true)];
+$clean = [$contactsLayout(false)];
+$historicalPath = tempnam(sys_get_temp_dir(), 'dnr-layout-test-');
+try {
+    $values = ['contact_notes' => 'original', 'contact_photo' => "\x00\xff"];
+    writeTestDatabaseBackup($historicalPath, $upgraded, [['table' => 'contacts',
+        'values' => databaseBackupEncodedValues($values, databaseBackupExportColumnNames($upgraded[0]))]]);
+    $row = null;
+    inspectDatabaseBackup($historicalPath, $clean, 1048576,
+        static function ($table, $columns, $values) use (&$row) { $row = array_combine($columns, $values); });
+    expectDatabaseBackup($row['contact_notes'] === 'original' && $row['contact_photo'] === "\x00\xff",
+        'historical column order must preserve text and binary fields.');
+    expectDatabaseBackup(databaseBackupSchemaFingerprint($upgraded) !== databaseBackupSchemaFingerprint($clean),
+        'the raw archive fingerprints must remain distinct.');
+    foreach (['foreign key target', 'index order', 'column type', 'unrecognized alias'] as $change) {
+        $other = $clean;
+        $other[0]['definition'] = match ($change) {
+            'foreign key target' => str_replace('`organizations`', '`users`', $clean[0]['definition']),
+            'index order' => str_replace('`contact_last_name`,`contact_first_name`', '`contact_first_name`,`contact_last_name`', $clean[0]['definition']),
+            'unrecognized alias' => str_replace('fk_baseline_contact_organization', 'unknown_constraint', $clean[0]['definition']),
+            default => $clean[0]['definition'],
+        };
+        if ($change === 'column type') $other[0]['columns'][1]['type'] = 'varchar(10)';
+        try {
+            inspectDatabaseBackup($historicalPath, $other, 1048576);
+            expectDatabaseBackup(false, "layout compatibility must reject a changed $change.");
+        } catch (RuntimeException $e) {
+            expectDatabaseBackup(str_contains($e->getMessage(), 'different database schema'), 'reject schema drift before data.');
+        }
+    }
+    // Even a compatible target fingerprint cannot replace the source fingerprint.
+    file_put_contents($historicalPath, str_replace(databaseBackupSchemaFingerprint($upgraded),
+        databaseBackupSchemaFingerprint($clean), file_get_contents($historicalPath)));
+    try {
+        inspectDatabaseBackup($historicalPath, $clean, 1048576);
+        expectDatabaseBackup(false, 'a substituted archive fingerprint must fail.');
+    } catch (RuntimeException $e) {
+        expectDatabaseBackup(str_contains($e->getMessage(), 'different database schema'), 'validate source fingerprint first.');
+    }
+} finally {
+    unlink($historicalPath);
+}
+
 $mismatched_schema = $schema;
 $mismatched_schema[0]['columns'][1]['type'] = 'varchar(100)';
 try {

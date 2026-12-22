@@ -181,6 +181,20 @@ def guide_changed_since(commit, paths=GUIDE_PATHS):
     return result.returncode == 1 or bool(untracked_or_modified)
 
 
+def backup_review_areas(base):
+    """Highlight recovery concerns, including new files the runner will stage with git add -A."""
+    changed = git('diff', '--name-only', '--no-renames', '-z', base, '--')
+    new = git('ls-files', '--others', '--exclude-standard', '-z')
+    paths = set(changed.split('\0') + new.split('\0'))
+    patterns = {
+        'schema, triggers and database permissions': r'^migrations/|\.sql$|^scripts/(migrate|configure_database_privileges)',
+        'backup and restore': r'backup|restore|recovery',
+        'stored files and encryption': r'persistent_file|file_storage|upload|encryption|two_factor',
+        'database runtime and capacity': r'^docker-compose.*\.ya?ml$|^docker/mysql|^Dockerfile$',
+    }
+    return [area for area, pattern in patterns.items() if any(re.search(pattern, path, re.I) for path in paths)]
+
+
 def prepare_version(args, deployed):
     if not args.resume_version:
         command = ['scripts/prepare_release', args.bump, '--base-ref', 'origin/main']
@@ -238,9 +252,10 @@ def prepare_message_monkey_guide_if_changed(commit):
     run(['node', 'scripts/build-asset-manifest.mjs'])
 
 
-def release_body(version, summary):
+def release_body(version, summary, backup_review):
     return (
         f'{summary.rstrip(".")}.\n\n'
+        f'**Database backup and restore** — {backup_review["decision"]}. {backup_review["reason"]}\n\n'
         f'This PR prepares application release {version}. Release metadata and migration '
         'integrity are checked locally. Protected PR checks must pass before the squash merge; '
         'the exact merged main commit must then pass final-main CI and image qualification '
@@ -363,6 +378,8 @@ def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('bump', choices=('major', 'minor', 'patch'))
     parser.add_argument('--summary', required=True, help='Concise release behavior for the commit and PR')
+    parser.add_argument('--backup-review', nargs=2, metavar=('DECISION', 'REASON'),
+                        help='Record unchanged or updated and a short reason with checks in the PR and receipt')
     parser.add_argument('--plugin-bump', choices=('major', 'minor', 'patch'))
     parser.add_argument('--resume-version', help='Continue an already merged, untagged version after an interruption')
     parser.add_argument('--ci-timeout-minutes', type=int, default=90)
@@ -374,6 +391,13 @@ def parse_args(argv=None):
         parser.error('--ci-timeout-minutes must be between 10 and 180')
     if not args.summary.strip() or '\n' in args.summary:
         parser.error('--summary must be one non-empty line')
+    # A change in behavior may affect recovery even if no path matches the hints.
+    if not args.plan and not args.backup_review:
+        parser.error('Review backup and restore impact. Supply --backup-review unchanged|updated "reason and checks"')
+    if args.backup_review:
+        decision, reason = args.backup_review
+        if decision not in ('unchanged', 'updated') or not reason.strip() or not reason.isprintable():
+            parser.error('--backup-review needs unchanged or updated and a one-line reason with verification')
     try:
         earliest_save_window()
     except ValueError as exc:
@@ -395,8 +419,9 @@ def main(argv=None):
         print(json.dumps({
             'branch': branch,
             'bump': args.bump,
+            'backup_review_areas_vs_origin_main': backup_review_areas('origin/main'),
             'stages': ['AI Coach source hashes', 'preflight and UI labels', 'deployed inventory advisory check',
-                       'notice', 'prepare',
+                       'database backup and restore review', 'notice', 'prepare',
                        'image reviews', 'guides', 'commit', 'publish branch', 'protected PR checks',
                        'merge', 'publish main', 'final-main CI', 'publish tag',
                        'retain qualified release' if args.qualify_only else 'verified backup and s1 deployment', 'receipt'],
@@ -417,6 +442,12 @@ def main(argv=None):
         with release_image_reviews.verified_scan(evidence) as archive:
             release_image_reviews.screen_deployed_images(ROOT, evidence, archive)
             milestone('Deployed inventories checked for new advisories')
+            stage = 'database backup and restore review'
+            decision, reason = args.backup_review
+            areas = backup_review_areas(evidence['commit'])
+            backup_review = {'decision': decision, 'reason': reason.strip(), 'areas': areas}
+            milestone(f'Database backup and restore review: {decision}. {reason.strip()} '
+                      f'Areas flagged: {", ".join(areas) or "none"}.')
             stage = 'starting deployment notice'
             notice_id = run(['scripts/deployment_notice.sh', 'start'], capture=True)
             notice_started = True
@@ -455,7 +486,7 @@ def main(argv=None):
         for remote in EXPECTED_REMOTES:
             run(['git', 'push', remote, f'{head}:refs/heads/{branch}'])
         stage = 'protected PR checks and merge'
-        pr = open_or_update_pr(branch, title, release_body(version, args.summary.strip()))
+        pr = open_or_update_pr(branch, title, release_body(version, args.summary.strip(), backup_review))
         milestone('Release PR: ' + pr['url'])
         merged = wait_for_pr(pr['number'], head, args.ci_timeout_minutes, timings)
         milestone(f'PR #{pr["number"]} merged as {merged[:12]}')
@@ -486,6 +517,7 @@ def main(argv=None):
             'status': 'qualified' if args.qualify_only else 'success', 'version': version, 'commit': merged,
             'pull_request': pr['url'], 'ci_run_id': ci['databaseId'],
             'remotes': mirror_state['remotes'], 'notice_id': notice_id,
+            'backup_review': backup_review,
         }
         if qualified_directory:
             receipt['qualified_directory'] = str(qualified_directory)

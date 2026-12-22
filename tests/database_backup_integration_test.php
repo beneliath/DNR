@@ -57,6 +57,24 @@ $engagement_stmt->execute();
 $engagement_id = (int) $conn->insert_id;
 $engagement_stmt->close();
 
+// One link has a partially processed purge, another has none. Replaying
+// short_links normally resets the former and enqueues a job for the latter.
+$speaker = (int) $conn->query('SELECT id FROM speakers ORDER BY id LIMIT 1')->fetch_row()[0];
+$codes = [bin2hex(random_bytes(8)), bin2hex(random_bytes(8))];
+foreach ($codes as $code) {
+    $conn->execute_query("INSERT INTO presentations (engagement_id, speaker_id, topic_title)
+        VALUES (?, ?, 'Restore notes')", [$engagement_id, $speaker]);
+    $conn->execute_query("INSERT INTO short_links (code, engagement_id, presentation_id, speaker_id, link_type)
+        VALUES (?, ?, ?, ?, 'notes')", [$code, $engagement_id, $conn->insert_id, $speaker]);
+}
+$conn->execute_query("UPDATE notes_cache_purge_queue SET generation=9, pass=1, attempts=3,
+    next_attempt_at='2026-12-22 12:34:56.123456', last_error='Retry later' WHERE code=?", [$codes[0]]);
+$conn->execute_query('DELETE FROM notes_cache_purge_queue WHERE code=?', [$codes[1]]);
+$purges = static fn() => $conn->query('SELECT * FROM notes_cache_purge_queue ORDER BY code')->fetch_all(MYSQLI_ASSOC);
+$originalPurges = $purges();
+expectDatabaseBackupIntegration(in_array($codes[0], array_column($originalPurges, 'code'), true),
+    'the notes link trigger should queue the original job.');
+
 $chron_created_at = '2025-03-04 12:34:56';
 $chron_updated_at = '2025-03-05 13:45:01.123456';
 $chron_text = 'Timestamp preservation ' . $suffix;
@@ -166,6 +184,7 @@ $extra_mail = parseInboundEmail(str_replace('backup-' . $suffix, 'extra-' . $suf
 storeInboundEmailMessage($conn, 'file', 'extra-backup-' . $suffix, $extra_mail, 'gateway@example.test');
 $conn->execute_query('UPDATE inbound_mailbox_state SET scanned_uid = 99 WHERE mailbox_key = ?', [$mailbox_key]);
 $conn->execute_query('UPDATE users SET auth_version=5 WHERE id=?',[$user_id]);
+$conn->execute_query('UPDATE short_links SET is_enabled=0 WHERE code=?', [$codes[1]]);
 $conn->execute_query('UPDATE calendar_subscriptions SET revoked_at=UTC_TIMESTAMP() WHERE id=?',[$calendar_id]);
 $conn->execute_query("UPDATE marketing_campaign_recipients SET state='accepted',delivery_started_at=UTC_TIMESTAMP(),accepted_at=UTC_TIMESTAMP() WHERE id=?",[$mail_recipient]);
 
@@ -180,6 +199,11 @@ expectDatabaseBackupIntegration(
     $restored['row_count'] === $inspection['row_count'],
     'restore should consume every backed-up row.'
 );
+expectDatabaseBackupIntegration($purges() === $originalPurges,
+    'restore must recover the exact queued jobs and discard all delete and insert trigger side effects.');
+$conn->execute_query('UPDATE short_links SET is_enabled=0 WHERE code=?', [$codes[1]]);
+expectDatabaseBackupIntegration(in_array($codes[1], array_column($purges(), 'code'), true),
+    'normal link changes should still enqueue purge jobs after restore.');
 $receipts_after = $conn->query('SELECT HEX(deduplication_hash) AS fingerprint, imported_at, purged_at, ignored_at
     FROM inbound_email_import_receipts ORDER BY deduplication_hash')->fetch_all(MYSQLI_ASSOC);
 expectDatabaseBackupIntegration($receipts_before === $receipts_after,
@@ -277,6 +301,20 @@ $foreign_key_checks = (int) $conn->query('SELECT @@SESSION.foreign_key_checks AS
 expectDatabaseBackupIntegration($foreign_key_checks === 1, 'foreign-key checks should be restored after failure.');
 expectDatabaseBackupIntegration(accountRestoreGeneration() === $generation_after && !accountOutboundMailHeld(),
     'An invalid archive must not rotate or change recovery controls before validation.');
+
+// A fully drained queue has no row records to invoke the restore callback.
+// Deleting and reinserting the same notes links must leave it empty.
+$conn->query('DELETE FROM notes_cache_purge_queue');
+$reader = databaseBackupConnection();
+$drained = createDatabaseBackup($reader, 'integration-test', 16777216);
+$reader->close();
+try {
+    restoreDatabaseBackup($conn, $drained['path'], $schema, ['id' => 0], 16777216);
+    expectDatabaseBackupIntegration($purges() === [], 'a drained purge queue must stay empty after restore.');
+    releaseAccountRestoreMailHold(accountRestoreGeneration(), 'RECONCILED');
+} finally {
+    unlink($drained['path']);
+}
 
 unlink($backup['path']);
 unlink($encrypted_backup['path']);
