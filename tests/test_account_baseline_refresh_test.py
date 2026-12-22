@@ -485,7 +485,8 @@ class BaselineRefreshTest(unittest.TestCase):
             self.assertNotIn(table,CLEAR_TABLES)
         self.assertIn('marketing_service_mail',CLEAR_TABLES)
         self.assertIn('marketing_inbox_forwards',CLEAR_TABLES)
-        self.assertIn('marketing_inbox_reply_tasks',CLEAR_TABLES)
+        self.assertIn('marketing_inbox_reply_tasks',MESSAGE_MONKEY_TABLES)
+        self.assertNotIn('marketing_inbox_reply_tasks',CLEAR_TABLES)
         self.assertIn('marketing_notification_dismissals',CLEAR_TABLES)
         self.assertIn('marketing_notification_history',CLEAR_TABLES)
         self.assertIn('marketing_notification_history_state',CLEAR_TABLES)
@@ -495,6 +496,27 @@ class BaselineRefreshTest(unittest.TestCase):
         with patch('test_account_baseline_refresh.query',return_value=links):check_external_references()
         with patch('test_account_baseline_refresh.query',return_value='future_mail_records\tmarketing_service_mail'):
             with self.assertRaisesRegex(RuntimeError,'future_mail_records'):check_external_references()
+
+    def test_correspondence_examples_use_chicago_dates_without_queuing_mail(self):
+        script='test_account_correspondence_samples.php'
+        self.assertIn(script,refresh_operator.OPERATOR_FILES)
+        command=['php',str(ROOT/'scripts'/script)]
+        for date in ['2026-12-31','2028-02-29','2026-03-08','2026-11-01']:
+            plan=json.loads(subprocess.check_output(command+['--as-of='+date]))
+            tomorrow=datetime.date.fromisoformat(date)+datetime.timedelta(days=1)
+            self.assertEqual(plan['reply_tasks'],[date,tomorrow.isoformat()])
+            self.assertEqual((plan['thank_you_emails'],plan['recipients'],plan['donor_replies']),(8,7,3))
+            self.assertEqual((plan['mailing_areas'],plan['notes'],plan['review'],plan['outgoing_jobs']),(16,5,2,0))
+        self.assertNotEqual(subprocess.run(command+['--as-of=2027-02-29'],capture_output=True).returncode,0)
+
+    def test_correspondence_validation_rejects_stale_links_and_missing_samples(self):
+        rows=['11\t7\t8\t3\t7','Finley\tnormal\t2027-01-01\nJamie\thigh\t2026-12-31','2\t1','16']
+        anchor=datetime.date(2026,12,31)
+        with patch.object(refresh_operator,'query',side_effect=rows):
+            refresh_operator.check_correspondence_samples('isolated',anchor)
+        for n in range(len(rows)):
+            with self.subTest(query=n),patch.object(refresh_operator,'query',side_effect=rows[:n]+['0']),self.assertRaises(RuntimeError):
+                refresh_operator.check_correspondence_samples('isolated',anchor)
 
     def test_workflow_plan_has_stable_ledger_and_rejects_invalid_dates(self):
         for date in ['2026-12-04','2028-02-29','2028-05-31','2026-03-09','2026-11-02','2027-01-01']:
