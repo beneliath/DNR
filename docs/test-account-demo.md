@@ -87,8 +87,9 @@ Try these paths as TestEditor (TestReviewer can inspect the readable records):
   access feedback in MessageMonkey Inbox and prepare a reply.
 - Follow Avery's Olive Branch inquiry to its next-action task; compare the
   completed Plano event, Avery's connection notes and regular gift history.
-- Open Jamie's New Harbor profile and first gift, then review the draft personal
-  thank-you email and its saved giving audience.
+- Open Jamie Ellis's New Harbor profile and first gift. Compare the thank-you
+  letter and Jamie's reply with Quinn Patel's first gift, which still needs a
+  personal thank-you.
 - Compare Taylor's decreased giving with Parker's lapsed history, and use their
   notes before deciding on a personal follow-up.
 - Open Financial Closeouts, reconcile the draft categories and confirm all
@@ -102,9 +103,9 @@ connections covering all subscription statuses, VIP and archived examples, tags,
 interest groups, custom fields, saved segments and notes; six simulated sent
 campaigns and three editable/paused examples; reusable designs and review comments;
 a 13-month campaign planner; all six form kinds with illustrative responses; four
-inactive automation examples and completed history; and six inbox conversations
-covering to-do, done and trash, an attachment, internal comment, draft reply and
-saved replies. Content → My files has six licensed, locally bundled sample photos;
+inactive automation examples and completed history. The ten Inbox conversations
+cover To Do, Needs Review, Done and Trash, an attachment, internal notes, a draft
+reply and saved replies. Content → My files has six licensed, locally bundled sample photos;
 Content → Brand Kit has two Test Account sample logos. Email/audience reports are
 shared with the demo users. All 24 fictional connections show Interaction Location
 examples for signup, confirmation, preference changes and unsubscribe, using
@@ -144,6 +145,30 @@ queued or processing jobs. Four shared reports cover email, audience growth,
 forms and automations. Editors and admins can use **Analytics → Giving Dashboard** to compare donor
 groups, inspect current recurring schedules and follow a gift to its connection.
 Subsplash setup and synchronization remain disabled in Test Account.
+
+### Correspondence, reply tasks and nearby donors
+
+Use TestEditor or TestAdmin for these examples. Sending stays disabled.
+
+- Search MessageMonkey for **Harbor reading circle**. Open a note, a letter and
+  the newsletter conversation. Jamie Ellis's profile has three correspondence
+  entries and material for a Connection Briefing. Filter Activity to gifts and
+  thank-you emails, then reverse the order.
+- Under **Analytics → Giving Dashboard**, select **90 days → Thank You Emails**.
+  Eight simulated letters cover seven fictional donors. Avery Lawson has two. Three
+  incoming donor replies appear on profiles and do not count as sent letters.
+  Switching to 30 days leaves seven letters.
+- In TestEditor's active tasks, open Jamie's high-priority reply due today or
+  Finley Ross's reply due tomorrow. Follow the link to the original Inbox
+  message and expand the internal note thread. Try drafting an answer to
+  Finley without changing the non-subscribed status.
+- Under **Inbox → Needs Review**, Quinn Patel matches an existing connection.
+  Robin Blake is new and can be added as non-subscribed.
+- Ask Analytics **Show the 7 closest donors to Rockford, IL with giving history**.
+  Sixteen active sample connections have fictional mailing areas. The results
+  include Illinois and Wisconsin.
+
+### Presentation giving and Subsplash
 
 In **Engagements**, open yesterday’s event and select **Presentations**.
 On the **Donate** card, open **Giving Response**. The two-hour window for
@@ -271,6 +296,13 @@ other cron entries remain intact.
 
 The installed runner is
 `/home/dgilmore/.local/lib/moed-test-account-refresh/v1/test_account_baseline_refresh.py`.
+It links to the deployed checkout under `/home/dgilmore/moed/scripts/`.
+The job resolves its helpers there and loads the current operator after acquiring
+the deployment lock. Keep every helper in `OPERATOR_FILES` so the release
+rehearsal, installed links and nightly integrity check cover the same files.
+Maintain these files in source control. Editing a linked file directly changes
+the deployed checkout.
+
 It restores the immutable October 12 baseline, using that morning's Chicago date
 and a window from three calendar months before through nine after. Monthly events
 clamp month ends and leap days; event durations, presentation offsets, linked task
@@ -279,6 +311,11 @@ reimbursement packages are remapped consistently. It normalizes ownership to
 TestEditor, adds the six team tasks, ensures an available Financial Closeout, and
 rebuilds the date-relative MessageMonkey examples and connected ministry workflows,
 including the giving ledger, safe import history, segments and reports.
+After the Subsplash examples create the sample address field,
+`scripts/test_account_correspondence_samples.php` builds the conversations,
+letters, notes and two TestEditor reply tasks in isolation. The restore replaces
+the task links together with their messages and tasks. It never imports tester
+links, notifications, forwarded mail or delivery jobs.
 
 The same refresh also runs `scripts/test_account_media_samples.php` in the
 isolated database. **Schedule → Media** has 28 active posts and 24 archived
@@ -335,11 +372,17 @@ State, receipts and the saved original crontab are private under
 
 Run the installed runner without `--apply` for a rehearsal, optionally with
 `--as-of=YYYY-MM-DD` to verify another date. This does not replace live data.
-`scripts/install_test_account_refresh_schedule.py` requires a successful rehearsal
-of the exact installed bundle and live app within 24 hours, verifies the host's
+For initial setup, rehearse `scripts/test_account_baseline_refresh.py` from
+the deployed checkout. Run `scripts/install_test_account_refresh_schedule.py`
+from that checkout within 24 hours. It verifies the rehearsed files and live app,
+links the installed files to that release, checks the host's
 Chicago timezone and running cron service, saves the original crontab, and rejects
-duplicate managed blocks. To disable the schedule, remove only its managed block
-from `dgilmore`'s crontab.
+duplicate managed blocks. Deployments check the schedule without rewriting it.
+
+Gatus checks `status.json` for a successful live run completed within 27 hours.
+An isolated rehearsal or deployment leaves that result unchanged. After a live
+refresh, confirm that the latest `moed-host-test-account-refresh` result in Gatus
+is successful and newer than the job's `completed_at`.
 
 ### Original seed regeneration (only when explicitly requested)
 

@@ -34,11 +34,6 @@ def candidate_migration_verifier(root, previous_commit, release):
         'docker/mysql-encryption-entrypoint.sh', 'docker/mysql-encryption.cnf',
         'docker/component_keyring_file.cnf', 'docker/mysqld.my',
     ], cwd=root, text=True)
-    baseline_changed = subprocess.check_output([
-        'git', 'diff', '--name-only', previous_commit, commit, '--', 'scripts/test_account_*.php',
-        'scripts/test_account_baseline_refresh.py',
-    ], cwd=root, text=True)
-
     with tempfile.TemporaryDirectory(prefix='dnr-release-schema-') as temporary:
         candidate = Path(temporary)
         archive = subprocess.check_output(['git', 'archive', commit, 'migrations', 'scripts'], cwd=root)
@@ -69,7 +64,9 @@ def candidate_migration_verifier(root, previous_commit, release):
             result = dict(account_key=key, application_image=image, commit=commit,
                           migration_checksums=expected, migration_runner_sha256=sha(runner), schema_rehearsed=schema_rehearsed,
                           verified_at=datetime.datetime.now(datetime.timezone.utc).isoformat())
-            if key == 'test-account' and (schema_rehearsed or baseline_changed):
+            # A PHP signature change alone can break a sample loader. Exercise the
+            # actual candidate app even when both the schema and runner are unchanged.
+            if key == 'test-account':
                 spec = importlib.util.spec_from_file_location(
                     '_candidate_test_account_baseline', candidate / 'scripts/test_account_baseline_refresh.py')
                 operator = importlib.util.module_from_spec(spec)

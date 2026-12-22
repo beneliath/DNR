@@ -4,6 +4,7 @@ from contextlib import closing
 import fcntl
 import json
 import os
+import select
 import sqlite3
 from pathlib import Path
 import subprocess
@@ -18,8 +19,96 @@ from zoneinfo import ZoneInfo
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'scripts'))
 import test_account_baseline_refresh as refresh_operator
+import install_test_account_refresh_schedule as schedule
 from test_account_baseline_refresh import wait_for_lock,month_shift,migration_plan,upgrade_staged_schema,check_external_references,message_monkey_settings_import_sql,MESSAGE_MONKEY_TABLES,PRESERVE,CLEAR_TABLES
 from install_test_account_refresh_schedule import scheduled_crontab,BEGIN,END
+
+
+class ReleaseLinkedRefreshTest(unittest.TestCase):
+    def test_preflight_rejects_a_missing_duplicate_or_redirected_job(self):
+        cron=scheduled_crontab('0 1 * * * other-job\n')
+        with patch.object(schedule.subprocess,'check_output',side_effect=[cron,'America/Chicago\n']), \
+                patch.object(schedule.subprocess,'run') as service:
+            schedule.require_managed_schedule()
+            service.assert_called_once_with(['systemctl','is-active','--quiet','cron'],check=True)
+        for invalid in ('',cron+cron,cron.replace(str(schedule.RUNNER),'/tmp/old.py'),
+                        cron.replace('--apply',''),cron.replace('0 2 *','0 3 *')):
+            with self.subTest(invalid=invalid),patch.object(schedule.subprocess,'check_output',return_value=invalid), \
+                    self.assertRaisesRegex(ValueError,'managed Test Account'):
+                schedule.require_managed_schedule()
+
+    def test_deployment_binds_stale_operator_and_rechecks_the_installed_code(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory).resolve()
+            scripts=root/'scripts';scripts.mkdir()
+            for name in refresh_operator.OPERATOR_FILES:
+                (scripts/name).write_bytes((ROOT/'scripts'/name).read_bytes())
+            runner=root/'private'/schedule.RUNNER.name
+            runner.parent.mkdir(mode=0o700)
+            helper=runner.parent/'test_account_message_monkey_samples.php'
+            runner.write_text('old runner');helper.write_text('old signature')
+            other=runner.parent/'private-note';other.write_text('keep')
+            policy=root/'refresh-policy.json'
+            policy.write_text(json.dumps(dict(account_key='test-account',baseline_directory=str(refresh_operator.BASE),
+                daily_refresh={'schedule':'0 2 * * *'},schema_compatibility={},preserve='demo restrictions')))
+            release=dict(commit='c'*40,version='3.2.18',images={'app':'app@digest'})
+            digest=refresh_operator.code_hash(scripts)
+            result=dict(account='test-account',code_sha256=digest,isolated_restore_verified=True,
+                application_image='app@digest',baseline_unchanged=True,live_business_records_changed=False,
+                qualified_at='2026-12-22T15:45:00Z',schema_upgrade={'current_migration_count':163})
+            check=dict(account_key='test-account',commit=release['commit'],approved_baseline=result)
+            backups=[dict(account_key='test-account',backup=dict(restore_verified=True,restore_qualification=check))]
+            with patch.object(schedule,'RUNNER',runner),patch.multiple(refresh_operator,ROOT=root,OPS=scripts,BUNDLE=root):
+                for invalid in (dict(isolated_restore_verified=False),dict(application_image='old'),
+                                dict(code_sha256='0'*64),dict(live_business_records_changed=True)):
+                    with self.subTest(invalid=invalid),patch.dict(result,invalid),self.assertRaises(ValueError):
+                        schedule.sync_release(root,release,backups)
+                    self.assertEqual(helper.read_text(),'old signature')
+                installed=schedule.sync_release(root,release,backups)
+                self.assertEqual(installed['code_sha256'],digest)
+                self.assertEqual(schedule.sync_release(root,release,backups),installed)
+                for name in refresh_operator.OPERATOR_FILES:
+                    self.assertEqual((runner.parent/name).resolve(),scripts/name)
+                self.assertEqual(other.read_text(),'keep')
+                updated=json.loads(policy.read_bytes())
+                self.assertEqual(updated['preserve'],'demo restrictions')
+                self.assertEqual(updated['daily_refresh']['schedule'],'0 2 * * *')
+                self.assertEqual(updated['daily_refresh']['operator_code_sha256'],digest)
+                records=root/'.git/dnr-deploy';records.mkdir(parents=True)
+                (records/'current.json').write_text(json.dumps(dict(outcome='success',commit=release['commit'],
+                    test_account_refresh=installed)))
+                with patch.object(refresh_operator.subprocess,'check_output',return_value=release['commit']):
+                    refresh_operator.verify_deployed_operator(release['commit'])
+                    replacement=scripts/'replacement'
+                    replacement.write_text('next release')
+                    replacement.replace(scripts/helper.name)
+                    self.assertEqual(helper.read_text(),'next release')
+                    with self.assertRaisesRegex(RuntimeError,'code differs'):
+                        refresh_operator.verify_deployed_operator(release['commit'])
+                    with self.assertRaisesRegex(RuntimeError,'commits differ'):
+                        refresh_operator.verify_deployed_operator('a'*40)
+
+    def test_cron_waiting_on_deployment_loads_the_new_operator(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory).resolve()
+            records=root/'.git/dnr-deploy';records.mkdir(parents=True)
+            scripts=root/'scripts';scripts.mkdir()
+            operator=scripts/schedule.RUNNER.name
+            operator.write_text((ROOT/'scripts'/operator.name).read_text().replace(str(refresh_operator.ROOT),str(root)))
+            runner=root/operator.name;runner.symlink_to(operator)
+            with (records/'deploy.lock').open('a') as lock:
+                fcntl.flock(lock,fcntl.LOCK_EX)
+                with subprocess.Popen([sys.executable,'-B',str(runner)],stdout=subprocess.PIPE,
+                        stderr=subprocess.STDOUT,text=True,env=dict(os.environ,HOME=str(root))) as job:
+                    try:
+                        self.assertTrue(select.select([job.stdout],[],[],10)[0])
+                        self.assertIn('Deployment lock is busy',job.stdout.readline())
+                        operator.write_text('def refresh_locked(args):\n    print("loaded after checkout")\n')
+                    finally:
+                        fcntl.flock(lock,fcntl.LOCK_UN)
+                    output,_=job.communicate(timeout=10)
+                    self.assertEqual(job.returncode,0,output)
+                    self.assertIn('loaded after checkout',output)
 
 
 class BaselineRefreshTest(unittest.TestCase):
@@ -396,7 +485,8 @@ class BaselineRefreshTest(unittest.TestCase):
             self.assertNotIn(table,CLEAR_TABLES)
         self.assertIn('marketing_service_mail',CLEAR_TABLES)
         self.assertIn('marketing_inbox_forwards',CLEAR_TABLES)
-        self.assertIn('marketing_inbox_reply_tasks',CLEAR_TABLES)
+        self.assertIn('marketing_inbox_reply_tasks',MESSAGE_MONKEY_TABLES)
+        self.assertNotIn('marketing_inbox_reply_tasks',CLEAR_TABLES)
         self.assertIn('marketing_notification_dismissals',CLEAR_TABLES)
         self.assertIn('marketing_notification_history',CLEAR_TABLES)
         self.assertIn('marketing_notification_history_state',CLEAR_TABLES)
@@ -406,6 +496,27 @@ class BaselineRefreshTest(unittest.TestCase):
         with patch('test_account_baseline_refresh.query',return_value=links):check_external_references()
         with patch('test_account_baseline_refresh.query',return_value='future_mail_records\tmarketing_service_mail'):
             with self.assertRaisesRegex(RuntimeError,'future_mail_records'):check_external_references()
+
+    def test_correspondence_examples_use_chicago_dates_without_queuing_mail(self):
+        script='test_account_correspondence_samples.php'
+        self.assertIn(script,refresh_operator.OPERATOR_FILES)
+        command=['php',str(ROOT/'scripts'/script)]
+        for date in ['2026-12-31','2028-02-29','2026-03-08','2026-11-01']:
+            plan=json.loads(subprocess.check_output(command+['--as-of='+date]))
+            tomorrow=datetime.date.fromisoformat(date)+datetime.timedelta(days=1)
+            self.assertEqual(plan['reply_tasks'],[date,tomorrow.isoformat()])
+            self.assertEqual((plan['thank_you_emails'],plan['recipients'],plan['donor_replies']),(8,7,3))
+            self.assertEqual((plan['mailing_areas'],plan['notes'],plan['review'],plan['outgoing_jobs']),(16,5,2,0))
+        self.assertNotEqual(subprocess.run(command+['--as-of=2027-02-29'],capture_output=True).returncode,0)
+
+    def test_correspondence_validation_rejects_stale_links_and_missing_samples(self):
+        rows=['11\t7\t8\t3\t7','Finley\tnormal\t2027-01-01\nJamie\thigh\t2026-12-31','2\t1','16']
+        anchor=datetime.date(2026,12,31)
+        with patch.object(refresh_operator,'query',side_effect=rows):
+            refresh_operator.check_correspondence_samples('isolated',anchor)
+        for n in range(len(rows)):
+            with self.subTest(query=n),patch.object(refresh_operator,'query',side_effect=rows[:n]+['0']),self.assertRaises(RuntimeError):
+                refresh_operator.check_correspondence_samples('isolated',anchor)
 
     def test_workflow_plan_has_stable_ledger_and_rejects_invalid_dates(self):
         for date in ['2026-12-04','2028-02-29','2028-05-31','2026-03-09','2026-11-02','2027-01-01']:

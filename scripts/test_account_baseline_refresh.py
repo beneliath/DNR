@@ -5,9 +5,12 @@ from contextlib import contextmanager
 from pathlib import Path
 from zoneinfo import ZoneInfo
 ROOT=Path('/home/dgilmore/moed');sys.path.insert(0,str(ROOT/'scripts'))
-from deployment_backup import query,root_command,crypto_command,sha,migrate_isolated_restore,stop_process
-from online_recovery_backup import create_online_backup,restored_database,upload_volume
-from account_production import saved_compose,saved_active_services,clean_environment
+# The CLI may start while git is switching releases. Load the operator and its
+# application dependencies only after the CLI holds both locks.
+if __name__!='__main__':
+ from deployment_backup import query,root_command,crypto_command,sha,migrate_isolated_restore,stop_process
+ from online_recovery_backup import create_online_backup,restored_database,upload_volume
+ from account_production import saved_compose,saved_active_services,clean_environment
 KEY='test-account';PROJECT='moed-account-test-account';WEB=PROJECT+'-web-1';DB=PROJECT+'-db-1'
 PRIMARY_WEB='moed-web-1'
 BASE=ROOT/'var/backups/test-account-demo-baseline/20261013T002933Z-9522b69c'
@@ -34,7 +37,8 @@ marketing_campaign_plans marketing_campaign_touchpoints marketing_campaign_publi
 marketing_collection_resources marketing_collection_revisions marketing_collection_responses marketing_collection_visits
 marketing_flows marketing_flow_revisions marketing_flow_runs marketing_flow_steps
 marketing_inbox_threads marketing_inbox_messages marketing_inbox_drafts marketing_inbox_attachments
-marketing_inbox_labels marketing_inbox_thread_labels marketing_inbox_templates marketing_inbox_read_state""".split()
+marketing_inbox_labels marketing_inbox_thread_labels marketing_inbox_templates marketing_inbox_read_state
+marketing_inbox_reply_tasks""".split()
 TABLES += MESSAGE_MONKEY_TABLES
 # Users include the selected display timezone; baseline restores preserve it.
 PRESERVE=['users','account_profile','calendar_subscriptions','marketing_audiences',
@@ -62,9 +66,8 @@ INBOUND_SOURCE_METADATA = ['marketing_inbox_inbound_parts','marketing_inbox_rout
 CLEAR_TABLES += INBOUND_SOURCE_METADATA
 # Forward recipients link discarded messages to their operational mail receipts.
 CLEAR_TABLES += ['marketing_inbox_forwards']
-# Reply tasks connect two replaced sets of IDs. Never attach a tester's task
-# to an unrelated sample message when the baseline reuses those IDs.
-CLEAR_TABLES += ['marketing_inbox_reply_tasks']
+# Reply links are replaced with their staged messages and tasks. The two new
+# assignments have no delivery records, notification payloads or recipients.
 # Dismissals refer to discarded notification identities; never carry them into
 # the refreshed examples, where numeric record IDs may be reused.
 CLEAR_TABLES += ['marketing_notification_dismissals','marketing_notification_history','marketing_notification_history_state']
@@ -77,6 +80,13 @@ marketing_inbox_presence marketing_inbox_routes marketing_ses_inbox marketing_se
 marketing_audience_notification_state""".split()
 STATE=Path.home()/'.local/state/moed-test-account-refresh'
 LOCK_WAIT_SECONDS=30*60
+OPERATOR_FILES=(
+ 'test_account_baseline_refresh.py','test_account_baseline_remap.php','test_account_set_owner.php',
+ 'test_account_task_samples.php','test_account_source_fingerprint.php','test_account_message_monkey_samples.php',
+ 'test_account_workflow_scenarios.php','test_account_subsplash_samples.php','test_account_correspondence_samples.php',
+ 'test_account_media_samples.php',
+ 'install_test_account_refresh_schedule.py',
+)
 
 def require(condition,message):
  if not condition:raise RuntimeError(message)
@@ -86,10 +96,11 @@ def month_shift(anchor,months):
  year,month=divmod(index,12);month+=1
  return datetime.date(year,month,min(anchor.day,calendar.monthrange(year,month)[1]))
 
-def code_hash():
+def code_hash(directory=None):
+ directory=OPS if directory is None else directory
  digest=hashlib.sha256()
- for name in ['test_account_baseline_refresh.py','test_account_baseline_remap.php','test_account_set_owner.php','test_account_task_samples.php','test_account_source_fingerprint.php','test_account_message_monkey_samples.php','test_account_workflow_scenarios.php','test_account_subsplash_samples.php','test_account_media_samples.php','install_test_account_refresh_schedule.py']:
-  digest.update(name.encode());digest.update((OPS/name).read_bytes())
+ for name in OPERATOR_FILES:
+  digest.update(name.encode());digest.update((directory/name).read_bytes())
  return digest.hexdigest()
 
 def save_state(name,value):
@@ -376,11 +387,43 @@ def check_giving_payment_methods(db,chart):
  require(query(db,"SELECT COUNT(*) FROM dnr.marketing_donations WHERE subsplash_id IS NULL AND payment_method IS NOT NULL")=='0',
          'Unexpected method on an unclassified donor-care sample')
 
+def check_correspondence_samples(db,anchor):
+ require(query(db,"""SELECT COUNT(*),COUNT(DISTINCT t.contact_id),SUM(m.direction='outbound'),
+     SUM(m.direction='inbound'),COUNT(DISTINCT IF(m.direction='outbound',t.contact_id,NULL))
+     FROM dnr.marketing_inbox_threads t JOIN dnr.marketing_inbox_messages m
+       ON m.thread_id=t.id AND m.audience_id=t.audience_id AND m.id=t.last_message_id
+     JOIN dnr.marketing_contacts c ON c.id=t.contact_id AND c.email=t.sender_email
+     WHERE t.source='direct' AND t.source_ref=2 AND t.status='done' AND m.body_html=''
+       AND m.actor_id IS NULL AND m.service_mail_id IS NULL AND m.rfc_message_id<>''
+       AND m.sender_email LIKE '%@example.invalid' AND c.email_status='subscribed'""")=='11\t7\t8\t3\t7',
+     'Missing fictional donor correspondence')
+ require(query(db,"""SELECT c.first_name,k.priority,k.due_date FROM dnr.marketing_inbox_reply_tasks r
+     JOIN dnr.follow_up_tasks k ON k.id=r.task_id JOIN dnr.users u ON u.id=k.assigned_to
+     JOIN dnr.marketing_inbox_messages m ON m.audience_id=r.audience_id AND m.id=r.message_id
+     JOIN dnr.marketing_inbox_threads t ON t.id=m.thread_id AND t.audience_id=m.audience_id
+     JOIN dnr.marketing_contacts c ON c.id=t.contact_id AND c.email=t.sender_email
+     WHERE u.username='TestEditor' AND k.status='open' AND k.is_archived=0 AND t.status='todo'
+       AND m.direction='inbound' AND m.id=t.last_inbound_id AND m.service_mail_id IS NULL
+       AND EXISTS (SELECT 1 FROM dnr.marketing_inbox_messages n JOIN dnr.marketing_inbox_messages p
+          ON p.id=n.parent_id AND p.thread_id=n.thread_id WHERE n.thread_id=t.id
+          AND n.direction='comment' AND p.direction='comment' AND LOCATE(k.details,p.body_text)>0)
+     ORDER BY c.first_name""")==f"Finley\tnormal\t{anchor+datetime.timedelta(days=1)}\nJamie\thigh\t{anchor}",
+     'Missing sample Inbox task, assignment note or link')
+ require(query(db,"""SELECT COUNT(*),COUNT(c.id) FROM dnr.marketing_inbox_threads t
+     LEFT JOIN dnr.marketing_contacts c ON c.audience_id=t.audience_id AND c.email=t.sender_email
+     WHERE t.contact_id IS NULL AND t.status='todo' AND t.sender_verified=0
+       AND t.sender_email LIKE '%@example.invalid'""")=='2\t1','Missing sample sender review cases')
+ require(query(db,"""SELECT COUNT(*) FROM dnr.marketing_contacts c JOIN dnr.marketing_fields f
+     ON f.audience_id=c.audience_id AND f.merge_tag='DEMO_ADDRESS' AND f.field_type='address'
+     WHERE c.source='Test Account sample' AND c.is_archived=0
+       AND JSON_CONTAINS_PATH(c.custom_json,'one',CONCAT('$."',f.id,'"'))""")=='16','Missing nearby search examples')
+
 def validate_message_monkey(db,anchor,chart):
  require(chart['account']==KEY and chart['anchor']==anchor.isoformat() and chart['active_days']>=85
          and chart['donations']>0 and chart['total_cents']>0,'Invalid Subsplash sample window')
  expected={'marketing_contacts':24+chart['donors'],'marketing_campaigns':9,'marketing_collection_resources':6,
-           'marketing_flows':4,'marketing_inbox_threads':6,'marketing_campaign_touchpoints':13,
+           'marketing_flows':4,'marketing_inbox_threads':21,'marketing_inbox_messages':29,
+           'marketing_inbox_reply_tasks':2,'marketing_notes':29,'marketing_campaign_touchpoints':13,
            'marketing_design_library':6,'marketing_donations':37+chart['history_donations'],
            'marketing_giving_funds':chart['funds'],'marketing_giving_schedules':chart['schedules'],'marketing_jobs':2,'marketing_segments':13}
  for table,count in expected.items():
@@ -401,8 +444,9 @@ def validate_message_monkey(db,anchor,chart):
   'marketing_ses_alert_outbox':'1=1',
   'marketing_service_mail':'1=1','marketing_jobs':"state IN ('queued','processing')",
   'marketing_inbox_notifications':'1=1','marketing_inbox_forwards':'1=1',
-  'marketing_inbox_reply_tasks':'1=1'}.items():
+  'marketing_inbox_messages':"service_mail_id IS NOT NULL OR (sender_email<>'' AND sender_email NOT LIKE '%@example.invalid')"}.items():
   require(query(db,'SELECT COUNT(*) FROM dnr.'+table+' WHERE '+condition)=='0','Unsafe demo data: '+table)
+ check_correspondence_samples(db,anchor)
  require(query(db,"SELECT MIN(DATE(start_at)),MAX(DATE(end_at)) FROM dnr.marketing_campaign_touchpoints")=='\t'.join([month_shift(anchor,-3).isoformat(),month_shift(anchor,9).isoformat()]),'MessageMonkey planner window mismatch')
  require(query(db,"SELECT COUNT(*) FROM dnr.marketing_campaigns WHERE DATE(sent_at)='"+(anchor-datetime.timedelta(days=3)).isoformat()+"'")=='1','MessageMonkey reporting dates were not refreshed')
  require(query(db,"SELECT JSON_TYPE(JSON_EXTRACT(settings_json,'$.analytics_reports')),JSON_LENGTH(JSON_EXTRACT(settings_json,'$.analytics_reports')),JSON_UNQUOTE(JSON_EXTRACT(settings_json,'$.analytics_reports[0].definition.end')),JSON_UNQUOTE(JSON_EXTRACT(settings_json,'$.analytics_reports[1].definition.end')),JSON_UNQUOTE(JSON_EXTRACT(settings_json,'$.analytics_reports[2].definition.end')),JSON_UNQUOTE(JSON_EXTRACT(settings_json,'$.analytics_reports[3].definition.end')) FROM dnr.marketing_audiences WHERE id=1")=='\t'.join(['ARRAY','4',*([anchor.isoformat()]*4)]),'Saved-report type, count or date mismatch')
@@ -649,7 +693,7 @@ def validate(db,anchor,media):
  window=[month_shift(anchor,-3).isoformat(),month_shift(anchor,9).isoformat()]
  assert query(db,"SELECT MIN(event_start_date),MAX(event_end_date) FROM dnr.engagements")=='\t'.join(window),'Date coverage failed'
  assert query(db,"SELECT COUNT(DISTINCT DATE_FORMAT(event_start_date,'%Y-%m')) FROM dnr.engagements")=='13','Missing month'
- assert query(db,'SELECT COUNT(*) FROM dnr.follow_up_tasks')=='155','Wrong task total'
+ assert query(db,'SELECT COUNT(*) FROM dnr.follow_up_tasks')=='157','Wrong task total'
  # The event-task backfill uses only existing restored business tables and adds no dependencies to clear.
  if query(db,"SELECT COUNT(*) FROM dnr.schema_migrations WHERE migration_name='20261107_complete_performed_event_tasks.sql' AND state='applied'")=='1':
   pending=query(db,"""SELECT COUNT(*) FROM dnr.follow_up_tasks task
@@ -766,6 +810,8 @@ def stage_approved_baseline(source_db,image,database_image,member_directory,base
    gifts=presentation_gifts(sample_presentation_starts(staged,anchor))
    message_monkey['subsplash']=run_staged((OPS/'test_account_subsplash_samples.php').read_text(),
        ['--apply','--as-of='+anchor.isoformat(),'--presentation-gifts='+json.dumps(gifts)])
+   message_monkey['correspondence']=run_staged((OPS/'test_account_correspondence_samples.php').read_text(),
+       ['--apply','--as-of='+anchor.isoformat()])
    now=datetime.datetime.now(ZoneInfo('America/Chicago'))
    api_time=now if now.date()==anchor else datetime.datetime.combine(anchor,datetime.time(2),now.tzinfo)
    message_monkey['subsplash']['api_as_of']=api_time.isoformat(timespec='seconds')
@@ -780,7 +826,7 @@ def stage_approved_baseline(source_db,image,database_image,member_directory,base
            ', '.join(t for t in PRESERVE if protected_before[t]!=protected_staged[t]))
    for t,n in before_counts.items():
     if t in MESSAGE_MONKEY_TABLES:continue
-    extra=6 if t=='follow_up_tasks' else (1 if t in ['engagements','engagement_financial_drafts'] and samples['financial_closeout']['created'] else 0)
+    extra=8 if t=='follow_up_tasks' else (1 if t in ['engagements','engagement_financial_drafts'] and samples['financial_closeout']['created'] else 0)
     if t=='media_posts':extra=media['active']+media['archived']
     if t in ('short_links','short_link_qr_images'):extra=media['links']
     if t=='short_link_stats':extra=visit_rows+media['visit_rows']
@@ -818,11 +864,31 @@ def refresh(args):
  require(not args.apply or not args.as_of,'Live refresh always uses the current Chicago date')
  with (ROOT/'.git/dnr-deploy/deploy.lock').open('a') as lock:
   deployment_lock(lock)
+  # In the CLI this is the first import of the checked-out operator, even
+  # when cron started before a deployment finished.
+  import test_account_baseline_refresh as operator
+  return operator.refresh_locked(args)
+
+
+def verify_deployed_operator(commit):
+ record=json.loads((ROOT/'.git/dnr-deploy/current.json').read_text())
+ require(record['outcome']=='success' and record['commit']==commit
+         and subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()==commit,
+         'Test Account and deployed release commits differ')
+ # Older successful releases predate deployment receipts for the nightly job.
+ if 'test_account_refresh' in record:
+  installed=record['test_account_refresh']
+  require(installed['commit']==commit and installed['code_sha256']==code_hash(),
+          'Test Account refresh code differs from the qualified release')
+
+
+def refresh_locked(args):
   # Capture the current date, identity and qualified images after any deployment wait.
   anchor=datetime.date.fromisoformat(args.as_of) if args.as_of else datetime.datetime.now(ZoneInfo('America/Chicago')).date()
   window=[month_shift(anchor,-3).isoformat(),month_shift(anchor,9).isoformat()]
   directory=ROOT/'var/accounts'/KEY;metadata=json.loads((directory/'deployment.json').read_text())
   assert metadata['account_key']==KEY and metadata['project']==PROJECT and metadata['mode']=='production'
+  if args.apply:verify_deployed_operator(metadata['commit'])
   assert query(DB,"SELECT CONCAT(account_key,'/',name) FROM dnr.account_profile WHERE id=1")=='test-account/Test Account'
   web=inspect(WEB);image=web['Image'];database_image=inspect(DB)['Image']
   assert inspect(PRIMARY_WEB)['Image']==image,'Active production image parity failed'
@@ -893,6 +959,7 @@ def refresh(args):
      'before_backup':before['backup_path'],'pitstop_backup':after['backup_path'],'restore_verified':True,'remap':remap,
      'ownership':ownership,'team_task_samples':samples,'media':qualification['media'],'message_monkey':message_monkey,'message_monkey_validation':message_monkey_validation,'active_task_owners':owners,'primary_business_unchanged':source_state()==primary_before,
      'users_other_settings_calendar_subscriptions_unchanged':True,'application_commit':metadata['commit'],'application_image':image,
+     'code_sha256':qualification['code_sha256'],
      'baseline_unchanged':True,'schema_upgrade':schema_upgrade,'cleared_operational_tables':CLEAR_TABLES,'consistency':json.loads(live_check),'files':filecheck}
     save_state('latest-receipt.json',receipt)
     receipt_written=True
