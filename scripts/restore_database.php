@@ -72,6 +72,9 @@ try {
         $inspection['file_count']
     ));
 } catch (Throwable $exception) {
+    if ($exception instanceof mysqli_sql_exception && in_array($exception->getCode(), [3, 1021, 1114], true)) {
+        fwrite(STDERR, "MySQL could not write the restore. Check database disk space, the db container's /tmp limit (DNR_MYSQL_TMPFS_SIZE) and available memory.\n");
+    }
     fwrite(STDERR, 'Database restore failed: request ' . applicationRequestId() . "\n");
     $exit_status = 1;
 } finally {

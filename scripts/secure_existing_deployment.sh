@@ -168,6 +168,7 @@ if [ -e "$environment_path" ]; then
             allowed["DNR_INGRESS_PROXY_IP"] = 1
             allowed["DNR_TIMEZONE"] = 1
             allowed["DNR_DATABASE_BACKUP_MAX_BYTES"] = 1
+            allowed["DNR_MYSQL_TMPFS_SIZE"] = 1
             allowed["DNR_GITHUB_REPOSITORY"] = 1
             allowed["DNR_SESSION_IDLE_SECONDS"] = 1
             allowed["DNR_SESSION_ABSOLUTE_SECONDS"] = 1

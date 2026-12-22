@@ -14,7 +14,7 @@ import sys
 import tarfile
 import tempfile
 import time
-from deployment_backup import crypto_command, fingerprint, query, sha, stop_process
+from deployment_backup import BACKUP_DOCKER_RUN, crypto_command, fingerprint, query, sha, stop_process
 from online_recovery_backup import restored_database
 
 
@@ -128,7 +128,7 @@ def drill(directory, password, app_image=None, database_image=None):
                 key = runtime_file(config, receipt, 'DNR_2FA_ENCRYPTION_KEY_FILE', 'secrets/dnr_2fa_encryption_key')
                 routing = runtime_file(config, receipt, 'DNR_INBOUND_ROUTING_KEY_FILE', 'secrets/dnr_inbound_routing_key')
                 for path in (key, routing): path.chmod(0o644)
-                command = ['docker','run','-d','--name',web,'--label',label,'--network',network,
+                command = [*BACKUP_DOCKER_RUN,'-d','--name',web,'--label',label,'--network',network,
                     '--read-only','--cap-drop','ALL','--cap-add','CHOWN','--cap-add','DAC_OVERRIDE','--cap-add','NET_BIND_SERVICE','--cap-add','SETUID','--cap-add','SETGID','--security-opt','no-new-privileges',
                     '--memory','768m','--pids-limit','128','--tmpfs','/tmp:rw,nosuid,size=128m','--tmpfs','/var/lock/apache2:rw,nosuid,size=1m','--tmpfs','/var/run/apache2:rw,nosuid,size=1m',
                     '--mount',f'type=bind,src={source / "src"},dst=/var/www/html,readonly',

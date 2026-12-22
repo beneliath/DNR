@@ -12,6 +12,9 @@ import tarfile
 import re
 import time
 
+# These short-lived helpers must use the exact images captured for the backup.
+BACKUP_DOCKER_RUN = ('docker', 'run', '--label', 'com.centurylinklabs.watchtower.enable=false')
+
 ROOT_CLIENT = '''if [ -n "${MYSQL_ROOT_PASSWORD_FILE:-}" ]; then
   MYSQL_PWD=$(cat "$MYSQL_ROOT_PASSWORD_FILE")
 else MYSQL_PWD=${MYSQL_ROOT_PASSWORD:-}; fi
@@ -73,7 +76,7 @@ def sha(path):
     with path.open('rb') as handle: return hashlib.file_digest(handle, 'sha256').hexdigest()
 
 def crypto_command(app_image, password_file, mode):
-    return ['docker', 'run', '--rm', '-i', '--network', 'none', '--read-only', '--no-healthcheck', '--log-driver=none',
+    return [*BACKUP_DOCKER_RUN, '--rm', '-i', '--network', 'none', '--read-only', '--no-healthcheck', '--log-driver=none',
             '--label', 'com.docker.compose.oneoff=True',
             '--user', str(os.getuid()) + ':' + str(os.getgid()), '--cap-drop', 'ALL',
             '--security-opt', 'no-new-privileges', '--memory', '768m',
@@ -168,7 +171,7 @@ def backup_persistent_files(db_container, app_image, archive, password_file):
     mounts = json.loads(subprocess.check_output(['docker', 'inspect', ids[0]]))[0]['Mounts']
     volume = next((m for m in mounts if m['Destination'] == '/var/lib/dnr/files'), None)
     if volume is None or volume['Type'] != 'volume': raise ValueError('A named uploaded_files volume is required')
-    command = ['docker', 'run', '--rm', '--network', 'none', '--read-only', '--log-driver=none', '--user', 'www-data',
+    command = [*BACKUP_DOCKER_RUN, '--rm', '--network', 'none', '--read-only', '--log-driver=none', '--user', 'www-data',
                '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges',
                '--mount', 'type=volume,src=' + volume['Name'] + ',dst=/files,readonly',
                '--entrypoint', 'sh', app_image, '-c',
@@ -247,7 +250,7 @@ def _create_verified_backup(db_container, database_image, app_image, previous_co
             '--routines', '--triggers', '--events', '--hex-blob', '--set-gtid-purged=OFF', '--no-tablespaces', 'dnr'),
             encrypted, app_image, password_file, compress=True)
         if before != fingerprint(db_container): raise ValueError('Database changed during backup')
-        subprocess.run(['docker', 'run', '-d', '--name', restore_container, '--network', 'none', '--memory', '2g',
+        subprocess.run([*BACKUP_DOCKER_RUN, '-d', '--name', restore_container, '--network', 'none', '--memory', '2g',
             '--label', 'org.dnr.backup-owner=' + owner,
             '--mount', 'type=bind,src=' + str(root_password) + ',dst=/run/secrets/root-password,readonly',
             '-e', 'MYSQL_ROOT_PASSWORD_FILE=/run/secrets/root-password', '-e', 'MYSQL_DATABASE=dnr',

@@ -113,13 +113,31 @@ For an authorized major, minor, or patch deployment, use the release runner
 instead of manually polling each protected check and deployment phase:
 
 ```sh
-python3 scripts/release_s1.py patch --summary "concise release behavior"
+python3 scripts/release_s1.py patch --summary "Correct the navigation label" \
+  --backup-review unchanged "Only the rendered label changed. The diff leaves data and recovery paths intact."
 ```
 
 Use `major` or `minor` for the corresponding SemVer increments and add
 `--plugin-bump major|minor|patch` only when the Mattermost plugin changed. The
 summary becomes the commit and PR title. `--plan` validates the local branch and
 remote configuration without changing files, publishing, or contacting s1.
+
+### Database backup and restore review
+
+For each release, [review the complete diff](../.cursor/rules/backup-before-database-upgrade.mdc)
+for effects on administrator downloads, their restore path and native recovery backups.
+`--plan` highlights relevant paths by category against local `origin/main`. The release
+runner checks against the deployed commit, including new files. A change in behavior
+can affect recovery even when no path matches.
+
+Include `--backup-review unchanged "reason and checks"` when existing backup behavior
+still covers the release, or `--backup-review updated "change and checks"` when the
+component needed work. Reviewers should see how schema, trigger, storage, permission
+or capacity changes were verified. For affected paths, use representative data in an
+isolated restore, including an upgraded source and a clean target for schema changes.
+Keep account data and credentials out of the explanation. The runner requires the
+assessment before starting a notice or preparing a version and records it in the PR
+and release receipt. The separate pre-deployment backup remains mandatory.
 
 ### Automatic cut-over projections
 
