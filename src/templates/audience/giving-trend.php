@@ -19,11 +19,13 @@ foreach (array_values($series) as $n=>[$qty,$amt]) $points[]=sprintf('%.2f,%.2f'
     <?php $x=0; foreach ($series as $day=>[$qty,$amt]):
         $date = new DateTimeImmutable($monthly ? $day.'-01' : $day, $w['today']->getTimezone()); ?>
         <rect class="giving-hit" x="<?= $x ?>" width="<?= $width ?>" height="170" fill="transparent"
-              data-date="<?= $date->format($monthly ? 'F Y' : 'D, M j, Y') ?>"
+              data-bin="<?= $date->format($monthly ? 'Y-m' : 'Y-m-d') ?>" data-date="<?= $date->format($monthly ? 'F Y' : 'D, M j, Y') ?>"
               data-gifts="<?= number_format($qty).($qty===1?' gift':' gifts') ?>" data-amount="<?= givingUsd($amt).' '.$basis ?>"/>
     <?php $x+=$width; endforeach; ?>
 </svg>
-<input type="range" aria-label="Giving by <?= $monthly ? 'Month' : 'Day' ?>" min="0" max="<?= count($series)-1 ?>" value="<?= count($series)-1 ?>" hidden>
+<input type="range" aria-label="Giving by <?= $monthly ? 'Month' : 'Day' ?>" aria-controls="giving-trend-gifts" aria-haspopup="dialog"
+       aria-description="Use the arrow keys to select a period, then press Enter to view gifts."
+       min="0" max="<?= count($series)-1 ?>" value="<?= count($series)-1 ?>" hidden>
 <div class="giving-inspect" aria-hidden="true" hidden>
     <div class="giving-tooltip">
         <strong data-giving-date></strong>

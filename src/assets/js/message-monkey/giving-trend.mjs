@@ -1,9 +1,103 @@
 export function initializeGivingTrend() {
-    const disposers = Array.from(document.querySelectorAll('.giving-trend'), initializeChart);
-    return () => disposers.forEach(dispose => dispose());
+    const dialog = document.getElementById('giving-trend-gifts');
+    if (!dialog) return;
+    const list = dialog.querySelector('.giving-gift-list');
+    const status = dialog.querySelector('[role=status]');
+    const body = dialog.querySelector('tbody');
+    let request;
+
+    function clearGifts() {
+        request?.abort();
+        list.hidden = true;
+        body.replaceChildren();
+    }
+    dialog.addEventListener('close', () => {
+        if (!dialog.open) clearGifts();
+    });
+    body.addEventListener('click', event => {
+        if (event.target.closest('a,button') || window.getSelection()?.type === 'Range') return;
+        event.target.closest('tr')?.querySelector('a')?.click();
+    });
+
+    async function openGifts(bin, basis) {
+        if (dialog.open) return;
+        clearGifts();
+        const url = new URL(dialog.dataset.giftsUrl, location.href);
+        url.searchParams.set('bin', bin.dataset.bin);
+        url.searchParams.set('trend_basis', basis);
+        dialog.querySelector('h2').textContent = 'Gifts · ' + bin.dataset.date;
+        status.textContent = 'Loading gifts…';
+        dialog.showModal();
+        request = new AbortController();
+        const {signal} = request;
+        try {
+            const response = await fetch(url, {signal, cache:'no-store', headers:{Accept:'application/json'}});
+            if (!response.ok || response.redirected) throw new Error('Gifts unavailable');
+            const {gifts, net, gross, known} = await response.json();
+            if (signal.aborted || !dialog.open) return;
+            if (!Array.isArray(gifts)) throw new Error('Missing gifts');
+            if (!gifts.length) {
+                status.textContent = 'No gifts in this period.';
+                return;
+            }
+            const rows = document.createDocumentFragment();
+            for (const gift of gifts) {
+                const row = document.createElement('tr');
+                const name = row.insertCell();
+                if (Number.isSafeInteger(gift.contact_id) && gift.contact_id > 0) {
+                    const profile = document.createElement('a');
+                    profile.href = `audience.php?view=contact&id=${gift.contact_id}&tab=giving`;
+                    if (Number.isSafeInteger(gift.donation_id) && gift.donation_id > 0) {
+                        profile.href += `&donation=${gift.donation_id}#giving-gift-${gift.donation_id}`;
+                    }
+                    profile.target = '_blank';
+                    profile.rel = 'noopener';
+                    profile.title = 'Open Giving History in a new tab';
+                    profile.textContent = gift.name;
+                    name.append(profile);
+                } else if (gift.unmatched) {
+                    const label = document.createElement('span');
+                    label.className = 'giving-unmatched-donor';
+                    label.textContent = gift.name;
+                    name.append(label);
+                } else {
+                    name.textContent = gift.name;
+                }
+                if (gift.recurring) {
+                    const badge = document.createElement('span');
+                    badge.className = 'giving-recurring-badge';
+                    badge.setAttribute('role', 'img');
+                    badge.setAttribute('aria-label', 'Recurring gift');
+                    badge.title = 'Recurring gift';
+                    name.prepend(badge);
+                }
+                for (const key of ['timestamp','method','net','gross','lifetime']) {
+                    row.insertCell().textContent = gift[key];
+                }
+                rows.append(row);
+            }
+            body.replaceChildren(rows);
+            const count = gifts.length.toLocaleString('en-US') + (gifts.length === 1 ? ' gift' : ' gifts');
+            const coverage = known < gifts.length ? ` (${known} of ${gifts.length})` : '';
+            const grossTotal = known ? gross + ' gross' + coverage : 'Gross unavailable';
+            status.textContent = count + ' · ' + net + ' net · ' + grossTotal;
+            list.hidden = false;
+            list.querySelector('.audience-table-scroll').scrollTop = 0;
+        } catch {
+            if (!signal.aborted) status.textContent = 'Couldn’t load gifts. Close this window and try again.';
+        }
+    }
+
+    const disposers = Array.from(document.querySelectorAll('.giving-trend'), chart => initializeChart(chart, openGifts));
+    return () => {
+        clearGifts();
+        if (dialog.open) dialog.close();
+        disposers.forEach(dispose => dispose());
+    };
 }
 
-function initializeChart(chart) {
+function initializeChart(chart, openGifts) {
+    const basis = chart.closest('[data-giving-basis]').dataset.givingBasis;
     const svg = chart.querySelector('.giving-plot');
     const bins = svg.querySelectorAll('.giving-hit');
     const points = svg.querySelector('.amount-line').points;
@@ -57,9 +151,19 @@ function initializeChart(chart) {
         if (event.pointerType !== 'touch') hide();
     });
     chart.addEventListener('pointercancel', hide);
+    chart.addEventListener('click', event => {
+        inspect(event);
+        openGifts(active, basis);
+    });
     cursor.addEventListener('focus', () => show(cursor.valueAsNumber));
     cursor.addEventListener('input', () => show(cursor.valueAsNumber));
     cursor.addEventListener('blur', hide);
+    cursor.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            openGifts(bins[cursor.valueAsNumber], basis);
+        }
+    });
     const onKey = event => {
         if (active && event.key === 'Escape') hide();
     };

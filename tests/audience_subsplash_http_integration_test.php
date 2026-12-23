@@ -29,6 +29,15 @@ try{
         $expect($report['status']===($role==='reviewer'?403:200),'Giving Dashboard permission for '.$role);
         $matchedReport=$clients[$role]($dashboard.'&scope=audience');
         $expect($matchedReport['status']===$report['status'],'Both giving scopes require the same permission.');
+        $giftsPath=$dashboard.'&api=trend_gifts&range=custom&start=2024-02-01&end=2024-02-29&trend_basis=net';
+        $dailyGifts=$clients[$role]($giftsPath.'&bin=2024-02-29');
+        $expect($dailyGifts['status']===$report['status'],'Gift details require dashboard access for '.$role);
+        if ($role!=='reviewer') {
+            $expect(str_contains(strtolower($dailyGifts['headers']),'cache-control: no-store')
+                && isset(json_decode($dailyGifts['body'],true,flags:JSON_THROW_ON_ERROR)['gifts']),'Gift details are uncached JSON.');
+            $expect($clients[$role]($giftsPath.'&bin=2024-03-01')['status']===400
+                && $clients[$role]($giftsPath.'&bin=2024-02-29&scope=bad')['status']===400,'Invalid gift detail filters fail closed.');
+        }
         $mail=$clients[$role]($dashboard.'&cohort=thank_you&thank_you_size=10');
         $expect($mail['status']===$report['status'],'Thank-you list permission for '.$role);
         if ($role!=='reviewer') $expect(str_contains($mail['body'],'id="giving-email-reader"')

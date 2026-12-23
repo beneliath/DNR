@@ -49,6 +49,7 @@ if($view==='contact'){
     }
     $givingRows=[['id'=>2,'version'=>1,'donated_at'=>'2026-11-30 12:00:00','amount'=>'50.00','running_total'=>'75.00','source'=>'Import'],['id'=>1,'version'=>1,'donated_at'=>'2026-11-01 12:00:00','amount'=>'25.00','running_total'=>'25.00','source'=>'Manual']];
     $givingSummary=['total'=>2,'amount'=>'75.00'];$givingSize=25;$givingPage=1;$givingDirection=($_GET['giving_direction']??'')==='asc'?'asc':'desc';
+    $highlightedDonations=isset($_GET['donation'])?[(int)$_GET['donation']]:[];
     if($givingDirection==='asc')$givingRows=array_reverse($givingRows);
     if($tab==='giving' && isset($_GET['fixture_schedules'])){
         require_once __DIR__.'/../../src/audience_giving_dashboard.php';

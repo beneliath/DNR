@@ -1,5 +1,4 @@
 <?php
-$methodNames = ['card'=>'Card','check'=>'Check','ach'=>'ACH','cash'=>'Cash','other'=>'Other','unknown'=>'Unknown'];
 $methodTotal = array_sum($methods);
 $keys = array_keys($methods);
 $amounts = array_values($methods);
@@ -53,7 +52,7 @@ foreach ($slots as $index=>[$side,$row]) {
     </svg>
     <?php foreach ($methods as $method=>$amount): $slice=$slices[$method]; ?>
     <div class="giving-method-label giving-method-<?= $h($method) ?>" data-side="<?= $slice['side'] ?>" data-row="<?= $slice['row'] ?>">
-        <span><?= $methodNames[$method] ?></span>
+        <span><?= GIVING_PAYMENT_METHODS[$method] ?></span>
         <strong><?= givingUsd($amount) ?></strong>
         <span>(<?= number_format($slice['share'],2) ?>%)</span>
     </div>

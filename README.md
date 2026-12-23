@@ -1,12 +1,27 @@
 # DNR: MOED מוֹעֵד
 
-DNR (MOED מוֹעֵד) is a web-based application for managing speaking engagements, presentations, and organizational contacts.
+DNR (MOED מוֹעֵד) is a web application that helps speakers and their teams plan
+engagements, stay in touch with hosts and audiences, and track giving.
+
+Teams can turn an inquiry into a booking, coordinate speakers, venues and
+travel, and assign follow-up tasks. Each host organization’s history brings
+together its contacts, correspondence and past engagements. Speakers can
+share presentation notes and slides by QR code. After an event, the team
+can record receipts and submit expenses for reimbursement.
+
+**MessageMonkey** connects audience outreach with donor records. Teams can
+collect signups, send targeted email campaigns, automate follow-up and
+manage replies in a shared inbox. They can also compare campaign results,
+sync donations from Subsplash and review recurring giving. From the Giving
+Dashboard, they can open an individual gift in the donor’s history.
 
 Under active development.
 
-Use the sidebar **User Manual** for day-to-day application help, or download the
-[Comprehensive Guide](src/assets/docs/moed-comprehensive-user-manual.pdf). This README
-covers installation, workflows, configuration, operations, and development.
+Open **User Manual** in the sidebar for day-to-day help. Both the
+[MOED Comprehensive Guide](src/assets/docs/moed-comprehensive-user-manual.pdf)
+and the [MessageMonkey User Guide](src/assets/docs/message-monkey-comprehensive-user-guide.pdf)
+are available as PDFs. This README covers installation, workflows,
+configuration, operations, and development.
 
 - [Getting started and deployment](#getting-started-and-deployment)
 - [Application workflows](#application-workflows)
@@ -701,6 +716,14 @@ badges count saved notes, linked conversations and individual donations.
 first. Changing the filters only changes the timeline and its event count.
 Gift cards use the donation date. Select an amount to highlight that gift
 in **Giving**.
+
+### Reviewing individual gifts
+
+On **Analytics → Giving Dashboard**, select a bar in **Giving Over Time**
+to see the gifts for that day or month. The circled **r** marks a recurring
+gift. Select a linked row to open the donor’s **Giving** tab in a new browser
+tab with the posted gift highlighted. **Lifetime Giving** includes posted
+net gifts across all dates and excludes pending ACH payments.
 
 ### Sharing and assigning MessageMonkey email
 
