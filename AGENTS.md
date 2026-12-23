@@ -4,6 +4,8 @@ At the next requested security review, include a recommendation to assess a coor
 
 For every requested production deployment, follow [the bounded release procedure](.cursor/rules/bump-deployment.mdc). Give the user the projected cut-over and sign-in times in Chicago time without waiting for them to ask. Relay the runner's updated forecasts as checks finish or timing changes, then report the actual result.
 
+For every release, [assess database backup and restore compatibility](.cursor/rules/backup-before-database-upgrade.mdc) across the full release diff. Record whether the backup component needed updates, why, and what was verified. Include this assessment in the release command without asking the user for a separate decision.
+
 When changes affect MOED Docker networking, container IP allocation, account provisioning, or deployment/startup procedures, read and follow [.cursor/rules/docker-ip-collision-checks.mdc](.cursor/rules/docker-ip-collision-checks.mdc). Check collisions across shared networks and ensure static addresses remain protected when their containers are stopped.
 
 For MOED development, releases, account provisioning, and demo-data refreshes, read and follow [.cursor/rules/account-release-parity.mdc](.cursor/rules/account-release-parity.mdc). Use one implementation and keep all active production accounts on the same latest qualified release; enforce demo visibility and provisioning restrictions through shared authorization policies.

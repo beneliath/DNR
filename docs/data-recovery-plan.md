@@ -26,6 +26,10 @@ recycle bin. Credentials remain in the owner's mode-600 file
 `/home/dgilmore/.config/moed-backup/nas.credentials`; they are never in the repository.
 
 The helper bundle is installed at `/home/dgilmore/.local/lib/moed-recovery/v1/`.
+Keep `deployment_backup.py`, `online_recovery_backup.py` and `recovery_restore_drill.py`
+together when updating that bundle. Their shared Docker command opts temporary
+containers out of Watchtower with `com.centurylinklabs.watchtower.enable=false`,
+including the unnamed archive and encryption helpers.
 Its user crontab preserves existing entries, with the original saved privately in
 `~/.local/state/moed-backup/crontab-before-recovery.txt`.
 

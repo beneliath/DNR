@@ -189,7 +189,7 @@ class ReleaseReviews(unittest.TestCase):
                 patch.object(reviews, 'download_verified_scan', side_effect=self.download) as download, \
                 patch.object(release_s1, 'prepare_version') as prepare, patch.object(release_s1, 'write_receipt') as receipt, \
                 self.assertRaisesRegex(ValueError, 'Incomplete release image inventory'):
-            release_s1.main(['patch', '--summary', 'Fixture'])
+            release_s1.main(['patch', '--summary', 'Fixture', '--backup-review', 'unchanged', 'Label only.'])
         download.assert_called_once()
         prepare.assert_not_called()
         self.assertFalse(any('scripts/deployment_notice.sh' in c.args[0] for c in run.call_args_list))

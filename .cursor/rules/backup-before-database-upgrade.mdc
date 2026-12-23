@@ -1,9 +1,15 @@
 ---
-description: Back up the database before structural changes or database-version upgrades during deployment
+description: Review backup compatibility on every release and back up the database before upgrades
 alwaysApply: true
 ---
 
-# Back Up Before Database Upgrades
+# Backup and restore compatibility on every release
+
+- Review all changes since the deployed version, including pending and new files. Decide whether the administrator's `.dnrbackup` export, its restore path or native recovery backups need changes. Include schema and migration order, triggers and generated rows, stored files and references, permissions and keys, restore-time security controls, data growth and temporary space.
+- For changes that affect recovery, update the affected component and its regression coverage in the same release. Exercise the affected backup and restore paths in isolation with representative data. For schema or trigger changes, test an export from an upgraded database against a clean target at the same release. Check the schema fingerprint, row counts, file hashes and relationships. Preserve strict integrity checks.
+- Record `unchanged` with the reason existing coverage suffices or `updated` with the change and verification evidence. Include this review in the release PR and receipt. Resolve outstanding compatibility failures before release. Keep secrets and account data out of the review.
+
+# Back up before database upgrades
 
 - A deployment involving a major database-structure change or a database-version change must create a fresh database backup before proceeding with the application version update or upgrade.
 - Treat this as part of the deployment itself, not a separate optional reminder or a check that an older backup exists.

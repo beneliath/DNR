@@ -1,7 +1,7 @@
 import importlib.machinery
 import importlib.util
 import io
-from contextlib import nullcontext
+from contextlib import ExitStack, nullcontext
 import json
 from pathlib import Path
 import subprocess
@@ -167,7 +167,7 @@ class BoundedReleaseRunner(unittest.TestCase):
                 patch.object(release_s1, 'prepare_version') as prepare_version, \
                 patch.object(release_s1, 'write_receipt') as receipt, \
                 self.assertRaisesRegex(ValueError, 'Free disk space'):
-            release_s1.main(['patch', '--summary', 'Fixture'])
+            release_s1.main(['patch', '--summary', 'Fixture', '--backup-review', 'unchanged', 'Label only.'])
         prepare_version.assert_not_called()
         self.assertFalse(any('scripts/deployment_notice.sh' in call.args[0] for call in run.call_args_list))
         self.assertEqual(receipt.call_args.args[0]['stage'], 'quick deployment preflight')
@@ -202,15 +202,64 @@ class BoundedReleaseRunner(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'requested bump'):
                     release_s1.prepare_version(args, 'deployed')
 
+    def test_release_requires_backup_review_before_any_external_work(self):
+        for review in ([], ['--backup-review', 'pending', 'Check later'],
+                       ['--backup-review', 'unchanged', ' '], ['--backup-review', 'updated', 'a\nb']):
+            with self.subTest(review=review), patch.object(release_s1, 'require_tools') as tools, \
+                    patch('sys.stderr', new_callable=io.StringIO) as error, self.assertRaises(SystemExit):
+                release_s1.main(['patch', '--summary', 'Fixture', '--qualify-only', *review])
+            self.assertIn('--backup-review', error.getvalue())
+            tools.assert_not_called()
+
+    def test_backup_review_includes_committed_staged_deleted_and_untracked_paths(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(release_s1, 'ROOT', Path(directory)):
+            root = Path(directory)
+            git = release_s1.git
+            git('init', '--quiet')
+            (root / 'docker-compose.yaml').touch()
+            git('add', 'docker-compose.yaml')
+            git('-c', 'user.email=test@example.com', '-c', 'user.name=Tester', 'commit', '-qm', 'base')
+            base = git('rev-parse', 'HEAD')
+            (root / 'migrations').mkdir()
+            (root / 'migrations/order.txt').touch()
+            git('add', 'migrations')
+            git('-c', 'user.email=test@example.com', '-c', 'user.name=Tester', 'commit', '-qm', 'schema')
+            (root / 'docker-compose.yaml').unlink()
+            (root / 'restore.php').touch()
+            git('add', 'restore.php')
+            (root / 'persistent_file_helpers.php').touch()
+            self.assertCountEqual(release_s1.backup_review_areas(base), [
+                'schema, triggers and database permissions', 'database runtime and capacity',
+                'backup and restore', 'stored files and encryption',
+            ])
+
+    def test_backup_review_plan_is_read_only_and_actual_review_appears_in_pr(self):
+        with patch.object(release_s1, 'require_tools'), patch.object(release_s1, 'run'), \
+                patch.object(release_s1, 'validate_checkout', return_value='codex/fixture'), \
+                patch.object(release_s1, 'backup_review_areas', return_value=['backup and restore']) as areas, \
+                patch.object(release_s1, 'quick_preflight') as preflight, patch('sys.stdout', new_callable=io.StringIO) as out:
+            release_s1.main(['minor', '--summary', 'Fixture', '--plan'])
+        plan = json.loads(out.getvalue())
+        areas.assert_called_once_with('origin/main')
+        self.assertEqual(plan['backup_review_areas_vs_origin_main'], ['backup and restore'])
+        self.assertLess(plan['stages'].index('database backup and restore review'), plan['stages'].index('notice'))
+        preflight.assert_not_called()
+        review = {'decision': 'updated', 'reason': 'Verified file hashes after an isolated restore.'}
+        body = release_s1.release_body('3.2.17', 'Fixture', review)
+        self.assertIn(review['decision'], body)
+        self.assertIn(review['reason'], body)
+
     def test_cli_uses_semver_bumps_for_application_and_plugin(self):
         for kind in ('major', 'minor', 'patch'):
             with self.subTest(bump=kind):
-                args = release_s1.parse_args([kind, '--plugin-bump', kind, '--summary', 'SemVer release'])
+                args = release_s1.parse_args([kind, '--plugin-bump', kind, '--summary', 'SemVer release',
+                                              '--backup-review', 'updated', 'Verified an isolated restore.'])
                 self.assertEqual((args.bump, args.plugin_bump), (kind, kind))
         for arguments in (['super'], ['patch', '--plugin-bump', 'super']):
             with self.subTest(arguments=arguments), patch('sys.stderr', new_callable=io.StringIO), \
                     self.assertRaises(SystemExit) as error:
-                release_s1.parse_args([*arguments, '--summary', 'SemVer release'])
+                release_s1.parse_args([*arguments, '--summary', 'SemVer release',
+                                       '--backup-review', 'unchanged', 'Label only.'])
             self.assertEqual(error.exception.code, 2)
 
     def test_qualification_only_retains_release_without_deploying(self):
@@ -401,7 +450,7 @@ class CandidateMigrationRehearsal(unittest.TestCase):
         release = dict(commit='a' * 40, images={'app': 'app@digest', 'database': 'db@digest'},
                        migrations={'candidate.sql': checksum})
         with patch('release_migration_rehearsal.subprocess.check_output',
-                   side_effect=['migrations/candidate.sql', '', archive.getvalue()]), \
+                   side_effect=['migrations/candidate.sql', archive.getvalue()]), \
                 patch('release_migration_rehearsal.query', side_effect=['', f'candidate.sql\t{checksum}\tapplied']), \
                 patch('release_migration_rehearsal.migrate_isolated_restore') as migrate, \
                 candidate_migration_verifier(ROOT, 'b' * 40, release) as verify:
@@ -411,6 +460,16 @@ class CandidateMigrationRehearsal(unittest.TestCase):
         self.assertEqual(receipt['migration_checksums'], release['migrations'])
         self.assertEqual(receipt['approved_baseline'],
                          dict(source='verify-clone', image='app@digest', database='db@digest', staging='migrations'))
+        # App-only changes can invalidate PHP helpers without changing the schema.
+        with patch('release_migration_rehearsal.subprocess.check_output', side_effect=['', archive.getvalue()]), \
+                patch('release_migration_rehearsal.query', return_value=f'candidate.sql\t{checksum}\tapplied'), \
+                patch('release_migration_rehearsal.migrate_isolated_restore') as migrate, \
+                candidate_migration_verifier(ROOT, 'b' * 40, release) as verify:
+            self.assertNotIn('approved_baseline', verify('primary-clone', 'primary-account'))
+            member = verify('member-clone', 'test-account')
+        migrate.assert_not_called()
+        self.assertFalse(member['schema_rehearsed'])
+        self.assertEqual(member['approved_baseline']['source'], 'member-clone')
 
 
 COMPOSE_CRASH = ('fatal error: concurrent map writes\n\ngoroutine 107 [running]:\n'
@@ -460,9 +519,9 @@ class ComposeRecovery(unittest.TestCase):
 class DeploymentBackupGate(unittest.TestCase):
     def exercise(self, backup_fails, seed_fails=False, photo_fails=False, qr_fails=False, guard_fails=False,
                  complete_release=False, withdraw_fails=False, rehearsal_fails=False, correspondence=False,
-                 compose_crashes=0, old_compose=False):
+                 compose_crashes=0, old_compose=False, test_account=False):
         import datetime, hashlib, os
-        with tempfile.TemporaryDirectory() as directory:
+        with tempfile.TemporaryDirectory() as directory, ExitStack() as member_calls:
             root=Path(directory); (root/'.git').mkdir()
             expected='a'*40; previous='c'*40
             images={k:'ghcr.io/example/dnr/'+k+'@sha256:'+'b'*64 for k in ('app','ingress','bridge','database','scanner')}
@@ -475,6 +534,23 @@ class DeploymentBackupGate(unittest.TestCase):
                 (root/'speaker-seed.json').write_text('{}')
                 seed_sha = hashlib.sha256(b'{}').hexdigest()
             events=[]
+            members=[]
+            if test_account:
+                members.append({'key':'test-account'})
+                member_calls.enter_context(patch.object(deploy_release_host.refresh_schedule,'require_managed_schedule',
+                                                        side_effect=lambda:events.append(['cron-checked'])))
+                member_calls.enter_context(patch.object(deploy_release_host,'pause_members'))
+                member_calls.enter_context(patch.object(deploy_release_host,'apply_members'))
+                backups=[{'account_key':'test-account','backup':{'restore_verified':True}}]
+                member_calls.enter_context(patch.object(deploy_release_host,'backup_members',return_value=backups))
+                member_calls.enter_context(patch.object(deploy_release_host,'start_and_verify_members',
+                                                        return_value=[{'account_key':'test-account'}]))
+                def verify_refresh(checkout,release,receipts):
+                    self.assertEqual((checkout,release['commit'],receipts),(root,expected,backups))
+                    events.append(['refresh-verified'])
+                    return {'commit':expected,'code_sha256':'f'*64}
+                member_calls.enter_context(patch.object(deploy_release_host.refresh_schedule,'sync_release',
+                                                        side_effect=verify_refresh))
             clock=[1000.0]
             def sleep(seconds):
                 self.assertEqual(len([event for event in events if event[:2] == ['docker', 'pull']]), len(images),
@@ -562,7 +638,7 @@ class DeploymentBackupGate(unittest.TestCase):
                 with patch.object(deploy_release_host, 'account_release_configuration', return_value={'config': {'primary_key': 'primary-account', 'origin': 'https://example.test'}}), \
                         patch('deployment_preflight.command', return_value='2.29.7' if old_compose else '2.40.3'), \
                         patch.object(deploy_release_host, 'active_account_worker', return_value=None), \
-                        patch.object(deploy_release_host, 'discover_members', return_value=[]), \
+                        patch.object(deploy_release_host, 'discover_members', return_value=members), \
                         patch.object(deploy_release_host, 'reload_account_operators'), \
                         patch.object(deploy_release_host, 'candidate_migration_verifier', return_value=nullcontext(verify)), \
                         patch.object(deploy_release_host, 'public_login_available', side_effect=lambda url, options=(): events.append(['login-probe' if options else 'public-login']) or clock[0] + 1), \
@@ -598,6 +674,13 @@ class DeploymentBackupGate(unittest.TestCase):
                         guard.return_value.withdraw.assert_not_called()
                         return
                 if complete_release and not withdraw_fails:
+                    if test_account:
+                        self.assertLess(events.index(['cron-checked']),events.index(['maintenance-protected']))
+                        self.assertLess(events.index(['git','merge','--ff-only',expected]),events.index(['refresh-verified']))
+                        self.assertLess(events.index(['refresh-verified']),events.index(['guard-withdrawn']))
+                        self.assertEqual(record['test_account_refresh']['code_sha256'],'f'*64)
+                    else:
+                        self.assertNotIn('test_account_refresh',record)
                     if correspondence:
                         pause = next(event for event in events if 'stop' in event)
                         self.assertIn('correspondence-ingest', pause)
@@ -659,6 +742,8 @@ class DeploymentBackupGate(unittest.TestCase):
         self.exercise(False, complete_release=True, compose_crashes=2)
     def test_missing_maintenance_route_never_stops_writers(self): self.exercise(False, guard_fails=True)
     def test_success_drains_routes_before_recording_login_and_releasing_browsers(self): self.exercise(False, complete_release=True)
+    def test_live_test_account_requires_linked_operator_before_public_handoff(self):
+        self.exercise(False,complete_release=True,test_account=True)
     def test_correspondence_pauses_for_backup_and_is_verified_after_release(self):
         self.exercise(False, complete_release=True, correspondence=True)
     def test_failed_handoff_reactivates_maintenance_and_never_announces_completion(self): self.exercise(False, complete_release=True, withdraw_fails=True)

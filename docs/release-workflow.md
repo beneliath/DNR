@@ -113,13 +113,31 @@ For an authorized major, minor, or patch deployment, use the release runner
 instead of manually polling each protected check and deployment phase:
 
 ```sh
-python3 scripts/release_s1.py patch --summary "concise release behavior"
+python3 scripts/release_s1.py patch --summary "Correct the navigation label" \
+  --backup-review unchanged "Only the rendered label changed. The diff leaves data and recovery paths intact."
 ```
 
 Use `major` or `minor` for the corresponding SemVer increments and add
 `--plugin-bump major|minor|patch` only when the Mattermost plugin changed. The
 summary becomes the commit and PR title. `--plan` validates the local branch and
 remote configuration without changing files, publishing, or contacting s1.
+
+### Database backup and restore review
+
+For each release, [review the complete diff](../.cursor/rules/backup-before-database-upgrade.mdc)
+for effects on administrator downloads, their restore path and native recovery backups.
+`--plan` highlights relevant paths by category against local `origin/main`. The release
+runner checks against the deployed commit, including new files. A change in behavior
+can affect recovery even when no path matches.
+
+Include `--backup-review unchanged "reason and checks"` when existing backup behavior
+still covers the release, or `--backup-review updated "change and checks"` when the
+component needed work. Reviewers should see how schema, trigger, storage, permission
+or capacity changes were verified. For affected paths, use representative data in an
+isolated restore, including an upgraded source and a clean target for schema changes.
+Keep account data and credentials out of the explanation. The runner requires the
+assessment before starting a notice or preparing a version and records it in the PR
+and release receipt. The separate pre-deployment backup remains mandatory.
 
 ### Automatic cut-over projections
 
@@ -299,12 +317,20 @@ application digest, migration checksums, and result. A failed rehearsal blocks
 the release. The rehearsal uses the backup's database engine and exercises schema
 and encryption. The live migrator applies the configured account grants.
 
-For the active Test Account, schema changes and baseline-operator changes also
-require a full rehearsal of the approved encrypted baseline. The release operator
-uses the candidate app and the staged migration sources, verifies the date remap,
-dependencies, demo policy, and files, then discards the staging database. After
-a schema deployment, use the installed refresh runner's rehearsal mode to check
-its compatibility with the deployed app before the next scheduled refresh. See
+When Test Account is active, the host checks for exactly one managed 02:00
+Chicago refresh job before maintenance. Every release rehearses the approved
+encrypted baseline against the candidate app and staged migrations, including
+releases with no schema changes. This catches changes to PHP interfaces used by
+the sample loaders. The rehearsal checks the remapped dates, dependencies, demo
+policy and files in isolation. It never applies a live demo refresh.
+
+Under the deployment lock, the host links the scheduled runner and its helpers
+to the qualified checkout and compares their combined hash with the rehearsal.
+A mismatch blocks completion. The host records the commit, hash, runner path
+and qualification time under `test_account_refresh` in the deployment receipt
+and updates the private refresh policy. The schedule and last live refresh
+status stay intact. After schema changes, recheck the installed runner in
+rehearsal mode before the next scheduled refresh. See
 [Test Account demo maintenance](test-account-demo.md#daily-baseline-refresh-on-s1).
 
 ### Initial speaker profile transfer

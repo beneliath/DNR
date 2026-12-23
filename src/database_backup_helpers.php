@@ -521,6 +521,81 @@ function databaseBackupSchemaFingerprint(array $tables) {
     return hash('sha256', databaseBackupJson($schema));
 }
 
+/**
+ * Pre-baseline installs used MySQL-assigned key names and applied two contact
+ * migrations in a different order. Compare only these known layout variants.
+ * Never rewrite the archive or the column order used to decode/insert its rows.
+ */
+function databaseBackupRestoreFingerprint(array $tables): string {
+    foreach ($tables as &$table) {
+        $name = $table['name'];
+        if (!in_array($name, ['contacts', 'engagements', 'presentations'], true)
+            || !is_string($table['definition'] ?? null)) {
+            continue;
+        }
+        $definition = $table['definition'];
+        if ($name === 'contacts') {
+            // Move the notes field across this exact block of photo fields.
+            // Retain every column's full metadata and SHOW CREATE declaration.
+            $block = ['contact_notes', 'contact_photo', 'contact_photo_thumbnail',
+                'contact_photo_thumbnail_mime', 'contact_photo_mime', 'contact_photo_sha256', 'contact_photo_updated_at'];
+            $names = array_column($table['columns'], 'name');
+            $start = array_search('contact_notes', $names, true);
+            if ($start !== false && array_slice($names, $start, count($block)) === $block) {
+                $lines = explode("\n", $definition);
+                foreach ($block as $offset => $column) {
+                    if (!str_starts_with($lines[$start + 1 + $offset] ?? '', "  `$column` ")) {
+                        continue 2;
+                    }
+                }
+                $notes = array_splice($table['columns'], $start, 1);
+                array_splice($table['columns'], $start + count($block) - 1, 0, $notes);
+                $notesLine = array_splice($lines, $start + 1, 1);
+                array_splice($lines, $start + count($block), 0, $notesLine);
+                $definition = implode("\n", $lines);
+            }
+            $lastFirst = '  KEY `idx_contacts_last_first` (`contact_last_name`,`contact_first_name`),';
+            $archived = '  KEY `idx_contacts_archived` (`is_deleted`),';
+            $table['definition'] = strtr($definition, [
+                "$lastFirst\n$archived" => "$archived\n$lastFirst",
+                '  CONSTRAINT `contacts_ibfk_1` FOREIGN KEY (`organization_id`)' =>
+                    '  CONSTRAINT `fk_baseline_contact_organization` FOREIGN KEY (`organization_id`)',
+                '  CONSTRAINT `contacts_ibfk_2` FOREIGN KEY (`contact_photo_key`)' =>
+                    '  CONSTRAINT `contacts_ibfk_1` FOREIGN KEY (`contact_photo_key`)',
+                '  CONSTRAINT `contacts_ibfk_3` FOREIGN KEY (`contact_photo_thumbnail_key`)' =>
+                    '  CONSTRAINT `contacts_ibfk_2` FOREIGN KEY (`contact_photo_thumbnail_key`)',
+            ]);
+        } elseif ($name === 'engagements') {
+            $table['definition'] = strtr($definition, [
+                '  KEY `organization_id` (`organization_id`)' =>
+                    '  KEY `fk_baseline_engagement_organization` (`organization_id`)',
+                '  CONSTRAINT `engagements_ibfk_1` FOREIGN KEY (`organization_id`)' =>
+                    '  CONSTRAINT `fk_baseline_engagement_organization` FOREIGN KEY (`organization_id`)',
+            ]);
+        } else {
+            $table['definition'] = str_replace('  CONSTRAINT `presentations_ibfk_1` FOREIGN KEY (`engagement_id`)',
+                '  CONSTRAINT `fk_baseline_presentation_engagement` FOREIGN KEY (`engagement_id`)', $definition);
+        }
+        // SHOW CREATE orders foreign keys by constraint name. Compare the
+        // complete clauses, including target columns and ON DELETE/UPDATE rules.
+        $lines = explode("\n", $table['definition']);
+        $keys = [];
+        foreach ($lines as $index => $line) {
+            if (str_starts_with($line, '  CONSTRAINT `') && str_contains($line, '` FOREIGN KEY (')) {
+                $keys[$index] = $line;
+            }
+        }
+        $sorted = array_values($keys);
+        sort($sorted, SORT_STRING);
+        foreach (array_keys($keys) as $offset => $index) {
+            $lines[$index] = $sorted[$offset];
+        }
+        $table['definition'] = implode("\n", $lines);
+    }
+    unset($table);
+    return databaseBackupSchemaFingerprint($tables);
+}
+
 function databaseBackupExportColumnNames(
     array $table,
     $backup_version = DNR_DATABASE_BACKUP_VERSION
@@ -839,8 +914,9 @@ function inspectDatabaseBackup($path, array $current_schema, $maximum_bytes = nu
         $backup_version = $header['version'];
         $current_fingerprint = databaseBackupSchemaFingerprint($current_schema);
         $backup_fingerprint = databaseBackupSchemaFingerprint($backup_tables);
-        if (!hash_equals($current_fingerprint, $header['schema_fingerprint'])
-            || !hash_equals($current_fingerprint, $backup_fingerprint)
+        if (!hash_equals($backup_fingerprint, $header['schema_fingerprint'])
+            || (!hash_equals($current_fingerprint, $backup_fingerprint)
+                && !hash_equals(databaseBackupRestoreFingerprint($current_schema), databaseBackupRestoreFingerprint($backup_tables)))
         ) {
             throw new RuntimeException(
                 'This backup was created from a different database schema. '
@@ -1060,41 +1136,70 @@ function restoreDatabaseBackup(
             throw new RuntimeException('Unable to prepare mail receipts for restore.');
         }
 
-        $inspection = inspectDatabaseBackup(
-            $path,
-            $current_schema,
-            $maximum_bytes,
-            static function (array $table, array $column_names, array $values) use (
-                $conn,
-                &$prepared_inserts,
-                $prepare_audit_restore
-            ) {
-                $table_name = $table['name'];
-                if ($table_name === 'security_audit_log') {
-                    $prepare_audit_restore();
-                }
-
-                if (!isset($prepared_inserts[$table_name])) {
-                    $table_identifier = databaseBackupIdentifier($table_name);
-                    $column_sql = implode(', ', array_map('databaseBackupIdentifier', $column_names));
-                    $placeholders = implode(', ', array_fill(0, count($column_names), '?'));
-                    $stmt = $conn->prepare(
-                        "INSERT INTO {$table_identifier} ({$column_sql}) VALUES ({$placeholders})"
-                    );
-                    if (!$stmt) {
-                        throw new RuntimeException('Unable to prepare a database table for restore.');
-                    }
-                    $prepared_inserts[$table_name] = $stmt;
-                }
-
-                $stmt = $prepared_inserts[$table_name];
-                if (!databaseBackupBindValues($stmt, $values) || !$stmt->execute()) {
-                    throw new RuntimeException('A database row could not be restored.');
-                }
-                // mysqli retains bound references; release large BLOB parameters before decoding the next row.
-                databaseBackupBindValues($stmt, array_fill(0, count($values), null));
+        $insertRow = static function (string $table_name, array $column_names, array $values) use (
+            $conn,
+            &$prepared_inserts,
+            $prepare_audit_restore
+        ) {
+            if ($table_name === 'security_audit_log') {
+                $prepare_audit_restore();
             }
-        );
+
+            if (!isset($prepared_inserts[$table_name])) {
+                $table_identifier = databaseBackupIdentifier($table_name);
+                $column_sql = implode(', ', array_map('databaseBackupIdentifier', $column_names));
+                $placeholders = implode(', ', array_fill(0, count($column_names), '?'));
+                $stmt = $conn->prepare(
+                    "INSERT INTO {$table_identifier} ({$column_sql}) VALUES ({$placeholders})"
+                );
+                if (!$stmt) {
+                    throw new RuntimeException('Unable to prepare a database table for restore.');
+                }
+                $prepared_inserts[$table_name] = $stmt;
+            }
+
+            $stmt = $prepared_inserts[$table_name];
+            if (!databaseBackupBindValues($stmt, $values) || !$stmt->execute()) {
+                throw new RuntimeException('A database row could not be restored.');
+            }
+            // mysqli retains bound references; release large BLOB parameters before decoding the next row.
+            databaseBackupBindValues($stmt, array_fill(0, count($values), null));
+        };
+
+        // A short-link insert or delete can enqueue a purge or reset an existing
+        // job. Replay the snapshot's queue last, including an empty queue, within
+        // this transaction. Leave triggers enabled for normal writers throughout.
+        $purges = null;
+        $purgeColumns = [];
+        try {
+            $inspection = inspectDatabaseBackup(
+                $path, $current_schema, $maximum_bytes,
+                static function (array $table, array $columns, array $values) use ($insertRow, &$purges, &$purgeColumns) {
+                    if ($table['name'] === 'notes_cache_purge_queue') {
+                        if ($purges === null) {
+                            $purges = fopen('php://temp', 'w+b');
+                            if (!$purges) throw new RuntimeException('Unable to stage notes cache jobs.');
+                            $purgeColumns = $columns;
+                        }
+                        databaseBackupWriteBytes($purges, databaseBackupJson($values) . "\n");
+                        return;
+                    }
+                    $insertRow($table['name'], $columns, $values);
+                }
+            );
+            if (in_array('notes_cache_purge_queue', array_column($current_schema, 'name'), true)
+                && !$conn->query('DELETE FROM notes_cache_purge_queue')) {
+                throw new RuntimeException('Unable to clear generated notes cache jobs.');
+            }
+            if (is_resource($purges)) {
+                if (!rewind($purges)) throw new RuntimeException('Unable to read staged notes cache jobs.');
+                while (($line = fgets($purges)) !== false) {
+                    $insertRow('notes_cache_purge_queue', $purgeColumns, json_decode($line, true, 512, JSON_THROW_ON_ERROR));
+                }
+            }
+        } finally {
+            if (is_resource($purges)) fclose($purges);
+        }
 
         $prepare_audit_restore();
         foreach ($prepared_inserts as $stmt) {

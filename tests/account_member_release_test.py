@@ -16,6 +16,18 @@ from deploy_release_host import reload_account_operators, active_account_worker
 
 
 class MemberReleaseTest(unittest.TestCase):
+    def test_restore_temp_space_upgrades_the_old_default_and_preserves_custom_mounts(self):
+        default = '/tmp:rw,noexec,nosuid,size=2g'
+        custom = '/tmp:rw,noexec,nosuid,size=4g'
+        canonical = {'services': {'db': {'tmpfs': [default]}}}
+        for previous, expected in [([], default), (['/tmp:rw,noexec,nosuid,size=512m'], default),
+                                   ([custom], custom)]:
+            with self.subTest(previous=previous):
+                db = {'tmpfs': ['/run:rw,size=8m', *previous]}
+                for _ in range(2):
+                    release.refresh_worker_contracts({'services': {'db': db}}, canonical)
+                self.assertEqual(db['tmpfs'], ['/run:rw,size=8m', expected])
+
     def test_session_defaults_upgrade_together_and_preserve_custom_limits(self):
         idle, absolute = 'DNR_SESSION_IDLE_SECONDS', 'DNR_SESSION_ABSOLUTE_SECONDS'
         defaults = {idle: '108000', absolute: '0'}

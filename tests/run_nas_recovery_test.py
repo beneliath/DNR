@@ -20,13 +20,39 @@ BOOT_A = '11111111-1111-4111-8111-111111111111'
 BOOT_B = '22222222-2222-4222-8222-222222222222'
 
 
-class RestoreCapacityTests(unittest.TestCase):
+class BackupContainerTests(unittest.TestCase):
+    def assert_watchtower_disabled(self, command):
+        self.assertEqual(command[:2], ['docker', 'run'])
+        labels = [command[i + 1] for i, arg in enumerate(command) if arg == '--label']
+        self.assertIn('com.centurylinklabs.watchtower.enable=false', labels)
+
+    def test_file_pin_opts_out_and_keeps_its_owner(self):
+        with patch.object(backup.subprocess, 'Popen', side_effect=OSError('fixture')) as launch:
+            with self.assertRaises(OSError), backup.pin_files('app', 'files', 'pin', 'fixture'):
+                self.fail('A failed launch must not acquire the lock')
+        command = launch.call_args.args[0]
+        self.assert_watchtower_disabled(command)
+        self.assertIn('org.dnr.recovery-owner=fixture', command)
+
+    def test_unnamed_archive_and_crypto_helpers_opt_out(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(backup, 'query', return_value=''), \
+                patch.object(backup, 'encrypt_command', side_effect=OSError('fixture')) as encrypt:
+            with self.assertRaises(OSError):
+                backup.archive_snapshot_files('db', 'app', 'files', 'password', Path(folder))
+        self.assert_watchtower_disabled(encrypt.call_args.args[0])
+        for mode in ('encrypt', 'decrypt'):
+            command = backup.crypto_command('app', 'password', mode)
+            self.assert_watchtower_disabled(command)
+            self.assertIn('com.docker.compose.oneoff=True', command)
+
     def test_verification_database_has_two_gib_of_temporary_storage(self):
         with tempfile.TemporaryDirectory() as folder, \
                 patch.object(backup.subprocess, 'run') as run, \
                 patch.object(backup, 'restore_encrypted_database'):
             with backup.restored_database('archive', 'mysql', 'app', 'password', Path(folder), 'fixture'):
                 command = run.call_args.args[0]
+                self.assert_watchtower_disabled(command)
+                self.assertIn('org.dnr.recovery-owner=fixture', command)
                 self.assertEqual(command[command.index('--network') + 1], 'none')
                 self.assertIn('/var/lib/mysql:rw,nosuid,size=2g', command)
 

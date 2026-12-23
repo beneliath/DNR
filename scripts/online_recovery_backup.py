@@ -12,7 +12,7 @@ import secrets
 import selectors
 import subprocess
 
-from deployment_backup import (crypto_command, encrypt_command, fingerprint, query,
+from deployment_backup import (BACKUP_DOCKER_RUN, crypto_command, encrypt_command, fingerprint, query,
                                restore_encrypted_database, root_command, sha, stop_process, verify_file_stream)
 
 
@@ -35,7 +35,7 @@ def upload_volume(web):
 def pin_files(image, volume, name, owner):
     # Shared with uploads/readers; excludes only garbage collection. stdin EOF
     # releases the lock even when the parent job terminates unexpectedly.
-    command = ['docker', 'run', '--rm', '-i', '--name', name,
+    command = [*BACKUP_DOCKER_RUN, '--rm', '-i', '--name', name,
                '--label', 'org.dnr.recovery-owner=' + owner,
                '--network', 'none', '--read-only', '--user', 'www-data',
                '--memory', '32m', '--pids-limit', '16', '--cap-drop', 'ALL',
@@ -72,7 +72,7 @@ def restored_database(archive, database_image, app_image, password_file, working
     root_password.write_text(secrets.token_hex(32)); root_password.chmod(0o600)
     container = 'dnr-online-restore-' + working.name.lower()
     try:
-        subprocess.run(['docker', 'run', '-d', '--name', container, '--network', network, *network_options,
+        subprocess.run([*BACKUP_DOCKER_RUN, '-d', '--name', container, '--network', network, *network_options,
             '--memory', '2g', '--cpus', '1', '--pids-limit', '256',
             '--label', 'org.dnr.recovery-owner=' + owner,
             '--mount', 'type=bind,src=' + str(root_password) + ',dst=/run/secrets/root-password,readonly',
@@ -100,7 +100,7 @@ def archive_snapshot_files(restored, app_image, volume, password_file, working):
     try:
         # Exact immutable names from the restored snapshot avoid including new
         # uploads and avoid tar's directory-changed race while users upload.
-        command = ['docker', 'run', '--rm', '--network', 'none', '--read-only', '--log-driver=none',
+        command = [*BACKUP_DOCKER_RUN, '--rm', '--network', 'none', '--read-only', '--log-driver=none',
                    '--user', 'www-data', '--memory', '128m', '--cpus', '1', '--cap-drop', 'ALL',
                    '--security-opt', 'no-new-privileges',
                    '--mount', 'type=volume,src=' + volume + ',dst=/files,readonly',

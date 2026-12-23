@@ -148,6 +148,14 @@ def refresh_worker_contracts(document, canonical):
             # Archive workspace is now on private disk; retain other tmpfs settings.
             temporary = next(item for item in template['tmpfs'] if item.split(':', 1)[0] == '/tmp')
             service['tmpfs'] = [item for item in service.get('tmpfs', []) if item.split(':', 1)[0] != '/tmp'] + [temporary]
+        if name == 'db' and template.get('tmpfs'):
+            # Frozen Account definitions retain the old binary log spill limit.
+            # Upgrade the shipped default without reducing a custom allocation.
+            temporary = next(item for item in template['tmpfs'] if item.startswith('/tmp:'))
+            mounts = service.setdefault('tmpfs', [])
+            if not any(item.split(':', 1)[0] == '/tmp' for item in mounts):
+                mounts.append(temporary)
+            service['tmpfs'] = [temporary if item == '/tmp:rw,noexec,nosuid,size=512m' else item for item in mounts]
         if name == 'backup':
             for key in ('entrypoint', 'healthcheck'):
                 service[key] = copy.deepcopy(template[key])

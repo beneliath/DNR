@@ -63,6 +63,7 @@ def main():
                 else:assert environment[key]==value,(name,key)
             assert environment['DNR_PLATFORM_API_KEY_FILE']=='/run/secrets/platform_api_key'
         assert complete['services']['backup']['environment']['MYSQL_USER']=='dnruser'
+        assert '/tmp:rw,noexec,nosuid,size=2g' in frozen['services']['db']['tmpfs']
         assert complete['services']['geocoder']['environment']['MYSQL_USER']=='dnrgeocoder'
         for name in ['backup','downloads','db','migrator','account-control']:
             for volume in complete['services'][name].get('volumes',[]):
