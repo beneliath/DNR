@@ -44,6 +44,7 @@ $section = $read('src/templates/follow_up_task_section.php');
 $header = $read('src/templates/header.php');
 $styles = $read('src/assets/css/modern.css');
 $taskPageStyles = $read('src/assets/css/pages/tasks.css');
+$workspaceStyles = $read('src/assets/css/pages/workspace.css');
 $pdf_download = $read('src/download_engagement_pdf.php');
 $pdf_renderer = $read('src/engagement_pdf.php');
 
@@ -53,12 +54,14 @@ expectFollowUpTaskFeature(
         && str_contains($queue, 'class="container tasks-page"')
         && str_contains($queue, 'class="page-heading tasks-heading"')
         && preg_match('/\.tasks-page\s*\{[^}]*width:\s*min\(100%,\s*var\(--app-content-max\)\);[^}]*max-width:\s*var\(--app-content-max\);[^}]*padding-inline:\s*var\(--app-content-padding\);/s', $taskPageStyles) === 1
-        && preg_match('/\.tasks-heading h1\s*\{[^}]*font-size:\s*clamp\(1\.8rem,\s*3vw,\s*2\.3rem\);/s', $taskPageStyles) === 1,
-    'the Work Queue should use the Dashboard canvas width and heading scale.'
+        && str_contains($queue, 'class="dashboard-heading"')
+        && str_contains($queue, "include __DIR__ . '/templates/landscape.php'"),
+    'the Work Queue should use the Dashboard canvas width and scenery.'
 );
 expectFollowUpTaskFeature(
-    preg_match('/\.tasks-page \.task-summary-grid \.summary-card small\s*\{[^}]*font-size:\s*\.9rem;/s', $taskPageStyles) === 1
-        && preg_match('/\.tasks-page \.task-summary-grid \.summary-card strong\s*\{[^}]*font-size:\s*1\.75rem;/s', $taskPageStyles) === 1
+    str_contains($queue, 'class="summary-grid task-summary-grid"')
+        && preg_match('/\.dashboard-heading \.summary-grid \.summary-card small\s*\{[^}]*font-size:/s', $workspaceStyles) === 1
+        && preg_match('/\.dashboard-heading \.summary-grid \.summary-card strong\s*\{[^}]*font-size:/s', $workspaceStyles) === 1
         && preg_match('/\.tasks-body \.app-footer\s*\{[^}]*max-width:\s*var\(--app-content-max\);/s', $taskPageStyles) === 1,
     'the Work Queue summary typography and footer should align with the Dashboard.'
 );

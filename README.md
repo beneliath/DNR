@@ -1004,21 +1004,21 @@ The routing policy is deliberately conservative:
   multiple different markers require review. Participant mismatches route only to the signed
   Engagement; clean exact-address matches retain the usual Contact and Organization routes too.
 - Duplicate delivery of the same RFC Message-ID is idempotent. Without a valid signed marker,
-  all messages remain in **Inbound Mail** for review; ambiguous senders, shared email addresses,
+  all messages remain in **Mailroom** for review; ambiguous senders, shared email addresses,
   unknown senders, and messages with no matched target go
-  to **Inbound Mail** for an administrator or editor to review. Reviewers may choose any active
+  to **Mailroom** for an administrator or editor to review. Reviewers may choose any active
   Engagement from the searchable selector, in addition to approving matched Contact and Organization
   routes. If an address is missing from DNR, update the record and use **Retry routing**.
 - The Chron entry contains the normalized headers, subject, timestamps, plain-text body, attachment
   names, and a link to the retained inbound record. Attachment contents are not stored. When an
   HTML body is available, it is converted to inert text, retaining HTTP(S) link destinations next
   to their labels. Otherwise the plain-text body is used. Retained web URLs are clickable in both
-  Inbound Mail and the activity entry; email HTML itself is never rendered.
+  Mailroom and the activity entry; email HTML itself is never rendered.
 - Automatic routing requires authenticated sender results by default. The bundled Proton Bridge
   adapter supplies signed assertions from Proton's API metadata for internal mail and external
   mail that passed DMARC, as described in [Proton sender authentication](#proton-sender-authentication-incident-fix-and-verification). For other IMAP providers, list the exact trusted
   mailbox `authserv-id` values in `DNR_INBOUND_TRUSTED_AUTH_SERVERS`; until then, messages remain in
-  **Inbound Mail** for review. The topmost `Authentication-Results` header must come from a listed
+  **Mailroom** for review. The topmost `Authentication-Results` header must come from a listed
   server and report an aligned `dmarc=pass` for the visible `From` domain. Missing, forged, failing,
   or mismatched results fail closed. Set `DNR_INBOUND_REQUIRE_AUTHENTICATED_FROM=0` only as an
   explicit compatibility exception for a trusted mailbox that cannot expose provider-generated
@@ -1089,7 +1089,7 @@ and the worker acquire the same mailbox lock. Neither changes IMAP read flags, m
 email. Apply the migration and refreshed database grants before starting the upgraded worker.
 
 An administrator with a recent elevated session can purge an individual retained mail entry from
-its **Inbound Mail** detail view. Purging removes the DNR mail card and its retained source content,
+its **Mailroom** detail view. Purging removes the DNR mail card and its retained source content,
 but preserves every associated Contact, Organization, and Engagement Chron Log entry; only the
 source-email link on those Chron entries is cleared. The original message in the IMAP mailbox is not
 deleted or moved.

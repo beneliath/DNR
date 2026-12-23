@@ -33,12 +33,12 @@ for import/delivery and nonce-tagged records, then removes its fixtures. Verifie
 - Generate identical record-ID Engagement tokens in three Accounts; separate
   pure routing tests also cover Inquiry tokens and record types.
 - Import valid primary and member replies, including primary legacy tokens, and
-  confirm each appears only in its destination's Inbox. Repeat import/delivery
+  confirm each appears only in its destination's Mailroom. Repeat import/delivery
   to prove idempotency. Delivered payloads are removed from the central queue.
 - Import missing, forged, incomplete, conflicting, and unavailable-Account
   tokens; confirm no Account receives them and only SuperAdmin can read the
   separate review queue, including direct-ID, preview-role and POST checks.
-- Check ordinary Inbox lists, counts, searches, dashboards and audit entries
+- Check ordinary Mailroom lists, counts, searches, dashboards and audit entries
   do not contain quarantined message content. Preserve pre-existing Shalom
   records as requested; do not silently reclassify historical records.
 - Check retry/reject/manual-route authorization, CSRF and fresh verification. Verify local
@@ -50,7 +50,7 @@ Six user-requested `[LOCAL TEST]` Mail Review messages were created (initial IDs
 19–24). Automated checks leave these available for the user to route, reject,
 or delete. One has a valid Test Account token and a simulated
 delivery failure, allowing Check Routing Again to demonstrate delivery into
-that Account's Inbox. Its synthetic record ID has no matching engagement.
+that Account's Mailroom. Its synthetic record ID has no matching engagement.
 The other five cover missing, conflicting, invalid, incomplete and unavailable
 Account tokens. No sample email was sent or fetched externally.
 
@@ -64,7 +64,7 @@ Uncertain mail stays separate until a SuperAdmin explicitly routes it. The revie
 UI now allows manual Account selection after CSRF and fresh Admin Unlock checks.
 The decision is signed and bound to the message fingerprint, Account, reviewer,
 and decision time. Each destination verifies the decision before accepting it.
-Manual deliveries are inserted directly into Inbox Needs Review, including mail
+Manual deliveries are inserted directly into **Mailroom → Needs Review**, including mail
 with valid tokens for existing records; no automatic record filing occurs.
 The original message and routing tokens are preserved. Only ready Accounts are
 selectable; unavailable or forged destinations are rejected server-side.

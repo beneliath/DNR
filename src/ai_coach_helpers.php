@@ -47,7 +47,7 @@ function aiCoachPages(): array
         'speakers.php' => 'Speakers', 'view_speaker.php' => 'Speaker Details', 'edit_speaker.php' => 'Edit Speaker',
         'inquiries.php' => 'Booking Pipeline', 'view_inquiry.php' => 'Inquiry Details', 'add_inquiry.php' => 'New Inquiry', 'edit_inquiry.php' => 'Edit Inquiry',
         'view_calendar.php' => 'Calendar', 'map.php' => 'Map', 'profile.php' => 'Profile', 'two_factor_settings.php' => 'Account Security',
-        'email_templates.php' => 'Email Templates', 'edit_email_template.php' => 'Edit Email Template', 'inbound_mail.php' => 'Inbox',
+        'email_templates.php' => 'Email Templates', 'edit_email_template.php' => 'Edit Email Template', 'inbound_mail.php' => 'Mailroom',
         'compose_engagement_email.php' => 'Compose Engagement Email', 'compose_inquiry_email.php' => 'Compose Inquiry Email',
         'standard_tasks.php' => 'Standard Event Tasks', 'short_links.php' => 'Link Statistics', 'media.php' => 'Media',
         'users.php' => 'Users', 'network_diagnostics.php' => 'Network', 'database_maintenance.php' => 'Database',

@@ -1,4 +1,4 @@
-import {$, $$} from './dom.mjs';
+import {$, $$, el} from './dom.mjs';
 import {audienceMobileQuery} from '../audience-mobile.mjs';
 
 export function initializeMessageMonkeyShell() {
@@ -42,9 +42,23 @@ export function initializeMessageMonkeyShell() {
     const sidebarKey = 'moed:audience:sidebar-collapsed';
     const mobileNavigation = window.matchMedia(audienceMobileQuery);
     let sidebarCollapsed = false;
+    const selectedItem = $('.audience-nav-item.selected');
+    const subnav = selectedItem?.nextElementSibling;
+    if (subnav?.matches('.audience-subnav:not([hidden])')) {
+        // Keep :focus-within active as the keyboard moves from the icon into its flyout.
+        const group = el('div', {class: 'audience-nav-group'});
+        selectedItem.before(group);
+        group.append(selectedItem, subnav);
+        const title = el('a', {
+            class: 'audience-subnav-title',
+            href: selectedItem.getAttribute('href'),
+            'data-audience-tooltip': selectedItem.dataset.audienceTooltip,
+        }, selectedItem.getAttribute('aria-label'));
+        title.prepend($('.audience-sidebar-icon', selectedItem).cloneNode(false));
+        subnav.prepend(title);
+    }
     const sidebarPosition = () => {
-        const item = $('.audience-nav-item.selected');
-        if (item) document.documentElement.style.setProperty('--audience-subnav-top', `${item.getBoundingClientRect().top}px`);
+        if (selectedItem) document.documentElement.style.setProperty('--audience-subnav-top', `${selectedItem.getBoundingClientRect().top}px`);
     };
     const setSidebar = collapsed => {
         sidebarCollapsed = collapsed;

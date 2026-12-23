@@ -11,7 +11,7 @@
       }
     ],
     "steps": [
-      "Hover over Home to read its tooltip and see the shortcut beside the label. Select Home or press Command + Shift + Period on a Mac.",
+      "Select the monkey in the top bar to open Home or the MOED logo to return to the Dashboard. The expanded sidebar shows shortcuts beside their labels. Press Command + Shift + Period for Home on a Mac.",
       "Check the reporting dates and the bot indicator above Email Snapshot. Open Email Dashboard for campaign results or View Connections to review your audience."
     ],
     "file": "screenshots/home.png",
@@ -24,13 +24,13 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-17",
+      "captured_at": "2026-12-23",
       "dpi": 460,
       "native_pixels": [
         6133,
         4792
       ],
-      "sha256": "c3d3770894bdf02625f87c567c2c88a50989218bf18ea27f13fe0f98b48997e3"
+      "sha256": "b9d822032bc4dc42b287951aab0f4e33f5c3a280824df461a821c3fa917fab60"
     },
     "web_example": true
   },
@@ -162,13 +162,13 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-16",
+      "captured_at": "2026-12-23",
       "dpi": 460,
       "native_pixels": [
         6133,
         4792
       ],
-      "sha256": "55487bcb8d34052189ced80ab69ac695915226b0e0820837be1d569152055a9e"
+      "sha256": "74214d3ba0f1e695f401f5efadfab669f34255406a307e3d85cdd981fcbc20cc"
     }
   },
   {
@@ -177,9 +177,9 @@
     "title": "Work in dark mode",
     "route": "audience.php?view=contacts",
     "steps": [
-      "Choose the sidebar theme control, use the sun or moon in the top bar, or press Control + Command + L on a Mac.",
-      "This browser remembers each screen’s theme separately for your user and account. Try switching Audience to dark mode and keeping the Giving Dashboard light.",
-      "Check icon labels and status text as well as color when identifying an action."
+      "Use the sun or moon, or press Control + Command + L to change this screen. Press Shift + Control + Command + L to switch all MOED and MessageMonkey screens for your account in this browser.",
+      "Collapse the sidebar and hover over the active Audience icon. Select the Audience heading to return to Connections, or select Inbox for audience conversations.",
+      "For event or contact mail, select the MOED logo and open Mailroom under Work."
     ],
     "theme": "dark",
     "file": "screenshots/dark.png",
@@ -192,14 +192,25 @@
       },
       "clip_css": null,
       "theme": "dark",
-      "captured_at": "2026-12-19",
+      "captured_at": "2026-12-23",
       "dpi": 460,
       "native_pixels": [
         6133,
         4792
       ],
-      "sha256": "9b445640398b6e6a3c543a7ec041a17b56ed8633188c3cc3b0d9c9222a0e6b04"
-    }
+      "sha256": "693ec2cd13d83e79636226863c48d5ddd3e3d471595c64850e3ab55355629560"
+    },
+    "actions": [
+      {
+        "op": "click",
+        "selector": "[data-sidebar-toggle]"
+      },
+      {
+        "op": "hover",
+        "selector": "#audience-sidebar .audience-nav-item[aria-label=\"Audience\"]"
+      }
+    ],
+    "web_example": true
   },
   {
     "id": "mobile",
@@ -225,13 +236,13 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-19",
+      "captured_at": "2026-12-23",
       "dpi": 460,
       "native_pixels": [
         2060,
         4044
       ],
-      "sha256": "4965906babeaafed47eb719c9228edb77ce774baf00edde044ff0388a5c203af"
+      "sha256": "c8d5df62c219a554025fb6dc3512b3d3d4beaa69dde4baa1ca8a5de666e726fe"
     }
   },
   {
@@ -255,13 +266,13 @@
       },
       "clip_css": null,
       "theme": "dark",
-      "captured_at": "2026-12-16",
+      "captured_at": "2026-12-23",
       "dpi": 460,
       "native_pixels": [
         6133,
         4792
       ],
-      "sha256": "9af0c9efad54618b5f9b8432c948fb73cbc0e22ba3fca958e1e2aed97408b62b"
+      "sha256": "279a74c536512442e9e19a6f32a97abe3e4398119ef09ff7f5edba760c9c4bc8"
     }
   },
   {

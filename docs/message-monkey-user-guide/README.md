@@ -1,5 +1,17 @@
 # MessageMonkey Comprehensive User Guide
 
+## December 23, 2026 · MOED 3.2.18
+
+Chapter 1 explains how to return to the Dashboard from the MOED logo,
+use the collapsed Audience menu, and switch the theme for one screen or
+every screen in the account. Chapter 11 distinguishes audience conversations
+in Inbox from event and contact correspondence in Mailroom. It shows how
+a Dashboard reply task opens the original message.
+
+The 138-page guide includes 94 figures. Sixteen also appear online.
+The Home overview and collapsed Audience menu use the same 460 dpi
+captures in both formats.
+
 ## December 21, 2026 · MOED 3.2.15
 
 Chapter 1 shows how to use Quick Jump to open a page and how to search

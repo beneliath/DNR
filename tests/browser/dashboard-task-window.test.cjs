@@ -12,7 +12,7 @@ function panel(count) {
         require 'src/follow_up_task_helpers.php';
         require 'src/dashboard_helpers.php';
         require 'src/booking_inquiry_helpers.php';
-        $business_date='2026-10-13'; $can_manage=true;
+        $business_date='2026-10-13'; $user_role='editor'; $can_manage=true;
         $task_summary=['today'=>2];$task_status_labels=followUpTaskStatuses();$my_tasks=[];
         for($i=0;$i<${count};$i++) $my_tasks[]=['id'=>$i+1,
             'title'=>$i===1?'Prepare presentations, handouts, books, supplies, and accessibility materials for the upcoming gathering':'Example task '.($i+1),

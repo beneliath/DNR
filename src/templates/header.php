@@ -95,9 +95,6 @@ $shell_brand_label = applicationBrandLabel();
 $shell_logo_light = applicationBrandLogo('light');
 $shell_logo_dark = applicationBrandLogo('dark');
 $shell_mobile_light_url = htmlspecialchars(assetUrl($shell_logo_light . '?rev=mobile-crop-1'), ENT_QUOTES, 'UTF-8');
-// The rail stays dark. Only the built-in logo has a separate daytime sun for it.
-$shell_sidebar_day = $shell_logo_dark === 'assets/dnr-logo-dark.svg' ? 'assets/dnr-logo-sidebar.svg' : $shell_logo_dark;
-$shell_sidebar_day_url = htmlspecialchars(assetUrl($shell_sidebar_day), ENT_QUOTES, 'UTF-8');
 $nav_preference_user = (accountsEnabled() ? currentAccountKey() . ':' : '') . (string) ($_SESSION['user_id'] ?? $username);
 $nav_preference_cookie = 'dnr_sidebar_' . substr(hash('sha256', $nav_preference_user), 0, 12);
 $nav_saved_state = [];
@@ -107,15 +104,15 @@ foreach (explode(',', (string) ($_COOKIE[$nav_preference_cookie] ?? '')) as $ent
     }
 }
 $nav_task_count = 0;
-$nav_inbox_count = 0;
+$nav_mailroom_count = 0;
 if (!empty($_SESSION['user_id']) && in_array($user_role, ['admin', 'editor'], true)
     && ($GLOBALS['conn'] ?? null) instanceof mysqli) {
     try {
-        $nav_inbox_count = (int) applicationDatabaseConnection()->query(
+        $nav_mailroom_count = (int) applicationDatabaseConnection()->query(
             "SELECT COUNT(*) FROM inbound_email_messages WHERE status='review'"
         )->fetch_row()[0];
     } catch (Throwable $exception) {
-        applicationLog('error', 'Unable to load Inbox review count', ['error' => $exception->getMessage()]);
+        applicationLog('error', 'Unable to load Mailroom review count', ['error' => $exception->getMessage()]);
     }
 }
 $nav_mail_review_count = 0;
@@ -179,10 +176,7 @@ if (!empty($_SESSION['user_id'])) {
     <div class="app-sidebar" id="app-sidebar" aria-label="Application Navigation" data-nav-preference-user="<?php echo htmlspecialchars($nav_preference_user, ENT_QUOTES, 'UTF-8'); ?>" data-nav-preference-cookie="<?php echo htmlspecialchars($nav_preference_cookie, ENT_QUOTES, 'UTF-8'); ?>">
         <button type="button" class="sidebar-close-button button-secondary" data-nav-close>Close Navigation</button>
         <a class="app-brand" href="dashboard.php" data-tooltip="Return to the dashboard. Control-click the logo to collapse all menu sections." aria-label="<?php echo htmlspecialchars($shell_brand_label . ' Home', ENT_QUOTES, 'UTF-8'); ?>">
-            <img class="app-brand-logo" data-theme-logo
-                 data-light-src="<?= $shell_sidebar_day_url ?>" data-dark-src="<?= htmlspecialchars(assetUrl($shell_logo_dark), ENT_QUOTES, 'UTF-8') ?>"
-                 alt="" width="168" height="39">
-            <noscript><img src="<?= $shell_sidebar_day_url ?>" alt="" width="168" height="39"></noscript>
+            <?php require __DIR__ . '/navigation-logo.php'; ?>
         </a>
 
         <form class="shell-search" action="search.php" method="get" role="search" aria-label="Search All Records">
@@ -206,9 +200,9 @@ if (!empty($_SESSION['user_id'])) {
                         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18l-7 8v5.5l-4 2V13L3 5Z"/></svg><span>Booking Pipeline</span>
                     </a></li>
                         <?php if (in_array($user_role, ['admin', 'editor'], true)): ?>
-                        <li><a href="inbound_mail.php" class="nav-link<?php echo $active_nav === 'inbound_mail' ? ' active' : ''; ?>"<?php echo $active_nav === 'inbound_mail' ? ' aria-current="page"' : ''; ?> data-tooltip="Review incoming email and file each message with the right engagement.">
-                            <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6M7 3v4M17 3v4"/></svg><span>Inbox</span>
-                            <?php if ($nav_inbox_count > 0): ?><span class="nav-notification-badge" aria-label="<?php echo $nav_inbox_count; ?> Email<?php echo $nav_inbox_count === 1 ? '' : 's'; ?> Awaiting Review"><?php echo $nav_inbox_count; ?></span><?php endif; ?>
+                        <li><a href="inbound_mail.php" class="nav-link<?php echo $active_nav === 'inbound_mail' ? ' active' : ''; ?>"<?php echo $active_nav === 'inbound_mail' ? ' aria-current="page"' : ''; ?> data-tooltip="Review incoming email and file it with contacts, organizations, inquiries, or engagements.">
+                            <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6M7 3v4M17 3v4"/></svg><span>Mailroom</span>
+                            <?php if ($nav_mailroom_count > 0): ?><span class="nav-notification-badge" aria-label="<?php echo $nav_mailroom_count; ?> Email<?php echo $nav_mailroom_count === 1 ? '' : 's'; ?> Awaiting Review"><?php echo $nav_mailroom_count; ?></span><?php endif; ?>
                         </a></li>
                         <?php endif; ?>
                         <li><a href="email_templates.php" class="nav-link<?php echo $active_nav === 'email_templates' ? ' active' : ''; ?>"<?php echo $active_nav === 'email_templates' ? ' aria-current="page"' : ''; ?> data-tooltip="Find reusable messages and suggested recipients for engagement emails.">
@@ -334,7 +328,7 @@ if (!empty($_SESSION['user_id'])) {
                     <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 15a3 3 0 0 1-3 3H8l-5 4V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3zM7 8h10M7 12h7"/></svg><span>AI Coach</span>
                 </button>
                 <?php endif; ?>
-                <button type="button" class="nav-link theme-toggle-button" data-theme-toggle data-tooltip="Switch between light and dark themes for MOED and MessageMonkey in this browser." aria-label="Switch to Dark Theme">
+                <button type="button" class="nav-link theme-toggle-button" data-theme-toggle data-tooltip="Switch the theme on this screen. Press Shift + Control + Command + L to switch all MOED and MessageMonkey screens." aria-label="Switch to Dark Theme">
                     <svg class="theme-icon-light" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"/></svg>
                     <svg class="theme-icon-dark" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"/></svg><span class="theme-label">Dark Theme</span>
                 </button>

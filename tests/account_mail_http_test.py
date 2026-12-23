@@ -180,12 +180,12 @@ def main():
                 assert 'href="mail_review.php"' not in dashboard
                 if role != 'reviewer':
                     expected_inbox = int(sql(PROJECTS[key], "SELECT COUNT(*) FROM inbound_email_messages WHERE status='review'"))
-                    assert navigation_badge(dashboard, 'inbound_mail.php') == expected_inbox, 'Inbox badge must match only this Account’s review queue'
+                    assert navigation_badge(dashboard, 'inbound_mail.php') == expected_inbox, 'Mailroom badge must match only this Account’s review queue'
                     inbox = client.request('inbound_mail.php')[2]
                     for _, target, subject in messages:
-                        if target != key: assert subject not in inbox, 'Inbox disclosed mail outside its Account'
+                        if target != key: assert subject not in inbox, 'Mailroom disclosed mail outside its Account'
                 else:
-                    assert 'href="inbound_mail.php"' not in dashboard, 'Reviewers must not see Inbox or its badge'
+                    assert 'href="inbound_mail.php"' not in dashboard, 'Reviewers must not see Mailroom or its badge'
         print('PASS: three Accounts; token isolation; first-scan privacy; SuperAdmin manual assignment into review only; lost-response retry/deduplication; reassignment blocked after delivery begins; payload cleanup; role/CSRF/unlock enforcement; retry/reject/delete; deleted-message reimport prevention; pagination rendering.')
     finally:
         for project in PROJECTS.values():

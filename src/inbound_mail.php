@@ -189,7 +189,7 @@ $statusLabels = [
 ?>
 <!DOCTYPE html>
 <html lang="en">
-<?php renderPageHead(applicationPageTitle('Inbox'), [
+<?php renderPageHead(applicationPageTitle('Mailroom'), [
     'styles' => [
         'assets/css/style.min.css',
         'assets/css/modern.min.css',
@@ -202,10 +202,10 @@ $statusLabels = [
 <main class="container inbound-mail-page">
     <div class="page-heading inbound-mail-heading">
         <div>
-            <h1>Inbox</h1>
+            <h1>Mailroom</h1>
             <p class="page-intro">Read incoming mail, check its destinations, and save the conversation to Chron.</p>
         </div>
-        <a class="button-secondary inbound-refresh" href="<?php echo htmlspecialchars('inbound_mail.php?' . http_build_query(array_merge($queueContext, $requestedId ? ['id' => $requestedId] : [])), ENT_QUOTES, 'UTF-8'); ?>">Refresh Inbox</a>
+        <a class="button-secondary inbound-refresh" href="<?php echo htmlspecialchars('inbound_mail.php?' . http_build_query(array_merge($queueContext, $requestedId ? ['id' => $requestedId] : [])), ENT_QUOTES, 'UTF-8'); ?>">Refresh Mailroom</a>
     </div>
 
     <?php if ($messageNotice !== ''): ?><p class="success" role="status"><?php echo htmlspecialchars($messageNotice, ENT_QUOTES, 'UTF-8'); ?></p><?php endif; ?>
@@ -225,12 +225,12 @@ $statusLabels = [
         <input type="hidden" name="status" value="<?php echo htmlspecialchars($statusFilter, ENT_QUOTES, 'UTF-8'); ?>">
         <div class="inbound-search-field">
             <div class="inbound-search-label">
-                <label for="inbox-search">Search Messages</label>
+                <label for="mailroom-search">Search Messages</label>
                 <?php if ($queueSearch !== ''): ?><a class="inbound-clear-search" href="<?php echo htmlspecialchars('inbound_mail.php?' . http_build_query(array_merge($queueContext, ['q' => '', 'page' => 1])), ENT_QUOTES, 'UTF-8'); ?>">Clear Search</a><?php endif; ?>
             </div>
-            <input type="search" name="q" id="inbox-search" value="<?php echo htmlspecialchars($queueSearch, ENT_QUOTES, 'UTF-8'); ?>" placeholder="Search Subject, Sender, or Message Content">
+            <input type="search" name="q" id="mailroom-search" value="<?php echo htmlspecialchars($queueSearch, ENT_QUOTES, 'UTF-8'); ?>" placeholder="Search Subject, Sender, or Message Content">
         </div>
-        <div><label for="inbox-sort">Order</label><select name="sort" id="inbox-sort"><option value="oldest"<?php echo $queueSort === 'oldest' ? ' selected' : ''; ?>>Oldest First</option><option value="newest"<?php echo $queueSort === 'newest' ? ' selected' : ''; ?>>Newest First</option></select></div>
+        <div><label for="mailroom-sort">Order</label><select name="sort" id="mailroom-sort"><option value="oldest"<?php echo $queueSort === 'oldest' ? ' selected' : ''; ?>>Oldest First</option><option value="newest"<?php echo $queueSort === 'newest' ? ' selected' : ''; ?>>Newest First</option></select></div>
         <button type="submit" class="button-secondary">Search</button>
         <a class="button-secondary" href="inbound_mail.php">Clear Filters</a>
     </form>
@@ -264,7 +264,7 @@ $statusLabels = [
                     </div>
                 <?php endforeach; ?>
                 <?php if (!$messages): ?>
-                    <div class="inbound-empty-state"><span class="inbound-empty-icon" aria-hidden="true">&#9993;</span><h3><?php echo $queueSearch !== '' ? 'No Matches Found' : ($statusFilter === 'review' ? 'You’re All Caught Up' : 'No Messages Here'); ?></h3><p><?php echo $queueSearch !== '' ? 'Try another search or clear it to see this inbox.' : 'Choose another status to browse your mail.'; ?></p><a href="<?php echo htmlspecialchars('inbound_mail.php?' . http_build_query(array_merge($queueContext, ['q' => '', 'status' => $queueSearch !== '' ? $statusFilter : 'all', 'page' => 1])), ENT_QUOTES, 'UTF-8'); ?>"><?php echo $queueSearch !== '' ? 'Clear Search' : 'View all mail'; ?></a></div>
+                    <div class="inbound-empty-state"><span class="inbound-empty-icon" aria-hidden="true">&#9993;</span><h3><?php echo $queueSearch !== '' ? 'No Matches Found' : ($statusFilter === 'review' ? 'You’re All Caught Up' : 'No Messages Here'); ?></h3><p><?php echo $queueSearch !== '' ? 'Try another search or clear it to see all messages in this view.' : 'Choose another status to browse your mail.'; ?></p><a href="<?php echo htmlspecialchars('inbound_mail.php?' . http_build_query(array_merge($queueContext, ['q' => '', 'status' => $queueSearch !== '' ? $statusFilter : 'all', 'page' => 1])), ENT_QUOTES, 'UTF-8'); ?>"><?php echo $queueSearch !== '' ? 'Clear Search' : 'View all mail'; ?></a></div>
                 <?php endif; ?>
             </div>
             <?php renderPagination($queueTotal, $queuePage, $queuePageSize, 'inbound_mail.php?' . http_build_query($queueContext), 'messages', 'Message pages'); ?>
@@ -272,7 +272,7 @@ $statusLabels = [
 
         <section class="inbound-message-detail" id="inbound-detail" aria-label="Selected Inbound Message" tabindex="-1">
             <?php if (!$selectedMessage): ?>
-                <div class="inbound-empty-state inbound-reader-empty"><span class="inbound-empty-icon" aria-hidden="true">&#9993;</span><h2><?php echo $requestedId ? 'Message Unavailable' : 'Your Reading Space'; ?></h2><p><?php echo $requestedId ? 'This message may have been removed. Choose another message from the inbox.' : 'Select a message to read it and choose where to save it.'; ?></p><a class="button-secondary" href="<?php echo htmlspecialchars('inbound_mail.php?' . http_build_query($queueContext), ENT_QUOTES, 'UTF-8'); ?>">Back to Messages</a></div>
+                <div class="inbound-empty-state inbound-reader-empty"><span class="inbound-empty-icon" aria-hidden="true">&#9993;</span><h2><?php echo $requestedId ? 'Message Unavailable' : 'Your Reading Space'; ?></h2><p><?php echo $requestedId ? 'This message may have been removed. Choose another message in Mailroom.' : 'Select a message to read it and choose where to save it.'; ?></p><a class="button-secondary" href="<?php echo htmlspecialchars('inbound_mail.php?' . http_build_query($queueContext), ENT_QUOTES, 'UTF-8'); ?>">Back to Messages</a></div>
             <?php else: ?>
                 <?php
                 $toAddresses = inboundEmailDecodeAddressList($selectedMessage['to_addresses']);
@@ -429,9 +429,9 @@ $statusLabels = [
                                 <?php elseif ($selectedMessage['status'] === 'rejected'): ?>
                                     <h3>Message Rejected</h3><p>This message was rejected. Existing Chron entries were preserved.</p>
                                 <?php elseif ($selectedMessage['status'] === 'processing'): ?>
-                                    <h3>Filing in Progress</h3><p>Automatic routing is working on this message. Refresh the inbox to see its latest status.</p>
+                                    <h3>Filing in Progress</h3><p>Automatic routing is working on this message. Refresh Mailroom to see its latest status.</p>
                                 <?php else: ?>
-                                    <h3>Destinations Unavailable</h3><p>We couldn’t load the filing destinations. Refresh the inbox to try again.</p>
+                                    <h3>Destinations Unavailable</h3><p>We couldn’t load the filing destinations. Refresh Mailroom to try again.</p>
                                 <?php endif; ?>
                             </div>
                         <?php endif; ?>

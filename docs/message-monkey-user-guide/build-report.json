@@ -1,7 +1,7 @@
 {
   "title": "MessageMonkey Comprehensive User Guide",
-  "version": "3.2.16",
-  "edition": "December 21, 2026",
+  "version": "3.3.0",
+  "edition": "December 23, 2026",
   "pages": 138,
   "chapters": 14,
   "figures": 94,
@@ -15,7 +15,7 @@
     "topic-quick-jump": 5,
     "topic-navigation": 6,
     "topic-connection-search": 6,
-    "topic-lists-actions": 6,
+    "topic-lists-actions": 7,
     "shot-home": 8,
     "end-shot-home": 8,
     "shot-message-jump": 9,
@@ -204,7 +204,7 @@
     "chapter-11": 96,
     "topic-inbox-setup": 96,
     "topic-inbox-routing": 96,
-    "topic-inbox-proton": 96,
+    "topic-inbox-proton": 97,
     "topic-inbox-notifications": 97,
     "topic-inbox-history": 97,
     "topic-inbox-reply": 97,
@@ -1087,6 +1087,6 @@
       "effective_dpi": 460.0
     }
   },
-  "pdf_sha256": "e9000850681d65f979f7376869991689104db77200ae98040c9c27d44101a78b",
-  "shared_content_sha256": "f413a401c86017371dfc47f030fbad34df6f50934713e31e4125f2fdfbaaf3a4"
+  "pdf_sha256": "64e5577fbd8f199d1508fab31ad895ecf7dac114c70887a418d38e72cafdfeed",
+  "shared_content_sha256": "cb78cfbcef48a8bc4d70540712a3bbb1a8aa726f64d1328bd3aa85fd04c15821"
 }

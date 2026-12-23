@@ -87,7 +87,11 @@ function totp() {
       pageErrors = []; browserLogs = [];
       await page.setViewportSize(shot.viewport || { width: 1280, height: 1000 });
       await page.mouse.move(0,0);
-      await page.evaluate(theme => localStorage.setItem('theme', theme), shot.theme || 'light');
+      await page.evaluate(theme => {
+        localStorage.setItem('theme', theme);
+        // The dark-mode walkthrough collapses the rail. Start each example expanded.
+        localStorage.removeItem('moed:audience:sidebar-collapsed');
+      }, shot.theme || 'light');
       let response = await page.goto(base + '/' + captureRoute(shot), { waitUntil: 'networkidle' });
       // Hash-only navigation does not rerun the theme initializer.
       if (!response) response = await page.reload({ waitUntil: 'networkidle' });

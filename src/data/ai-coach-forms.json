@@ -315,7 +315,7 @@
       "entry": "Tasks → + New Task, or event → Tasks → Add Task.",
       "condition": "Select Tasks before using the Add Task link inside its panel.",
       "source_files": {
-        "tasks.php": "58350b62fe099d5b5139b1d3011cddb3c32f438359fc668793258af8117f197f",
+        "tasks.php": "c4b56fc6af8b7c669839468a3d9b24ed45d4c5ca3bc83a03e697a65dbc023500",
         "view_engagement.php": "61ffb8ba67ac7cfda7b032152c260623308259ca189a98cb7067162682d807de"
       },
       "controls": {

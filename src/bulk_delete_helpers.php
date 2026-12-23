@@ -17,7 +17,7 @@ function bulkDeleteType(string $entity): array
         'engagement' => ['engagements', "COALESCE(NULLIF(event_title, ''), CONCAT('Engagement #', id))", 'engagements', 'engagements.php',
             'Deleting engagements also deletes their presentations, files, short links, statistics, tasks, financial records, and Chron entries.'],
         'inbound_mail' => ['inbound_email_messages', "CONCAT(COALESCE(NULLIF(subject, ''), '(no subject)'), ' — ', sender_address)", 'emails', 'inbound_mail.php',
-            'Deleting these emails permanently removes the selected Inbox entries. Associated Chron Log entries are preserved, and their source-email links are removed.'],
+            'Deleting these emails permanently removes the selected Mailroom entries. Associated Chron Log entries are preserved, and their source-email links are removed.'],
         'user' => ['users', 'username', 'inactive users', 'users.php',
             'Only inactive or invited accounts can be deleted. Active accounts and your own account are protected. Account history is permanently removed according to the existing user-deletion rules.'],
     ];

@@ -49,8 +49,8 @@ def build():
     chapter = ''
     for number, page in enumerate(reader.pages, 1):
         raw = page.extract_text() or ''
-        # Running navigation is drawn after page content in this authored PDF.
-        body = re.split(r'\nMOED\n', raw, maxsplit=1)[0]
+        # Running navigation follows the body. Its labels can share a line in pypdf.
+        body = re.split(r'\nMOED\s+[^\n]+?\s+Contents\s+\|\s+Topic finder\b', raw, maxsplit=1)[0]
         match = re.match(r'CHAPTER\s+(\d+)', body)
         if match:
             chapter_number = int(match.group(1))

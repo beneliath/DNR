@@ -180,8 +180,10 @@ h1{font-size:calc(26px * var(--audience-font-scale, 1));line-height:1.2;font-wei
 h2{font-size:calc(22px * var(--audience-font-scale, 1));font-weight:500}
 fieldset{padding:0;border:0;margin:0;min-width:0}
 .audience-topbar{height:68px;border-bottom:1px solid var(--audience-border);display:flex;align-items:center;justify-content:space-between;padding:0 24px 0 17px;gap:24px;position:sticky;top:0;z-index:4;background:var(--audience-surface)}
-.audience-brand{color:var(--audience-text);font-size:calc(20px * var(--audience-font-scale, 1));font-weight:700;letter-spacing:-1px;min-width:198px;display:flex;gap:12px;align-items:center}
-.audience-brand>span:last-child{font-size:calc(13px * var(--audience-font-scale, 1));font-weight:400;letter-spacing:0;border-left:1px solid var(--audience-border);padding-left:12px}
+.audience-brand{flex:none;display:flex;gap:12px;align-items:center}
+.audience-brand-logo{min-width:0;border-left:1px solid var(--audience-border);padding-left:12px}
+.audience-brand-logo img{display:block;max-width:100%;height:auto}
+.audience-brand-logo [data-theme-logo]:not([src]){display:none}
 .audience-global-search{max-width:576px;width:45%;margin-inline:auto;height:40px;justify-content:flex-start;gap:9px;padding:7px 10px;color:var(--audience-placeholder);font-weight:400}
 .audience-global-search>svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.5;flex:none}
 .audience-account{font-size:calc(14px * var(--audience-font-scale, 1));color:var(--audience-text)}
@@ -193,7 +195,7 @@ fieldset{padding:0;border:0;margin:0;min-width:0}
 .audience-nav-item.selected{background:var(--audience-nav-selected);color:var(--audience-action-hover-color);font-weight:400;box-shadow:inset 3px 0 0 var(--audience-action-hover-color)}
 /* Exact reference sidebar geometry, with theme color and no external asset requests. */
 .audience-sidebar-icon{display:block;width:20px;height:20px;flex:0 0 20px;background-color:currentColor;-webkit-mask:var(--sidebar-icon) center/contain no-repeat;mask:var(--sidebar-icon) center/contain no-repeat}
-.audience-create:is(:hover,:focus)>.audience-sidebar-icon,.audience-nav-item:is(:hover,:focus,.selected)>.audience-sidebar-icon{-webkit-mask-image:var(--sidebar-icon-active);mask-image:var(--sidebar-icon-active)}
+.audience-create:is(:hover,:focus)>.audience-sidebar-icon,.audience-nav-item:is(:hover,:focus,.selected)>.audience-sidebar-icon,.audience-subnav-title>.audience-sidebar-icon{-webkit-mask-image:var(--sidebar-icon-active);mask-image:var(--sidebar-icon-active)}
 .audience-sidebar a:hover,.audience-sidebar a:focus{text-decoration:none}
 .audience-nav-item:not(.selected):is(:hover,:focus){background:var(--audience-hover);color:var(--audience-secondary)}
 .audience-sidebar-icon[data-sidebar-icon="create"]{--sidebar-icon:url("../../icons/audience-nav/create.svg");--sidebar-icon-active:url("../../icons/audience-nav/create-active.svg")}
@@ -209,9 +211,9 @@ fieldset{padding:0;border:0;margin:0;min-width:0}
 .audience-sidebar-icon[data-sidebar-icon="manual"]{--sidebar-icon:url("../../icons/audience-nav/manual.svg");--sidebar-icon-active:url("../../icons/audience-nav/manual-active.svg")}
 .audience-nav-item.audience-manual-link{margin-top:36px}
 .audience-subnav{display:flex;flex-direction:column;margin:0 0 10px;gap:0}
+.audience-subnav-title{display:none}
 .audience-subnav>a,.audience-subnav>span{padding:6px 8px 6px 35px;border-radius:6px;color:var(--audience-secondary);min-height:36px}
-.audience-subnav>:is(a,span):not([aria-current]):is(:hover,:focus),.audience-sidebar-footer .audience-return:is(:hover,:focus){background:var(--audience-hover);color:var(--audience-secondary)}
-.audience-sidebar-footer .audience-return{border-radius:4px}
+.audience-subnav>:is(a,span):not([aria-current]):is(:hover,:focus){background:var(--audience-hover);color:var(--audience-secondary)}
 .audience-subnav>[aria-current]{font-weight:400;color:var(--audience-action-hover-color);background:var(--audience-nav-selected);box-shadow:inset 3px 0 0 var(--audience-action-hover-color)}
 /* The expanded submenu owns selection; the collapsed section still shows its current location. */
 .audience-app:not(.audience-sidebar-collapsed) .audience-nav-item.selected:has(+.audience-subnav>[aria-current]){font-weight:400;box-shadow:none}
@@ -219,7 +221,6 @@ fieldset{padding:0;border:0;margin:0;min-width:0}
 .audience-app:not(.audience-sidebar-collapsed) .audience-nav-item.selected:has(+.audience-subnav>[aria-current]):not(:hover):not(:focus){background:transparent;color:var(--audience-secondary);font-weight:400;box-shadow:none}
 .audience-app:not(.audience-sidebar-collapsed) .audience-nav-item.selected:has(+.audience-subnav>[aria-current]):not(:hover):not(:focus)>.audience-sidebar-icon{-webkit-mask-image:var(--sidebar-icon);mask-image:var(--sidebar-icon)}
 .unavailable{color:var(--audience-muted);cursor:default}
-.audience-return{margin-top:auto;padding:28px 8px 0;color:var(--audience-secondary);font-size:calc(13px * var(--audience-font-scale, 1))}
 .audience-content{margin-left:240px;min-width:0}
 .audience-page-heading{padding:24px 32px;min-height:81px;border-bottom:1px solid var(--audience-border);display:flex;align-items:center;justify-content:space-between;gap:16px}
 .audience-page-heading h1{font-size:calc(24px * var(--audience-font-scale, 1))}
@@ -391,7 +392,6 @@ dialog .primary{margin-top:16px}
 
 /* People management, profile, import wizard, and nested segment builder. */
 .audience-brand>.audience-logo-wrap{color:inherit}
-.audience-brand>span{cursor:default;text-decoration:none}
 .audience-switcher{margin-bottom:6px}
 .audience-switcher select{min-height:24px;border:0;padding:0 20px 0 0;font-size:calc(13px * var(--audience-font-scale, 1));color:var(--audience-muted);max-width:280px;background:transparent}
 .audience-menu button{width:100%;justify-content:flex-start;border:0;background:transparent;border-radius:0;padding:9px}
@@ -1106,23 +1106,27 @@ html.dark-mode .activity-symbol[data-icon=send]{color:#87b8ff}
 /* The bottom-right control leaves an icon rail and an accessible Audience flyout. */
 .audience-sidebar{overflow:visible;padding-bottom:12px}
 .audience-sidebar>nav{overflow-y:auto;min-height:0;flex:1}
-.audience-sidebar-footer{margin-top:auto;display:flex;align-items:center;gap:4px;flex-wrap:wrap;flex-shrink:0}
-.audience-sidebar-footer .audience-return{margin:0;padding:12px 4px;display:flex;gap:5px;align-items:center;flex:1;font-size:calc(16px * var(--audience-font-scale, 1))}
+.audience-sidebar-footer{margin-top:auto;display:flex;align-items:center;flex-shrink:0}
 .audience-sidebar-toggle{margin-left:auto;padding:4px!important;width:28px;min-height:28px!important;border:0!important;background:transparent!important;color:var(--audience-text);border-radius:3px!important;display:flex;align-items:center;justify-content:center}
 .audience-sidebar-toggle svg{width:20px;height:20px}
 .audience-sidebar-toggle:is(:hover,:focus-visible){background:var(--audience-action-hover-bg)!important;color:var(--audience-action-hover-color)}
 @media(min-width:861px){
-.audience-sidebar-collapsed .audience-sidebar{width:var(--audience-rail-width);padding-left:17px;padding-right:17px}
+/* The fixed sidebar creates a stacking context. Raise it above sticky page headers so its flyouts stay clickable. */
+.audience-sidebar-collapsed .audience-sidebar{--rail-padding:17px;z-index:30;width:var(--audience-rail-width);padding-inline:var(--rail-padding)}
 .audience-sidebar-collapsed .audience-content{margin-left:var(--audience-rail-width)}
 .audience-sidebar-collapsed .audience-sidebar>nav{overflow:visible}
 .audience-sidebar-collapsed .audience-nav-item{justify-content:center;padding:8px}
-.audience-sidebar-collapsed .audience-nav-item>span:not(.audience-sidebar-icon),.audience-sidebar-collapsed .audience-create>span:not(.audience-sidebar-icon),.audience-sidebar-collapsed .audience-return-label{display:none}
+.audience-sidebar-collapsed .audience-nav-item>span:not(.audience-sidebar-icon),.audience-sidebar-collapsed .audience-create>span:not(.audience-sidebar-icon){display:none}
 .audience-sidebar-collapsed .audience-create{justify-content:center;padding:6px}
-.audience-sidebar-collapsed .audience-subnav{display:none;position:fixed;left:calc(var(--audience-rail-width) - 1px);top:var(--audience-subnav-top,280px);width:220px;margin:0;padding:12px 20px;background:var(--audience-surface);border:1px solid var(--audience-border);border-radius:0 8px 8px 0;box-shadow:3px 4px 14px var(--audience-shadow);z-index:30}
+.audience-sidebar-collapsed .audience-subnav{--flyout-top:min(var(--audience-subnav-top,280px),100dvh - 160px);display:none;position:fixed;left:calc(var(--audience-rail-width) - 1px);top:var(--flyout-top);max-height:calc(100dvh - var(--flyout-top) - 8px);width:220px;margin:0;padding:12px 20px;background:var(--audience-surface);border:1px solid var(--audience-border);border-radius:0 8px 8px 0;box-shadow:3px 4px 14px var(--audience-shadow)}
+.audience-sidebar-collapsed #audience-sidebar .audience-subnav-title{position:relative;display:flex;align-items:center;gap:10px;flex:none;margin:-6px 0 10px;font-size:inherit;color:var(--audience-action-hover-color);font-weight:650}
+.audience-subnav-title::after{content:"";position:absolute;inset:auto 0 -5px;border-bottom:1px solid var(--audience-border)}
+/* Extend the trigger through the rail padding so the pointer can reach the flyout. */
+.audience-sidebar-collapsed .audience-nav-item.selected{position:relative}
+.audience-sidebar-collapsed .audience-nav-item.selected:has(+.audience-subnav:not([hidden]))::after{content:"";position:absolute;inset:0 auto 0 100%;width:var(--rail-padding)}
 .audience-sidebar-collapsed .audience-subnav>:is(a,span){padding-inline-start:8px}
-.audience-sidebar-collapsed .audience-nav-item.selected:hover+.audience-subnav,.audience-sidebar-collapsed .audience-nav-item.selected:focus+.audience-subnav,.audience-sidebar-collapsed .audience-subnav:hover,.audience-sidebar-collapsed .audience-subnav:focus-within{display:flex}
+.audience-sidebar-collapsed .audience-nav-group:is(:hover,:focus-within)>.audience-subnav{display:flex}
 .audience-sidebar-collapsed .audience-sidebar-footer{flex-direction:column}
-.audience-sidebar-collapsed .audience-sidebar-footer .audience-return{font-size:calc(20px * var(--audience-font-scale, 1));padding:8px}
 .audience-sidebar-collapsed .audience-sidebar-toggle{margin:0}
 }
 @media(max-width:860px),(max-width:1024px) and (hover:none) and (pointer:coarse){
@@ -1134,7 +1138,7 @@ html.dark-mode .activity-symbol[data-icon=send]{color:#87b8ff}
 .audience-app .audience-sidebar{top:0;z-index:100;width:min(84vw,300px);padding:12px;transform:translateX(-102%);visibility:hidden;transition:transform 180ms ease,visibility 180ms;box-shadow:3px 0 18px var(--audience-shadow)}
 .audience-sidebar-close{display:inline-flex;align-self:flex-end;min-height:44px;flex-shrink:0}
 .audience-sidebar>nav{overscroll-behavior:contain}
-.audience-sidebar :is(.audience-create,.audience-nav-item,.audience-subnav>a,.audience-return){min-height:44px}
+.audience-sidebar :is(.audience-create,.audience-nav-item,.audience-subnav>a){min-height:44px}
 .audience-nav-item.audience-manual-link{margin-top:44px}
 .audience-sidebar-footer{padding-bottom:env(safe-area-inset-bottom)}
 .audience-sidebar-toggle{display:none}
@@ -1144,10 +1148,9 @@ html.dark-mode .activity-symbol[data-icon=send]{color:#87b8ff}
 .audience-sidebar-backdrop:hover{background:rgba(7,13,24,.55)}
 html:has(.audience-navigation-open),body.audience-navigation-open{overflow:hidden}
 }
-@media(max-width:400px){.audience-topbar .audience-brand>span:last-child{display:none}}
+@media(max-width:400px){.audience-topbar .audience-brand-logo{display:none}}
 @media(prefers-reduced-motion:reduce){.audience-app .audience-sidebar{transition:none}}
 .audience-contact-form .form-actions>button,.audience-contact-form .form-actions>.button{margin-top:0;align-self:center}
-.audience-return,.audience-return:hover,.audience-return:focus{text-decoration:none}
 
 html.dark-mode .audience-logo-light-outline{display:none}
 .definition-selection{display:flex;align-items:center;gap:18px;margin:0;min-height:44px}
@@ -1345,7 +1348,7 @@ dialog.campaign-create-dialog{width:100vw;max-width:100vw;height:100dvh;max-heig
 .audience-notifications small{font-size:calc(13px * var(--audience-font-scale, 1));color:var(--audience-muted)}
 .audience-notifications-empty{padding:48px 24px;text-align:center}
 .audience-notifications-empty p{color:var(--audience-muted);font-size:calc(16px * var(--audience-font-scale, 1));margin:10px 0 0}
-@media(max-width:700px){.audience-topbar .audience-brand{min-width:0;gap:12px}.audience-topbar .audience-brand>span:last-child{font-size:calc(13px * var(--audience-font-scale, 1))}.audience-account-tools{gap:6px}.audience-topbar .audience-account-tools{margin-left:auto}.audience-app .audience-notifications{right:12px;top:64px}.audience-topbar .audience-global-search{margin:0}}
+@media(max-width:700px){.audience-topbar .audience-brand{min-width:0;gap:12px}.audience-account-tools{gap:6px}.audience-topbar .audience-account-tools{margin-left:auto}.audience-app .audience-notifications{right:12px;top:64px}.audience-topbar .audience-global-search{margin:0}}
 /* Campaign checklist, planning and collaboration. */
 .campaign-countdown{display:grid;gap:2px;width:max-content;margin-top:8px;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--audience-link) 8%,var(--audience-surface))}
 .campaign-countdown[hidden]{display:none}
@@ -1404,7 +1407,7 @@ dialog.campaign-create-dialog{width:100vw;max-width:100vw;height:100dvh;max-heig
 @media(max-width:700px){.audience-page-heading{flex-wrap:wrap}.audience-page-heading>.audience-actions{flex-wrap:wrap;max-width:100%}.campaign-plan-search{flex-wrap:wrap}.campaign-plan-search label{min-width:0;max-width:100%}.campaign-plan-search input,.campaign-plan-search select{max-width:100%}}
 
 .audience-person-main .settings-details+button{margin-top:24px}
-@media(min-width:1001px){.audience-topbar{display:grid;grid-template-columns:minmax(230px,1fr) minmax(0,576px) minmax(230px,1fr);padding-inline:17px}.audience-topbar .audience-global-search{width:100%;margin:0}.audience-topbar .audience-account-tools{justify-self:end;margin-left:0}}
+@media(min-width:1001px){.audience-topbar{display:grid;grid-template-columns:minmax(244px,1fr) minmax(0,576px) minmax(244px,1fr);padding-inline:17px}.audience-topbar .audience-global-search{width:100%;margin:0}.audience-topbar .audience-account-tools{justify-self:end;margin-left:0}}
 .content-filters,.content-bulk{display:flex;align-items:end;flex-wrap:wrap;gap:12px;margin:24px 0}
 .content-filters>label{margin:0;min-width:110px;flex:1}.content-filters>.campaign-search{min-width:180px;flex:2}
 .content-filters select,.content-filters input{width:100%}
