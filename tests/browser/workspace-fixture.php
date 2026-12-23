@@ -52,10 +52,11 @@ if ($file === 'dashboard.php') {
     $financial_closeouts = $readiness_items = $booking_inquiries = $displayed_upcoming_engagements = [];
     $booking_pipeline_health = ['unassigned' => 0, 'overdue' => 0, 'due_next_7_days' => 0, 'missing_next_action' => 0];
     $my_tasks = [];
-    foreach (['Confirm venue', 'Review program', 'Send invitations'] as $i => $title) {
+    foreach ([inboxReplyTaskTitle(), 'Review program', 'Send invitations'] as $i => $title) {
         $my_tasks[] = ['title' => $title, 'id' => $i + 1, 'priority' => 'normal',
             'due_date' => '2026-12-' . (11 + $i), 'status' => 'open', 'subject_type' => 'general'];
     }
+    $my_tasks[0]['inbox_message_id'] = 731;
 }
 $source = file_get_contents($file);
 eval('?>' . substr($source, strpos($source, '<!DOCTYPE html>')));

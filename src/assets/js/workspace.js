@@ -131,15 +131,15 @@
     // Never infer a role, store a search term or inject a destination from user input.
     const links = toolsMenu ? toolsMenu.querySelectorAll('nav a[href]') : document.querySelectorAll([
         '.site-navigation a.nav-link', '.utility-navigation a.nav-link', '.sidebar-account-link',
-        '.dashboard-heading .page-heading-actions a', '.audience-nav-item[href]',
-        '.audience-subnav a', '.audience-return', 'a.audience-create'
+        '#dashboard-actions a', '.audience-nav-item[href]',
+        '.audience-subnav a:not(.audience-subnav-title)', '.audience-brand-logo', 'a.audience-create'
     ].join(','));
     const destinations = new Map();
     const navigation = new Map();
     for (const link of links) {
         if (link.origin !== location.origin || link.matches('[aria-disabled="true"]') ||
             link.closest('[data-admin-locked-only][hidden], [data-admin-unlocked-only][hidden]')) continue;
-        if (toolsMenu || link.matches('.site-navigation .nav-link, .utility-navigation .nav-link, .audience-nav-item, .audience-return, .audience-subnav a')) {
+        if (toolsMenu || link.matches('.site-navigation .nav-link, .utility-navigation .nav-link, .audience-nav-item, .audience-brand-logo, .audience-subnav a')) {
             navigation.set(link.pathname.split('/').pop() + link.search, link);
         }
         const name = link.matches('.sidebar-account-link') ? 'My Profile' :
@@ -164,6 +164,9 @@
     }
     function bindShortcut(control, keys, hint) {
         showShortcut(control, keys, hint);
+        // The flyout repeats the sidebar link, but the shortcut is bound only once.
+        const title = control.closest('.audience-nav-group')?.querySelector('.audience-subnav-title');
+        if (title && control.matches('.audience-nav-item')) showShortcut(title, keys, hint);
         shortcuts.set(keys, () => control.click());
     }
     function addShortcut(path, keys, hint, crossWorkspace = false) {
@@ -176,6 +179,7 @@
         trigger.closest('.app-sidebar, .audience-sidebar')?.querySelector('[data-theme-toggle]');
     if (themeButton) bindShortcut(themeButton, 'Control+Meta+L', '⌃ ⌘ L');
     else if (toolsMenu) shortcuts.set('Control+Meta+L', () => window.toggleTheme());
+    shortcuts.set('Control+Meta+Shift+L', () => window.toggleTheme({allScreens: true}));
     const coach = document.querySelector('[data-coach]');
     const coachKeys = 'Control+Meta+A';
     if (coach) {

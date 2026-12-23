@@ -34,7 +34,7 @@ function recordReturnLabel(string $url): string
         'organizations.php' => 'Organizations', 'contacts.php' => 'Contacts',
         'map.php' => 'Map', 'view_calendar.php' => 'Calendar',
         'inquiries.php' => 'Booking Pipeline', 'tasks.php' => 'Tasks',
-        'inbound_mail.php' => 'Inbox', 'view_organization.php' => 'Organization',
+        'inbound_mail.php' => 'Mailroom', 'view_organization.php' => 'Organization',
         'view_contact.php' => 'Contact', 'view_engagement.php' => 'Engagement',
         'view_inquiry.php' => 'Inquiry', default => 'Previous Page',
     };

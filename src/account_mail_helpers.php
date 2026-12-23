@@ -179,7 +179,7 @@ function platformMailDeliveryHasStarted(array $row, array $payload): bool {
     return isset($payload['delivery_account_key']) || (int) $row['attempts'] > 0;
 }
 
-/** Stored separately: ordinary Inbox queries cannot see uncertain/shared mail. */
+/** Stored separately: ordinary Mailroom queries cannot see uncertain/shared mail. */
 function storePlatformInboundMail(mysqli $conn, string $transport, string $transportKey, array $message, ?string $gateway = null): array {
     $route = platformMailRoute($conn, $message);
     $payload = inboundEmailJson(['message' => accountMailPack($message), 'gateway' => $gateway ?? inboundEmailGatewayAddress()]);

@@ -185,7 +185,7 @@ IMAP is collected once by the primary `mail-ingest` worker using the shared
 own IMAP collectors or mount the IMAP password. The primary routing queue
 delivers messages to the Account identified by a valid routing token; mail with
 missing, invalid or conflicting tokens stays in SuperAdmin Mail Review until
-explicitly routed or rejected. Sharing the mailbox does not share Account inboxes.
+explicitly routed or rejected. Each Account has its own Mailroom, even when Accounts share a mailbox.
 
 All Account `mail-dispatch` workers use the same SMTP host, port, TLS mode,
 username and From address from the platform configuration's `smtp` section and

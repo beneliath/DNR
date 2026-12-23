@@ -83,15 +83,18 @@ async function inspectHome(browser, mode, width, theme, javaScriptEnabled = true
                 const tooltip = page.getByRole('tooltip');
                 await tooltip.waitFor({timeout:3000});
                 assert.equal(await tooltip.getAttribute('id'), await home.getAttribute('aria-describedby'));
-                assert.match(await tooltip.innerText(), /campaign performance and audience growth/i);
+                assert.equal(await tooltip.innerText(), 'Home');
                 await page.keyboard.press('Escape');
                 assert.equal(await tooltip.count(), 0);
                 const audience = page.locator('#audience-sidebar [aria-label="Audience"]');
                 await audience.hover();
-                assert.match(await tooltip.innerText(), /connections/i);
+                assert.equal(await tooltip.innerText(), 'Audience');
+                await page.locator('#audience-sidebar [aria-label="Analytics"]').hover();
+                assert.equal(await tooltip.innerText(), 'Analytics');
                 await page.mouse.move(width / 2, 12);
                 await home.focus();
                 assert.equal(await tooltip.getAttribute('id'), await home.getAttribute('aria-describedby'));
+                assert.equal(await tooltip.innerText(), 'Home');
                 await page.keyboard.press('Escape');
             }
             if (width < 860) {
@@ -139,6 +142,8 @@ async function inspectHome(browser, mode, width, theme, javaScriptEnabled = true
             } else {
                 await page.getByRole('button',{name:'Expand Navigation',exact:true}).click();
                 assert.equal(await page.locator('body.audience-sidebar-collapsed').count(),0);
+                await page.locator('#audience-sidebar [aria-label="Audience"]').hover();
+                assert.match(await page.getByRole('tooltip').innerText(), /connections/i);
             }
             await page.getByRole('button',{name:'Unlock Administrator Actions',exact:true}).click();
             assert.equal(await page.locator('#admin-unlock-dialog').isVisible(),true);

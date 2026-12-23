@@ -191,13 +191,15 @@ function fetchDashboardMyTasks(mysqli $conn, int $user_id, int $limit = 8): arra
     $stmt = $conn->prepare(
         "SELECT t.id, t.title, t.status, t.priority, t.due_date,
                 t.subject_type, t.engagement_id, t.organization_id, t.contact_id,
-                t.inquiry_id,
+                t.inquiry_id, reply.task_id AS inbox_reply_task_id,
+                CASE WHEN reply.audience_id = 1 THEN reply.message_id END AS inbox_message_id,
                 COALESCE(NULLIF(TRIM(e.event_title), ''), eo.organization_name)
                     AS engagement_label,
                 o.organization_name AS organization_label,
                 CONCAT(c.contact_last_name, ', ', c.contact_first_name) AS contact_label,
                 inquiry.title AS inquiry_label
          FROM follow_up_tasks t
+         LEFT JOIN marketing_inbox_reply_tasks reply ON reply.task_id = t.id
          LEFT JOIN engagements e ON e.id = t.engagement_id
          LEFT JOIN organizations eo ON eo.id = e.organization_id
          LEFT JOIN organizations o ON o.id = t.organization_id

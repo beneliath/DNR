@@ -98,7 +98,7 @@ try {
             </dl>
         <?php endforeach; ?>
         <p>Quarantined messages awaiting review: <?php echo (int) $quarantine['total']; ?>. Historical messages require an explicit import or ignore decision before they can enter the normal mail queue.</p>
-        <p><a href="inbound_mail.php?status=all" class="button-secondary">View Inbound Mail</a></p>
+        <p><a href="inbound_mail.php?status=all" class="button-secondary">Open Mailroom</a></p>
     </section>
     <section class="record-section"><h2>Data and Recovery Health</h2>
         <p>NAS recovery health comes from the external backup job and its read-back verification. A downloaded database backup is tracked separately below.</p>

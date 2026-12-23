@@ -9,6 +9,7 @@ function expectRecordWorkspace(bool $condition, string $message): void
 }
 
 $map = 'map.php?lifecycle=active&location=needs_address&page=2';
+expectRecordWorkspace(recordReturnLabel('inbound_mail.php?status=review&id=1') === 'Mailroom', 'Record links return to Mailroom');
 expectRecordWorkspace(recordReturnLabel($map) === 'Map' && recordReturnLabel('view_organization.php?id=2') === 'Organization', 'Return labels identify the actual source screen');
 expectRecordWorkspace(safeRecordReturnUrl($map, 'engagements.php') === $map, 'Map filters must survive a section edit');
 expectRecordWorkspace(safeRecordReturnUrl('index.php', '') === 'index.php', 'Creating an organization can return to a new engagement.');

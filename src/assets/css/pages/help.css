@@ -327,7 +327,7 @@ body.user-manual-page {
   }
 }
 
-kbd {
+.manual-container kbd {
   display: inline-flex;
   min-width: 1.4rem;
   min-height: 1.35rem;

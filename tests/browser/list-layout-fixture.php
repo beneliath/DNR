@@ -55,9 +55,10 @@ $ends = strpos($source, match($page){
  default=>'<div class="reimbursement-table-wrap">'
 },$starts);
 $body=substr($source,$starts,$ends-$starts);
-$body=str_replace("include __DIR__ . '/templates/reimbursement_progress.php'", "include '".$root."/templates/reimbursement_progress.php'",$body);
+$body=str_replace("include __DIR__ . '/templates/", "include '".$root."/templates/",$body);
 preg_match('/renderPageHead\(.*?\);/s',$source,$head);
-ob_start(); echo '<!doctype html><html>'; eval($head[0]); echo '<body>';
+preg_match('/<body[^>]*>/', $source, $bodyTag);
+ob_start(); echo '<!doctype html><html>'; eval($head[0]); echo $bodyTag[0];
 if ($page === 'reimbursements' && isset($_GET['fixture_selection'])) {
     $savedSelection = [
         'scope' => hash('sha256', json_encode([$start, $end, $ownerFilterId, $search])),

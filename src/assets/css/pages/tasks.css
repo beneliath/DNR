@@ -22,10 +22,6 @@ html.dark-mode .tasks-page {
     --task-row-hover-bg: var(--surface-hover);
 }
 
-.tasks-heading h1 {
-    font-size: clamp(1.8rem, 3vw, 2.3rem);
-}
-
 /* Keep purpose columns aligned with 16px between the shared 40px icon buttons. */
 .tasks-page .task-table {
     --listing-action-slot: 56px;
@@ -45,32 +41,21 @@ html body .tasks-page .task-actions > .task-assign-action {
 .task-list-controls .task-scope-selector { margin: 0; }
 
 .tasks-page .task-list-controls {
-    --task-visibility-offset: -7.5px;
-    padding: 0;
-    border: 0;
-    background: transparent !important;
-    box-shadow: none;
-    margin-bottom: 16px !important;
-}
-
-/* Center the label and underline between the cards and the next visible row. */
-.tasks-page .task-list-controls:has(~ .numbered-pagination) {
-    --task-visibility-offset: -3.5px;
-}
-
-.tasks-page .task-list-controls:has(~ .numbered-pagination .pagination-bar) {
-    --task-visibility-offset: -1px;
+    padding: 16px var(--dashboard-inset);
+    border: 1px solid var(--line);
+    background: var(--paper) !important;
+    margin: 0 0 20px !important;
 }
 
 .tasks-page .directory-filter-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(24rem, 1fr);
+    grid-template-columns: minmax(max-content, 1fr) auto minmax(0, 1.6fr);
     grid-template-areas: "visibility ownership search";
+    column-gap: 16px;
 }
 
 .tasks-page .directory-filter-row > .list-context-tabs {
     grid-area: visibility;
-    transform: translateY(var(--task-visibility-offset));
 }
 
 .tasks-page .task-scope-selector {
@@ -78,7 +63,7 @@ html body .tasks-page .task-actions > .task-assign-action {
     justify-self: center;
     justify-content: center;
     min-width: 0;
-    gap: 16px !important;
+    gap: 8px !important;
 }
 
 .tasks-page .directory-filter-row > .list-search-form {
@@ -103,10 +88,7 @@ html body .tasks-page .task-actions > .task-assign-action {
     margin-inline-start: auto;
 }
 
-@container record-list (max-width: 64rem) {
-    .tasks-page .directory-filter-row > .list-context-tabs {
-        transform: translateY(-10px);
-    }
+@container record-list (max-width: 68rem) {
     .tasks-page .directory-filter-row {
         grid-template-columns: max-content minmax(0, 1fr);
         grid-template-areas: "visibility search" "ownership ownership";
@@ -114,6 +96,7 @@ html body .tasks-page .task-actions > .task-assign-action {
 }
 
 @container record-list (max-width: 40rem) {
+    .tasks-page .task-list-controls { padding: 14px; }
     .tasks-page .directory-filter-row {
         grid-template-columns: minmax(0, 1fr);
         grid-template-areas: "visibility" "ownership" "search";
@@ -211,37 +194,15 @@ html body .tasks-page .task-actions > .task-assign-action {
     margin-top: 6px;
 }
 
-.tasks-page .task-summary-grid {
-    gap: 1.15rem;
-    margin-bottom: 16px;
-}
-
 .tasks-page .task-summary-grid .summary-card small {
     overflow: visible;
-    font-size: .9rem;
-    font-weight: 650;
-    line-height: 1.25;
     overflow-wrap: normal;
     text-overflow: clip;
     white-space: normal;
 }
 
 .tasks-page .task-summary-grid .summary-card strong {
-    font-size: 1.75rem;
     font-variant-numeric: tabular-nums;
-    font-weight: 700;
-    line-height: 1;
-}
-
-@media (min-width: 1001px) and (max-width: 1200px) {
-    .tasks-page .task-summary-grid {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-}
-
-@media (max-width: 760px) {
-    .tasks-page .task-summary-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
-    .tasks-page .task-summary-grid .summary-card { min-width:0; padding:12px; }
 }
 
 .tasks-body .app-footer {

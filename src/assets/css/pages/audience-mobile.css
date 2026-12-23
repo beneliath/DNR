@@ -23,7 +23,7 @@
   body.audience-app[data-mm-workspace]{--audience-topbar-height:60px}
   body[data-mm-workspace] .audience-topbar{display:flex;flex-wrap:nowrap;gap:4px;padding:6px 10px;min-height:60px;height:60px;background:var(--audience-surface)}
   body[data-mm-workspace] .audience-topbar .audience-brand{flex:1;min-width:0;gap:0}
-  body[data-mm-workspace] .audience-topbar .audience-brand>span{display:none}
+  body[data-mm-workspace] .audience-topbar .audience-brand-logo{display:none}
   body[data-mm-workspace] .audience-logo-wrap{width:36px;height:36px;flex-basis:36px}
   body[data-mm-workspace] .audience-topbar .audience-global-search{order:0;flex:0 0 44px;width:44px;height:44px;min-height:44px;padding:10px;margin:0;border:0;background:transparent}
   body[data-mm-workspace] .audience-global-search>span{display:none}

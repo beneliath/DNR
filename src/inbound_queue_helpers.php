@@ -6,7 +6,7 @@ declare(strict_types=1);
 function fetchInboundMailQueue(mysqli $conn, string $statusFilter, string $queueSearch, string $queueSort, int $queuePage, int $queuePageSize = 20): array
 {
     if (!in_array($statusFilter, ['review', 'pending', 'processing', 'failed', 'processed', 'rejected', 'all'], true)) {
-        throw new InvalidArgumentException('Choose a valid inbox status.');
+        throw new InvalidArgumentException('Choose a valid Mailroom status.');
     }
     $queuePage = max(1, $queuePage);
     $queueSearch = mb_substr(trim($queueSearch), 0, 200);

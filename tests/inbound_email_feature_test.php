@@ -99,7 +99,11 @@ expectInboundFeature(
         && str_contains($review, 'Associated Contact, Organization, and Engagement Chron Log entries will be preserved')
         && str_contains($engagementView, 'Email Routing Marker')
         && str_contains($engagementView, 'applicationInboundMarker($engagement_id)')
-        && str_contains($header, '<span>Inbox</span>'),
+        && str_contains($header, '<span>Mailroom</span>')
+        && str_contains($review, "applicationPageTitle('Mailroom')")
+        && str_contains($review, '<h1>Mailroom</h1>')
+        && str_contains($review, 'Refresh Mailroom')
+        && str_contains($review, 'Open in Audience Inbox'),
     'editors and administrators should have a CSRF-protected review workflow, with elevated purge restricted to administrators.'
 );
 expectInboundFeature(

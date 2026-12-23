@@ -72,8 +72,8 @@ try {
         $session = $sessions[$role];
         expectBulkHttp(bulkHttp('bulk_delete.php', $session, ['csrf_token' => $session[1], 'action' => 'review', 'entity' => 'task', 'selected_ids' => [1]])['status'] === 403, 'Non-admin roles cannot bulk delete.');
         expectBulkHttp(bulkHttp('bulk_delete.php', $session, ['csrf_token' => $session[1], 'action' => 'review', 'entity' => 'inbound_mail', 'selected_ids' => [1]])['status'] === 403, 'Non-admin roles cannot bulk delete emails.');
-        expectBulkHttp(!str_contains(bulkHttp('inbound_mail.php', $session)['body'], 'data-bulk-delete'), 'Non-admin Inbox pages hide bulk deletion controls.');
-        expectBulkHttp(bulkHttp('inbound_mail.php', $session, ['csrf_token' => $session[1], 'action' => 'purge', 'message_id' => 1])['status'] === 403, 'Individual Inbox deletion requires admin.');
+        expectBulkHttp(!str_contains(bulkHttp('inbound_mail.php', $session)['body'], 'data-bulk-delete'), 'Non-admin Mailroom pages hide bulk deletion controls.');
+        expectBulkHttp(bulkHttp('inbound_mail.php', $session, ['csrf_token' => $session[1], 'action' => 'purge', 'message_id' => 1])['status'] === 403, 'Individual Mailroom deletion requires admin.');
         foreach (['organizations.php' => 'organization_id', 'contacts.php' => 'contact_id', 'engagements.php' => 'engagement_id', 'tasks.php' => 'task_id'] as $path => $idField) {
             $page = bulkHttp($path, $session);
             expectBulkHttp(!str_contains($page['body'], 'data-bulk-delete') && !str_contains($page['body'], 'aria-label="Delete '), 'Non-admin lists hide both deletion options.');
@@ -127,7 +127,7 @@ try {
             $dom = new DOMDocument(); @$dom->loadHTML($list['body']); $xpath = new DOMXPath($dom);
             expectBulkHttp($xpath->query('//input[@data-bulk-item and @form="bulk-delete-form"]')->length === 3
                 && $xpath->query('//a//input[@data-bulk-item]')->length === 0,
-                'Inbox selection checkboxes belong to the deletion form and are separate from message links.');
+                'Mailroom selection checkboxes belong to the deletion form and are separate from message links.');
         }
         bulkElevation($admin, null);
         [$url, $selection] = bulkSelection($entity, [$ids[0], $ids[1], $ids[0]], $admin, $return);
@@ -149,7 +149,7 @@ try {
             expectBulkHttp($chron !== null && $chron['inbound_email_message_id'] === null && $chron['entry_text'] === 'Filed email ' . $suffix,
                 'Bulk email deletion preserves filed Chron entries and removes their source links.');
             expectBulkHttp(str_contains(bulkHttp($return, $admin)['body'], '2 of 2 selected emails permanently deleted.'),
-                'Inbox displays the bulk deletion result after returning to its filters.');
+                'Mailroom displays the bulk deletion result after returning to its filters.');
         }
         expectBulkHttp(bulkHttp('bulk_delete.php', $admin, $delete)['status'] === 400, 'A consumed selection cannot be replayed.');
         [$cancelUrl, $cancelId] = bulkSelection($entity, [$ids[2]], $admin, $return);

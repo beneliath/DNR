@@ -126,7 +126,9 @@ for destination, expected in [
     text=' '.join(texts[report['destinations'][destination]-1].split())
     assert expected in text, ('Guide application version is stale', destination)
 assert 'local changes since' not in all_text.lower(), 'Guide still describes a draft edition'
-appendix_text='\n'.join(t.split('\nMOED\n')[0] for t in texts[report['readme_appendix']['start_page']-1:])
+# pypdf may put the running header on one line or separate its three labels.
+appendix_header=re.compile(r'\nMOED\s+Appendix A - README\.md\s+Contents\s+\|\s+Topic finder\b')
+appendix_text='\n'.join(appendix_header.split(t,maxsplit=1)[0] for t in texts[report['readme_appendix']['start_page']-1:])
 compact=lambda s:re.sub(r'[\s\u0590-\u05ff]+','',manual.clean(s))
 searchable=compact(appendix_text)
 fragments=0
