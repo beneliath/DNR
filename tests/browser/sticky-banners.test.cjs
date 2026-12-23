@@ -68,6 +68,20 @@ test('page toolbars stick below the visible shell banners', async t => {
                         await notice.waitFor({state: 'visible'});
                         await assertPinned(page, selector);
 
+                        if (name === 'index') {
+                            assert.equal(await notice.locator('[data-deployment-label]').innerText(), 'An Update Is Being Prepared:');
+                            phase = 'pending';
+                            await page.evaluate(() => window.dispatchEvent(new Event('online')));
+                            const countdown = notice.locator('[data-deployment-countdown]');
+                            await countdown.waitFor({state: 'visible'});
+                            assert.match(await countdown.innerText(), /^\d:\d{2} \.\.\.$/);
+                            const detail = notice.locator('[data-deployment-detail]');
+                            assert.equal(await detail.innerText(), 'Please save your work before the countdown ends.');
+                            assert.equal(await detail.evaluate(el => el.getClientRects().length), 1);
+                            assert.ok(Math.abs((await countdown.boundingBox()).y - (await detail.boundingBox()).y) < 4);
+                            await assertPinned(page, selector);
+                        }
+
                         if (mode === 'plain') {
                             const originalHeight = (await notice.boundingBox()).height;
                             await notice.evaluate((banner, height) => { banner.style.minHeight = `${height + 32}px`; }, originalHeight);

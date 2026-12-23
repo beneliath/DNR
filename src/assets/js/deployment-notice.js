@@ -28,7 +28,9 @@
     if (typeof document === 'undefined') return;
     const banner = document.querySelector('[data-deployment-notice]');
     if (!banner) return;
+    const label = banner.querySelector('[data-deployment-label]');
     const title = banner.querySelector('[data-deployment-title]');
+    const countdown = banner.querySelector('[data-deployment-countdown]');
     const detail = banner.querySelector('[data-deployment-detail]');
     const timer = banner.querySelector('[data-deployment-timer]');
     let notice = null;
@@ -48,8 +50,9 @@
             // Announce state changes politely, without reading every countdown tick.
             if (title.textContent !== view.title) title.textContent = view.title;
             if (detail.textContent !== view.detail) detail.textContent = view.detail;
+            label.classList.toggle('visually-hidden', Boolean(view.timer));
+            countdown.hidden = !view.timer;
             timer.textContent = view.timer;
-            timer.hidden = !view.timer;
         }
         measure();
     }

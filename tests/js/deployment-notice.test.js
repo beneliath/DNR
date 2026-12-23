@@ -41,6 +41,8 @@ test('cancelled, completed, and stale notices clear; failed maintenance stays vi
 
 test('browser polling updates the banner without credentials, preserves it on outage, and clears it on cancellation', async () => {
     const nodes = Object.fromEntries(['title', 'detail', 'timer'].map(key => [key, { textContent: '', hidden: false }]));
+    nodes.label = { classList: { toggle(key, value) { this[key] = value; } } };
+    nodes.countdown = { hidden: true };
     const banner = { hidden: true, offsetHeight: 74, dataset: { statusUrl: 'deployment_status.php' },
         querySelector: selector => nodes[selector.match(/data-deployment-(\w+)/)[1]] };
     const events = {};
@@ -69,12 +71,14 @@ test('browser polling updates the banner without credentials, preserves it on ou
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(banner.hidden, false);
     assert.equal(nodes.title.textContent, 'An Update Is Being Prepared');
-    assert.equal(nodes.timer.hidden, true);
+    assert.equal(nodes.countdown.hidden, true);
+    assert.equal(nodes.label.classList['visually-hidden'], false);
     assert.equal(banner.dataset.deploymentPhase, 'preparing');
     payload = { server_now: 1120, notice };
     await events.online();
     assert.equal(nodes.timer.textContent, '3:00');
-    assert.equal(nodes.timer.hidden, false);
+    assert.equal(nodes.countdown.hidden, false);
+    assert.equal(nodes.label.classList['visually-hidden'], true);
     assert.equal(banner.dataset.deploymentPhase, 'pending');
     assert.equal(styles['--deployment-banner-height'], '74px');
     fail = true;
@@ -85,11 +89,13 @@ test('browser polling updates the banner without credentials, preserves it on ou
     payload = { server_now: 1300, notice };
     await events.online();
     assert.equal(nodes.title.textContent, 'Update Pending');
+    assert.equal(nodes.countdown.hidden, true);
+    assert.equal(nodes.label.classList['visually-hidden'], false);
     assert.equal(banner.dataset.deploymentPhase, 'pending');
     payload = { server_now: 1300, notice: { ...notice, phase: 'deploying' } };
     await events.online();
     assert.equal(nodes.title.textContent, 'Deployment in Progress');
-    assert.equal(nodes.timer.hidden, true);
+    assert.equal(nodes.countdown.hidden, true);
     assert.equal(banner.dataset.deploymentPhase, 'deploying');
     fail = true;
     await events.online();
