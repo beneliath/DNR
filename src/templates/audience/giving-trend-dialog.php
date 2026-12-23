@@ -11,7 +11,7 @@ $giftsUrl = $url(['view'=>'analytics','section'=>'giving','api'=>'trend_gifts','
     <p role="status"></p>
     <div class="giving-gift-list" hidden>
         <div class="audience-table-scroll" tabindex="0" role="region" aria-label="Gift Details">
-            <table class="giving-gift-table" aria-labelledby="giving-trend-title">
+            <table class="data-table giving-gift-table" aria-labelledby="giving-trend-title">
                 <thead><tr>
                     <th scope="col">Name</th>
                     <th scope="col" aria-sort="descending">Date &amp; Time</th>

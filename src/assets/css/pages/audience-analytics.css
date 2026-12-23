@@ -342,7 +342,7 @@ html.dark-mode .giving-method-cash{--method-color:#ff5072}
   #giving-trend-gifts .dialog-heading button{grid-column:2;grid-row:1}
   .giving-gift-legend{grid-column:1/-1}
 }
-.giving-gift-table{width:100%;border-spacing:0;text-align:left;font-size:var(--analytics-text-size);line-height:1.45}
+.giving-gift-table{width:100%;border-spacing:0;text-align:left;line-height:1.45}
 .giving-gift-table:not([data-mm-card-table]) :is(td,th){padding:12px;border-bottom:1px solid var(--audience-border)}
 .giving-gift-table thead th{position:sticky;top:0;z-index:1;background:var(--audience-surface);color:var(--audience-muted);font-weight:600}
 .giving-gift-table :is(th,td):first-child{overflow-wrap:anywhere}
