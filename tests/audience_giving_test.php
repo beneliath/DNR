@@ -32,6 +32,18 @@ foreach (['pending', 'failed', 'refunded', 'disputed', '', 'complete'] as $statu
 givingExpect(audienceImportDonation([], []) === null, 'Existing contact-only imports remain supported.');
 givingExpect(audienceImportDonation(['donation_amount'=>'','donation_date'=>''], ['donation_timezone'=>'UTC']) === null, 'Rows without giving remain valid contact imports.');
 givingReject(fn()=>audienceImportDonation(['donation_amount'=>'10','donation_date'=>''], ['donation_timezone'=>'UTC']));
+$localNow = new DateTimeImmutable('2026-11-01 11:30:00', new DateTimeZone('America/Chicago'));
+$daily = givingWindow(['range'=>'30'], $localNow);
+givingExpect(givingTrendBounds($daily,'2026-11-01')===['2026-11-01 05:00:00','2026-11-01 17:30:01'],
+    'A daily bin follows local midnight across the clock change and stops at the dashboard cutoff.');
+$months = givingWindow(['range'=>'custom','start'=>'2026-03-08','end'=>'2026-09-13'], $localNow);
+givingExpect(givingTrendBounds($months,'2026-03')===['2026-03-08 06:00:00','2026-04-01 05:00:00']
+    && givingTrendBounds($months,'2026-09')===['2026-09-01 05:00:00','2026-09-14 05:00:00'],
+    'Monthly bins respect partial first and last months and local time changes.');
+givingReject(fn()=>givingTrendBounds($daily,'2026-11'));
+givingReject(fn()=>givingTrendBounds($daily,'2026-10-32'));
+givingReject(fn()=>givingTrendBounds($months,'2026-10'));
+givingReject(fn()=>givingTrendBounds($months,'2026-03-08'));
 $asOf = new DateTimeImmutable('2026-12-20 12:00:00 UTC');
 $monthly = ['status'=>'active','amount_cents'=>2500,'started_at'=>'2024-03-07 12:00:00',
     'next_at'=>'2027-03-10 12:00:00','cadence'=>"DTSTART:20270310T120000Z\nRRULE:FREQ=MONTHLY;INTERVAL=1;BYMONTHDAY=10"];

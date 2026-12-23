@@ -16,6 +16,17 @@ function renderAudienceAnalytics(AudienceStore $store,array $audience,string $vi
         $now=new DateTimeImmutable('now',userDisplayTimezone());
         try { $givingWindow=givingWindow($_GET,$now); }
         catch (InvalidArgumentException $e) { http_response_code(400); $error=$e->getMessage(); $givingWindow=givingWindow([],$now); }
+        if (($_GET['api'] ?? '')==='trend_gifts') {
+            header('Content-Type: application/json; charset=UTF-8');
+            if ($error!=='') { http_response_code(400); echo '{}'; return; }
+            try {
+                $bin=audienceText($_GET,'bin',10);
+                $basis=audienceText($_GET,'trend_basis',5);
+                $data=$store->transaction(static fn()=>givingTrendGifts($store,$givingWindow,$bin,$basis));
+                echo json_encode($data,JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
+            } catch (InvalidArgumentException) { http_response_code(400); echo '{}'; }
+            return;
+        }
         if (($_GET['api'] ?? '')==='thank_you_email') {
             header('Content-Type: application/json; charset=UTF-8');
             $id=\Dnr\Http\RequestInput::positiveInt($_GET,'id');

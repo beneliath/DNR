@@ -283,6 +283,8 @@ html.dark-mode .audience-counts .audience-count-pill:hover{background:#205253}
 .audience-table-card{border:1px solid var(--audience-border);border-radius:8px;overflow:hidden;background:var(--audience-surface)}
 #giving-recurring+.section-title{margin-top:12px}
 .person-giving-history>.mm-pagination{margin-top:0}
+.person-giving-history .activity-donation-match:target{scroll-margin-top:35vh}
+.person-giving-history .activity-donation-match:target[data-mm-card-row]{outline:2px solid var(--audience-link);outline-offset:-2px}
 .person-giving-history .activity-donation-match td{background:color-mix(in srgb,var(--audience-link) 16%,var(--audience-surface))}
 .person-giving-history .activity-donation-match td:first-child{box-shadow:inset 4px 0 var(--audience-link)}
 .activity-donation-match small{display:block;margin-top:3px;color:var(--audience-link);white-space:normal}

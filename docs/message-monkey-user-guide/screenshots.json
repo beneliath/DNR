@@ -3097,8 +3097,8 @@
     "route": "audience.php?view=analytics&section=giving",
     "steps": [
       "Select Net or Gross on either chart to update both. Violet bars count gifts. The orange line shows the selected amount.",
-      "Hover or tap a date to see donation counts and amounts together. The ring shows how much came from each payment method. Unknown covers gifts without method details.",
-      "With the keyboard, tab to the chart and use the arrow keys to move between intervals. Press Escape to dismiss the detail."
+      "Hover over a bar to see the gift count and amount together. The ring shows how much came from each payment method. Unknown covers gifts without method details.",
+      "Click or tap a bar to see the individual gifts. With the keyboard, tab to the chart, choose a day or month with the arrow keys and press Enter."
     ],
     "viewport": {
       "width": 1960,
@@ -3143,6 +3143,64 @@
         1984
       ],
       "sha256": "36d9f4db5363592ddd2eed850498fe72a0c3a55b03f7b0725f1cf45227265fa3"
+    }
+  },
+  {
+    "id": "giving-trend-gifts",
+    "chapter": 12,
+    "title": "Open a gift from Giving Over Time",
+    "route": "audience.php?view=analytics&section=giving",
+    "steps": [
+      "Choose a bar in Giving Over Time. Check the date and totals above the list. Each row shows one gift, with the most recent first.",
+      "The circled r beside Morgan Rivera marks a recurring gift. Of the $100.00 gross gift, $3.20 went to processing fees, leaving $96.80 net.",
+      "Lifetime Giving includes the donor’s posted net gifts across all dates. Pending ACH payments can appear in this list before they count toward lifetime giving.",
+      "Select a linked row to open the connection’s Giving tab in a new browser tab. The matching posted gift is highlighted. Return to the dashboard tab to check another row."
+    ],
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "actions": [
+      {
+        "op": "click",
+        "selector": ".giving-trend:visible .giving-hit >> nth=85"
+      },
+      {
+        "op": "hover",
+        "selector": "#giving-trend-gifts tbody tr:has(.giving-recurring-badge) >> nth=0"
+      }
+    ],
+    "focus": "#giving-trend-gifts[open]",
+    "frame_focus": true,
+    "web_example": true,
+    "file": "screenshots/giving-trend-gifts.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1440,
+        "height": 960
+      },
+      "clip_css": {
+        "x": 160,
+        "y": 266,
+        "width": 1104,
+        "height": 428
+      },
+      "theme": "light",
+      "captured_at": "2026-12-23",
+      "dpi": 460,
+      "native_pixels": [
+        5290,
+        2051
+      ],
+      "sha256": "42a09037b728c3ae27caf05f079bc3e45ba17caf85588a5682a00b44944a2191"
+    },
+    "clip": {
+      "x": 160,
+      "y": 266,
+      "width": 1104,
+      "height": 428
     }
   },
   {

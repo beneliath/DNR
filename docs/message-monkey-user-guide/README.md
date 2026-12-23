@@ -1,5 +1,15 @@
 # MessageMonkey Comprehensive User Guide
 
+## Giving Over Time · Development update
+
+Chapter 12 shows how to open the gifts behind a daily or monthly bar,
+identify recurring gifts and follow a linked row to the highlighted gift
+in the donor’s Giving History. It also explains partial gross totals,
+pending ACH payments, lifetime giving and rows without a profile link.
+
+The 139-page guide includes 95 figures. The online manual shares 17 of
+them, including the new 460 dpi capture of the Gifts window.
+
 ## December 23, 2026 · MOED 3.2.18
 
 Chapter 1 explains how to return to the Dashboard from the MOED logo,
@@ -210,8 +220,15 @@ For the October screenshot captures, the project is `dnr-mm-guide-20261031`, the
    Run the same guide seed with `--giving-dashboard` after `--giving-examples`.
    It adds fictional gifts, mailing regions, funds, recurring schedules and
    hourly API measurements without connecting to Subsplash. Capture the new
-   panels with `DNR_MANUAL_ONLY=giving-history,subsplash-activity,giving-dashboard,giving-today,giving-donors,giving-recurring,giving-breakdowns`.
+   panels with `DNR_MANUAL_ONLY=giving-history,subsplash-activity,giving-dashboard,giving-today,giving-trend-gifts,giving-donors,giving-recurring,giving-breakdowns`.
    The original contact keeps the three gifts totaling $400.
+
+   For `giving-trend-gifts`, the capture opens a bar four days before
+   the end of the default 90-day period and hovers over a recurring gift.
+   The seed uses dates relative to the day it runs. Check that the
+   highlighted row matches the donor and amounts in the walkthrough.
+   If the dates shift, choose a bar with both recurring and one-time
+   gifts and update the example to match.
 
    For the shared Giving Response example, also run `scripts/manual/seed.php`
    and `scripts/manual/augment.php` once in the disposable guide account.

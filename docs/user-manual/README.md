@@ -1,5 +1,13 @@
 # MOED comprehensive PDF manual
 
+## Application overview · Development update
+
+Appendix A now opens with an overview of MOED and MessageMonkey, from
+booking and event expenses to audience outreach and donor history.
+It also explains how to open a posted gift from the Giving Dashboard.
+The verifier reads the full-width introduction before the two columns
+below it when checking the English and Hebrew text against the README.
+
 ## December 23, 2026 · MOED 3.2.18
 
 Chapter 1 explains how to change one screen with **Control + Command + L**

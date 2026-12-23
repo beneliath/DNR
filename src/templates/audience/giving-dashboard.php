@@ -111,6 +111,7 @@ $cards = [
 </section>
 <?php endforeach; ?>
 </div>
+<?php if ($g['count']) require __DIR__.'/giving-trend-dialog.php'; ?>
 <?php require __DIR__.'/giving-donors.php'; ?>
 <section class="analytics-card giving-disclosure" id="giving-recurring">
     <header><h2><button type="button" aria-controls="giving-schedule-list" aria-expanded="<?= $schedulesOpen?'true':'false' ?>">Recurring Gifts</button></h2><span><?= $schedules['available']?'Current schedules':'Schedules unavailable' ?></span></header>
