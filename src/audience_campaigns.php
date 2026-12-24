@@ -154,13 +154,18 @@ function audienceCampaignFilters(array $input): array
     if(!preg_match('/^(20[0-9]{2})-(0[1-9]|1[0-2])$/D',$filters['month']))$filters['month']=userDisplayInstant(time())->format('Y-m');
     return $filters;
 }
+/** Bind the audience ID. Keep erased designs out of archived lists and search. */
+function audienceCampaignNotErasedSql(): string
+{
+    // A direct JSON predicate makes MySQL carry large designs through the list's filesort.
+    return "c.id NOT IN (SELECT erased.id FROM marketing_campaigns erased WHERE erased.audience_id=? AND erased.deleted_at IS NOT NULL AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(erased.draft_json,'$._permanently_deleted')),'0') IN ('1','true'))";
+}
+
 function audienceCampaignWhere(int $audienceId,array $filters): array
 {
     $archived=($filters['trash']??'0')==='1';
     $sql='c.audience_id=? AND c.deleted_at IS '.($archived?'NOT NULL':'NULL');$params=[$audienceId];
-    // Keep large design JSON out of the sorted row set. A direct JSON predicate
-    // makes MySQL carry entire archived designs through the list's filesort.
-    if($archived){$sql.=" AND c.id NOT IN (SELECT erased.id FROM marketing_campaigns erased WHERE erased.audience_id=? AND erased.deleted_at IS NOT NULL AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(erased.draft_json,'$._permanently_deleted')),'0') IN ('1','true'))";$params[]=$audienceId;}
+    if($archived){$sql.=' AND '.audienceCampaignNotErasedSql();$params[]=$audienceId;}
     if($filters['search']!==''){$sql.=' AND LOCATE(?,c.name)>0';$params[]=$filters['search'];}
     if($filters['type']!==''){$sql.=" AND c.id IN (SELECT typed.id FROM marketing_campaigns typed WHERE typed.audience_id=? AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(typed.draft_json,'$.experiment.kind')),typed.campaign_type)=?)";$params[]=$audienceId;$params[]=$filters['type'];}
     $statuses=['draft'=>['draft'],'ongoing'=>['sending','paused'],'scheduled'=>['scheduled'],'completed'=>['sent']];

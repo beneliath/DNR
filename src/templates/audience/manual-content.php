@@ -43,10 +43,15 @@ HTML],
             ['connection-search', 'Find a Note or Email by Its Wording', <<<'HTML'
 <p>If you remember a phrase but forget who wrote it, open <strong>Search MessageMonkey</strong> in the top bar. Type a few words together, such as “welcome team”. Leave the filters off to search all available categories, or choose a filter to narrow the results. Choose it again to remove it.</p>
 <ul>
-<li><strong>Notes</strong> searches saved connection notes. Choose a result to open the profile with that note highlighted. For archived connections or a search by author, use <strong>Audience → Notes</strong>.</li>
+<li><strong>Notes</strong> searches saved connection notes. Choose a result to open the profile with that note highlighted. To search by author, use <strong>Audience → Notes</strong>.</li>
 <li><strong>Correspondence</strong> lets editors and administrators search subject lines and message text. Each conversation shows its latest matching message. Select it to open the message in Inbox or a donor letter on the profile.</li>
 </ul>
-<p>These results cover active connections. Each category shows up to ten matches. Use a longer phrase to narrow the list. For messages in <strong>Trash</strong>, open the connection’s <strong>Correspondence</strong> tab. Internal Inbox notes and attachments are outside this search.</p>
+<p>The <strong>Archived Connection</strong> badge identifies notes and messages linked to an archived profile. Each category shows up to ten matches. Use a longer phrase to narrow the list. For messages in <strong>Trash</strong>, open the connection’s <strong>Correspondence</strong> tab. Internal Inbox notes and attachments are outside this search.</p>
+HTML],
+            ['archived-search', 'Find Active and Archived Records', <<<'HTML'
+<p>Enter a name or email address in <strong>Search MessageMonkey</strong>. The results include both active and archived connections. Look for the purple <strong>Archived</strong> badge. Select an email address to open that profile.</p>
+<p>When both lists have matches, choose <strong>View Active Connections</strong> or <strong>View Archived Connections</strong> to keep the search on that list. Within <strong>Audience</strong>, the search box uses the selected <strong>Active</strong> or <strong>Archived</strong> tab.</p>
+<p>Search by name to find archived campaigns and flows. Select an archived result to open its report. The badge appears alongside the last campaign or flow status, such as <strong>Sent</strong> or <strong>Paused</strong>. Permanently deleted records stay out of search.</p>
 HTML],
             ['lists-actions', 'Lists, Selection, and Action Icons', <<<'HTML'
 <p>Search, filters, sorting, and pagination work together. If an item seems missing, clear the filters and check the archived or removed view. The page arrows move through the current result set; the page-size control changes how many rows you see.</p>
@@ -104,6 +109,10 @@ HTML],
 <p>Editors and administrators also see <strong>Correspondence</strong>. Its badge counts linked conversations, so several replies in one thread count once. Check the latest sender, date and folder. Choose a subject to open the conversation in Inbox or read a donor letter on the profile.</p>
 <p>Conversations in <strong>Trash</strong> remain accessible here until permanently deleted. If a message is missing, check <strong>Inbox → Needs Review</strong> for an unlinked sender.</p>
 HTML],
+            ['profile-archive', 'Check Whether a Connection Is Archived', <<<'HTML'
+<p>Read the badge beside <strong>Connection Profile</strong>. Green means <strong>Active</strong>. Purple means <strong>Archived</strong>. Check <strong>Subscription Status</strong> separately. In this example, Sam is still subscribed, but archiving excludes the address from campaigns.</p>
+<p>To return the connection to the active list, an editor or administrator can choose <strong>Actions → Unarchive</strong>. Check the badge again. Restoring the connection preserves any opt-out or suppression.</p>
+HTML],
             ['profile-activity', 'Read and Filter the Overview Timeline', <<<'HTML'
 <p><strong>Overview</strong> opens with <strong>All Activity</strong> for the <strong>Last 90 Days</strong>. The event count reflects the filters. Cards start with the newest event in <strong>Reverse Chronological</strong> order. Choose <strong>Chronological</strong> to start with the oldest. The arrows always point from earlier events to later ones.</p>
 <ol>
@@ -132,7 +141,7 @@ HTML],
 <p>When AI is available, editors and administrators can select the sparkle icon on a profile to generate an <strong>AI Connection Briefing</strong>. Check the giving history, dates and personal details against the original records. Choose <strong>Copy to Clipboard</strong> to reuse the text or <strong>Save as Note</strong> to share it with everyone who can read this connection’s notes.</p>
 HTML],
             ['subscription-status', 'Subscription Status, Archive, and Delete', <<<'HTML'
-<p>A connection's email status describes its permission or ability to receive campaign email. Having an audience record, tag, or group membership does not by itself give permission to send.</p>
+<p>Check <strong>Subscription Status</strong> for email permission. An active record, tag or group membership alone does not give permission to send.</p>
 <div class="manual-table-wrap"><table class="data-table"><caption>Audience member email statuses</caption><thead><tr><th scope="col">Status</th><th scope="col">What It Means</th><th scope="col">Email Eligibility and Next Steps</th></tr></thead><tbody>
 <tr><th scope="row"><strong>Subscribed</strong></th><td>Permission to receive campaign email has been recorded.</td><td>May receive campaigns and automation emails when active, selected, and otherwise eligible. This status does not guarantee delivery.</td></tr>
 <tr><th scope="row"><strong>Unsubscribed</strong></th><td>The person has opted out of campaign email, or the record was explicitly marked unsubscribed.</td><td>Excluded from campaign email. A public signup must complete a fresh email confirmation before this address can rejoin, even on a single opt-in form.</td></tr>
@@ -194,6 +203,14 @@ HTML],
 <p>Use <strong>Audience → Tags</strong> to create internal labels. Select a tag’s <strong>Active</strong> or <strong>Archived</strong> count to open that filtered connection list. Sort by <strong>Tag Name</strong>, <strong>Active</strong>, <strong>Archived</strong>, or <strong>Created</strong>. Apply tags from a profile, the connection list, or an import. Removing a tag from a connection changes only that assignment.</p>
 <p>Archived tags retain existing assignments and saved filters but cannot be assigned anew until restored. Find them in <strong>Archived</strong>.</p>
 HTML],
+            ['bulk-tag', 'Create and Apply a Tag to Several Connections', <<<'HTML'
+<ol>
+<li>In <strong>Audience</strong>, select the connections and choose <strong>Actions</strong>. Check the count in <strong>Update Selected Connections</strong>. Choose <strong>Add Tag</strong>.</li>
+<li>Select an existing tag or choose <strong>+ New Tag</strong> and enter a name of up to 100 characters. Choose <strong>Create &amp; Apply Tag</strong> to start the update. Other tags stay in place.</li>
+<li>If the name matches an active tag, even with different capitalization, choose <strong>Apply Existing Tag</strong> to reuse it. Restore an archived tag before assigning it again.</li>
+</ol>
+<p>To work from email addresses, choose <strong>Audience → Tags → Bulk Tag</strong>. Choose <strong>Add Tag</strong>, pick or name the tag and paste one address per line. This updates existing connections. <strong>Remove Tag</strong> removes just the selected assignment.</p>
+HTML],
             ['groups-fields', 'Groups and Profile Fields', <<<'HTML'
 <p>Groups collect related choices that can appear on signup or preferences forms. Set the display type and options to fit the question. Archived groups keep existing selections but cannot be selected anew until restored.</p>
 <p>Fields store structured values and merge tags. In <strong>Fields and merge tags</strong>, set each type, required setting, public visibility, and default. Removing an option can change existing data. Preview personalization with blank optional values.</p>
@@ -207,6 +224,7 @@ HTML],
 <ol><li>In <strong>Audience → Segments</strong>, create or edit a segment and add a <strong>Giving</strong> rule.</li><li>Choose a measure and comparison. Enter the requested amount, count, method or dates.</li><li>Set both dates and the <strong>Time Zone</strong>, or choose <strong>Last Number of Days</strong> and enter the day count.</li><li>Combine rules with <strong>all</strong> or <strong>any</strong>. Check the matches, then name and save the segment.</li></ol>
 <div class="manual-table-wrap"><table class="data-table"><caption>Giving rule choices</caption><thead><tr><th scope="col">Rule</th><th scope="col">What It Measures</th></tr></thead><tbody>
 <tr><th scope="row">Gift Date</th><td>Whether any recorded gift matches the selected date or window.</td></tr>
+<tr><th scope="row">Recurring Payment Date</th><td>Find connections with a posted recurring payment in the selected period. Both dates count in the saved time zone. A pending payment or a schedule alone does not qualify.</td></tr>
 <tr><th scope="row">Gift Payment Method</th><td>Find donors who used a particular method during the chosen period. Choose <strong>Any Method</strong> for all methods or <strong>Unknown</strong> for gifts with no recorded method. <strong>Net</strong> includes all matching gifts. <strong>Gross</strong> requires a recorded gross amount and fee. Both include matching pending ACH payments.</td></tr>
 <tr><th scope="row">All-Time Giving (USD)</th><td>The sum of all recorded gifts for the connection.</td></tr>
 <tr><th scope="row">Total Given in Period (USD)</th><td>The sum within a Date Range or Last Number of Days.</td></tr>
@@ -451,9 +469,13 @@ HTML],
 HTML],
             ['giving-payment-donors', 'Open a Donor Segment from the Giving Dashboard', <<<'HTML'
 <p>Choose a period and select <strong>Apply</strong>. Each option below opens a filtered <strong>Connections</strong> list in a new tab so you can keep the dashboard open.</p>
-<ul><li>Click anywhere on <strong>Donations</strong> to see who gave during the selected period. The smaller prior count is for comparison.</li><li>In <strong>Gifts by Payment Method</strong>, hover over a label or slice to highlight both. On a chart with several methods, the slice moves outward. Select either one to see donors who used that method, or tab to the label and press Enter. Percentages show each method’s share of the dollar total. <strong>Gross</strong> includes only gifts with both gross amounts and fees recorded. <strong>Net</strong> also includes gifts missing those details. Both include matching pending ACH payments.</li><li>Under <strong>Recurring Gifts</strong>, click anywhere on <strong>Active Schedules</strong> to see donors with an active schedule today, regardless of the selected dates. The card works even when the list is collapsed. A dash means schedule data is unavailable.</li></ul>
-<p>Each linked connection appears once, including archived connections. Three gifts from one donor give you one row. A donor who paid by card and check appears in both lists. Gifts or schedules without a matching connection cannot appear in the segment.</p>
+<ul><li>Click anywhere on <strong>Donations</strong> to see who gave during the selected period. The smaller prior count is for comparison.</li><li>In <strong>Gifts by Payment Method</strong>, hover over a label or slice to highlight both. On a chart with several methods, the slice moves outward. Select either one to see donors who used that method, or tab to the label and press Enter. Percentages show each method’s share of the dollar total. <strong>Gross</strong> includes only gifts with both gross amounts and fees recorded. <strong>Net</strong> also includes gifts missing those details. Both include matching pending ACH payments.</li><li>Under <strong>Recurring Gifts</strong>, select <strong>Recurring Donors</strong> to see who made a recurring payment during the selected period.</li></ul>
+<p>Each linked connection appears once, including archived connections. Three gifts from one donor give you one row. A donor who paid by card and check appears in both lists. Gifts without a matching connection cannot appear in the segment.</p>
 <p>Review the list and choose <strong>Edit Filters</strong> to adjust the rule or <strong>Save as Segment</strong> to reuse it. The date range and time zone stay fixed unless you change them. Membership can change as payments clear or schedules change. Saving a segment leaves email permissions unchanged.</p>
+HTML],
+            ['giving-recurring', 'Find Recurring Donors by Payment Date', <<<'HTML'
+<p>Read the dates on <strong>Recurring Donors</strong>. Select the card to open <strong>Connections</strong> with a <strong>Recurring Payment Date</strong> filter. Both dates count in the dashboard time zone. Each donor with at least one posted recurring payment appears once. Pending payments and schedules with no payment in the period do not qualify.</p>
+<p>A donor who paid in October and canceled in November still appears for October. In the example, eight donors paid during the period and five schedules were active at the last sync. Expand <strong>Recurring Gifts</strong> to check the schedules. The projections use eligible active schedules at the last sync, before fees.</p>
 HTML],
             ['giving-trend-gifts', 'View Gifts by Day or Month', <<<'HTML'
 <ol><li>On the <strong>Giving Dashboard</strong>, click or tap a bar in <strong>Giving Over Time</strong>. With a keyboard, press <kbd>Tab</kbd> to reach the chart, choose a day or month with the arrow keys and press <kbd>Enter</kbd> or <kbd>Space</kbd>.</li>

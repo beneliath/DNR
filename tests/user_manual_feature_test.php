@@ -16,7 +16,7 @@ $behavior = file_get_contents(__DIR__ . '/../src/assets/js/user-manual.js');
 $package = file_get_contents(__DIR__ . '/../package.json');
 $assetCatalog = file_get_contents(__DIR__ . '/../scripts/frontend-assets.mjs');
 
-foreach (['quick-jump', 'dashboard', 'task-focus', 'reply-task', 'reply-task-edit', 'new-engagement-toolbar', 'presentation-giving', 'media-list'] as $example) {
+foreach (['quick-jump', 'dashboard', 'task-focus', 'task-closeout', 'reply-task', 'reply-task-edit', 'new-engagement-toolbar', 'presentation-giving', 'media-list'] as $example) {
     expectUserManual(str_contains($manual, "renderManualExample('$example',"), "Missing illustrated topic for $example");
     expectUserManual(is_file(__DIR__ . "/../src/assets/docs/examples/$example.png"), "Missing browser screenshot for $example");
 }
@@ -216,6 +216,9 @@ expectUserManual(
         && str_contains($manual, '<strong>My Tasks</strong>, <strong>Everyone’s Tasks</strong>, or <strong>Unassigned Tasks</strong>')
         && str_contains($manual, 'The counts in the landscape reflect that choice, your search, and any related-record filter')
         && str_contains($manual, 'Confirm that the amounts are final')
+        && str_contains($manual, 'View Financial Closeout')
+        && str_contains($manual, 'Finalizing the report completes it automatically')
+        && str_contains($manual, 'bulk <strong>Complete</strong> update skips it')
         && str_contains($manual, 'Finalized financial history prevents permanent deletion')
         && str_contains($manual, 'Deleting a contact removes')
         && str_contains($manual, 'pending invitations can be deleted directly'),

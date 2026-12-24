@@ -7,6 +7,7 @@ from __future__ import annotations
 import hashlib, html, json, re, sys
 from pypdf import PdfWriter
 from datetime import date
+from math import ceil
 from pathlib import Path
 from functools import lru_cache
 from lxml import html as LH, etree
@@ -282,7 +283,7 @@ def story(known):
         ('Match the task to your access','Reviewer, Editor, and Administrator controls differ. Demo restrictions, role preview, security requirements, and Admin Unlock may further limit actions. The screenshots use an administrator in an isolated preview; your account may show fewer controls.'),
         ('Distinguish save, publish, and send','Save preserves a draft. Publish makes a supported resource available to visitors. Sending or activating an automation can contact people. Read the final confirmation, recipients, timing, and result for the action you are taking.'),
         ('Use the online guide for quick lookup','Open User Manual beneath Write with AI in the MessageMonkey sidebar. The online guide provides task search and role-aware links to the application. This PDF adds illustrated walkthroughs and offline navigation.'),
-        ('About this edition',f'This guide covers MessageMonkey {VERSION}, updated {EDITION}. Learn how to open donor segments from the Giving Dashboard, check campaign progress and review replies before linking them to a connection. The guide source records each capture date. Screenshots use native {CAPTURE_DPI} DPI PNGs without lossy compression or pixel resizing. Each displayed screenshot meets a minimum of {CAPTURE_DPI} effective DPI. PDF text and diagrams remain searchable or vector-based.')]:
+        ('About this edition',f'This guide covers MessageMonkey {VERSION}, updated {EDITION}. Learn how to find archived records, check a profile’s status, create a tag for several connections and find recurring donors by payment date. The guide source records each capture date. Screenshots use native {CAPTURE_DPI} DPI PNGs without lossy compression or pixel resizing. Each displayed screenshot meets a minimum of {CAPTURE_DPI} effective DPI. PDF text and diagrams remain searchable or vector-based.')]:
         out.extend([p(esc(title),'h2'),p(esc(body))])
     out.extend([PageBreak(),heading('Quick reference','quick-reference',chapter=0),p('Three distinctions prevent many common mistakes.','intro')])
     for title,body in [
@@ -302,10 +303,13 @@ def story(known):
     entries+=[(s['title'],'shot-'+s['id']) for s in SHOTS]
     entries=sorted(entries,key=lambda x:x[0].lower())
     rows=[toc_row(title,key,known) for title,key in entries]
-    # Each group fits one page; this keeps page references aligned and avoids orphaned rows.
-    for offset in range(0,len(rows),25):
+    # Balance the last page with the others, keeping at most 25 entries per page.
+    page_count = ceil(len(rows) / 25)
+    for page in range(page_count):
+        offset = page * len(rows) // page_count
+        end = (page + 1) * len(rows) // page_count
         if offset:out.extend([PageBreak(),p('Topic finder / continued','h1')])
-        out.append(navigation_table(rows[offset:offset+25],compact=True))
+        out.append(navigation_table(rows[offset:end],compact=True))
     return out
 
 OUT.parent.mkdir(parents=True,exist_ok=True)

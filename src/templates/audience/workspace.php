@@ -70,6 +70,9 @@ if(in_array($view,['home','analytics'],true)&&($section??'')!=='giving'){
         <?php if($view==='flow-templates'&&!empty($flowPreview)): ?><div class="flow-preview-heading"><a href="<?= $h($url(['view'=>'flow-templates'])) ?>" data-flow-catalog-back aria-label="Back to Flow Templates">←</a><div><nav class="flow-preview-breadcrumbs" aria-label="Breadcrumbs"><a href="<?= $h($url(['view'=>'automations'])) ?>">Automation Flows</a><span>/</span><a data-flow-catalog-back href="<?= $h($url(['view'=>'flow-templates'])) ?>">Flow Templates</a></nav><h1><?= $h($pageTitle) ?></h1></div></div><?php else: ?><div<?= $view==='form'?' class="collection-editor-heading"':($view==='campaign'?' class="campaign-editor-title"':'') ?>>
             <?php if($view==='form'): ?><a class="collection-editor-back" href="<?= $h($url(['view'=>'forms'])) ?>" aria-label="Back to Forms" title="Back to Forms">←</a><a class="audience-logo-wrap collection-editor-logo" href="<?= $h($url(['view'=>'home'])) ?>" data-audience-logo data-dashboard-url="dashboard.php" aria-label="MessageMonkey Home" title="MessageMonkey Home (Ctrl-Click for MOED Dashboard)"><?php readfile(__DIR__.'/../../assets/audience-logo-transparent.svg'); ?></a><?php endif; ?>
             <h1><?= $h($pageTitle) ?><?php if($isAiAnalytics): ?><span class="analytics-ai-beta">Beta</span><?php endif; ?></h1>
+            <?php if($view==='contact' && $id): ?>
+                <span class="audience-record-state<?= $contact['is_archived']?' is-archived':'' ?>"><?= $contact['is_archived']?'Archived':'Active' ?></span>
+            <?php endif; ?>
             <?php if ($titleStatus) require __DIR__.'/list-status.php'; ?>
         <?php if($view==='campaign'&&$canManage&&$campaign['status']==='draft'&&audienceCampaignCanRename($campaign)): ?>
                 <button type="button" data-campaign-op="rename"

@@ -143,6 +143,64 @@
     }
   },
   {
+    "id": "archived-search",
+    "chapter": 1,
+    "title": "Find active and archived connections together",
+    "route": "audience.php?view=contacts",
+    "web_example": true,
+    "actions": [
+      {
+        "op": "click",
+        "selector": "[data-global-search-open]"
+      },
+      {
+        "op": "fill",
+        "selector": "#workspace-search-input",
+        "value": "Ashford"
+      },
+      {
+        "op": "scroll",
+        "selector": "#audience-search a[href*=\"reply_email=\"]"
+      }
+    ],
+    "focus": "#audience-search[open]",
+    "frame_focus": true,
+    "steps": [
+      "Enter Ashford in Search MessageMonkey. Nora and Sam both have an email subscription. The Archived badge identifies Sam’s record.",
+      "Select Sam’s address to inspect the profile. To see all matches in one list, choose View Active Connections or View Archived Connections.",
+      "Archived Connection beside a note or email describes the person. Select the result to read the note or message."
+    ],
+    "file": "screenshots/archived-search.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1280,
+        "height": 1000
+      },
+      "clip_css": {
+        "x": 162,
+        "y": 0,
+        "width": 956,
+        "height": 796
+      },
+      "theme": "light",
+      "captured_at": "2026-12-24",
+      "dpi": 460,
+      "native_pixels": [
+        4581,
+        3814
+      ],
+      "sha256": "c4bbe89ec35d629454b4ced09f44ba060d46aac75cfe22d473c5bb467c301187"
+    },
+    "clip": {
+      "x": 162,
+      "y": 0,
+      "width": 956,
+      "height": 796
+    }
+  },
+  {
     "id": "manual",
     "chapter": 1,
     "title": "Find guidance in the online manual",
@@ -371,7 +429,7 @@
     "title": "Review a connection profile",
     "route": "audience.php?view=contact&id=1",
     "steps": [
-      "Check the name and email address. Read the badge on each tab to see the number of saved notes, linked conversations and individual donations.",
+      "Check the Active badge beside Connection Profile. The numbers on Notes, Correspondence and Giving count saved notes, linked conversations and individual donations.",
       "Overview starts with All Activity for the Last 90 Days, newest first. Choose Chronological to read from the earliest event.",
       "Use Filtered By to select several event types. Use Range to include older activity. Only the event count changes."
     ],
@@ -390,13 +448,13 @@
         "height": 750
       },
       "theme": "light",
-      "captured_at": "2026-12-21",
+      "captured_at": "2026-12-24",
       "dpi": 460,
       "native_pixels": [
         5942,
         3594
       ],
-      "sha256": "e145a97e3ea916d248ab5cbcb8a147aac52094e7163985324938946997d92f34"
+      "sha256": "c55f4d4e0747f51a4a1eb17cd68ff8dff95fa833998b66a7de2e05294635aaf7"
     },
     "viewport": {
       "width": 1510,
@@ -409,6 +467,51 @@
       "height": 750
     },
     "web_example": true
+  },
+  {
+    "id": "profile-archived",
+    "chapter": 3,
+    "title": "Check archive status before contacting someone",
+    "route": "audience.php?view=contact&id=103",
+    "web_example": true,
+    "viewport": {
+      "width": 1510,
+      "height": 1000
+    },
+    "clip": {
+      "x": 256,
+      "y": 71,
+      "width": 1240,
+      "height": 525
+    },
+    "steps": [
+      "Check the Archived badge beside Connection Profile. Sam’s profile still shows Subscribed because archiving preserves the email permission record.",
+      "Archived connections are excluded from campaigns. You can still review their previous notes and correspondence if your role allows it.",
+      "To return a record to the active audience, choose Actions, then Unarchive. Check Subscription Status again before sending. Restoring the record preserves any opt-out."
+    ],
+    "file": "screenshots/profile-archived.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1510,
+        "height": 1000
+      },
+      "clip_css": {
+        "x": 256,
+        "y": 71,
+        "width": 1240,
+        "height": 525
+      },
+      "theme": "light",
+      "captured_at": "2026-12-24",
+      "dpi": 460,
+      "native_pixels": [
+        5942,
+        2516
+      ],
+      "sha256": "272fcac6b10e322d37b4498886e87e409a4aa1a69f33324ff00268da3c4f230f"
+    }
   },
   {
     "id": "correspondence",
@@ -1119,6 +1222,72 @@
       6555,
       3067
     ]
+  },
+  {
+    "id": "bulk-tag",
+    "chapter": 4,
+    "title": "Create a tag for selected connections",
+    "route": "audience.php?view=contacts",
+    "web_example": true,
+    "actions": [
+      {
+        "op": "check",
+        "selector": "[data-connection-row]:nth-child(1) [data-person-select]"
+      },
+      {
+        "op": "check",
+        "selector": "[data-connection-row]:nth-child(2) [data-person-select]"
+      },
+      {
+        "op": "click",
+        "selector": "[data-open-dialog=\"bulk-people\"]"
+      },
+      {
+        "op": "click",
+        "selector": "#bulk-people [data-switch-tag]"
+      },
+      {
+        "op": "fill",
+        "selector": "#bulk-selection-tag-new",
+        "value": "Winter volunteers"
+      }
+    ],
+    "focus": "#bulk-people[open]",
+    "frame_focus": true,
+    "steps": [
+      "Select the connections, open Actions and choose Add Tag. Check the selection count before you continue.",
+      "Choose + New Tag and type a name. Create & Apply Tag adds the new tag and keeps existing assignments.",
+      "If the name matches an active tag, choose Apply Existing Tag to reuse it. To paste addresses instead, open Audience, then Tags and Bulk Tag."
+    ],
+    "file": "screenshots/bulk-tag.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1280,
+        "height": 1000
+      },
+      "clip_css": {
+        "x": 388,
+        "y": 283,
+        "width": 504,
+        "height": 434
+      },
+      "theme": "light",
+      "captured_at": "2026-12-24",
+      "dpi": 460,
+      "native_pixels": [
+        2415,
+        2080
+      ],
+      "sha256": "aa911e7549338c1872601c31040770454e244f40105c19e594bccae833cb0abe"
+    },
+    "clip": {
+      "x": 388,
+      "y": 283,
+      "width": 504,
+      "height": 434
+    }
   },
   {
     "id": "groups",
@@ -3324,12 +3493,12 @@
   {
     "id": "giving-recurring",
     "chapter": 12,
-    "title": "Review recurring gifts and projections",
+    "title": "Find donors who made a recurring payment",
     "route": "audience.php?view=analytics&section=giving&schedule_page=1",
     "steps": [
-      "Select Active Schedules to open the associated donors in a new tab. The card counts current schedules. A donor with two active schedules appears once in Connections.",
-      "Expand Recurring Gifts to check individual schedules, including paused, failed and canceled ones. Open a linked donor to see their giving history.",
-      "Check the frequency and amount before using the projections. Estimates use active USD schedules with enough information to calculate the amount before fees."
+      "Select Recurring Donors to open the matching connections in a new tab. The dates below the count show the payment period.",
+      "Check Recurring Payment Date in the new tab. A donor who made several posted recurring payments appears once, even if the schedule was later canceled.",
+      "Expand Recurring Gifts to inspect schedules. The monthly and annual projections use eligible active schedules at the last sync, before fees."
     ],
     "viewport": {
       "width": 1850,
@@ -3337,9 +3506,9 @@
     },
     "clip": {
       "x": 564,
-      "y": 167,
+      "y": 168,
       "width": 1251,
-      "height": 906
+      "height": 927
     },
     "focus": "#giving-recurring",
     "focus_offset_css": 180,
@@ -3353,18 +3522,18 @@
       },
       "clip_css": {
         "x": 564,
-        "y": 167,
+        "y": 168,
         "width": 1251,
-        "height": 906
+        "height": 927
       },
       "theme": "light",
       "captured_at": "2026-12-24",
       "dpi": 460,
       "native_pixels": [
         5994,
-        4341
+        4442
       ],
-      "sha256": "7d6a9286b03edc74eca2eefac5eaed70227a69e7db5f16956224c3fd0adc58ec"
+      "sha256": "e5f7c7048ed4f71c32f0392b0f2c00a95dd6f97903455ccd57e0c0ada33753a5"
     },
     "frame_focus": true,
     "actions": [
@@ -3377,7 +3546,8 @@
         "op": "hover",
         "selector": "#giving-recurring a.giving-segment"
       }
-    ]
+    ],
+    "web_example": true
   },
   {
     "id": "giving-breakdowns",
