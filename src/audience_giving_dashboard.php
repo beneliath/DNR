@@ -344,12 +344,17 @@ function givingDashboard(AudienceStore $store, array $w, ?array $thankYouList = 
     }
     $donorShares['thank_you'] = $thankYouEmails['percentages']['all'];
     unset($thankYouEmails['byRecipient']);
-    $gifts = $store->db->execute_query("SELECT d.donated_at,CAST(d.amount*100 AS UNSIGNED) cents,$pending AS pending_ach $columns
+    $recurringContacts = [];
+    $gifts = $store->db->execute_query("SELECT d.contact_id,d.donated_at,CAST(d.amount*100 AS UNSIGNED) cents,$pending AS pending_ach $columns
         $source AND d.donated_at>=? AND d.donated_at<?",[...$params,$start,$end]);
     foreach ($gifts as $gift) {
         $at = (new DateTimeImmutable($gift['donated_at'],new DateTimeZone('UTC')))->setTimezone($zone);
         $cents = (int)$gift['cents'];
         if ($gift['pending_ach']) { ++$pendingCount; $pendingNet += $cents; }
+        // Count only linked, posted payments, regardless of the schedule's current status.
+        elseif ($gift['contact_id'] !== null && ($gift['frequency'] ?? null) === 'recurring') {
+            $recurringContacts[$gift['contact_id']] = true;
+        }
         $key = $at->format($step);
         ++$timeline[$key][0]; $timeline[$key][1]+=$cents;
         $method = $gift['payment_method'] ?? 'unknown';
@@ -373,7 +378,8 @@ function givingDashboard(AudienceStore $store, array $w, ?array $thankYouList = 
     arsort($paymentMethods); arsort($grossPaymentMethods);
     arsort($groups['Donor Region']); arsort($groups['Funds and Sub-Funds']);
     $retention = $priorDonors ? round(count($cohorts['retained'])*100/$priorDonors,1) : null;
-    return compact('summary','net','count','previous','priorCount','priorDonors','retention','cohorts','donors','timeline','grossTimeline',
+    $recurringDonors = $details ? count($recurringContacts) : null;
+    return compact('summary','net','count','previous','priorCount','priorDonors','retention','cohorts','donors','timeline','grossTimeline','recurringDonors',
         'paymentMethods','grossPaymentMethods','groups','gross','fees','known','funds','schedules','unmatchedCount','unmatchedNet','anonymousCount',
         'pendingCount','pendingNet','thankYouEmails','donorShares');
 }

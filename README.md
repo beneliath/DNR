@@ -737,14 +737,25 @@ new tab and leave the dashboard in place.
   period. With a keyboard, tab to the label and press Enter. **Gross**
   includes only gifts with recorded gross amounts and fees. **Net** also
   includes gifts without fee details. Both include matching pending ACH gifts.
-- Under **Recurring Gifts**, select anywhere on **Active Schedules** to
-  see donors with a current active schedule, regardless of the report dates.
+- Under **Recurring Gifts**, select **Recurring Donors** to see connections
+  with at least one posted recurring payment in the selected period. The
+  **Recurring Payment Date** filter includes both dates in the dashboard
+  time zone. Donors who later canceled still count. Pending payments and
+  schedules without a payment in the period do not qualify.
+  The monthly and annual projections use eligible active schedules at the
+  last sync, before fees.
 
 Each matching connection appears once, including archived connections.
 Unmatched gifts and schedules can contribute to totals but have no connection
 to open. Use **Edit Filters** to adjust the criteria or **Save as Segment**
 to reuse them. A saved segment follows the rules as records change. Email
 consent, archive status and delivery checks still apply.
+
+To tag the results, select the connections and choose **Add Tag**. Pick an
+existing tag or choose **+ New Tag**, enter a name and select **Create & Apply
+Tag**. The same option is available when pasting addresses into **Bulk Tag
+Connections**. Matching tag names reuse the existing tag. Restore an archived
+tag before assigning it again. Other tags on each connection stay in place.
 
 ### Sharing and assigning MessageMonkey email
 

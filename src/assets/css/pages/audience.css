@@ -384,6 +384,12 @@ html.dark-mode .audience-bounce-caution{background:#392c12;color:#ffe6ac;border-
 dialog{background:var(--audience-surface);border:1px solid var(--audience-border);border-radius:8px;box-shadow:0 12px 64px var(--audience-dialog-shadow);padding:28px;max-width:min(480px,calc(100vw - 32px));width:480px;color:var(--audience-text)}
 dialog::backdrop{background:var(--audience-backdrop)}
 dialog input:not([type=checkbox]){width:100%;margin-bottom:22px}
+dialog .bulk-tag-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;margin:14px 0 10px}
+dialog .bulk-tag-heading label{margin:0}
+dialog .bulk-tag-heading button{gap:5px;padding:4px 10px;color:var(--audience-link);font-weight:600;font-size:calc(14px * var(--audience-font-scale, 1));border-color:transparent;background:var(--audience-hover)}
+dialog .bulk-tag-heading button:hover{border-color:currentColor}
+.bulk-tag-heading button [aria-hidden]{font-size:1.35em;line-height:1}
+dialog [data-bulk-tag] :is(input[type=text],select){width:100%;min-width:0;max-width:100%;margin:0}
 #donation-editor .donation-date-control{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 #donation-editor .donation-date-control input{flex:1 1 240px;min-width:0;width:auto;margin:0}
 #donation-editor .donation-date-control button{flex:none}

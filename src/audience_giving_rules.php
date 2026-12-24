@@ -110,7 +110,11 @@ function audienceCompileGivingRule(array $node, array &$params): string
                 AND NOT EXISTS (SELECT 1 FROM marketing_donations pd JOIN marketing_contacts pc ON pc.id=pd.contact_id
                     WHERE pc.audience_id=gd.audience_id AND pc.deleted_at IS NULL AND pd.subsplash_id=gd.remote_id)))";
     }
-    if (in_array($key, ['giving:date','giving:first','giving:last','giving:thank_you'], true)) {
+    if (in_array($key, ['giving:date','giving:recurring_payment','giving:first','giving:last','giving:thank_you'], true)) {
+        if ($key === 'giving:recurring_payment') {
+            // The same posted gift must satisfy both the recurrence and calendar tests.
+            $base .= " AND gd.frequency='recurring' AND gd.donated_at<UTC_TIMESTAMP()+INTERVAL 1 SECOND";
+        }
         $expression = match ($key) {
             'giving:thank_you' => 'm.occurred_at',
             'giving:first' => '(SELECT MIN(gd.donated_at)'.$base.')',
@@ -137,7 +141,7 @@ function audienceCompileGivingRule(array $node, array &$params): string
         }
         return match ($key) {
             'giving:thank_you' => ($op==='not_between' ? 'NOT ' : '').'EXISTS (SELECT 1'.AudienceStore::SENT_DONOR_MAIL_FOR_CONTACT.' AND '.$condition.')',
-            'giving:date' => 'EXISTS (SELECT 1'.$base.' AND '.$condition.')',
+            'giving:date','giving:recurring_payment' => 'EXISTS (SELECT 1'.$base.' AND '.$condition.')',
             default => $condition,
         };
     }

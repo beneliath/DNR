@@ -117,10 +117,17 @@ if($isPost){
             case 'bulk':
                 $operation=audienceText($_POST,'operation');if(!in_array($operation,['archive','restore','subscribe','unsubscribe','tag','untag','group','ungroup','delete'],true))throw new InvalidArgumentException('Choose a bulk action.');
                 if($operation==='delete'&&(!$canDelete||audienceText($_POST,'confirm_text')!=='DELETE'))throw new InvalidArgumentException('An administrator must type DELETE to permanently remove selected connections.');
-                $id=$store->queueSelection('bulk',ucfirst($operation).' connections',$store->selectedWhere($_POST,$filters,$rules),['action'=>$operation,'tag_id'=>(int)($_POST['tag_id']??0),'option_id'=>(int)($_POST['option_id']??0),'consent_note'=>audienceText($_POST,'consent_note',1000)]);$redirect=$url(['view'=>'job','id'=>$id]);break;
+                $id=$store->queueSelection('bulk',ucfirst($operation).' connections',$store->selectedWhere($_POST,$filters,$rules),[
+                    'action'=>$operation,'tag_id'=>(int)($_POST['tag_id']??0),'new_tag_name'=>$_POST['new_tag_name']??null,
+                    'option_id'=>(int)($_POST['option_id']??0),'consent_note'=>audienceText($_POST,'consent_note',1000),
+                ]);$redirect=$url(['view'=>'job','id'=>$id]);break;
             case 'bulk_tag_paste':
                 $emails=preg_split('/[\s,;]+/',audienceText($_POST,'emails',200000),-1,PREG_SPLIT_NO_EMPTY);if(!$emails)throw new InvalidArgumentException('Enter at least one email address.');$selected=[];foreach(array_unique(array_map('strtolower',$emails))as$email){if(!filter_var($email,FILTER_VALIDATE_EMAIL))throw new InvalidArgumentException('Invalid address: '.$email);$p=$store->one('SELECT id FROM marketing_contacts WHERE audience_id=? AND email=? AND deleted_at IS NULL',[$audienceId,$email]);if(!$p)throw new InvalidArgumentException('No connection found for '.$email.'. Import new connections first.');$selected[]=(int)$p['id'];}
-                $id=$store->queueSelection('bulk','Bulk Tag Connections',$store->selectedWhere(['selected'=>$selected],audienceListFilters(['archived'=>'all']),['match'=>'all','rules'=>[]]),['action'=>audienceText($_POST,'operation')==='untag'?'untag':'tag','tag_id'=>(int)($_POST['tag_id']??0)]);$redirect=$url(['view'=>'job','id'=>$id]);break;
+                $operation=audienceText($_POST,'operation');
+                if(!in_array($operation,['tag','untag'],true))throw new InvalidArgumentException('Choose a tag action.');
+                $id=$store->queueSelection('bulk','Bulk Tag Connections',$store->selectedWhere(['selected'=>$selected],audienceListFilters(['archived'=>'all']),['match'=>'all','rules'=>[]]),[
+                    'action'=>$operation,'tag_id'=>(int)($_POST['tag_id']??0),'new_tag_name'=>$_POST['new_tag_name']??null,
+                ]);$redirect=$url(['view'=>'job','id'=>$id]);break;
             case 'import_upload':
                 $file=$_FILES['import_file']??null;
                 if(is_array($file)&&($file['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_NO_FILE){if($file['error']!==UPLOAD_ERR_OK||!is_uploaded_file($file['tmp_name']))throw new InvalidArgumentException('The upload failed. Check the file size and try again.');if($file['size']>20*1024*1024)throw new InvalidArgumentException('Use a file of 20 MB or less.');$name=basename((string)$file['name']);$extension=strtolower(pathinfo($name,PATHINFO_EXTENSION));if(!in_array($extension,['csv','txt','tsv','xlsx'],true))throw new InvalidArgumentException('Choose a CSV, TXT, TSV or XLSX file.');$parsed=$extension==='xlsx'?audienceParseXlsx($file['tmp_name']):audienceParseImport((string)file_get_contents($file['tmp_name']));}
@@ -273,7 +280,7 @@ if($isPost&&$error!==''){
     $failedAction=is_string($_POST['action']??null)?$_POST['action']:'';
     if(isset($recoveryDialogs[$failedAction])){
         $values=[];
-        foreach(['id','version','name','display_type','label','merge_tag','field_type','position','default_value','options_text','required','is_public','tag_id','operation','emails']as$key){
+        foreach(['id','version','name','display_type','label','merge_tag','field_type','position','default_value','options_text','required','is_public','tag_id','new_tag_name','operation','emails']as$key){
             if(isset($_POST[$key])&&is_scalar($_POST[$key]))$values[$key]=mb_substr((string)$_POST[$key],0,$key==='emails'?($failedAction==='unsubscribe_emails'?1300000:200000):10000);
         }
         foreach(['required','is_public']as$key)$values[$key]=$values[$key]??'0';

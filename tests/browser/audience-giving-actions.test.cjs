@@ -61,7 +61,7 @@ function dashboard(query) {
             $givingData['schedules']=['available'=>true]+givingScheduleProjections($rows,$now);
             $count=$inclusive?2:1;
             $net=$inclusive?126755:50000;
-            $givingData=array_replace($givingData,['count'=>$count,'net'=>$net,'pendingCount'=>$count,'pendingNet'=>$net,
+            $givingData=array_replace($givingData,['count'=>$count,'net'=>$net,'pendingCount'=>$count,'pendingNet'=>$net,'recurringDonors'=>0,
                 'known'=>$count,'gross'=>$net+505,'fees'=>505,'grossPaymentMethods'=>['ach'=>$net+505],
                 'unmatchedCount'=>$inclusive?1:0,'unmatchedNet'=>$inclusive?76755:0,
                 'summary'=>['mtd'=>$net,'ytd'=>$net,'pending_mtd'=>$net,'pending_ytd'=>$net],
@@ -313,8 +313,11 @@ function dashboard(query) {
             assert.equal(await thankYou.locator('strong').innerText(),'34');
             const recurring=page.locator('#giving-recurring');
             const projections=recurring.locator('.giving-cards strong');
-            assert.deepEqual(await projections.allTextContents(),['1','—','—']);
-            assert.deepEqual(await clickCardEdge(recurring.locator('a.giving-segment')),{field:'giving:schedule',operator:'active'});
+            assert.deepEqual(await projections.allTextContents(),['0','—','—']);
+            assert.match(await recurring.locator('a.giving-segment').innerText(),/Recurring Donors.*Nov 16 – Dec 15, 2026/s);
+            assert.deepEqual(await clickCardEdge(recurring.locator('a.giving-segment')),{
+                field:'giving:recurring_payment',operator:'between',value:'2026-11-16',end_date:'2026-12-15',timezone:'America/Chicago'
+            });
             assert.deepEqual(await clickCardEdge(page.locator('#giving-summary a.giving-segment')),{
                 field:'giving:payment_method',operator:'net',value:'any',period:'between',
                 start_date:'2026-11-16',end_date:'2026-12-15',timezone:'America/Chicago'
@@ -330,7 +333,8 @@ function dashboard(query) {
             await page.mouse.move(0,0);
             assert.equal(await toggle.getAttribute('aria-checked'),'false');
             await checkQuestions('subsplash','2026-11-16');
-            assert.deepEqual(await projections.allTextContents(),['2','$10.00','$120.00']);
+            assert.deepEqual(await projections.allTextContents(),['0','$10.00','$120.00']);
+            assert.match(await recurring.locator('.giving-projections small').innerText(),/1 of 2 active schedules at the last sync/);
             assert.equal(await thankYou.locator('strong').innerText(),'34');
             assert.deepEqual(await chart.locator('.giving-method-label > *').allTextContents(),['ACH','$1,267.55','(100.00%)']);
             const note=page.locator('.giving-scope-note');

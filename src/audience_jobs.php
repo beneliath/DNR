@@ -136,9 +136,16 @@ trait AudienceJobs
     {
         if(!in_array($type,['export','bulk'],true))throw new InvalidArgumentException('Invalid operation.');
         return $this->transaction(function()use($type,$name,$where,$params){
+            $creatingTag=$type==='bulk' && isset($params['new_tag_name']);
             if($type==='bulk'){
                 $action=$params['action']??'';
                 if(!in_array($action,['archive','restore','subscribe','unsubscribe','tag','untag','group','ungroup','delete'],true))throw new InvalidArgumentException('Choose a supported connections action.');
+                if($creatingTag){
+                    if($action!=='tag'||!empty($params['tag_id']))throw new InvalidArgumentException('Choose an existing tag or enter a new tag name for Add Tag.');
+                    // Resolve once in the same transaction as the selection. The worker only needs the ID.
+                    $params['tag_id']=$this->ensureTag(audienceText($params,'new_tag_name'));
+                }
+                unset($params['new_tag_name']);
                 if($action==='subscribe'){
                     $params['consent_note']=audienceText($params,'consent_note',1000);
                     if($params['consent_note']==='')throw new InvalidArgumentException('Record when and how these connections gave permission before subscribing.');
@@ -172,6 +179,7 @@ trait AudienceJobs
                     FROM marketing_contact_events e WHERE e.contact_id=c.id AND e.event_type IN ('$permissionTypes') ORDER BY e.id DESC LIMIT 1),
                 'export_notes',COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT('id',n.id,'body',n.body)) FROM marketing_notes n WHERE n.contact_id=c.id),JSON_ARRAY())))";
             $this->write("INSERT INTO marketing_job_items (job_id,source_row,contact_id,payload_json) SELECT ?,c.id,c.id,$snapshot FROM marketing_contacts c WHERE $sql",[$id,...$values]);
+            if($creatingTag && $this->db->affected_rows===0)throw new InvalidArgumentException('No connections match this selection. No tag was added.');
             $this->write('UPDATE marketing_jobs SET total=(SELECT COUNT(*) FROM marketing_job_items WHERE job_id=?) WHERE id=?',[$id,$id]);return $id;
         });
     }
