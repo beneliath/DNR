@@ -144,4 +144,20 @@ foreach ([
 $expect(audienceSesSendRequest($message, 'inbox', 'message-monkey', str_repeat('b',64))['FromEmailAddress'] === 'sender@example.org',
     'Non-campaign SES sender policy is unchanged');
 $reject(fn()=>audienceSesSendRequest(array_replace($message, ['from_name'=>"Example\r\nBcc: other@example.test"]), 'campaign', 'message-monkey', str_repeat('b',64)));
+// The SDK can defer signing until the promise queue runs. Simulate a delayed first
+// handoff and measure spacing where signed requests actually reach the transport.
+$batch = new AudienceSesBatch();
+$sdk = $batch->client($s + ['generation'=>'fixture'], ['key'=>'fixture','secret'=>'fixture'], 'audienceSesClient');
+$starts = [];
+$sdk->getHandlerList()->setHandler(static function () use (&$starts) {
+    if (!$starts) usleep(30_000);
+    $starts[] = hrtime(true);
+    return new \GuzzleHttp\Promise\FulfilledPromise(new \Aws\Result(['MessageId'=>'local-'.count($starts)]));
+});
+$intervalUs = (int)ceil(1_000_000 / 14);
+for ($i = 0; $i < 2; $i++) {
+    $batch->start($sdk, $request, $intervalUs)->wait();
+}
+$expect(count($starts) === 2 && $starts[1] - $starts[0] >= $intervalUs * 1000,
+    'Delayed SDK handoff must preserve the full interval between signed SES sends');
 echo "SES validation, real SNS signatures and API semantics: $checks checks passed.\n";

@@ -71,11 +71,15 @@ final class AudienceSesBatch
         // request starts too, without adding their entire cost to each interval.
         $until = $this->lastStart + $intervalUs * 1000;
         while (($left = $until - hrtime(true)) > 0) usleep((int)ceil($left / 1000));
-        $promise = $client->sendEmailAsync($request);
-        $this->lastStart = hrtime(true);
-        // Drive the signed request onto the transport before releasing either lock.
-        $this->tick();
-        return $promise;
+        try {
+            $promise = $client->sendEmailAsync($request);
+            // Signing and transport handoff can be deferred until this first tick.
+            $this->tick();
+            return $promise;
+        } finally {
+            // Preserve the full interval even if the handoff was slow or threw.
+            $this->lastStart = hrtime(true);
+        }
     }
 
     public function track(PromiseInterface $promise, Closure $record): void
