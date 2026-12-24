@@ -274,7 +274,12 @@ function applicationRequestId(): string
     return $request_id;
 }
 
-/** Only fixed labels, numeric transfer data and opaque identifiers may leave the SES worker. */
+/**
+ * Only fixed labels, numeric transfer data and opaque identifiers may leave the SES worker.
+ *
+ * @param array<string, mixed> $context
+ * @return array<string, string|int|float|bool>
+ */
 function applicationSesLogFields(array $context): array
 {
     $fields = [];
