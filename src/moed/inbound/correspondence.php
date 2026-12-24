@@ -89,18 +89,24 @@ function importProtonCorrespondence(mysqli $db, array $message): bool
     $auth = inboundEmailSenderAuthentication($message, true);
     $verified = $auth['trusted'] && in_array($auth['method'], ['proton-internal', 'proton-dmarc'], true);
     // A reader may apply the manual label before the automatic one has been polled.
-    if ($verified && ($target = messageMonkeyReplyTarget($db, $message, lock: true, manual: true)) !== null) {
+    $target = ($verified || $auth['method'] === 'proton-spf-review')
+        ? messageMonkeyReplyTarget($db, $message, lock: true, manual: true) : null;
+    if ($verified && $target !== null) {
         return storeMessageMonkeyReply($db, $message, $target);
     }
-    $references = $verified ? audienceInboxReferences($message['raw_headers']) : [];
+    // A review still completes the manual claim below if the general mailbox
+    // already retained the same original. Keep all unverified headers out.
+    $review = !empty($target['review']);
+    $references = $review ? $target['references'] : ($verified ? audienceInboxReferences($message['raw_headers']) : []);
     $rfc = '<'.$message['rfc_message_id'].'>';
     [$text, $attachments, $date] = protonCorrespondenceContent($message);
     $hash = $message['deduplication_hash'];
     $store = new AudienceStore($db, 1, 0, 'Inbox gateway');
-    $thread = $store->inboxReceive('direct', AUDIENCE_INBOX_PROTON_LABEL, $message['sender_address'],
+    $thread = $store->inboxReceive($review ? 'email' : 'direct',
+        $review ? $target['campaignRecipient'] : AUDIENCE_INBOX_PROTON_LABEL, $message['sender_address'],
         $message['sender_name'], $message['subject'], $text, bin2hex($hash), $verified, $references,
-        attachments: $attachments, inTransaction: true, rfcMessageId: in_array($rfc, $references, true) ? $rfc : '',
-        receivedAt: $date);
+        attachments: $attachments, inTransaction: true, rfcMessageId: $verified && in_array($rfc, $references, true) ? $rfc : '',
+        receivedAt: $date, protonReply: $review);
 
     $db->execute_query('INSERT INTO inbound_email_import_receipts (deduplication_hash, imported_at)
         VALUES (?,UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE imported_at=COALESCE(imported_at,UTC_TIMESTAMP())', [$hash]);

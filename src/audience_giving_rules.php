@@ -1,6 +1,15 @@
 <?php
 declare(strict_types=1);
 
+const GIVING_PAYMENT_METHODS = ['card'=>'Card','check'=>'Check','ach'=>'ACH','cash'=>'Cash','other'=>'Other','unknown'=>'Unknown'];
+
+/** Shared eligibility for the dashboard and its donor segments. */
+function audiencePendingAchCondition(string $alias): string
+{
+    return "($alias.source_status='pending' AND $alias.payment_method='ach'
+        AND $alias.amount IS NULL AND $alias.gross_cents>$alias.fee_cents)";
+}
+
 /** Giving dates are stored in UTC; saved filters retain their chosen calendar timezone. */
 function audienceGivingRuleDay(string $value, array $node): DateTimeImmutable
 {
@@ -75,6 +84,32 @@ function audienceCompileGivingRule(array $node, array &$params): string
     }
     if ($key === 'giving:history') return ($op === 'never' ? 'NOT ' : '').'EXISTS (SELECT 1'.$base.')';
     $value = audienceText($node, 'value', 100);
+    if ($key === 'giving:payment_method') {
+        if ($value !== 'any' && !isset(GIVING_PAYMENT_METHODS[$value])) throw new InvalidArgumentException('Choose a gift payment method.');
+        // The method, fee coverage and date must all describe the same gift.
+        $condition = $op === 'gross' ? ' AND gd.gross_cents IS NOT NULL AND gd.fee_cents IS NOT NULL' : '';
+        if ($value === 'unknown') $condition .= ' AND gd.payment_method IS NULL';
+        elseif ($value !== 'any') { $condition .= ' AND gd.payment_method=?'; $params[] = $value; }
+        $periodParams = [];
+        $bounds = audienceGivingRulePeriod($node, $periodParams).' AND gd.donated_at<UTC_TIMESTAMP()+INTERVAL 1 SECOND';
+        array_push($params, ...$periodParams);
+        $posted = "EXISTS (SELECT 1$base$condition$bounds)";
+        if (!in_array($value, ['any','ach'], true)) return $posted;
+
+        // A matched, unposted ACH gift in the completed snapshot also counts.
+        // Exclude it once the ledger contains that remote ID, even after a rematch.
+        $pending = audiencePendingAchCondition('gd');
+        array_push($params, ...$periodParams);
+        return "($posted OR EXISTS (
+            SELECT 1 FROM marketing_subsplash_profiles gp
+            JOIN marketing_subsplash_state st ON st.audience_id=gp.audience_id AND st.managed=1
+            JOIN marketing_subsplash_gifts gd ON gd.audience_id=gp.audience_id AND gd.profile_id=gp.remote_id
+                AND gd.run_key=JSON_UNQUOTE(JSON_EXTRACT(st.stats_json,'$.checkpoint.run'))
+            WHERE gp.audience_id=c.audience_id AND gp.contact_id=c.id
+                AND $pending AND gd.reason=''$bounds
+                AND NOT EXISTS (SELECT 1 FROM marketing_donations pd JOIN marketing_contacts pc ON pc.id=pd.contact_id
+                    WHERE pc.audience_id=gd.audience_id AND pc.deleted_at IS NULL AND pd.subsplash_id=gd.remote_id)))";
+    }
     if (in_array($key, ['giving:date','giving:first','giving:last','giving:thank_you'], true)) {
         $expression = match ($key) {
             'giving:thank_you' => 'm.occurred_at',

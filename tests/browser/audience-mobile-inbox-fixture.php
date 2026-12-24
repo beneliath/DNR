@@ -17,7 +17,7 @@ if (($argv[1]??'')==='labels') {
     $labels=[['id'=>1,'version'=>1,'name'=>'Events','message_count'=>2]];
 }
 $draftId=0;$draftQuery='';$draftUrl=$url;
-$threadId=in_array($argv[1]??'',['thread','saved','draft','linked-notes'],true)?1:0;
+$threadId=in_array($argv[1]??'',['thread','send-ready','saved','draft','linked-notes'],true)?1:0;
 $items=[];
 foreach(['Alexandria Montgomery','Jordan Lee']as$i=>$name)$items[]=['id'=>$i+1,'version'=>1,'sender_name'=>$name,'sender_email'=>'connection'.($i+1).'@example.test','subject'=>'A question about the community newsletter','source'=>'email','status'=>'todo','unread'=>true,'direction'=>'inbound','last_activity_at'=>'2026-10-28 14:00:00','preview'=>'Thank you for the update. Where can I find the event details?','labels'=>[],'sender_verified'=>true,'contact'=>['id'=>$i+1]];
 $items[0]['labels']=['Events'];
@@ -34,6 +34,23 @@ if (preg_match('/^window-([1-5])$/', $argv[1]??'', $match)) {
     }
 }
 $thread=$threadId?$items[0]:null;
+$senderReview=null;
+if (($argv[1]??'')==='campaign-review') {
+    $threadId=1;
+    $_GET['status']=$list['status']='review';
+    $thread=$items[0]=[
+        'sender_name'=>'Jamie Rivera', 'sender_email'=>'jamie.rivera@example.test',
+        'subject'=>'Re: A winter thank-you from our team', 'source_ref'=>42, 'folder'=>'review',
+        'sender_verified'=>false, 'contact'=>null, 'labels'=>[], 'unread'=>false, 'message_count'=>1,
+        'last_activity_at'=>'2026-12-24 14:12:00',
+        'preview'=>'Thank you for the holiday update! We loved the illustration on this year’s card.',
+    ]+$items[0];
+    $list['items']=[$thread];
+    $list['counts']=['review'=>1,'todo'=>3,'done'=>12];
+    $list['total']=1;
+    $list['sources']=['email'=>1];
+    $senderReview=['state'=>'match','id'=>17,'campaign'=>['name'=>'Jamie Rivera','campaign'=>'December Newsletter']];
+}
 if (in_array($argv[1]??'',['saved','draft'],true)) {
     $drafts=$draftItems=[['id'=>7,'version'=>1,'thread_id'=>1,'state'=>'draft','subject'=>'Reply to the newsletter',
         'recipient_name'=>$thread['sender_name'],'recipient_email'=>$thread['sender_email'],'updated_at'=>'2026-10-28 14:35:00',
@@ -75,12 +92,17 @@ if ($threadId) {
         $list['items'][0]['message_count'] = count($messages);
     }
 }
+if (($argv[1]??'')==='campaign-review') {
+    $messages=[['occurred_at'=>$thread['last_activity_at'],'forwards'=>[], 'body_text'=>$thread['preview']]+$messages[0]];
+    $teamQuotes=[];
+}
 $messageTotal=count($messages);$messagePage=1;$messageSize=25;$before=0;
 $noteTotal=count(array_filter($messages, static fn($m) => $m['direction']==='comment'));
 $forwardMessages=$threadId?[$messages[0]+['email_subject'=>$items[0]['subject']]]:[];
 $forwardUsers=[['id'=>11,'username'=>'Alex','email'=>'alex@example.test'],['id'=>12,'username'=>'Sam','email'=>'sam@example.test']];
 $replyTaskUsers=$forwardUsers;
 $forwardRequirement=null;$settings=[];$readiness=['ready'=>false,'reasons'=>['Replies are disabled in this fixture']];$replyReasons=[];
+if (($argv[1]??'')==='send-ready') $readiness=['ready'=>true,'reasons'=>[]];
 $config=['endpoint'=>$url(),'thread'=>$threadId,'draftWorkspace'=>$draftWorkspace,'lastMessage'=>$messageTotal,'draft'=>$draftId,'draftVersion'=>$draft['version']??0,'browserAlerts'=>false,'notifications'=>[]];
 echo '<!doctype html><html lang="en">';
 renderPageHead('Mobile Inbox fixture',['styles'=>['assets/css/pages/audience.min.css','assets/css/pages/audience-inbox.min.css'],'scripts'=>['assets/js/audience.min.js','assets/js/audience-inbox.min.js']]);

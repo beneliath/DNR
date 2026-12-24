@@ -1,4 +1,7 @@
-<a class="audience-back" href="<?= $h($url()) ?>">← Back to All Connections</a>
+<?php if($canManage && !empty($cleanedReview) && !$cleanedReview['reviewed']): ?>
+<a class="audience-back" href="<?= $h($url(['archived'=>'0','status'=>['cleaned']])) ?>">← Back to Cleaned Connections</a>
+<?php include __DIR__.'/person-cleaned-review.php'; ?>
+<?php else: ?><a class="audience-back" href="<?= $h($url()) ?>">← Back to All Connections</a><?php endif; ?>
 <?php if(!$id): include __DIR__.'/person-form.php'; else: ?>
 <?php $profileName=trim(trim($contact['first_name']??'').' '.trim($contact['last_name']??'')); $canBrief=$canManage&&aiCoachEnabled(); ?>
 <div class="audience-person-layout">

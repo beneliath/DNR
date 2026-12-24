@@ -93,6 +93,59 @@ before restoring examples, and rejects a partially installed reconciliation sche
 Worker container health continues to measure liveness. Successful heartbeats
 cannot hide these separate delivery failures or stalled-job warnings.
 
+## Campaign sending rate
+
+The delivery page refreshes every 20 seconds. **Messages/sec** is the number
+of messages SES accepted for this campaign in the preceding 60 seconds divided
+by 60. The average can be low during the first minute or just after a pause.
+The progress bar also counts recipients who reached a final processing state
+without an acceptance. Use **Delivery Receipts** to check confirmed delivery.
+
+The mail worker checks operational and service mail before each campaign pass.
+It starts up to 100 recipients per pass and checks an eight-second deadline
+before taking more work. It then finishes recording outstanding responses.
+Recipients are claimed in due-time order, with recipient ID breaking ties.
+One pass can reuse a reviewed newsletter and its prepared images. Changes to
+the delivery invalidate that copy. Each recipient still gets an individual
+consent check, personalized message, SES request and receipt.
+
+Campaigns and service mail share the account's SES permit clock and rolling
+24-hour allowance. The worker reads the configured region's SES rate. At
+14 recipients per second the ceiling is 840 single-recipient requests per
+minute. It counts local reservations even if AWS usage reports lag, and
+waits after a throttle. Up to eight campaign requests can await responses at
+once. Large MIME messages above 1 MiB and automation steps wait for their
+individual response. A pause or cancellation stops new starts. Previously
+submitted requests can still receive receipts. An unconfirmed request remains
+uncertain and is never automatically replayed.
+
+The SES client allows 10 seconds to connect within a 20-second total request
+limit. For an unknown outcome, find the worker's `ses.failed` event by
+`recipient_id` (campaign) or `service_mail_id`. The `attempt_fingerprint` is
+the first 24 hex characters of SHA-256 over the stored `ses_correlation` tag.
+The worker can share one `request_id` across many sends.
+
+Check `outcome` for an invalid receipt or a receipt storage failure. For
+transport errors, compare the exception type and cURL number with the
+cumulative seconds to DNS lookup, TCP connection, TLS handshake and first
+response byte (`namelookup_time`, `connect_time`, `appconnect_time` and
+`starttransfer_time`). A reused connection can have zero setup times.
+`total_time` measures the SDK call in seconds and `duration_ms` measures the
+worker's elapsed time. The SDK can flag `connection_error` even after a
+request body was sent. Check `size_upload` and `size_download` for the byte
+counts. Uploaded bytes alone cannot establish SES acceptance.
+Use the HTTP status, AWS error code and AWS request ID when available, and
+check for a later signed SES event before drawing conclusions.
+
+For a local benchmark run
+`DNR_SES_BENCHMARK_PASSES=8 python3 scripts/integration_environment.py audience-ses`.
+The disposable suite uses a 7,233-recipient newsletter, a restricted worker
+and simulated provider responses with a typical 276 ms delay. It checks
+the claim index, database transfer size, request spacing, receipt matching,
+throttling and manual pause. The benchmark includes the final responses
+in each pass. Live AWS latency, incoming events and other mail can reduce
+production throughput.
+
 Temporary DNS or AWS connection-check failures hold campaign sending while the
 worker retries verification once per minute. They do not claim recipients or
 permanently pause the approved campaign. Sending continues automatically after

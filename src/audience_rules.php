@@ -103,6 +103,7 @@ function audienceRuleCatalog(array $fields, array $tags, array $groups,array $ca
     foreach(['sent'=>'Email Sent (Accepted)','open'=>'Email Opened','click'=>'Email Link Clicked']as$key=>$label)$catalog['engagement:'.$key]=['label'=>$label,'kind'=>'engagement','section'=>'Email Engagement','campaigns'=>$campaigns,'links'=>$key==='click'?$links:[]];
     foreach ([
         'date' => ['Gift Date', 'giving_date'],
+        'payment_method' => ['Gift Payment Method', 'giving_payment_method', 'required'],
         'total' => ['All-Time Giving (USD)', 'giving_money'],
         'period_total' => ['Total Given in Period (USD)', 'giving_money', 'required'],
         'count' => ['Gift Count', 'giving_count', 'optional'],
@@ -114,6 +115,7 @@ function audienceRuleCatalog(array $fields, array $tags, array $groups,array $ca
         'schedule' => ['Recurring Giving', 'giving_schedule'],
         'thank_you' => ['Thank You Email Sent Date', 'giving_thank_you_date'],
     ] as $key => $definition) $catalog['giving:'.$key] = ['label'=>$definition[0], 'kind'=>$definition[1], 'section'=>'Giving', 'giving_period'=>$definition[2] ?? null, 'default_timezone'=>userDisplayTimezoneName()];
+    $catalog['giving:payment_method']['options'] = ['any'=>'Any Method'] + GIVING_PAYMENT_METHODS;
     return $catalog;
 }
 
@@ -121,6 +123,7 @@ function audienceRuleOperators(string $kind): array
 {
     return match ($kind) {
         'giving_date' => ['between'=>'is within dates', 'is'=>'is on', 'before'=>'is before', 'after'=>'is after', 'last_days'=>'is within the last (days)'],
+        'giving_payment_method' => ['net'=>'is (Net)', 'gross'=>'is (Gross with fee details)'],
         'giving_thank_you_date' => audienceRuleOperators('giving_date') + ['not_between'=>'none sent within dates'],
         'giving_recency' => audienceRuleOperators('giving_date') + ['older_days'=>'is more than (days) ago'],
         'giving_money' => ['gt'=>'is greater than', 'gte'=>'is at least', 'lt'=>'is less than', 'lte'=>'is at most', 'is'=>'is', 'is_not'=>'is not'],

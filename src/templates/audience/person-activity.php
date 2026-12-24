@@ -9,6 +9,7 @@ $activityTypes+=[
     'gift_recurring'=>'Recurring Gift Started', 'gift_canceled'=>'Recurring Gift Canceled',
     'flow_started'=>'Flow Started', 'flow_completed'=>'Flow Completed', 'flow_exited'=>'Flow Exited',
     'status'=>'Email Status Changed', 'preferences'=>'Preferences Updated',
+    'cleaned_review'=>'Cleaned Address Reviewed',
     'signup-permission'=>'Signup Permission', 'subscription-confirmed'=>'Subscription Confirmed',
     'collection-confirmation'=>'Collection Confirmation', 'collection-converted'=>'Collection Converted',
     'survey-response'=>'Survey Response', 'survey-response-tag'=>'Survey Response Tag', 'survey-answer-tag'=>'Survey Answer Tag',
@@ -114,7 +115,9 @@ if(!isset($rangeOptions[$selectedRange])) $rangeOptions[$selectedRange]=$activit
             };
             $activityUrl=null;
             $activitySubtitle=$event['actor_label']?:'Account user';
-            if($event['event_type']==='donation_added'){
+            if($event['event_type']==='cleaned_review'){
+                $eventTitle=($detail['outcome']??'')==='resubscribed'?'Address verified and resubscribed':'Reviewed and kept cleaned';
+            }elseif($event['event_type']==='donation_added'){
                 $donationId=(int)($detail['donation_id']??0);
                 $giftAmount=(float)$detail['amount'];
                 $eventTitle.=': $'.number_format($giftAmount,$giftAmount===floor($giftAmount)?0:2).' USD';

@@ -41,8 +41,8 @@ function processAudienceSnsInbox(mysqli $db,int $limit=25,?callable $fetch=null,
         $db->query("DELETE FROM marketing_ses_inbox WHERE created_at<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 7 DAY) AND state IN ('done','rejected','failed')");
         $db->query("UPDATE marketing_ses_inbox SET state='queued',claim_token=NULL WHERE state='processing' AND started_at<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 5 MINUTE)");
         $db->query("UPDATE marketing_ses_inbox SET state='failed',payload_ciphertext='',claim_token=NULL,error_message='Event verification expired. Review Email delivery.' WHERE state IN ('queued','processing') AND created_at<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 3 DAY)");
-        for($index=0;$index<max(1,min(100,$limit))&&microtime(true)<$deadline;$index++){
-            $row=$db->query("SELECT * FROM marketing_ses_inbox WHERE audience_id=1 AND state='queued' AND next_attempt_at<=UTC_TIMESTAMP() ORDER BY id LIMIT 1")->fetch_assoc();
+        for($index=0;$index<max(1,min(250,$limit))&&microtime(true)<$deadline;$index++){
+            $row=$db->query("SELECT * FROM marketing_ses_inbox WHERE audience_id=1 AND state='queued' AND next_attempt_at<=UTC_TIMESTAMP() ORDER BY next_attempt_at,id LIMIT 1")->fetch_assoc();
             if(!$row)break;
             $claim=bin2hex(random_bytes(16));
             $db->execute_query("UPDATE marketing_ses_inbox SET state='processing',claim_token=?,started_at=UTC_TIMESTAMP(),attempts=attempts+1 WHERE id=? AND state='queued'",[$claim,$row['id']]);

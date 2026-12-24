@@ -10,7 +10,7 @@ const {webkit} = require(process.env.DNR_PLAYWRIGHT_MODULE || 'playwright');
 const checkListReload = require('./helpers/list-reload.cjs');
 const root = path.resolve(__dirname, '../..');
 const render = (state, folder = '') => execFileSync('php', ['tests/browser/audience-mobile-inbox-fixture.php', state, folder], {cwd:root, encoding:'utf8'});
-const views = {list:render(''), thread:render('thread'), linked:render('linked-notes')};
+const views = {list:render(''), thread:render('send-ready'), linked:render('linked-notes')};
 const poses = [[382,580,618], [594,368,406], [669,867,902], [951,585,620], [385,571,609]];
 const settle = page => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 
@@ -102,8 +102,29 @@ async function fits(page, selector) {
             assert.ok(await redSaturation() > normalRed, `${theme} Continue becomes more red on hover`);
             await cancelAction.tap();
             assert.ok(await editNote.isVisible());
+            await page.locator('[data-inbox-send]').tap();
+            assert.equal(await actionDialog.locator('h2').innerText(), 'Send Message');
+            const colors = () => proceed.evaluate(button => {
+                const style = getComputedStyle(button);
+                return [style.backgroundColor, style.color];
+            });
+            await page.mouse.move(0,0);
+            const [resting] = await colors();
+            await proceed.hover();
+            await settle(page);
+            const highlight = await colors();
+            assert.notEqual(highlight[0], resting, `${theme} Send Message highlights Continue`);
+            assert.equal(highlight[1], resting, `${theme} Continue inverts its text against a solid fill`);
+            await page.mouse.move(0,0);
+            // WebKit can skip buttons on Tab. Focus Continue with a non-activating key.
+            await proceed.press('ArrowRight');
+            await settle(page);
+            assert.deepEqual(await colors(), highlight, `${theme} keyboard focus matches hover`);
+            await cancelAction.tap();
             await page.locator('#inbox-reply button[data-format="createLink"]').tap();
             assert.ok(await redSaturation() < 0.2, 'Add a Link reuses the dialog without the delete color');
+            await proceed.hover();
+            assert.notDeepEqual(await colors(), highlight, 'The send highlight stays out of the link dialog');
             await cancelAction.tap();
             const editor = page.locator('.inbox-editor').first();
             await page.locator('.inbox-reply-composer > summary').tap();

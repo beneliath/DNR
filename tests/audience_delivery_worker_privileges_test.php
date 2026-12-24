@@ -21,6 +21,11 @@ $counts=$db->query('SELECT state,COUNT(*) n FROM marketing_ses_inbox GROUP BY st
 if((int)($counts['done']??0)!==3||(int)($counts['rejected']??0)!==1)throw new RuntimeException('Signed receipts and forged envelope were not separated.');
 if((int)$db->query("SELECT COUNT(*) n FROM marketing_inbox_delivery_events e JOIN marketing_service_mail m ON m.id=e.service_mail_id AND m.audience_id=e.audience_id WHERE m.kind='test' AND m.recipient_hash=SHA2('delivery-one@example.test',256) AND e.event_type='send'")->fetch_assoc()['n']!==2)throw new RuntimeException('The restricted worker lost a test callback while retiring its raw envelope.');
 $store = new AudienceStore($db, 1, 0, 'Mail worker flow entry test');
+foreach (['card','ach','any'] as $method) {
+    [$where,$params]=audienceCompileRules(['field'=>'giving:payment_method','operator'=>'gross','value'=>$method,
+        'period'=>'last_days','days'=>'90'],audienceRuleCatalog([],[],[]));
+    $db->execute_query("SELECT c.id FROM marketing_contacts c WHERE c.audience_id=1 AND $where LIMIT 1",$params);
+}
 $cleanedEntry = ['match'=>'all','rules'=>[['field'=>'email_status','operator'=>'is','value'=>'cleaned']]];
 foreach (array_slice($queued, 1, 2) as $notification) {
     $payload = json_decode(\Dnr\Security\ApplicationKey::open($notification['payload_ciphertext']), true)['envelope'];
@@ -79,6 +84,7 @@ try{
     processAudienceSesSetup($db,1,$factory,static fn()=>['v=DMARC1; p=none']);
     $logged=file_get_contents($diagnosticLog);
     if(!str_contains($logged,'"operation":"GetAccount"')||!str_contains($logged,'"http_status":503')
+        ||!str_contains($logged,'"aws_code":"InternalFailure"')
         ||!str_contains($logged,'"aws_request_id":"27e3bdd3-30c7-4975-89b9-ea91462cb46d"')||!str_contains($logged,'"region":"us-east-1"')
         ||str_contains($logged,'SECRET'))throw new RuntimeException('Actual SES check failed to log safe AWS diagnostics.');
 }finally{
@@ -195,6 +201,10 @@ $sent=processAudienceCampaignDelivery($db,10,static function($m)use($db,$factory
 if(count($fakeSes->sent)!==1)throw new RuntimeException('SES campaign send was replayed.');
 $request=$fakeSes->sent[0];if(count($request['Destination']['ToAddresses'])!==1||$request['ConfigurationSetName']!=='message-monkey'||$request['ConfigurationOverrides']['Tracking']['ClickTrackingEnabled']!=='DISABLED'||!str_contains($request['Content']['Raw']['Data'],'List-Unsubscribe-Post: List-Unsubscribe=One-Click'))throw new RuntimeException('SES envelope lost private delivery, tracking or unsubscribe headers.');
 if(strlen($request['Content']['Raw']['Data'])<=9_500_000)throw new RuntimeException('Large email regression did not exercise encoded MIME overhead.');
+if (mb_decode_mimeheader($request['FromEmailAddress']) !== 'Fixture team <sender@dispatch.example>'
+    || !str_starts_with($request['Content']['Raw']['Data'], 'From: '.$request['FromEmailAddress']."\r\n")) {
+    throw new RuntimeException('The synchronous SES request lost the saved campaign sender.');
+}
 $row=$db->query("SELECT * FROM marketing_campaign_recipients WHERE provider_message_id='mock-ses-1'")->fetch_assoc();if(!$row||$row['state']!=='accepted'||!$row['ses_correlation'])throw new RuntimeException('SES receipt was not retained.');
 if($db->execute_query('SELECT error_message FROM marketing_campaign_deliveries WHERE id=?',[$row['delivery_id']])->fetch_assoc()['error_message']!=='')throw new RuntimeException('Recovered campaign retained its temporary verification warning.');
 // The API adapter’s quota and ambiguity behavior is exercised under the actual worker role.
@@ -205,6 +215,64 @@ foreach([['throttle',429,'TooManyRequestsException','queued'],['permission',403,
 }
 $before=count($fakeSes->sent);processAudienceCampaignDelivery($db,1,static fn($m)=>audienceSesDeliver($db,$m,'campaign',$factory));if(count($fakeSes->sent)!==$before)throw new RuntimeException('Ambiguous SES acceptance was replayed.');
 echo "SES quota, throttle, rejection, ambiguity and no-replay checks passed.\n";
+
+/** Exercise the worker's actual JSON logger, including its final field filter. */
+function captureSesFailure(callable $run): array
+{
+    $file = tempnam(sys_get_temp_dir(), 'ses-send-');
+    $old = ini_set('error_log', $file);
+    try {
+        $run();
+        $events = [];
+        foreach (file($file, FILE_IGNORE_NEW_LINES) as $line) {
+            if (!str_contains($line, '"event":"ses.failed"')) continue;
+            $events[] = json_decode(substr($line, strpos($line, '{')), true, 32, JSON_THROW_ON_ERROR);
+        }
+        if (count($events) !== 1 || str_contains(file_get_contents($file), 'SECRET')) {
+            throw new RuntimeException('Expected one sanitized SES failure log.');
+        }
+        return $events[0];
+    } finally {
+        ini_set('error_log', $old);
+        unlink($file);
+    }
+}
+
+$resetSes();
+$timeoutRequest = new \GuzzleHttp\Psr7\Request('POST','https://example.invalid/?token=SECRET',['Authorization'=>'SECRET'],'SECRET');
+$fakeSes->failure = new \Aws\Exception\AwsException('SECRET',new \Aws\Command('SendEmail'),[
+    'connection_error'=>true, 'request'=>$timeoutRequest,
+    'transfer_stats'=>['namelookup_time'=>0.012, 'connect_time'=>0.046, 'appconnect_time'=>0.0,
+        'ssl_verify_result'=>0, 'starttransfer_time'=>0.0, 'total_time'=>10.001, 'size_upload'=>0, 'size_download'=>0],
+],new \GuzzleHttp\Exception\ConnectTimeoutException('cURL error 28: SECRET', $timeoutRequest));
+$timeoutLog = captureSesFailure(static fn()=>processAudienceCampaignDelivery($db,1,
+    static fn($m)=>audienceSesDeliver($db,$m,'campaign',$factory)));
+$timedOut = $db->execute_query('SELECT state,attempts,ses_correlation FROM marketing_campaign_recipients WHERE id=?',
+    [$row['id']])->fetch_assoc();
+if ($timedOut['state'] !== 'uncertain' || (int)$timedOut['attempts'] !== 1
+    || $timeoutLog['operation'] !== 'SendEmail' || $timeoutLog['lane'] !== 'campaign'
+    || $timeoutLog['recipient_id'] !== (int)$row['id'] || $timeoutLog['outcome'] !== 'uncertain'
+    || $timeoutLog['attempt_fingerprint'] !== substr(hash('sha256',$timedOut['ses_correlation']),0,24)
+    || str_contains(json_encode($timeoutLog), $timedOut['ses_correlation'])
+    || $timeoutLog['transport_exception'] !== 'ConnectTimeoutException' || $timeoutLog['curl_errno'] !== 28
+    || $timeoutLog['connection_error'] !== true || $timeoutLog['ssl_verify_result'] !== 0
+    || $timeoutLog['namelookup_time'] !== 0.012 || $timeoutLog['connect_time'] !== 0.046
+    || $timeoutLog['appconnect_time'] !== 0 || $timeoutLog['starttransfer_time'] !== 0
+    || $timeoutLog['total_time'] !== 10.001 || !is_int($timeoutLog['duration_ms']) || $timeoutLog['size_upload'] !== 0
+    || isset($timeoutLog['http_status']) || isset($timeoutLog['aws_request_id'])) {
+    throw new RuntimeException('A connection timeout lost the send identity or transport diagnostics.');
+}
+$attempt = ['lane'=>'campaign','id'=>(int)$row['id'],'region'=>'us-east-1',
+    'correlation'=>$timedOut['ses_correlation'],'started_ns'=>hrtime(true)];
+foreach (['invalid_receipt'=>[], 'receipt_storage_failed'=>['MessageId'=>'SECRET']] as $reason=>$result) {
+    $log = captureSesFailure(static function () use ($db,$attempt,$result) {
+        try { audienceSesReceipt($db,$attempt,'expired-claim',$result); }
+        catch (RuntimeException) { return; }
+        throw new RuntimeException('An unusable or stale receipt was accepted.');
+    });
+    if ($log['outcome'] !== $reason) throw new RuntimeException('Receipt failure was attributed to the network.');
+}
+echo "SES connection timeout, receipt diagnostics and send correlation passed.\n";
 $resetSes();
 $testPayload=$db->query("SELECT payload_ciphertext FROM marketing_service_mail WHERE audience_id=1 AND kind='test' ORDER BY id DESC LIMIT 1")->fetch_assoc();
 if(!$testPayload)throw new RuntimeException('Test-mail fixture missing.');
@@ -249,7 +317,12 @@ $fakeSes->onSend=static function(array $request)use($db,$raceId,$raceKey,$raceCe
  openssl_sign((new \Aws\Sns\MessageValidator())->getStringToSign(new \Aws\Sns\Message($envelope)),$signature,$raceKey,OPENSSL_ALGO_SHA256);$envelope['Signature']=base64_encode($signature);
  if(audienceSnsReceive($store,$envelope,static fn()=>$raceCertificate)!=='accepted')throw new RuntimeException('Early signed callback was lost.');
 };
-processAudienceServiceMail($db,1,static fn($m,$kind)=>audienceSesDeliver($db,$m,$kind,$factory));
+$serviceLog = captureSesFailure(static fn()=>processAudienceServiceMail($db,1,
+    static fn($m,$kind)=>audienceSesDeliver($db,$m,$kind,$factory)));
+if ($serviceLog['lane'] !== 'test' || $serviceLog['service_mail_id'] !== (int)$raceId
+    || isset($serviceLog['recipient_id']) || $serviceLog['outcome'] !== 'uncertain') {
+    throw new RuntimeException('Service mail failure logged with the wrong identity.');
+}
 $raceReceipt=$db->execute_query('SELECT state,error_message,provider_message_id FROM marketing_service_mail WHERE id=?',[$raceId])->fetch_assoc();
 if($raceReceipt['state']!=='accepted'||$raceReceipt['error_message']!==''||$raceReceipt['provider_message_id']!=='race-provider-receipt')throw new RuntimeException('Early delivery receipt failed to resolve an ambiguous API response.');
 $fakeSes->onSend=null;$fakeSes->failure=null;$afterRace=count($fakeSes->sent);processAudienceServiceMail($db,1,static fn($m,$kind)=>audienceSesDeliver($db,$m,$kind,$factory));
@@ -315,3 +388,5 @@ queueAudienceChangeAlerts($db,10);
 $db->query('UPDATE marketing_audience_notification_state SET event_cursor=event_cursor WHERE audience_id=1');
 try{$db->query("UPDATE marketing_audiences SET settings_json=JSON_OBJECT() WHERE id=1");throw new RuntimeException('Mail worker can change audience defaults or staff notification preferences.');}catch(mysqli_sql_exception $e){if(!in_array($e->getCode(),[1142,1143],true))throw $e;}
 echo "Audience notification worker permissions passed; no external mail.\n";
+
+require __DIR__.'/audience_ses_batch_worker.php';

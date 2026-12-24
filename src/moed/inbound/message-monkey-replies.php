@@ -2,11 +2,11 @@
 declare(strict_types=1);
 
 /**
- * A filter selects candidates only. Require both a trusted Bridge sender and an
- * accepted delivery to that same connection. The header check runs before PEEK[]
- * and again with the full message in the mailbox checkpoint transaction.
+ * Only trusted senders may join conversations. An SPF-only campaign candidate
+ * must match both delivery references and goes to a separate, unlinked review.
+ * Check before PEEK[] and again in the mailbox checkpoint transaction.
  *
- * @return array{thread:int,campaignRecipient:int,contact:int,key:string,references:list<string>}|null
+ * @return array{thread:int,campaignRecipient:int,contact:int,key:string,references:list<string>,review?:true}|null
  */
 function messageMonkeyReplyTarget(mysqli $db, array $message, bool $lock = false, bool $manual = false): ?array
 {
@@ -23,7 +23,8 @@ function messageMonkeyReplyTarget(mysqli $db, array $message, bool $lock = false
         return null;
     }
     $auth = inboundEmailSenderAuthentication($message, true);
-    if (!$auth['trusted'] || !in_array($auth['method'], ['proton-internal','proton-dmarc'], true)) return null;
+    $review = $auth['method'] === 'proton-spf-review';
+    if (!$review && (!$auth['trusted'] || !in_array($auth['method'], ['proton-internal','proton-dmarc'], true))) return null;
 
     // A new reply to unrelated mail must not inherit an old match deeper in the chain.
     $parent = null;
@@ -41,6 +42,15 @@ function messageMonkeyReplyTarget(mysqli $db, array $message, bool $lock = false
         }
     }
     if (!$ids || ($parent !== null && !isset($ids[$parent]))) return null;
+    if ($review) {
+        // No ancestor fallback, extra references or relaxed manual-label rules.
+        $fields = inboundEmailHeaderValues($headers, 'References');
+        if ($parent === null || $parentFields[0] !== $parent || count($fields) !== 1
+            || count($ids) !== 1 || count($markers) !== 1) return null;
+        $chain = preg_split('/[ \t]+/', $fields[0]);
+        $marker = array_key_first($markers);
+        if ($chain !== [$marker, $parent] && $chain !== [$marker]) return null;
+    }
     $unmarked = !$manual && !$markers;
     if ($unmarked) {
         // A client may drop our marker. Require a single explicit SES parent, never an
@@ -49,12 +59,16 @@ function messageMonkeyReplyTarget(mysqli $db, array $message, bool $lock = false
         if ($parent === null || $parentFields[0] !== $parent || count($references) > 1
             || stripos($references[0] ?? '', '@replies.message-monkey.invalid') !== false) return null;
     }
-    if (!protonCorrespondenceEnabled($db) || inboundImportWasRecorded($db, $message['deduplication_hash'])) return null;
+    if (!protonCorrespondenceEnabled($db)) return null;
+    // An explicit label can claim an untouched general-mail item. Never bypass an
+    // earlier filing, manual decision, purge or mismatched message body.
+    if (inboundImportWasRecorded($db, $message['deduplication_hash'])
+        && !($manual && $review && claimProtonCorrespondence($db, $message))) return null;
 
     $share = $lock ? ' FOR SHARE' : '';
-    $contacts = $db->execute_query('SELECT id FROM marketing_contacts WHERE audience_id=1
+    $contacts = $db->execute_query('SELECT id,email FROM marketing_contacts WHERE audience_id=1
         AND email=? AND deleted_at IS NULL AND is_archived=0 LIMIT 2'.$share, [$sender])->fetch_all();
-    if (count($contacts) !== 1) return null;
+    if (count($contacts) !== 1 || ($review && strtolower($contacts[0][1]) !== $sender)) return null;
     $contact = (int)$contacts[0][0];
     $parameters = [$contact, audienceDispatchEmailHash($sender), ...array_values($ids)];
     $slots = implode(',', array_fill(0, count($ids), '?'));
@@ -75,6 +89,16 @@ function messageMonkeyReplyTarget(mysqli $db, array $message, bool $lock = false
         WHERE r.audience_id=1 AND r.contact_id=? AND r.email_hash=? AND r.provider_message_id IN ($slots)
             AND r.provider='ses' AND r.state='accepted' AND r.message_id LIKE '<mm-reply-%'".$share,
         $parameters)->fetch_all(MYSQLI_ASSOC);
+
+    if ($review) {
+        if ($personal || count($campaigns) !== 1) return null;
+        $campaign = $campaigns[0];
+        $references = [audienceSesReplyId($campaign['provider_message_id'], (string)$campaign['provider_region']),
+            audienceInboxReplyReference($campaign['message_id'])];
+        if ($references !== [$parent, $marker]) return null;
+        return ['thread'=>0, 'campaignRecipient'=>(int)$campaign['recipient'], 'contact'=>$contact,
+            'key'=>$message['deduplication_hash'], 'references'=>$references, 'review'=>true];
+    }
 
     $threads = $newsletters = $matched = [];
     $confirmed = false;
@@ -98,7 +122,7 @@ function messageMonkeyReplyTarget(mysqli $db, array $message, bool $lock = false
     if ($campaignRecipient) {
         // Repeated replies to the newsletter itself belong to one conversation.
         $existing = $db->execute_query("SELECT id FROM marketing_inbox_threads WHERE audience_id=1
-            AND source='email' AND source_ref=? AND contact_id=? AND sender_email=? LIMIT 2".$share,
+            AND source='email' AND source_ref=? AND contact_id=? AND sender_email=? AND sender_verified=1 LIMIT 2".$share,
             [$campaignRecipient, $contact, $sender])->fetch_all();
         if (!$existing && $threads) return null;
         foreach ($existing as [$thread]) $threads[(int)$thread] = true;
@@ -123,8 +147,10 @@ function storeMessageMonkeyReply(mysqli $db, array $message, array $target): boo
     if (!$db->affected_rows) return false;
     [$text, $attachments, $date] = protonCorrespondenceContent($message);
     $store = new AudienceStore($db, 1, 0, 'Inbox gateway');
+    $verified = empty($target['review']);
     $store->inboxReceive('email', $target['campaignRecipient'], $message['sender_address'], $message['sender_name'],
-        $message['subject'], $text, bin2hex($target['key']), true, $target['references'], $target['thread'],
-        $attachments, inTransaction: true, rfcMessageId: '<'.$message['rfc_message_id'].'>', receivedAt: $date, protonReply: true);
+        $message['subject'], $text, bin2hex($target['key']), $verified, $target['references'], $target['thread'],
+        $attachments, inTransaction: true, rfcMessageId: $verified ? '<'.$message['rfc_message_id'].'>' : '',
+        receivedAt: $date, protonReply: true);
     return true;
 }

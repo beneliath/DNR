@@ -15,7 +15,20 @@ foreach($tags as$tag)if(!empty($tag['archived_at'])&&in_array((int)$tag['id'],ar
 foreach($filters['tags']as$value)$chips[]=['key'=>'tags','value'=>$value,'label'=>'Tag: '.($tagNames[$value]??'Unavailable tag')];
 $pickerSegments=array_values(array_filter($segments,static fn($saved)=>empty($saved['archived_at'])||($segment&&(int)$segment['id']===(int)$saved['id'])));
 foreach($filters['source']as$value)$chips[]=['key'=>'source','value'=>$value,'label'=>'Source: '.($sourceOptions[$value]??$value)];
-if($segment)$chips[]=['key'=>'segment','value'=>'','label'=>$segment['name']];elseif($rules['rules'])$chips[]=['key'=>'rules','value'=>'','label'=>'Advanced Filters'];
+if($segment)$chips[]=['key'=>'segment','value'=>'','label'=>$segment['name']];
+elseif($rules['rules']){
+    $filterLabel='Advanced Filters';
+    $singleRule=count($rules['rules'])===1 ? ($rules['rules'][0]??[]) : [];
+    if(!isset($singleRule['rules']) && ($singleRule['field']??'')==='giving:payment_method' && ($singleRule['period']??'')==='between'){
+        $method=audienceText($singleRule,'value',100);
+        $filterLabel=$method==='any'?'All donors':GIVING_PAYMENT_METHODS[$method].' donors';
+        if($singleRule['operator']==='gross')$filterLabel.=' · Gross';
+        $filterLabel.=' · '.$singleRule['start_date'].' – '.$singleRule['end_date'];
+    }elseif(!isset($singleRule['rules']) && ($singleRule['field']??'')==='giving:schedule' && ($singleRule['operator']??'')==='active'){
+        $filterLabel='Donors with active recurring gifts';
+    }
+    $chips[]=['key'=>'rules','value'=>'','label'=>$filterLabel];
+}
 ?>
 <div class="audience-connections-controls">
 <div class="audience-people-toolbar">
@@ -61,10 +74,18 @@ if($segment)$chips[]=['key'=>'segment','value'=>'','label'=>$segment['name']];el
 </span>
 <span class="audience-count-other" role="group" aria-label="Pending, Cleaned, and Archived Connections">
 <a class="audience-count-pill<?= in_array('pending',$countSelections,true)?' is-selected':'' ?>" data-audience-count="pending" href="<?= $h($url(['archived'=>'0','status'=>['pending']])) ?>"<?= count($countSelections)===1&&in_array('pending',$countSelections,true)?' aria-current="page"':'' ?>><strong><?= number_format((int)($counts['pending']??0)) ?></strong> Pending</a>
-<a class="audience-count-pill<?= in_array('cleaned',$countSelections,true)?' is-selected':'' ?>" data-audience-count="cleaned" href="<?= $h($url(['archived'=>'0','status'=>['cleaned']])) ?>"<?= count($countSelections)===1&&in_array('cleaned',$countSelections,true)?' aria-current="page"':'' ?>><strong><?= number_format((int)$counts['cleaned']) ?></strong> Cleaned</a>
+<a class="audience-count-pill<?= in_array('cleaned',$countSelections,true)?' is-selected':'' ?>" data-audience-count="cleaned" href="<?= $h($url(['archived'=>'0','status'=>['cleaned']])) ?>"<?= count($countSelections)===1&&in_array('cleaned',$countSelections,true)?' aria-current="page"':'' ?>><strong><?= number_format((int)$counts['cleaned']) ?></strong> Cleaned<?php if(!empty($cleanedReviews)): ?> <span class="cleaned-review-badge"><?= number_format(count($cleanedReviews)) ?> to review</span><?php endif; ?></a>
 <a class="audience-count-pill<?= in_array('archived',$countSelections,true)?' is-selected':'' ?>" data-audience-count="archived" href="<?= $h($url(['archived'=>'1'])) ?>"<?= count($countSelections)===1&&in_array('archived',$countSelections,true)?' aria-current="page"':'' ?>><strong><?= number_format((int)($counts['archived']??0)) ?></strong> Archived</a>
 </span>
 </p></div>
+<?php if($canManage && $countStatuses===['cleaned'] && $filters['archived']==='0' && !$segment && !$rules['rules'] && !$filters['q'] && !$filters['tags'] && !$filters['source']): ?>
+<div class="cleaned-review-summary">
+    <?php if(!empty($cleanedReviews)): ?>
+        <span><strong><?= number_format(count($cleanedReviews)) ?> awaiting review</strong> · Each address had a delivery receipt for a different message in the <?= AudienceStore::CLEANED_REVIEW_DAYS ?> days before a hard bounce.</span>
+        <a class="audience-button" href="<?= $h($url(['view'=>'contact','id'=>array_key_first($cleanedReviews)])) ?>">Review Next</a>
+    <?php else: ?><span>No addresses awaiting review</span><?php endif; ?>
+</div>
+<?php endif; ?>
 </div>
 </div>
 <section class="audience-table-card" aria-label="Connections" data-audience-results>
@@ -80,6 +101,9 @@ if($segment)$chips[]=['key'=>'segment','value'=>'','label'=>$segment['name']];el
         <?php if($canManage): ?><td class="selection-cell"><input type="checkbox" data-person-select value="<?= (int)$row['id'] ?>" aria-label="Select <?= $h($row['email']) ?>"></td><?php endif; ?>
         <?php foreach($columns as$key=>$label): ?><td data-column="<?= $h($key) ?>"<?= !in_array($key,$defaultConnectionColumns,true)?' hidden':'' ?>>
             <?php if($key==='email'): ?><a data-connection-link href="<?= $h($url(['view'=>'contact','id'=>$row['id']])) ?>"><?= $h($row['email']) ?></a>
+                <?php if(isset($cleanedReviews[$row['id']])): ?>
+                    <a class="cleaned-review-badge" href="<?= $h($url(['view'=>'contact','id'=>$row['id']])) ?>" aria-label="Review <?= $h($row['email']) ?>">Review</a>
+                <?php endif; ?>
             <?php elseif($key==='tags'): $connectionTags=$rowTags[$row['id']]; foreach(array_slice($connectionTags,0,3)as$tag): ?><a class="audience-tag" href="<?= $h($url(['tags'=>[$tag['id']]])) ?>"><?= $h($tag['name']) ?></a><?php endforeach; ?><?php if(count($connectionTags)>3): ?><a class="audience-more-tags" href="<?= $h($url(['view'=>'contact','id'=>$row['id']])) ?>" aria-label="View <?= count($connectionTags)-3 ?> More Tags" title="<?= $h(implode(', ',array_column(array_slice($connectionTags,3),'name'))) ?>">+ <?= count($connectionTags)-3 ?></a><?php endif; ?>
             <?php elseif(str_starts_with($key,'group:')): foreach($rowGroups[$row['id']]as$group): if((string)$group['category_id']!==substr($key,6))continue; ?><span class="audience-tag" title="<?= $h($group['category']) ?>"><?= $h($group['name']) ?></span><?php endforeach; ?>
             <?php elseif($key==='email_status'): ?><span class="audience-status <?= $h($row[$key]) ?>"><?= $h(\Dnr\Domain\ReferenceData::label($row[$key])) ?></span>

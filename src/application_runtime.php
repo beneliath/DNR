@@ -274,6 +274,78 @@ function applicationRequestId(): string
     return $request_id;
 }
 
+/** Only fixed labels, numeric transfer data and opaque identifiers may leave the SES worker. */
+function applicationSesLogFields(array $context): array
+{
+    $fields = [];
+    if (in_array($context['operation'] ?? null, ['GetAccount','GetCallerIdentity','GetEmailIdentity',
+        'GetConfigurationSet','GetConfigurationSetEventDestinations','SendEmail'], true)) {
+        $fields['operation'] = $context['operation'];
+    }
+    if (is_int($context['http_status'] ?? null) && $context['http_status'] >= 100 && $context['http_status'] <= 599) {
+        $fields['http_status'] = $context['http_status'];
+    }
+    if (is_string($context['region'] ?? null) && preg_match('/\A[a-z]{2}-(?:gov-)?[a-z]{3,12}-[0-9]\z/', $context['region'])) {
+        $fields['region'] = $context['region'];
+    }
+    if (is_string($context['aws_request_id'] ?? null)
+        && preg_match('/\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/i', $context['aws_request_id'])) {
+        $fields['aws_request_id'] = $context['aws_request_id'];
+    }
+    // AWS codes come from the response body. Do not pass through arbitrary strings.
+    if (in_array($context['aws_code'] ?? null, [
+        'AccessDenied','AccessDeniedException','AccountSuspendedException','BadRequestException',
+        'ExpiredToken','ExpiredTokenException','InternalError','InternalFailure','InternalServerError',
+        'InternalServerException','InvalidClientTokenId','InvalidSignatureException','LimitExceededException',
+        'MailFromDomainNotVerifiedException','MessageRejected','NotFoundException','RequestExpired',
+        'RequestTimeout','RequestTimeoutException','ResourceNotFoundException','SendingPausedException',
+        'ServiceUnavailable','ServiceUnavailableException','SignatureDoesNotMatch','Throttling',
+        'ThrottlingException','TooManyRequestsException','UnrecognizedClientException','ValidationException',
+    ], true)) {
+        $fields['aws_code'] = $context['aws_code'];
+    }
+    if (is_bool($context['connection_error'] ?? null)) {
+        $fields['connection_error'] = $context['connection_error'];
+    }
+    if (in_array($context['transport_exception'] ?? null, [
+        \GuzzleHttp\Exception\ConnectTimeoutException::class, \GuzzleHttp\Exception\ConnectException::class,
+        \GuzzleHttp\Exception\NetworkTimeoutException::class, \GuzzleHttp\Exception\NetworkException::class,
+        \GuzzleHttp\Exception\ResponseTimeoutException::class, \GuzzleHttp\Exception\ResponseTransferException::class,
+        \GuzzleHttp\Exception\ResponseException::class, \GuzzleHttp\Exception\RequestException::class,
+    ], true)) {
+        $fields['transport_exception'] = substr($context['transport_exception'], strlen('GuzzleHttp\\Exception\\'));
+    }
+    foreach (['curl_errno','ssl_verify_result'] as $key) {
+        if (is_int($context[$key] ?? null) && $context[$key] >= 0 && $context[$key] <= 65535) {
+            $fields[$key] = $context[$key];
+        }
+    }
+    foreach (['namelookup_time','connect_time','appconnect_time','starttransfer_time','total_time',
+              'size_upload','size_download'] as $key) {
+        $value = $context[$key] ?? null;
+        if ((is_int($value) || is_float($value)) && is_finite($value) && $value >= 0) {
+            $fields[$key] = $value;
+        }
+    }
+    if (($fields['operation'] ?? null) === 'SendEmail') {
+        if (in_array($context['lane'] ?? null, ['campaign','test','inbox','inbox-alert','audience-alert',
+            'confirmation','subscription-notice'], true)) {
+            $fields['lane'] = $context['lane'];
+            $id = $context['lane'] === 'campaign' ? 'recipient_id' : 'service_mail_id';
+            if (is_int($context[$id] ?? null) && $context[$id] > 0) $fields[$id] = $context[$id];
+        }
+        if (is_string($context['attempt_fingerprint'] ?? null)
+            && preg_match('/\A[0-9a-f]{24}\z/', $context['attempt_fingerprint'])) {
+            $fields['attempt_fingerprint'] = $context['attempt_fingerprint'];
+        }
+        if (in_array($context['outcome'] ?? null, ['throttled','setup','permission','rejected','uncertain',
+            'invalid_receipt','receipt_storage_failed'], true)) {
+            $fields['outcome'] = $context['outcome'];
+        }
+    }
+    return $fields;
+}
+
 /** @param array<string, mixed> $context */
 function applicationLog(string $level, string $message, array $context = []): void
 {
@@ -312,21 +384,7 @@ function applicationLog(string $level, string $message, array $context = []): vo
         }
     }
     if (in_array($record['event'], ['ses.failed','ses.verification_failed'], true)) {
-        // Keep the operation and opaque AWS correlation ID, never arbitrary provider text.
-        if (in_array($context['operation'] ?? null, ['GetAccount','GetCallerIdentity','GetEmailIdentity',
-            'GetConfigurationSet','GetConfigurationSetEventDestinations','SendEmail'], true)) {
-            $record['operation'] = $context['operation'];
-        }
-        if (is_int($context['http_status'] ?? null) && $context['http_status'] >= 100 && $context['http_status'] <= 599) {
-            $record['http_status'] = $context['http_status'];
-        }
-        if (is_string($context['region'] ?? null) && preg_match('/\A[a-z]{2}-(?:gov-)?[a-z]{3,12}-[0-9]\z/', $context['region'])) {
-            $record['region'] = $context['region'];
-        }
-        if (is_string($context['aws_request_id'] ?? null)
-            && preg_match('/\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/i', $context['aws_request_id'])) {
-            $record['aws_request_id'] = $context['aws_request_id'];
-        }
+        $record += applicationSesLogFields($context);
     }
     if ($record['event'] === 'smtp.final_ack') {
         if (in_array($context['outcome'] ?? '', ['accepted','rejected','timeout','disconnect','progress_failure','write_failure'], true)) {

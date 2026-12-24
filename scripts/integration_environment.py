@@ -419,13 +419,15 @@ def main():
                     print('Running ' + suite, flush=True)
                     run_audience_suite(compose, env, suite)
                 if sys.argv[1:] == ['audience-ses']:
-                    run_audience_suite(compose, env, 'audience_ses_alert_admin_fixture.php')
+                    passes = str(max(1, min(8, int(os.environ.get('DNR_SES_BENCHMARK_PASSES', '1')))))
+                    benchmark = ['-e', 'DNR_SES_BENCHMARK_PASSES=' + passes]
+                    run_audience_suite(compose, env, 'audience_ses_alert_admin_fixture.php', benchmark)
                     subprocess.run(compose + ['run', '--rm', '--no-deps', '--entrypoint', 'php',
                         '-e', 'DNR_INTEGRATION_TEST=1', '-e', 'DNR_INTEGRATION_TARGET=disposable',
                         '-e', 'MYSQL_USER=dnrmaildispatch', '-e', 'MYSQL_PASSWORD_FILE=/run/secrets/test_dispatch_password',
                         '-v', values['DNR_MYSQL_MAIL_DISPATCH_PASSWORD_FILE']+':/run/secrets/test_dispatch_password:ro',
                         # Synthetic production recipient fixtures with an injected fake SES client.
-                        '-e', 'DNR_OUTBOUND_EMAIL_POLICY_REQUIRED=0',
+                        '-e', 'DNR_OUTBOUND_EMAIL_POLICY_REQUIRED=0', *benchmark,
                         'web', '/opt/dnr/tests/audience_delivery_worker_privileges_test.php'], cwd=ROOT, env=env, check=True)
                     return
                 subprocess.run(compose + ['run', '--rm', '--no-deps', '--entrypoint', 'php',

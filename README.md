@@ -725,6 +725,27 @@ gift. Select a linked row to open the donor’s **Giving** tab in a new browser
 tab with the posted gift highlighted. **Lifetime Giving** includes posted
 net gifts across all dates and excludes pending ACH payments.
 
+### Opening donor segments from the Giving Dashboard
+
+Choose a period and select **Apply**. These links open **Connections** in a
+new tab and leave the dashboard in place.
+
+- Select anywhere on **Donations** to see the donors for the selected period.
+  The prior count is for comparison.
+- In **Gifts by Payment Method**, hover over a label or slice to highlight
+  both. Select either one to see donors who used that method during the
+  period. With a keyboard, tab to the label and press Enter. **Gross**
+  includes only gifts with recorded gross amounts and fees. **Net** also
+  includes gifts without fee details. Both include matching pending ACH gifts.
+- Under **Recurring Gifts**, select anywhere on **Active Schedules** to
+  see donors with a current active schedule, regardless of the report dates.
+
+Each matching connection appears once, including archived connections.
+Unmatched gifts and schedules can contribute to totals but have no connection
+to open. Use **Edit Filters** to adjust the criteria or **Save as Segment**
+to reuse them. A saved segment follows the rules as records change. Email
+consent, archive status and delivery checks still apply.
+
 ### Sharing and assigning MessageMonkey email
 
 In **MessageMonkey → Inbox**, open a conversation outside Trash linked to an
@@ -836,6 +857,9 @@ the original in Proton.
 #### Sending and matching replies
 
 Use **Reply** and **Send Reply** in MessageMonkey to keep the thread together.
+In a campaign, **From → Name** controls the display name readers see.
+Use a person or organization name and check the address in a test message.
+Changing the display name leaves reply routing unchanged.
 Amazon SES delivers outgoing MessageMonkey mail. When the verified SES sender
 matches the configured correspondence address, new Inbox messages and
 newsletters use that address for both **From** and **Reply-To**. A connection
@@ -850,7 +874,7 @@ is absent, `References` must contain both an SES ID and a MessageMonkey
 tracking reference. A reply to unrelated SES mail can therefore get the
 Proton label without appearing in MessageMonkey.
 
-The worker requires a [verified Proton sender](#proton-sender-authentication-incident-fix-and-verification)
+Automatic linking requires a [verified Proton sender](#proton-sender-authentication-incident-fix-and-verification)
 (internal mail or external mail that passed DMARC) matching exactly one active
 connection. It checks the original SES delivery ID against a tracked send
 accepted by SES for that same connection. The route must still be enabled.
@@ -860,6 +884,15 @@ Some mail apps drop that extra reference. A single, explicit `In-Reply-To`
 can still identify exactly one accepted delivery. An old ID buried in a
 quoted thread, the subject, a familiar display name or a conflicting reference
 cannot establish a match. Unrelated and ambiguous candidates stay out of Inbox.
+
+When Proton reports an SPF pass and a DMARC result of `none`, a direct
+campaign reply can appear separately in **Needs Review**. The sender address,
+regional SES parent ID and tracking reference must all match one accepted
+campaign send to an active connection. Check the suggested name, address
+and campaign before choosing **Confirm & Link**. This files the reply on the
+profile and moves it to **To Do**. The sender remains unverified. No email is
+sent and subscription preferences stay unchanged. Older unverified messages
+without this evidence still use **Review Sender**.
 
 A verified incoming reply moves the original conversation to **To Do**, even
 from **Done** or **Trash**. The first reply to a tracked newsletter delivery
@@ -1154,12 +1187,16 @@ it does not authenticate the person named in `From`.
 **Implementation.** The Proton sidecar retains the checksum-pinned official 3.25.0 package and uses
 a narrowly adapted backend built from the separately checksum-pinned 3.25.0 source archive. The
 adapter lives in `docker/proton-bridge-auth/`; its installation script inserts one call at the end of
-upstream `getMessageHeader()`. The backend reports `3.25.0+dnr.1`. Its decision uses the authenticated
-Proton API's `MessageMetadata.Flags` and `Sender`, rather than interpreting incoming `X-Pm-*` or
-sender-supplied `Authentication-Results` headers:
+upstream `getMessageHeader()`. The backend reports `3.25.0+dnr.1`. Only the authenticated
+Proton API's `MessageMetadata.Flags` and `Sender` can establish sender verification.
 
 - A received message marked both **Internal** and **E2E** gets an `internal` assertion.
 - Other received messages marked **DMARCPass** get a `dmarc` assertion.
+- For eligible external mail, the Bridge also checks the leading Proton
+  authentication results in the API headers before the MIME merge. Explicit
+  SPF pass and DMARC none for the sender domain can produce a signed
+  `spf-review` hint. This hint never grants sender verification or automatic
+  linking. The app requires the updated Bridge for new suggestions.
 - Imported mail, messages with **DMARCFail**, and messages flagged as spam or phishing get an
   `unverified` assertion, even if other flags claim success. Drafts and sent-only items also remain
   unverified. SPF failure alone does not override a DMARC pass, because DKIM can satisfy DMARC.

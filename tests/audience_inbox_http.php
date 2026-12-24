@@ -650,7 +650,8 @@ try {
         && str_starts_with(audienceCampaignMessageId($replySnapshot,'flow'),'<mm-reply-')
         && str_starts_with(audienceCampaignMessageId($replySnapshot,'resend'),'<mm-reply-'),
         'Newsletters, flow sends and resends preserve the public reply choice');
-    $fixtureDelivery=(int)$conn->query("SELECT id FROM marketing_campaign_deliveries WHERE audience_id=1 AND state='completed' LIMIT 1")->fetch_column();
+    $fixtureDelivery=(int)$conn->query("SELECT d.id FROM marketing_campaign_deliveries d JOIN marketing_campaigns p
+        ON d.campaign_id=p.id AND d.audience_id=p.audience_id WHERE d.audience_id=1 AND d.state='completed' AND p.deleted_at IS NULL LIMIT 1")->fetch_column();
     foreach (['main'=>'tracked','resend'=>'disabled'] as $phase=>$tracking) {
         if ($tracking==='disabled') $replySnapshot['reply_to']='';
         $campaignMid=audienceCampaignMessageId($replySnapshot,'mm');
@@ -662,7 +663,12 @@ try {
             (audience_id,delivery_id,contact_id,email_hash,context_ciphertext,token_hash,message_id,state,next_attempt_at,phase,provider,provider_region,provider_message_id)
             VALUES (1,?,?,?,'',?,?,'accepted',UTC_TIMESTAMP(),?,'ses','us-east-1',?)",
             [$fixtureDelivery,$readerId,audienceDispatchEmailHash($reader),hash('sha256','reply-'.$tracking),$campaignMid,$phase,'newsletter-'.$tracking]);
+        if ($tracking==='tracked') {
+            $reviewRecipient=(int)$conn->insert_id;
+            $reviewRefs=[audienceSesReplyId('newsletter-tracked','us-east-1'),audienceInboxReplyReference($campaignMid)];
+        }
     }
+    require __DIR__.'/audience_campaign_reply_review_http.php';
 } finally {
     $conn->execute_query('UPDATE marketing_ses_settings SET from_email=?,production_access=?,check_state=?,checked_at=? WHERE audience_id=1',
         [$priorSes['from_email'],$priorSes['production_access'],$priorSes['check_state'],$priorSes['checked_at']]);

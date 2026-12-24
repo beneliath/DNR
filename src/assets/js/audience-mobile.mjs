@@ -71,6 +71,15 @@ export function wireAudienceMobile() {
                 remember(table, 'data-mm-card-table', '');
                 remember(table, 'role', 'table');
                 for(const body of table.tBodies)remember(body,'role','rowgroup');
+                // Move an inline sort control before hiding the headers. Keep the date
+                // label on the cards and the original control's form and listeners.
+                const existingSort = table.dataset.mmSortControl && document.getElementById(table.dataset.mmSortControl);
+                const headerSort = existingSort && table.tHead.contains(existingSort);
+                if (headerSort) {
+                    const label = document.createTextNode(existingSort.closest('th')?.getAttribute('aria-label') || '');
+                    existingSort.replaceWith(label);
+                    cleanups.push(() => label.replaceWith(existingSort));
+                }
                 for(const head of heads){
                     remember(head,'aria-label',head.textContent.trim() || ($('input[type=checkbox]',head)?'Selection':'Actions'));
                     for(const control of $$('a,button,input,select',head)){
@@ -94,7 +103,7 @@ export function wireAudienceMobile() {
                 }
                 // Keep sorting available when the desktop table headings are folded away.
                 const sorts = $$('thead a[href],thead button[popovertarget],thead button[data-interaction-sort]', table);
-                const existingSort = table.dataset.mmSortControl && document.getElementById(table.dataset.mmSortControl);
+                if (headerSort) tools.append(existingSort);
                 if (sorts.length && !existingSort) {
                     const label = document.createElement('label'); label.textContent = 'Sort';
                     const select = document.createElement('select');
