@@ -14,6 +14,18 @@ function expectMattermost(bool $condition, string $message): void
     }
 }
 
+putenv('DNR_PUBLIC_BASE_URL=https://moed.example.test');
+$task = ['id' => 17, 'title' => 'Collect receipts', 'subject_type' => 'engagement', 'engagement_id' => 3,
+    'status' => 'open', 'priority' => 'normal', 'due_date' => null, 'waiting_on' => null,
+    'assignee_username' => null, 'updated_at' => '2026-01-01 00:00:00'];
+$closeout = $task + ['template_key' => EVENT_CLOSEOUT_TASK_KEY];
+expectMattermost(
+    mattermostTaskPayload($closeout + ['financial_report_finalized' => 0], 'editor')['allowed_actions'] === ['assign_to_me', 'start']
+        && in_array('complete', mattermostTaskPayload($closeout + ['financial_report_finalized' => 1], 'editor')['allowed_actions'], true)
+        && in_array('complete', mattermostTaskPayload($task, 'editor')['allowed_actions'], true),
+    'Complete should be unavailable only for outstanding financial closeouts.'
+);
+
 $root = dirname(__DIR__);
 $migration = file_get_contents($root . '/migrations/20260831_add_mattermost_integration.sql');
 $emailMigration = file_get_contents($root . '/migrations/20260901_add_mattermost_email_workflow.sql');

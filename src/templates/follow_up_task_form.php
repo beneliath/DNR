@@ -8,6 +8,9 @@ $task_selected_record = is_array($task_selected_record ?? null) ? $task_selected
 $task_return_to = (string) ($task_return_to ?? 'tasks.php');
 $task_inactive_subject = is_array($task_inactive_subject ?? null) ? $task_inactive_subject : null;
 $task_statuses = followUpTaskStatuses();
+if (!empty($task_needs_closeout) && empty($task_completed_before_closeout)) {
+    unset($task_statuses['completed']);
+}
 $task_priorities = followUpTaskPriorities();
 $task_selected_status = (string) ($task_form_values['status'] ?? 'open');
 $task_selected_priority = (string) ($task_form_values['priority'] ?? 'normal');
@@ -46,6 +49,11 @@ $task_selected_label = $task_selected_subject === 'general'
                 <input type="text" id="task-title" name="title" maxlength="255" required value="<?php echo htmlspecialchars($task_form_values['title'] ?? '', ENT_QUOTES, 'UTF-8'); ?>">
             </div>
             <div class="form-group">
+                <?php if (!empty($task_closeout_engagement_id)): ?>
+                <label for="task-closeout-engagement">Related Record</label>
+                <input type="text" id="task-closeout-engagement" readonly value="<?= htmlspecialchars($task_selected_label, ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="subject" value="<?= htmlspecialchars($task_selected_subject, ENT_QUOTES, 'UTF-8') ?>">
+                <?php else: ?>
                 <label for="task-subject"<?php echo $task_require_engagement_subject ? ' class="required"' : ''; ?>><?php
                     if ($task_require_engagement_subject) {
                         echo '<span aria-hidden="true">*</span>';
@@ -70,6 +78,7 @@ $task_selected_label = $task_selected_subject === 'general'
                     <?php endif; ?>
                 </select>
                 <noscript><p class="field-help">Enable JavaScript to search for another related record.</p></noscript>
+                <?php endif; ?>
             </div>
         </div>
         <?php if (!empty($task_inbox_url)): ?>
@@ -123,7 +132,18 @@ $task_selected_label = $task_selected_subject === 'general'
                 </select>
             </div>
         </div>
+        <?php if (!empty($task_needs_closeout)): ?>
+            <?php if (empty($task_closeout_engagement_id)): ?>
+                <p class="field-help">Link this task to its engagement so finalizing the financial report can complete it automatically.</p>
+            <?php elseif ($task_completed_before_closeout): ?>
+                <p class="field-help">This task was marked completed before the report was finalized. <a href="view_engagement.php?id=<?= $task_closeout_engagement_id ?>#financial-closeout">Financial Closeout</a> is still pending.</p>
+            <?php else: ?>
+                <p class="field-help">This task completes automatically when you finalize the report in <a href="view_engagement.php?id=<?= $task_closeout_engagement_id ?>#financial-closeout">Financial Closeout</a>.</p>
+            <?php endif; ?>
+            <p class="field-help" id="task-cancel-closeout-note"<?= $task_selected_status === 'canceled' ? '' : ' hidden' ?>>Reopen this task before finalizing if it is due on or before the last dated presentation.</p>
+        <?php else: ?>
         <p class="field-help" id="task-cancel-closeout-note"<?php echo $task_selected_status === 'canceled' ? '' : ' hidden'; ?>>Canceling a task removes it from active work. For engagement tasks under the closeout policy, a task due on or before the last dated presentation must still be marked Completed before the event can be financially finalized. Check the event closeout before canceling pre-event work.</p>
+        <?php endif; ?>
         <div class="form-group" id="task-waiting-on-group"<?php echo $task_selected_status === 'waiting' ? '' : ' hidden'; ?>>
             <label for="task-waiting-on">Waiting On</label>
             <input type="text" id="task-waiting-on" name="waiting_on" maxlength="255" value="<?php echo htmlspecialchars($task_form_values['waiting_on'] ?? '', ENT_QUOTES, 'UTF-8'); ?>" placeholder="Person, organization, or missing decision">

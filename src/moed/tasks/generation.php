@@ -40,7 +40,8 @@ function generateStandardTaskForOpenEngagements(
         // ordering against concurrent closeout, archive, date and owner changes.
         // Existing copies (including archived/completed ones) are left untouched.
         $needsSchedule = (int) ($template['template_key'] === EVENT_CONFIRM_PRESENTATIONS_TASK_KEY);
-        $isPresentationTask = (int) ($needsSchedule || strcasecmp($template['title'], EVENT_PRESENTATION_TASK_TITLE) === 0);
+        $isPresentationTask = (int) ($needsSchedule || (!isFinancialCloseoutTask($template)
+            && strcasecmp($template['title'], EVENT_PRESENTATION_TASK_TITLE) === 0));
         $scheduled = SCHEDULED_PRESENTATION_SQL;
         $insert = $conn->prepare(
             "INSERT INTO follow_up_tasks

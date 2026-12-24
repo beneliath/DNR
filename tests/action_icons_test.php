@@ -54,8 +54,9 @@ expectActionIcon(
     'Assign to Me should appear after the Work Queue action icons.'
 );
 expectActionIcon(str_contains($task_source, "actionIconSvg('start')"), 'Start task controls should render the shared play icon.');
-expectActionIcon(str_contains($task_source, 'aria-label="Complete Task"'), 'Complete task controls should have an accessible name.');
-expectActionIcon(str_contains($task_source, "actionIconSvg('complete')"), 'Complete task controls should render the shared completion icon.');
+$completion_source = file_get_contents(__DIR__ . '/../src/templates/task_completion_action.php');
+expectActionIcon(str_contains($completion_source, 'aria-label="Complete Task"'), 'Complete task controls should have an accessible name.');
+expectActionIcon(str_contains($completion_source, "actionIconSvg('complete')"), 'Complete task controls should render the shared completion icon.');
 expectActionIcon(str_contains($task_source, 'aria-label="Reopen Task"'), 'Reopen task controls should have an accessible name.');
 expectActionIcon(
     str_contains($task_source, 'data-tooltip="Reopen"')
@@ -64,6 +65,11 @@ expectActionIcon(
 );
 
 $context_task_source = file_get_contents(__DIR__ . '/../src/templates/follow_up_task_section.php');
+expectActionIcon(
+    str_contains($task_source, 'task_completion_action.php') && str_contains($context_task_source, 'task_completion_action.php')
+        && str_contains($completion_source, 'aria-label="View Financial Closeout"'),
+    'Both task lists should offer the same accessible financial closeout action.'
+);
 expectActionIcon(
     str_contains($context_task_source, 'class="action-button action-icon-button edit-button"')
         && str_contains($context_task_source, 'aria-label="Edit Task"')

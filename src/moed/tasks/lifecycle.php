@@ -36,6 +36,17 @@ function requireUnarchivedFollowUpTask(array $task): void
     }
 }
 
+/** Recheck under the engagement and task locks, including after a bulk preview. */
+function requireFollowUpTaskCompletionAllowed(mysqli $conn, array $task): void
+{
+    if (isFinancialCloseoutTask($task) && !$conn->execute_query(
+        'SELECT 1 FROM engagement_financial_reports WHERE engagement_id = ? FOR SHARE',
+        [$task['engagement_id']]
+    )->fetch_row()) {
+        throw new InvalidArgumentException('Finalize the financial report for this engagement to complete this task automatically.');
+    }
+}
+
 function setFollowUpTaskStatus(
     mysqli $conn,
     $task_id,
@@ -81,6 +92,9 @@ function setFollowUpTaskStatus(
         }
 
         requireUnarchivedFollowUpTask($task);
+        if ($status === 'completed') {
+            requireFollowUpTaskCompletionAllowed($conn, $task);
+        }
         $completed_by = $status === 'completed' ? $actor_user_id : null;
         $completed_at = $status === 'completed' ? gmdate('Y-m-d H:i:s') : null;
         if ($status === 'completed' && $task['status'] === 'completed') {
