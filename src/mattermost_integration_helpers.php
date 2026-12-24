@@ -413,7 +413,8 @@ function mattermostTaskPayload(array $task, string $role): array
         if ($task['status'] === 'open') {
             $allowedActions[] = 'start';
         }
-        if (in_array($task['status'], ['open', 'in_progress', 'waiting'], true)) {
+        if (in_array($task['status'], ['open', 'in_progress', 'waiting'], true)
+            && !followUpTaskNeedsFinancialCloseout($task)) {
             $allowedActions[] = 'complete';
         }
         if (in_array($task['status'], ['completed', 'canceled'], true)) {

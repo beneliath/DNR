@@ -92,16 +92,10 @@ $context_status_labels = followUpTaskStatuses();
                 <?php if ($context_task_can_manage): ?>
                 <div class="context-task-actions">
                     <a href="<?php echo htmlspecialchars($context_edit_url, ENT_QUOTES, 'UTF-8'); ?>" class="action-button action-icon-button edit-button" aria-label="Edit Task" title="Edit" data-tooltip="Edit"><?php echo actionIconSvg('edit'); ?></a>
-                    <form method="post" action="tasks.php">
-                        <?php echo csrfInput(); ?>
-                        <input type="hidden" name="action" value="set_status">
-                        <input type="hidden" name="status" value="completed">
-                        <input type="hidden" name="task_id" value="<?php echo (int) $context_task['id']; ?>">
-                        <input type="hidden" name="task_version" value="<?php echo htmlspecialchars($context_task['updated_at'], ENT_QUOTES, 'UTF-8'); ?>">
-                        <input type="hidden" name="return_to" value="<?php echo htmlspecialchars($context_task_return_to, ENT_QUOTES, 'UTF-8'); ?>">
-                        <button type="submit" class="action-button action-icon-button complete-button" aria-label="Complete Task" title="Complete" data-tooltip="Complete"><?php echo actionIconSvg('complete'); ?></button>
-                    </form>
                     <?php
+                    $completion_task = $context_task;
+                    $completion_task_return_to = $context_task_return_to;
+                    include __DIR__ . '/task_completion_action.php';
                     $archive_task = $context_task;
                     $archive_task_return_to = $context_task_return_to;
                     include __DIR__ . '/task_archive_action.php';

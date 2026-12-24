@@ -111,20 +111,20 @@
       "entry": "Tasks → + New Task, or event → Tasks → Add Task. For an existing task use Edit Task.",
       "condition": "Use Change Record to open the Find a Related Record dialog. Type at least three characters, then choose a result. Searching alone does not change the selection. Cancel, Escape, or clicking outside the dialog keeps the selected record. Waiting On appears when Status is Waiting. Assigned To changes ownership; the check-mark completes work.",
       "source_files": {
-        "templates/follow_up_task_form.php": "f6981cbca25e3d32902cec1d443f9ebbd21d4433617ebb7c7668cef77cc086f7",
+        "templates/follow_up_task_form.php": "f6c44d12ced533dbdea3f6daef592e23969dd8d76b95ceaf15fc6632e78a9b27",
         "add_task.php": "3fd6b9b12aca4de14a52e24392fb3634f16b9ee4cf0052a903baba386744d7cf",
-        "edit_task.php": "3c648a50aab0e1f689cf330e5c639e8251ecc5d4d7b412a88445e96d5a77221f",
+        "edit_task.php": "656f4eea432f1e600957692e92cdd98009954bfc6a265b3c7fa7aa31f86b5e86",
         "assets/js/task-form.js": "b7ece3b8d1e70806f1b2e3dd2b14fd96480ce5f9fd1e4dad02489ccdbf265299",
         "follow_up_task_helpers.php": "de5a0ba8a1caac0158c26e943479b2de541d57e006b3ce114df18d927c3a6301",
-        "moed/tasks/generation.php": "cfe3aef866b6e2fdfea97c77c8e74bfebe3b3d5f8fea25811218e6d231b65578",
+        "moed/tasks/generation.php": "7ef92aa7de719b2f540b911dab8d11a48c903df5f7de08b4fc4de8380c9727dc",
         "moed/tasks/input.php": "261dd850ef0126150e637c46038dd30111222a759e50b6b1b5a1ce017025737a",
-        "moed/tasks/lifecycle.php": "9f2a415061ae9536e82669a6ec04a7f28000b69b1ff9d583c3426cf28d99619a",
+        "moed/tasks/lifecycle.php": "71e8e0f72608885bd7367dea93449064ac9c57b25b9a6bfb244369e6b4c3eec6",
         "moed/tasks/policy.php": "7defc234fe2b0eac7e6f49ef527c658563bab98b06bf688ca10ecbae0d13ba0d",
         "moed/tasks/presentation.php": "989e8e72424a3ea1eb3639c16cfdf12c875219334fe6af5d1dee441ed194d049",
-        "moed/tasks/repository.php": "ef7f2be17302fc93a4664b33815f4e60d599c3a4156dff72922c1a2076cc8355",
+        "moed/tasks/repository.php": "a41c81862ec490c8bb3d57f354b92a959fac844db313c0cf006ea23358db261a",
         "moed/tasks/subjects.php": "321813d237cefe7f31e6b36cfc151a554d32a46a1ff0b0d861507b304bf6fd6e",
         "moed/tasks/templates.php": "5df81cd25625fe0ede008f248a5de9459628627b1c24cc5c8c3968285fcfc4ff",
-        "moed/tasks/activity.php": "6c39d3c67bb433066e27f16ee945ac57318601ab1c39e9557530b16e3488bd07",
+        "moed/tasks/activity.php": "9ed7de912a5ee2b360d0c5cfaab7b0f28976c19f09cfe8120f9b2d4f42234fa8",
         "assets/js/date-picker.mjs": "f2eb49279a81ba810499b12deea80c3ddfe15d342dc8bd651c76275636a0f4c2"
       },
       "controls": {
@@ -138,7 +138,7 @@
         },
         "task-related": {
           "label": "Related Record",
-          "selector": "#task-selected-record, #task-record-search-dialog"
+          "selector": "#task-selected-record, #task-record-search-dialog, #task-closeout-engagement"
         },
         "task-change-record": {
           "label": "Change Record",
@@ -180,7 +180,7 @@
       "facts": [
         "Waiting does not lock a task's status. Waiting on is required when saving a task whose new Status is Waiting. It is not required merely because the task used to be Waiting; changing to another status clears that description.",
         "The coach does not receive field contents or validation-message text. It cannot know which field caused a failure from the page name or a generic error flag; ask for the displayed error when diagnosing.",
-        "Saving or restoring an active presentation completes the generated Populate event record with one or more presentations task. Saving the final financial report completes the generated Complete the event financial closeout task. Receipt drafts leave it open."
+        "Saving or restoring an active presentation completes the generated Populate event record with one or more presentations task. The built-in financial closeout task stays linked to its engagement. Completed is unavailable until the financial report is finalized. Finalizing completes the task automatically. Saving a draft leaves it open."
       ],
       "guidance_rules": [
         {
@@ -315,8 +315,9 @@
       "entry": "Tasks → + New Task, or event → Tasks → Add Task.",
       "condition": "Select Tasks before using the Add Task link inside its panel.",
       "source_files": {
-        "tasks.php": "c4b56fc6af8b7c669839468a3d9b24ed45d4c5ca3bc83a03e697a65dbc023500",
-        "view_engagement.php": "61ffb8ba67ac7cfda7b032152c260623308259ca189a98cb7067162682d807de"
+        "tasks.php": "f30569904254b341a98318abcdc0eb583cda40ee37f9cc22050cd481f4123607",
+        "view_engagement.php": "61ffb8ba67ac7cfda7b032152c260623308259ca189a98cb7067162682d807de",
+        "templates/task_completion_action.php": "e84cb69d8295619fbf16870e3a6dac85ca5b48b7eba660e0de9e92e878578196"
       },
       "controls": {
         "tasks-tab": {
@@ -335,7 +336,8 @@
       "facts": [
         "Completed is a task status; Archived is a separate flag. Completing a task does not automatically archive or delete it.",
         "Completed or canceled shows finished tasks that have not been archived. Archived is a separate view. A completed task can stay visible for reference.",
-        "The green check-mark on Tasks completes the task immediately and offers Undo; it is not an assignment control. Assigned to is in Edit Task."
+        "The green check-mark on Tasks completes the task immediately and offers Undo; it is not an assignment control. Assigned to is in Edit Task.",
+        "For a pending financial closeout task, select View Financial Closeout and finalize the report. Bulk completion skips this task."
       ]
     },
     "reimbursement-expense": {

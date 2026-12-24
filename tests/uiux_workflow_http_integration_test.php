@@ -139,6 +139,52 @@ try {
     $saved = $request($path, $fields + ['action' => 'save_draft']);
     expectUiuxHttp($saved['status'] === 302 && $readCloseoutTask() === $pendingTask,
         'Partial receipt drafts must leave the closeout task pending');
+
+    $queuePath = 'tasks.php?scope=everyone&subject_type=engagement&subject_id=' . $engagementId;
+    $engagementPath = 'view_engagement.php?id=' . $engagementId;
+    foreach ([$queuePath, $engagementPath] as $taskPath) {
+        $page = $request($taskPath);
+        expectUiuxHttp($page['status'] === 200 && str_contains($page['body'], 'Closeout with overridden due date')
+            && str_contains($page['body'], 'href="' . $engagementPath . '#financial-closeout"')
+            && !str_contains($page['body'], 'aria-label="Complete Task"'),
+            'The only active task should link to financial closeout instead of offering manual completion on ' . $taskPath);
+    }
+    $editPath = 'edit_task.php?id=' . $closeoutTaskId;
+    $edit = $request($editPath);
+    expectUiuxHttp($edit['status'] === 200 && !str_contains($edit['body'], '<option value="completed"')
+        && str_contains($edit['body'], 'href="' . $engagementPath . '#financial-closeout"')
+        && uiuxHidden($edit['body'], 'subject') === 'engagement:' . $engagementId,
+        'The edit form should explain automatic completion and preserve the linked engagement');
+    $taskPost = ['csrf_token' => uiuxHidden($edit['body'], 'csrf_token'),
+        'task_version' => $pendingTask['updated_at'], 'status' => 'completed'];
+    $completionError = 'Finalize the financial report for this engagement';
+    $quick = $request('tasks.php', $taskPost + ['action' => 'set_status', 'task_id' => $closeoutTaskId]);
+    expectUiuxHttp($quick['status'] === 302 && str_contains($request($queuePath)['body'], $completionError)
+        && $readCloseoutTask() === $pendingTask, 'A direct completion request must leave the waiting reminder untouched');
+    $editPost = $taskPost + ['save_task' => '1', 'title' => 'Edited title', 'subject' => 'engagement:' . $engagementId,
+        'template_key' => '', 'financial_report_finalized' => '1'];
+    $rejected = $request($editPath, $editPost);
+    expectUiuxHttp($rejected['status'] === 200 && str_contains($rejected['body'], $completionError)
+        && $readCloseoutTask() === $pendingTask, 'Task edits must use the stored template and final report');
+    $rejected = $request($editPath, array_replace($editPost, ['subject' => 'general', 'status' => 'open']));
+    expectUiuxHttp($rejected['status'] === 200 && str_contains($rejected['body'], 'must stay linked')
+        && $readCloseoutTask() === $pendingTask, 'The closeout reminder must stay with its engagement');
+
+    $conn->execute_query("INSERT INTO follow_up_tasks (title, subject_type, engagement_id, created_by)
+        VALUES ('Complete the event financial closeout', 'engagement', ?, ?)", [$engagementId, $userId]);
+    $ordinaryTaskId = (int) $conn->insert_id;
+    $ordinaryVersion = $conn->execute_query('SELECT updated_at FROM follow_up_tasks WHERE id=?', [$ordinaryTaskId])->fetch_column();
+    $preview = $request('task_bulk.php', ['csrf_token' => $taskPost['csrf_token'], 'operation' => 'complete',
+        'selected_ids' => [$closeoutTaskId, $ordinaryTaskId],
+        'versions' => [$closeoutTaskId => $pendingTask['updated_at'], $ordinaryTaskId => $ordinaryVersion]]);
+    expectUiuxHttp(substr_count($preview['body'], 'Skipped until the financial report is finalized') === 1,
+        'Bulk preview should identify only the built-in closeout task');
+    $applied = $request('task_bulk.php', ['csrf_token' => $taskPost['csrf_token'], 'action' => 'apply',
+        'token' => uiuxHidden($preview['body'], 'token')]);
+    expectUiuxHttp(str_contains($applied['body'], $completionError) && $readCloseoutTask() === $pendingTask
+        && $conn->execute_query('SELECT status FROM follow_up_tasks WHERE id=?', [$ordinaryTaskId])->fetch_column() === 'completed',
+        'Mixed bulk completion should skip the reminder and complete ordinary tasks regardless of title');
+
     $draft = fetchEngagementFinancialDraft($conn, $engagementId);
     expectUiuxHttp($draft !== null && $draft['giving_income_received'] === '123.45'
         && $draft['lodging_received'] === null && $draft['travel_received'] === '0.00' && $draft['book_table_received'] === null,
@@ -154,7 +200,22 @@ try {
         'A forged enabled finalize submission should still respect the canceled-task blocker');
     $conn->query("UPDATE follow_up_tasks SET status='completed', completed_by={$userId},
         completed_at=UTC_TIMESTAMP() WHERE id={$blockerId}");
-    $conn->execute_query("UPDATE follow_up_tasks SET status='canceled', waiting_on=NULL WHERE id=?", [$closeoutTaskId]);
+    // Tasks manually completed before this protection retain their history on unrelated edits.
+    $conn->execute_query("UPDATE follow_up_tasks SET status='completed', waiting_on=NULL, completed_by=?,
+        completed_at=UTC_TIMESTAMP() WHERE id=?", [$userId, $closeoutTaskId]);
+    $historical = $readCloseoutTask();
+    $historicalForm = $request($editPath);
+    expectUiuxHttp(str_contains($historicalForm['body'], '<option value="completed" selected>')
+        && str_contains($historicalForm['body'], 'still pending'), 'An earlier completion must show its actual status and pending report');
+    $notes = $request($editPath, ['csrf_token' => $taskPost['csrf_token'], 'save_task' => '1',
+        'task_version' => $historical['updated_at'], 'subject' => 'engagement:' . $engagementId,
+        'title' => 'Closeout with overridden due date', 'details' => 'Review receipts', 'due_date' => '2026-01-02',
+        'status' => 'completed']);
+    $afterNotes = $readCloseoutTask();
+    expectUiuxHttp($notes['status'] === 302 && $afterNotes['status'] === 'completed'
+        && $afterNotes['completed_at'] === $historical['completed_at'] && $afterNotes['completed_by'] === $historical['completed_by'],
+        'Saving notes must not reopen a previously completed reminder or change its completion history');
+    $conn->execute_query("UPDATE follow_up_tasks SET status='canceled', completed_by=NULL, completed_at=NULL WHERE id=?", [$closeoutTaskId]);
     $canceledCloseout = $request($path, $fields + ['action' => 'finalize', 'confirm_final' => 'yes']);
     expectUiuxHttp($canceledCloseout['status'] === 200 && str_contains($canceledCloseout['body'], 'must be marked completed')
         && $readCloseoutTask()['status'] === 'canceled', 'An explicitly canceled prerequisite must still hold finalization');
@@ -184,6 +245,9 @@ try {
     expectUiuxHttp($completedTask['status'] === 'completed' && $completedTask['waiting_on'] === null
         && $completedTask['completed_at'] !== null && (int) $completedTask['completed_by'] === $userId,
         'Finalizing must complete its own task even when that task is due by the last presentation');
+    expectUiuxHttp(!str_contains($request($queuePath)['body'], 'Closeout with overridden due date')
+        && str_contains($request($editPath)['body'], '<option value="completed" selected>'),
+        'The finalized reminder should leave the active queue and display its completed status');
     $lifecycle = $conn->query("SELECT lifecycle_status FROM engagements WHERE id={$engagementId}")->fetch_assoc();
     expectUiuxHttp($final['status'] === 302 && $report !== null
         && $report['giving_income_received'] === '123.45' && $report['lodging_received'] === '15.00'

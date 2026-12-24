@@ -35,6 +35,9 @@ $task_return_to = safeFollowUpTaskReturnUrl(
     )
 );
 $existing_subject_value = followUpTaskSubjectValue($task);
+$task_closeout_engagement_id = isFinancialCloseoutTask($task) ? (int) $task['engagement_id'] : 0;
+$task_needs_closeout = followUpTaskNeedsFinancialCloseout($task);
+$task_completed_before_closeout = $task_needs_closeout && $task['status'] === 'completed';
 $task_inbox_url = followUpTaskInboxUrl($task, $user_role);
 $task_selected_subject = $existing_subject_value;
 $task_form_values = resolveInboxTaskTitles($conn, [$task], $user_role)[0];
@@ -73,15 +76,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_task'])) {
             throw new InvalidArgumentException('This task changed in another session. Reload it and review the latest version before saving.');
         }
 
+        if (isFinancialCloseoutTask($locked_task) && !empty($locked_task['engagement_id'])
+            && followUpTaskSubjectValue($normalized) !== $existing_subject_value) {
+            throw new InvalidArgumentException('The financial closeout task must stay linked to its engagement.');
+        }
+
         $completed_by = null;
         $completed_at = null;
-        if ($normalized['status'] === 'completed') {
-            $completed_by = $locked_task['status'] === 'completed'
-                ? $locked_task['completed_by']
-                : (int) $_SESSION['user_id'];
-            $completed_at = $locked_task['status'] === 'completed'
-                ? $locked_task['completed_at']
-                : gmdate('Y-m-d H:i:s');
+        if ($normalized['status'] === 'completed' && $locked_task['status'] === 'completed') {
+            // Preserve historical completions when editing notes, ownership, or timing.
+            $completed_by = $locked_task['completed_by'];
+            $completed_at = $locked_task['completed_at'];
+        } elseif ($normalized['status'] === 'completed') {
+            requireFollowUpTaskCompletionAllowed($conn, $locked_task);
+            $completed_by = (int) $_SESSION['user_id'];
+            $completed_at = gmdate('Y-m-d H:i:s');
         }
 
         $due_date_overridden = !empty($locked_task['due_date_overridden'])
@@ -141,6 +150,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_task'])) {
             : 'Unable to update the task. Please try again.';
         $task_form_values = array_merge($task, $_POST);
         $task_form_values['updated_at'] = $submitted_version;
+        if ($task_closeout_engagement_id) {
+            $task_selected_subject = $existing_subject_value;
+        }
+        if ($task_needs_closeout && $task_form_values['status'] === 'completed') {
+            $task_form_values['status'] = $task['status'];
+        }
     }
 }
 

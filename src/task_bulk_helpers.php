@@ -34,6 +34,7 @@ function applyTaskBulkItem(mysqli $conn, array $snapshot, array $operation, int 
         } elseif ($operation['operation'] === 'due') {
             $conn->execute_query('UPDATE follow_up_tasks SET due_date=?,due_date_overridden=1,updated_at=GREATEST(CURRENT_TIMESTAMP(6),DATE_ADD(updated_at,INTERVAL 1 MICROSECOND)) WHERE id=?', [$operation['value'] ?: null,$task['id']]);
         } else {
+            requireFollowUpTaskCompletionAllowed($conn, $task);
             $conn->execute_query("UPDATE follow_up_tasks SET status='completed',waiting_on=NULL,completed_by=?,completed_at=UTC_TIMESTAMP(),updated_at=GREATEST(CURRENT_TIMESTAMP(6),DATE_ADD(updated_at,INTERVAL 1 MICROSECOND)) WHERE id=?", [$actor,$task['id']]);
         }
         $conn->commit();
