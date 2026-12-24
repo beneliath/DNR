@@ -261,6 +261,8 @@ subsplashExpect($dashboard['groups']['Funds and Sub-Funds']['Missions › Pantry
 subsplashExpect($dashboard['schedules']['active']===1 && $dashboard['schedules']['forecast']===4500*26 && count($dashboard['schedules']['rows'])===4,'Only active schedules count toward projections.');
 subsplashExpect(count(givingSchedules($s,$ids[1])['rows'])===4 && !givingSchedules($other)['rows'],'Profiles and audiences isolate schedules.');
 $allGifts=givingDashboard($s,$allWindow);
+subsplashExpect($dashboard['recurringDonors']===1 && $allGifts['recurringDonors']===1,
+    'Both dashboard scopes count connections with posted recurring gifts.');
 $dailyGifts=givingTrendGifts($s,$allWindow,'2026-11-01','net')['gifts'];
 $byName=array_column($dailyGifts,null,'name');
 subsplashExpect(count(array_filter($dailyGifts,static fn($gift)=>$gift['recurring']))===1,
@@ -503,11 +505,12 @@ $inclusiveWindow=givingWindow(['range'=>'30'],$achNow);
 $baseline=givingDashboard($s,$achWindow);
 $lifetime=$s->givingSummary((int)$new['id']);
 $newIndex=count($gifts);
-$ach=['updated_at'=>$newAt,'auth_date'=>$newAt,'status'=>'pending','instrument_type'=>'ACH',
+$ach=['updated_at'=>$newAt,'auth_date'=>$newAt,'status'=>'pending','instrument_type'=>'ACH','frequency'=>'recurring',
     'total_amount'=>['value'=>50505,'currency'=>'USD'],'total_fee'=>['value'=>505,'currency'=>'USD']];
 $gifts[]=$ach+subsplashFixtureGift(701,6);
 subsplashQueue($s,false);$finish();
 $processing=givingDashboard($s,$achWindow);
+subsplashExpect($processing['recurringDonors']===$baseline['recurringDonors'],'Pending recurring ACH does not qualify as a posted payment.');
 subsplashExpect($processing['count']===$baseline['count']+1 && $processing['net']===$baseline['net']+50000
     && $processing['gross']===$baseline['gross']+50505 && $processing['fees']===$baseline['fees']+505
     && $processing['pendingCount']===1 && $processing['pendingNet']===50000
@@ -523,6 +526,7 @@ $extraSchedule=['id'=>subsplashFixtureId(988),'created_at'=>$newAt,'status'=>'ac
 subsplashQueue($s,false);$finish();
 subsplashExpect($events()===['donation_added','gift_recurring'],'Only a new, post-activation gift and a fresh recurring commitment publish events.');
 $transferring=givingDashboard($s,$achWindow);
+subsplashExpect($transferring['recurringDonors']===$baseline['recurringDonors']+1,'The donor qualifies once ACH is posted.');
 $processedLifetime=$s->givingSummary((int)$new['id']);
 subsplashExpect($transferring['pendingCount']===0 && $transferring['pendingNet']===0
     && $transferring['net']===$processing['net'] && $transferring['count']===$processing['count']
@@ -538,6 +542,8 @@ subsplashExpect($events()===['donation_added','gift_recurring'] && givingDashboa
 $extraSchedule['status']='canceled';
 subsplashQueue($s,false);$finish();
 subsplashExpect($events()===['donation_added','gift_recurring','gift_canceled'],'Explicit cancellation publishes one event.');
+subsplashExpect(givingDashboard($s,$achWindow)['recurringDonors']===$transferring['recurringDonors'],
+    'A later cancellation retains the recurring donor in the payment period.');
 $extraSchedule=null;
 subsplashQueue($s,false);$finish();
 subsplashExpect(count($events())===3,'A missing schedule is not a cancellation.');

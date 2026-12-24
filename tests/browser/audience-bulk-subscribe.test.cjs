@@ -22,7 +22,7 @@ const root = path.resolve(__dirname, '../..');
                 if (url.pathname === '/audience.php') {
                     if (request.method() === 'POST') {
                         posts.push(new URLSearchParams(request.postData()));
-                        return route.fulfill({contentType: 'text/html', body: '<p>Subscription submitted</p>'});
+                        return route.fulfill({contentType: 'text/html', body: '<p>Bulk action submitted</p>'});
                     }
                     return route.fulfill({contentType: 'text/html', body: execFileSync('php', ['tests/browser/audience-counts-fixture.php', url.search.slice(1)], {cwd: root, encoding: 'utf8'})});
                 }
@@ -67,7 +67,7 @@ const root = path.resolve(__dirname, '../..');
                     await page.screenshot({path: path.join(process.env.DNR_REVIEW_OUTPUT, `bulk-subscribe-${width}${dark ? '-dark' : ''}.png`)});
                 }
                 await apply.click();
-                await page.getByText('Subscription submitted', {exact: true}).waitFor();
+                await page.getByText('Bulk action submitted', {exact: true}).waitFor();
                 const post = posts.at(-1);
                 assert.equal(post.get('action'), 'bulk');
                 assert.equal(post.get('operation'), 'subscribe');
@@ -78,12 +78,47 @@ const root = path.resolve(__dirname, '../..');
                 assert.equal(post.get('csrf_token'), 'fixture-token');
                 cases++;
             }
+            await page.goto('https://subscribe.test/audience.php?fixture_role=admin&fixture_tags=1&status%5B0%5D=pending');
+            for (const checkbox of await page.locator('[data-person-select]').all()) await checkbox.check();
+            await page.locator('[data-select-matches]').click();
+            await page.locator('[data-open-dialog="bulk-people"]').click();
+            const pick = dialog.getByLabel('Tag', {exact: true});
+            const create = dialog.getByRole('button', {name: 'New Tag', exact: true});
+            const name = dialog.getByLabel('New Tag Name', {exact: true});
+            await pick.selectOption('4');
+            await create.click();
+            assert.equal(await name.evaluate(el => el === document.activeElement && el.required), true);
+            assert.equal(await dialog.locator('#bulk-selection-tag').isDisabled(), true);
+            await name.fill('   ');
+            await dialog.getByRole('button', {name: 'Create & Apply Tag'}).click();
+            assert.equal(posts.length, 2, 'Whitespace does not submit');
+            await name.fill('  volunteers ');
+            assert.equal(await dialog.getByRole('button', {name: 'Apply Existing Tag'}).isVisible(), true);
+            await dialog.getByRole('button', {name: 'Use Existing Tag'}).click();
+            assert.equal(await pick.inputValue(), '4');
+            await create.click();
+            await action.selectOption('untag');
+            assert.equal(await create.isVisible(), false);
+            assert.equal(await pick.isEnabled(), true);
+            assert.equal(await dialog.locator('[name=new_tag_name]').isDisabled(), true);
+            await action.selectOption('tag');
+            await create.click();
+            await name.fill('Year-End Donors 2026');
+            assert.equal(await dialog.evaluate(el => el.scrollWidth > el.clientWidth), false);
+            await dialog.getByRole('button', {name: 'Create & Apply Tag'}).click();
+            await page.getByText('Bulk action submitted', {exact: true}).waitFor();
+            const tagPost = posts.at(-1);
+            assert.equal(tagPost.get('selection_scope'), 'all');
+            assert.equal(tagPost.get('operation'), 'tag');
+            assert.equal(tagPost.get('new_tag_name'), 'Year-End Donors 2026');
+            assert.equal(tagPost.has('tag_id'), false);
+            cases++;
             await page.goto('https://subscribe.test/audience.php?fixture_role=reviewer');
             assert.equal(await page.locator('[data-open-dialog="bulk-people"]').count(), 0);
             assert.deepEqual(errors, []);
             await page.close();
         }
-        console.log(`Bulk Subscribe browser passed (${cases} selection, theme and viewport cases).`);
+        console.log(`Bulk Subscribe and Tag browser passed (${cases} selection, theme and viewport cases).`);
     } finally {
         await browser.close();
     }

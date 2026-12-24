@@ -103,6 +103,7 @@ function audienceRuleCatalog(array $fields, array $tags, array $groups,array $ca
     foreach(['sent'=>'Email Sent (Accepted)','open'=>'Email Opened','click'=>'Email Link Clicked']as$key=>$label)$catalog['engagement:'.$key]=['label'=>$label,'kind'=>'engagement','section'=>'Email Engagement','campaigns'=>$campaigns,'links'=>$key==='click'?$links:[]];
     foreach ([
         'date' => ['Gift Date', 'giving_date'],
+        'recurring_payment' => ['Recurring Payment Date', 'giving_date'],
         'payment_method' => ['Gift Payment Method', 'giving_payment_method', 'required'],
         'total' => ['All-Time Giving (USD)', 'giving_money'],
         'period_total' => ['Total Given in Period (USD)', 'giving_money', 'required'],

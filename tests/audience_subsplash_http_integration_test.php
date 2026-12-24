@@ -38,6 +38,12 @@ try{
             $connections=$clients[$role](html_entity_decode($donations[1],ENT_QUOTES));
             $expect($connections['status']===200 && str_contains($connections['body'],'All donors · ')
                 && str_contains($connections['body'],'Save as Segment'),'Dashboard filters open an editable Connections segment.');
+            $dated=$clients[$role]($dashboard.'&range=custom&start=2024-02-01&end=2024-02-29');
+            $expect((bool)preg_match('/id="giving-recurring"[^>]*>.*?<a class="giving-segment" href="([^"]+)"/s',$dated['body'],$recurring),
+                'The recurring payment list is available independently of current schedule data.');
+            $connections=$clients[$role](html_entity_decode($recurring[1],ENT_QUOTES));
+            $expect($connections['status']===200 && str_contains($connections['body'],'Recurring donors · 2024-02-01 – 2024-02-29')
+                && str_contains($connections['body'],'Save as Segment'),'Recurring donors open with the selected payment dates in Connections.');
             $expect(str_contains(strtolower($dailyGifts['headers']),'cache-control: no-store')
                 && isset(json_decode($dailyGifts['body'],true,flags:JSON_THROW_ON_ERROR)['gifts']),'Gift details are uncached JSON.');
             $expect($clients[$role]($giftsPath.'&bin=2024-03-01')['status']===400

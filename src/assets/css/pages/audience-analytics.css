@@ -444,6 +444,16 @@ html.dark-mode .giving-method-cash{--method-color:#ff5072}
 .giving-disclosure h2 button:focus-visible{outline:2px solid var(--audience-link);outline-offset:5px;border-radius:4px}
 .giving-disclosure>div[hidden]{display:none}
 .giving-disclosure .giving-cards>div{border:1px solid var(--audience-border);border-radius:10px;padding:14px}
+#giving-recurring>.giving-cards{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+#giving-recurring .giving-segment>span{float:right;color:var(--audience-link);font-size:18px;line-height:1}
+.giving-projections{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}
+.giving-projections>div+div{border-inline-start:1px solid var(--audience-border);padding-inline-start:16px}
+.giving-projections>small{grid-column:1/-1}
+@container(max-width:760px){#giving-recurring>.giving-cards{grid-template-columns:minmax(0,1fr)}}
+@container(max-width:400px){
+    .giving-projections{grid-template-columns:minmax(0,1fr);row-gap:8px}
+    .giving-projections>div+div{border-inline-start:0;border-top:1px solid var(--audience-border);padding:12px 0 0}
+}
 #giving-donors{--donor-blue:#005580;--donor-tint:#cceeff}
 .dark-mode #giving-donors{--donor-blue:#42d7ff;--donor-tint:#103c55}
 #giving-donors>.giving-cards{grid-template-columns:repeat(6,minmax(0,1fr))}

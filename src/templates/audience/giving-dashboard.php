@@ -6,6 +6,9 @@ $schedules = $g['schedules'];
 $schedulesOpen = isset($_GET['schedule_page']);
 $projected = $schedules['available'] && (!$schedules['active'] || $schedules['unknown']+$schedules['excludedDates']<$schedules['active']);
 $fmtDay = static fn($date)=>$date->format('M j, Y');
+$paymentDates = $w['days'] === 1 ? $fmtDay($w['start'])
+    : $w['start']->format($w['start']->format('Y') === $w['end']->format('Y') ? 'M j' : 'M j, Y').' – '.$fmtDay($w['end']);
+$includedSchedules = $schedules['available'] ? $schedules['active'] - $schedules['unknown'] - $schedules['excludedDates'] : 0;
 $givingParams = givingDashboardParams($w);
 $givingCharts = ['trend_basis'=>'Giving Over Time','payment_basis'=>'Gifts by Payment Method'];
 $chartBasis = ($_GET['trend_basis'] ?? $_GET['payment_basis'] ?? '')==='gross' ? 'gross' : 'net';
@@ -133,23 +136,38 @@ $cards = [
 <?php if ($g['count']) require __DIR__.'/giving-trend-dialog.php'; ?>
 <?php require __DIR__.'/giving-donors.php'; ?>
 <section class="analytics-card giving-disclosure" id="giving-recurring">
-    <header><h2><button type="button" aria-controls="giving-schedule-list" aria-expanded="<?= $schedulesOpen?'true':'false' ?>">Recurring Gifts</button></h2><span><?= $schedules['available']?'Current schedules':'Schedules unavailable' ?></span></header>
+    <header><h2><button type="button" aria-controls="giving-schedule-list" aria-expanded="<?= $schedulesOpen?'true':'false' ?>">Recurring Gifts</button></h2></header>
     <div class="giving-cards">
-        <?php if ($schedules['available']): ?>
-        <a class="giving-segment" href="<?= $h($donorSegmentUrl(['field'=>'giving:schedule','operator'=>'active'])) ?>"
-            target="_blank" rel="noopener" aria-description="View donors with active recurring gifts in a new tab">Active Schedules<strong><?= number_format($schedules['active']) ?></strong></a>
+        <?php if (isset($g['recurringDonors'])): ?>
+        <a class="giving-segment" href="<?= $h($donorSegmentUrl(['field'=>'giving:recurring_payment','operator'=>'between',
+            'value'=>$givingParams['start'],'end_date'=>$givingParams['end'],'timezone'=>$w['today']->getTimezone()->getName()])) ?>"
+            target="_blank" rel="noopener" aria-description="View connections with a recurring payment during these dates in a new tab">
+            Recurring Donors <span aria-hidden="true">↗</span>
+            <strong><?= number_format($g['recurringDonors']) ?></strong>
+            <small>Payments · <?= $paymentDates ?></small>
+        </a>
         <?php else: ?>
-        <div>Active Schedules<strong>—</strong></div>
+        <div>Recurring Donors<strong>—</strong><small>Payment history unavailable</small></div>
         <?php endif; ?>
-        <div>Projected monthly<strong><?= $projected?givingUsd((int)round($schedules['forecast']/12)):'—' ?></strong></div>
-        <div>Projected annually<strong><?= $projected?givingUsd($schedules['forecast']):'—' ?></strong></div>
+        <div class="giving-projections">
+            <div>Monthly Projection<strong><?= $projected?givingUsd((int)round($schedules['forecast']/12)):'—' ?></strong></div>
+            <div>Annual Projection<strong><?= $projected?givingUsd($schedules['forecast']):'—' ?></strong></div>
+            <small>
+                <?php if ($schedules['available']): ?>
+                    Before fees · <?= $includedSchedules !== $schedules['active'] ? number_format($includedSchedules).' of ' : '' ?><?= number_format($schedules['active']) ?>
+                    active <?= $schedules['active'] === 1 ? 'schedule' : 'schedules' ?> at the last sync
+                <?php else: ?>
+                    Schedule data unavailable
+                <?php endif; ?>
+            </small>
+        </div>
     </div>
     <?php require __DIR__.'/giving-schedule-warning.php'; ?>
     <div id="giving-schedule-list"<?= $schedulesOpen?'':' hidden' ?>>
     <?php if (!$schedules['available']): ?>
     <p>The next successful recurring gift sync will update this section.</p>
     <?php else: ?>
-    <p class="audience-help">Estimates use active USD schedules before fees. <?= $schedules['unknown'] ? number_format($schedules['unknown']).' schedules with an unknown amount or frequency are excluded.' : '' ?></p>
+    <p class="audience-help">Schedules at the last sync are shown regardless of the selected dates. <?= $schedules['unknown'] ? number_format($schedules['unknown']).' schedules with an unknown amount or frequency are excluded from projections.' : '' ?></p>
     <?php $scheduleParams=$givingParams; require __DIR__.'/giving-schedules.php'; ?>
     <?php endif; ?>
     </div>

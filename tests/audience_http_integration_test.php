@@ -496,6 +496,7 @@ try{
     require __DIR__.'/audience_ai_http.php';
     require __DIR__.'/audience_settings_http.php';
     require __DIR__.'/audience_bulk_subscribe_http.php';
+    require __DIR__.'/audience_bulk_tag_http.php';
     require __DIR__.'/list_status_counts_http.php';
     echo "Audience HTTP integration passed ($checks checks): permissions, CSRF, profiles, management screens, segmentation, import wizard, detached worker, exports and isolation.\n";
 }finally{foreach($cookies as$cookie)@unlink($cookie);}

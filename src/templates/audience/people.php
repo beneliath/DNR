@@ -24,6 +24,8 @@ elseif($rules['rules']){
         $filterLabel=$method==='any'?'All donors':GIVING_PAYMENT_METHODS[$method].' donors';
         if($singleRule['operator']==='gross')$filterLabel.=' · Gross';
         $filterLabel.=' · '.$singleRule['start_date'].' – '.$singleRule['end_date'];
+    }elseif(!isset($singleRule['rules']) && ($singleRule['field']??'')==='giving:recurring_payment' && ($singleRule['operator']??'')==='between'){
+        $filterLabel='Recurring donors · '.$singleRule['value'].' – '.$singleRule['end_date'];
     }elseif(!isset($singleRule['rules']) && ($singleRule['field']??'')==='giving:schedule' && ($singleRule['operator']??'')==='active'){
         $filterLabel='Donors with active recurring gifts';
     }
