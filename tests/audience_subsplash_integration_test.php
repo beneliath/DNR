@@ -68,6 +68,18 @@ try {
         && $inclusive['gross']===1100 && $inclusive['fees']===75,
         'Comparison, retention, calendar totals, trend and partial fee coverage reconcile to the mixed ledger.');
     $annual=givingDashboard($s,givingWindow(['range'=>'365'],$now));
+    $dayGifts=givingTrendGifts($s,givingWindow([],$now),'2026-01-01','net');
+    $grossGifts=givingTrendGifts($s,givingWindow(['range'=>'365'],$now),'2026-01','gross');
+    $syncedGiftId=(int)$s->one('SELECT id FROM marketing_donations WHERE contact_id=? AND subsplash_id=?',[$ids[0],subsplashFixtureId(800)])['id'];
+    subsplashExpect(count($dayGifts['gifts'])===3 && $dayGifts['net']==='$1,019.50' && $dayGifts['known']===1
+        && count(array_unique(array_column($dayGifts['gifts'],'donation_id')))===3
+        && count($grossGifts['gifts'])===1 && $grossGifts['gross']==='$11.00'
+        && $grossGifts['gifts'][0]===['contact_id'=>$ids[0],'donation_id'=>$syncedGiftId,'recurring'=>false,'unmatched'=>false,'name'=>'Preserved','timestamp'=>'Jan 1, 2026, 10:00:00 AM UTC',
+            'method'=>'Unknown','net'=>'$10.25','gross'=>'$11.00','lifetime'=>'$1,019.50'],
+        'The daily and monthly gift lists preserve duplicates, contact links, gross coverage and lifetime net giving.');
+    $priorGift=givingTrendGifts($s,givingWindow([],$now),'2025-12-01','net')['gifts'][0];
+    subsplashExpect($priorGift['lifetime']==='$65.75' && $priorGift['gross']==='—',
+        'Lifetime includes gifts outside the plotted period without inventing gross amounts.');
     subsplashExpect(array_keys($annual['grossTimeline'])===array_keys($annual['timeline'])
         && $annual['grossTimeline']['2026-01']===[1,1100] && $annual['grossTimeline']['2025-12']===[0,0],
         'Monthly gross giving keeps the same dates as net giving and includes only gifts with fee details.');
@@ -249,6 +261,16 @@ subsplashExpect($dashboard['groups']['Funds and Sub-Funds']['Missions › Pantry
 subsplashExpect($dashboard['schedules']['active']===1 && $dashboard['schedules']['forecast']===4500*26 && count($dashboard['schedules']['rows'])===4,'Only active schedules count toward projections.');
 subsplashExpect(count(givingSchedules($s,$ids[1])['rows'])===4 && !givingSchedules($other)['rows'],'Profiles and audiences isolate schedules.');
 $allGifts=givingDashboard($s,$allWindow);
+$dailyGifts=givingTrendGifts($s,$allWindow,'2026-11-01','net')['gifts'];
+$byName=array_column($dailyGifts,null,'name');
+subsplashExpect(count(array_filter($dailyGifts,static fn($gift)=>$gift['recurring']))===1,
+    'Only the recurring gift is marked, even for a donor who also gives one-time gifts.');
+subsplashExpect(count($dailyGifts)===103 && count(givingTrendGifts($s,$linkedWindow,'2026-11-01','gross')['gifts'])===89
+    && count(array_filter($dailyGifts,static fn($gift)=>$gift['unmatched']))===13 && !$byName['Anonymous']['unmatched']
+    && $byName['Anonymous']['lifetime']==='—' && $byName['Anonymous']['contact_id']===null
+    && $byName['Unmatched Subsplash donor']['lifetime']==='$1,560.00' && $byName['Unmatched Subsplash donor']['contact_id']===null
+    && in_array('Card',array_column($dailyGifts,'method'),true),
+    'The dialog follows the match switch and never exposes a profile link or combined lifetime for anonymous gifts.');
 subsplashExpect($dashboard['paymentMethods']==['card'=>12000,'check'=>12000,'cash'=>12000,'other'=>12000,'unknown'=>85*12000]
     && $allGifts['paymentMethods']==['card'=>24000,'check'=>12000,'cash'=>12000,'other'=>12000,'ach'=>12000,'unknown'=>97*12000],
     'Net payment categories count each linked, anonymous and unmatched gift once under the selected scope.');
@@ -541,6 +563,12 @@ unset($gifts[$achStart+3]['_embedded']['profile']);
 subsplashQueue($s,false);$finish();
 $linkedAch=givingDashboard($s,$achWindow);
 $allAch=givingDashboard($s,$inclusiveWindow);
+$achDay=givingTrendGifts($s,$inclusiveWindow,$achNow->format('Y-m-d'),'net');
+$pendingRowsForContact=array_values(array_filter($achDay['gifts'],static fn($gift)=>$gift['contact_id']===$achContact));
+subsplashExpect(count($pendingRowsForContact)===1 && $pendingRowsForContact[0]['method']==='ACH (pending)'
+    && $pendingRowsForContact[0]['net']==='$500.00' && $pendingRowsForContact[0]['gross']==='$505.05'
+    && $pendingRowsForContact[0]['donation_id']===null && $pendingRowsForContact[0]['lifetime']==='$0.00',
+    'Pending ACH is shown but has no posted gift to highlight or include in lifetime net.');
 subsplashExpect($linkedAch['pendingCount']===2 && $linkedAch['pendingNet']===100000
     && $linkedAch['count']===$beforeLinked['count']+2 && $linkedAch['donors'][$achContact]['net']===50000
     && $allAch['pendingCount']===4 && $allAch['pendingNet']===200000 && $allAch['count']===$beforeInclusive['count']+4

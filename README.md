@@ -1,12 +1,27 @@
 # DNR: MOED מוֹעֵד
 
-DNR (MOED מוֹעֵד) is a web-based application for managing speaking engagements, presentations, and organizational contacts.
+DNR (MOED מוֹעֵד) is a web application that helps speakers and their teams plan
+engagements, stay in touch with hosts and audiences, and track giving.
+
+Teams can turn an inquiry into a booking, coordinate speakers, venues and
+travel, and assign follow-up tasks. Each host organization’s history brings
+together its contacts, correspondence and past engagements. Speakers can
+share presentation notes and slides by QR code. After an event, the team
+can record receipts and submit expenses for reimbursement.
+
+**MessageMonkey** connects audience outreach with donor records. Teams can
+collect signups, send targeted email campaigns, automate follow-up and
+manage replies in a shared inbox. They can also compare campaign results,
+sync donations from Subsplash and review recurring giving. From the Giving
+Dashboard, they can open an individual gift in the donor’s history.
 
 Under active development.
 
-Use the sidebar **User Manual** for day-to-day application help, or download the
-[Comprehensive Guide](src/assets/docs/moed-comprehensive-user-manual.pdf). This README
-covers installation, workflows, configuration, operations, and development.
+Open **User Manual** in the sidebar for day-to-day help. Both the
+[MOED Comprehensive Guide](src/assets/docs/moed-comprehensive-user-manual.pdf)
+and the [MessageMonkey User Guide](src/assets/docs/message-monkey-comprehensive-user-guide.pdf)
+are available as PDFs. This README covers installation, workflows,
+configuration, operations, and development.
 
 - [Getting started and deployment](#getting-started-and-deployment)
 - [Application workflows](#application-workflows)
@@ -702,6 +717,14 @@ first. Changing the filters only changes the timeline and its event count.
 Gift cards use the donation date. Select an amount to highlight that gift
 in **Giving**.
 
+### Reviewing individual gifts
+
+On **Analytics → Giving Dashboard**, select a bar in **Giving Over Time**
+to see the gifts for that day or month. The circled **r** marks a recurring
+gift. Select a linked row to open the donor’s **Giving** tab in a new browser
+tab with the posted gift highlighted. **Lifetime Giving** includes posted
+net gifts across all dates and excludes pending ACH payments.
+
 ### Sharing and assigning MessageMonkey email
 
 In **MessageMonkey → Inbox**, open a conversation outside Trash linked to an
@@ -1004,21 +1027,21 @@ The routing policy is deliberately conservative:
   multiple different markers require review. Participant mismatches route only to the signed
   Engagement; clean exact-address matches retain the usual Contact and Organization routes too.
 - Duplicate delivery of the same RFC Message-ID is idempotent. Without a valid signed marker,
-  all messages remain in **Inbound Mail** for review; ambiguous senders, shared email addresses,
+  all messages remain in **Mailroom** for review; ambiguous senders, shared email addresses,
   unknown senders, and messages with no matched target go
-  to **Inbound Mail** for an administrator or editor to review. Reviewers may choose any active
+  to **Mailroom** for an administrator or editor to review. Reviewers may choose any active
   Engagement from the searchable selector, in addition to approving matched Contact and Organization
   routes. If an address is missing from DNR, update the record and use **Retry routing**.
 - The Chron entry contains the normalized headers, subject, timestamps, plain-text body, attachment
   names, and a link to the retained inbound record. Attachment contents are not stored. When an
   HTML body is available, it is converted to inert text, retaining HTTP(S) link destinations next
   to their labels. Otherwise the plain-text body is used. Retained web URLs are clickable in both
-  Inbound Mail and the activity entry; email HTML itself is never rendered.
+  Mailroom and the activity entry; email HTML itself is never rendered.
 - Automatic routing requires authenticated sender results by default. The bundled Proton Bridge
   adapter supplies signed assertions from Proton's API metadata for internal mail and external
   mail that passed DMARC, as described in [Proton sender authentication](#proton-sender-authentication-incident-fix-and-verification). For other IMAP providers, list the exact trusted
   mailbox `authserv-id` values in `DNR_INBOUND_TRUSTED_AUTH_SERVERS`; until then, messages remain in
-  **Inbound Mail** for review. The topmost `Authentication-Results` header must come from a listed
+  **Mailroom** for review. The topmost `Authentication-Results` header must come from a listed
   server and report an aligned `dmarc=pass` for the visible `From` domain. Missing, forged, failing,
   or mismatched results fail closed. Set `DNR_INBOUND_REQUIRE_AUTHENTICATED_FROM=0` only as an
   explicit compatibility exception for a trusted mailbox that cannot expose provider-generated
@@ -1089,7 +1112,7 @@ and the worker acquire the same mailbox lock. Neither changes IMAP read flags, m
 email. Apply the migration and refreshed database grants before starting the upgraded worker.
 
 An administrator with a recent elevated session can purge an individual retained mail entry from
-its **Inbound Mail** detail view. Purging removes the DNR mail card and its retained source content,
+its **Mailroom** detail view. Purging removes the DNR mail card and its retained source content,
 but preserves every associated Contact, Organization, and Engagement Chron Log entry; only the
 source-email link on those Chron entries is cleared. The original message in the IMAP mailbox is not
 deleted or moved.

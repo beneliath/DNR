@@ -96,7 +96,7 @@ expectHeaderScope(
 );
 expectHeaderScope(
     preg_match(
-        '/id="nav-work">Work<\/h2>.*<span>Dashboard<\/span>.*<span>Tasks<\/span>.*<span>Booking Pipeline<\/span>.*<span>Inbox<\/span>.*id="nav-schedule">Schedule<\/h2>.*<span>Engagements<\/span>.*<span>Media<\/span>.*<span>Calendar<\/span>.*<span>Map<\/span>.*id="nav-relationships">Relationships<\/h2>.*<span>Organizations<\/span>.*<span>Contacts<\/span>.*id="nav-administration">Administration<\/h2>/s',
+        '/id="nav-work">Work<\/h2>.*<span>Dashboard<\/span>.*<span>Tasks<\/span>.*<span>Booking Pipeline<\/span>.*<span>Mailroom<\/span>.*id="nav-schedule">Schedule<\/h2>.*<span>Engagements<\/span>.*<span>Media<\/span>.*<span>Calendar<\/span>.*<span>Map<\/span>.*id="nav-relationships">Relationships<\/h2>.*<span>Organizations<\/span>.*<span>Contacts<\/span>.*id="nav-administration">Administration<\/h2>/s',
         $header_markup
     ) === 1,
     'Navigation should group daily work, scheduling, relationships, and administration with Calendar in Schedule.'
@@ -223,7 +223,7 @@ expectHeaderScope(
     'Reviewer preview should show a persistent warning and return to the current page with SuperAdmin access.'
 );
 expectHeaderScope(
-    !str_contains($reviewer_preview_markup, '<span>Inbox</span>')
+    !str_contains($reviewer_preview_markup, '<span>Mailroom</span>')
         && !str_contains($reviewer_preview_markup, '<span>Users</span>')
         && !str_contains($reviewer_preview_markup, '<span>Database</span>')
         && !str_contains($reviewer_preview_markup, '<span>Network</span>')
@@ -244,7 +244,7 @@ include __DIR__ . '/../src/templates/header.php';
 $editor_preview_markup = ob_get_clean();
 expectHeaderScope(
     str_contains($editor_preview_markup, '<strong>Viewing as Editor</strong>')
-        && str_contains($editor_preview_markup, '<span>Inbox</span>')
+        && str_contains($editor_preview_markup, '<span>Mailroom</span>')
         && !str_contains($editor_preview_markup, '<span>Users</span>')
         && !str_contains($editor_preview_markup, '<span>Database</span>')
         && !str_contains($editor_preview_markup, '<span>Network</span>'),

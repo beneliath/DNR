@@ -122,15 +122,16 @@ $manual_access_summary = match ($manual_role) {
                         <span class="manual-card-number">1</span>
                         <h3>Use the Sidebar</h3>
                         <p>Hover over a sidebar entry or use <kbd>Tab</kbd> to focus it. A tooltip explains what you can do there. Press <kbd>Esc</kbd> to dismiss the tooltip.</p>
-                        <p>Choose <strong>Audience</strong> to look up a connection. Choose <strong>MessageMonkey</strong> for a summary of recent campaigns and audience growth.</p>
-                        <p>Scroll between the logo and your profile to reach every destination. Find <strong>Email Templates</strong> under Work and <strong>Media</strong> between Engagements and Calendar under Schedule. A teal outlined number beside <strong>Inbox</strong> counts messages awaiting review.</p>
+                        <p>Choose <strong>Audience</strong> to look up a connection. Choose <strong>MessageMonkey</strong> for a summary of recent campaigns and audience growth. In its top bar, select the monkey to open MessageMonkey Home or the MOED logo to return to the Dashboard.</p>
+                        <p>Scroll between the logo and your profile to reach every destination. Find <strong>Email Templates</strong> under Work and <strong>Media</strong> between Engagements and Calendar under Schedule. A teal outlined number beside <strong>Mailroom</strong> counts messages awaiting review.</p>
                         <p>On a narrow screen, use the menu button in the top bar. The drawer keeps its logo, close button, and account controls visible while the menu scrolls. Select <strong>Close navigation</strong>, tap outside the panel, or press <kbd>Esc</kbd> to close it.</p>
                     </article>
                     <article class="manual-card">
                         <span class="manual-card-number">2</span>
                         <h3>Sign In and Switch the Theme</h3>
                         <p>On the sign-in screen, use the theme button in the top corner. To check a password in private, select the eye in the password field. Select it again to hide the text before signing in. Complete the usual verification step.</p>
-                        <p>Select <strong>Dark Theme</strong> or <strong>Light Theme</strong> near the bottom of the sidebar. This browser remembers your choice for each screen in your account. You can keep the Dashboard light and Tasks dark. Changing records or filters keeps that screen’s theme. Screens you have yet to customize use the previous browser choice or the system setting.<?php if ($manual_brand === 'MOED'): ?> Look at the mountain M in the logo for an orange sun in light mode or a white moon in dark mode.<?php endif; ?></p>
+                        <p>Select <strong>Dark Theme</strong> or <strong>Light Theme</strong> near the bottom of the sidebar to change the current screen. This browser remembers your choice for each screen in your account. You can keep the Dashboard light and Tasks dark. Changing records or filters keeps that screen’s theme.<?php if ($manual_brand === 'MOED'): ?> Look at the mountain M in the logo for an orange sun in light mode or a white moon in dark mode.<?php endif; ?></p>
+                        <p>Press <kbd>Shift + Control + Command + L</kbd> to switch every screen in this account to the opposite of the current theme. This replaces individual screen choices in this browser, including open MessageMonkey tabs. You can still customize individual screens afterward.</p>
                         <p>On the sign-in and verification screens, select <strong>Pause Animation</strong> or <strong>Play Animation</strong> in the scenery. To keep the Dashboard still too, turn on reduced motion in your device settings.</p>
                     </article>
                     <article class="manual-card">
@@ -155,12 +156,13 @@ $manual_access_summary = match ($manual_role) {
                                 <tr><td>Audience → Subsplash Sync</td><td><kbd>Control + Command + S</kbd></td></tr>
                                 <tr><td>Campaigns</td><td><kbd>Command + C</kbd></td></tr>
                                 <tr><td>Giving Dashboard</td><td><kbd>Command + Shift + Z</kbd></td></tr>
-                                <tr><td>Switch between light and dark themes</td><td><kbd>Control + Command + L</kbd></td></tr>
+                                <tr><td>Switch the theme on this screen</td><td><kbd>Control + Command + L</kbd></td></tr>
+                                <tr><td>Switch the theme on all MOED and MessageMonkey screens</td><td><kbd>Shift + Control + Command + L</kbd></td></tr>
                                 <tr><td>Open or minimize AI Coach in MOED</td><td><kbd>Control + Command + A</kbd></td></tr>
                             </tbody>
                         </table>
                     </section>
-                    <p>When a shortcut is available, hovering shows the keys beside the menu label. You can use the keys without hovering. For navigation, close any open dialog and click outside text fields and editors. Shortcuts follow your access. If text is selected, <kbd>Command + C</kbd> copies it.</p>
+                    <p>On a computer, the expanded sidebar shows shortcut keys beside the menu label. To use a shortcut, close any open dialog and click outside text fields and editors. Shortcuts follow your access. If text is selected, <kbd>Command + C</kbd> copies it.</p>
                 </section>
 
                 <section class="manual-subsection">
@@ -245,7 +247,7 @@ $manual_access_summary = match ($manual_role) {
                         <span><i class="manual-action-icon action-delete" aria-hidden="true">×</i><strong>Delete</strong><small>Remove permanently</small></span>
                     </section>
                     <p class="manual-note"><strong>Archive first.</strong> Archiving is reversible and keeps history. Permanent deletion is limited to administrators, requires freshly confirmed administrator access, and cannot be undone.</p>
-                    <p>In a task's related-record search or the Inbox engagement search, <strong>Enter</strong> runs the search without saving the task or filing the message. Choose the intended result, then use the explicit Save action. Enter on a focused button activates that button.</p>
+                    <p>In a task's related-record search or the engagement search in Mailroom, <strong>Enter</strong> runs the search without saving the task or filing the message. Choose the intended result, then use the explicit Save action. Enter on a focused button activates that button.</p>
                 </section>
                 <section class="manual-subsection">
                     <h3 id="manual-topic-orientation-form-sections">Move Between Form Sections</h3>
@@ -309,7 +311,7 @@ $manual_access_summary = match ($manual_role) {
                 </section>
             </section>
 
-            <section class="manual-chapter" id="dashboard" data-manual-section data-keywords="dashboard my tasks due today overdue filter date tiles greeting summary cards upcoming engagements my work overdue needs attention readiness financial closeouts mail review due date pulsing blinking cascade orange hover reduced motion">
+            <section class="manual-chapter" id="dashboard" data-manual-section data-keywords="dashboard my tasks due today overdue filter date tiles calendar new inquiry task engagement landscape summary cards MessageMonkey inbox Mailroom upcoming engagements my work overdue needs attention readiness financial closeouts mail review due date pulsing blinking cascade orange hover reduced motion">
                 <header class="manual-chapter-heading">
                     <span>Chapter 03</span>
                     <h2>Daily Dashboard</h2>
@@ -320,14 +322,14 @@ $manual_access_summary = match ($manual_role) {
                     <article class="manual-card">
                         <span class="manual-kicker">Scan</span>
                         <h3>Daily Summary</h3>
-                        <p>The Dashboard follows your theme. In light mode, birds fly back and forth across the valley. In dark mode, small ripples catch the moonlight on the lake.</p>
-                        <p>The top cards distinguish all active work from your own active and overdue work. Shared counts link to the booking pipeline, financial closeouts and, when available to your role, inbound mail awaiting review.</p>
-                        <p>Select <strong>Mail for Review</strong> to open messages awaiting review. The coins beside <strong>Financial Closeouts</strong> mark the number of engagements awaiting final reports. Select a nonzero count to jump to the list.</p>
+                        <p>Select the date above the landscape to open <strong>Calendar</strong>. Editors and administrators can start a record here with <strong>+ New Inquiry</strong>, <strong>+ New Task</strong>, or <strong>+ New Engagement</strong>.</p>
+                        <p>Select <strong>All Active Tasks</strong> for the team’s work, <strong>My Active Tasks</strong> for your assignments, or <strong>My Overdue Tasks</strong> for missed deadlines. <strong>Booking Inquiries</strong> opens the active pipeline.</p>
+                        <p>Select <strong>Mail for Review</strong> to open the Needs Review list in Mailroom. The coins beside <strong>Financial Closeouts</strong> mark the number of engagements awaiting final reports. Select a nonzero count to jump to the list.</p>
                     </article>
                     <article class="manual-card">
                         <span class="manual-kicker">Act</span>
                         <h3>Primary Panels</h3>
-                        <p>The dashboard may show a seasonal greeting and decorations during the Christmas period. Your tasks and dates stay the same.</p>
+                        <p>Select a MessageMonkey reply task in <strong>My Tasks</strong> to open the original message in <strong>Inbox</strong>. To edit the assignment, open <strong>Tasks</strong> and use the pencil in the Actions column.</p>
                         <p><strong>My Tasks</strong> leads with assigned tasks by urgency and due date, alongside <strong>Upcoming Engagements</strong>. Open the <strong>Booking pipeline</strong> disclosure below Needs Attention for inquiry next actions and pipeline health.</p>
                         <p>My Tasks and Inquiry Next Actions show a short due date with a second line such as <strong>1 day overdue</strong>, <strong>Due today</strong>, <strong>Due tomorrow</strong>, or <strong>Upcoming</strong> for later dates. Items more than 3 days overdue pulse red in a repeating cascade to draw your attention. For inquiries, this is based on the next-action due date.</p>
                     </article>
@@ -342,14 +344,15 @@ $manual_access_summary = match ($manual_role) {
                         <p>Ended events remain here until actual giving, lodging, travel, and book-table receipts are finalized. The age indicator shows how many days the report has been waiting.</p>
                     </article>
                 </section>
+                <?php renderManualExample('dashboard', 'Dashboard Date, Work Counts, and a MessageMonkey Reply Task'); ?>
                 <section class="manual-subsection">
                     <h3 id="manual-topic-dashboard-filter-tasks">Focus on Tasks Due Today</h3>
-                    <p>Check the date above your greeting. Under <strong>My Tasks</strong>, select <strong>Due Today</strong> for work due on that date or <strong>Overdue</strong> for earlier deadlines. The count shows how many displayed tasks match. Select <strong>All</strong> to restore the panel, or <strong>Open Tasks</strong> for the full list. Changing this filter leaves assignments, due dates and summary totals unchanged.</p>
+                    <p>Use the date at the top of the Dashboard as your reference. Under <strong>My Tasks</strong>, select <strong>Due Today</strong> for work due on that date or <strong>Overdue</strong> for earlier deadlines. The count shows how many displayed tasks match. Select <strong>All</strong> to restore the panel, or <strong>Open Tasks</strong> for the full list. Changing this filter leaves assignments, due dates and summary totals unchanged.</p>
                     <p>In <strong>Upcoming Engagements</strong>, scan the month and day tiles for start dates. Check the full date range beside the organization for multiday events. Open the title to review the event and any missing details.</p>
                     <?php renderManualExample('task-focus', 'My Tasks Filtered by Due Date'); ?>
                 </section>
                 <p class="manual-open-area"><a href="dashboard.php">Open the Dashboard <span aria-hidden="true">→</span></a></p>
-            <section class="manual-subsection"><h3 id="manual-topic-dashboard-follow-dashboard-date-windows">Follow Dashboard Date Windows</h3><p>Dashboard links to inquiries and upcoming engagements carry the relevant view or date window into the destination list. Review the destination filters before interpreting its counts. On Engagements, change the start/end date filters or clear them to see a broader period.</p></section><section class="manual-subsection"><h3 id="manual-topic-dashboard-read-task-timing">Read Task Timing and Financial Follow-Up</h3><p>In <strong>My Tasks</strong>, use the due date and urgency label to decide what needs attention first. The timing bar gives context for the deadline; open the task for the full details. In <strong>Financial Closeouts</strong>, <strong>since event</strong> tells you how long ago the event ended. It is different from a task’s due date. Open the event’s closeout to review what remains.</p></section>
+            <section class="manual-subsection"><h3 id="manual-topic-dashboard-follow-dashboard-date-windows">Follow Dashboard Date Windows</h3><p>Dashboard links to inquiries and upcoming engagements carry the relevant view or date window into the destination list. Review the destination filters before interpreting its counts. On Engagements, change the start/end date filters or clear them to see a broader period.</p></section><section class="manual-subsection"><h3 id="manual-topic-dashboard-read-task-timing">Read Task Timing and Financial Follow-Up</h3><p>In <strong>My Tasks</strong>, use the due date and urgency label to decide what needs attention first. Select the task to open its linked work. In <strong>Financial Closeouts</strong>, <strong>since event</strong> tells you how long ago the event ended. It is different from a task’s due date. Open the event’s closeout to review what remains.</p></section>
 </section>
 
             <section class="manual-chapter" id="booking-pipeline" data-manual-section data-keywords="inquiry booking pipeline new contacted qualified awaiting details proposal sent booked declined next action owner priority source inbound email conversion schedule conflicts tasks chron reopen">
@@ -408,7 +411,7 @@ $manual_access_summary = match ($manual_role) {
                         </article>
                         <article class="manual-card">
                             <h4>Filter Precisely</h4>
-                            <p>Switch between current and archived records, filter by lifecycle, then sort by organization, date, confirmation, or lifecycle. The summary cards show current lifecycle totals.</p>
+                            <p>Select a count in the landscape to filter by <strong>Scheduled</strong>, <strong>Postponed</strong>, <strong>Canceled</strong>, or <strong>Completed</strong>. Choose <strong>All</strong> under Lifecycle to see every status. Use <strong>Active</strong> and <strong>Archived</strong> separately to control which records appear.</p>
                         </article>
                     </section>
                     <p>The table shows event dates, lifecycle, confirmation, and whether financial closeout is open, closed, or not applicable. Select the title or View icon for the full record.</p>
@@ -684,11 +687,11 @@ $manual_access_summary = match ($manual_role) {
                     <article class="manual-card">
                         <h3>My Reminders</h3>
                         <p>The sidebar <strong>Tasks</strong> badge counts your assigned active tasks that are <strong>overdue or due today</strong>, including Waiting. It hides zero and shows <strong>99+</strong> above 99. Dashboard <strong>My Active Tasks</strong> also includes future and undated assignments.</p>
-                        <p>In the queue, choose Mine, Everyone, or Unassigned; summary counts use the same ownership scope, search, and related-record filter.</p>
+                        <p>Choose <strong>My Tasks</strong>, <strong>Everyone’s Tasks</strong>, or <strong>Unassigned Tasks</strong>. The counts in the landscape reflect that choice, your search, and any related-record filter.</p>
                     </article>
                     <article class="manual-card">
                         <h3>Queue Views</h3>
-                        <p>Choose an ownership scope, then filter Active, Overdue, Due Today, Next <?php echo $manual_task_days; ?> Days, Waiting, or Completed. The Dashboard’s My Overdue Work card opens Overdue limited to your assignments. Search matches task content, related records, and assignees.</p>
+                        <p>Select a count to filter the list by <strong>All Active</strong>, <strong>Overdue</strong>, <strong>Due Today</strong>, <strong>Next <?php echo $manual_task_days; ?> Days</strong>, <strong>Waiting</strong>, or <strong>Completed or canceled</strong>. The Dashboard’s <strong>My Overdue Tasks</strong> opens <strong>Overdue</strong> for your assignments. Search matches task content, related records, and assignees.</p>
                     </article>
                 </section>
 
@@ -716,7 +719,7 @@ $manual_access_summary = match ($manual_role) {
                     <ol class="manual-steps manual-steps-compact">
                         <li><span>01</span><section><strong>Choose the message and owner.</strong><p>Select <strong>Assign Reply Task</strong>. Check the date and preview under <strong>Message to Reply To</strong> if several sent or received messages are available. Choose one active editor or administrator in this account with a verified address.</p></section></li>
                         <li><span>02</span><section><strong>Set the priority and explain the request.</strong><p>Enter an optional <strong>Due Date</strong>. Choose Low, Normal (the default), High or Urgent under <strong>Urgency</strong>. Use <strong>Note to Assignee</strong> for instructions your team can see. Select <strong>Assign Task</strong>.</p></section></li>
-                        <li><span>03</span><section><strong>Find the original message.</strong><p>MOED creates an <strong>Open</strong> task and emails the assignee the task link, deadline or <strong>No due date</strong>, urgency and any instructions. Choose <strong>Open Task</strong> in the email or find the connection’s name in <strong>My Tasks</strong>. Select the task row or <strong>Open Message in MessageMonkey</strong> to read the selected message in context.</p></section></li>
+                        <li><span>03</span><section><strong>Find the original message.</strong><p>MOED creates an <strong>Open</strong> task and emails the assignee the task link, deadline or <strong>No due date</strong>, urgency and any instructions. Select the task in <strong>My Tasks</strong> on the Dashboard to open that message in MessageMonkey. From the email, choose <strong>Open Task</strong>, then the task row or <strong>Open Message in MessageMonkey</strong>.</p></section></li>
                         <li><span>04</span><section><strong>Reply and complete the work.</strong><p>Choose <strong>Reply</strong>, review the recipient and select <strong>Send Reply</strong>. Check delivery in Inbox. Mark the conversation done when appropriate and complete the task separately in MOED.</p></section></li>
                     </ol>
                     <?php renderManualExample('reply-task', 'Open the Original Message from a Reply Task'); ?>
@@ -781,7 +784,7 @@ $manual_access_summary = match ($manual_role) {
             <section class="manual-subsection"><h3 id="manual-topic-work-queue-filters-and-bulk-updates">Filter Work and Update Several Tasks</h3><p>Choose <strong>My Tasks</strong>, <strong>Everyone’s Tasks</strong>, or <strong>Unassigned Tasks</strong>, then use the summary cards, search, and Active/Archived tabs to focus the Work Queue. If a task is missing, check its ownership and visibility, select All Active, and clear the search. <strong>Records Per Page</strong> is remembered separately for each ownership view. Open a task to review its owner, due date, and status. <strong>Waiting</strong> work should name what or whom you are waiting for. For event work, check the related event and any scheduling rule before changing the date.</p><p>Select the title of an open engagement task to open the engagement’s <strong>Tasks</strong> tab at that task. A rounded outline pulses around the selected card and stays steady when reduced motion is enabled. For direct editing, select the pencil icon in <strong>Actions</strong>.</p><p>Editors and administrators can select eligible tasks and use <strong>Complete</strong>, <strong>Reassign</strong>, or <strong>Change Due Date</strong>. The selection toolbar is inside the table pane and stays visible while scrolling. Choose <strong>Preview Updates</strong>, review the selected titles and proposed change, then apply it. Tasks that changed or became ineligible are skipped and reported. Bulk completion does not send checklist emails. Use an individual task’s email action when correspondence is needed, and check its delivery status.</p></section>
 </section>
 
-            <section class="manual-chapter" id="chron-mail" data-manual-section data-keywords="chron log communication call email meeting history archive restore outbound correspondence send template recipient delivery pending processing retry sent failed partial event brief inbound mail mailbox marker <?php echo htmlspecialchars($manual_brand, ENT_QUOTES, 'UTF-8'); ?> routing approve reject processed source email purge Bcc Cc sender review attachment">
+            <section class="manual-chapter" id="chron-mail" data-manual-section data-keywords="chron log communication call email meeting history archive restore outbound correspondence send template recipient delivery pending processing retry sent failed partial event brief inbound mail mailbox mailroom marker <?php echo htmlspecialchars($manual_brand, ENT_QUOTES, 'UTF-8'); ?> routing approve reject processed source email purge Bcc Cc sender review attachment">
                 <header class="manual-chapter-heading">
                     <span>Chapter 08</span>
                     <h2>Chron and Email</h2>
@@ -830,22 +833,22 @@ $manual_access_summary = match ($manual_role) {
                 </section>
 
                 <section class="manual-subsection">
-                    <h3>Review the Inbound Queue</h3>
-                    <p>Use the MOED Inbox to file incoming mail in Chron. For audience replies, open <strong>MessageMonkey Inbox</strong> with <kbd>Command + Shift + I</kbd> on a Mac. Its manual covers automatic reply tracking, sender review and the <strong>Correspondence</strong> tab on a connection profile.</p>
+                    <h3>Review Messages in Mailroom</h3>
+                    <p>Use <strong>Mailroom</strong> to file incoming email in the Chron logs of contacts, organizations, inquiries, and engagements. For audience replies, open <strong>MessageMonkey Inbox</strong> with <kbd>Command + Shift + I</kbd> on a Mac. Its manual covers automatic reply tracking, sender review and the <strong>Correspondence</strong> tab on a connection profile.</p>
                     <p>Editors and administrators see messages grouped as Needs review, Pending, Processing, Failed, Processed, or Rejected. Without a valid signed marker, every message requires review. Unknown or ambiguous senders, shared addresses, messages with no unique target, and invalid, conflicting, unknown, or archived engagement markers also require review.</p>
                     <ol class="manual-steps manual-steps-compact">
-                        <li><span>01</span><section><strong>Inspect the source.</strong><p>Open Inbox in the sidebar. On a wide screen, the message list is on the left, the reader is in the middle, and the filing panel is on the right. Search by subject, sender, or content; use Order and the queue pages to find a message. Needs review starts oldest first. Selecting a message keeps Search messages visible at the same vertical position. Expand Message details for recipients, sent time, and attachment names, or Routing details for matching reasons. On a phone, use Back to messages to return to the list.</p></section></li>
+                        <li><span>01</span><section><strong>Inspect the source.</strong><p>Open <strong>Mailroom</strong> under Work in the sidebar. On a wide screen, the message list is on the left, the reader is in the middle, and the filing panel is on the right. Search by subject, sender, or content; use Order and the queue pages to find a message. Needs review starts oldest first. Selecting a message keeps Search messages visible at the same vertical position. Expand Message details for recipients, sent time, and attachment names, or Routing details for matching reasons. On a phone, use Back to messages to return to the list.</p></section></li>
                         <li><span>02</span><section><strong>Choose the Chron Logs.</strong><p>In the filing panel, review the reason under Review needed. Select the intended Contact, Organization, or Inquiry suggestions when available. Find an active engagement by name, ID, or email marker and choose it from the Engagement list. Check the count of selected Chron logs before saving.</p></section></li>
                         <li><span>03</span><section><strong>Choose an outcome.</strong><p><strong>Save to Chron logs</strong> saves the conversation to the selected records. <strong>Find matches again</strong> checks routing again after record corrections. Expand <strong>Other actions</strong> to <strong>Reject message</strong> while retaining the source without writing Chron. For a processed message, review <strong>Message status</strong> and <strong>Saved to Chron</strong> to confirm where it was filed.</p></section></li>
                     </ol>
-                    <?php if ($manual_can_manage): ?><p class="manual-open-area"><a href="inbound_mail.php">Open Inbound Mail <span aria-hidden="true">→</span></a></p><?php endif; ?>
+                    <?php if ($manual_can_manage): ?><p class="manual-open-area"><a href="inbound_mail.php">Open Mailroom <span aria-hidden="true">→</span></a></p><?php endif; ?>
                 </section>
 
                 <article class="manual-callout manual-callout-warning">
                     <span class="manual-callout-icon" aria-hidden="true">!</span>
                     <div class="manual-callout-body"><h3>Treat Address Matching as a Routing Aid</h3><p>An exact visible From address is not independent proof of identity. Respect the mailbox provider’s spam and SPF/DKIM/DMARC signals. Leave suspicious messages for review. Administrators can expand <strong>Manage retained email</strong> below the reader and choose <strong>Purge Mail Entry</strong> after confirmation. Purge removes the retained <?php echo htmlspecialchars($manual_brand, ENT_QUOTES, 'UTF-8'); ?> mail card and source links, but preserves Chron entries and never deletes the original IMAP message.</p></div>
                 </article>
-            <section class="manual-subsection"><h3 id="manual-topic-chron-mail-review-composer-cards">Review Recipients, Message, and Follow-Up</h3><p>The engagement email composer separates recipient choices, the message, and reply follow-up into cards. Choose an active template or <strong>Custom Message</strong>, then review each selected contact or speaker and its <strong>To</strong>, <strong>Cc</strong>, or <strong>Bcc</strong> setting. The copy-to-yourself choice is separate. Review the message and the optional event brief before <strong>Queue Email</strong>. Correspondence shows what was queued and its delivery result. To track a reply, select <strong>Create a Task to Review the Reply</strong> in <strong>Reply Follow-Up</strong> and check the <strong>Follow-Up Date</strong>. The task belongs to you. Receiving a reply does not complete it; review the correspondence before marking it complete.</p><p>In <strong>Inbox</strong>, read the message and check the filing panel before saving it to Chron logs. The divider separates the reader from the filing choices; on narrow screens, use the page’s navigation to return to the message list.</p></section>
+            <section class="manual-subsection"><h3 id="manual-topic-chron-mail-review-composer-cards">Review Recipients, Message, and Follow-Up</h3><p>The engagement email composer separates recipient choices, the message, and reply follow-up into cards. Choose an active template or <strong>Custom Message</strong>, then review each selected contact or speaker and its <strong>To</strong>, <strong>Cc</strong>, or <strong>Bcc</strong> setting. The copy-to-yourself choice is separate. Review the message and the optional event brief before <strong>Queue Email</strong>. Correspondence shows what was queued and its delivery result. To track a reply, select <strong>Create a Task to Review the Reply</strong> in <strong>Reply Follow-Up</strong> and check the <strong>Follow-Up Date</strong>. The task belongs to you. Receiving a reply does not complete it; review the correspondence before marking it complete.</p><p>In <strong>Mailroom</strong>, read the message and check the filing panel before saving it to Chron logs. The divider separates the reader from the filing choices; on narrow screens, use the page’s navigation to return to the message list.</p></section>
 </section>
 
             <section class="manual-chapter" id="map-calendar" data-manual-section data-keywords="media posts publication map location geocode pins lifecycle confirmation filters dates fit visible OpenStreetMap calendar scroll weeks adjacent months retry previous next today selector Events My Tasks All Tasks Everything color due date subscription private link webcal device revoke purge presentations one hour schedule privacy">
@@ -1171,7 +1174,7 @@ $manual_access_summary = match ($manual_role) {
                         <span class="manual-kicker">Health</span>
                         <h3>Operations</h3>
                         <p>The internal operations view summarizes task backlog, geocoding retries, inbound mail review/failures, recent authentication failures, migration readiness, and the last encrypted backup. Use it to identify operational work that needs attention before it becomes a user-facing problem.</p>
-                        <p><strong>Mail Ingestion</strong> shows the latest mailbox check and import separately, plus failures and historical messages awaiting review. Ask the deployment operator to resolve a failing scan or review historical mail; use Inbox for messages already imported that need routing.</p>
+                        <p><strong>Mail Ingestion</strong> shows the latest mailbox check and import separately, plus failures and historical messages awaiting review. Ask the deployment operator to resolve a failing scan or review historical mail; use Mailroom for messages already imported that need routing.</p>
                         <p>Under <strong>Data and Recovery Health</strong>, check the report time and the result of the network storage (NAS) backup and read-back check. A recovery report older than 15 minutes is marked overdue. If the host restarts during a scheduled backup, the recovery job can retry the interrupted run. Ask the operator to investigate a missing, overdue or failed check. <strong>Last Encrypted Backup</strong> under <strong>Deployment State</strong> tracks a separate download.</p>
                         <?php if ($manual_is_admin): ?><a href="operations.php" class="manual-inline-link">Open Operations</a><?php endif; ?>
                     </article>

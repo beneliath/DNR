@@ -17,8 +17,8 @@
     "chart.js": "^4.6.3",
     "d3-geo": "^3.1.2",
     "esbuild": "^0.28.2",
-    "maplibre-gl": "6.22.0",
-    "playwright": "1.66.0"
+    "maplibre-gl": "6.23.0",
+    "playwright": "1.66.1"
   },
   "dependencies": {
     "pdfjs-dist": "6.5.438"

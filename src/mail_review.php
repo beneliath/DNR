@@ -48,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $conn->execute_query("UPDATE platform_inbound_mail SET status='pending', account_key=?, payload=?,
                 review_reason='', retry_after=NULL, attempts=0, reviewed_by=? WHERE id=?",
                 [$accountKey, inboundEmailJson($payload), (int) $_SESSION['user_id'], $id]);
-            $notice = 'Message queued for ' . $account['name'] . '. It will appear in that Account’s Inbox under Needs Review.';
+            $notice = 'Message queued for ' . $account['name'] . '. It will appear in that Account’s Mailroom under Needs Review.';
         } elseif ($action === 'delete') {
             // Keep the fingerprint/source receipt so a future mailbox scan cannot resurrect deleted mail.
             $conn->execute_query("UPDATE platform_inbound_mail SET payload=NULL, review_reason='', reviewed_by=? WHERE id=?", [(int) $_SESSION['user_id'], $id]);
@@ -148,7 +148,7 @@ function mailReviewReasonLabel(string $reason): string {
     <?php if (in_array($selected['status'],['review','pending'],true)): ?>
     <section class="mail-review-resolution" aria-labelledby="mail-route-heading">
         <?php if (!platformMailDeliveryHasStarted($selected, $selectedPayload)): ?>
-        <div class="mail-review-route-intro"><span class="mail-review-route-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h9a4 4 0 0 1 4 4v8m-4-4 4 4 4-4M4 3v6"/></svg></span><div><h3 id="mail-route-heading">Route to Account</h3><p id="mail-route-help">Send to the Account’s Inbox for review. No records are updated automatically.</p></div></div>
+        <div class="mail-review-route-intro"><span class="mail-review-route-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h9a4 4 0 0 1 4 4v8m-4-4 4 4 4-4M4 3v6"/></svg></span><div><h3 id="mail-route-heading">Route to Account</h3><p id="mail-route-help">Send to the Account’s Mailroom for review. No records are updated automatically.</p></div></div>
         <form method="post" class="mail-review-route-form" data-admin-unlock-required>
             <?= csrfInput() ?><input type="hidden" name="id" value="<?= (int)$selected['id'] ?>">
             <label for="mail-route-account">Destination Account</label>

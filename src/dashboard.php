@@ -56,7 +56,7 @@ try {
         $readiness_items = fetchDashboardUpcomingEngagements($conn, $business_date, $upcoming_window_end, 8, true);
     }
     $readiness_total = (int)($readiness_items[0]['dashboard_total'] ?? 0);
-    $my_tasks = fetchDashboardMyTasks($conn, $user_id);
+    $my_tasks = resolveInboxTaskTitles($conn, fetchDashboardMyTasks($conn, $user_id), $user_role);
     $booking_inquiries = fetchDashboardBookingInquiries($conn, $user_id);
     $booking_inquiry_count = fetchDashboardOpenBookingInquiryCount(
         $conn,
@@ -105,7 +105,6 @@ $business_date_value = DateTimeImmutable::createFromFormat('!Y-m-d', $business_d
 $business_date_label = $business_date_value instanceof DateTimeImmutable
     ? $business_date_value->format('l, F j, Y')
     : $business_date;
-$display_name = dashboardGreetingName($_SESSION);
 $task_status_labels = followUpTaskStatuses();
 ?>
 <!DOCTYPE html>
@@ -121,56 +120,59 @@ $task_status_labels = followUpTaskStatuses();
 <body class="dashboard-body">
 <?php include 'templates/header.php'; ?>
 <main class="container dashboard-page">
-    <div class="page-heading dashboard-heading">
-        <?php include 'templates/landscape.php'; ?>
-        <div class="dashboard-greeting">
-            <h1><?= christmasDecorationsActive() ? '<span class="christmas-greeting">Merry Christmas</span>' : 'Good day' ?><span class="dashboard-name"><?= ', ' . htmlspecialchars($display_name, ENT_QUOTES, 'UTF-8') ?></span></h1>
-            <p class="page-intro"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg><?php echo htmlspecialchars($business_date_label, ENT_QUOTES, 'UTF-8'); ?></p>
-        </div>
-        <div class="page-heading-actions">
-            <?php if ($can_manage): ?>
+    <div class="dashboard-header">
+        <h1 class="dashboard-date">
+            <a href="view_calendar.php" aria-label="Open Calendar for <?= htmlspecialchars($business_date_label, ENT_QUOTES, 'UTF-8') ?>">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>
+                <time datetime="<?= htmlspecialchars($business_date, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($business_date_label, ENT_QUOTES, 'UTF-8') ?></time>
+            </a>
+        </h1>
+        <?php if ($can_manage): ?>
+            <div class="page-heading-actions" id="dashboard-actions">
                 <a href="add_inquiry.php" class="button-secondary">+ New Inquiry</a>
                 <a href="add_task.php?return_to=dashboard.php" class="button-secondary">+ New Task</a>
                 <a href="index.php" class="button-add">+ New Engagement</a>
-            <?php endif; ?>
-        </div>
-    </div>
-
-    <div class="summary-grid dashboard-summary-grid" aria-label="Daily Operations Summary">
-        <a class="summary-card dashboard-summary-card" href="tasks.php?view=all">
-            <span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1"/></svg></span>
-            <span><small>All Active Tasks</small><strong><?php echo $task_summary['all']; ?></strong></span>
-        </a>
-        <a class="summary-card dashboard-summary-card" href="tasks.php?view=my">
-            <span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 12v6q0 3-3 3H6q-3 0-3-3V6q0-3 3-3h10M8 11l4 4L22 5"/></svg></span>
-            <span><small>My Active Tasks</small><strong><?php echo $task_summary['active']; ?></strong></span>
-        </a>
-        <a class="summary-card dashboard-summary-card summary-danger" href="tasks.php?view=overdue&amp;owner=me">
-            <span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1-0.01 0ZM12 8v5m0 3v.2"/></svg></span>
-            <span><small>My Overdue Tasks</small><strong><?php echo $task_summary['overdue']; ?></strong></span>
-        </a>
-        <a class="summary-card dashboard-summary-card" href="inquiries.php?view=active">
-            <span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 4h12v12M20 4 4 20"/></svg></span>
-            <span><small>Booking Inquiries</small><strong><?php echo $booking_inquiry_count; ?></strong></span>
-        </a>
-        <?php if ($financial_closeout_count > 0): ?>
-            <a class="summary-card dashboard-summary-card summary-review" href="#financial-closeouts" data-dashboard-highlight="financial-closeouts">
-                <span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="9" cy="6" rx="7" ry="3"/><path d="M2 6v10c0 1.7 3.1 3 7 3M2 11c0 1.7 3.1 3 7 3M16 6v4"/><circle cx="16" cy="16" r="6"/></svg></span>
-                <span><small>Financial Closeouts</small><strong><?php echo $financial_closeout_count; ?></strong></span>
-            </a>
-        <?php else: ?>
-            <div class="summary-card dashboard-summary-card summary-review dashboard-summary-card-disabled" aria-disabled="true">
-                <span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="9" cy="6" rx="7" ry="3"/><path d="M2 6v10c0 1.7 3.1 3 7 3M2 11c0 1.7 3.1 3 7 3M16 6v4"/><circle cx="16" cy="16" r="6"/></svg></span>
-                <span><small>Financial Closeouts</small><strong>0</strong></span>
             </div>
         <?php endif; ?>
-        <?php if ($can_manage): ?>
-            <a class="summary-card dashboard-summary-card dashboard-summary-mail" href="inbound_mail.php?status=review">
-                <span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 5h14q3 0 3 3v8q0 3-3 3H5q-3 0-3-3V8q0-3 3-3ZM3 7l9 6 9-6"/></svg></span>
-                <span><small>Mail for Review</small><strong><?php echo $inbound_review_count; ?></strong></span>
-            </a>
-        <?php endif; ?>
     </div>
+    <section class="dashboard-heading" aria-label="Daily Operations Summary">
+        <?php include 'templates/landscape.php'; ?>
+        <div class="summary-grid dashboard-summary-grid">
+            <a class="summary-card dashboard-summary-card" href="tasks.php?view=all">
+                <span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1"/></svg></span>
+                <span><small>All Active Tasks</small><strong><?php echo $task_summary['all']; ?></strong></span>
+            </a>
+            <a class="summary-card dashboard-summary-card" href="tasks.php?view=my">
+                <span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 12v6q0 3-3 3H6q-3 0-3-3V6q0-3 3-3h10M8 11l4 4L22 5"/></svg></span>
+                <span><small>My Active Tasks</small><strong><?php echo $task_summary['active']; ?></strong></span>
+            </a>
+            <a class="summary-card dashboard-summary-card summary-danger" href="tasks.php?view=overdue&amp;owner=me">
+                <span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1-0.01 0ZM12 8v5m0 3v.2"/></svg></span>
+                <span><small>My Overdue Tasks</small><strong><?php echo $task_summary['overdue']; ?></strong></span>
+            </a>
+            <a class="summary-card dashboard-summary-card" href="inquiries.php?view=active">
+                <span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 4h12v12M20 4 4 20"/></svg></span>
+                <span><small>Booking Inquiries</small><strong><?php echo $booking_inquiry_count; ?></strong></span>
+            </a>
+            <?php if ($financial_closeout_count > 0): ?>
+                <a class="summary-card dashboard-summary-card summary-review" href="#financial-closeouts" data-dashboard-highlight="financial-closeouts">
+                    <span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="9" cy="6" rx="7" ry="3"/><path d="M2 6v10c0 1.7 3.1 3 7 3M2 11c0 1.7 3.1 3 7 3M16 6v4"/><circle cx="16" cy="16" r="6"/></svg></span>
+                    <span><small>Financial Closeouts</small><strong><?php echo $financial_closeout_count; ?></strong></span>
+                </a>
+            <?php else: ?>
+                <div class="summary-card dashboard-summary-card summary-review dashboard-summary-card-disabled" aria-disabled="true">
+                    <span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="9" cy="6" rx="7" ry="3"/><path d="M2 6v10c0 1.7 3.1 3 7 3M2 11c0 1.7 3.1 3 7 3M16 6v4"/><circle cx="16" cy="16" r="6"/></svg></span>
+                    <span><small>Financial Closeouts</small><strong>0</strong></span>
+                </div>
+            <?php endif; ?>
+            <?php if ($can_manage): ?>
+                <a class="summary-card dashboard-summary-card dashboard-summary-mail" href="inbound_mail.php?status=review">
+                    <span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 5h14q3 0 3 3v8q0 3-3 3H5q-3 0-3-3V8q0-3 3-3ZM3 7l9 6 9-6"/></svg></span>
+                    <span><small>Mail for Review</small><strong><?php echo $inbound_review_count; ?></strong></span>
+                </a>
+            <?php endif; ?>
+        </div>
+    </section>
 
     <div class="dashboard-primary-grid">
         <section class="dashboard-panel" id="my-work" aria-labelledby="my-work-heading">
@@ -198,17 +200,22 @@ $task_status_labels = followUpTaskStatuses();
                         $needs_overdue_attention = $due_state['key'] === 'overdue'
                             && $due_presentation['days_overdue'] > 3;
                         $subject = followUpTaskSubjectFromRow($task);
-                        $task_url = $can_manage
+                        $inbox_url = followUpTaskInboxUrl($task, $user_role);
+                        $task_url = $inbox_url ?? ($can_manage
                             ? 'edit_task.php?' . http_build_query([
                                 'id' => (int) $task['id'],
                                 'return_to' => 'dashboard.php',
                             ])
-                            : $subject['url'];
+                            : $subject['url']);
                         ?>
                         <li class="task-row-<?php echo htmlspecialchars($due_state['key'], ENT_QUOTES, 'UTF-8'); ?><?php echo $needs_overdue_attention ? ' task-row-needs-attention' : ''; ?>">
                             <div class="dashboard-record-main">
                                 <a class="record-link" href="<?php echo htmlspecialchars($task_url, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars((string) $task['title'], ENT_QUOTES, 'UTF-8'); ?></a>
-                                <span><a href="<?php echo htmlspecialchars($subject['url'], ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($subject['label'], ENT_QUOTES, 'UTF-8'); ?></a></span>
+                                <?php if ($inbox_url !== null): ?>
+                                    <span>MessageMonkey Inbox</span>
+                                <?php else: ?>
+                                    <span><a href="<?php echo htmlspecialchars($subject['url'], ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($subject['label'], ENT_QUOTES, 'UTF-8'); ?></a></span>
+                                <?php endif; ?>
                                 <div class="dashboard-record-badges">
                                     <span class="task-priority-legend-item task-priority-<?php echo htmlspecialchars((string) $task['priority'], ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars(followUpTaskPriorities()[$task['priority']] . ' Priority', ENT_QUOTES, 'UTF-8'); ?></span>
                                     <span class="task-status task-status-<?php echo htmlspecialchars((string) $task['status'], ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($task_status_labels[$task['status']] ?? (string) $task['status'], ENT_QUOTES, 'UTF-8'); ?></span>

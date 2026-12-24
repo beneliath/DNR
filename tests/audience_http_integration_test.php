@@ -23,7 +23,8 @@ try{
     require __DIR__.'/audience_import_tags_http.php';
     $operations=$admin('operations.php');audienceHttpExpect($operations['status']===200&&str_contains($operations['body'],'Queue Health'),'Administrator sees live per-account queue outcomes');
     $page=$admin('audience.php');$csrf=audienceHttpCsrf($page);audienceHttpExpect($page['status']===200&&str_contains($page['body'],'Advanced Filters'),'Connections renders');
-    audienceHttpExpect(str_contains($page['body'],'<span>MOED MessageMonkey</span></div>'),'Brand Audience is plain text');audienceHttpExpect(!str_contains($page['body'],'aria-label="Return to MOED"'),'Logo is not linked');
+    audienceHttpExpect(str_contains($page['body'],'class="audience-brand-logo"')&&!str_contains($page['body'],'<span>MOED MessageMonkey</span>'),'The toolbar shows the MOED logo in place of the old label');
+    audienceHttpExpect(str_contains($page['body'],'<a class="audience-brand-logo" href="dashboard.php"'),'The MOED logo returns to the dashboard');
     audienceHttpExpect(!str_contains($page['body'],'audience-switch')&&!str_contains($page['body'],'create-audience'),'No audience selection or creation UI');
     $before=(int)$conn->query('SELECT COUNT(*) n FROM marketing_audiences')->fetch_assoc()['n'];
     $admin('audience.php',['csrf_token'=>$csrf,'action'=>'create_audience','name'=>'Forbidden list']);

@@ -62,6 +62,11 @@ audienceHttpExpect(count($tasks)===1 && (int)$tasks[0]['id']===$taskId && (int)$
 $taskPath='tasks.php?view=all&scope=everyone&task_id='.$taskId;
 $taskView=$editor($taskPath);
 $messageHref='href="audience.php?view=inbox&amp;reply_email='.$workerMessage.'"';
+require_once (getenv('DNR_TEST_SOURCE_DIR') ?: __DIR__.'/../src').'/dashboard_helpers.php';
+$dashboardTasks = fetchDashboardMyTasks($ib->db, $ids[0]);
+audienceHttpExpect((int)($dashboardTasks[0]['id'] ?? 0) === $taskId
+    && (int)($dashboardTasks[0]['inbox_message_id'] ?? 0) === $workerMessage,
+    'The assigned dashboard task keeps its original Inbox message ID');
 $reviewerView=$reviewer($taskPath)['body'];
 audienceHttpExpect(str_contains($taskView['body'],'class="record-link" '.$messageHref)
     && str_contains($taskView['body'], $expectedTitle) && !str_contains($reviewerView, 'Taylor Rivera')

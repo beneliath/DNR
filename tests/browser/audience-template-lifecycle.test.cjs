@@ -22,6 +22,10 @@ const frame=page=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame((
   page.on('pageerror',error=>errors.push(error.message));
   await page.route('http://localhost:43201/**',route=>{
    const request=route.request(),url=new URL(request.url());
+   if(url.pathname==='/deployment_status.php'){
+    const now=Date.now()/1000,stack=new URL(request.frame().url()).searchParams.has('stack');
+    return route.fulfill({json:{server_now:now,notice:stack?{phase:'pending',not_before:now+262,expires_at:now+600}:null}});
+   }
    if(url.pathname==='/admin_elevation.php'){
     if(request.method()==='POST')unlocked=true;
     return route.fulfill({contentType:'application/json',body:JSON.stringify(status())});
@@ -40,8 +44,7 @@ const frame=page=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame((
     }
     let html=fixture(url.searchParams.get('role')||'admin',url.searchParams.get('tab')||'saved',unlocked);
     if(url.searchParams.has('stack')){
-     html=html.replace('</head>','<style>body.audience-app{--deployment-banner-height:68px}</style></head>');
-     html=html.replace(/(<body[^>]*>)/,'$1<section class="deployment-notice-banner" data-deployment-notice>Deployment notice</section><section class="account-identity-banner"><strong>Example Account</strong><a href="#">Switch Account</a></section><section class="role-preview-banner" data-role-preview-banner><div class="role-preview-banner-copy"><strong>Administrator preview</strong><span>Example role preview</span></div><form class="role-preview-return-form"><button type="button">Exit preview</button></form></section>');
+     html=html.replace(/(<body[^>]*>)/,'$1<section class="account-identity-banner"><strong>Example Account</strong><a href="#">Switch Account</a></section><section class="role-preview-banner" data-role-preview-banner><div class="role-preview-banner-copy"><strong>Administrator preview</strong><span>Example role preview</span></div><form class="role-preview-return-form"><button type="button">Exit preview</button></form></section>');
     }
     return route.fulfill({contentType:'text/html',body:html});
    }
@@ -89,6 +92,7 @@ const frame=page=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame((
   assert.ok(uploads[0].includes('name="template_package"; filename="exported.mmtemplate"')&&uploads[0].includes('fixture-export'),'Enhanced file input submits the selected file through multipart upload');
   assert.ok(uploads[0].includes('template_package_import'),'Import form submits its native import action');
   await page.goto('http://localhost:43201/audience.php?role=admin&tab=archived&stack=1');
+  await page.locator('[data-deployment-countdown]').waitFor({state:'visible'});
   const deleteButton=page.locator('[data-template-operation="delete"]');
   assert.equal(await deleteButton.evaluate(node=>getComputedStyle(node).outlineColor),'rgb(199, 91, 0)','Locked deletion uses MOED orange highlighting');
   await deleteButton.click();await page.locator('#admin-unlock-dialog').waitFor({state:'visible'});
@@ -100,6 +104,7 @@ const frame=page=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame((
   assert.equal(await page.locator('[data-admin-unlock]').isVisible(),true,'Shared unlock banner appears');
   for(const width of [1440,768,390]){
    await page.setViewportSize({width,height:1000});await frame(page);
+   assert.equal(await page.locator('[data-deployment-detail]').evaluate(el=>el.getClientRects().length),1,'Save reminder fits on one line');
    const boxes=await page.evaluate(()=>['.deployment-notice-banner','.account-identity-banner','.admin-unlock-banner','.role-preview-banner','.audience-topbar'].map(selector=>{const box=document.querySelector(selector).getBoundingClientRect();return {top:box.top,bottom:box.bottom};}));
    for(let i=1;i<boxes.length;i++)assert.ok(Math.abs(boxes[i].top-boxes[i-1].bottom)<2,`${width}px banners stack without gaps or overlap`);
    assert.equal(await page.evaluate(()=>document.scrollingElement.scrollWidth>innerWidth),false,'Stacked banners do not create horizontal overflow');

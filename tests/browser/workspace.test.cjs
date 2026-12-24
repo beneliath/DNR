@@ -62,6 +62,13 @@ async function exercise(engine, width, theme) {
             assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, pathname);
             assert.equal(await page.locator('html.dark-mode').count(), theme === 'dark' ? 1 : 0);
         };
+        const checkSidebarShortcut = async (control, hint) => {
+            await page.mouse.move(width / 2, 12);
+            const badge = control.locator('kbd');
+            assert.equal(await badge.textContent(), hint);
+            assert.equal(await badge.isVisible(), true, `${hint} is visible without hovering`);
+            assert.ok(await control.evaluate(el => el.scrollWidth <= el.clientWidth), `${hint} fits beside its label`);
+        };
         const checkHoverShortcut = async (control, hint) => {
             const badge = control.locator('kbd');
             await page.mouse.move(width / 2, 12);
@@ -69,7 +76,6 @@ async function exercise(engine, width, theme) {
             assert.equal(await badge.isVisible(), false);
             await control.hover();
             assert.equal(await badge.isVisible(), true);
-            assert.equal(await page.locator('[aria-keyshortcuts] > kbd:visible').count(), 1);
             await page.mouse.move(width / 2, 12);
             assert.equal(await badge.isVisible(), false);
         };
@@ -77,11 +83,12 @@ async function exercise(engine, width, theme) {
             const button = page.locator(sidebar + ' [data-theme-toggle][aria-keyshortcuts="Control+Meta+L"]');
             const badge = button.locator('kbd');
             assert.equal(await badge.textContent(), '⌃ ⌘ L');
-            assert.equal(await badge.isVisible(), false);
-            if (!mobile) {
-                await checkHoverShortcut(button, '⌃ ⌘ L');
+            if (mobile) {
+                assert.equal(await badge.isVisible(), false);
+            } else {
+                await checkSidebarShortcut(button, '⌃ ⌘ L');
                 const jump = page.locator(sidebar + ' [data-jump-open]');
-                await checkHoverShortcut(jump, await jump.locator('kbd').textContent());
+                await checkSidebarShortcut(jump, await jump.locator('kbd').textContent());
             }
             assert.ok(await page.locator(sidebar + ' kbd').evaluateAll(keys =>
                 keys.every(key => getComputedStyle(key).opacity === '0.75')
@@ -173,6 +180,74 @@ async function exercise(engine, width, theme) {
         assert.equal(await scene.locator('.ridge-flock').isVisible(), theme === 'light');
         await page.emulateMedia({reducedMotion: 'no-preference'});
         await visit('/dashboard.php');
+        const overview = page.locator('.dashboard-heading');
+        const dashboardDate = page.locator('.dashboard-header h1.dashboard-date');
+        assert.equal(await dashboardDate.innerText(), 'Saturday, December 12, 2026');
+        assert.equal(await dashboardDate.getByRole('link', {name: /Calendar/}).getAttribute('href'), 'view_calendar.php');
+        assert.equal(await dashboardDate.locator('a svg, a time').count(), 2);
+        const dateBox = await dashboardDate.boundingBox();
+        const cardBox = await overview.boundingBox();
+        assert.ok(Math.abs(dateBox.x - cardBox.x) < 1 && dateBox.y + dateBox.height < cardBox.y,
+            'The date aligns with the left edge above the scenery card');
+        const actions = page.locator('#dashboard-actions a');
+        assert.deepEqual(await actions.evaluateAll(links => links.map(a => a.getAttribute('href'))),
+            ['add_inquiry.php', 'add_task.php?return_to=dashboard.php', 'index.php']);
+        assert.ok(await overview.evaluate(card => {
+            const {top, right} = card.getBoundingClientRect();
+            const buttons = [...document.querySelectorAll('#dashboard-actions a')].map(a => a.getBoundingClientRect());
+            return buttons.every(box => box.bottom < top && box.top === buttons[0].top)
+                && Math.abs(buttons.at(-1).right - right) < 1;
+        }), 'The three actions line up above the right edge of the scenery card');
+        const firstAction = await actions.first().boundingBox();
+        if (width >= 768) {
+            assert.ok(dateBox.x + dateBox.width < firstAction.x &&
+                Math.abs(dateBox.y + dateBox.height / 2 - firstAction.y - firstAction.height / 2) < 1,
+                'The date and actions share a row on desktop and tablet');
+        } else {
+            assert.ok(dateBox.y + dateBox.height < firstAction.y, 'The actions wrap together below the date on phones');
+        }
+        const background = selector => page.locator(selector).first().evaluate(el => getComputedStyle(el).backgroundColor);
+        const dashboardPanelColor = await background('#my-work');
+        const listColor = await background('.dashboard-task-list');
+        assert.equal(await background('#my-work .task-row-overdue'), listColor);
+        assert.equal(await background('#my-work .task-row-today'), listColor);
+        const taskLinks = page.locator('#my-work .dashboard-task-list .record-link');
+        assert.equal(await taskLinks.first().getAttribute('href'), 'audience.php?view=inbox&reply_email=731');
+        assert.equal(await taskLinks.nth(1).getAttribute('href'), 'edit_task.php?id=2&return_to=dashboard.php');
+        const metrics = overview.locator('a.dashboard-summary-card');
+        assert.ok(await metrics.evaluateAll(([first, second]) =>
+            second.getBoundingClientRect().left - first.getBoundingClientRect().right >= 8
+        ), 'Adjacent counts leave room for the hover and focus outline');
+        if (!mobile) {
+            const engagement = actions.last();
+            const buttonColors = () => engagement.evaluate(async el => {
+                await Promise.all(el.getAnimations().map(animation => animation.finished));
+                const style = getComputedStyle(el);
+                return [style.backgroundColor, style.color];
+            });
+            const initial = await buttonColors();
+            await engagement.hover();
+            const hovered = await buttonColors();
+            assert.notEqual(hovered[0], initial[0]);
+            assert.equal(hovered[1], theme === 'dark' ? 'rgb(28, 32, 52)' : 'rgb(255, 255, 255)');
+            const disabled = overview.locator('.dashboard-summary-card-disabled');
+            const feedback = metric => metric.evaluate(async el => {
+                await Promise.all(el.getAnimations().map(animation => animation.finished));
+                const style = getComputedStyle(el);
+                return [style.backgroundColor, style.outlineStyle, style.outlineWidth];
+            });
+            const resting = await feedback(metrics.first());
+            await metrics.first().hover();
+            const highlighted = await feedback(metrics.first());
+            assert.notEqual(highlighted[0], resting[0]);
+            assert.deepEqual(highlighted.slice(1), ['solid', '2px']);
+            const inactive = await feedback(disabled);
+            await disabled.hover();
+            assert.deepEqual(await feedback(disabled), inactive, 'Disabled counts have no hover effect');
+            await metrics.first().focus();
+            await page.keyboard.press('Tab');
+            assert.deepEqual(await feedback(metrics.nth(1)), highlighted, 'Keyboard focus highlights the next count');
+        }
         const sidebar = page.locator('#app-sidebar');
         const missingHelp = await sidebar.locator('a, summary, button:not([data-nav-close])').evaluateAll(controls =>
             controls.filter(control => {
@@ -206,6 +281,12 @@ async function exercise(engine, width, theme) {
             await sidebar.locator('a[href^="tasks.php"]').blur();
         }
         await checkThemeShortcut('#app-sidebar', true);
+        const shortcutStyles = () => page.locator('#app-sidebar [data-theme-toggle] kbd, #app-sidebar .quick-jump kbd').evaluateAll(keys =>
+            keys.map(key => {
+                const style = getComputedStyle(key);
+                return [style.backgroundColor, style.color, style.borderColor, style.opacity, style.fontSize];
+            }));
+        const dashboardShortcuts = await shortcutStyles();
         assert.equal(await page.locator('.dashboard-heading .ridge-flock').isVisible(), theme === 'light');
         assert.equal(await shimmering(), theme === 'dark');
         if (theme === 'dark') {
@@ -333,15 +414,21 @@ async function exercise(engine, width, theme) {
         }
         assert.ok(await search.evaluate(input => parseFloat(getComputedStyle(input).paddingInlineStart) >= 10),
             'Quick Jump leaves space between its text and the focus ring');
+        await search.fill('New Engagement');
+        assert.equal(await jump.getByRole('option', {name: /New Engagement/}).count(), 1);
         await search.fill('MessageMonkey');
         await page.keyboard.press('Control+Meta+a');
         assert.equal(await coach.isVisible(), false, 'Quick Jump keeps Coach closed');
         await page.keyboard.press('Control+Meta+l');
         assert.equal(await page.locator('html.dark-mode').count(), theme === 'dark' ? 1 : 0, 'Quick Jump keeps keyboard focus');
+        await page.keyboard.press('Shift+Control+Meta+l');
+        assert.equal(await page.locator('html.dark-mode').count(), theme === 'dark' ? 1 : 0, 'Quick Jump blocks the all-screen theme shortcut');
         assert.equal(await jump.getByRole('option').count(), 1);
         await page.keyboard.press('Enter');
         await page.waitForURL('**/audience.php?view=home');
         await checkThemeShortcut('#audience-sidebar');
+        assert.equal(await background('.analytics-card:not(.audience-overview)'), dashboardPanelColor);
+        assert.equal(await background('.analytics-metrics > div'), listColor);
         if (!mobile) {
             for (const selector of ['.audience-theme-trigger', '.audience-notification-trigger']) {
                 const trigger = page.locator(selector);
@@ -372,16 +459,16 @@ async function exercise(engine, width, theme) {
         assert.equal(await jump.isVisible(), false);
         if (!mobile) {
             const link = keys => page.locator(`a[aria-keyshortcuts="${keys}"]`);
-            await checkHoverShortcut(link('Meta+C'), '⌘ C');
-            await checkHoverShortcut(link('Meta+.'), '⌘ .');
-            await checkHoverShortcut(link('Meta+Shift+.'), '⌘ ⇧ .');
+            await checkSidebarShortcut(link('Meta+C'), '⌘ C');
+            await checkSidebarShortcut(link('Meta+.'), '⌘ .');
+            await checkSidebarShortcut(link('Meta+Shift+.'), '⌘ ⇧ .');
             await checkHoverShortcut(link('Meta+Shift+,'), '⌘ ⇧ ,');
             await page.keyboard.press('Meta+Shift+,');
             await page.waitForURL('**/dashboard.php');
-            await checkHoverShortcut(link('Meta+Shift+,'), '⌘ ⇧ ,');
-            await checkHoverShortcut(link('Meta+Shift+.'), '⌘ ⇧ .');
-            await checkHoverShortcut(link('Meta+.'), '⌘ .');
-            await checkHoverShortcut(link('Control+Meta+R'), '⌃ ⌘ R');
+            await checkSidebarShortcut(link('Meta+Shift+,'), '⌘ ⇧ ,');
+            await checkSidebarShortcut(link('Meta+Shift+.'), '⌘ ⇧ .');
+            await checkSidebarShortcut(link('Meta+.'), '⌘ .');
+            await checkSidebarShortcut(link('Control+Meta+R'), '⌃ ⌘ R');
             await page.locator('#shell-query').focus();
             await page.keyboard.press('Control+Meta+s');
             assert.ok(page.url().endsWith('/dashboard.php'), 'Subsplash navigation leaves typing alone');
@@ -403,11 +490,10 @@ async function exercise(engine, width, theme) {
             await openSubsplash();
             await visit('/audience.php?view=contacts');
             await expectDarkHeader('.audience-topbar');
-            await checkHoverShortcut(link('Meta+Shift+I'), '⌘ ⇧ I');
+            await checkSidebarShortcut(link('Meta+Shift+I'), '⌘ ⇧ I');
             const sync = link('Control+Meta+S');
             assert.equal(await sync.getAttribute('href'), 'audience.php?view=subsplash');
-            await checkHoverShortcut(sync, '⌃ ⌘ S');
-            assert.ok(await sync.evaluate(el => el.scrollWidth <= el.clientWidth), 'Subsplash shortcut fits in the sidebar');
+            await checkSidebarShortcut(sync, '⌃ ⌘ S');
             await openSubsplash();
             for (const save of ['Meta+s', 'Control+s']) {
                 await visit('/audience.php?view=flow');
@@ -433,7 +519,7 @@ async function exercise(engine, width, theme) {
             assert.ok(page.url().endsWith('/reimbursements.php'), 'Page-level Redo takes priority');
             await page.keyboard.press('Meta+Shift+z');
             await page.waitForURL('**/audience.php?view=analytics&section=giving');
-            await checkHoverShortcut(link('Meta+Shift+Z'), '⌘ ⇧ Z');
+            await checkSidebarShortcut(link('Meta+Shift+Z'), '⌘ ⇧ Z');
             assert.equal(await page.locator('.giving-dashboard').isVisible(), true);
             await openSubsplash(); // Editor, with the Audience submenu closed.
             await page.keyboard.press('Meta+Shift+.');
@@ -547,11 +633,17 @@ async function exercise(engine, width, theme) {
         assert.equal(await page.locator('html.dark-mode').count(), theme === 'light' ? 1 : 0,
             'Opening a conversation restores the Inbox theme independently of Giving');
         await page.keyboard.press('Control+Meta+l');
+        await page.keyboard.press('Shift+Control+Meta+l');
+        assert.equal(await page.locator('html.dark-mode').count(), theme === 'light' ? 1 : 0, 'Inbox supports switching every screen');
+        await page.keyboard.press('Shift+Control+Meta+l');
         await page.keyboard.press('Control+k');
         await search.fill('Connections');
         await page.keyboard.press('Enter');
         await page.waitForURL('**/audience.php?view=contacts');
         await visit('/viewer.php');
+        assert.equal(await page.locator('#dashboard-actions').count(), 0);
+        assert.equal(await dashboardDate.isVisible(), true);
+        assert.equal(await taskLinks.first().getAttribute('href'), 'tasks.php', 'Viewers receive no Inbox message link');
         await page.keyboard.press('Meta+Shift+i');
         assert.ok(page.url().endsWith('/viewer.php'), 'MessageMonkey Inbox requires an Editor or Administrator');
         await page.keyboard.press('Control+Meta+s');
@@ -563,6 +655,8 @@ async function exercise(engine, width, theme) {
         assert.equal(await jump.getByRole('option').count(), 0);
         if (!mobile) await page.setViewportSize({width: 2224, height: 1100});
         await visit('/help.php');
+        assert.deepEqual(await shortcutStyles(), dashboardShortcuts, 'Manual key styling stays out of the sidebar');
+        assert.equal(await page.locator('.manual-container table').getByText('Shift + Control + Command + L', {exact: true}).count(), 1);
         const example = page.locator('#manual-topic-orientation-quick-jump ~ .manual-screenshot');
         assert.equal(await example.locator('a').count(), 0, 'Quick Jump is an inline illustration');
         assert.equal(await example.locator('figcaption').innerText(), 'Quick Jump with Matching Destinations');

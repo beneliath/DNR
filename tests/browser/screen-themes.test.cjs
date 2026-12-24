@@ -13,9 +13,14 @@ function render(user, account, audience) {
         require 'src/functions.php';
         $_SESSION['user_id'] = (int)$argv[1];
         echo '<!doctype html><html>';
-        renderPageHead('Theme', $argv[2] ? ['styles'=>['assets/css/pages/audience.min.css']] : []);
+        renderPageHead('Theme', $argv[2] ? [
+            'styles'=>['assets/css/pages/audience.min.css'],
+            'scripts'=>['assets/js/workspace.min.js']
+        ] : []);
         echo '<body><script>window.initialDark = document.documentElement.classList.contains("dark-mode");</script>';
-        echo '<button data-theme-toggle>Theme</button>';
+        echo '<aside class="'.($argv[2] ? 'audience-sidebar' : 'app-sidebar').'"><button data-theme-toggle>Theme</button>';
+        include 'src/templates/quick-jump.php';
+        echo '</aside>';
         renderScript('assets/js/theme.min.js');
         echo '</body></html>';
     `, String(user), audience ? '1' : '0'], {cwd:root, env:{...process.env,DNR_ACCOUNT_KEY:account}});
@@ -43,21 +48,50 @@ function render(user, account, audience) {
         };
         await visit(page,giving,false);
         await visit(sibling,giving+'&range=30',false);
-        await page.getByRole('button').click();
+        await page.locator('[data-theme-toggle]').click();
         await sibling.locator('html.dark-mode').waitFor({timeout:3000});
         await visit(sibling,'/a/example/audience.php?view=analytics&section=email',false);
         await visit(sibling,'/a/example/dashboard.php',false);
         await visit(sibling,'/a/other/audience.php?view=analytics&section=giving',false);
         user = 12;
         await visit(sibling,giving,false);
+        await sibling.locator('[data-theme-toggle]').click();
         user = 11;
         await visit(page,giving+'&range=today',true);
-        await page.getByRole('button').click();
+        await page.locator('[data-theme-toggle]').click();
         await page.emulateMedia({colorScheme:'dark'});
         await visit(page,giving,false);
         await visit(page,'/a/example/tasks.php',true);
+
+        // The active screen decides the new theme, even if other screens disagree.
+        const allScreens = 'Shift+Control+Meta+l';
+        await visit(sibling,giving,false);
+        await page.keyboard.press(allScreens);
+        await visit(page,'/a/example/dashboard.php',false);
+        await page.keyboard.press(allScreens);
+        await sibling.locator('[data-theme-toggle][aria-pressed="true"]').waitFor({timeout:3000});
+        await visit(sibling,'/a/example/audience.php?view=inbox&panel=labels',true);
+        assert.equal(await page.evaluate(() => localStorage.getItem('theme')),null,'Keep the signed-out preference independent');
+
+        // Reapply dark from a light exception while the account default is already dark.
+        await page.keyboard.press('Control+Meta+l');
+        await sibling.locator('[data-theme-toggle]').click();
+        await visit(sibling,'/a/example/audience.php?view=inbox&panel=labels',false);
+        await sibling.keyboard.press(allScreens);
+        await page.locator('[data-theme-toggle][aria-pressed="true"]').waitFor({timeout:3000});
+        await visit(sibling,giving,true);
+        await visit(sibling,'/a/other/audience.php?view=analytics&section=giving',false);
+        user = 12;
+        await visit(sibling,'/a/example/dashboard.php',false);
+        await visit(sibling,giving,true);
+        user = 11;
+        await visit(sibling,giving,true);
+        await sibling.keyboard.press(allScreens);
+        await page.locator('[data-theme-toggle][aria-pressed="false"]').waitFor({timeout:3000});
+        await visit(page,'/a/example/tasks.php',false);
+        await visit(sibling,'/a/example/audience.php?view=inbox&panel=labels',false);
     } finally {
         await browser.close();
     }
-    console.log('Per-screen themes passed first paint, tab sync, account and user separation, and system fallback.');
+    console.log('Per-screen and all-screen themes passed first paint, tab sync, account and user separation, and system fallback.');
 })().catch(error => { console.error(error); process.exitCode=1; });

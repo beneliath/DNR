@@ -10,7 +10,7 @@
       "Open View Comprehensive User Guide for the illustrated PDF."
     ],
     "file": "screenshots/manual.png",
-    "captured_at": "2026-12-16",
+    "captured_at": "2026-12-23",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
       "device_scale_factor": 4.791666666666667,
@@ -30,7 +30,7 @@
         6133,
         4792
       ],
-      "sha256": "2b1480d8a4c5342e35cb4e1c6abe73939e5b65a318477db178b03f63dc6b1caa"
+      "sha256": "9b2571e5171c80bc9236b0bf724113560604adc352da172916b2d63e67512426"
     }
   },
   {
@@ -73,33 +73,33 @@
     "title": "Dark theme",
     "route": "dashboard.php",
     "steps": [
-      "Hover over the theme button to read its tooltip and see the Mac shortcut. Choose Dark Theme or press Control + Command + L. The sun in the logo changes to a moon.",
-      "The button now reads Light Theme. Switch back on this screen whenever you like. This browser saves a separate choice for each screen, user and account."
+      "Select Dark Theme or press Control + Command + L to change this screen. The control now offers Light Theme, and the sun in the MOED logo changes to a moon.",
+      "Press Shift + Control + Command + L to switch all MOED and MessageMonkey screens in this account, including open tabs in this browser. You can set individual screen preferences again afterward."
     ],
     "action": "dark",
     "shell": true,
     "file": "screenshots/dark.png",
-    "captured_at": "2026-12-19",
+    "captured_at": "2026-12-23",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
       "device_scale_factor": 4.791666666666667,
       "viewport": {
-        "width": 1280,
-        "height": 1000
+        "width": 1440,
+        "height": 1070
       },
       "clip": {
         "x": 0,
         "y": 0,
-        "width": 1280,
-        "height": 1000
+        "width": 1440,
+        "height": 1070
       },
       "source": "native browser PNG; no resizing or sharpening",
       "dpi": 460,
       "native_pixels": [
-        6133,
-        4792
+        6900,
+        5127
       ],
-      "sha256": "1077989fea391d9fc4e85cfe1bc8182d36f14e97ebf7a18c606249c744333b22"
+      "sha256": "dd64319587684714e69bb766b1ef5af9368106aa3b0e45494854a63eca7473dd"
     }
   },
   {
@@ -114,26 +114,26 @@
     ],
     "shell": true,
     "file": "screenshots/ai-coach.png",
-    "captured_at": "2026-12-16",
+    "captured_at": "2026-12-23",
     "capture": {
       "device_scale_factor": 4.791666666666667,
       "viewport": {
-        "width": 1280,
-        "height": 1000
+        "width": 1440,
+        "height": 1070
       },
       "clip": {
-        "x": 0,
+        "x": 1021,
         "y": 0,
-        "width": 1280,
-        "height": 1000
+        "width": 404,
+        "height": 1070
       },
       "source": "native browser PNG; no resizing or sharpening",
       "dpi": 460,
       "native_pixels": [
-        6133,
-        4792
+        1936,
+        5127
       ],
-      "sha256": "014c6ac22961bb5308f954b0bfad9214860aaed16db7d146beecc121581f9634"
+      "sha256": "95c12973340eaebe1169e8cb3aa6dbd889ca5c020a3afc9f36495e06b3e815d4"
     },
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
   },
@@ -150,7 +150,7 @@
     "action": "mobile",
     "shell": true,
     "file": "screenshots/mobile.png",
-    "captured_at": "2026-12-16",
+    "captured_at": "2026-12-23",
     "capture": {
       "device_scale_factor": 4.791666666666667,
       "viewport": {
@@ -169,7 +169,7 @@
         1869,
         4044
       ],
-      "sha256": "e3d41f03eda72e0d3ce960024a8a58eaa92af5e283de6b72abfe843694e79077"
+      "sha256": "e2d6cd5b2b9255659d14a2e9a4388156d408d9a32ade9e664eaed207e703879e"
     },
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "focus": ".coach-navigation-entry"
@@ -250,32 +250,34 @@
     "title": "Dashboard work and task timing",
     "route": "dashboard.php",
     "steps": [
-      "Check the work counts below the greeting. The coins beside Financial Closeouts mark a count of engagements awaiting reports. Select a nonzero count to see the list.",
-      "Use the date tiles in Upcoming Engagements to find a visit. Check its full date range before opening the engagement."
+      "Select the date to open Calendar. Editors and administrators can start an inquiry, task, or engagement above the landscape.",
+      "Select a count to open related work. Mail for Review opens Mailroom. In My Tasks, select a MessageMonkey reply task to open the original Inbox message.",
+      "Check the date tiles in Upcoming Engagements. Select the event title to review its full date range and any missing details."
     ],
     "file": "screenshots/dashboard.png",
-    "captured_at": "2026-12-16",
+    "captured_at": "2026-12-23",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
       "device_scale_factor": 4.791666666666667,
       "viewport": {
-        "width": 1280,
-        "height": 1000
+        "width": 1440,
+        "height": 1070
       },
       "clip": {
         "x": 270,
         "y": 0,
-        "width": 1010,
-        "height": 850
+        "width": 1170,
+        "height": 987
       },
       "source": "native browser PNG; no resizing or sharpening",
       "dpi": 460,
       "native_pixels": [
-        4840,
-        4073
+        5606,
+        4729
       ],
-      "sha256": "f9d1fdc421aa1b1053a522851476eae33ca47203ad661a8e96b0ccc7cc7625e9"
-    }
+      "sha256": "d95af98812bac9d80f6fc12e9172b441e83d392172d77981587a0a8d9d4da81c"
+    },
+    "web_example": true
   },
   {
     "chapter": 3,
@@ -287,26 +289,26 @@
       "Read the elapsed time on the right. The coral marker flags overdue work. Select the event title to review its financial report."
     ],
     "file": "screenshots/dashboard-closeouts.png",
-    "captured_at": "2026-12-16",
+    "captured_at": "2026-12-23",
     "capture": {
       "device_scale_factor": 4.791666666666667,
       "viewport": {
-        "width": 1280,
-        "height": 1000
+        "width": 1440,
+        "height": 1070
       },
       "clip": {
-        "x": 736,
-        "y": 425,
-        "width": 445,
-        "height": 286
+        "x": 817,
+        "y": 473,
+        "width": 530,
+        "height": 313
       },
       "source": "native browser PNG; no resizing or sharpening",
       "dpi": 460,
       "native_pixels": [
-        2132,
-        1370
+        2540,
+        1500
       ],
-      "sha256": "3b5e03ef9f49e6f4e5f8b9f6c2fba328d7afbd38e663c7fe646e2204f6537383"
+      "sha256": "5e30cb372f8012fde86c7ccf8784be69a4f6f936a922dd5614aee856ad5ba53b"
     },
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
   },
@@ -323,26 +325,26 @@
     "web_example": true,
     "focus": "#my-work",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-12-15",
+    "captured_at": "2026-12-23",
     "capture": {
       "device_scale_factor": 4.791666666666667,
       "viewport": {
-        "width": 1280,
-        "height": 1000
+        "width": 1440,
+        "height": 1070
       },
       "clip": {
-        "x": 290,
-        "y": 260,
-        "width": 472,
-        "height": 158
+        "x": 284,
+        "y": 308,
+        "width": 530,
+        "height": 299
       },
       "source": "native browser PNG; no resizing or sharpening",
       "dpi": 460,
       "native_pixels": [
-        2262,
-        757
+        2540,
+        1433
       ],
-      "sha256": "58f2ed560262843db7457ac00d2c394d06069dcb4bc0fd15f85a6bf7e88ba898"
+      "sha256": "2ff17759ca73c10979b9a969331bcc3f2fe14f6d7b8f9f33156634ff28a807b7"
     }
   },
   {
@@ -626,12 +628,12 @@
     "title": "Find an engagement",
     "route": "engagements.php",
     "steps": [
-      "The list opens with Active visibility and Scheduled lifecycle. Select All, Scheduled, Postponed, Canceled, or Completed to change Lifecycle.",
+      "Select Scheduled, Postponed, Canceled, or Completed in the landscape to filter the list. The default view shows scheduled engagements.",
       "Active and Archived control visibility separately from Lifecycle. To find a missing record, check both views, select All, clear the search, and use Reset Dates.",
       "Sort using the column headings. Administrators can select records using the toolbar inside the table pane; it stays visible while scrolling. Records Per Page is remembered."
     ],
     "file": "screenshots/engagement-list.png",
-    "captured_at": "2026-12-14",
+    "captured_at": "2026-12-23",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
       "device_scale_factor": 4.791666666666667,
@@ -640,18 +642,18 @@
         "height": 1000
       },
       "clip": {
-        "x": 270,
+        "x": 283,
         "y": 0,
-        "width": 1330,
-        "height": 809
+        "width": 1225,
+        "height": 929
       },
       "source": "native browser PNG; no resizing or sharpening",
       "dpi": 460,
       "native_pixels": [
-        6373,
-        3876
+        5870,
+        4451
       ],
-      "sha256": "e3cc372af4944a0f871d345180fa375234f92c5c85530cc1e3564cbaaee78e9e"
+      "sha256": "3e3e45ade20c27d044598a9165ce9c0ae617b37da84e382ead97c789028ff8de"
     }
   },
   {
@@ -2033,13 +2035,13 @@
     "title": "Filter and select work",
     "route": "tasks.php?scope=mine",
     "steps": [
-      "Choose My Tasks, Everyone’s Tasks, or Unassigned Tasks. Use the summary cards, search, and Active/Archived tabs to focus the queue.",
+      "Choose My Tasks, Everyone’s Tasks, or Unassigned Tasks. Select a count in the landscape to narrow the list. A reply task opens its message in MessageMonkey Inbox.",
       "Records Per Page is remembered separately for each ownership view, including after leaving Tasks and returning. Select All Active and clear the search to widen a view.",
       "Select an open engagement task’s title to open its Tasks tab. Use the pencil in Actions to edit directly.",
       "Select tasks using the toolbar inside the table pane. Choose the update and Preview Updates, or Review Deletion when available. The toolbar stays visible while scrolling."
     ],
     "file": "screenshots/tasks.png",
-    "captured_at": "2026-12-14",
+    "captured_at": "2026-12-23",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
       "device_scale_factor": 4.791666666666667,
@@ -2048,18 +2050,18 @@
         "height": 1000
       },
       "clip": {
-        "x": 270,
+        "x": 283,
         "y": 0,
-        "width": 1330,
-        "height": 755
+        "width": 1225,
+        "height": 879
       },
       "source": "native browser PNG; no resizing or sharpening",
       "dpi": 460,
       "native_pixels": [
-        6373,
-        3618
+        5870,
+        4212
       ],
-      "sha256": "989ee28911aa86e37c83517b5296d7082c4694203067f58e8d88a02653c3b11c"
+      "sha256": "f40e8fa7108ba7e356dda4262b869906c7e15797e04ed97625a0f6cfa7797d1c"
     }
   },
   {
@@ -2415,10 +2417,10 @@
   {
     "chapter": 8,
     "id": "inbox",
-    "title": "Review copied inbound email",
+    "title": "Review incoming email in Mailroom",
     "route": "inbound_mail.php?id=1",
     "steps": [
-      "Open Inbox in the sidebar. Use Needs review, Pending, Processing, Failed, Processed, Rejected, or All to choose a queue.",
+      "Open Mailroom under Work in the sidebar. Use Needs Review, Pending, Processing, Failed, Processed, Rejected, or All to choose a queue.",
       "Search by subject, sender, or message content. Change Order or use the queue pages when needed. Needs review starts oldest first.",
       "On a wide screen, the message list is on the left, the reader is in the middle, and the filing panel is on the right.",
       "Select a message to read it. Search messages stays visible at a consistent vertical position. On a phone, use Back to messages to return to the queue."
@@ -2426,26 +2428,26 @@
     "file": "screenshots/inbox.png",
     "shell": true,
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-12-14",
+    "captured_at": "2026-12-23",
     "capture": {
       "device_scale_factor": 4.791666666666667,
       "viewport": {
-        "width": 1280,
+        "width": 1600,
         "height": 1000
       },
       "clip": {
         "x": 0,
         "y": 0,
-        "width": 1280,
+        "width": 1600,
         "height": 1000
       },
       "source": "native browser PNG; no resizing or sharpening",
       "dpi": 460,
       "native_pixels": [
-        6133,
+        7667,
         4792
       ],
-      "sha256": "e0285327558531108537de6c4c8dfd0eb2dfa9510c31255ce7bbddae413ac3f9"
+      "sha256": "4ebad4d85a7519f8f64488da21ed9245ec37396a6bcae0cb27b43eadddf88723"
     }
   },
   {
@@ -2454,32 +2456,32 @@
     "title": "Read an inbound message beside its filing choices",
     "route": "inbound_mail.php?id=1",
     "steps": [
-      "Choose a message in Inbox. The divider separates the reader from Message Filing.",
+      "Choose a message in Mailroom. The divider separates the reader from Message Filing.",
       "Read the message, review selected Chron logs, and correct destinations before Save to Chron Logs."
     ],
     "file": "screenshots/inbound-message.png",
     "focus": "#inbound-queue-search",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
-    "captured_at": "2026-12-14",
+    "captured_at": "2026-12-23",
     "capture": {
       "device_scale_factor": 4.791666666666667,
       "viewport": {
-        "width": 1280,
+        "width": 1600,
         "height": 1000
       },
       "clip": {
         "x": 270,
         "y": 0,
-        "width": 1010,
+        "width": 1330,
         "height": 850
       },
       "source": "native browser PNG; no resizing or sharpening",
       "dpi": 460,
       "native_pixels": [
-        4840,
+        6373,
         4073
       ],
-      "sha256": "80e63e737c1e50258a2547c724c7baaebdc7ff6ab030386ea68262be0490c1fb"
+      "sha256": "328d677bd3a91299d72f3e7cbdb7b9f2f1482620ed45b55138eef5bd84a5ab4a"
     }
   },
   {
@@ -3602,7 +3604,7 @@
     "action": "task-confirmation",
     "note": "The completed list shows a fictional preview task. No task is completed by the capture utility.",
     "file": "screenshots/task-confirmation.png",
-    "captured_at": "2026-12-14",
+    "captured_at": "2026-12-23",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
       "device_scale_factor": 4.791666666666667,
@@ -3611,18 +3613,18 @@
         "height": 1000
       },
       "clip": {
-        "x": 0,
-        "y": 0,
-        "width": 1600,
-        "height": 573
+        "x": 283,
+        "y": 332,
+        "width": 1225,
+        "height": 401
       },
       "source": "native browser PNG; no resizing or sharpening",
       "dpi": 460,
       "native_pixels": [
-        7667,
-        2746
+        5870,
+        1921
       ],
-      "sha256": "94cf65d5b2ec11d8b5c217434726de42da21810c2e03e2d0b9d20ecee98e906e"
+      "sha256": "899c35e4611ae53c456b4c625ba1b6ed59c60b86f62615d4e5825225d8bd429d"
     }
   },
   {
@@ -3632,11 +3634,11 @@
     "route": "tasks.php?view=archived&scope=mine",
     "steps": [
       "Select Archived in the Work Queue, or View Archived Tasks from a related record.",
-      "Review the status badge as well as the Archived badge. This example remains Completed.",
+      "Check both badges. This task is Archived and still Open, so restoring it returns it to active work.",
       "Select the curved-arrow Restore task control. Details, status, owner, and due date are retained. An open overdue task becomes eligible for active reminders again."
     ],
     "file": "screenshots/task-archived.png",
-    "captured_at": "2026-12-14",
+    "captured_at": "2026-12-23",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
       "device_scale_factor": 4.791666666666667,
@@ -3645,18 +3647,18 @@
         "height": 1000
       },
       "clip": {
-        "x": 270,
-        "y": 0,
-        "width": 1330,
-        "height": 549
+        "x": 283,
+        "y": 332,
+        "width": 1225,
+        "height": 320
       },
       "source": "native browser PNG; no resizing or sharpening",
       "dpi": 460,
       "native_pixels": [
-        6373,
-        2631
+        5870,
+        1533
       ],
-      "sha256": "f374c58cbd43a5128e82c580a1ff4352b4d7433ea85b71edb4a5e8f9a948a7be"
+      "sha256": "c5581e2fdaa16189eb5c9c062f84f43662371ea29af13257b2e1ed5a08acffd2"
     }
   },
   {
@@ -4225,31 +4227,31 @@
     "title": "Financial follow-up since the event",
     "route": "dashboard.php",
     "steps": [
-      "Review Needs Attention and Financial Closeouts.",
+      "Check Event Readiness and Financial Closeouts under Needs Attention.",
       "Read the elapsed time since the event alongside its dates, then open the event to finish its report."
     ],
     "file": "screenshots/dashboard-timing.png",
-    "captured_at": "2026-12-14",
+    "captured_at": "2026-12-23",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
       "device_scale_factor": 4.791666666666667,
       "viewport": {
-        "width": 1280,
-        "height": 1000
+        "width": 1440,
+        "height": 1070
       },
       "clip": {
-        "x": 270,
-        "y": 0,
-        "width": 1010,
-        "height": 850
+        "x": 284,
+        "y": 473,
+        "width": 1063,
+        "height": 313
       },
       "source": "native browser PNG; no resizing or sharpening",
       "dpi": 460,
       "native_pixels": [
-        4840,
-        4073
+        5094,
+        1500
       ],
-      "sha256": "d209c5b4ff50fc4e5d6fc314f62a3565e1fface2d32169615fbdfe14dc7bf18a"
+      "sha256": "74ed659bee2cfe5631817e4d64476dcada83655ea78f54149e138fb13970481c"
     }
   },
   {
@@ -4831,7 +4833,7 @@
       "Transient chunk failures retry automatically. If retry is needed, keep the same page open and select Retry Save. This illustration uses a large disposable preview file; the final engagement save was blocked."
     ],
     "file": "screenshots/presentation-upload-progress.png",
-    "captured_at": "2026-12-14",
+    "captured_at": "2026-12-23",
     "capture": {
       "device_scale_factor": 4.791666666666667,
       "viewport": {
@@ -4850,7 +4852,7 @@
         6133,
         4792
       ],
-      "sha256": "7847b02fa0b0c5f7f31489316ffdd8210d1acdca037b427c02f5cb00ab049e93"
+      "sha256": "9d4a3d1045b7cffb076b51859dcb1755d6c9a1e0009582ff43b09590a1812f23"
     },
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
   },

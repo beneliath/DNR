@@ -6,6 +6,7 @@ require_once __DIR__.'/audience_giving_rules.php';
 require_once __DIR__.'/shared/addresses.php';
 
 const GIVING_SCHEDULE_REVIEW_YEARS = 5;
+const GIVING_PAYMENT_METHODS = ['card'=>'Card','check'=>'Check','ach'=>'ACH','cash'=>'Cash','other'=>'Other','unknown'=>'Unknown'];
 
 function givingWindow(array $input, DateTimeImmutable $now): array
 {
@@ -167,9 +168,9 @@ function givingDashboardSource(AudienceStore $store, bool $includeUnmatched, boo
     } else $eligible .= ' AND matched.id IS NOT NULL';
     // A posted ID wins even if a snapshot still shows that gift as pending.
     $source = "FROM (
-        SELECT d.contact_id,NULL AS profile_id,d.donated_at,d.amount,0 AS pending_ach $columns $linked
+        SELECT d.id,d.contact_id,NULL AS profile_id,d.donated_at,d.amount,0 AS pending_ach $columns $linked
         UNION ALL
-        SELECT matched.id,IF(matched.id IS NULL,d.profile_id,NULL),d.donated_at,$amount,d.source_status='pending' $columns
+        SELECT NULL,matched.id,IF(matched.id IS NULL,d.profile_id,NULL),d.donated_at,$amount,d.source_status='pending' $columns
         FROM marketing_subsplash_gifts d
         LEFT JOIN marketing_subsplash_profiles p ON d.source_status='pending'
             AND p.audience_id=d.audience_id AND p.remote_id=d.profile_id
@@ -187,6 +188,77 @@ function givingPeriodBounds(array $w): array
 {
     return [audienceGivingRuleInstant($w['start']),
         audienceGivingRuleInstant(min($w['end']->modify('+1 day'), $w['now']->modify('+1 second')))];
+}
+
+function givingDonorName(array $row): string
+{
+    if ($row['id'] === null) return $row['unmatched_profile'] === null ? 'Anonymous' : 'Unmatched Subsplash donor';
+    return trim($row['first_name'].' '.$row['last_name']) ?: $row['email'];
+}
+
+/** Limit the selected calendar day or month to the dates actually plotted. */
+function givingTrendBounds(array $w, string $bin): array
+{
+    $monthly = $w['days'] > 120;
+    $first = audienceGivingRuleDay($monthly ? $bin.'-01' : $bin, ['timezone'=>$w['today']->getTimezone()->getName()]);
+    $last = $monthly ? $first->modify('last day of this month') : $first;
+    $w['start'] = max($first, $w['start']);
+    $w['end'] = min($last, $w['end']);
+    if ($w['start'] > $w['end']) throw new InvalidArgumentException('Choose a date in the selected giving period.');
+    return givingPeriodBounds($w);
+}
+
+function givingTrendGifts(AudienceStore $store, array $w, string $bin, string $basis): array
+{
+    if (!in_array($basis, ['net','gross'], true)) throw new InvalidArgumentException('Choose Net or Gross.');
+    [$start,$end] = givingTrendBounds($w, $bin);
+    $details = audienceGivingAnalyticsInstalled($store->db);
+    [$source,$params,$profile,$columns,$pending] = givingDashboardSource($store, $w['scope']==='subsplash', $details);
+    $grossOnly = $basis === 'gross' ? ($details ? ' AND d.gross_cents IS NOT NULL AND d.fee_cents IS NOT NULL' : ' AND FALSE') : '';
+    $rows = $store->all("SELECT c.id,c.first_name,c.last_name,c.email,$profile AS unmatched_profile,d.id AS donation_id,
+        d.donated_at,CAST(d.amount*100 AS UNSIGNED) cents,$pending AS pending_ach $columns
+        $source AND d.donated_at>=? AND d.donated_at<? $grossOnly
+        ORDER BY d.donated_at DESC,c.last_name,c.first_name,c.id,d.id DESC,cents DESC", [...$params,$start,$end]);
+
+    // Lifetime is posted net giving across the full history, even on the gross chart.
+    // Fetch it once per identity, never combining gifts that lack a donor profile.
+    $conditions = $lifetime = [];
+    foreach (['id'=>'c.id','unmatched_profile'=>$profile] as $key=>$field) {
+        $ids = array_unique(array_filter(array_column($rows,$key),static fn($id)=>$id!==null));
+        if (!$ids) continue;
+        $conditions[] = $field.' IN ('.implode(',',array_fill(0,count($ids),'?')).')';
+        array_push($params,...$ids);
+    }
+    $donorKey = static fn($row) => $row['id'] ?? 'profile:'.$row['unmatched_profile'];
+    if ($conditions) {
+        $where = implode(' OR ', $conditions);
+        $totals = $store->all("SELECT c.id,$profile AS unmatched_profile,SUM(d.amount)*100 cents
+            $source AND NOT ($pending) AND ($where) GROUP BY c.id,unmatched_profile", $params);
+        foreach ($totals as $row) $lifetime[$donorKey($row)] = (int)$row['cents'];
+    }
+
+    $zone = $w['today']->getTimezone();
+    $utc = new DateTimeZone('UTC');
+    $net = $gross = $known = 0;
+    $gifts = [];
+    foreach ($rows as $row) {
+        $net += (int)$row['cents'];
+        $amount = isset($row['gross_cents'],$row['fee_cents']) ? (int)$row['gross_cents'] : null;
+        if ($amount !== null) { ++$known; $gross += $amount; }
+        $anonymous = $row['id']===null && $row['unmatched_profile']===null;
+        $gifts[] = [
+            'contact_id'=>$row['id']===null ? null : (int)$row['id'],
+            'donation_id'=>$row['donation_id']===null ? null : (int)$row['donation_id'],
+            'recurring'=>($row['frequency'] ?? null)==='recurring',
+            'unmatched'=>$row['id']===null && $row['unmatched_profile']!==null,
+            'name'=>givingDonorName($row),
+            'timestamp'=>(new DateTimeImmutable($row['donated_at'],$utc))->setTimezone($zone)->format('M j, Y, g:i:s A T'),
+            'method'=>$row['pending_ach'] ? 'ACH (pending)' : (GIVING_PAYMENT_METHODS[$row['payment_method'] ?? 'unknown'] ?? 'Unknown'),
+            'net'=>givingUsd((int)$row['cents']), 'gross'=>givingUsd($amount),
+            'lifetime'=>givingUsd($anonymous ? null : ($lifetime[$donorKey($row)] ?? 0)),
+        ];
+    }
+    return ['gifts'=>$gifts,'net'=>givingUsd($net),'gross'=>givingUsd($known ? $gross : null),'known'=>$known];
 }
 
 function givingDashboard(AudienceStore $store, array $w, ?array $thankYouList = null): array
@@ -258,7 +330,7 @@ function givingDashboard(AudienceStore $store, array $w, ?array $thankYouList = 
             }
             $increase($groups['Donor Region'],$region ?: 'Unknown');
         } else $cohorts['lapsed'][] = $id;
-        $donors[$id] = ['name'=>$row['id'] === null ? 'Unmatched Subsplash donor' : (trim($row['first_name'].' '.$row['last_name']) ?: $row['email']),
+        $donors[$id] = ['name'=>givingDonorName($row),
             'archived'=>$row['is_archived'],'gifts'=>$current,'net'=>(int)$row['net'],'prior'=>(int)$row['prior_net']];
     }
     $result->free();

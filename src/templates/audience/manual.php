@@ -3,10 +3,12 @@ require_once dirname(__DIR__) . '/manual-example.php';
 $manualExamples = [
     'subsplash-sync' => ['subsplash-activity', 'Hourly Requests and Last Completed Sync'],
     'giving-dashboard' => ['giving-dashboard', 'Compare Donations and Net Giving'],
+    'giving-trend-gifts' => ['giving-trend-gifts', 'Individual Gifts and the Recurring Gift Badge'],
     'donate-block' => ['donate-block', 'Set a Subsplash Giving Link'],
     'campaign-giving' => ['campaign-giving', 'Compare Giving After Delivery and Clicks'],
     'giving-trigger' => ['giving-trigger', 'Set a Net Gift Threshold'],
     'home-numbers' => ['home', 'Current Audience Totals and Email Snapshot'],
+    'navigation' => ['dark', 'Audience Menu with the Sidebar Collapsed'],
     'quick-jump' => ['message-jump', 'Find Campaigns with Quick Jump'],
     'connection-search' => ['connection-search', 'Find a Note and an Email About the Welcome Team'],
     'profile-activity' => ['profile', 'Profile Tab Counts and the Last 90 Days of Activity'],
@@ -21,7 +23,7 @@ $manualExamples = [
 $manualWideTopics = [
     'workspace', 'audience-settings', 'connection-search', 'profile-activity', 'connection-notes', 'import-donations', 'subsplash-sync',
     'donate-block', 'campaign-giving', 'giving-trigger', 'presentation-giving',
-    'giving-dashboard', 'delivery-results', 'build-flow', 'publish-form', 'inbox-history', 'inbox-reply', 'inbox-notes', 'inbox-done',
+    'giving-dashboard', 'giving-trend-gifts', 'delivery-results', 'build-flow', 'publish-form', 'inbox-history', 'inbox-reply', 'inbox-notes', 'inbox-done',
 ];
 /** @var bool $canManage Permission supplied by renderAudienceManual(). */
 /** @var bool $canDelete Permission supplied by renderAudienceManual(). */

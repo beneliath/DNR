@@ -16,7 +16,7 @@ $behavior = file_get_contents(__DIR__ . '/../src/assets/js/user-manual.js');
 $package = file_get_contents(__DIR__ . '/../package.json');
 $assetCatalog = file_get_contents(__DIR__ . '/../scripts/frontend-assets.mjs');
 
-foreach (['quick-jump', 'task-focus', 'reply-task', 'reply-task-edit', 'new-engagement-toolbar', 'presentation-giving', 'media-list'] as $example) {
+foreach (['quick-jump', 'dashboard', 'task-focus', 'reply-task', 'reply-task-edit', 'new-engagement-toolbar', 'presentation-giving', 'media-list'] as $example) {
     expectUserManual(str_contains($manual, "renderManualExample('$example',"), "Missing illustrated topic for $example");
     expectUserManual(is_file(__DIR__ . "/../src/assets/docs/examples/$example.png"), "Missing browser screenshot for $example");
 }
@@ -26,7 +26,9 @@ foreach (['Track a Media Post', 'Speaker Statistics', 'Media Only', 'Administrat
 expectUserManual(
     str_contains($manual, 'Hover over a sidebar entry or use <kbd>Tab</kbd>')
         && str_contains($manual, 'Press <kbd>Esc</kbd> to dismiss the tooltip.')
-        && str_contains($manual, 'keys beside the menu label')
+        && str_contains($manual, 'expanded sidebar shows shortcut keys beside the menu label')
+        && str_contains($manual, '<kbd>Shift + Control + Command + L</kbd>')
+        && str_contains($manual, 'Select the date above the landscape')
         && str_contains($manual, 'Hover over the <strong>AI Coach</strong> button'),
     'The manual should explain how to reveal navigation and AI Coach shortcuts.'
 );
@@ -211,8 +213,8 @@ expectUserManual(
         && str_contains($manual, 'creates absent standard items on an active engagement and assigns them to the acting user')
         && str_contains($manual, 'reschedules its active generated tasks')
         && str_contains($manual, 'due date was manually overridden keeps that date')
-        && str_contains($manual, 'Mine, Everyone, or Unassigned')
-        && str_contains($manual, 'same ownership scope, search, and related-record filter')
+        && str_contains($manual, '<strong>My Tasks</strong>, <strong>Everyone’s Tasks</strong>, or <strong>Unassigned Tasks</strong>')
+        && str_contains($manual, 'The counts in the landscape reflect that choice, your search, and any related-record filter')
         && str_contains($manual, 'Confirm that the amounts are final')
         && str_contains($manual, 'Finalized financial history prevents permanent deletion')
         && str_contains($manual, 'Deleting a contact removes')

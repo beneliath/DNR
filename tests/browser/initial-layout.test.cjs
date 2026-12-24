@@ -93,6 +93,21 @@ const fixtures = [
                         checks++;
                     }
                     if (name.startsWith('list:') && name !== 'list:audit_log') {
+                        const filters = name === 'list:tasks' ? ['all', 'overdue', 'today', 'upcoming', 'waiting', 'completed']
+                            : name === 'list:engagements' ? ['active', 'postponed', 'canceled', 'completed'] : [];
+                        assert.equal(await page.locator('main .landscape').count(), filters.length ? 1 : 0, name + ' scenery');
+                        if (filters.length) {
+                            const links = page.locator('.dashboard-heading a.summary-card');
+                            const parameter = name === 'list:tasks' ? 'view' : 'lifecycle';
+                            const values = await links.evaluateAll((nodes, key) =>
+                                nodes.map(node => new URL(node.href).searchParams.get(key)), parameter);
+                            assert.deepEqual(values, filters, name + ' preserves each summary filter');
+                            assert(await links.evaluateAll(nodes => nodes.every(node => {
+                                const label = node.querySelector('small').getBoundingClientRect();
+                                const card = node.getBoundingClientRect();
+                                return label.width > 0 && label.right <= card.right + 1 && label.bottom <= card.bottom + 1;
+                            })), name + ' keeps each filter label within its link');
+                        }
                         if (name === 'list:inquiries' && width === 390) {
                             const search = await page.locator('.inquiry-search-field input').boundingBox();
                             const owner = await page.locator('.inquiry-filter-controls select[name=owner]').boundingBox();

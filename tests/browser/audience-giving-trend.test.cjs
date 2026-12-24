@@ -14,18 +14,24 @@ function fixture(period) {
         $end = new DateTimeImmutable('2026-11-03', new DateTimeZone('America/Chicago'));
         $start = $end->modify($monthly ? '-4 months' : '-2 days');
         $w = ['start'=>$start, 'today'=>$end, 'end'=>$end, 'days'=>$start->diff($end)->days+1];
+        $url = static fn($p) => 'audience.php?'.http_build_query($p);
+        $h = 'htmlspecialchars';
+        $givingParams = ['scope'=>'subsplash', 'start'=>$start->format('Y-m-d'), 'end'=>$end->format('Y-m-d')];
         $fmtDay = static fn($date) => $date->format('M j, Y');
         $basis = $monthly ? 'gross' : 'net';
         $g[$monthly ? 'grossTimeline' : 'timeline'] = $monthly
             ? ['2026-07'=>[1,100000], '2026-08'=>[8,58400], '2026-09'=>[2,4200], '2026-10'=>[1,800], '2026-11'=>[0,0]]
             : ['2026-11-01'=>[1,100000], '2026-11-02'=>[8,58400], '2026-11-03'=>[0,0]];
         echo '<!doctype html><html lang="en">';
-        renderPageHead('Giving trend', ['styles'=>['assets/css/pages/audience.min.css','assets/css/pages/audience-analytics.min.css'],
+        renderPageHead('Giving trend', ['styles'=>['assets/css/pages/audience.min.css','assets/css/pages/audience-analytics.min.css','assets/css/pages/audience-mobile.min.css'],
             'scripts'=>['assets/js/audience.min.js']]);
         echo '<body class="audience-app" data-mm-workspace="workspace"><main class="audience-content">
             <div class="analytics-workspace giving-dashboard"><section class="analytics-card">
             <header><h2>Giving Over Time</h2><span>'.($monthly ? 'Monthly' : 'Daily').' · USD</span></header>';
+        echo '<div class="giving-chart-view" data-giving-basis="'.$basis.'">';
         require 'src/templates/audience/giving-trend.php';
+        echo '</div>';
+        require 'src/templates/audience/giving-trend-dialog.php';
         echo '</section></div></main></body></html>';
     `, period], {cwd:root, encoding:'utf8'});
 }
@@ -40,15 +46,34 @@ function fixture(period) {
             const errors = [];
             page.on('pageerror', error => errors.push(error.message));
             const html = fixture(period);
-            await page.route('http://giving.test/**', route => {
+            const requests = [];
+            await page.context().route('http://giving.test/**', route => {
                 const url = new URL(route.request().url());
                 if (url.pathname.startsWith('/assets/')) return route.fulfill({path:path.join(root, 'src', url.pathname)});
+                if (url.searchParams.get('api') === 'trend_gifts') {
+                    const params = Object.fromEntries(url.searchParams);
+                    requests.push(params);
+                    const empty = ['2026-11-03','2026-11'].includes(params.bin);
+                    const gift = {name:'Avery <Guest>',contact_id:7,donation_id:1,recurring:true,timestamp:'Nov 1, 2026, 6:00:00 AM CST',
+                        method:'Card',net:'$25.00',gross:'$26.25',lifetime:'$75.00'};
+                    const gifts = empty ? [] : [gift,
+                        {...gift,recurring:false,name:'Anonymous',contact_id:null,donation_id:null,lifetime:'—'},
+                        {...gift,unmatched:true,name:'Unmatched Subsplash donor',contact_id:null,donation_id:null}];
+                    return route.fulfill({json:{gifts,net:'$75.00',gross:'$78.75',known:gifts.length}});
+                }
+                if (url.searchParams.get('view') === 'contact') {
+                    const body = execFileSync('php',['tests/browser/audience-tag-actions-fixture.php','editor','active','locked','2',
+                        url.searchParams.toString(),'','contact'],{cwd:root,encoding:'utf8'});
+                    return route.fulfill({contentType:'text/html',body});
+                }
+                if (url.pathname !== '/audience.php') return route.fulfill({status:404});
                 return route.fulfill({contentType:'text/html', body:html});
             });
             await page.goto('http://giving.test/audience.php?view=analytics&section=giving');
             const chart = page.locator('.giving-trend');
             const tip = chart.locator('.giving-tooltip');
             const slider = chart.getByRole('slider', {name:'Giving by ' + period});
+            const dialog = page.locator('#giving-trend-gifts');
             const plot = await chart.boundingBox();
             const bins = await chart.locator('.giving-hit').count();
             const legend = page.locator('.giving-key').first();
@@ -63,8 +88,14 @@ function fixture(period) {
             for (const [i, date, count, amount] of [[0, labels[0], '1 gift', '$1,000.00 ' + basis],
                 [1, labels[1], '8 gifts', '$584.00 ' + basis], [bins-1, labels[2], '0 gifts', '$0.00 ' + basis]]) {
                 const x = plot.x + plot.width * (i + .5) / bins;
-                if (touch) await page.touchscreen.tap(x, plot.y + 8);
-                else await page.mouse.move(x, plot.y + 8);
+                if (touch) {
+                    await page.touchscreen.tap(x, plot.y + 8);
+                    await dialog.waitFor({state:'visible'});
+                    assert.equal(await dialog.locator('h2').innerText(), 'Gifts · ' + date);
+                    if (i === bins-1) await dialog.getByText('No gifts in this period.').waitFor();
+                    else await dialog.locator('tbody tr').first().waitFor();
+                    await dialog.getByRole('button',{name:'Close'}).tap();
+                } else await page.mouse.move(x, plot.y + 8);
                 assert.ok(await tip.isVisible());
                 assert.deepEqual(await tip.locator('strong, span').allTextContents(), [date, count, amount]);
                 assert.equal(await slider.getAttribute('aria-valuetext'), [date, count, amount].join(', '));
@@ -93,6 +124,85 @@ function fixture(period) {
             assert.ok(await tip.isHidden());
             assert.ok(await legend.isVisible());
             assert.equal(await page.locator('.giving-hit.is-active').count(), 0);
+            if (touch) await slider.press('Enter');
+            else await chart.locator('.giving-hit').nth(1).click();
+            const row = dialog.locator('tbody tr').first();
+            await row.waitFor();
+            if (width <= 860) await dialog.locator('tbody tr[data-mm-card-row]').first().waitFor();
+            assert.equal(requests.at(-1).bin, period === 'Month' ? '2026-08' : '2026-11-02');
+            assert.equal(requests.at(-1).trend_basis,basis);
+            assert.equal(requests.at(-1).scope,'subsplash');
+            assert.equal(requests.at(-1).end,'2026-11-03');
+            assert.deepEqual(await row.locator('td').allTextContents(),['Avery <Guest>','Nov 1, 2026, 6:00:00 AM CST','Card','$25.00','$26.25','$75.00']);
+            assert.equal(await dialog.locator('tr a').count(),1);
+            assert.equal(await row.locator('guest').count(),0);
+            const recurring = row.getByRole('img',{name:'Recurring gift'});
+            assert.equal(await dialog.getByRole('img',{name:'Recurring gift'}).count(),2);
+            assert.equal(await recurring.evaluate(el=>getComputedStyle(el,'::before').content),'"r"');
+            const key = dialog.locator('.dialog-heading .giving-gift-legend');
+            assert.ok(await key.isVisible());
+            assert.equal(await key.textContent(),'Recurring Gift');
+            const keyBox = await key.boundingBox();
+            const closeBox = await dialog.getByRole('button',{name:'Close'}).boundingBox();
+            assert.ok(keyBox.y + keyBox.height <= (await dialog.locator('[role=status]').boundingBox()).y);
+            if (width > 580) {
+                assert.ok(keyBox.x > (await dialog.boundingBox()).x + (await dialog.boundingBox()).width / 2);
+                assert.ok(closeBox.x - (keyBox.x + keyBox.width) >= 48, 'Leave space between the legend and the close button');
+            } else {
+                assert.ok(Math.abs(keyBox.x + keyBox.width - closeBox.x - closeBox.width) < 1);
+            }
+            const keyBadge = key.locator('.giving-recurring-badge');
+            assert.equal(await keyBadge.evaluate(el=>getComputedStyle(el,'::before').content),'"r"');
+            const badge = await recurring.boundingBox();
+            assert.equal((await keyBadge.boundingBox()).width,badge.width);
+            const name = await row.getByRole('link').boundingBox();
+            assert.equal(badge.height,badge.width);
+            const rowBox = await row.boundingBox();
+            assert.ok(badge.x >= rowBox.x && badge.x + badge.width < name.x,
+                'Badge is in the left gutter ' + JSON.stringify({width,badge,name,rowBox}));
+            for (const dark of [false,true]) {
+                await page.evaluate(dark=>document.documentElement.classList.toggle('dark-mode',dark),dark);
+                const colors = await recurring.evaluate(el=>[getComputedStyle(el).backgroundColor,
+                    getComputedStyle(el.parentNode.querySelector('a')).color,getComputedStyle(el).color]);
+                assert.equal(colors[0],colors[1], 'Badge fill matches the donor name');
+                assert.equal(await keyBadge.evaluate(el=>getComputedStyle(el).backgroundColor),colors[0], 'Legend matches the recurring badge');
+                assert.notEqual(colors[0],colors[2], 'The letter contrasts with the circle');
+            }
+            assert.equal(await dialog.evaluate(el => el.scrollWidth > el.clientWidth),false);
+            const unmatched = dialog.locator('.giving-unmatched-donor');
+            assert.equal(await unmatched.innerText(),'Unmatched Subsplash Donor');
+            assert.deepEqual(await unmatched.evaluate(label=>{
+                const [blink] = label.getAnimations();
+                blink.pause();
+                const opacity = time => {
+                    blink.currentTime = time;
+                    return getComputedStyle(label).opacity;
+                };
+                return [blink.effect.getTiming().duration,opacity(0),opacity(800),opacity(1000)];
+            }),[1000,'1','0','1']);
+            assert.deepEqual(await dialog.locator('tbody').evaluate(body=>
+                body.getAnimations({subtree:true}).map(animation=>animation.effect.target.className)
+            ),['giving-unmatched-donor'],'Only the unmatched name blinks, including on recurring gifts');
+            await page.emulateMedia({reducedMotion:'reduce'});
+            assert.equal(await unmatched.evaluate(el=>getComputedStyle(el).animationName),'none');
+            assert.equal(await unmatched.evaluate(el=>getComputedStyle(el).opacity),'1');
+            const [profile] = await Promise.all([page.context().waitForEvent('page'),
+                touch ? row.locator('td').last().tap() : row.locator('td').nth(3).click()]);
+            profile.setDefaultTimeout(4000);
+            await profile.waitForURL('http://giving.test/audience.php?view=contact&id=7&tab=giving&donation=1#giving-gift-1');
+            await profile.locator('.person-giving-history tr.activity-donation-match:target').waitFor();
+            assert.equal(await profile.locator('.activity-donation-match').count(),1);
+            assert.ok(await profile.locator('.activity-donation-match').evaluate(el=>{
+                const bounds=el.getBoundingClientRect();
+                return bounds.bottom > 0 && bounds.top < innerHeight;
+            }),'The selected gift is in view');
+            if (touch) await profile.locator('.activity-donation-match [data-giving-running-total]').waitFor();
+            assert.equal(await profile.evaluate(() => window.opener),null);
+            await profile.close();
+            assert.ok(await dialog.isVisible());
+            await page.keyboard.press('Escape');
+            await dialog.waitFor({state:'hidden'});
+            assert.ok(await slider.evaluate(el => el === document.activeElement));
             assert.deepEqual(errors, []);
             await page.close();
         }

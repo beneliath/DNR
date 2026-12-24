@@ -2,16 +2,16 @@
   "pages": 229,
   "screenshots": 140,
   "internal_links": 1960,
-  "bookmarks": 442,
+  "bookmarks": 443,
   "chapter_targets": "14/14 valid",
   "walkthrough_layout": "all screenshots, captions, and steps remain on one page",
   "external_pdf_actions": 0,
   "readme_appendix": {
-    "sections": 70,
-    "text_fragments_verified": 1660,
-    "attachment_bytes": 144719,
+    "sections": 71,
+    "text_fragments_verified": 1679,
+    "attachment_bytes": 147075,
     "attachment_matches_current_source": true,
-    "sha256": "675ef1aed960c0a598621824c72eae2550b55d9b7c00ad415ddc4755f9787436"
+    "sha256": "7b32506b39b7900ccbc5716ab0b04e7010053d9736f5b93f8ed8c3b3c703a80e"
   },
   "format": {
     "reference_text": "two columns",
@@ -20,7 +20,7 @@
     "readme_colors": "white text on black",
     "cover_logo": "native SVG paths; no raster image or white backdrop",
     "column_gutters": "clear",
-    "full_width_reference_blocks": 12,
+    "full_width_reference_blocks": 13,
     "automatic_word_breaks": 0,
     "sparse_reference_pages_checked": 86,
     "stray_continuation_pages": 0,
@@ -28,8 +28,8 @@
     "screenshot_footer_policy": "Copyright line only; decorative footer artwork and text omitted"
   },
   "release": {
-    "version": "3.2.15",
-    "edition_date": "December 21, 2026",
+    "version": "3.3.2",
+    "edition_date": "December 23, 2026",
     "cover_and_metadata": "verified"
   },
   "screenshot_quality": {

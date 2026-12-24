@@ -33,11 +33,11 @@ $donationZone = userDisplayTimezoneName();
                 'donation_date'=>userDisplayInstant($donation['donated_at'])->format('Y-m-d H:i:s.uP'), 'donation_timezone'=>$donationZone];
             $encoded = $h(json_encode($editValues, JSON_THROW_ON_ERROR));
         ?>
-            <tr<?= $matched?' class="activity-donation-match"':'' ?>>
+            <tr<?= $matched?' id="giving-gift-'.(int)$donation['id'].'" class="activity-donation-match"':'' ?>>
                 <td><?= $h(formatUserTimestamp($donation['donated_at'], 'M j, Y, g:i:s A')) ?>
                     <?php if ($matched && count($highlightedDonations)>1): ?>
                         <small>Possible match · <?= count($highlightedDonations) ?> gifts share this time and amount</small>
-                    <?php elseif ($matched): ?><span class="sr-only">Selected from Activity</span><?php endif; ?>
+                    <?php elseif ($matched): ?><span class="sr-only">Selected gift</span><?php endif; ?>
                 </td>
                 <td class="currency-cell">$<?= $h(number_format((float)$donation['amount'], 2, '.', ',')) ?></td>
                 <td class="currency-cell" data-giving-running-total>$<?= $h(number_format((float)$donation['running_total'], 2, '.', ',')) ?></td>

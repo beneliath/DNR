@@ -97,8 +97,12 @@ function resolveInboxTaskTitles(mysqli $conn, array $tasks, string $role): array
 
 function followUpTaskSelectSql()
 {
+    $closeoutKey = EVENT_CLOSEOUT_TASK_KEY;
     return "SELECT
                 t.*,
+                CASE WHEN t.template_key = '{$closeoutKey}' THEN EXISTS (
+                    SELECT 1 FROM engagement_financial_reports r WHERE r.engagement_id = t.engagement_id
+                ) END AS financial_report_finalized,
                 reply.task_id AS inbox_reply_task_id,
                 CASE WHEN reply.audience_id=1 THEN reply.message_id END AS inbox_message_id,
                 assignee.username AS assignee_username,

@@ -20,29 +20,36 @@
     }
 
     const user = document.querySelector('meta[name="moed-theme-user"]')?.content;
-    const key = user ? 'moed:theme:' + user + ':' + screen() : 'theme';
+    const defaultKey = user ? 'moed:theme:' + user : 'theme';
+    const key = user ? defaultKey + ':' + screen() : defaultKey;
     const system = window.matchMedia?.('(prefers-color-scheme: dark)');
     let temporary;
     function syncTheme() {
         let saved = temporary;
         try {
             saved ??= localStorage.getItem(key);
-            // Preserve the old browser preference for screens the user hasn't customized.
-            if (user && !saved) saved = localStorage.getItem('theme');
+            // A screen choice takes precedence over the user's default, then the old browser preference.
+            if (user && !saved) saved = localStorage.getItem(defaultKey) || localStorage.getItem('theme');
         } catch { /* Follow the system preference when storage is unavailable. */ }
         root.classList.toggle('dark-mode', saved === 'dark' || (saved !== 'light' && !!system?.matches));
     }
     syncTheme();
 
-    window.toggleTheme = function () {
+    window.toggleTheme = function ({allScreens = false} = {}) {
         const value = root.classList.toggle('dark-mode') ? 'dark' : 'light';
         try {
-            localStorage.setItem(key, value);
+            localStorage.setItem(allScreens ? defaultKey : key, value);
+            if (allScreens && user) {
+                // Reset only this account user's screen choices, including screens in other tabs.
+                for (const name of Object.keys(localStorage)) {
+                    if (name.startsWith(defaultKey + ':')) localStorage.removeItem(name);
+                }
+            }
             temporary = undefined;
         } catch { temporary = value; }
     };
     window.addEventListener('storage', event => {
-        if (event.key === key || event.key === 'theme' || event.key === null) syncTheme();
+        if (event.key === key || event.key === defaultKey || event.key === 'theme' || event.key === null) syncTheme();
     });
     window.addEventListener('pageshow', syncTheme);
     system?.addEventListener('change', syncTheme);

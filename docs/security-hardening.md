@@ -91,6 +91,34 @@ The final build still scans all five immutable images. A fixable high or
 critical issue blocks publication, as does an unassigned finding at either
 severity. Never edit a deadline just to pass a build.
 
+#### 3.3.0 app and ingress review, December 23, 2026 UTC
+
+The pinned scanner checked the verified Debian 13.8 inventories from
+[run 51151071805](https://github.com/beneliath/DNR/actions/runs/51151071805)
+with the December 23, 13:12 UTC advisory database. The app had 104 high or
+critical package findings, up from 99. Ingress had 84, up from 80. All nine
+new findings were HIGH and the scan reported no fixed versions. The image
+IDs matched 29 app and four ingress containers on s1. Neither build recipe
+changed.
+
+- [CVE-2026-144715](https://access.redhat.com/security/cve/cve-2026-144715)
+  affects the Kerberos administration daemon. Each inventory contains four
+  [Kerberos libraries](https://security-tracker.debian.org/tracker/CVE-2026-144715).
+  Neither image has `kadmind` or a KDC configuration.
+- [CVE-2026-149235](https://access.redhat.com/security/cve/cve-2026-149235)
+  concerns an NSS race that can crash a consuming process. Only the app
+  contains [libnss3](https://security-tracker.debian.org/tracker/CVE-2026-149235).
+  PHP and curl use OpenSSL. Apache has no enabled NSS module. Poppler links
+  to NSS, so a receipt preview failure remains a possible risk. MOED renders
+  a local PDF in a separate `pdftoppm` process with a 12-second timeout,
+  10 CPU seconds and 256 MiB of address space. A failed render returns no
+  thumbnail and preserves the original receipt.
+
+The [review register](../operations/release-image-reviews.json) retains
+the owner and December 27 UTC deadline for these exact packages. Reassess
+before enabling Kerberos administration, using NSS for network traffic or
+changing PDF processing. The final image scan still blocks available fixes.
+
 #### 3.2.17 app and ingress review, December 22, 2026 UTC
 
 The pinned scanner rechecked the verified inventories from

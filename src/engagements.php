@@ -348,20 +348,35 @@ $list_current_url = paginationUrl('engagements.php' . $list_url(), $current_page
         <p class="error"><?php echo htmlspecialchars($action_error, ENT_QUOTES, 'UTF-8'); ?></p>
     <?php endif; ?>
 
-    <div class="summary-grid" aria-label="Engagement Summary">
-        <a href="<?php echo htmlspecialchars($list_url(['lifecycle' => 'active', 'cursor' => null]), ENT_QUOTES, 'UTF-8'); ?>"
-           class="summary-card<?php echo $lifecycle_filter === 'active' ? ' is-selected' : ''; ?>"
-           <?php echo $lifecycle_filter === 'active' ? 'aria-current="true"' : ''; ?>><span><small>Scheduled</small><strong><?php echo $summary['active']; ?></strong></span></a>
-        <a href="<?php echo htmlspecialchars($list_url(['lifecycle' => 'postponed', 'cursor' => null]), ENT_QUOTES, 'UTF-8'); ?>"
-           class="summary-card<?php echo $lifecycle_filter === 'postponed' ? ' is-selected' : ''; ?>"
-           <?php echo $lifecycle_filter === 'postponed' ? 'aria-current="true"' : ''; ?>><span><small>Postponed</small><strong><?php echo $summary['postponed']; ?></strong></span></a>
-        <a href="<?php echo htmlspecialchars($list_url(['lifecycle' => 'canceled', 'cursor' => null]), ENT_QUOTES, 'UTF-8'); ?>"
-           class="summary-card<?php echo $lifecycle_filter === 'canceled' ? ' is-selected' : ''; ?>"
-           <?php echo $lifecycle_filter === 'canceled' ? 'aria-current="true"' : ''; ?>><span><small>Canceled</small><strong><?php echo $summary['canceled']; ?></strong></span></a>
-        <a href="<?php echo htmlspecialchars($list_url(['lifecycle' => 'completed', 'cursor' => null]), ENT_QUOTES, 'UTF-8'); ?>"
-           class="summary-card<?php echo $lifecycle_filter === 'completed' ? ' is-selected' : ''; ?>"
-           <?php echo $lifecycle_filter === 'completed' ? 'aria-current="true"' : ''; ?>><span><small>Completed</small><strong><?php echo $summary['completed']; ?></strong></span></a>
-    </div>
+    <section class="dashboard-heading" aria-label="Engagement Summary">
+        <?php include __DIR__ . '/templates/landscape.php'; ?>
+        <div class="summary-grid">
+            <a href="<?php echo htmlspecialchars($list_url(['lifecycle' => 'active', 'cursor' => null]), ENT_QUOTES, 'UTF-8'); ?>"
+               class="summary-card<?php echo $lifecycle_filter === 'active' ? ' is-selected' : ''; ?>"
+               <?php echo $lifecycle_filter === 'active' ? 'aria-current="true"' : ''; ?>>
+                <span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-12 5 2 2 4-4"/></svg></span>
+                <span><small>Scheduled</small><strong><?php echo $summary['active']; ?></strong></span>
+            </a>
+            <a href="<?php echo htmlspecialchars($list_url(['lifecycle' => 'postponed', 'cursor' => null]), ENT_QUOTES, 'UTF-8'); ?>"
+               class="summary-card<?php echo $lifecycle_filter === 'postponed' ? ' is-selected' : ''; ?>"
+               <?php echo $lifecycle_filter === 'postponed' ? 'aria-current="true"' : ''; ?>>
+                <span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+                <span><small>Postponed</small><strong><?php echo $summary['postponed']; ?></strong></span>
+            </a>
+            <a href="<?php echo htmlspecialchars($list_url(['lifecycle' => 'canceled', 'cursor' => null]), ENT_QUOTES, 'UTF-8'); ?>"
+               class="summary-card<?php echo $lifecycle_filter === 'canceled' ? ' is-selected' : ''; ?>"
+               <?php echo $lifecycle_filter === 'canceled' ? 'aria-current="true"' : ''; ?>>
+                <span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6m0-6-6 6"/></svg></span>
+                <span><small>Canceled</small><strong><?php echo $summary['canceled']; ?></strong></span>
+            </a>
+            <a href="<?php echo htmlspecialchars($list_url(['lifecycle' => 'completed', 'cursor' => null]), ENT_QUOTES, 'UTF-8'); ?>"
+               class="summary-card<?php echo $lifecycle_filter === 'completed' ? ' is-selected' : ''; ?>"
+               <?php echo $lifecycle_filter === 'completed' ? 'aria-current="true"' : ''; ?>>
+                <span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span>
+                <span><small>Completed</small><strong><?php echo $summary['completed']; ?></strong></span>
+            </a>
+        </div>
+    </section>
 
     <div class="list-controls engagement-controls directory-list-controls">
         <form method="get" action="engagements.php" class="list-search-form unified-list-filter" role="search">

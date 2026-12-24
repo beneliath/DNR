@@ -66,7 +66,7 @@ export function wireAudienceMobile() {
             if (table.matches('.campaign-calendar') || table.closest('.collection-preview,.designer-stage,[contenteditable]') || !table.tHead || table.tHead.rows.length !== 1) continue;
             const heads = [...table.tHead.rows[0].cells];
             if (heads.some(cell => cell.colSpan > 1 || cell.rowSpan > 1)) continue;
-            const reference = !!table.closest('.audience-manual');
+            const reference = !!table.closest('.audience-manual,.giving-gift-table');
             if (!table.hasAttribute('data-mm-card-table')) {
                 remember(table, 'data-mm-card-table', '');
                 remember(table, 'role', 'table');
@@ -113,8 +113,7 @@ export function wireAudienceMobile() {
                 const cells = [...row.cells];
                 if (cells.length !== heads.length || cells.some(cell => cell.colSpan > 1)) continue;
                 remember(row, 'data-mm-card-row', ''); remember(row, 'role', 'row');
-                // Reference explanations should remain readable together,
-                // without the disclosures used for operational record lists.
+                // Keep reference text and the selected gifts readable without a second tap.
                 if (reference) remember(row, 'data-mm-open', '');
                 let primary = null;
                 const details = [];
@@ -153,6 +152,7 @@ export function wireAudienceMobile() {
                     button.setAttribute('aria-label', `Details for ${title}`);
                     disclosure(button, row, 'Hide Details', 'Details');
                     primary.append(button);
+                    if (row.classList.contains('activity-donation-match') && location.hash === '#' + row.id) button.click();
                 }
             }
         }

@@ -241,7 +241,7 @@ function renderDailyTaskDigestText(
 
     if ($canManage && $inboundCount > 0) {
         $lines[] = '';
-        $lines[] = 'Review inbound mail: ' . applicationPublicUrl(
+        $lines[] = 'Open Mailroom: ' . applicationPublicUrl(
             'inbound_mail.php',
             ['status' => 'review']
         );

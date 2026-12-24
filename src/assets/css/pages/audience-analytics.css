@@ -325,10 +325,51 @@ html.dark-mode .giving-method-cash{--method-color:#ff5072}
 .giving-key:first-of-type{margin-bottom:26px}
 .giving-key:first-of-type span:first-child{color:var(--audience-link)}
 .giving-key:first-of-type span:last-child{color:var(--amount-color)}
-.giving-trend{position:relative;cursor:crosshair;touch-action:pan-y pinch-zoom}
+.giving-trend{position:relative;cursor:pointer;touch-action:pan-y pinch-zoom}
 .giving-trend input[type=range]{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none;margin:0;padding:0}
 .giving-trend:has(:focus-visible){outline:2px solid var(--audience-link);outline-offset:4px}
 .giving-hit.is-active{fill:currentColor;opacity:.22}
+#giving-trend-gifts{width:1080px;max-width:calc(100vw - 32px);max-height:90dvh;overscroll-behavior:contain}
+#giving-trend-gifts .dialog-heading{margin-bottom:4px;column-gap:48px}
+#giving-trend-gifts .dialog-heading button{flex:none}
+#giving-trend-gifts [role=status]{color:var(--audience-muted);margin:0;font-variant-numeric:tabular-nums}
+#giving-trend-gifts .audience-table-scroll{max-height:60dvh;overscroll-behavior:contain;margin-top:18px}
+#giving-trend-gifts .audience-help{font-size:13px;margin:14px 0 0}
+.giving-gift-legend{display:inline-flex;align-items:center;gap:7px;margin-inline-start:auto;white-space:nowrap;font-size:13px;font-weight:600}
+#giving-trend-gifts:has(.giving-gift-list[hidden]) .giving-gift-legend{display:none}
+@media(max-width:580px){
+  #giving-trend-gifts .dialog-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px}
+  #giving-trend-gifts .dialog-heading button{grid-column:2;grid-row:1}
+  .giving-gift-legend{grid-column:1/-1}
+}
+.giving-gift-table{width:100%;border-spacing:0;text-align:left;line-height:1.45}
+.giving-gift-table:not([data-mm-card-table]) :is(td,th){padding:12px;border-bottom:1px solid var(--audience-border)}
+.giving-gift-table thead th{position:sticky;top:0;z-index:1;background:var(--audience-surface);color:var(--audience-muted);font-weight:600}
+.giving-gift-table :is(th,td):first-child{overflow-wrap:anywhere}
+.giving-gift-table:not([data-mm-card-table]) :is(th,td):first-child{padding-inline-start:38px}
+.giving-gift-table td:first-child{position:relative;--gift-name-color:var(--audience-text);color:var(--gift-name-color)}
+.giving-gift-table td:first-child:has(a){--gift-name-color:var(--audience-link)}
+.giving-gift-table .giving-unmatched-donor{text-transform:capitalize}
+@keyframes giving-unmatched-blink{0%,100%{opacity:1}70%{opacity:0}}
+@media(prefers-reduced-motion:no-preference){
+  .giving-gift-table .giving-unmatched-donor{animation:giving-unmatched-blink 1s step-end infinite}
+}
+.giving-recurring-badge{
+  display:inline-grid;place-items:center;width:19px;height:19px;border-radius:50%;
+  background:var(--gift-name-color,var(--audience-link));color:var(--audience-surface);font-size:14px;font-weight:700;line-height:1;
+}
+.giving-recurring-badge::before{content:"r"}
+.giving-gift-table .giving-recurring-badge{position:absolute;inset-inline-start:9px;top:50%;transform:translateY(-50%)}
+#giving-trend-gifts [data-mm-card-row]{padding-inline-start:44px}
+#giving-trend-gifts [data-mm-card-row] .giving-recurring-badge{inset-inline-start:-32px;top:.725em}
+.giving-gift-table:not([data-mm-card-table]) :is(th,td):nth-child(n+4){text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.giving-gift-table a{color:var(--gift-name-color);text-underline-offset:3px}
+.giving-gift-table tr:has(a){cursor:pointer}
+.giving-gift-table tr:has(a):is(:hover,:focus-within){background:var(--audience-hover)}
+@media(max-width:860px){
+  #giving-trend-gifts{padding:16px}
+  #giving-trend-gifts .audience-table-scroll{max-height:55dvh}
+}
 .giving-inspect{position:absolute;inset:0;z-index:1;pointer-events:none}
 .giving-inspect::before{content:"";position:absolute;left:var(--bin-x);top:var(--bin-line);transform:translate(-50%,-50%);width:11px;height:11px;border-radius:50%;background:var(--amount-color);border:2px solid var(--audience-surface)}
 .giving-tooltip{

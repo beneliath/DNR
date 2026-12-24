@@ -1,5 +1,27 @@
 # MOED comprehensive PDF manual
 
+## Application overview · Development update
+
+Appendix A now opens with an overview of MOED and MessageMonkey, from
+booking and event expenses to audience outreach and donor history.
+It also explains how to open a posted gift from the Giving Dashboard.
+The verifier reads the full-width introduction before the two columns
+below it when checking the English and Hebrew text against the README.
+
+## December 23, 2026 · MOED 3.2.18
+
+Chapter 1 explains how to change one screen with **Control + Command + L**
+or every screen in this account with **Shift + Control + Command + L**.
+Chapter 3 shows the Calendar link on the date, the creation buttons above
+the landscape, and the reply task that opens its MessageMonkey Inbox message.
+Chapters 5 and 7 show how the counts filter Engagements and Tasks.
+The 229-page guide includes 140 figures. Eight also appear online.
+
+Chapter 8 explains how to file incoming email in **Work → Mailroom**.
+Audience conversations remain in **MessageMonkey → Inbox**. The sidebar
+and filing examples were recaptured at 460 dpi. The two Mailroom figures
+use a 1600-pixel viewport so the status labels fit.
+
 ## December 21, 2026 · MOED 3.2.15
 
 Chapter 1 shows how to open a page with Quick Jump and where to search

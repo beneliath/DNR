@@ -155,6 +155,15 @@ $givingStore->saveDonation($givingPerson, ['donated_at'=>'2020-07-15 14:30:00', 
 $conn->execute_query("INSERT INTO marketing_donations (contact_id,donated_at,amount,source,actor_label)
     VALUES (?, '2020-08-10 14:30:00', 1234.50, 'Subsplash', 'Subsplash Sync')", [$givingPerson]);
 $syncedGiftId=(int)$conn->insert_id;
+$giftDetails=$editor('audience.php?view=analytics&section=giving&api=trend_gifts&range=custom&start=2020-08-10&end=2020-08-10&bin=2020-08-10&trend_basis=net&scope=audience');
+$giftRows=json_decode($giftDetails['body'],true,flags:JSON_THROW_ON_ERROR)['gifts'];
+$giftRow=array_values(array_filter($giftRows,static fn($gift)=>$gift['donation_id']===$syncedGiftId))[0];
+audienceHttpExpect($giftRow['contact_id']===$givingPerson && $giftRow['net']==='$1,234.50' && $giftRow['lifetime']==='$1,263.50'
+    && $giftRow['timestamp']==='Aug 10, 2020, 9:30:00 AM CDT','The gift dialog reports the matched connection, local timestamp and full posted history.');
+$profileFromTrend=$editor('audience.php?view=contact&id='.$giftRow['contact_id'].'&tab=giving&donation='.$giftRow['donation_id']);
+audienceHttpExpect(str_contains($profileFromTrend['body'],'id="giving-gift-'.$syncedGiftId.'" class="activity-donation-match"')
+    && substr_count($profileFromTrend['body'],'class="activity-donation-match"')===1,
+    'The gift dialog selects the exact synced donation even beyond the first Giving History page.');
 $giftActivityPath='audience.php?view=contact&id='.$givingPerson.'&activity_type=donation_added';
 $allGiftActivity=$editor($giftActivityPath.'&activity_range=0')['body'];
 audienceHttpExpect(str_contains($allGiftActivity,'name="activity_range" value="0" checked')

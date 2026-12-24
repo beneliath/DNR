@@ -126,9 +126,24 @@ for destination, expected in [
     text=' '.join(texts[report['destinations'][destination]-1].split())
     assert expected in text, ('Guide application version is stale', destination)
 assert 'local changes since' not in all_text.lower(), 'Guide still describes a draft edition'
-appendix_text='\n'.join(t.split('\nMOED\n')[0] for t in texts[report['readme_appendix']['start_page']-1:])
+# pypdf may put the running header on one line or separate its three labels.
+appendix_header=re.compile(r'\nMOED\s+Appendix A - README\.md\s+Contents\s+\|\s+Topic finder\b')
+appendix_text='\n'.join(appendix_header.split(t,maxsplit=1)[0] for t in texts[report['readme_appendix']['start_page']-1:])
 compact=lambda s:re.sub(r'[\s\u0590-\u05ff]+','',manual.clean(s))
 searchable=compact(appendix_text)
+
+def appendix_boxes(page):
+    """Read any full-width introduction before the two columns below it."""
+    region=report['column_regions'].get(str(page.page_number))
+    if not region:
+        yield (manual.M,44,manual.W-manual.M,748)
+        return
+    top,bottom=region['top'],region['bottom']
+    if report['page_layouts'][str(page.page_number)]=='readme-mixed':
+        yield (manual.M,44,manual.W-manual.M,top)
+    yield (manual.M,top,manual.M+manual.COL,bottom)
+    yield (manual.M+manual.COL+manual.GUTTER,top,manual.W-manual.M,bottom)
+
 fragments=0
 for element in manual.README_ROOT.xpath('.//p|.//pre|.//li[not(p) and not(ul) and not(ol) and not(pre)]'):
     for fragment in element.itertext():
@@ -137,12 +152,10 @@ for element in manual.README_ROOT.xpath('.//p|.//pre|.//li[not(p) and not(ul) an
         if re.search('[\u0590-\u05ff]',fragment):
             # pypdf drops the Latin prefix in mixed-direction text; pdfplumber
             # reads the actual glyph positions independently for these lines.
-            import pdfplumber
             with pdfplumber.open(pdf_path) as document:
                 page_text='\n'.join(page.crop(box).extract_text() or ''
                     for page in document.pages[report['readme_appendix']['start_page']-1:]
-                    for box in [(manual.M,44,manual.M+manual.COL,748),
-                                (manual.M+manual.COL+manual.GUTTER,44,manual.W-manual.M,748)])
+                    for box in appendix_boxes(page))
             assert compact(fragment) in compact(page_text),('Missing mixed-direction README text',fragment)
         else:assert compact(fragment) in searchable,('README text omitted',fragment[:120])
 for section in manual.README_HEADINGS:

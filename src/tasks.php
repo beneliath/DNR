@@ -414,11 +414,25 @@ $active_task_statuses = followUpTaskActiveStatuses();
     <?php if ($action_message !== ''): ?><p class="success" role="status"><?php echo htmlspecialchars($action_message, ENT_QUOTES, 'UTF-8'); ?></p><?php endif; ?>
     <?php if ($action_error !== ''): ?><p class="error" role="alert"><?php echo htmlspecialchars($action_error, ENT_QUOTES, 'UTF-8'); ?></p><?php endif; ?>
 
-    <div class="summary-grid task-summary-grid" aria-label="Filters for the Selected Task Ownership">
-        <?php foreach (['all', 'overdue', 'today', 'upcoming', 'waiting', 'completed'] as $summary_view): ?>
-            <a class="summary-card<?php echo $view === $summary_view ? ' is-selected' : ''; ?>" href="<?php echo htmlspecialchars($queue_url(['view' => $summary_view]), ENT_QUOTES, 'UTF-8'); ?>"<?php echo $view === $summary_view ? ' aria-current="page"' : ''; ?>><span><small><?php echo htmlspecialchars($view_labels[$summary_view], ENT_QUOTES, 'UTF-8'); ?></small><strong><?php echo $summary[$summary_view]; ?></strong></span></a>
-        <?php endforeach; ?>
-    </div>
+    <nav class="dashboard-heading" aria-label="Filters for the Selected Task Ownership">
+        <?php include __DIR__ . '/templates/landscape.php'; ?>
+        <div class="summary-grid task-summary-grid">
+            <?php foreach ([
+                'all' => 'M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1',
+                'overdue' => 'M12 3a9 9 0 1 1-0.01 0ZM12 8v5m0 3v.2',
+                'today' => 'M7 3v4m10-4v4M3 10h18M6 5h12q3 0 3 3v10q0 3-3 3H6q-3 0-3-3V8q0-3 3-3ZM9 15l2 2 4-4',
+                'upcoming' => 'M4 12h16m-7-7 7 7-7 7',
+                'waiting' => 'M12 3a9 9 0 1 1-0.01 0ZM12 7v5l3 2',
+                'completed' => 'M20 12v6q0 3-3 3H6q-3 0-3-3V6q0-3 3-3h10M8 11l4 4L22 5',
+            ] as $summary_view => $icon_path): ?>
+                <a class="summary-card<?= $view === $summary_view ? ' is-selected' : '' ?>"
+                   href="<?= htmlspecialchars($queue_url(['view' => $summary_view]), ENT_QUOTES, 'UTF-8') ?>"<?= $view === $summary_view ? ' aria-current="page"' : '' ?>>
+                    <span class="summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="<?= $icon_path ?>"/></svg></span>
+                    <span><small><?= htmlspecialchars($view_labels[$summary_view], ENT_QUOTES, 'UTF-8') ?></small><strong><?= (int) $summary[$summary_view] ?></strong></span>
+                </a>
+            <?php endforeach; ?>
+        </div>
+    </nav>
 
     <div class="list-controls task-list-controls directory-list-controls">
         <div class="directory-filter-row">
@@ -533,7 +547,11 @@ $active_task_statuses = followUpTaskActiveStatuses();
                             <form method="post" action="tasks.php"><?php echo csrfInput(); ?><input type="hidden" name="action" value="set_status"><input type="hidden" name="status" value="open"><input type="hidden" name="task_id" value="<?php echo (int) $task['id']; ?>"><input type="hidden" name="task_version" value="<?php echo htmlspecialchars($task['updated_at'], ENT_QUOTES, 'UTF-8'); ?>"><input type="hidden" name="return_to" value="<?php echo htmlspecialchars($task_return_to, ENT_QUOTES, 'UTF-8'); ?>"><button type="submit" class="action-button action-icon-button restore-button" aria-label="Reopen Task" title="Reopen" data-tooltip="Reopen"><?php echo actionIconSvg('restore'); ?></button></form>
                         <?php else: ?>
                             <?php if ($task['status'] !== 'in_progress'): ?><form method="post" action="tasks.php"><?php echo csrfInput(); ?><input type="hidden" name="action" value="set_status"><input type="hidden" name="status" value="in_progress"><input type="hidden" name="task_id" value="<?php echo (int) $task['id']; ?>"><input type="hidden" name="task_version" value="<?php echo htmlspecialchars($task['updated_at'], ENT_QUOTES, 'UTF-8'); ?>"><input type="hidden" name="return_to" value="<?php echo htmlspecialchars($task_return_to, ENT_QUOTES, 'UTF-8'); ?>"><button type="submit" class="action-button action-icon-button start-button" aria-label="Start Task" title="Start" data-tooltip="Start"><?php echo actionIconSvg('start'); ?></button></form><?php endif; ?>
-                            <form method="post" action="tasks.php"><?php echo csrfInput(); ?><input type="hidden" name="action" value="set_status"><input type="hidden" name="status" value="completed"><input type="hidden" name="task_id" value="<?php echo (int) $task['id']; ?>"><input type="hidden" name="task_version" value="<?php echo htmlspecialchars($task['updated_at'], ENT_QUOTES, 'UTF-8'); ?>"><input type="hidden" name="return_to" value="<?php echo htmlspecialchars($task_return_to, ENT_QUOTES, 'UTF-8'); ?>"><button type="submit" class="action-button action-icon-button complete-button" aria-label="Complete Task" title="Complete" data-tooltip="Complete"><?php echo actionIconSvg('complete'); ?></button></form>
+                            <?php
+                            $completion_task = $task;
+                            $completion_task_return_to = $task_return_to;
+                            include __DIR__ . '/templates/task_completion_action.php';
+                            ?>
                         <?php endif; ?>
                         <?php endif; ?>
                         <?php

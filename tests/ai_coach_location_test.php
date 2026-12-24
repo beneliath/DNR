@@ -7,6 +7,7 @@ function expectCoachLocation(bool $condition, string $message): void
     if (!$condition) throw new RuntimeException($message);
 }
 
+expectCoachLocation(aiCoachPages()['inbound_mail.php'] === 'Mailroom', 'AI Coach should identify the Mailroom by its navigation label.');
 $question = 'what is the function of this part of the interface?';
 $history = [
     ['role'=>'user', 'content'=>$question, 'page'=>'dashboard.php', 'active_tab'=>''],
