@@ -1,6 +1,6 @@
 <?php
 $campaignArchived=($campaignFilters['trash']??'0')==='1';
-$dateSortLabels=['updated_at'=>'Date Edited','created_at'=>'Date Created','sent_at'=>'Send Date','name'=>'Date Edited'];
+$sortLabels=['updated_at'=>'Date Edited','created_at'=>'Date Created','sent_at'=>'Send Date','name'=>'Alphabetical'];
 $dateSort=$campaignFilters['sort']!=='name';
 $dateField=$dateSort?$campaignFilters['sort']:'updated_at';
 $dateStamp=static fn($value)=>userDisplayInstant($value);
@@ -8,10 +8,17 @@ $dateStamp=static fn($value)=>userDisplayInstant($value);
 <form method="post" id="campaign-selection" data-campaign-selection>
 <?php $campaignForm('campaign_operation',['operation'=>'move','selection_scope'=>'page','selection_filters'=>json_encode($campaignFilters),'selection_snapshot'=>json_encode((object)$campaignSnapshot)]); ?>
 <div class="campaign-bulk" hidden data-campaign-bulk><strong data-campaign-selection-count></strong><button type="button" data-campaign-select-all <?= $campaignTotal>5000?'disabled':'' ?>>Select All <?= number_format($campaignTotal) ?> Matching Campaigns</button><?php if($campaignArchived): ?><button type="button" data-campaign-lifecycle-selected="restore">Restore</button><?php if($canDelete): ?><button type="button" data-campaign-lifecycle-selected="delete" data-admin-unlock-required>Delete Permanently</button><?php endif; ?><?php else: ?><button type="button" data-open-dialog="campaign-move">Move To</button><button type="button" data-campaign-lifecycle-selected="archive">Archive</button><?php endif; ?></div>
-<div class="campaign-table-scroll"><table data-mm-paginated-table class="data-table campaign-table campaign-list-table" aria-label="All Campaigns"><thead><tr>
+<div class="campaign-table-scroll"><table data-mm-paginated-table data-mm-sort-control="campaign-sort-controls" class="data-table campaign-table campaign-list-table" aria-label="All Campaigns"><thead><tr>
     <th class="campaign-select-column"><?php if($canManage): ?><input type="checkbox" aria-label="Select All on Page" data-campaign-select-page><?php endif; ?></th>
     <th data-campaign-column="name"<?= !$dateSort?' aria-sort="'.($campaignFilters['direction']==='asc'?'ascending':'descending').'"':'' ?>><a class="campaign-name-sort" href="<?= $h($campaignUrl(['sort'=>'name','direction'=>!$dateSort&&$campaignFilters['direction']==='asc'?'desc':'asc','page'=>1])) ?>">Name <span aria-hidden="true">↕</span></a></th>
-    <th data-campaign-column="date"<?= $dateSort?' aria-sort="'.($campaignFilters['direction']==='asc'?'ascending':'descending').'"':'' ?>><div class="campaign-sort"><button type="button" class="campaign-filter" popovertarget="campaign-sort"><?= $dateSortLabels[$campaignFilters['sort']] ?><?php audienceNavIcon('chevron'); ?></button><button type="button" data-campaign-direction aria-label="Sort Direction Toggle" title="<?= $campaignFilters['direction']==='desc'?'Descending':'Ascending' ?>"><?= $campaignFilters['direction']==='desc'?'↓':'↑' ?></button></div></th>
+    <th data-campaign-column="date" aria-label="<?= $sortLabels[$dateField] ?>"<?= $dateSort?' aria-sort="'.($campaignFilters['direction']==='asc'?'ascending':'descending').'"':'' ?>>
+        <div class="campaign-sort" id="campaign-sort-controls">
+            <button type="button" popovertarget="campaign-sort" aria-haspopup="menu" aria-controls="campaign-sort" aria-expanded="false">
+                <span class="sr-only">Sort By</span> <?= $sortLabels[$campaignFilters['sort']] ?><?php audienceNavIcon('chevron'); ?>
+            </button>
+            <button type="button" data-campaign-direction aria-label="Sort Direction Toggle" title="<?= $campaignFilters['direction']==='desc'?'Descending':'Ascending' ?>"><?= $campaignFilters['direction']==='desc'?'↓':'↑' ?></button>
+        </div>
+    </th>
     <th data-campaign-column="status">Status</th><th data-campaign-column="analytics">Analytics</th><th data-campaign-column="recipients">Send To</th><th data-campaign-column="folder">Folder</th><th data-campaign-column="editor">Last Edited By</th><th data-campaign-column="actions">Actions</th>
 </tr></thead><tbody>
 <?php
@@ -52,5 +59,11 @@ foreach($campaignRows as$row):
 <?php endforeach; ?>
 <?php if(!$campaignRows): ?><tr><td colspan="9" class="campaign-list-empty">No campaigns match these filters.</td></tr><?php endif; ?>
 </tbody></table></div></form>
-<div popover id="campaign-sort" class="audience-action-menu" role="menu" aria-label="Sort By"><?php foreach(['updated_at'=>'Date Edited','created_at'=>'Date Created','sent_at'=>'Send Date','name'=>'Alphabetical']as$value=>$text): ?><button type="button" role="menuitemradio" aria-checked="<?= $campaignFilters['sort']===$value?'true':'false' ?>" data-campaign-filter="sort" data-value="<?= $value ?>"><?= $text ?></button><?php endforeach; ?></div>
+<div popover id="campaign-sort" class="audience-action-menu" role="menu" aria-label="Sort By">
+    <?php foreach ($sortLabels as $value=>$label): $activeSort=$campaignFilters['sort']===$value; ?>
+        <button type="button" role="menuitemradio" aria-checked="<?= $activeSort?'true':'false' ?>" data-campaign-filter="sort" data-value="<?= $value ?>">
+            <?= $label ?><?php if ($activeSort): ?><span aria-hidden="true">✓</span><?php endif; ?>
+        </button>
+    <?php endforeach; ?>
+</div>
 <?php audiencePagination(['total'=>$campaignTotal,'page'=>$campaignPage,'size'=>$campaignSize??25,'label'=>'Campaign Pages','url'=>$campaignUrl]); ?>

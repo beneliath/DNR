@@ -63,9 +63,7 @@ const iconPaths = {
   redo:'M21 10H10a7 7 0 0 0-7 7m18-7-6-6m6 6-6 6',
 };
 
-// Apply colors through the saved Range without focusing the editing host. In
-// WebKit, execCommand can steal focus even when focus() is not called explicitly.
-export function colorTextRange(root,range,property,value) {
+function selectedTextParts(root,range) {
   const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),parts=[];
   let node;
   while((node=walker.nextNode())){
@@ -73,6 +71,13 @@ export function colorTextRange(root,range,property,value) {
     const start=node===range.startContainer?range.startOffset:0,end=node===range.endContainer?range.endOffset:node.length;
     if(end>start)parts.push({node,start,end});
   }
+  return parts;
+}
+
+// Apply colors through the saved Range without focusing the editing host. In
+// WebKit, execCommand can steal focus even when focus() is not called explicitly.
+export function colorTextRange(root,range,property,value) {
+  const parts=selectedTextParts(root,range);
   if(!parts.length)return range;
   const selected=[];
   for(const part of parts){
@@ -103,15 +108,7 @@ export function mountRichText({host,block,makeButton:button,makeElement:el,histo
   if(block.html)setRichContent(rich,block.html);else (block.text||'').split(/\r?\n/).forEach((line,index)=>{if(index)rich.append(el('br'));rich.append(document.createTextNode(line));});
   const applyStyles=()=>applyRichStyles(rich);
   let range=null,applying=false,lastHtml=rich.innerHTML,lastHeadingLevel=block.headingLevel,fontSelect=null,formatSelect=null,sizeSelect=null;
-  const textNodes=selection=>{
-    const walker=document.createTreeWalker(rich,NodeFilter.SHOW_TEXT),nodes=[];let node;
-    while((node=walker.nextNode())){
-      if(!node.textContent.trim()||!selection.intersectsNode(node))continue;
-      const start=node===selection.startContainer?selection.startOffset:0,end=node===selection.endContainer?selection.endOffset:node.length;
-      if(end>start)nodes.push(node);
-    }
-    return nodes;
-  };
+  const textNodes=selection=>selectedTextParts(rich,selection).map(part=>part.node).filter(node=>node.data.trim());
   const formatAt=(node,offset=0)=>{
     if(node.nodeType===Node.ELEMENT_NODE&&node.childNodes.length)node=node.childNodes[Math.min(offset,node.childNodes.length-1)];
     for(let parent=node.nodeType===Node.ELEMENT_NODE?node:node.parentElement;parent&&parent!==rich;parent=parent.parentElement){
@@ -171,6 +168,7 @@ export function mountRichText({host,block,makeButton:button,makeElement:el,histo
     const selection=window.getSelection();
     if(!applying&&document.activeElement===rich&&selection?.rangeCount&&rich.contains(selection.anchorNode)&&rich.contains(selection.focusNode)){
       range=selection.getRangeAt(0).cloneRange();
+      quotes.disabled=range.collapsed||!range.toString().trim();
       syncFont();syncFormat();syncSize();links.reflectSelection();
       for(const [control,name]of stateButtons)control.setAttribute('aria-pressed',String(document.queryCommandState(name)));
     }
@@ -193,6 +191,24 @@ export function mountRichText({host,block,makeButton:button,makeElement:el,histo
   };
   const edit=(fn,{focus=true,restoreSelection=true}={})=>{if(restoreSelection)restore(focus);history();applying=true;try{fn();}finally{applying=false;}sync();};
   const command=(name,value,options)=>edit(()=>{document.execCommand('styleWithCSS',false,true);document.execCommand(name,false,value);},options);
+  const wrapQuotes=()=>{
+    remember();
+    if(!range||range.collapsed||!rich.contains(range.commonAncestorContainer))return;
+    // A double-click can include a trailing space. Keep surrounding whitespace
+    // outside the pair and edit only the edges, preserving links and block markup.
+    const parts=selectedTextParts(rich,range).filter(({node,start,end})=>node.data.slice(start,end).trim());
+    if(!parts.length)return;
+    const first=parts[0],last=parts.at(-1);
+    const start=first.start+first.node.data.slice(first.start,first.end).search(/\S/);
+    const end=last.start+last.node.data.slice(last.start,last.end).trimEnd().length;
+    edit(()=>{
+      last.node.insertData(end,'”');
+      first.node.insertData(start,'“');
+      range.setStart(first.node,start+1);
+      range.setEnd(last.node,end+(first.node===last.node?1:0));
+      const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
+    });
+  };
   const bold=()=>edit(()=>{
     const selection=window.getSelection(),target=selection.getRangeAt(0);
     if(target.collapsed){document.execCommand('styleWithCSS',false,true);document.execCommand('bold');return;}
@@ -225,6 +241,8 @@ export function mountRichText({host,block,makeButton:button,makeElement:el,histo
     control.onmousedown=e=>{remember();e.preventDefault();};row.append(control);return control;
   };
   for(const [name,label,text]of [['bold','Bold Selection','B'],['italic','Italic Selection','I'],['underline','Underline selection','U']]){const control=tool(label,text,name==='bold'?bold:()=>command(name));control.classList.add('designer-rich-'+name);stateButtons.push([control,name]);}
+  const quotes=tool('Wrap Selection in Curly Quotes','“”',wrapQuotes);
+  quotes.classList.add('designer-rich-quotes');quotes.disabled=true;
   const links=mountRichLinks({rich,openLink,tool,edit,command,remember,getRange:()=>range,getImage:()=>imageTools.selected(),textNodes,signal});
   tool('Insert Image from Content Studio','',()=>{remember();openImage(value=>{edit(()=>{const image=document.createElement('img');image.src=value.image;image.alt=value.alt||'';image.width=Math.min(240,Math.max(1,rich.clientWidth-26));normalizeRichImage(image);const target=window.getSelection().getRangeAt(0);target.deleteContents();target.insertNode(image);target.setStartAfter(image);target.collapse(true);imageTools.select(image);});});},'image');
   for(const [name,label,icon]of [['insertOrderedList','Numbered List','numbered'],['insertUnorderedList','Bulleted List','bulleted']]){const control=tool(label,'',()=>command(name),icon);stateButtons.push([control,name]);}
@@ -244,7 +262,7 @@ export function mountRichText({host,block,makeButton:button,makeElement:el,histo
   clearStyles.classList.add('designer-rich-label-tool');clearStyles.append(el('span','Clear'));
   const sourceToggle=tool('Edit Text HTML Source','<>',()=>{
     const show=source.hidden;if(show){source.value=rich.innerHTML;remember();}else{history();setRichContent(rich,source.value);range=null;sync();}
-    source.hidden=!show;rich.hidden=show;sourceToggle.setAttribute('aria-pressed',String(show));toolbar.querySelectorAll('button,select').forEach(n=>{if(n!==sourceToggle&&n!==collapse)n.disabled=show;});if(!show){undo.disabled=!past.length;redo.disabled=!future.length;}
+    source.hidden=!show;rich.hidden=show;sourceToggle.setAttribute('aria-pressed',String(show));toolbar.querySelectorAll('button,select').forEach(n=>{if(n!==sourceToggle&&n!==collapse)n.disabled=show;});if(!show){undo.disabled=!past.length;redo.disabled=!future.length;quotes.disabled=true;}
   });
   row=second;
   const select=(label,options,fn)=>{

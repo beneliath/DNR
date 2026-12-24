@@ -6,7 +6,6 @@ require_once __DIR__.'/audience_giving_rules.php';
 require_once __DIR__.'/shared/addresses.php';
 
 const GIVING_SCHEDULE_REVIEW_YEARS = 5;
-const GIVING_PAYMENT_METHODS = ['card'=>'Card','check'=>'Check','ach'=>'ACH','cash'=>'Cash','other'=>'Other','unknown'=>'Unknown'];
 
 function givingWindow(array $input, DateTimeImmutable $now): array
 {
@@ -157,8 +156,7 @@ function givingDashboardSource(AudienceStore $store, bool $includeUnmatched, boo
     // A pending ACH payment has no ledger amount. Use the exact cents only here.
     // Both views count matched payments, grouping them with the same contact's
     // posted gifts. The profile's run_key may already refer to the next download.
-    $eligible = $methods ? "(d.source_status='pending' AND d.payment_method='ach'
-        AND d.amount IS NULL AND d.gross_cents>d.fee_cents)" : '0';
+    $eligible = $methods ? audiencePendingAchCondition('d') : '0';
     $amount = $methods ? 'COALESCE(d.amount,(d.gross_cents-d.fee_cents)*0.01)' : 'd.amount';
     $params = [$store->audienceId,$store->audienceId,$store->audienceId,$run];
     if ($includeUnmatched) {

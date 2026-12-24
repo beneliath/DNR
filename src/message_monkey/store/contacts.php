@@ -148,6 +148,10 @@ trait AudienceContacts
             if ($previous && (int)$previous['version'] !== $version) throw new InvalidArgumentException('This connection changed. Reload before saving.');
             $data = audienceContactInput(array_replace($input,['tags'=>'','notes'=>'']));
             audienceRequireConsent($data,$previous);
+            if ($previous && $previous['email_status']==='cleaned' && $data['email_status']==='subscribed'
+                && $this->cleanedAddressReviews($id, pendingOnly:false)) {
+                throw new InvalidArgumentException('Review this address in Subscription Status before resubscribing.');
+            }
             if ($this->one('SELECT email_hash FROM marketing_deleted_emails WHERE audience_id=? AND email_hash=?',[$this->audienceId,hash('sha256',$data['email'])])
                 && ($origin==='Import'||!$previous||audienceDeletedEmailSuppressed($this->db,$this->audienceId,(int)$previous['id'],hash('sha256',$data['email'])))) throw new InvalidArgumentException('This address was permanently deleted. It can only resubscribe through a signup form and email confirmation.');
             $customInput = $input['custom'] ?? [];
@@ -211,6 +215,18 @@ trait AudienceContacts
                 $status=!empty($input['email_consent'])?'subscribed':($person['email_status']==='subscribed'?'unsubscribed':$person['email_status']);
                 $data=audienceContactInput(['email'=>audienceText($input,'email',254),'email_status'=>$status,'consent_note'=>audienceText($input,'consent_note',1000)]);
                 audienceRequireConsent($data,$person,$allowCleanedResubscribe);
+                $review = null;
+                if ($person['email_status']==='cleaned' && $status==='subscribed') {
+                    // Keeping an address cleaned resolves the queue entry. It never verifies the mailbox.
+                    $review = $this->cleanedAddressReviews($id, pendingOnly:false)[$id] ?? null;
+                    if ($review || isset($input['cleaning_id'])) {
+                        if (!$review || !$allowCleanedResubscribe
+                            || \Dnr\Http\RequestInput::positiveInt($input,'cleaning_id') !== (int)$review['cleaning_id']
+                            || ($input['address_verified'] ?? null) !== '1') {
+                            throw new InvalidArgumentException('Review this connection individually and confirm that you verified the address before resubscribing.');
+                        }
+                    }
+                }
                 if ($this->one('SELECT email_hash FROM marketing_deleted_emails WHERE audience_id=? AND email_hash=?',[$this->audienceId,hash('sha256',$data['email'])])
                     && audienceDeletedEmailSuppressed($this->db,$this->audienceId,$id,hash('sha256',$data['email']))) throw new InvalidArgumentException('This address was permanently deleted. It can only resubscribe through a signup form and email confirmation.');
                 $this->write('UPDATE marketing_contacts SET email=?,email_status=?,version=version+1 WHERE id=? AND audience_id=?',[$data['email'],$status,$id,$this->audienceId]);
@@ -219,6 +235,10 @@ trait AudienceContacts
                 if ($person['email_status']!==$status) {
                     if ($status==='subscribed') $this->activatePendingSignupTags($id);
                     $subscriptionDetail=['from'=>$person['email_status'],'to'=>$status,'consent_note'=>$data['consent_note']];
+                    if ($review) {
+                        $subscriptionDetail+=['cleaning_id'=>(int)$review['cleaning_id'],'address_verified'=>true];
+                        $this->recordCleanedReview($id,$review,'resubscribed');
+                    }
                     if ($person['email_status']==='cleaned' && $status==='subscribed' && strcasecmp($person['email'],$data['email'])===0) {
                         $subscriptionDetail+=['restored_cleaned'=>true,'email'=>$data['email']];
                     }

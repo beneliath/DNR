@@ -54,7 +54,29 @@ $headline=match($state){'scheduled'=>'Your Email Is Scheduled','sending'=>'Your 
 <p class="audience-help"><?php if($state==='cancelled'): ?>The schedule was cancelled before recipients were selected.<?php else: ?><?php if($showEligibleNow): ?>Eligible Now counts subscribed connections who match your audience filters. <?php endif; ?>The final recipient list is set when delivery begins.<?php endif; ?></p>
 <?php if($eligibilityError!==''): ?><p class="audience-notice error">The current audience count is unavailable. <?= $h($eligibilityError) ?></p><?php endif; ?>
 <?php elseif($schedule&&$state==='completed'&&!(int)$delivery['recipient_count']): ?><p class="audience-help">No subscribed connections matched the audience filters when delivery began.</p><?php else: ?>
-<progress max="<?= max(1,$total) ?>" value="<?= $finished ?>" aria-label="Campaign Processing Progress"></progress><p><?= number_format($finished) ?> of <?= number_format($total) ?> processed</p><?php endif; ?>
+<?php
+// Rounding must not show 100% while any recipients are still waiting or in progress.
+$percent=$total>0?min($finished<$total?99.9:100,100*$finished/$total):0;
+$completion=number_format($percent,1).'%';
+$processed=number_format($finished).' of '.number_format($total).' processed';
+$rate=number_format($deliveryRate,$deliveryRate>0&&$deliveryRate<1?2:1);
+?>
+<div class="campaign-delivery-progress">
+    <div class="campaign-progress-info">
+        <div class="campaign-progress-done">
+            <span><b><?= $completion ?></b> complete</span>
+            <span><?= $processed ?></span>
+        </div>
+        <div class="campaign-progress-rate" title="Messages accepted by SES in the last 60 seconds, divided by 60">
+            <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3.3 19a10 10 0 1 1 17.4 0Z"/><path d="m12 14 4.6-5.6M5 11h1M8 6.8l.55.85M12 5.6v1.2M19 11h-1"/><circle cx="12" cy="14" r="1.35" stroke="none" fill="currentColor"/>
+            </svg>
+            <span><b><?= $rate ?></b> messages/sec</span><small>60-second average</small>
+        </div>
+    </div>
+    <progress max="<?= max(1,$total) ?>" value="<?= $finished ?>" aria-label="Campaign Processing Progress" aria-valuetext="<?= $completion ?> complete, <?= $processed ?>"><?= $completion ?></progress>
+</div>
+<?php endif; ?>
 <div class="campaign-delivery-metrics">
 <?php foreach(['accepted'=>'Accepted by SES','queued'=>'Waiting','suppressed'=>'Suppressed','failed'=>'Failed','uncertain'=>'Uncertain','cancelled'=>'Cancelled','development'=>'Development Only'] as $key=>$label):
     if($key==='development'&&empty($counts[$key]))continue;

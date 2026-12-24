@@ -24,6 +24,14 @@ if($fixtureMode==='plain-notice'){$campaign['campaign_type']='plain-text';$campa
 if(in_array($fixtureMode,['sent-notice','plain-notice'],true))$reopenDesignerUnavailable=true;
 if($fixtureMode==='enabled'){$campaign['draft']['resend']=['enabled'=>true];$publication=['enabled'=>true,'archive_listed'=>true,'public_key'=>'fixture-key'];}
 if($fixtureMode==='archive-only')$publication=['enabled'=>false,'archive_listed'=>true];
+if($fixtureMode==='delivery'){
+    $view='campaign-delivery';$canSend=true;$audience=['name'=>'Fixture audience'];
+    $campaign['deleted_at']=null;$campaign['status']='sending';
+    $delivery=['version'=>1,'recipient_count'=>7270,'state'=>'sending','due_at'=>'2026-12-24 12:00:00','timezone'=>'America/Chicago','error_message'=>''];
+    $deliveryCounts=['accepted'=>3654,'queued'=>3614,'processing'=>1,'uncertain'=>1];
+    $deliveryReviewedCount=1;$deliveryUncertainReviewIds=[];$deliveryRate=798/60;$deliveryRows=[];
+    $awaitingAudience=$showEligibleNow=$runtimeInstalled=false;
+}
 if(str_starts_with($fixtureMode,'send-')){
     $view='campaign-send';$dispatchReview=['count'=>2,'recipients'=>[['id'=>1,'first_name'=>'Ada','last_name'=>'Example','email'=>'ada@example.test'],['id'=>2,'first_name'=>'<script>','last_name'=>'Recipient','email'=>'second@example.test']],'proof'=>'fixture-proof'];$dispatchError='';$audience=['name'=>'Fixture audience'];$campaign['deleted_at']=null;$previewIdentity=[];
     if(str_starts_with($fixtureMode,'send-html'))$campaign['draft']['design']=audienceDesignStarters()['newsletter']['design'];
@@ -39,7 +47,8 @@ if($fixtureMode==='sent'){
     echo '<body class="audience-app" data-mm-workspace="workspace"><header class="audience-topbar"></header><main class="audience-content">
         <div class="audience-page-heading audience-sticky-heading campaign-editor-heading"><h1>Campaign</h1></div>
         <div class="audience-page-body">';
-}else echo '<body class="audience-app"><main style="padding:24px">';
-require __DIR__.'/../../src/templates/audience/'.(str_starts_with($fixtureMode,'send-')?'campaign-delivery.php':'campaign-checklist.php');
+}elseif($fixtureMode==='delivery')echo '<body class="audience-app" data-mm-workspace="workspace"><main class="audience-page-body">';
+else echo '<body class="audience-app"><main style="padding:24px">';
+require __DIR__.'/../../src/templates/audience/'.($fixtureMode==='delivery'||str_starts_with($fixtureMode,'send-')?'campaign-delivery.php':'campaign-checklist.php');
 if($fixtureMode==='sent')echo '</div><footer class="app-footer"><p>Campaign fixture footer</p></footer>';
 echo '</main><script id="audience-config" type="application/json">{"url":"audience.php"}</script></body></html>';

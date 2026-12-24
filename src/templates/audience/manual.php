@@ -3,6 +3,7 @@ require_once dirname(__DIR__) . '/manual-example.php';
 $manualExamples = [
     'subsplash-sync' => ['subsplash-activity', 'Hourly Requests and Last Completed Sync'],
     'giving-dashboard' => ['giving-dashboard', 'Compare Donations and Net Giving'],
+    'giving-payment-donors' => ['giving-payment-donors', 'Card Gifts Highlighted by Payment Method'],
     'giving-trend-gifts' => ['giving-trend-gifts', 'Individual Gifts and the Recurring Gift Badge'],
     'donate-block' => ['donate-block', 'Set a Subsplash Giving Link'],
     'campaign-giving' => ['campaign-giving', 'Compare Giving After Delivery and Clicks'],
@@ -23,7 +24,7 @@ $manualExamples = [
 $manualWideTopics = [
     'workspace', 'audience-settings', 'connection-search', 'profile-activity', 'connection-notes', 'import-donations', 'subsplash-sync',
     'donate-block', 'campaign-giving', 'giving-trigger', 'presentation-giving',
-    'giving-dashboard', 'giving-trend-gifts', 'delivery-results', 'build-flow', 'publish-form', 'inbox-history', 'inbox-reply', 'inbox-notes', 'inbox-done',
+    'giving-dashboard', 'giving-payment-donors', 'giving-trend-gifts', 'delivery-results', 'build-flow', 'publish-form', 'inbox-history', 'inbox-reply', 'inbox-notes', 'inbox-done',
 ];
 /** @var bool $canManage Permission supplied by renderAudienceManual(). */
 /** @var bool $canDelete Permission supplied by renderAudienceManual(). */

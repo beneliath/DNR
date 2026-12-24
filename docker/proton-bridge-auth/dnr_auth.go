@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"os"
+	"regexp"
 	"strings"
 
 	"github.com/ProtonMail/go-proton-api"
@@ -16,6 +17,67 @@ import (
 )
 
 const dnrAuthHeader = "X-Dnr-Sender-Authentication"
+
+var dnrProtonReporter = regexp.MustCompile("^(?:[a-z0-9-]+\\.)*protonmail\\.ch$")
+var dnrAuthMethod = regexp.MustCompile("^(spf|dmarc)\\s*=\\s*([a-z0-9_-]+)(?:\\s|$)")
+var dnrFromDomain = regexp.MustCompile("(?:^|\\s)header\\.from\\s*=\\s*([^\\s;]+)")
+
+// Only a hint for a human. SPF does not authenticate the visible From address.
+// Use the leading Proton results in API order, before the decrypted MIME merge.
+// Never infer a pass or "none" from the absence of a failure flag.
+func dnrSPFReview(msg proton.Message, sender string) bool {
+	if msg.Flags.Has(proton.MessageFlagSPFFail | proton.MessageFlagInternal) {
+		return false
+	}
+	_, domain, ok := strings.Cut(sender, "@")
+	if !ok || domain == "" {
+		return false
+	}
+	var results []string
+	for key, values := range msg.ParsedHeaders.Values {
+		if strings.EqualFold(key, "Authentication-Results") {
+			if results != nil {
+				return false
+			}
+			results = values
+		}
+	}
+	var spf, dmarc, upstream bool
+	for _, value := range results {
+		reporter, fields, found := strings.Cut(strings.ToLower(value), ";")
+		if !found || !dnrProtonReporter.MatchString(strings.TrimSpace(reporter)) {
+			upstream = true
+			continue
+		}
+		if upstream {
+			return false
+		}
+		for _, field := range strings.Split(fields, ";") {
+			field = strings.TrimSpace(field)
+			match := dnrAuthMethod.FindStringSubmatch(field)
+			if match == nil {
+				if strings.HasPrefix(field, "spf") || strings.HasPrefix(field, "dmarc") {
+					return false
+				}
+				continue
+			}
+			switch match[1] {
+			case "spf":
+				if spf || match[2] != "pass" {
+					return false
+				}
+				spf = true
+			case "dmarc":
+				from := dnrFromDomain.FindAllStringSubmatch(field, 2)
+				if dmarc || match[2] != "none" || len(from) != 1 || from[0][1] != domain {
+					return false
+				}
+				dmarc = true
+			}
+		}
+	}
+	return spf && dmarc
+}
 
 // Never copy an assertion from ParsedHeaders or a decrypted MIME header. Setting
 // the field even on failure also prevents buildRFC822's MIME merge from adding it.
@@ -48,6 +110,8 @@ func setDNRSenderAuthentication(msg proton.Message, hdr *message.Header) {
 			kind = "internal"
 		} else if msg.Flags.Has(proton.MessageFlagDMARCPass) {
 			kind = "dmarc"
+		} else if dnrSPFReview(msg, sender) {
+			kind = "spf-review"
 		}
 	}
 	payload, err := json.Marshal(struct {

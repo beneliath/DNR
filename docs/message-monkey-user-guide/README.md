@@ -1,5 +1,20 @@
 # MessageMonkey Comprehensive User Guide
 
+## December 24, 2026 · MOED 3.3.4
+
+Chapters 4 and 12 show how to open a donor list from Donations, a
+payment method or Active Schedules, then review and save its filters.
+The examples explain how the date range, fee details and pending ACH
+payments affect the list and why several gifts can lead to a single donor.
+
+The guide also covers campaign sender names, sorting, curly quotes,
+the 60-second sending rate, the send confirmation and how to review
+cleaned addresses and suggested matches for campaign replies.
+
+The 140-page guide contains 96 figures. The online manual shares 18,
+including the 460 dpi examples of the Donations card and the highlighted
+Card slice in Gifts by Payment Method.
+
 ## Giving Over Time · Development update
 
 Chapter 12 shows how to open the gifts behind a daily or monthly bar,
@@ -220,8 +235,13 @@ For the October screenshot captures, the project is `dnr-mm-guide-20261031`, the
    Run the same guide seed with `--giving-dashboard` after `--giving-examples`.
    It adds fictional gifts, mailing regions, funds, recurring schedules and
    hourly API measurements without connecting to Subsplash. Capture the new
-   panels with `DNR_MANUAL_ONLY=giving-history,subsplash-activity,giving-dashboard,giving-today,giving-trend-gifts,giving-donors,giving-recurring,giving-breakdowns`.
+   panels with `DNR_MANUAL_ONLY=giving-history,subsplash-activity,giving-dashboard,giving-today,giving-hover,giving-payment-donors,giving-trend-gifts,giving-donors,giving-recurring,giving-breakdowns`.
    The original contact keeps the three gifts totaling $400.
+
+   Check the outlines on Donations and Active Schedules. In
+   `giving-payment-donors`, the Card label and its slice should be
+   highlighted together. Keep the `#giving-donors` fragment in the
+   `giving-donors` route so the first-time donor list opens for capture.
 
    For `giving-trend-gifts`, the capture opens a bar four days before
    the end of the default 90-day period and hovers over a recurring gift.

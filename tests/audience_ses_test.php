@@ -101,7 +101,47 @@ foreach ([6,7,28,35,60] as $errno) {
 }
 $expect(audienceSesErrorDiagnostics(new RuntimeException('SECRET'))===['exception'=>RuntimeException::class],
     'Non-AWS failures expose their type without raw exception text');
+foreach ([
+    ['ses','SendEmail',null,10],
+    ['ses','SendEmail',new \GuzzleHttp\Handler\CurlMultiHandler(),10],
+    ['sns','ConfirmSubscription',null,5],
+    ['sts','GetCallerIdentity',null,5],
+] as [$service,$operation,$multi,$connectTimeout]) {
+    $sdk = audienceSesClient($service,$s,['key'=>'fixture','secret'=>'fixture'],$multi);
+    $http = $sdk->getCommand($operation)['@http'];
+    $expect($http['connect_timeout'] === $connectTimeout && $http['timeout'] === 20,
+        'The synchronous and batch SES clients get ten seconds to connect within twenty seconds total. Other services keep five.');
+}
 $client=audienceSesClient('ses',$s,['key'=>'AKIA'.str_repeat('A',16),'secret'=>str_repeat('b',40)]);$calls=0;$client->getHandlerList()->setHandler(static function($command,$request)use(&$calls){$calls++;return new \GuzzleHttp\Promise\RejectedPromise(new \Aws\Exception\AwsException('ambiguous',$command,['response'=>new \GuzzleHttp\Psr7\Response(500)]));});try{$client->getAccount([]);}catch(Throwable){}$expect($calls===1,'SDK does not replay ambiguous API requests');$shape=$client->getApi()->getOperation('SendEmail')->getInput()->getMembers();$expect(isset($shape['ConfigurationOverrides']),'SDK supports per-message tracking overrides');
-$client->getHandlerList()->setHandler(static function($command,$request){return new \GuzzleHttp\Promise\FulfilledPromise(new \Aws\Result(['MessageId'=>'fixture']));});
-$result=$client->sendEmail(['FromEmailAddress'=>'sender@example.org','Destination'=>['ToAddresses'=>['recipient@example.test']],'ConfigurationSetName'=>'message-monkey','Content'=>['Raw'=>['Data'=>"From: sender@example.org\r\nTo: recipient@example.test\r\nSubject: Test\r\n\r\nFixture"]],'EmailTags'=>[['Name'=>'moed-receipt','Value'=>str_repeat('a',64)]],'ConfigurationOverrides'=>['Tracking'=>['OpenTrackingEnabled'=>'DISABLED','ClickTrackingEnabled'=>'DISABLED']]]);$expect($result['MessageId']==='fixture','Actual SDK validates the raw API request and tracking overrides');
+// Serialize with the real SDK and inspect the outgoing JSON without a network request.
+$snapshot = [
+    'base'=>'https://public.example/a/community', 'type'=>'plain-text', 'reply_to'=>'sender@example.org',
+    'identity'=>['LIST:COMPANY'=>'Default Organization', 'LIST:ADDRESS'=>'123 Fixture Street'],
+    'draft'=>['from_email'=>'sender@example.org', 'subject'=>'Newsletter', 'text'=>'Hello'],
+];
+foreach ([
+    ['campaign', 'Alex Reader'],
+    ['campaign', 'Community Outreach'],
+    ['test', 'García, "Community" & Friends'],
+    ['campaign', str_repeat('שלום🌍', 20)],
+] as [$lane, $name]) {
+    $snapshot['draft']['from_name'] = $name;
+    $snapshot['test'] = $lane === 'test';
+    $message = audienceDispatchMessage($snapshot, ['EMAIL'=>'recipient@example.test'], str_repeat('a',64), '<mm-reply-fixture@example.test>');
+    $request = audienceSesSendRequest($message, $lane, 'message-monkey', str_repeat('b',64));
+    $wire = \Aws\serialize($client->getCommand('SendEmail', $request));
+    $payload = json_decode((string)$wire->getBody(), true, 32, JSON_THROW_ON_ERROR);
+    $raw = base64_decode($payload['Content']['Raw']['Data'], true);
+    $expect(mb_decode_mimeheader($payload['FromEmailAddress']) === $name.' <sender@example.org>'
+        && str_starts_with($raw, 'From: '.$payload['FromEmailAddress']."\r\n"),
+        'The campaign and its test use the saved display name in both SES and MIME');
+    $expect(str_contains($raw, "\r\nReply-To: <sender@example.org>\r\n")
+        && ($lane !== 'campaign' || str_contains($raw, 'References: '.audienceInboxReplyReference($message['message_id']))),
+        'The display name does not change replies or campaign matching');
+    $expect($payload['ConfigurationOverrides']['Tracking']['ClickTrackingEnabled'] === 'DISABLED'
+        && $payload['Destination']['ToAddresses'] === ['recipient@example.test'], 'SES retains tracking overrides and the private recipient');
+}
+$expect(audienceSesSendRequest($message, 'inbox', 'message-monkey', str_repeat('b',64))['FromEmailAddress'] === 'sender@example.org',
+    'Non-campaign SES sender policy is unchanged');
+$reject(fn()=>audienceSesSendRequest(array_replace($message, ['from_name'=>"Example\r\nBcc: other@example.test"]), 'campaign', 'message-monkey', str_repeat('b',64)));
 echo "SES validation, real SNS signatures and API semantics: $checks checks passed.\n";

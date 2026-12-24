@@ -92,6 +92,17 @@ function renderAudienceInbox(AudienceStore $store,array $audience,string $messag
                         $message = 'Internal note deleted.';
                     }
                     break;
+                case 'inbox_confirm_campaign_reply':
+                    if (\Dnr\Http\RequestInput::positiveInt($_POST, 'thread_id') !== $threadId) {
+                        throw new InvalidArgumentException('Reload the conversation to review the sender.');
+                    }
+                    $store->linkInboxSender($threadId, $version, false, [
+                        'contact'=>\Dnr\Http\RequestInput::positiveInt($_POST, 'contact_id'),
+                        'recipient'=>\Dnr\Http\RequestInput::positiveInt($_POST, 'recipient_id'),
+                    ]);
+                    $redirect = $url(['status'=>'todo', 'thread'=>$threadId, 'page'=>1, 'unread'=>null]);
+                    $message = 'Reply linked to the connection and moved to To Do. Email preferences are unchanged.';
+                    break;
                 case 'inbox_link':
                 case 'inbox_add_sender':
                     $create = $action === 'inbox_add_sender';
@@ -173,6 +184,9 @@ function renderAudienceInbox(AudienceStore $store,array $audience,string $messag
     } catch (InvalidArgumentException $e) { $error=$e->getMessage(); }
     $preferences=$available?$store->inboxNotificationSettings():['version'=>0,'email_alerts'=>0,'browser_alerts'=>0];$readiness=$available?$store->inboxSendReadiness():['ready'=>false,'reasons'=>[]];
     $senderReview = $thread && $thread['folder'] === 'review' ? $store->inboxSenderReview($thread['sender_email']) : null;
+    if (($senderReview['state'] ?? '') === 'match') {
+        $senderReview['campaign'] = $store->inboxCampaignSuggestion($thread, $senderReview['id']);
+    }
     $teamQuotes = !empty($thread['contact']) && $messages ? $store->inboxTeamQuotes($messages) : [];
     $forwardMessages = $canSend && $thread && $panel === '' ? $store->inboxActionMessages($thread, $messages) : [];
     $forwardUsers=$forwardMessages?$store->inboxForwardUsers():[];

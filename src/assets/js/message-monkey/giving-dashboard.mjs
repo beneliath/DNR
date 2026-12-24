@@ -56,6 +56,19 @@ async function showThankYouEmail(row, request) {
 export function initializeGivingDashboard() {
     const dashboard = document.querySelector('.giving-dashboard');
     if (!dashboard) return;
+    // Delegate so switching the giving scope also works with the new chart.
+    for (const type of ['pointerover', 'pointerout', 'focusin', 'focusout']) {
+        dashboard.addEventListener(type, event => {
+            const link = event.target.closest('[data-giving-method]');
+            if (!link || link.contains(event.relatedTarget)) return;
+            const chart = link.closest('.giving-method-chart');
+            const leaving = type === 'pointerout' || type === 'focusout';
+            const active = leaving ? chart.querySelector(type === 'pointerout' ? 'a:focus-visible' : 'a:hover') : link;
+            for (const item of chart.querySelectorAll('[data-giving-method]')) {
+                item.classList.toggle('is-highlighted', item.dataset.givingMethod === active?.dataset.givingMethod);
+            }
+        });
+    }
     let disposeTrend = initializeGivingTrend();
     const heading = document.querySelector('.audience-sticky-heading');
     const height = heading && getComputedStyle(heading).position === 'sticky' ? heading.offsetHeight : 0;

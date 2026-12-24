@@ -49,7 +49,8 @@ if allof (
 ) {
     fileinto "MessageMonkey Replies";
 }</code></pre>
-        <p>Proton may label replies to other Amazon SES emails. MessageMonkey checks the authenticated sender and original delivery before reading the message body. If a mail app drops the tracking reference, a direct reply to a verified delivery can still reopen the conversation in To Do. Use MOED Correspondence to file older or unmatched replies manually.</p>
+        <p>Proton may label replies to other Amazon SES emails. MessageMonkey checks sender authentication and the original delivery before reading the message body. If a mail app drops the tracking reference, a verified direct reply can still reopen the conversation in To Do. Use MOED Correspondence to file older or unmatched replies manually.</p>
+        <p>When SPF passes and DMARC returns none, an exact match on sender address, delivery ID and campaign tracking reference appears in Needs Review. Check the suggested connection before choosing <strong>Confirm &amp; Link</strong>.</p>
     </details>
     <div class="inbox-routing-result" role="status">
         <?php if (!$settings['gateway_confirmed']): ?>Confirm Email Routing below to enable label imports.

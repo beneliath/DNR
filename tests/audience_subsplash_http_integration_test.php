@@ -33,6 +33,11 @@ try{
         $dailyGifts=$clients[$role]($giftsPath.'&bin=2024-02-29');
         $expect($dailyGifts['status']===$report['status'],'Gift details require dashboard access for '.$role);
         if ($role!=='reviewer') {
+            $expect((bool)preg_match('/<a class="analytics-card giving-segment" href="([^"]+)" target="_blank" rel="noopener"/',$report['body'],$donations),
+                'Donations opens a separate donor list.');
+            $connections=$clients[$role](html_entity_decode($donations[1],ENT_QUOTES));
+            $expect($connections['status']===200 && str_contains($connections['body'],'All donors · ')
+                && str_contains($connections['body'],'Save as Segment'),'Dashboard filters open an editable Connections segment.');
             $expect(str_contains(strtolower($dailyGifts['headers']),'cache-control: no-store')
                 && isset(json_decode($dailyGifts['body'],true,flags:JSON_THROW_ON_ERROR)['gifts']),'Gift details are uncached JSON.');
             $expect($clients[$role]($giftsPath.'&bin=2024-03-01')['status']===400

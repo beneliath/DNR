@@ -28,6 +28,15 @@ $match = static function(array $rule, array $expected, ?AudienceStore $scope = n
 $dateRule = ['field'=>'giving:date','operator'=>'between','value'=>'2026-03-01','end_date'=>'2026-03-31','timezone'=>'America/Chicago'];
 $period = ['period'=>'between','start_date'=>'2026-03-01','end_date'=>'2026-03-31','timezone'=>'America/Chicago'];
 $match($dateRule, ['alpha','beta','steady']);
+$store->write("UPDATE marketing_donations SET payment_method='card' WHERE contact_id=? AND amount=150",[$people['alpha']]);
+$store->write("UPDATE marketing_donations SET payment_method='check',gross_cents=amount*100,fee_cents=0 WHERE contact_id=? AND amount<150",[$people['alpha']]);
+$store->write("UPDATE marketing_donations SET payment_method='card' WHERE contact_id=?",[$people['beta']]);
+$methodRule=['field'=>'giving:payment_method','operator'=>'net','value'=>'any']+$period;
+$match($methodRule, ['alpha','beta','steady']);
+$match(['value'=>'check','operator'=>'gross']+$methodRule, ['alpha']);
+$match(['value'=>'card']+$methodRule, ['beta']);
+$match(['value'=>'card','operator'=>'gross']+$methodRule, []);
+$match(['value'=>'unknown']+$methodRule, ['steady']);
 $match(['field'=>'giving:total','operator'=>'gt','value'=>'100'], ['alpha','beta']);
 $match(['field'=>'giving:total','operator'=>'gt','value'=>'210'], []);
 $match(['field'=>'giving:total','operator'=>'gte','value'=>'210'], ['alpha']);
@@ -59,6 +68,7 @@ givingRuleExpect($store->all('SELECT c.id FROM marketing_contacts c WHERE '.$rec
 $store->write("INSERT INTO marketing_audiences(name,settings_json) VALUES ('Giving segment isolation',JSON_OBJECT())");
 $other = new AudienceStore($db, (int)$db->insert_id, 1, 'Other audience');
 $match(['field'=>'giving:total','operator'=>'gte','value'=>'0'], [], $other);
+$match($methodRule, [], $other);
 $store->saveDonation($people['never'], ['donated_at'=>'2026-03-05 12:00:00','amount'=>'300.01']);
 $match($savedTree, ['alpha','never']);
 $added = $store->one('SELECT id,version FROM marketing_donations WHERE contact_id=?', [$people['never']]);

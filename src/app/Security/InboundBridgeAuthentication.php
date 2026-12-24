@@ -29,7 +29,7 @@ final class InboundBridgeAuthentication
         }
         $data = json_decode($payload, true, 8);
         if (!is_array($data)
-            || !in_array($data['kind'] ?? null, ['internal', 'dmarc', 'unverified'], true)
+            || !in_array($data['kind'] ?? null, ['internal', 'dmarc', 'spf-review', 'unverified'], true)
             || $sender === '' || $messageId === ''
             || ($data['from'] ?? null) !== $sender
             || ($data['id'] ?? null) !== hash('sha256', strtolower(trim($messageId, "<> \t\r\n")))

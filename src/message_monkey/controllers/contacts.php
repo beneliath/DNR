@@ -68,6 +68,9 @@ if($isPost){
             case 'save_profile_section':
                 $section=audienceText($_POST,'section');$store->saveProfileSection($id,$version,$section,$_POST,$canManage);
                 $redirect=$url(['view'=>'contact','id'=>$id,'tab'=>$section==='settings'?'settings':'overview']);$message='Changes saved.';break;
+            case 'keep_address_cleaned':
+                $store->keepAddressCleaned($id,$version,\Dnr\Http\RequestInput::positiveInt($_POST,'cleaning_id')??0);
+                $redirect=$url(['archived'=>'0','status'=>['cleaned']]);$message='Review complete. The address remains cleaned.';break;
             case 'person_action':
                 $operation=audienceText($_POST,'operation');if($operation==='delete'&&(!$canDelete||audienceText($_POST,'confirm_text')!=='DELETE'))throw new InvalidArgumentException('An administrator must type DELETE to permanently remove a connection.');
                 $store->mutatePerson($id,$version,$operation,$_POST);$redirect=$operation==='delete'?$url():$url(['view'=>'contact','id'=>$id]);$message=$operation==='delete'?'Connection permanently removed.':'Connection updated.';break;
@@ -178,6 +181,8 @@ $sortColumns=['email','first_name','last_name','all_time_giving','email_status',
 if ($view === 'contacts') {
     $sources=$store->all('SELECT DISTINCT c.source,'.audienceSignupSourceExpression().' source_type FROM marketing_contacts c WHERE c.audience_id=? AND c.deleted_at IS NULL ORDER BY c.source',[$audienceId]);
     $counts = $store->connectionCounts();
+    $cleanedReviews = $canManage && $counts['cleaned'] && $filters['archived']==='0'
+        && (!$filters['status'] || in_array('cleaned',$filters['status'],true)) ? $store->cleanedAddressReviews() : [];
     [$where,$params] = $store->where($filters, $rules, $catalog);
     [$statusWhere,$statusParams]=$store->where(array_replace($filters,['archived'=>'all']),$rules,$catalog);
     $connectionStatusCounts=listStatusCounts($store->db,"FROM marketing_contacts c WHERE $statusWhere",$statusParams,['active'=>'c.is_archived=0','archived'=>'c.is_archived=1']);
@@ -194,6 +199,14 @@ $tab=\Dnr\Http\RequestInput::enum($_GET,'tab',array_keys(audienceProfileTabs($ca
 if($view==='contact'&&$id){
     try {
         $contact=array_replace($contact,$store->person($id));
+        $cleanedReview = $canManage && $contact['email_status']==='cleaned'
+            ? ($store->cleanedAddressReviews($id, pendingOnly:false)[$id] ?? null) : null;
+        if ($cleanedReview && !$cleanedReview['reviewed']) {
+            $reason = $store->one("SELECT details_json->>'$.bounce.diagnostic_code' AS diagnostic,
+                    details_json->>'$.bounce.status' AS smtp_status
+                FROM marketing_contact_events WHERE id=? AND contact_id=?",[$cleanedReview['cleaning_id'],$id]);
+            $cleanedReview += $reason ?? [];
+        }
         $eventFilter=audienceActivityFilters($_GET);
         $days=(int)($_GET['activity_days']??90);
         if(!in_array($days,[0,7,30,90,365],true))$days=90;

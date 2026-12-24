@@ -64,6 +64,14 @@ if($view==='contact'){
         $contact['first_name']=$contact['last_name']='';
         $contact['email']='long-address-for-a-connection-without-a-name@example.test';
     }
+    if($canManage && isset($_GET['fixture_review'])){
+        $contact['id']=$id=22;
+        $contact['email']='person-22@example.test';
+        $contact['email_status']='cleaned';
+        $cleanedReview=['cleaning_id'=>115,'reviewed'=>false,'delivered_title'=>'December newsletter','delivered_at'=>'2026-12-15 21:24:00',
+            'bounced_title'=>'Holiday greetings','bounced_at'=>'2026-12-24 13:27:00','smtp_status'=>'5.1.1',
+            'diagnostic'=>'550 5.1.1 <Unknown user>'];
+    }
     $marketingDetails=audienceMarketingDetails($contact,null,null);
     $activeTags=$tags;
 }

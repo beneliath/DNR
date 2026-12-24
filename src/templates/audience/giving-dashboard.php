@@ -20,7 +20,15 @@ $donorsOpen = isset($_GET['cohort']) || isset($_GET['giving_page']);
 if ($donorsOpen) $givingParams['cohort'] = $selected;
 $partial = $g['known'] > 0 && $g['known'] < $g['count'] ? ' (Partial)' : '';
 $coverage = number_format($g['known']).' of '.number_format($g['count']).' '.($g['count']===1?'gift':'gifts').' with fee details';
+$feeShare = $g['known'] && $g['gross'] > 0 ? number_format(100 * $g['fees'] / $g['gross'], 1).'% of gross' : null;
 $netNote = static fn(int $pending) => $pending ? 'Net giving · '.givingUsd($pending).' pending ACH' : 'Net giving';
+$donorSegmentUrl = static fn(array $rule) => $url(['view'=>'contacts','archived'=>'all',
+    'rules'=>json_encode(['match'=>'all','rules'=>[$rule]],JSON_THROW_ON_ERROR)]);
+$giftSegmentUrl = static fn(string $method, string $basis) => $donorSegmentUrl([
+    'field'=>'giving:payment_method','operator'=>$basis,'value'=>$method,'period'=>'between',
+    'start_date'=>$w['start']->format('Y-m-d'),'end_date'=>$w['end']->format('Y-m-d'),
+    'timezone'=>$w['today']->getTimezone()->getName(),
+]);
 $cards = [
     ['Net Giving',givingUsd($g['net']),givingUsd($g['previous']).' prior'],
     ['Gross Giving'.$partial,givingUsd($g['known'] ? $g['gross'] : null),$coverage],
@@ -28,8 +36,8 @@ $cards = [
     ['Donor Retention',$g['retention']===null?'—':$g['retention'].'%',count($g['cohorts']['retained']).' of '.$g['priorDonors'].' prior donors'],
     ['Month to Date',givingUsd((int)$g['summary']['mtd']),$netNote((int)($g['summary']['pending_mtd'] ?? 0))],
     ['Year to Date',givingUsd((int)$g['summary']['ytd']),$netNote((int)($g['summary']['pending_ytd'] ?? 0))],
-    ['Donations',number_format($g['count']),number_format($g['priorCount']).' prior'],
-    ['Processing Fees'.$partial,givingUsd($g['known'] ? $g['fees'] : null),$coverage],
+    ['Donations',number_format($g['count']),number_format($g['priorCount']).' prior','href'=>$giftSegmentUrl('any','net')],
+    ['Processing Fees'.$partial,givingUsd($g['known'] ? $g['fees'] : null),$coverage,'share'=>$feeShare],
 ];
 ?>
 <div class="analytics-report-layout">
@@ -58,7 +66,7 @@ $cards = [
         <span class="giving-scope-note" role="status">
             <?php if (!$hideUnmatched): ?>
                 <?php if ($g['unmatchedCount']): ?>
-                Includes <strong><?= number_format($g['unmatchedCount']) ?> <?= $g['unmatchedCount']===1?'gift':'gifts' ?> · <?= givingUsd($g['unmatchedNet']) ?> net</strong> without a matching audience email.
+                Includes <strong><?= number_format($g['unmatchedCount']) ?> <?= $g['unmatchedCount']===1?'gift':'gifts' ?> · <?= givingUsd($g['unmatchedNet']) ?> net</strong> without a matching audience email. Donor segments include only matching connections.
                 <?php else: ?>No unmatched Subsplash gifts in this period.<?php endif; ?>
             <?php endif; ?>
             <?php if (!empty($g['pendingCount'])): ?>
@@ -71,8 +79,19 @@ $cards = [
 </section>
 <div class="giving-results" data-giving-scope="<?= $w['scope'] ?>">
 <div class="giving-cards"<?php if (empty($error)): ?> id="giving-summary"<?php endif; ?>>
-    <?php foreach ($cards as [$label,$value,$note]): ?>
-    <section class="analytics-card"><h2><?= $label ?></h2><strong><?= $h($value) ?></strong><small><?= $h($note) ?></small></section>
+    <?php foreach ($cards as $card): [$label,$value,$note]=$card; ?>
+    <?php if (isset($card['href'])): ?>
+    <a class="analytics-card giving-segment" href="<?= $h($card['href']) ?>" target="_blank" rel="noopener" aria-description="View donors for this period in a new tab">
+    <?php else: ?>
+    <section class="analytics-card">
+    <?php endif; ?>
+        <h2><?= $label ?></h2>
+        <div class="giving-card-total">
+            <strong><?= $h($value) ?></strong>
+            <?php if (isset($card['share'])): ?><span class="giving-fee-share"><?= $h($card['share']) ?></span><?php endif; ?>
+        </div>
+        <small><?= $h($note) ?></small>
+    <?php if (isset($card['href'])): ?></a><?php else: ?></section><?php endif; ?>
     <?php endforeach; ?>
 </div>
 <div class="giving-charts">
@@ -116,7 +135,12 @@ $cards = [
 <section class="analytics-card giving-disclosure" id="giving-recurring">
     <header><h2><button type="button" aria-controls="giving-schedule-list" aria-expanded="<?= $schedulesOpen?'true':'false' ?>">Recurring Gifts</button></h2><span><?= $schedules['available']?'Current schedules':'Schedules unavailable' ?></span></header>
     <div class="giving-cards">
-        <div>Active schedules<strong><?= $schedules['available']?number_format($schedules['active']):'—' ?></strong></div>
+        <?php if ($schedules['available']): ?>
+        <a class="giving-segment" href="<?= $h($donorSegmentUrl(['field'=>'giving:schedule','operator'=>'active'])) ?>"
+            target="_blank" rel="noopener" aria-description="View donors with active recurring gifts in a new tab">Active Schedules<strong><?= number_format($schedules['active']) ?></strong></a>
+        <?php else: ?>
+        <div>Active Schedules<strong>—</strong></div>
+        <?php endif; ?>
         <div>Projected monthly<strong><?= $projected?givingUsd((int)round($schedules['forecast']/12)):'—' ?></strong></div>
         <div>Projected annually<strong><?= $projected?givingUsd($schedules['forecast']):'—' ?></strong></div>
     </div>

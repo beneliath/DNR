@@ -17,6 +17,59 @@ import (
 	"github.com/emersion/go-message"
 )
 
+func TestDNRCampaignReviewIsNotVerified(t *testing.T) {
+	keyPath := filepath.Join(t.TempDir(), "key")
+	if err := os.WriteFile(keyPath, []byte(base64.StdEncoding.EncodeToString([]byte(strings.Repeat("R", 32)))), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("DNR_INBOUND_ROUTING_KEY_FILE", keyPath)
+	const spf = "mail.protonmail.ch; spf=pass smtp.mailfrom=example.net"
+	const none = "mail.protonmail.ch; dmarc=none (p=none dis=none) header.from=example.net"
+	const other = "mx.other.test; spf=pass smtp.mailfrom=example.net"
+	for _, tc := range []struct {
+		name    string
+		flags   proton.MessageFlag
+		results []string
+		want    string
+	}{
+		{"separate results", 0, []string{none, spf, "mail.protonmail.ch; arc=none", other}, "spf-review"},
+		{"combined", 0, []string{strings.ToUpper(none + "; spf=pass")}, "spf-review"},
+		{"absent SPF", 0, []string{none}, "unverified"},
+		{"absent DMARC", 0, []string{spf}, "unverified"},
+		{"policy none is not a result", 0, []string{strings.Replace(none, "dmarc=none", "dmarc=fail", 1), spf}, "unverified"},
+		{"wrong domain", 0, []string{strings.Replace(none, "example.net", "other.test", 1), spf}, "unverified"},
+		{"duplicate", 0, []string{none, spf, spf}, "unverified"},
+		{"contradictory", 0, []string{none, spf, "mail.protonmail.ch; spf=fail"}, "unverified"},
+		{"upstream", 0, []string{other, none, spf}, "unverified"},
+		{"wrong reporter", 0, []string{none, "notprotonmail.ch; spf=pass"}, "unverified"},
+		{"neutral", 0, []string{none, strings.Replace(spf, "pass", "neutral", 1)}, "unverified"},
+		{"blocked", proton.MessageFlagPhishingManual, []string{none, spf}, "unverified"},
+		{"imported", proton.MessageFlagImported, []string{none, spf}, "unverified"},
+		{"failed SPF", proton.MessageFlagSPFFail, []string{none, spf}, "unverified"},
+		{"failed DMARC", proton.MessageFlagDMARCFail, []string{none, spf}, "unverified"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			msg := proton.Message{MessageMetadata: proton.MessageMetadata{
+				ID: "provider-id", Flags: proton.MessageFlagReceived | tc.flags,
+				Sender: &mail.Address{Address: "Staff@Example.Net"},
+			}, ParsedHeaders: proton.Headers{
+				Values: map[string][]string{"Message-Id": {"<fixture@example.net>"}, "Authentication-Results": tc.results},
+				Order:  []string{"Message-Id", "Authentication-Results"},
+			}}
+			hdr := getMessageHeader(msg, JobOptions{})
+			parts := strings.Split(hdr.Get(dnrAuthHeader), ".")
+			if len(parts) != 3 {
+				t.Fatal("missing review assertion")
+			}
+			data, err := base64.RawURLEncoding.DecodeString(parts[1])
+			var payload map[string]string
+			if err != nil || json.Unmarshal(data, &payload) != nil || payload["kind"] != tc.want {
+				t.Fatalf("unexpected classification: %s", data)
+			}
+		})
+	}
+}
+
 func TestDNRProviderAuthentication(t *testing.T) {
 	keyPath := filepath.Join(t.TempDir(), "key")
 	if err := os.WriteFile(keyPath, []byte(base64.StdEncoding.EncodeToString([]byte(strings.Repeat("R", 32)))), 0600); err != nil {

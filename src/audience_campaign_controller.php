@@ -266,7 +266,7 @@ if($view==='delivery'){
 if($view==='campaign'&&$campaign&&$deliveryAvailable)$senderReadiness=$store->sendingReadiness((string)($campaign['draft']['from_email']??''),audienceJson($audience['settings_json']));
 // Review is read-only. A confirmed schedule resolves its recipients in the delivery worker.
 $dispatchReview=null;$dispatchError='';$delivery=null;$deliveryCounts=[];$deliveryRows=[];$deliveryReport=[];$deliverySnapshot=[];
-$deliveryReviewedCount=0;$deliveryUncertainReviewIds=[];
+$deliveryRate=0.0;$deliveryReviewedCount=0;$deliveryUncertainReviewIds=[];
 $awaitingAudience=false;$showEligibleNow=false;$eligibleNow=null;$eligibilityError='';
 if($campaign&&$dispatchInstalled){
     $delivery=$store->campaignDelivery((int)$campaign['id']);
@@ -292,6 +292,7 @@ if($campaign&&$dispatchInstalled){
                 $givingResponse=audienceCampaignGiving($store,(int)$delivery['id'],$deliverySnapshot,$givingDays);
             }
             $deliveryCounts=$store->campaignDeliveryCounts((int)$delivery['id']);
+            if(!$awaitingAudience)$deliveryRate=$store->campaignDeliveryRate((int)$delivery['id']);
             $deliveryReviewedCount=(int)$store->one("SELECT COUNT(*) n FROM marketing_campaign_recipients WHERE audience_id=? AND delivery_id=? AND state='uncertain' AND uncertainty_reviewed_at IS NOT NULL",[$audienceId,$delivery['id']])['n'];
             if($canDelete)$deliveryUncertainReviewIds=array_map('intval',array_column($store->all("SELECT id FROM marketing_campaign_recipients WHERE audience_id=? AND delivery_id=? AND state='uncertain' AND uncertainty_reviewed_at IS NULL ORDER BY id LIMIT 10000",[$audienceId,$delivery['id']]),'id'));
             $deliveryRows=$store->all('SELECT r.id,r.contact_id,r.state,r.attempts,r.accepted_at,r.next_attempt_at,r.error_message,r.uncertainty_reviewed_at,r.uncertainty_reviewed_by_label FROM marketing_campaign_recipients r WHERE r.audience_id=? AND r.delivery_id=? ORDER BY r.id DESC LIMIT 25',[$audienceId,$delivery['id']]);

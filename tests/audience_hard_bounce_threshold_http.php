@@ -50,6 +50,13 @@
             $receive($makeOutcome($id,$base));
             audienceHttpExpect($status($id)==='cleaned'&&$streakNumbers($id)===[1],
                 'The default cleans a subscribed address on its first permanent bounce');
+            $id=$newContact('previous-inbox');
+            $receive($makeOutcome($id,$base,'delivered','inbox'));
+            $receive($makeOutcome($id,$base+10));
+            $review=$campaignStore->cleanedAddressReviews($id)[$id]??null;
+            audienceHttpExpect($review && $review['delivered_title']==='Inbox message','An authenticated Inbox delivery counts toward review');
+            $campaignStore->write("UPDATE marketing_contacts SET email='different-address@example.test' WHERE id=?",[$id]);
+            audienceHttpExpect(!$campaignStore->cleanedAddressReviews($id),'Delivery evidence for a previous address cannot flag its replacement');
 
             $campaignStore->write("UPDATE marketing_audiences SET settings_json=JSON_SET(settings_json,'$.hard_bounce_threshold',5) WHERE id=1");
             $id=$newContact('maximum');

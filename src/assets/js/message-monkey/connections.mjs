@@ -239,12 +239,20 @@ export function initializeConnectionsWorkspace(config, show) {
         }
         if (panel.getAttribute('role') !== 'menu') return;
         const items = () => $$('[role="menuitem"], [role="menuitemradio"]', panel);
+        panel.addEventListener('toggle', event => {
+            if (event.newState === 'open' && trigger.matches(':focus-visible')) {
+                $('[role="menuitemradio"][aria-checked="true"]', panel)?.focus();
+            }
+        });
         trigger.addEventListener('keydown', event => {
             if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return;
             event.preventDefault(); panel.showPopover(); place();
             const choices = items(); choices[event.key === 'ArrowDown' ? 0 : choices.length - 1]?.focus();
         });
         panel.addEventListener('keydown', event => {
+            if (event.key === 'Escape') {
+                event.preventDefault(); panel.hidePopover(); trigger.focus(); return;
+            }
             const choices = items(), index = choices.indexOf(document.activeElement);
             if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
             event.preventDefault();
@@ -252,7 +260,7 @@ export function initializeConnectionsWorkspace(config, show) {
             choices[next]?.focus();
         });
         panel.addEventListener('click', event => {
-            const item = event.target.closest('[role="menuitem"]');
+            const item = event.target.closest('[role="menuitem"], [role="menuitemradio"]');
             if (item && item.getAttribute('aria-disabled') !== 'true') panel.hidePopover();
         }, true);
     });
@@ -395,7 +403,7 @@ export function initializeConnectionsWorkspace(config, show) {
     const descriptions = {
         archive: 'Archive connections to exclude them from campaigns while retaining their profiles and permission history.',
         restore: 'Unarchive connections. Their existing email subscription status is preserved.',
-        subscribe: 'Subscribe these connections, including previously cleaned addresses. For cleaned addresses, include the reason for retrying in the permission record.',
+        subscribe: 'Subscribe these connections with recorded permission. For cleaned addresses, include the reason for retrying. Addresses awaiting review must be verified individually on their profiles.',
         unsubscribe: 'Stop audience email for these connections. Cleaned addresses remain suppressed.',
         delete: 'Permanently remove personal data and prevent these addresses from being imported again. This cannot be undone.',
         tag: 'Add this tag without changing other tags.', untag: 'Remove this tag. Connections and their other tags will be kept.',

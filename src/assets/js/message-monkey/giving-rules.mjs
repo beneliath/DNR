@@ -4,6 +4,7 @@ export function initializeGivingRule(rule, definition) {
     for (const key of ['period', 'start_date', 'end_date', 'days', 'timezone']) delete rule[key];
     if (!definition.kind.startsWith('giving_')) return;
     rule.timezone = definition.default_timezone || 'UTC';
+    if (definition.kind === 'giving_payment_method') rule.value = 'any';
     if (definition.giving_period) {
         rule.period = definition.giving_period === 'optional' ? 'all' : 'between';
         rule.days = '30';
@@ -15,6 +16,9 @@ export function givingRuleInputs(definition, rule) {
     const date = (property, label) => controls.push({property, label, type:'text', 'data-date-picker':'date', placeholder:'YYYY-MM-DD'});
     const days = property => controls.push({property, label:'Number of Days', type:'number', min:1, max:36500, step:1});
     let calendar = false;
+    if (definition.kind === 'giving_payment_method') {
+        controls.push({property:'value', label:'Payment Method', options:definition.options});
+    }
     if (['giving_money', 'giving_count'].includes(definition.kind)) {
         controls.push({property:'value', label:definition.kind === 'giving_money' ? 'Amount (USD)' : 'Number of Gifts', type:'number', min:0, step:definition.kind === 'giving_money' ? '0.01' : 1});
     }
@@ -50,6 +54,7 @@ export function givingRuleControls(definition, rule, onChange, timezones) {
         const field = el('label', {}, label); field.append(control); wrapper.append(field);
     }
     if (definition.kind === 'giving_change') wrapper.append(el('p', {class:'giving-rule-help'}, 'Compares the total with the immediately preceding period of the same length'));
+    else if (definition.kind === 'giving_payment_method') wrapper.append(el('p', {class:'giving-rule-help'}, 'Includes matching pending ACH gifts, subject to bank clearance.'));
     else if (givingRuleInputs(definition, rule).some(control => control.property === 'timezone')) wrapper.append(el('p', {class:'giving-rule-help'}, 'Date ranges include the full start and end dates'));
     return wrapper;
 }

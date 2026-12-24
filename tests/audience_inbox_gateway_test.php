@@ -189,6 +189,8 @@ $directParent = $receipt."References: ".$references['receipt-personal']." <recei
 $unmarkedParent = "In-Reply-To: <receipt-separate@us-east-1.amazonses.com>\r\n"
     ."References: <older@example.test>\r\n <receipt-separate@us-east-1.amazonses.com>\r\n";
 $newsletterParent = "References:\r\n ".$references['newsletter-tracked']." <newsletter-tracked@us-east-1.amazonses.com>\r\n";
+$newsletterId = "In-Reply-To: <newsletter-tracked@us-east-1.amazonses.com>\r\n";
+$exactNewsletter = $newsletterId.$newsletterParent;
 $candidate = static fn($name,$chain,$auth='dmarc')=>$make($name,$recipient,$auth,$chain,$reader);
 $incoming = [
     1=>$candidate('direct-match',$directParent),
@@ -222,7 +224,44 @@ $incoming = [
     29=>$candidate('untracked-parent',"In-Reply-To: <newsletter-disabled@us-east-1.amazonses.com>\r\n"),
     30=>$candidate('unknown-parent',str_replace('In-Reply-To: <receipt-separate','In-Reply-To: <unknown',$unmarkedParent)),
     31=>$candidate('other-region',str_replace('us-east-1','us-west-2',$unmarkedParent)),
+    32=>$candidate('spf-campaign-review',$exactNewsletter,'spf-review'),
+    33=>$candidate('spf-campaign-review',$exactNewsletter,'spf-review'),
+    34=>$candidate('review-personal',$directParent,'spf-review'),
+    35=>$candidate('review-no-parent',$newsletterParent,'spf-review'),
+    36=>$candidate('review-no-marker',$newsletterId,'spf-review'),
+    37=>$candidate('review-wrong-marker',str_replace($references['newsletter-tracked'],$references['receipt-personal'],$exactNewsletter),'spf-review'),
+    38=>$candidate('review-region',str_replace('us-east-1','us-west-2',$exactNewsletter),'spf-review'),
+    39=>$candidate('review-extra',$exactNewsletter."References: <other@example.test>\r\n",'spf-review'),
+    40=>$make('review-sender',$recipient,'spf-review',$exactNewsletter,$sender),
+    41=>$candidate('review-raw',$exactNewsletter."Authentication-Results: mail.protonmail.ch; spf=pass; dmarc=none header.from=example.test\r\n",'unverified'),
+    42=>$candidate('review-auto',$exactNewsletter."Auto-Submitted: auto-replied\r\n",'spf-review'),
+    43=>$candidate('review-multiple',$exactNewsletter."Cc: another@example.test\r\n",'spf-review'),
+    44=>$candidate('review-repeat-id',$newsletterId.$exactNewsletter,'spf-review'),
+    45=>$candidate('review-ancestor',str_replace('References:', 'References: <other@example.test>',$exactNewsletter),'spf-review'),
 ];
+foreach (range(34,45) as $uid) {
+    $expect(messageMonkeyReplyTarget($db, parseInboundEmail($incoming[$uid]), manual:true) === null,
+        'A manual label cannot relax campaign review conditions for UID '.$uid);
+}
+$reviewEnvelope = parseInboundEmail($incoming[32]);
+$expectedReview = messageMonkeyReplyTarget($db,$reviewEnvelope);
+$expect(!empty($expectedReview['review']) && !inboundEmailSenderAuthentication($reviewEnvelope,true)['trusted']
+    && $expectedReview === messageMonkeyReplyTarget($db,$reviewEnvelope,manual:true), 'Both labels offer the same unverified match');
+$expect(!importMessageMonkeyReply($db,parseInboundEmail($incoming[37]),$expectedReview),
+    'A changed full message cannot inherit a header-only match');
+$selectedReply = $candidate('selected-review',$exactNewsletter,'spf-review');
+$sharedReply = receiveAccountInboundMail($db,'imap','selected-review',parseInboundEmail($selectedReply));
+$label->messages[] = $selectedReply;
+$label->messages[] = $selectedReply;
+$poll();
+$selectedMessage = $find('selected-review');
+$selectedThread = $store->inboxThread((int)$selectedMessage['thread_id']);
+$expect($selectedThread['folder']==='review' && !$selectedThread['contact_id'] && !$selectedThread['sender_verified']
+    && (int)$selectedThread['source_ref']===$expectedReview['campaignRecipient']
+    && json_decode($selectedMessage['references_json'],true)===$expectedReview['references']
+    && !messageMonkeyReplyTarget($db,parseInboundEmail($selectedReply))
+    && $db->execute_query('SELECT status FROM platform_inbound_mail WHERE id=?',[$sharedReply['id']])->fetch_column()==='delivered',
+    'Filing the manual label first claims the matching original without losing review evidence or duplicating it');
 foreach (['SELECT payload_ciphertext FROM marketing_service_mail LIMIT 0','SELECT context_ciphertext FROM marketing_campaign_recipients LIMIT 0'] as $forbidden) {
     try { $db->query($forbidden); throw new RuntimeException('Reply matching exposed encrypted messages'); }
     catch (mysqli_sql_exception $e) { $expect(in_array($e->getCode(),[1142,1143],true),'Only delivery metadata is available'); }
@@ -282,7 +321,7 @@ foreach (['missing', 'original', 'unlabeled', 'repeat', 'reindexed'] as $pass) {
             foreach ($incoming as $uid=>$raw) {
                 preg_match_all('/^(?:From|To|Cc|Bcc|Message-ID|In-Reply-To|References|Auto-Submitted|X-Dnr-Sender-Authentication):[^\r\n]*(?:\r\n[ \t]+[^\r\n]*)*/mi',$raw,$headers);
                 $commands["UID FETCH $uid (UID BODY.PEEK[$replyFields])"]=$fetch($uid,$replyFields,implode("\r\n",$headers[0])."\r\n\r\n");
-                if ($uid===15 || ($pass==='unlabeled' && in_array($uid,[1,3,4,16,17,22],true))) {
+                if ($uid===15 || ($pass==='unlabeled' && in_array($uid,[1,3,4,16,17,22,32],true))) {
                     $commands["UID FETCH $uid (UID RFC822.SIZE BODY.PEEK[])"]=$fetch($uid,'',$raw);
                 }
             }
@@ -385,8 +424,20 @@ $expect($fallback && (int)$fallback['thread_id']===$fallbackThread && $store->in
 $expect($news && $news['thread_id']===$find('news-again')['thread_id'] && $news['thread_id']===$find('news-without-marker')['thread_id']
     && (int)$news['thread_id']!==$readerThread
     && $store->inboxThread((int)$news['thread_id'])['source']==='email','Repeated newsletter replies form a separate linked email thread');
-$expect((int)$db->execute_query("SELECT COUNT(*) FROM marketing_inbox_messages WHERE direction='inbound' AND sender_email=?",[$reader])->fetch_column()===6,
+$expect((int)$db->execute_query("SELECT COUNT(*) FROM marketing_inbox_messages WHERE direction='inbound' AND sender_email=?
+    AND rfc_message_id LIKE '<gateway-%'",[$reader])->fetch_column()===6,
     'Only the six verified replies survive duplicate UIDs and a reindex');
+$pending = $find('spf-campaign-review');
+$held = $store->inboxThread((int)$pending['thread_id']);
+$expect($held['folder']==='review' && $held['source']==='email' && !(int)$held['sender_verified'] && $held['contact_id']===null
+    && (int)$held['source_ref']===$expectedReview['campaignRecipient'] && $held['id']!=$news['thread_id']
+    && $pending['rfc_message_id']==='' && json_decode($pending['references_json'],true)===$expectedReview['references'],
+    'A matching SPF-only reply is isolated from the verified newsletter conversation and stores only server-derived references');
+$expect((int)$db->execute_query('SELECT COUNT(*) FROM marketing_inbox_notifications WHERE message_id=?',[$pending['id']])->fetch_column()===0
+    && !importProtonCorrespondence($db,$reviewEnvelope), 'No alert or duplicate copy when the other label is polled');
+foreach (range(34,45) as $uid) {
+    $expect(!inboundImportWasRecorded($db,parseInboundEmail($incoming[$uid])['deduplication_hash']), 'No review import for UID '.$uid);
+}
 $expect((int)$db->execute_query('SELECT COUNT(*) FROM marketing_inbox_attachments WHERE message_id=?',[$news['id']])->fetch_column()===1,
     'A validated attachment is retained for a tracked newsletter reply');
 $manualTarget = messageMonkeyReplyTarget($db, parseInboundEmail($incoming[23]), manual: true);

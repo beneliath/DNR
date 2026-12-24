@@ -43,5 +43,13 @@ givingRuleExpect($noLetterParams===$letterParams && str_contains($noLetterSql,'N
     'Exclude any recipient of a matching thank-you email in the same calendar window.');
 givingRuleReject(['end_date'=>'2026-03-07'] + $noLetter);
 givingRuleReject(['operator'=>'not_between'] + $givingDateRule);
-givingRuleExpect(count(array_filter($givingCatalog, fn($field)=>$field['section'] === 'Giving')) === 11, 'All requested giving filters are available');
+$payment = ['field'=>'giving:payment_method','operator'=>'gross','value'=>'card','period'=>'between',
+    'start_date'=>'2026-03-08','end_date'=>'2026-03-08','timezone'=>'America/Chicago'];
+[$sql,$params] = audienceCompileRules($payment,$givingCatalog);
+givingRuleExpect($params === ['card','2026-03-08 06:00:00','2026-03-09 05:00:00'] && str_contains($sql,'gd.fee_cents IS NOT NULL'), 'Gross method filters retain the selected local days and fee coverage');
+[$sql,$params] = audienceCompileRules(['value'=>'any']+$payment,$givingCatalog);
+givingRuleExpect(count($params)===4 && array_slice($params,0,2)===array_slice($params,2), 'Pending and posted gift dates use the same bounds');
+givingRuleReject(['value'=>'wire']+$payment);
+givingRuleReject(['operator'=>'all']+$payment);
+givingRuleExpect(count(array_filter($givingCatalog, fn($field)=>$field['section'] === 'Giving')) === 12, 'All requested giving filters are available');
 echo "Giving rule validation checks passed: $givingRuleChecks\n";
