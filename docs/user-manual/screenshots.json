@@ -1473,7 +1473,7 @@
     "route": "close_engagement.php?id=1",
     "steps": [
       "Leave unknown draft amounts blank; enter zero only when nothing was received.",
-      "Resolve every task due on or before the last active presentation by marking it Completed. Canceled tasks still hold closeout.",
+      "Complete the other tasks due through the last active presentation. Reopen a canceled closeout task if it is due by then. Finalizing the report completes the open closeout task.",
       "Check the final-amount confirmation, then Finalize and close event when prerequisites are satisfied.",
       "For a final report, use correction to update amounts while retaining the original close date."
     ],
@@ -2175,7 +2175,7 @@
     "title": "Edit a task",
     "route": "edit_task.php?id=10",
     "steps": [
-      "Choose or change a related record using the relationship picker.",
+      "Use the relationship picker to change the linked record when available. A standard financial closeout task stays with its event.",
       "Review owner, due date, priority, status, and Waiting On before Save Changes. Use Duplicate Task when separate follow-up is needed."
     ],
     "file": "screenshots/task-form.png",
@@ -2201,6 +2201,41 @@
       ],
       "sha256": "999666da635e81ee212a21019384ff84eb256441731d6cb151afe0aa85788605"
     }
+  },
+  {
+    "chapter": 7,
+    "id": "task-closeout",
+    "title": "Finish the financial closeout task",
+    "route": "edit_task.php?id=9",
+    "web_example": true,
+    "steps": [
+      "Check the event under Related Record. The standard closeout task stays linked to this engagement.",
+      "Follow Financial Closeout under Status. Enter the amounts received and finalize the report. Saving a draft keeps the task open.",
+      "Return to the Work Queue to check completion. A bulk Complete action skips this task while the report is pending."
+    ],
+    "file": "screenshots/task-closeout.png",
+    "captured_at": "2026-12-24",
+    "capture": {
+      "device_scale_factor": 4.791666666666667,
+      "viewport": {
+        "width": 1280,
+        "height": 1240
+      },
+      "clip": {
+        "x": 472,
+        "y": 154,
+        "width": 580,
+        "height": 909
+      },
+      "source": "native browser PNG; no resizing or sharpening",
+      "dpi": 460,
+      "native_pixels": [
+        2779,
+        4356
+      ],
+      "sha256": "5b1df4c90c2d43b8437dfd2b952ca7842cff03f952fc082d1da8a6d2e50ec8a1"
+    },
+    "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview."
   },
   {
     "chapter": 7,
@@ -4566,7 +4601,7 @@
     "route": "task_bulk.php",
     "steps": [
       "Select tasks and the bulk change, then preview.",
-      "Check each affected task, owner, status, and date. Apply Updates only when the review matches your intent."
+      "Check the owner, status and date before choosing Apply Updates. A closeout task awaiting its report is skipped when you choose Complete."
     ],
     "file": "screenshots/task-bulk-preview.png",
     "captured_at": "2026-12-14",

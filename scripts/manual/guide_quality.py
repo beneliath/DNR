@@ -57,7 +57,7 @@ def compress_large_figures(writer):
             # Read the encoded stream directly. Decoding via pypdf would cache
             # hundreds of megabytes of raw RGB data until the writer closes.
             original = StreamObject.get_data(image)
-            if len(original) < 512 * 1024:
+            if len(original) < 256 * 1024:
                 continue
             # A stronger Flate pass saves space on text-heavy screenshots.
             # Reserve the more expensive PNG row prediction for larger figures.

@@ -7,6 +7,22 @@ $db=applicationDatabaseConnection();$user=$db->query("SELECT id FROM users WHERE
 if(!$user)throw new RuntimeException('Create the guide account first.');
 $_SESSION=['user_id'=>(int)$user['id'],'role'=>'admin','username'=>'avery.guide'];
 $s=new AudienceStore($db,1,(int)$user['id'],'Guide example');
+if (($argv[1] ?? '') === '--archive-examples') {
+    // Seed a matched pair with the same subscription status and different archive states.
+    $people = [];
+    foreach (['Nora', 'Sam'] as $first) {
+        $email = strtolower($first).'.ashford@example.org';
+        $people[$first] = $s->savePerson(['first_name'=>$first, 'last_name'=>'Ashford', 'email'=>$email,
+            'email_status'=>'subscribed', 'consent_note'=>'Signed up for the volunteer newsletter.']);
+    }
+    $id = $people['Sam'];
+    $s->saveNote($id, 'Sam Ashford can help at the registration desk on Saturday.', 0, 0);
+    $s->inboxReceive('direct', 0, 'sam.ashford@example.org', 'Sam Ashford', 'Volunteer schedule',
+        'Please add Sam Ashford to the Saturday morning shift.', hash('sha256', 'guide-ashford-example'), true);
+    $s->mutatePerson($id, (int)$s->person($id)['version'], 'archive');
+    echo json_encode(['active'=>$people['Nora'], 'archived'=>$id], JSON_THROW_ON_ERROR), PHP_EOL;
+    exit;
+}
 $handoff = 'Please confirm the meeting point and whether two more volunteers can join.';
 if (($argv[1] ?? '') === '--inbox-examples') {
     // Run after both guide seeds. Create the linked task without queuing an email.

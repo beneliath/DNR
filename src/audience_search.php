@@ -80,23 +80,27 @@ function audienceWorkspaceSearch(AudienceStore $store,array $input,bool $canMana
     if($category!==''&&!isset($labels[$category]))throw new InvalidArgumentException('Choose an available search filter.');
     $groups=[];$wanted=static fn(string $key):bool=>$category===''||$category===$key;
     if($query!==''&&$wanted('connections')) {
-        $people=$store->all("SELECT id,email,first_name,last_name,email_status FROM marketing_contacts WHERE audience_id=? AND deleted_at IS NULL AND is_archived=0 AND (LOCATE(?,email)>0 OR LOCATE(?,CONCAT(first_name,' ',last_name))>0) ORDER BY email,id LIMIT 10",[$store->audienceId,$query,$query]);
+        $people=$store->all("SELECT id,email,first_name,last_name,email_status,is_archived FROM marketing_contacts
+            WHERE audience_id=? AND deleted_at IS NULL AND (LOCATE(?,email)>0 OR LOCATE(?,CONCAT(first_name,' ',last_name))>0)
+            ORDER BY email,id LIMIT 10",[$store->audienceId,$query,$query]);
         $items=[];
         foreach($people as $person) {
             $name=trim($person['first_name'].' '.$person['last_name']);
-            $items[]=['title'=>$person['email'],'description'=>($name!==''?$name.' · ':'').\Dnr\Domain\ReferenceData::label($person['email_status']),'href'=>'audience.php?view=contact&id='.(int)$person['id'],'icon'=>'person'];
+            $items[]=['title'=>$person['email'],'description'=>($name!==''?$name.' · ':'').\Dnr\Domain\ReferenceData::label($person['email_status']),
+                'archived'=>(bool)$person['is_archived'],'href'=>'audience.php?view=contact&id='.(int)$person['id'],'icon'=>'person'];
         }
-        $groups[]=['key'=>'connections','label'=>$labels['connections'],'items'=>$items,'more'=>'audience.php?q='.rawurlencode($query)];
+        $more='audience.php?view=contacts&q='.rawurlencode($query);
+        $groups[]=['key'=>'connections','label'=>$labels['connections'],'items'=>$items,'more'=>$more,'more_archived'=>$more.'&archived=1'];
     }
     if($query!==''&&$wanted('notes')) {
-        $notes=$store->all("SELECT n.id,n.body,n.created_at,c.id contact_id,c.first_name,c.last_name,c.email
+        $notes=$store->all("SELECT n.id,n.body,n.created_at,c.id contact_id,c.first_name,c.last_name,c.email,c.is_archived
             FROM marketing_notes n JOIN marketing_contacts c ON c.id=n.contact_id
-            WHERE c.audience_id=? AND c.deleted_at IS NULL AND c.is_archived=0 AND LOCATE(?,n.body)>0
+            WHERE c.audience_id=? AND c.deleted_at IS NULL AND LOCATE(?,n.body)>0
             ORDER BY n.created_at DESC,n.id DESC LIMIT 10",[$store->audienceId,$query]);
         $items=[];
         foreach($notes as $note) {
             $items[]=['title'=>audienceSearchContactName($note).' · '.audienceProfileDate($note['created_at']),
-                'description'=>audienceSearchExcerpt($note['body'],$query),'icon'=>'page',
+                'description'=>audienceSearchExcerpt($note['body'],$query),'icon'=>'page','archived'=>(bool)$note['is_archived'],
                 'href'=>'audience.php?view=contact&id='.(int)$note['contact_id'].'&tab=notes#note-'.(int)$note['id']];
         }
         $groups[]=['key'=>'notes','label'=>$labels['notes'],'items'=>$items,'more'=>'audience.php?view=notes&note_search='.rawurlencode($query)];
@@ -110,22 +114,42 @@ function audienceWorkspaceSearch(AudienceStore $store,array $input,bool $canMana
                 :'audience.php?view=inbox&reply_email='.(int)$mail['message_id'];
             $items[]=['title'=>audienceSearchContactName($mail).' · '.audienceSearchExcerpt($subject?:'(No subject)',$query),
                 'description'=>audienceSearchExcerpt($mail['body'],$query,(int)$mail['body_at']>56),
-                'href'=>$href,'icon'=>'campaign'];
+                'href'=>$href,'icon'=>'campaign','archived'=>(bool)$mail['is_archived']];
         }
         $groups[]=['key'=>'correspondence','label'=>$labels['correspondence'],'items'=>$items];
     }
     if($wanted('flows')&&($query!==''||$category==='flows')&&$store->flowAvailable()){
-        $rows=$store->all('SELECT id,name,state,updated_at FROM marketing_flows WHERE audience_id=? AND deleted_at IS NULL'.($query!==''?' AND LOCATE(?,name)>0':'').' ORDER BY updated_at DESC,id DESC LIMIT 10',$query!==''?[$store->audienceId,$query]:[$store->audienceId]);
-        $groups[]=['key'=>'flows','label'=>'Flows','items'=>array_map(static fn($row)=>['title'=>$row['name'],'description'=>'Automation flow','status'=>$row['state'],'updated_at'=>$row['updated_at'],'href'=>'audience.php?view=flow&id='.(int)$row['id'],'icon'=>'action'],$rows)];
+        $rows=$store->all('SELECT id,name,state,updated_at,deleted_at FROM marketing_flows WHERE audience_id=?'
+            .($query!==''?' AND LOCATE(?,name)>0':' AND deleted_at IS NULL').' ORDER BY updated_at DESC,id DESC LIMIT 10',
+            $query!==''?[$store->audienceId,$query]:[$store->audienceId]);
+        $items=[];
+        foreach($rows as $row) {
+            $archived=$row['deleted_at']!==null;
+            $items[]=['title'=>$row['name'],'description'=>'Automation flow','status'=>$row['state'],'updated_at'=>$row['updated_at'],
+                'archived'=>$archived,'href'=>'audience.php?view='.($archived?'flow-report':'flow').'&id='.(int)$row['id'],'icon'=>'action'];
+        }
+        $groups[]=['key'=>'flows','label'=>$labels['flows'],'items'=>$items];
     }
     if($wanted('campaigns')) {
-        $rows=$store->all("SELECT id,name,campaign_type,status,updated_at,JSON_UNQUOTE(JSON_EXTRACT(draft_json,'$.experiment.kind')) experiment_kind FROM marketing_campaigns WHERE audience_id=? AND deleted_at IS NULL".($query!==''?' AND LOCATE(?,name)>0':'').' ORDER BY updated_at DESC,id DESC LIMIT '.($query===''?'5':'10'),$query!==''?[$store->audienceId,$query]:[$store->audienceId]);
+        // Read the design type only for the bounded set of matching campaigns.
+        $where=$query!==''?'LOCATE(?,c.name)>0 AND '.audienceCampaignNotErasedSql():'c.deleted_at IS NULL';
+        $limit=$query===''?5:10;
+        $rows=$store->all("SELECT c.id,c.name,c.campaign_type,c.status,c.updated_at,c.deleted_at,
+                JSON_UNQUOTE(JSON_EXTRACT(c.draft_json,'$.experiment.kind')) experiment_kind
+            FROM (SELECT c.id FROM marketing_campaigns c WHERE c.audience_id=? AND $where
+                ORDER BY c.updated_at DESC,c.id DESC LIMIT $limit) hits
+            JOIN marketing_campaigns c ON c.id=hits.id ORDER BY c.updated_at DESC,c.id DESC",
+            $query!==''?[$store->audienceId,$query,$store->audienceId]:[$store->audienceId]);
         $items=[];
         foreach($rows as $row) {
             $type=$row['experiment_kind']==='ab'?'Historical email':($row['campaign_type']==='plain-text'?'Plain-Text Email':'Regular Email');
-            $items[]=['title'=>$row['name'],'description'=>$type,'updated_at'=>$row['updated_at'],'status'=>$row['status'],'href'=>'audience.php?view=campaign&id='.(int)$row['id'],'icon'=>'campaign'];
+            $archived=$row['deleted_at']!==null;
+            $items[]=['title'=>$row['name'],'description'=>$type,'updated_at'=>$row['updated_at'],'status'=>$row['status'],
+                'archived'=>$archived,'href'=>'audience.php?view='.($archived?'campaign-delivery':'campaign').'&id='.(int)$row['id'],'icon'=>'campaign'];
         }
-        $groups[]=['key'=>'campaigns','label'=>$query===''?'Recent Campaigns':$labels['campaigns'],'items'=>$items,'more'=>mb_strlen($query)<=100?'audience.php?view=campaigns&search='.rawurlencode($query):null];
+        $more=mb_strlen($query)<=100?'audience.php?view=campaigns&search='.rawurlencode($query):null;
+        $groups[]=['key'=>'campaigns','label'=>$query===''?'Recent Campaigns':$labels['campaigns'],'items'=>$items,
+            'more'=>$more,'more_archived'=>$more!==null?$more.'&trash=1':null];
     }
     if($query!==''||$category!=='') {
         foreach(audienceSearchCatalog($canManage,$canAccessDelivery) as $key=>$items) {

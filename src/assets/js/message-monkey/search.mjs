@@ -31,9 +31,13 @@ export function initializeWorkspaceSearch(config) {
                 row.className = 'audience-search-row'; row.replaceChildren(icon('history'), el('span', {class:'audience-search-title'}, term)); node.append(row);
             });
         };
-        const renderItem = item => {
+        const renderItem = (item, groupKey) => {
             const row = el('a', {class:'audience-search-row',href:item.href}), copy = el('span', {class:'audience-search-copy'});
             const title = el('span', {class:'audience-search-title'}, item.title);
+            if (item.archived) {
+                const historyHit = groupKey === 'notes' || groupKey === 'correspondence';
+                title.append(el('span', {class:'audience-record-state is-archived'}, historyHit ? 'Archived Connection' : 'Archived'));
+            }
             if (item.status) title.append(el('span', {class:`audience-search-status ${item.status === 'sent' ? 'sent' : ''}`}, referenceLabel(item.status)));
             copy.append(title); let detail = item.description;
             if (item.updated_at) { const date = new Date(item.updated_at.replace(' ', 'T') + 'Z'); if (!Number.isNaN(date.getTime())) detail += ` • Last Edited ${window.DnrUserTime.format(date, {weekday:'short',month:'long',day:'numeric',year:'numeric'})}`; }
@@ -57,9 +61,22 @@ export function initializeWorkspaceSearch(config) {
                 data.groups.forEach(group => {
                     if (!group.items.length && query) return;
                     const node = section(group.label); count += group.items.length;
-                    group.items.forEach(item => node.append(renderItem(item)));
+                    group.items.forEach(item => node.append(renderItem(item, group.key)));
                     if (!group.items.length) node.append(el('p', {class:'audience-help'}, group.key === 'campaigns' ? 'No recent campaigns yet.' : 'No items are available for your role.'));
-                    if (query && group.more && group.items.length) { const more = el('a', {class:'audience-search-more',href:group.more}, `View All ${group.label}`); more.addEventListener('click', remember); node.append(more); }
+                    if (query && group.more && group.items.length) {
+                        const addLink = (href, scope) => {
+                            const more = el('a', {class:'audience-search-more',href}, `View ${scope} ${group.label}`);
+                            more.addEventListener('click', remember);
+                            node.append(more);
+                        };
+                        if (!group.more_archived) addLink(group.more, 'All');
+                        else {
+                            // Once the result limit is reached, either list may contain further matches.
+                            const capped = group.items.length === 10;
+                            if (capped || group.items.some(item => !item.archived)) addLink(group.more, 'Active');
+                            if (capped || group.items.some(item => item.archived)) addLink(group.more_archived, 'Archived');
+                        }
+                    }
                 });
                 const prompt = {
                     connections: 'Search connections by name or email address.',

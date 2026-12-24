@@ -410,10 +410,15 @@ reusable task content, priority, event-relative due rule, and order. Archived de
 excluded from future checklists and may be restored;
 administrators can permanently delete archived definitions after fresh authentication. Editing,
 archiving, or deleting a definition does not rewrite tasks already generated for events.
-The required built-in **Complete the event financial closeout** task cannot be edited, archived, or
-deleted; it is due seven days after the event end date and directs staff to finalize giving/income,
-lodging, and travel received. Finalizing the report completes this task. Saving or restoring a
-presentation completes the generated **Populate event record with one or more presentations** task.
+The built-in **Complete the event financial closeout** definition is fixed.
+The task is due seven days after the event ends and stays linked to the engagement.
+Choose **View Financial Closeout** in the Work Queue or **Financial Closeout**
+under **Status** when editing the task. Finalizing the report completes the
+open task automatically. Saving a draft leaves it open. A bulk **Complete**
+update skips it until the report is final.
+
+Saving or restoring a presentation completes the generated
+**Populate event record with one or more presentations** task.
 When one active presentation has a saved topic, date, and time, **Confirm presentation topics, dates, and times** also completes.
 If the activity has already happened when its checklist task is added, the task starts completed.
 
@@ -530,9 +535,10 @@ Editors and administrators can close an active event from its detail page by fin
 Giving, Lodging, Travel, and Book Table amounts received. Every category requires an explicit
 amount: enter zero when nothing was received; a blank draft amount remains unknown. These actual
 receipts are stored separately from the anticipated travel, lodging, and compensation fields used
-during planning. Finalization completes the outstanding financial closeout task. Other tasks due
-on or before the last active presentation must first be marked Completed. Canceled tasks due by
-that date also hold finalization. Later and undated tasks do not hold the closeout.
+during planning. Leave the financial closeout task open for MOED to complete when you
+finalize. If you canceled it and it is due on or before the last dated presentation,
+reopen it first. Complete all other tasks due by that date, including canceled tasks.
+Later and undated tasks do not hold the closeout.
 Corrections preserve the original closer and close timestamp. The app rejects stale corrections,
 and the database audit log records each finalization and correction.
 
@@ -703,12 +709,20 @@ Bridge IMAP or SMTP ports to the LAN or Internet.
 
 ### Finding connection notes and correspondence
 
-In **Search MessageMonkey**, enter a phrase to find a saved note or email
-on an active connection. Choose **Notes** to open the matching note on the
-profile. Editors and administrators can also search **Correspondence** by
-subject or message text. Each conversation links to its latest matching
-message. For archived connections, use **Audience → Notes**. Check the
-profile’s **Correspondence** tab for conversations in Trash.
+In **Search MessageMonkey**, enter a name or address to find active and
+archived connections. The **Archived** badge also marks archived campaigns
+and flows, which open in their reports. When both lists have matches, use
+the **View Active** and **View Archived** links to keep searching in either list.
+
+Enter a phrase and choose **Notes** to find a saved note. Editors and
+administrators can search **Correspondence** by subject or message text.
+Each conversation links to its latest matching message. **Archived Connection**
+beside a note or message describes the linked profile. Use **Audience → Notes**
+to search by author and the profile’s **Correspondence** tab for conversations in Trash.
+
+The badge beside **Connection Profile** shows **Active** or **Archived**.
+Check **Subscription Status** separately. A connection can still show
+**Subscribed** while archived and excluded from campaigns.
 
 On **Connection Profile**, the **Notes**, **Correspondence** and **Giving**
 badges count saved notes, linked conversations and individual donations.
@@ -751,10 +765,10 @@ to open. Use **Edit Filters** to adjust the criteria or **Save as Segment**
 to reuse them. A saved segment follows the rules as records change. Email
 consent, archive status and delivery checks still apply.
 
-To tag the results, select the connections and choose **Add Tag**. Pick an
+To tag the results, select the connections and choose **Actions → Add Tag**. Pick an
 existing tag or choose **+ New Tag**, enter a name and select **Create & Apply
-Tag**. The same option is available when pasting addresses into **Bulk Tag
-Connections**. Matching tag names reuse the existing tag. Restore an archived
+Tag**. To paste addresses, use **Audience → Tags → Bulk Tag** and enter one
+address per line. If the name matches an existing tag, choose **Apply Existing Tag**. Restore an archived
 tag before assigning it again. Other tags on each connection stay in place.
 
 ### Sharing and assigning MessageMonkey email

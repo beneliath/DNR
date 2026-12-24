@@ -1,5 +1,17 @@
 # MOED comprehensive PDF manual
 
+## December 24, 2026 · MOED 3.3.6
+
+Chapters 5 and 7 explain how to open **Financial Closeout** from an
+engagement or the Work Queue. A draft leaves the standard task open.
+Finalizing the report completes it automatically. The new 460 dpi
+walkthrough shows the link under **Status** in the task editor.
+
+Chapter 1 explains the archive badges in MessageMonkey search results
+and the difference between archive status and email subscription status.
+Appendix A includes the updated README. The 231-page manual has
+141 figures, nine of which also appear in online help.
+
 ## Application overview · Development update
 
 Appendix A now opens with an overview of MOED and MessageMonkey, from
@@ -417,6 +429,9 @@ Mail used a development log and Mattermost was unconfigured.
 `scripts/manual/seed.php` creates the connected fictional records. It requires
 `DNR_MANUAL_FIXTURE=disposable` and `DNR_MANUAL_USER` naming an existing preview
 account, and refuses to overwrite an existing manual organization.
+For the closeout example, keep the returned `closeout_task` ID in the
+fixture JSON and capture with `DNR_MANUAL_ONLY=task-closeout`. Check that
+the task is open and the **Financial Closeout** link appears under **Status**.
 `scripts/manual/augment.php` adds a fictional finalized report, visit counts,
 birthday, user, and manually confirmed map pin. Pass the seed's ID JSON as its
 first argument. These scripts are CLI-only and never send mail.
