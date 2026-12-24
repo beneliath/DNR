@@ -10,10 +10,10 @@ require_once __DIR__.'/audience_delivery_lifecycle.php';
 require_once __DIR__.'/audience_ses_worker.php';
 require_once __DIR__.'/audience_flow_runtime.php';
 
-// The equality prefix and next_attempt_at use the existing queue index. InnoDB
-// appends the primary key, giving deterministic FIFO order for equal due times.
+// Use the queue index even when estimates favor the accepted-at index late in
+// a delivery. InnoDB appends the primary key for FIFO order at equal due times.
 const AUDIENCE_CAMPAIGN_CLAIM_SQL = "SELECT id,contact_id,context_ciphertext,message_id,variant_key,phase,email_hash,attempts
-    FROM marketing_campaign_recipients
+    FROM marketing_campaign_recipients FORCE INDEX (audience_id)
     WHERE audience_id=1 AND delivery_id=? AND state='queued' AND phase<>'hold' AND next_attempt_at<=UTC_TIMESTAMP()
     ORDER BY next_attempt_at,id LIMIT 1 FOR UPDATE SKIP LOCKED";
 
