@@ -7,6 +7,28 @@ registry_repository=$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower
 version=$(cat VERSION)
 build_timestamp=$(python3 scripts/release_timestamp.py "$(git show -s --format=%cI "$GITHUB_SHA")")
 mkdir -p release
+push_candidate() {
+    if output=$(docker push --quiet "$image" 2>&1); then
+        printf '%s\n' "$output"
+        return 0
+    fi
+    printf '%s\n' "$output" >&2
+    # One interrupted layer upload can be resumed only while the commit tag is absent.
+    case "$output" in
+        'failed to copy: failed to do request: Put "https://ghcr.io/v2/'"$registry_repository/$kind/blobs/upload"*': use of closed network connection') ;;
+        *) return 1 ;;
+    esac
+    sleep 3
+    if python3 scripts/ci_fetch.py docker manifest inspect "$image" > /dev/null; then
+        echo "Refusing to overwrite an existing image: $image" >&2
+        return 1
+    else
+        [ "$?" -eq 44 ] || return 1
+    fi
+    echo "Retrying interrupted layer upload for $image" >&2
+    docker push "$image"
+}
+
 build_image() {
     kind=$1
     image="ghcr.io/$registry_repository/$kind:$GITHUB_SHA"
@@ -28,7 +50,7 @@ build_image() {
             --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
             --build-arg "DNR_BUILD_COMMIT=$GITHUB_SHA" \
             --build-arg "DNR_BUILD_TIMESTAMP=$build_timestamp" .
-        docker push "$image"
+        push_candidate
     fi
     python3 scripts/ci_fetch.py docker pull "$image"
     identity=$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}} {{index .Config.Labels "org.opencontainers.image.version"}} {{.Os}}/{{.Architecture}}' "$image")

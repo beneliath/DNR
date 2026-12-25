@@ -134,9 +134,23 @@ case "$1" in
             done
         fi
         if [ "$ERROR" = registry ] && [ "$kind" = app ]; then echo "unauthorized: manifest not found" >&2; exit 1; fi
+        if [ "$kind" = bridge ] && [ -f interrupted ]; then
+            case "$ERROR" in
+                published) exit 0 ;;
+                unavailable) echo "unauthorized" >&2; exit 1 ;;
+            esac
+        fi
         if [ "$kind" = bridge ]; then echo "no such manifest: $image" >&2; exit 1; fi ;;
     build) [ "$ERROR" != build ] ;;
-    push) [ "$ERROR" != push ] ;;
+    push)
+        case "$ERROR" in
+            interrupted|persistent|published|unavailable)
+                if [ "$ERROR" = interrupted ] && [ -f interrupted ]; then exit 0; fi
+                touch interrupted
+                echo 'failed to copy: failed to do request: Put "https://ghcr.io/v2/example/dnr/bridge/blobs/upload/fixture": write tcp: use of closed network connection' >&2
+                exit 1 ;;
+            push) exit 1 ;;
+        esac ;;
     pull) [ "$ERROR" != "$kind" ] ;;
     inspect)
         case "$3" in
@@ -154,6 +168,17 @@ esac
                    PATH=str(folder) + os.pathsep + os.environ['PATH'], ERROR=error)
         return subprocess.run(['sh', 'scripts/build_release_images.sh'], cwd=folder, env=env,
                               capture_output=True, text=True, timeout=20)
+
+    def test_interrupted_upload_retries_once_only_when_tag_is_still_missing(self):
+        for error, pushes in (('interrupted', 2), ('persistent', 2), ('published', 1), ('unavailable', 1), ('push', 1)):
+            with self.subTest(error=error), tempfile.TemporaryDirectory() as directory:
+                folder = Path(directory)
+                result = self.build(folder, error)
+                log = (folder / 'log').read_text().splitlines()
+                self.assertEqual(log.count('push bridge'), pushes, result.stderr)
+                self.assertEqual(log.count('manifest bridge'), 1 if error == 'push' else 2)
+                self.assertEqual(result.returncode == 0, error == 'interrupted', result.stderr)
+                self.assertEqual((folder / 'release/images.json').exists(), error == 'interrupted')
 
     def test_workers_overlap_and_both_must_succeed(self):
         for error in ('', 'build', 'push', 'bridge', 'app', 'registry', 'digest', 'label'):
