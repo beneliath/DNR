@@ -12,7 +12,6 @@ if ($cohorts['other']) {
 }
 $growth['lapsed']=['Lapsed','Donors who gave during the comparison period and had no recorded gifts in the selected period. Their percentage uses all donors in the comparison period.'];
 $percent = static fn(?float $value) => $value===null ? '—' : $value.'%';
-$listUrl = static fn(string $key) => $url(['cohort'=>$key]+$givingParams).'#giving-donor-list';
 $thanked = $g['thankYouEmails']['percentages'] ?? [];
 ?>
 <section class="analytics-card giving-disclosure" id="giving-donors">
@@ -41,7 +40,7 @@ $thanked = $g['thankYouEmails']['percentages'] ?? [];
 </div>
 <div class="giving-communication">
     <div>
-        <a href="<?= $h($listUrl('thank_you')) ?>" data-giving-cohort="thank_you">Thank You Emails <strong><?= number_format($g['thankYouEmails']['total']) ?></strong></a>
+        <a href="<?= $h($donorListUrl('thank_you')) ?>" data-giving-cohort="thank_you">Thank You Emails <strong><?= number_format($g['thankYouEmails']['total']) ?></strong></a>
         <span><b><?= $percent($thanked['all']??null) ?></b> of donors thanked</span>
         <?php $givingInfoButton('Thank You Emails','The email total includes repeat messages. The percentage thanked shows the share of donors in each group who were sent at least one thank-you email during the selected period.'); ?>
     </div>
@@ -50,14 +49,14 @@ $thanked = $g['thankYouEmails']['percentages'] ?? [];
             aria-description="View matching connections in a new tab">Needs a Thank-You <strong><?= number_format(count($cohorts['needs_thanks'])) ?></strong> <span aria-hidden="true">↗</span></a>
         <?php $givingInfoButton('Needs a Thank-You','Connections with a posted gift and no recorded thank-you email during the selected period. Donors with only pending ACH transfers are excluded.'); ?>
     </div>
-    <a href="<?= $h($listUrl('all')) ?>" data-giving-cohort="all">View All Donors</a>
+    <a href="<?= $h($donorListUrl('all')) ?>" data-giving-cohort="all">View All Donors</a>
 </div>
 <?php if (!empty($g['anonymousCount'])): ?><p class="audience-help">Gifts without a donor profile count toward giving totals only.</p><?php endif; ?>
 <div id="giving-donor-list"<?= $donorsOpen?'':' hidden' ?>>
 <nav class="giving-list-filters" aria-label="Donor and Email Lists">
     <?php foreach ($cohortNames as $key=>$name):
         if ($key==='other' && !$cohorts['other'] && $selected!=='other') continue; ?>
-        <a href="<?= $h($listUrl($key)) ?>" data-giving-cohort="<?= $key ?>"<?= $selected===$key?' aria-current="true"':'' ?>><?= $h($name) ?></a>
+        <a href="<?= $h($donorListUrl($key)) ?>" data-giving-cohort="<?= $key ?>"<?= $selected===$key?' aria-current="true"':'' ?>><?= $h($name) ?></a>
     <?php endforeach; ?>
 </nav>
 <?php

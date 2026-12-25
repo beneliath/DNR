@@ -29,6 +29,7 @@ $coverage = number_format($g['known']).' of '.number_format($g['count']).' '.($g
 $feeShare = $g['known'] && $g['gross'] > 0 ? number_format(100 * $g['fees'] / $g['gross'], 1).'% of gross' : null;
 $netNote = static fn(int $pending) => $pending ? 'Net giving · '.givingUsd($pending).' pending ACH' : 'Net giving';
 $cohortRules = givingCohortRules($w);
+$donorListUrl = static fn(string $key) => $url(['cohort'=>$key]+$givingParams).'#giving-donor-list';
 $connectionsUrl = static fn(array $rules) => $url(['view'=>'contacts','archived'=>'all',
     'rules'=>json_encode(['match'=>'all','rules'=>$rules],JSON_THROW_ON_ERROR)]);
 $donorSegmentUrl = static fn(array $rule) => $connectionsUrl([$rule]);
