@@ -154,6 +154,34 @@ if (($argv[1] ?? '') === '--giving-examples') {
         'draft_import_id'=>$draft, 'segment_id'=>$segment, 'external_messages_sent'=>0], JSON_THROW_ON_ERROR), PHP_EOL;
     exit;
 }
+if (($argv[1] ?? '') === '--giving-follow-up') {
+    // Add these examples after the Inbox captures so the extra letters do not change those lists.
+    $s->transaction(function () use ($s): void {
+        $people = $s->all("SELECT DISTINCT c.id,c.email FROM marketing_contacts c
+            JOIN marketing_donations d ON d.contact_id=c.id
+            WHERE c.audience_id=1 AND d.subsplash_id LIKE 'f0020000-%' ORDER BY c.id");
+        if (count($people)!==41 || $s->one("SELECT id FROM marketing_donations WHERE actor_label='Guide follow-up example'")) {
+            throw new RuntimeException('Run --giving-dashboard first and add the follow-up examples only once.');
+        }
+        $s->write("UPDATE marketing_audiences SET settings_json=JSON_SET(settings_json,
+            '$.giving_goals',JSON_OBJECT('monthly',2000000,'annual',12500000)) WHERE id=1");
+        // One earlier gift makes a donor who skipped the previous 90 days reactivated.
+        $s->write("INSERT INTO marketing_donations (contact_id,donated_at,amount,source,actor_label)
+            VALUES (?,UTC_TIMESTAMP() - INTERVAL 210 DAY,50.00,'Manual','Guide follow-up example')", [$people[31]['id']]);
+        foreach ([0,1,32,31,0] as $i=>$index) {
+            $person = $people[$index];
+            $s->recordDonorCorrespondence(
+                ['contact'=>$person['id'],'email'=>$person['email'],'verified'=>true,
+                    'id'=>"<guide-thanks-$i@example.test>",'key'=>random_bytes(32)],
+                ['subject'=>$i===4?'Thank you for giving again':'Thank you for your gift',
+                    'sender_name'=>'Community Team','sender_address'=>'team@example.test'],
+                false,'Your gift helps us stock the community pantry. Thank you for your support.',
+                gmdate('Y-m-d H:i:s',time()-(9-$i)*86400));
+        }
+    });
+    echo "Fictional giving goals and correspondence ready. No messages sent.\n";
+    exit;
+}
 if (($argv[1] ?? '') === '--giving-dashboard') {
     require_once '/var/www/html/audience_subsplash.php';
     $s->transaction(function () use ($s): void {

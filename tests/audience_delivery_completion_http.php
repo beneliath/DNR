@@ -129,6 +129,44 @@ $unsubReport=$campaignStore->deliveryReport($runtimeJob);audienceHttpExpect((int
 $campaignStore->recordDeliveryEvent((int)$rr['id'],'complaint',hash('sha256','older-than-fresh-consent'),'provider',gmdate('Y-m-d H:i:s',time()-3600));audienceHttpExpect($campaignStore->person((int)$rr['contact_id'])['email_status']==='subscribed','An older provider event cannot override freshly confirmed consent');
 require __DIR__.'/audience_ses_events_http.php';
 $report=$editor('audience.php?view=campaign-delivery&id='.$runtimeId);audienceHttpExpect($report['status']===200&&str_contains($report['body'],'Email Report')&&!preg_match('/Warning:|Fatal error:/',$report['body']),'Observed metrics and receipts render');
+$reportDocument=new DOMDocument();
+@$reportDocument->loadHTML($report['body']);
+$reportCards=(new DOMXPath($reportDocument))->query('//div[@class="campaign-report-cards"]/a');
+audienceHttpExpect($reportCards->length===8,'Every Email Report metric opens its own list');
+$reportMatches=static function(string $href) use ($editor): array {
+    $page=$editor($href);
+    $document=new DOMDocument();
+    @$document->loadHTML($page['body']);
+    $xpath=new DOMXPath($document);
+    $ids=array_map(static fn($node)=>(int)$node->getAttribute('value'),
+        iterator_to_array($xpath->query('//tr[@data-connection-row]//input[@data-person-select]')));
+    return [$page,$ids,$xpath];
+};
+foreach ($reportCards as $card) {
+    $href=$card->getAttribute('href');
+    parse_str(parse_url($href,PHP_URL_QUERY),$reportQuery);
+    $reportRule=audienceJson($reportQuery['rules'])['rules'][0];
+    $metric=$reportRule['operator'];
+    audienceHttpExpect($reportQuery['view']==='contacts' && $reportQuery['archived']==='all'
+        && $reportRule['field']==='email_report' && (int)$reportRule['value']===(int)$runtimeJob,
+        'The list includes archived connections and uses the exact campaign delivery');
+    [$matches,$matchIds,$matchLinks]=$reportMatches($href);
+    $count=(int)$card->getElementsByTagName('strong')->item(0)->textContent;
+    audienceHttpExpect($matches['status']===200 && count($matchIds)===$count
+        && str_contains($matches['body'],AUDIENCE_EMAIL_REPORT_METRICS[$metric].' · Runtime test'),
+        "The $metric card opens a named Connections filter matching the report");
+    if ($metric==='complaints') audienceHttpExpect(in_array($campaignComplaintPerson,$matchIds,true),'Archived complaint recipient is listed');
+    if ($metric==='delayed') audienceHttpExpect($matchIds===[(int)$runtimeRows[3]['contact_id']],'Delay is linked to its recipient');
+    if ($metric==='delivered') {
+        $donorHref=$matchLinks->evaluate('string(//a[normalize-space()="Donors Only"]/@href)');
+        audienceHttpExpect($donorHref!=='' && $reportMatches($donorHref)[1]===[],'A delivery alone does not qualify a connection as a donor');
+        $campaignStore->saveDonation((int)$rr['contact_id'],['donated_at'=>'2026-01-01 12:00:00','amount'=>'5.00']);
+        [$donors,$donorIds,$donorLinks]=$reportMatches($donorHref);
+        audienceHttpExpect($donors['status']===200 && $donorIds===[(int)$rr['contact_id']],'Only the matching donor with a recorded gift appears');
+        $allHref=$donorLinks->evaluate('string(//a[normalize-space()="Show All Matches"]/@href)');
+        audienceHttpExpect($allHref!=='' && $reportMatches($allHref)[1]===$matchIds,'Returning to all matches preserves the delivery filter');
+    }
+}
 // Experimental dispatch is disabled; ordinary non-clicker resend remains independent.
 $disabledId=$makeRuntime(['experiment'=>['kind'=>'ab','variables'=>['subject'=>['One','Two']],'percent'=>50,'hours'=>1,'winner'=>'manual']]);
 $blocked=false;try{$confirmRuntime($disabledId);}catch(InvalidArgumentException){$blocked=true;}audienceHttpExpect($blocked&&!$campaignStore->campaignDelivery($disabledId),'Experimental draft cannot enter dispatch');

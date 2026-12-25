@@ -88,11 +88,27 @@ export function initializeGivingTrend() {
         }
     }
 
-    const disposers = Array.from(document.querySelectorAll('.giving-trend'), chart => initializeChart(chart, openGifts));
+    const charts = Array.from(document.querySelectorAll('.giving-trend'), chart => initializeChart(chart, openGifts));
+    const toggle = document.querySelector('.giving-comparison-switch');
+    if (toggle) {
+        const key = 'giving-comparison:' + (document.body.dataset.audienceKey || 'default');
+        const setComparison = enabled => {
+            toggle.setAttribute('aria-checked', String(enabled));
+            charts.forEach(chart => chart.compare(enabled));
+        };
+        let initial = true;
+        try { initial = localStorage.getItem(key) !== 'off'; } catch (_) { /* Storage is optional. */ }
+        setComparison(initial);
+        toggle.addEventListener('click', () => {
+            const enabled = toggle.getAttribute('aria-checked') !== 'true';
+            setComparison(enabled);
+            try { localStorage.setItem(key, enabled ? 'on' : 'off'); } catch (_) { /* Still works on this page. */ }
+        });
+    }
     return () => {
         clearGifts();
         if (dialog.open) dialog.close();
-        disposers.forEach(dispose => dispose());
+        charts.forEach(chart => chart.dispose());
     };
 }
 
@@ -100,12 +116,14 @@ function initializeChart(chart, openGifts) {
     const basis = chart.closest('[data-giving-basis]').dataset.givingBasis;
     const svg = chart.querySelector('.giving-plot');
     const bins = svg.querySelectorAll('.giving-hit');
-    const points = svg.querySelector('.amount-line').points;
+    const line = svg.querySelector('.amount-line');
+    const sharedPoints = line.getAttribute('points');
     const cursor = chart.querySelector('input[type="range"]');
     const overlay = chart.querySelector('.giving-inspect');
     const date = overlay.querySelector('[data-giving-date]');
     const gifts = overlay.querySelector('[data-giving-gifts]');
     const amount = overlay.querySelector('[data-giving-amount]');
+    const comparison = overlay.querySelector('[data-giving-comparison]');
     let active;
 
     function show(index) {
@@ -118,9 +136,14 @@ function initializeChart(chart, openGifts) {
         date.textContent = bin.dataset.date;
         gifts.textContent = bin.dataset.gifts;
         amount.textContent = bin.dataset.amount;
-        cursor.setAttribute('aria-valuetext', [date.textContent, gifts.textContent, amount.textContent].join(', '));
+        const values = [date.textContent, gifts.textContent, amount.textContent];
+        if (comparison && !comparison.hidden) {
+            comparison.textContent = bin.dataset.comparison;
+            values.push('Comparison ' + comparison.textContent);
+        }
+        cursor.setAttribute('aria-valuetext', values.join(', '));
 
-        const point = points.getItem(index);
+        const point = line.points.getItem(index);
         const {width, height} = svg.viewBox.baseVal;
         overlay.style.setProperty('--bin-x', 100 * point.x / width + '%');
         overlay.style.setProperty('--bin-line', 100 * point.y / height + '%');
@@ -169,5 +192,18 @@ function initializeChart(chart, openGifts) {
     };
     document.addEventListener('keydown', onKey);
     cursor.hidden = false;
-    return () => document.removeEventListener('keydown', onKey);
+    return {
+        compare(enabled) {
+            if (!comparison) return;
+            hide();
+            comparison.hidden = !enabled;
+            cursor.removeAttribute('aria-valuetext');
+            if (!line.dataset.soloPoints) return;
+            const points = enabled ? sharedPoints : line.dataset.soloPoints;
+            line.setAttribute('points', points);
+            svg.querySelector('.amount-halo').setAttribute('points', points);
+            svg.querySelector('.giving-single-point')?.setAttribute('cy', line.points.getItem(0).y);
+        },
+        dispose: () => document.removeEventListener('keydown', onKey)
+    };
 }

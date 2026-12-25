@@ -65,7 +65,14 @@ export function initializeGivingDashboard() {
             const leaving = type === 'pointerout' || type === 'focusout';
             const active = leaving ? chart.querySelector(type === 'pointerout' ? 'a:focus-visible' : 'a:hover') : link;
             for (const item of chart.querySelectorAll('[data-giving-method]')) {
-                item.classList.toggle('is-highlighted', item.dataset.givingMethod === active?.dataset.givingMethod);
+                const highlighted = item.dataset.givingMethod === active?.dataset.givingMethod;
+                if (highlighted && item.ownerSVGElement) {
+                    // The HTML callout moves by the same chart units as the SVG slice and connector.
+                    const {e, f} = item.querySelector('g').transform.baseVal.getItem(0).matrix;
+                    chart.style.setProperty('--method-dx', e);
+                    chart.style.setProperty('--method-dy', f);
+                }
+                item.classList.toggle('is-highlighted', highlighted);
             }
         });
     }
@@ -80,14 +87,30 @@ export function initializeGivingDashboard() {
     const donors = dashboard.querySelector('#giving-donor-list');
     const disclosure = dashboard.querySelector('[aria-controls="giving-donor-list"]');
     // Explicit card and pager links open the list. Reloading a bookmarked selection starts folded.
-    if (donors && (location.hash !== '#giving-donors' || performance.getEntriesByType('navigation')[0]?.type === 'reload')) {
+    const linkedList = ['#giving-donors', '#giving-donor-list'].includes(location.hash);
+    if (donors && (!linkedList || performance.getEntriesByType('navigation')[0]?.type === 'reload')) {
         donors.hidden = true;
         disclosure.setAttribute('aria-expanded', 'false');
     }
+    function revealDonors(list) {
+        if (list.getBoundingClientRect().top > window.innerHeight / 2) {
+            list.scrollIntoView({block:'start'});
+            list.querySelector('[aria-current]')?.focus({preventScroll:true});
+        }
+    }
     dashboard.addEventListener('submit', event => {
-        if (event.target.matches('#giving-donor-list .mm-pagination-size')) event.target.action = 'audience.php#giving-donors';
+        if (event.target.matches('#giving-donor-list .mm-pagination-size')) event.target.action = 'audience.php#giving-donor-list';
     });
     dashboard.addEventListener('click', event => {
+        const info = event.target.closest('[data-giving-info]');
+        if (info) {
+            const dialog = dashboard.querySelector('#giving-card-info');
+            dialog.querySelector('h2').textContent = info.dataset.givingTitle;
+            dialog.querySelector('#giving-info-description').textContent = info.dataset.givingInfo;
+            dialog.querySelector('#giving-info-dates').textContent = info.dataset.dates;
+            dialog.showModal();
+            return;
+        }
         const row = event.target.closest('[data-thank-you-email]');
         if (row && !event.target.closest('.mm-mobile-details-toggle')) {
             emailRequest?.abort();
@@ -95,11 +118,14 @@ export function initializeGivingDashboard() {
             showThankYouEmail(row, emailRequest);
             return;
         }
-        // The current card can point at the URL already in the location bar.
-        if (!event.ctrlKey && !event.metaKey && !event.shiftKey && event.target.closest('#giving-donors .giving-cards a[aria-current]')) {
+        // Both the summary links and the detail filters can reopen the loaded list.
+        const cohort = event.target.closest('[data-giving-cohort]');
+        if (cohort && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey
+            && cohort.dataset.givingCohort === dashboard.querySelector('.giving-list-filters [aria-current]')?.dataset.givingCohort) {
             event.preventDefault();
             const list = dashboard.querySelector('#giving-donor-list');
             if (list.hidden) dashboard.querySelector('[aria-controls="giving-donor-list"]').click();
+            else revealDonors(list);
             return;
         }
         const button = event.target.closest(sections);
@@ -107,6 +133,7 @@ export function initializeGivingDashboard() {
         if (!panel) return;
         panel.hidden = !panel.hidden;
         button.setAttribute('aria-expanded', String(!panel.hidden));
+        if (!panel.hidden && panel.id === 'giving-donor-list') revealDonors(panel);
     });
 
     const toggle = dashboard.querySelector('.giving-scope');
@@ -174,6 +201,13 @@ export function initializeGivingDashboard() {
             const basis = setBasisParams(url);
             history.replaceState(history.state, '', url);
             disposeTrend?.();
+            const goals = results.querySelector('.giving-goal-settings[open]');
+            const freshGoals = next.querySelector('.giving-goal-settings');
+            if (goals && freshGoals) {
+                // Keep unsaved targets and the original version check when changing the giving scope.
+                goals.querySelector('form').action = freshGoals.querySelector('form').action;
+                freshGoals.replaceWith(goals);
+            }
             results.replaceChildren(...next.childNodes);
             syncBasis(basis);
             results.dataset.givingScope = scope;

@@ -731,6 +731,40 @@ first. Changing the filters only changes the timeline and its event count.
 Gift cards use the donation date. Select an amount to highlight that gift
 in **Giving**.
 
+### Reading a campaign’s Email Report
+
+In **Campaigns**, choose **View Report** for a sent email. In **Email Report**,
+**Delivery Receipts** counts confirmed deliveries and shows how many are
+pending. Each other card counts unique messages with that event and divides
+by delivery receipts. For example, 7 observed opens divided by 11 receipts
+is 63.64%.
+Percentages appear after the first receipt. A missing receipt alone does
+not establish a failed delivery. Clicks count as opens, so the cards overlap.
+
+Select any card to open matching **Connections** in a new tab. The list
+includes active and archived connections, including people who have never
+given. **Donors Only** keeps people with a posted gift at any time.
+**Show All Matches** restores the full list for that event.
+
+### Reading the Giving Dashboard
+
+In **Analytics → Giving Dashboard**, choose **Period** and **Compare With**,
+then **Apply**. Select the circled **i** on a card to check its definition
+and dates. Up and down arrows show change. Donor retention changes use
+percentage points (pp). Check **Posted net**, **Pending ACH** and the last
+successful sync before interpreting the totals.
+
+In **Giving Over Time**, the bars count donations. The solid line shows
+giving, and the dashed line compares the earlier period. **Show Comparison**
+affects only this chart. **Net** and **Gross** switch both charts together.
+
+Below the charts, expand **Set Giving Goals** or **Edit Giving Goals**.
+Enter monthly or annual USD targets and choose **Save Goals**. To remove a
+target, clear its field and save. These goals apply to the whole audience.
+Like **Month to Date** and **Year to Date**, they use net giving including
+pending ACH through today, regardless of the report dates. The projection
+extends the daily average through the end of the month or year.
+
 ### Reviewing individual gifts
 
 On **Analytics → Giving Dashboard**, select a bar in **Giving Over Time**
@@ -741,11 +775,11 @@ net gifts across all dates and excludes pending ACH payments.
 
 ### Opening donor segments from the Giving Dashboard
 
-Choose a period and select **Apply**. These links open **Connections** in a
-new tab and leave the dashboard in place.
+Cards with a diagonal arrow open **Connections** in a new tab. For example,
+**Donor Retention** opens the list of donors who gave in both periods.
 
-- Select anywhere on **Donations** to see the donors for the selected period.
-  The prior count is for comparison.
+- Select **Donations** to see the donors for the selected period. A person
+  who gave three times adds three donations and one row to the list.
 - In **Gifts by Payment Method**, hover over a label or slice to highlight
   both. Select either one to see donors who used that method during the
   period. With a keyboard, tab to the label and press Enter. **Gross**
@@ -765,7 +799,20 @@ to open. Use **Edit Filters** to adjust the criteria or **Save as Segment**
 to reuse them. A saved segment follows the rules as records change. Email
 consent, archive status and delivery checks still apply.
 
-To tag the results, select the connections and choose **Actions → Add Tag**. Pick an
+### Following up with donors
+
+Expand **Donor Growth & Communication** or choose **View All Donors**.
+Compare **New**, **Retained**, **Reactivated** and **Lapsed** donors.
+Reactivated donors gave before the comparison period, skipped it and gave
+again. Lapsed donors gave in the comparison period only. Their share uses
+the prior donor count.
+
+**Thank You Emails** lists sent messages, including repeats. The percentage
+thanked counts each donor once per group. **Needs a Thank-You** finds donors
+with a posted gift and no recorded thank-you email in the selected period.
+Pending ACH alone does not qualify.
+
+To tag a group from **Connections**, select the rows and choose **Actions → Add Tag**. Pick an
 existing tag or choose **+ New Tag**, enter a name and select **Create & Apply
 Tag**. To paste addresses, use **Audience → Tags → Bulk Tag** and enter one
 address per line. If the name matches an existing tag, choose **Apply Existing Tag**. Restore an archived

@@ -2,11 +2,17 @@
 require_once dirname(__DIR__) . '/manual-example.php';
 $manualExamples = [
     'subsplash-sync' => ['subsplash-activity', 'Hourly Requests and Last Completed Sync'],
-    'giving-dashboard' => ['giving-dashboard', 'Compare Donations and Net Giving'],
+    'giving-dashboard' => ['giving-dashboard', 'Summary Cards, Pending ACH and Last Successful Sync'],
+    'giving-charts' => ['giving-hover', 'Giving Over Time with Show Comparison On'],
+    'giving-goals' => ['giving-goals', 'Monthly and Annual Goals with Projections'],
+    'giving-donors' => ['giving-donors', 'Donor Growth and the New Donors List'],
+    'giving-thanks' => ['giving-thanks', 'Five Thank You Emails Sent to Four Donors'],
     'giving-payment-donors' => ['giving-payment-donors', 'Card Gifts Highlighted by Payment Method'],
     'giving-recurring' => ['giving-recurring', 'Recurring Donors by Payment Date and Projections at the Last Sync'],
     'giving-trend-gifts' => ['giving-trend-gifts', 'Individual Gifts and the Recurring Gift Badge'],
     'donate-block' => ['donate-block', 'Set a Subsplash Giving Link'],
+    'email-report' => ['campaign-email-report', 'Email Report with 11 Delivery Receipts'],
+    'email-report-connections' => ['email-report-connections', 'Connections Matching Observed Opens for One Delivery'],
     'campaign-giving' => ['campaign-giving', 'Compare Giving After Delivery and Clicks'],
     'giving-trigger' => ['giving-trigger', 'Set a Net Gift Threshold'],
     'home-numbers' => ['home', 'Current Audience Totals and Email Snapshot'],
@@ -27,7 +33,8 @@ $manualExamples = [
 // Give the introduction, longer procedures and the Connection Notes example a full row.
 $manualWideTopics = [
     'workspace', 'audience-settings', 'connection-search', 'archived-search', 'profile-archive', 'profile-activity', 'connection-notes', 'import-donations', 'subsplash-sync',
-    'bulk-tag', 'giving-recurring',
+    'bulk-tag', 'email-report', 'email-report-connections',
+    'giving-charts', 'giving-goals', 'giving-donors', 'giving-thanks', 'giving-recurring', 'giving-breakdowns',
     'donate-block', 'campaign-giving', 'giving-trigger', 'presentation-giving',
     'giving-dashboard', 'giving-payment-donors', 'giving-trend-gifts', 'delivery-results', 'build-flow', 'publish-form', 'inbox-history', 'inbox-reply', 'inbox-notes', 'inbox-done',
 ];

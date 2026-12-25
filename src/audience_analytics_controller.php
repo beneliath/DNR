@@ -8,14 +8,29 @@ function renderAudienceAnalytics(AudienceStore $store,array $audience,string $vi
     $url=static fn(array $p=[]):string=>'audience.php'.($p?'?'.http_build_query($p):'');
     if ($view==='analytics' && ($_GET['section'] ?? '')==='giving') {
         if (!$canManage) { http_response_code(403); exit('Forbidden.'); }
-        if (!in_array($_SERVER['REQUEST_METHOD'],['GET','HEAD'],true)) { http_response_code(405); header('Allow: GET, HEAD'); return; }
+        $saveGoals=$_SERVER['REQUEST_METHOD']==='POST' && !isset($_GET['api']) && ($_POST['action']??'')==='save_giving_goals';
+        if (!$saveGoals && !in_array($_SERVER['REQUEST_METHOD'],['GET','HEAD'],true)) { http_response_code(405); header('Allow: '.(isset($_GET['api'])?'GET, HEAD':'GET, HEAD, POST')); return; }
         require_once __DIR__.'/audience_giving_dashboard.php';
         header('Cache-Control: no-store');
+        if ($saveGoals) requireValidCsrfToken();
         $csrf=csrfInput();
-        releaseApplicationSessionLock();
         $now=new DateTimeImmutable('now',userDisplayTimezone());
         try { $givingWindow=givingWindow($_GET,$now); }
         catch (InvalidArgumentException $e) { http_response_code(400); $error=$e->getMessage(); $givingWindow=givingWindow([],$now); }
+        if ($saveGoals && $error==='') {
+            try {
+                saveGivingGoals($store,$_POST);
+                $_SESSION['audience_message']='Giving goals saved.';
+                $return=givingDashboardParams($givingWindow);
+                if (($_GET['trend_basis']??'')==='gross') $return['trend_basis']=$return['payment_basis']='gross';
+                header('Location: '.$url($return).'#giving-goals',true,303);
+                return;
+            } catch (InvalidArgumentException $e) {
+                http_response_code(400);
+                $error=$e->getMessage();
+            }
+        }
+        releaseApplicationSessionLock();
         if (($_GET['api'] ?? '')==='trend_gifts') {
             header('Content-Type: application/json; charset=UTF-8');
             if ($error!=='') { http_response_code(400); echo '{}'; return; }

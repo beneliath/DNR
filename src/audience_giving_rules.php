@@ -84,14 +84,26 @@ function audienceCompileGivingRule(array $node, array &$params): string
     }
     if ($key === 'giving:history') return ($op === 'never' ? 'NOT ' : '').'EXISTS (SELECT 1'.$base.')';
     $value = audienceText($node, 'value', 100);
-    if ($key === 'giving:payment_method') {
+    if ($key === 'giving:payment_method' || $key === 'giving:activity') {
+        $activity = $key === 'giving:activity';
+        $periodParams = [];
+        if ($activity) {
+            if (in_array($op,['before','not_before'],true)) {
+                $periodParams[] = audienceGivingRuleInstant(audienceGivingRuleDay($value, $node));
+                $bounds = ' AND gd.donated_at<?';
+            } else {
+                $bounds = audienceGivingRulePeriod(['period'=>'between','start_date'=>$value]+$node,$periodParams);
+            }
+            $value = 'any';
+        } else {
+            $bounds = audienceGivingRulePeriod($node, $periodParams);
+        }
+        $bounds .= ' AND gd.donated_at<UTC_TIMESTAMP()+INTERVAL 1 SECOND';
         if ($value !== 'any' && !isset(GIVING_PAYMENT_METHODS[$value])) throw new InvalidArgumentException('Choose a gift payment method.');
         // The method, fee coverage and date must all describe the same gift.
         $condition = $op === 'gross' ? ' AND gd.gross_cents IS NOT NULL AND gd.fee_cents IS NOT NULL' : '';
         if ($value === 'unknown') $condition .= ' AND gd.payment_method IS NULL';
         elseif ($value !== 'any') { $condition .= ' AND gd.payment_method=?'; $params[] = $value; }
-        $periodParams = [];
-        $bounds = audienceGivingRulePeriod($node, $periodParams).' AND gd.donated_at<UTC_TIMESTAMP()+INTERVAL 1 SECOND';
         array_push($params, ...$periodParams);
         $posted = "EXISTS (SELECT 1$base$condition$bounds)";
         if (!in_array($value, ['any','ach'], true)) return $posted;
@@ -100,7 +112,8 @@ function audienceCompileGivingRule(array $node, array &$params): string
         // Exclude it once the ledger contains that remote ID, even after a rematch.
         $pending = audiencePendingAchCondition('gd');
         array_push($params, ...$periodParams);
-        return "($posted OR EXISTS (
+        $negate = $activity && str_starts_with($op,'not_') ? 'NOT ' : '';
+        return "$negate($posted OR EXISTS (
             SELECT 1 FROM marketing_subsplash_profiles gp
             JOIN marketing_subsplash_state st ON st.audience_id=gp.audience_id AND st.managed=1
             JOIN marketing_subsplash_gifts gd ON gd.audience_id=gp.audience_id AND gd.profile_id=gp.remote_id

@@ -22,7 +22,7 @@ export function givingRuleInputs(definition, rule) {
     if (['giving_money', 'giving_count'].includes(definition.kind)) {
         controls.push({property:'value', label:definition.kind === 'giving_money' ? 'Amount (USD)' : 'Number of Gifts', type:'number', min:0, step:definition.kind === 'giving_money' ? '0.01' : 1});
     }
-    if (['giving_date', 'giving_recency', 'giving_thank_you_date'].includes(definition.kind)) {
+    if (['giving_date', 'giving_activity', 'giving_recency', 'giving_thank_you_date'].includes(definition.kind)) {
         if (['last_days', 'older_days'].includes(rule.operator)) days('value');
         else {
             const dateLabel = rule.field === 'giving:thank_you' ? 'Sent Date' : 'Gift Date';

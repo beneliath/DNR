@@ -19,6 +19,12 @@ $givingDateRule = ['field'=>'giving:date', 'operator'=>'between', 'value'=>'2026
 [$givingSql, $givingParams] = audienceCompileRules($givingDateRule, $givingCatalog);
 givingRuleExpect($givingParams === ['2026-03-08 06:00:00','2026-03-09 05:00:00'], 'A DST date window contains the entire local day');
 givingRuleExpect(substr_count($givingSql, 'EXISTS') === 1 && !str_contains($givingSql, '2026'), 'Both date bounds constrain the same gift and remain bound values');
+foreach (['between','not_between','before','not_before'] as $op) {
+    [$activitySql,$bounds] = audienceCompileRules(['field'=>'giving:activity','operator'=>$op]+$givingDateRule,$givingCatalog);
+    $range = str_ends_with($op,'before') ? [$givingParams[0]] : $givingParams;
+    givingRuleExpect($bounds===[...$range,...$range] && str_contains($activitySql,'marketing_subsplash_gifts')
+        && str_starts_with($activitySql,'NOT ')===str_starts_with($op,'not_'),'Dashboard activity covers posted and pending gifts in the same calendar window');
+}
 [$recurringSql, $recurringParams] = audienceCompileRules(['field'=>'giving:recurring_payment'] + $givingDateRule, $givingCatalog);
 givingRuleExpect($recurringParams === $givingParams && substr_count($recurringSql, 'EXISTS') === 1
     && str_contains($recurringSql, "gd.frequency='recurring'") && !str_contains($recurringSql,'marketing_giving_schedules'),
@@ -55,5 +61,5 @@ givingRuleExpect($params === ['card','2026-03-08 06:00:00','2026-03-09 05:00:00'
 givingRuleExpect(count($params)===4 && array_slice($params,0,2)===array_slice($params,2), 'Pending and posted gift dates use the same bounds');
 givingRuleReject(['value'=>'wire']+$payment);
 givingRuleReject(['operator'=>'all']+$payment);
-givingRuleExpect(count(array_filter($givingCatalog, fn($field)=>$field['section'] === 'Giving')) === 13, 'All requested giving filters are available');
+givingRuleExpect(count(array_filter($givingCatalog, fn($field)=>$field['section'] === 'Giving')) === 14, 'All requested giving filters are available');
 echo "Giving rule validation checks passed: $givingRuleChecks\n";
