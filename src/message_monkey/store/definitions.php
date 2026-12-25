@@ -75,12 +75,17 @@ trait AudienceDefinitions
         if($runtimeAvailable)foreach($this->all("SELECT JSON_UNQUOTE(JSON_EXTRACT(details_json,'$.link_hash')) hash,MAX(JSON_UNQUOTE(JSON_EXTRACT(details_json,'$.link_label'))) label FROM marketing_message_events WHERE audience_id=? AND event_type='click' GROUP BY hash",[$this->audienceId])as$link)if(preg_match('/^[a-f0-9]{64}$/D',(string)$link['hash']))$links[$link['hash']]=$link['label']?:'Tracked link '.substr($link['hash'],0,8);
         $catalog=audienceRuleCatalog($fields,$tags,$groups,$campaigns,$links);
         if ($runtimeAvailable) {
-            $reports=$this->all("SELECT d.id,c.name,c.deleted_at FROM marketing_campaign_deliveries d
+            // Workers evaluate saved rules against retained deliveries without access to campaign drafts.
+            $sql="SELECT d.id,c.name,c.deleted_at FROM marketing_campaign_deliveries d
                 JOIN marketing_campaigns c ON c.audience_id=d.audience_id AND c.id=d.campaign_id
-                WHERE d.audience_id=? AND d.flow_run_id=0 AND ".audienceCampaignNotErasedSql()."
-                ORDER BY d.id DESC",[$this->audienceId,$this->audienceId]);
+                WHERE d.audience_id=? AND d.flow_run_id=0";
+            $params=[$this->audienceId];
+            if ($this->actorId !== 0) {
+                $sql.=" AND ".audienceCampaignNotErasedSql();
+                $params[]=$this->audienceId;
+            }
             $options=[];
-            foreach ($reports as $report) {
+            foreach ($this->all($sql." ORDER BY d.id DESC",$params) as $report) {
                 $options[$report['id']]=$report['name'].' · Delivery #'.$report['id'].($report['deleted_at']?' (Archived)':'');
             }
             if ($options) $catalog['email_report']=['label'=>'Email Report','kind'=>'email_report',
