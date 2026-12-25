@@ -405,9 +405,11 @@ GRANT SELECT (id,contact_id,actor_type,event_type,details_json,created_at), INSE
 GRANT SELECT, INSERT ON \`${MYSQL_DATABASE}\`.marketing_email_optouts TO '${mail_dispatch_user}'@'%';
 GRANT SELECT ON \`${MYSQL_DATABASE}\`.marketing_deleted_emails TO '${mail_dispatch_user}'@'%';
 -- Giving flow eligibility and the explicitly configured MOED task action.
-GRANT SELECT (id,contact_id,donated_at,amount,source,version,created_at,subsplash_id,designations) ON \`${MYSQL_DATABASE}\`.marketing_donations TO '${mail_dispatch_user}'@'%';
+GRANT SELECT (id,contact_id,donated_at,amount,source,version,created_at,subsplash_id,designations,payment_method,gross_cents,fee_cents) ON \`${MYSQL_DATABASE}\`.marketing_donations TO '${mail_dispatch_user}'@'%';
 GRANT SELECT (audience_id,contact_id,remote_id,published,fresh,status,started_at,changed_at,previous_cents,amount_cents) ON \`${MYSQL_DATABASE}\`.marketing_giving_schedules TO '${mail_dispatch_user}'@'%';
-GRANT SELECT (audience_id,stats_json) ON \`${MYSQL_DATABASE}\`.marketing_subsplash_state TO '${mail_dispatch_user}'@'%';
+GRANT SELECT (audience_id,stats_json,managed) ON \`${MYSQL_DATABASE}\`.marketing_subsplash_state TO '${mail_dispatch_user}'@'%';
+GRANT SELECT (audience_id,remote_id,contact_id) ON \`${MYSQL_DATABASE}\`.marketing_subsplash_profiles TO '${mail_dispatch_user}'@'%';
+GRANT SELECT (audience_id,run_key,profile_id,remote_id,source_status,payment_method,donated_at,amount,gross_cents,fee_cents,reason) ON \`${MYSQL_DATABASE}\`.marketing_subsplash_gifts TO '${mail_dispatch_user}'@'%';
 GRANT INSERT (title,details,status,priority,due_date,waiting_on,subject_type,engagement_id,organization_id,contact_id,inquiry_id,assigned_to,created_by,completed_by,completed_at) ON \`${MYSQL_DATABASE}\`.follow_up_tasks TO '${mail_dispatch_user}'@'%';
 GRANT SELECT, UPDATE (cursor_json) ON \`${MYSQL_DATABASE}\`.marketing_flows TO '${mail_dispatch_user}'@'%';
 GRANT SELECT ON \`${MYSQL_DATABASE}\`.marketing_flow_revisions TO '${mail_dispatch_user}'@'%';

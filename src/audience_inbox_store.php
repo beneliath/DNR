@@ -268,10 +268,38 @@ trait AudienceInbox
         return ['state'=>$deleted ? 'deleted' : 'new'];
     }
 
-    /** Return the destination profile when the resolved item leaves the Inbox. */
-    public function linkInboxSender(int $threadId, int $version, bool $create): ?int
+    /** Only the Bridge review path stores a campaign recipient and two server-derived
+     * references on an unverified email. Ordinary unverified routes have neither. */
+    public function inboxCampaignSuggestion(array $thread, int $contactId, bool $lock = false): ?array
     {
-        return $this->transaction(function () use ($threadId, $version, $create) {
+        if ($thread['folder'] !== 'review' || $thread['source'] !== 'email' || $thread['sender_verified']
+            || $thread['contact_id'] !== null || !$thread['source_ref'] || protonCorrespondenceRecipient() === null) return null;
+        $row = $this->one("SELECT c.first_name,c.last_name,c.email,p.name AS campaign,m.references_json,
+                r.provider_message_id,r.provider_region,r.message_id
+            FROM marketing_campaign_recipients r
+            JOIN marketing_contacts c ON c.audience_id=r.audience_id AND c.id=r.contact_id
+            JOIN marketing_campaign_deliveries d ON d.audience_id=r.audience_id AND d.id=r.delivery_id
+            JOIN marketing_campaigns p ON p.audience_id=d.audience_id AND p.id=d.campaign_id
+            JOIN marketing_inbox_messages m ON m.audience_id=r.audience_id AND m.thread_id=? AND m.id=?
+            JOIN marketing_inbox_routes rt ON rt.audience_id=r.audience_id AND rt.source='email'
+                AND rt.reference_id=0 AND rt.enabled=1
+            JOIN marketing_inbox_settings s ON s.audience_id=r.audience_id AND s.gateway_confirmed=1
+            WHERE r.audience_id=? AND r.id=? AND r.contact_id=? AND r.email_hash=?
+                AND r.provider='ses' AND r.state='accepted' AND r.message_id LIKE '<mm-reply-%'
+                AND c.is_archived=0 AND c.deleted_at IS NULL AND p.deleted_at IS NULL
+                AND m.direction='inbound' AND m.sender_email=c.email AND m.rfc_message_id=''"
+            .($lock ? ' FOR SHARE' : ''), [$thread['id'], $thread['last_inbound_id'], $this->audienceId,
+                $thread['source_ref'], $contactId, audienceDispatchEmailHash($thread['sender_email'])]);
+        if (!$row || strtolower($row['email']) !== $thread['sender_email']) return null;
+        $parent = audienceSesReplyId((string)$row['provider_message_id'], (string)$row['provider_region']);
+        if (!$parent || audienceJson($row['references_json']) !== [$parent, audienceInboxReplyReference($row['message_id'])]) return null;
+        return ['name'=>trim($row['first_name'].' '.$row['last_name']), 'campaign'=>$row['campaign']];
+    }
+
+    /** Return the destination profile when the resolved item leaves the Inbox. */
+    public function linkInboxSender(int $threadId, int $version, bool $create, ?array $campaignMatch = null): ?int
+    {
+        return $this->transaction(function () use ($threadId, $version, $create, $campaignMatch) {
             $thread = $this->inboxThread($threadId, true);
             $donor = audienceIsDonorMail($thread);
             if ((int)$thread['version'] !== $version || $thread['contact'] || ($donor && $thread['folder'] !== 'review')) {
@@ -279,6 +307,11 @@ trait AudienceInbox
             }
             $email = audienceInboxEmail($thread['sender_email']);
             $review = $this->inboxSenderReview($email, true);
+            if ($campaignMatch !== null && ($create || $review['state'] !== 'match'
+                || $campaignMatch['contact'] !== $review['id'] || $campaignMatch['recipient'] !== (int)$thread['source_ref']
+                || !$this->inboxCampaignSuggestion($thread, $review['id'], true))) {
+                throw new InvalidArgumentException('This campaign match changed. Reload to review the sender.');
+            }
             if ($create) {
                 if ($thread['folder'] !== 'review' || $review['state'] !== 'new') {
                     throw new InvalidArgumentException('Only new senders in Needs Review can be added. Reload to review this sender.');
@@ -667,6 +700,7 @@ trait AudienceInbox
                 $matches = $this->all("SELECT DISTINCT t.id FROM marketing_inbox_threads t
                     JOIN marketing_inbox_messages m ON m.thread_id=t.id AND m.audience_id=t.audience_id
                     WHERE t.audience_id=? AND LOWER(t.sender_email)=? $scope
+                    AND NOT (t.source='email' AND t.sender_verified=0 AND t.source_ref>0)
                     AND (JSON_OVERLAPS(m.references_json,CAST(? AS JSON)) OR m.rfc_message_id IN ("
                     .implode(',',array_fill(0,count($references),'?')).')) LIMIT 2',
                     [$this->audienceId,$email,...($labelled ? [$contact['id']] : []),json_encode($references,JSON_THROW_ON_ERROR),...$references]);

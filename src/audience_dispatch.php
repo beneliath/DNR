@@ -432,6 +432,15 @@ trait AudienceDispatch
     {
         return array_column($this->all('SELECT state,COUNT(*) n FROM marketing_campaign_recipients WHERE audience_id=? AND delivery_id=? GROUP BY state',[$this->audienceId,$delivery]),'n','state');
     }
+    /** Average SES acceptances per second over the trailing 60 seconds, including idle time. */
+    public function campaignDeliveryRate(int $delivery):float
+    {
+        $recent=$this->one("SELECT COUNT(*) n FROM marketing_campaign_recipients
+            WHERE audience_id=? AND state='accepted' AND delivery_id=?
+              AND accepted_at>UTC_TIMESTAMP()-INTERVAL 60 SECOND AND accepted_at<=UTC_TIMESTAMP()",
+            [$this->audienceId,$delivery]);
+        return (int)$recent['n']/60;
+    }
     /** Acknowledge only the displayed attempts; later uncertainties still alert. */
     public function reviewCampaignUncertain(int $campaign,int $delivery,array $ids):int
     {

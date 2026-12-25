@@ -23,6 +23,7 @@ if(($argv[6]??'')==='unknown-dates')foreach($tags as&$tag)$tag['created_at']=nul
 if(($_GET['definition_status']??'')==='archived')foreach($tags as&$tag)$tag['archived_at']='2026-10-23 12:00:00';
 unset($tag);
 if($view==='contact'){
+    $pageTitle='Connection Profile';
     $id=7;$tab=($_GET['tab']??'')==='giving'?'giving':'overview';$events=$notes=$activityYears=[];$eventTotal=$activityYear=0;$eventFilter=[];
     $days=(int)($_GET['activity_range']??90);
     $activityDirection=($_GET['activity_direction']??'')==='asc'?'asc':'desc';
@@ -60,9 +61,31 @@ if($view==='contact'){
         ])];
     }
     $contact=['id'=>$id,'version'=>1,'email'=>'subscribed@example.test','first_name'=>'Example','last_name'=>'Subscriber','email_status'=>'subscribed','is_archived'=>0,'deleted_at'=>null,'custom'=>[],'tag_ids'=>[],'group_ids'=>[],'language'=>'en','timezone'=>'America/Chicago','source'=>'Signup Form','notes'=>'','consent_note'=>'','created_at'=>'2026-10-25 12:00:00','updated_at'=>'2026-10-25 12:01:00'];
+    if(isset($_GET['fixture_search'])){
+        $archived=($_GET['id']??'')==='8';
+        $contact['id']=$id=$archived?8:7;
+        $contact['is_archived']=(int)$archived;
+        $contact['first_name']=$archived?'Sam':'Nora';
+        $contact['last_name']='Bennett';
+        $contact['email']=strtolower($contact['first_name']).'.bennett@example.org';
+        if($archived){
+            $notes=[['id'=>3]];
+            $correspondence=['total'=>1];
+            array_unshift($events,['event_type'=>'contact_archived','actor_label'=>'Example User','details_json'=>'{}','created_at'=>'2026-12-17 15:30:00']);
+            $eventTotal=count($events);
+        }
+    }
     if(isset($_GET['fixture_no_name'])){
         $contact['first_name']=$contact['last_name']='';
         $contact['email']='long-address-for-a-connection-without-a-name@example.test';
+    }
+    if($canManage && isset($_GET['fixture_review'])){
+        $contact['id']=$id=22;
+        $contact['email']='person-22@example.test';
+        $contact['email_status']='cleaned';
+        $cleanedReview=['cleaning_id'=>115,'reviewed'=>false,'delivered_title'=>'December newsletter','delivered_at'=>'2026-12-15 21:24:00',
+            'bounced_title'=>'Holiday greetings','bounced_at'=>'2026-12-24 13:27:00','smtp_status'=>'5.1.1',
+            'diagnostic'=>'550 5.1.1 <Unknown user>'];
     }
     $marketingDetails=audienceMarketingDetails($contact,null,null);
     $activeTags=$tags;

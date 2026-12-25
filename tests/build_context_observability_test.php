@@ -71,9 +71,18 @@ try {
     applicationLog('warning', 'SMTP final acknowledgement', ['outcome'=>'accepted','smtp_message_id'=>$sentinel]);
     applicationLog('error', 'SES connection verification failed', ['operation'=>$sentinel, 'aws_request_id'=>$sentinel,
         'region'=>$sentinel, 'http_status'=>503, 'exception'=>$sentinel]);
+    applicationLog('error', 'SES email request failed', ['operation'=>'SendEmail','lane'=>$sentinel,
+        'outcome'=>$sentinel,'attempt_fingerprint'=>$sentinel,'recipient_id'=>$sentinel,'service_mail_id'=>$sentinel,
+        'aws_code'=>'SensitiveProviderText','transport_exception'=>$sentinel,'transport_error'=>$sentinel,
+        'endpoint_host'=>$sentinel,'connection_error'=>$sentinel,'curl_errno'=>$sentinel,'ssl_verify_result'=>-1,
+        'namelookup_time'=>INF,'connect_time'=>NAN,'appconnect_time'=>-0.5,'total_time'=>$sentinel,
+        'starttransfer_time'=>[$sentinel],'size_upload'=>$sentinel,'size_download'=>-1]);
     $lines = file_get_contents($path);
     expectBuildContextObservability(!str_contains($lines, $sentinel)
-        && substr_count($lines, applicationRequestId()) === 3
+        && !str_contains($lines, 'SensitiveProviderText') && !str_contains($lines, 'ssl_verify_result')
+        && !str_contains($lines, 'appconnect_time') && !str_contains($lines, 'size_download')
+        && substr_count($lines, applicationRequestId()) === 4
+        && str_contains($lines, 'ses.failed')
         && str_contains($lines, 'smtp.final_ack') && str_contains($lines, '"status":503'),
         'Application and worker logs retain correlation and suppress raw diagnostics.');
     expectBuildContextObservability(str_contains(file_get_contents($root.'/docker-compose.yaml'),

@@ -34,9 +34,22 @@ function audienceSesReasons(array $s,string $from,bool $requireFreshCheck=true):
     return $reasons;
 }
 /** No ambient credentials, profiles, arbitrary endpoints or automatic send retries. */
-function audienceSesClient(string $service,array $settings,array $credentials):object
+function audienceSesClient(string $service,array $settings,array $credentials,?\GuzzleHttp\Handler\CurlMultiHandler $multi=null):object
 {
-    $options=['version'=>match($service){'ses'=>'2019-09-27','sns'=>'2010-03-31',default=>'2011-06-15'},'region'=>$settings['region'],'credentials'=>$credentials,'retries'=>0,'stats'=>['http'=>true,'timer'=>true],'http'=>['timeout'=>20,'connect_timeout'=>5,'allow_redirects'=>false,'proxy'=>'']];
+    $options = [
+        'version'=>match($service){'ses'=>'2019-09-27','sns'=>'2010-03-31',default=>'2011-06-15'},
+        'region'=>$settings['region'], 'credentials'=>$credentials, 'retries'=>0,
+        'stats'=>['http'=>true, 'timer'=>true],
+        'http'=>[
+            'timeout'=>20, 'connect_timeout'=>$service === 'ses' ? 10 : 5,
+            'allow_redirects'=>false, 'proxy'=>'',
+        ],
+    ];
+    if ($multi !== null) {
+        $options['http_handler'] = new \Aws\Handler\Guzzle\GuzzleHandler(new \GuzzleHttp\Client([
+            'handler' => \GuzzleHttp\HandlerStack::create($multi),
+        ]));
+    }
     return match($service){'ses'=>new \Aws\SesV2\SesV2Client($options),'sns'=>new \Aws\Sns\SnsClient($options),'sts'=>new \Aws\Sts\StsClient($options),default=>throw new InvalidArgumentException('Unsupported AWS service.')};
 }
 function audienceSesCredentials(mysqli $db,int $audience):array
@@ -92,7 +105,8 @@ function audienceSesErrorDiagnostics(Throwable $error):array
             'connection_error'=>$error->isConnectionError(),
             'endpoint_host'=>$error->getRequest()?->getUri()->getHost(),
         ];
-        foreach (['namelookup_time','connect_time','appconnect_time','starttransfer_time','total_time','ssl_verify_result'] as $key) {
+        foreach (['namelookup_time','connect_time','appconnect_time','starttransfer_time','total_time',
+                  'ssl_verify_result','size_upload','size_download'] as $key) {
             $value = $error->getTransferInfo($key);
             if (is_int($value) || is_float($value)) $context[$key] = $value;
         }

@@ -3,6 +3,7 @@ declare(strict_types=1);
 if (getenv('DNR_INTEGRATION_TEST') !== '1' || getenv('DNR_INTEGRATION_TARGET') !== 'disposable') exit("Giving segment tests require a disposable database.\n");
 require_once __DIR__.'/audience_giving_rules_test.php';
 require_once (getenv('DNR_TEST_SOURCE_DIR') ?: __DIR__.'/../src').'/bootstrap.php';
+require_once (getenv('DNR_TEST_SOURCE_DIR') ?: __DIR__.'/../src').'/audience_giving_dashboard.php';
 $db = applicationDatabaseConnection();
 $store = new AudienceStore($db, 1, 1, 'Giving segments test');
 $suffix = bin2hex(random_bytes(5));
@@ -28,6 +29,35 @@ $match = static function(array $rule, array $expected, ?AudienceStore $scope = n
 $dateRule = ['field'=>'giving:date','operator'=>'between','value'=>'2026-03-01','end_date'=>'2026-03-31','timezone'=>'America/Chicago'];
 $period = ['period'=>'between','start_date'=>'2026-03-01','end_date'=>'2026-03-31','timezone'=>'America/Chicago'];
 $match($dateRule, ['alpha','beta','steady']);
+$recurringRule = ['field'=>'giving:recurring_payment'] + $dateRule;
+$march = givingWindow(['range'=>'custom','scope'=>'audience','start'=>$dateRule['value'],'end'=>$dateRule['end_date']],
+    new DateTimeImmutable('2026-04-03', new DateTimeZone($dateRule['timezone'])));
+$db->begin_transaction();
+try {
+    $priorRecurring = givingDashboard($store,$march)['recurringDonors'];
+    $store->write("UPDATE marketing_donations SET frequency='recurring'
+        WHERE contact_id IN (?,?) OR (contact_id=? AND amount=5)", [$people['alpha'],$people['outside'],$people['beta']]);
+    $store->write("INSERT INTO marketing_giving_schedules (audience_id,run_key,remote_id,contact_id,status,cadence,published)
+        VALUES (1,?,UUID(),?,'canceled','FREQ=MONTHLY',1),(1,?,UUID(),?,'active','FREQ=MONTHLY',1)",
+        [$suffix,$people['alpha'],$suffix,$people['never']]);
+    $match($recurringRule, ['alpha']);
+    $match(['end_date'=>'2026-03-01'] + $recurringRule, ['alpha']);
+    $match(['value'=>'2026-03-31'] + $recurringRule, ['alpha']);
+    $match(['value'=>'2026-03-02','end_date'=>'2026-03-30'] + $recurringRule, []);
+    givingRuleExpect(givingDashboard($store,$march)['recurringDonors']===$priorRecurring+1,
+        'The card counts a canceled donor with two posted payments once and excludes schedules without a payment in March');
+} finally {
+    $db->rollback();
+}
+$store->write("UPDATE marketing_donations SET payment_method='card' WHERE contact_id=? AND amount=150",[$people['alpha']]);
+$store->write("UPDATE marketing_donations SET payment_method='check',gross_cents=amount*100,fee_cents=0 WHERE contact_id=? AND amount<150",[$people['alpha']]);
+$store->write("UPDATE marketing_donations SET payment_method='card' WHERE contact_id=?",[$people['beta']]);
+$methodRule=['field'=>'giving:payment_method','operator'=>'net','value'=>'any']+$period;
+$match($methodRule, ['alpha','beta','steady']);
+$match(['value'=>'check','operator'=>'gross']+$methodRule, ['alpha']);
+$match(['value'=>'card']+$methodRule, ['beta']);
+$match(['value'=>'card','operator'=>'gross']+$methodRule, []);
+$match(['value'=>'unknown']+$methodRule, ['steady']);
 $match(['field'=>'giving:total','operator'=>'gt','value'=>'100'], ['alpha','beta']);
 $match(['field'=>'giving:total','operator'=>'gt','value'=>'210'], []);
 $match(['field'=>'giving:total','operator'=>'gte','value'=>'210'], ['alpha']);
@@ -59,6 +89,7 @@ givingRuleExpect($store->all('SELECT c.id FROM marketing_contacts c WHERE '.$rec
 $store->write("INSERT INTO marketing_audiences(name,settings_json) VALUES ('Giving segment isolation',JSON_OBJECT())");
 $other = new AudienceStore($db, (int)$db->insert_id, 1, 'Other audience');
 $match(['field'=>'giving:total','operator'=>'gte','value'=>'0'], [], $other);
+$match($methodRule, [], $other);
 $store->saveDonation($people['never'], ['donated_at'=>'2026-03-05 12:00:00','amount'=>'300.01']);
 $match($savedTree, ['alpha','never']);
 $added = $store->one('SELECT id,version FROM marketing_donations WHERE contact_id=?', [$people['never']]);

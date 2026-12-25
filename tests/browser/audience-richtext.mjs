@@ -35,7 +35,7 @@ document.querySelector('#run').onclick=async()=>{
     expect(Math.abs(undoBox.top-redoBox.top)<1&&redoBox.left>undoBox.left,'Undo and Redo remain beside one another when the toolbar wraps');host.style.width='790px';
     const boldBox=find('Bold Selection').getBoundingClientRect(),strikeBox=find('Strikethrough').getBoundingClientRect();expect(Math.abs(boldBox.top-strikeBox.top)<4,'Compact toolbar keeps Strikethrough on the first line');host.style.width='';
     const font=find('Selected Text Font');
-    const selectRange=(start,end=start)=>{rich.focus();const range=document.createRange();range.setStart(start,0);range.setEnd(end,end.childNodes.length);const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);document.dispatchEvent(new Event('selectionchange'));};
+    const selectRange=(start,end=start)=>{start.closest('.designer-rich-text').focus();const range=document.createRange();range.setStart(start,0);range.setEnd(end,end.childNodes.length);const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);document.dispatchEvent(new Event('selectionchange'));};
     await select('Alpha');expect(font.value==='Arial','Font field reflects the inherited system font');
     selectRange(rich.querySelector('p'));expect(font.value==='Arial','Nested bold text does not make a uniform font selection mixed');
     await select('Serif selection');expect(font.value==='Georgia','Font field reflects an inline font');
@@ -114,6 +114,34 @@ document.querySelector('#run').onclick=async()=>{
       while((node=walker.nextNode())){const start=node.textContent.indexOf(word);if(start<0)continue;const range=document.createRange();range.setStart(node,start);range.setEnd(node,start+word.length);const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);document.dispatchEvent(new Event('selectionchange'));return node;}
       throw Error('Formatting text missing: '+word);
     };
+    const original='<p>Meet <strong>our</strong> <a href="https://example.org/book">new book</a> today.</p><p>Next line</p>';
+    const quoted={type:'text',html:original};
+    const quoteEditor=mountFormat(quoted),quotes=find('Wrap Selection in Curly Quotes');
+    expect(quotes.disabled,'Curly quotes require selected text');
+    for(const width of [320,790]){
+      host.style.width=width+'px';
+      expect(Math.abs(quotes.getBoundingClientRect().top-find('Bold Selection').getBoundingClientRect().top)<4,'Curly quotes stay in the first row at '+width+'px');
+    }
+    host.style.width='';
+    selectText(quoteEditor,' ');expect(quotes.disabled,'Whitespace alone cannot be quoted');
+    selectText(quoteEditor,'new book');quotes.click();
+    expect(quoted.html===original.replace('new book','“new book”')&&quoted.text.includes('“new book”'),'Quotes preserve the link and update HTML and plain text');
+    expect(window.getSelection().toString()==='new book','The original phrase remains selected between the marks');
+    find('Undo Text Change').click();
+    expect(quoted.html===original&&quotes.disabled,'One undo removes both quotes and clears the selection');
+    find('Redo Text Change').click();
+    expect(quoted.html.includes('“new book”'),'One redo restores both marks');
+    find('Undo Text Change').click();
+    const phrase=document.createRange(),paragraph=quoteEditor.firstChild;
+    phrase.setStart(paragraph.firstChild,4);phrase.setEnd(paragraph.lastChild,1);
+    window.getSelection().removeAllRanges();window.getSelection().addRange(phrase);document.dispatchEvent(new Event('selectionchange'));
+    quotes.click();
+    expect(quoted.html===original.replace('our','“our').replace('new book','new book”'),'Mixed formatting survives with neighboring spaces outside the quotes');
+    find('Undo Text Change').click();
+    selectRange(quoteEditor.firstChild,quoteEditor.lastChild);quotes.click();
+    expect(quoted.html===original.replace('Meet','“Meet').replace('line','line”'),'A multi-paragraph selection receives one pair and keeps its structure');
+    find('Edit Text HTML Source').click();expect(quotes.disabled,'Source mode disables curly quotes');
+    find('Edit Text HTML Source').click();expect(quotes.disabled,'Closing source mode requires a new selection');
     for(const [tag,size]of [['h1',32],['h2',28],['h3',24],['h4',20]]){
       const heading={type:'heading',headingLevel:1,text:'Saved heading',html:'<p><span style="font-size:30px;font-weight:normal">Saved heading</span></p>'};
       let editor=mountFormat(heading);selectText(editor,'Saved heading');find('Formatting Style').value=tag;find('Formatting Style').dispatchEvent(new Event('change'));

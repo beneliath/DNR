@@ -816,6 +816,25 @@ function smtpTlsStreamContext($host)
     return stream_context_create(['ssl' => $ssl_options]);
 }
 
+/** Format one sender for both the MIME From header and the SES sender field. */
+function smtpFromMailbox(string $address, string $name): string
+{
+    if (preg_match('/[\r\n\x00]/', $address . $name) || !mb_check_encoding($name, 'UTF-8')) {
+        throw new InvalidArgumentException('Invalid email sender.');
+    }
+    if ($name === '') return $address;
+
+    // Each RFC 2047 encoded word must fit in 75 characters, including its wrapper.
+    $words = [];
+    $offset = 0;
+    while ($offset < strlen($name)) {
+        $chunk = mb_strcut($name, $offset, 45, 'UTF-8');
+        $words[] = '=?UTF-8?B?' . base64_encode($chunk) . '?=';
+        $offset += strlen($chunk);
+    }
+    return implode(' ', $words) . ' <' . $address . '>';
+}
+
 /** Build the same complete MIME message for preflight and actual SMTP delivery. */
 function smtpMessageData(string $from, string $fromName, string $recipient, string $subject, string $body, string $replyTo = '', ?string $htmlBody = null, ?array $visibleRecipients = null, ?string $messageId = null, array $attachments = [], array $listHeaders = [], ?string $recipientName = null): string
 {
@@ -828,11 +847,11 @@ function smtpMessageData(string $from, string $fromName, string $recipient, stri
     $listLines = []; foreach ($listHeaders as $key => $value) $listLines[] = $key . ': ' . $value;
     $messageId ??= '<' . bin2hex(random_bytes(24)) . '@dnr.invalid>';
     $encoded_subject = '=?UTF-8?B?' . base64_encode((string) $subject) . '?=';
-    $encoded_name = '=?UTF-8?B?' . base64_encode($fromName) . '?=';
+    $fromMailbox = smtpFromMailbox($from, $fromName);
     $replyToHeader = $replyTo !== '' ? 'Reply-To: <' . $replyTo . '>' : '';
     $content = smtpMessageContent($body, $htmlBody, $attachments);
     $message = smtpNormalizeLineEndings(implode("\n", [
-        'From: ' . $encoded_name . ' <' . $from . '>',
+        'From: ' . $fromMailbox,
         ...($recipientName !== null && $recipientName !== '' && $visibleRecipients === null ? ['To: =?UTF-8?B?' . base64_encode($recipientName) . '?= <' . normalizeAccountEmail($recipient) . '>'] : smtpRecipientHeaders($recipient, $visibleRecipients)),
         ...$listLines,
         ...($replyToHeader !== '' ? [$replyToHeader] : []),

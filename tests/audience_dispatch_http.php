@@ -41,7 +41,8 @@ audienceHttpExpect(processAudienceCampaignDelivery($conn,20,$adapter)===0&&!$rec
 $opPath='audience.php?view=campaign-delivery&id='.$dispatchId;
 $op=static function(string $operation)use($editor,$token,$campaignStore,$dispatchId,$opPath){$j=$campaignStore->campaignDelivery($dispatchId);return $editor($opPath,['csrf_token'=>$token,'action'=>'campaign_delivery_operation','id'=>$dispatchId,'version'=>$j['version'],'operation'=>$operation]);};
 audienceHttpExpect($op('pause')['status']===302&&$campaignStore->campaignDelivery($dispatchId)['state']==='paused','Schedule can pause');
-audienceHttpExpect(str_contains($editor($opPath)['body'],'<strong>6</strong><span>Eligible Now</span>'),'A paused schedule still shows its current audience before sending');
+$pausedPage=$editor($opPath)['body'];
+audienceHttpExpect(str_contains($pausedPage,'<strong>6</strong><span>Eligible Now</span>')&&!str_contains($pausedPage,'<progress '),'A paused schedule shows its current audience without progress before sending');
 audienceHttpExpect(processAudienceCampaignDelivery($conn,20,$adapter)===0,'Paused schedule does not dispatch');
 audienceHttpExpect($op('resume')['status']===302&&$campaignStore->campaignDelivery($dispatchId)['state']==='scheduled','Resume preserves future due time');
 audienceHttpExpect($op('cancel')['status']===302&&$campaignStore->campaign($dispatchId)['status']==='draft','Unstarted cancelled schedule returns to editable draft');
@@ -77,11 +78,21 @@ $attempts=[];$adapter=static function(array $m)use(&$received,&$attempts):string
 $beforeProgress=$campaignStore->campaignDelivery($dispatchId);processAudienceCampaignDelivery($conn,1,$adapter);audienceHttpExpect($campaignStore->campaignDelivery($dispatchId)['version']===$beforeProgress['version'],'Recipient progress does not invalidate pause controls');
 processAudienceCampaignDelivery($conn,20,$adapter);$counts=$campaignStore->campaignDeliveryCounts($jobId);
 audienceHttpExpect(($counts['suppressed']??0)==3&&($counts['uncertain']??0)==1&&($counts['accepted']??0)==1&&($counts['queued']??0)==1,'Current consent, archive and changed email suppress snapshotted recipients');
+$progressPage=$editor($opPath)['body'];
+audienceHttpExpect(str_contains($progressPage,'83.3% complete, 5 of 6 processed')&&str_contains($progressPage,'<b>0.02</b> messages/sec'),
+    'Progress includes all processed outcomes while velocity counts only the one recent acceptance');
+audienceHttpExpect($otherStore->campaignDeliveryRate($jobId)===0.0,'Delivery rates cannot cross audiences');
+$conn->begin_transaction();
+try{
+    $conn->execute_query("UPDATE marketing_campaign_recipients SET accepted_at=UTC_TIMESTAMP()-INTERVAL 60 SECOND WHERE delivery_id=? AND state='accepted'",[$jobId]);
+    audienceHttpExpect($campaignStore->campaignDeliveryRate($jobId)===0.0,'An idle delivery drops to zero after 60 seconds');
+}finally{$conn->rollback();}
 $conn->execute_query('UPDATE marketing_campaign_recipients SET next_attempt_at=UTC_TIMESTAMP() WHERE delivery_id=?',[$jobId]);processAudienceCampaignDelivery($conn,20,$adapter);$counts=$campaignStore->campaignDeliveryCounts($jobId);
 audienceHttpExpect(($counts['accepted']??0)==2&&($attempts['dispatch3@example.test']??0)===1&&($attempts['dispatch4@example.test']??0)===2,'Only a known pre-DATA failure retries; ambiguous SMTP acceptance does not');
 audienceHttpExpect(processAudienceCampaignDelivery($conn,20,$adapter)===0&&count($received)===2,'Completed recipients never replay');
 audienceHttpExpect($campaignStore->campaignDelivery($dispatchId)['state']==='completed','Queue reaches durable completion');
 $page=$editor($opPath);audienceHttpExpect($page['status']===200&&str_contains($page['body'],'Accepted by SES')&&str_contains($page['body'],'Uncertain')&&!preg_match('/Warning:|Fatal error:/',$page['body']),'Status screen shows truthful counts and uncertainty');
+audienceHttpExpect(str_contains($page['body'],'100.0% complete, 6 of 6 processed'),'The bar reaches completion after the final retry');
 foreach($received as$m)audienceHttpExpect(str_contains($m['text'],'Unsubscribe:')&&str_contains($m['text'],'123 Dispatch Fixture Road')&&$m['message_id']!==''&&$m['subject']!=='Hello *|FNAME|*','Every accepted message has personalized content, Brand Kit address, footer and stable ID');
 $revokedId=$makeDispatch('Revoked sender fixture',false);$v=$campaignStore->campaign($revokedId)['version'];$rev=$campaignStore->reviewCampaignDispatch($revokedId,$dispatchAudience,$dispatchBase);$revJob=$campaignStore->confirmCampaignDispatch($revokedId,(int)$v,$rev['proof'],$dispatchAudience,$dispatchBase);
 $conn->query("UPDATE marketing_ses_settings SET check_state='attention' WHERE audience_id=1");processAudienceCampaignDelivery($conn,20,$adapter);

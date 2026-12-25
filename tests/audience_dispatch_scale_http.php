@@ -105,6 +105,33 @@ try{
     $scaleSnapshot=json_decode(\Dnr\Security\ApplicationKey::open($scaleDelivery['snapshot_ciphertext']),true);
     audienceHttpExpect($campaignStore->campaign($scaleId)['draft_json']===$scaleSaved&&$scaleSnapshot['draft']['design']===json_decode($scaleSaved,true)['design'],'Large confirmation preserves the complete saved newsletter and frozen design');
     audienceHttpExpect($editor($scalePath,$scaleConfirm)['status']===302&&(int)$campaignStore->one('SELECT COUNT(*) n FROM marketing_campaign_deliveries WHERE campaign_id=?',[$scaleId])['n']===1&&(int)$campaignStore->one('SELECT COUNT(*) n FROM marketing_campaign_recipients WHERE delivery_id=?',[$scaleDeliveryId])['n']===$scaleCount,'Retrying large confirmation cannot create duplicate deliveries or recipients');
+    // Put nearly the whole campaign behind the cursor. The old ORDER BY id
+    // walked all the preceding receipts again for every single claim.
+    // Include the initial simulated acceptance when setting up the rolling window.
+    $conn->execute_query("UPDATE marketing_campaign_recipients SET state='accepted',accepted_at=UTC_TIMESTAMP()-INTERVAL 2 MINUTE
+        WHERE delivery_id=? AND state IN ('queued','accepted') ORDER BY id LIMIT ".($scaleCount-25),[$scaleDeliveryId]);
+    $conn->execute_query("UPDATE marketing_campaign_recipients SET accepted_at=UTC_TIMESTAMP()-INTERVAL 10 SECOND
+        WHERE delivery_id=? AND state='accepted' ORDER BY id DESC LIMIT 798",[$scaleDeliveryId]);
+    $scaleRate=$campaignStore->campaignDeliveryRate($scaleDeliveryId);
+    audienceHttpExpect($scaleRate===13.3,"Expected 13.3 messages/sec from the 798 recent acceptances for this delivery, got $scaleRate");
+    $plan=$conn->execute_query('EXPLAIN '.AUDIENCE_CAMPAIGN_CLAIM_SQL,[$scaleDeliveryId])->fetch_assoc();
+    audienceHttpExpect($plan['key']==='audience_id'&&!str_contains($plan['Extra']??'','filesort'),'The claim uses the ordered audience/delivery/state/due-time index');
+    $counters=static fn()=>array_column($conn->query("SHOW SESSION STATUS WHERE Variable_name IN ('Bytes_sent','Handler_read_next')")->fetch_all(MYSQLI_ASSOC),'Value','Variable_name');
+    $conn->begin_transaction();
+    $before=$counters();
+    $conn->execute_query(AUDIENCE_CAMPAIGN_CLAIM_SQL,[$scaleDeliveryId])->fetch_assoc();
+    $after=$counters();
+    $conn->rollback();
+    $claimScans=$after['Handler_read_next']-$before['Handler_read_next'];
+    audienceHttpExpect($claimScans<10,"The late claim walked $claimScans additional rows");
+    $before=$counters();
+    $processed=processAudienceCampaignDelivery($conn,12,static fn()=>'accepted');
+    $after=$counters();
+    $bytes=$after['Bytes_sent']-$before['Bytes_sent'];
+    $scanned=$after['Handler_read_next']-$before['Handler_read_next'];
+    audienceHttpExpect($processed===12&&$bytes<strlen($scaleDelivery['snapshot_ciphertext'])*2,'A batch loads the large frozen snapshot only once');
+    audienceHttpExpect($scanned<$scaleCount,"Batch read $scanned index entries across all tables");
+    echo "Late campaign batch processed $processed recipients with $scanned index advances and $bytes database bytes.\n";
     $campaignStore->campaignDeliveryOperation($scaleId,(int)$campaignStore->campaignDelivery($scaleId)['version'],'cancel');
     echo sprintf("Large scheduled campaign: %d estimated recipients scheduled over HTTP in %.3f seconds; %d SELECTs / %d INSERTs before late-error rollback; peak PHP %d bytes; %d checks passed.\n",$scaleCount,$seconds,$selects,$inserts,memory_get_peak_usage(true),$checks-$scaleStart);
 }catch(Throwable $error){

@@ -143,6 +143,64 @@
     }
   },
   {
+    "id": "archived-search",
+    "chapter": 1,
+    "title": "Find active and archived connections together",
+    "route": "audience.php?view=contacts",
+    "web_example": true,
+    "actions": [
+      {
+        "op": "click",
+        "selector": "[data-global-search-open]"
+      },
+      {
+        "op": "fill",
+        "selector": "#workspace-search-input",
+        "value": "Ashford"
+      },
+      {
+        "op": "scroll",
+        "selector": "#audience-search a[href*=\"reply_email=\"]"
+      }
+    ],
+    "focus": "#audience-search[open]",
+    "frame_focus": true,
+    "steps": [
+      "Enter Ashford in Search MessageMonkey. Nora and Sam both have an email subscription. The Archived badge identifies Sam’s record.",
+      "Select Sam’s address to inspect the profile. To see all matches in one list, choose View Active Connections or View Archived Connections.",
+      "Archived Connection beside a note or email describes the person. Select the result to read the note or message."
+    ],
+    "file": "screenshots/archived-search.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1280,
+        "height": 1000
+      },
+      "clip_css": {
+        "x": 162,
+        "y": 0,
+        "width": 956,
+        "height": 796
+      },
+      "theme": "light",
+      "captured_at": "2026-12-24",
+      "dpi": 460,
+      "native_pixels": [
+        4581,
+        3814
+      ],
+      "sha256": "c4bbe89ec35d629454b4ced09f44ba060d46aac75cfe22d473c5bb467c301187"
+    },
+    "clip": {
+      "x": 162,
+      "y": 0,
+      "width": 956,
+      "height": 796
+    }
+  },
+  {
     "id": "manual",
     "chapter": 1,
     "title": "Find guidance in the online manual",
@@ -371,7 +429,7 @@
     "title": "Review a connection profile",
     "route": "audience.php?view=contact&id=1",
     "steps": [
-      "Check the name and email address. Read the badge on each tab to see the number of saved notes, linked conversations and individual donations.",
+      "Check the Active badge beside Connection Profile. The numbers on Notes, Correspondence and Giving count saved notes, linked conversations and individual donations.",
       "Overview starts with All Activity for the Last 90 Days, newest first. Choose Chronological to read from the earliest event.",
       "Use Filtered By to select several event types. Use Range to include older activity. Only the event count changes."
     ],
@@ -390,13 +448,13 @@
         "height": 750
       },
       "theme": "light",
-      "captured_at": "2026-12-21",
+      "captured_at": "2026-12-24",
       "dpi": 460,
       "native_pixels": [
         5942,
         3594
       ],
-      "sha256": "e145a97e3ea916d248ab5cbcb8a147aac52094e7163985324938946997d92f34"
+      "sha256": "c55f4d4e0747f51a4a1eb17cd68ff8dff95fa833998b66a7de2e05294635aaf7"
     },
     "viewport": {
       "width": 1510,
@@ -409,6 +467,51 @@
       "height": 750
     },
     "web_example": true
+  },
+  {
+    "id": "profile-archived",
+    "chapter": 3,
+    "title": "Check archive status before contacting someone",
+    "route": "audience.php?view=contact&id=103",
+    "web_example": true,
+    "viewport": {
+      "width": 1510,
+      "height": 1000
+    },
+    "clip": {
+      "x": 256,
+      "y": 71,
+      "width": 1240,
+      "height": 525
+    },
+    "steps": [
+      "Check the Archived badge beside Connection Profile. Sam’s profile still shows Subscribed because archiving preserves the email permission record.",
+      "Archived connections are excluded from campaigns. You can still review their previous notes and correspondence if your role allows it.",
+      "To return a record to the active audience, choose Actions, then Unarchive. Check Subscription Status again before sending. Restoring the record preserves any opt-out."
+    ],
+    "file": "screenshots/profile-archived.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1510,
+        "height": 1000
+      },
+      "clip_css": {
+        "x": 256,
+        "y": 71,
+        "width": 1240,
+        "height": 525
+      },
+      "theme": "light",
+      "captured_at": "2026-12-24",
+      "dpi": 460,
+      "native_pixels": [
+        5942,
+        2516
+      ],
+      "sha256": "272fcac6b10e322d37b4498886e87e409a4aa1a69f33324ff00268da3c4f230f"
+    }
   },
   {
     "id": "correspondence",
@@ -1121,6 +1224,72 @@
     ]
   },
   {
+    "id": "bulk-tag",
+    "chapter": 4,
+    "title": "Create a tag for selected connections",
+    "route": "audience.php?view=contacts",
+    "web_example": true,
+    "actions": [
+      {
+        "op": "check",
+        "selector": "[data-connection-row]:nth-child(1) [data-person-select]"
+      },
+      {
+        "op": "check",
+        "selector": "[data-connection-row]:nth-child(2) [data-person-select]"
+      },
+      {
+        "op": "click",
+        "selector": "[data-open-dialog=\"bulk-people\"]"
+      },
+      {
+        "op": "click",
+        "selector": "#bulk-people [data-switch-tag]"
+      },
+      {
+        "op": "fill",
+        "selector": "#bulk-selection-tag-new",
+        "value": "Winter volunteers"
+      }
+    ],
+    "focus": "#bulk-people[open]",
+    "frame_focus": true,
+    "steps": [
+      "Select the connections, open Actions and choose Add Tag. Check the selection count before you continue.",
+      "Choose + New Tag and type a name. Create & Apply Tag adds the new tag and keeps existing assignments.",
+      "If the name matches an active tag, choose Apply Existing Tag to reuse it. To paste addresses instead, open Audience, then Tags and Bulk Tag."
+    ],
+    "file": "screenshots/bulk-tag.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1280,
+        "height": 1000
+      },
+      "clip_css": {
+        "x": 388,
+        "y": 283,
+        "width": 504,
+        "height": 434
+      },
+      "theme": "light",
+      "captured_at": "2026-12-24",
+      "dpi": 460,
+      "native_pixels": [
+        2415,
+        2080
+      ],
+      "sha256": "aa911e7549338c1872601c31040770454e244f40105c19e594bccae833cb0abe"
+    },
+    "clip": {
+      "x": 388,
+      "y": 283,
+      "width": 504,
+      "height": 434
+    }
+  },
+  {
     "id": "groups",
     "chapter": 4,
     "title": "Manage subscriber interest groups",
@@ -1292,7 +1461,7 @@
     "title": "Manage email drafts and previous campaigns",
     "route": "audience.php?view=campaigns",
     "steps": [
-      "Search or filter the list by the scope you need.",
+      "Search by name or filter by status. Open the date column menu to sort by dates or alphabetically. The adjacent arrow reverses the order.",
       "Open a draft to continue its checklist, or create a new campaign. The Campaigns heading stays visible while you scroll. Sent campaigns remain locked from editing.",
       "After duplicating a campaign, recheck recipients, sender, dates, and links."
     ],
@@ -1308,16 +1477,16 @@
         "x": 240,
         "y": 68,
         "width": 1760,
-        "height": 752
+        "height": 694
       },
       "theme": "light",
-      "captured_at": "2026-12-14",
+      "captured_at": "2026-12-24",
       "dpi": 460,
       "native_pixels": [
         8433,
-        3603
+        3325
       ],
-      "sha256": "cc024880bf8632b6ef634ea9fece07e8134c1df276b12e2f346627bffd33d247"
+      "sha256": "02cbabc8af11501963a435fcf01909a30478ca02c0e8f1c8511a5225454f2c82"
     },
     "viewport": {
       "width": 2000,
@@ -1327,8 +1496,14 @@
       "x": 240,
       "y": 68,
       "width": 1760,
-      "height": 752
-    }
+      "height": 694
+    },
+    "actions": [
+      {
+        "op": "click",
+        "selector": "[popovertarget=\"campaign-sort\"]"
+      }
+    ]
   },
   {
     "id": "checklist",
@@ -1477,7 +1652,7 @@
     "route": "audience.php?view=designer&kind=campaign&id=1",
     "steps": [
       "Select a block in the email preview to open its content controls.",
-      "Use block and design settings for typography, spacing, images, and buttons.",
+      "Use the toolbar to format selected text. To enclose a phrase in quotation marks, select it and choose Wrap Selection in Curly Quotes on the top row.",
       "Use Undo or Redo when needed, then Save and review the saved state."
     ],
     "file": "screenshots/designer.png",
@@ -2528,7 +2703,7 @@
     "steps": [
       "Turn on Hide Internal Notes to see the two emails. The badges still count all three notes and both emails. Turn the switch off to see the full history.",
       "Select the three dots below the reply to read the quoted message from your team. Select them again to hide it.",
-      "Choose Add an Internal Note to write to your team. Choose Reply to write to the audience connection. Check the recipient and any saved draft before you send."
+      "Choose Reply to write to the connection. Check the recipient before choosing Continue in Send Message. Use Add an Internal Note to write to your team."
     ],
     "file": "screenshots/conversation.png",
     "capture": {
@@ -3008,8 +3183,8 @@
     "route": "audience.php?view=analytics&section=giving",
     "steps": [
       "Choose a Period and comparison, then select Apply. Last 90 Days is the default. For a single day, choose Today or set matching Custom Dates.",
-      "Compare net and gross amounts with the period beneath each total. Check the notices for pending ACH gifts and gifts without a matching audience address.",
-      "Check how many gifts have fee details. Partial indicates that gross giving and processing fees cover fewer gifts than net giving."
+      "Select anywhere on Donations to see the donors for this period in a new tab. Each matching connection appears once, even when they gave several times.",
+      "Check the notes for pending ACH payments and unmatched gifts. Partial means that only some gifts have the fee details needed for gross totals."
     ],
     "viewport": {
       "width": 1960,
@@ -3037,14 +3212,20 @@
         "height": 495
       },
       "theme": "light",
-      "captured_at": "2026-12-19",
+      "captured_at": "2026-12-24",
       "dpi": 460,
       "native_pixels": [
         6507,
         2372
       ],
-      "sha256": "d9219b889007e52a355ef23c75834f03f6cbe8a5a26e88178c3d4a0d349a163b"
-    }
+      "sha256": "b70c1c8fe5923089f60941e8bb2fc64000ce3dee2bf9de5383cb1d6d40a5a99d"
+    },
+    "actions": [
+      {
+        "op": "hover",
+        "selector": "#giving-summary a.giving-segment"
+      }
+    ]
   },
   {
     "id": "giving-today",
@@ -3146,6 +3327,65 @@
     }
   },
   {
+    "id": "giving-payment-donors",
+    "chapter": 12,
+    "title": "Find donors by payment method",
+    "route": "audience.php?view=analytics&section=giving",
+    "steps": [
+      "Choose Net for all matching gifts or Gross for gifts with recorded gross amounts and fees. Each percentage is a share of the amount shown on the chart.",
+      "Hover over Card or its slice. The slice moves outward and the label lights up. Click either one, or tab to the label and press Enter, to open the matching connections in a new tab.",
+      "Check the method and date range above the list. Choose Edit Filters to change the rule or Save as Segment to reuse it. Donors who used several payment methods can appear in several lists."
+    ],
+    "viewport": {
+      "width": 2240,
+      "height": 1080
+    },
+    "actions": [
+      {
+        "op": "scroll",
+        "selector": ".giving-methods",
+        "offset": 180
+      },
+      {
+        "op": "hover",
+        "selector": ".giving-method-chart:visible .giving-method-label.giving-method-card"
+      }
+    ],
+    "focus": ".giving-methods",
+    "focus_offset_css": 180,
+    "frame_focus": true,
+    "web_example": true,
+    "file": "screenshots/giving-payment-donors.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 2240,
+        "height": 1080
+      },
+      "clip_css": {
+        "x": 1636,
+        "y": 168,
+        "width": 552,
+        "height": 408
+      },
+      "theme": "light",
+      "captured_at": "2026-12-24",
+      "dpi": 460,
+      "native_pixels": [
+        2645,
+        1955
+      ],
+      "sha256": "ce6c95721c620f815d4c7dc4ab9aeee4f60572cfecffbd53a0d286f8e477a698"
+    },
+    "clip": {
+      "x": 1636,
+      "y": 168,
+      "width": 552,
+      "height": 408
+    }
+  },
+  {
     "id": "giving-trend-gifts",
     "chapter": 12,
     "title": "Open a gift from Giving Over Time",
@@ -3207,21 +3447,21 @@
     "id": "giving-donors",
     "chapter": 12,
     "title": "Find first-time and returning donors",
-    "route": "audience.php?view=analytics&section=giving&cohort=first",
+    "route": "audience.php?view=analytics&section=giving&cohort=first#giving-donors",
     "steps": [
-      "The Donor Retention cards stay visible when the list is closed. Select First-Time Donors to open the list of people who made their first recorded gift in the selected period.",
+      "Under Donor Activity & Communication in Selected Period, select First-Time Donors to see who made their first recorded gift during the period.",
       "Retained Donors gave in both periods. Lapsed Donors gave in the comparison period only. The retention percentage uses all donors in the comparison period as its denominator.",
-      "Choose a connection to see its history. To reuse the group, choose Open in Connections to Save as a Segment and review the matching filters."
+      "Choose a connection to see its history. To reuse the group, open the matching connections, review the filters and choose Save as Segment."
     ],
     "viewport": {
-      "width": 1570,
-      "height": 1040
+      "width": 1850,
+      "height": 1400
     },
     "clip": {
-      "x": 260,
-      "y": 168,
-      "width": 1290,
-      "height": 800
+      "x": 564,
+      "y": 341,
+      "width": 1251,
+      "height": 820
     },
     "focus": "#giving-donors",
     "focus_offset_css": 180,
@@ -3230,34 +3470,35 @@
       "source": "Native browser PNG; no resizing or sharpening",
       "device_scale_factor": 4.791666666666667,
       "viewport_css": {
-        "width": 1570,
-        "height": 1040
+        "width": 1850,
+        "height": 1400
       },
       "clip_css": {
-        "x": 260,
-        "y": 168,
-        "width": 1290,
-        "height": 800
+        "x": 564,
+        "y": 341,
+        "width": 1251,
+        "height": 820
       },
       "theme": "light",
-      "captured_at": "2026-12-19",
+      "captured_at": "2026-12-24",
       "dpi": 460,
       "native_pixels": [
-        6181,
-        3833
+        5994,
+        3929
       ],
-      "sha256": "64bcc5cf7e2830a8b36a31148fe64c645f1303a8643f4d16283bcfe4d2ae9476"
-    }
+      "sha256": "85836a4b58b25934e5fdd6c31c6f0679f17ae67b4cfb9ecc12fc9a1c745f0405"
+    },
+    "frame_focus": true
   },
   {
     "id": "giving-recurring",
     "chapter": 12,
-    "title": "Review recurring gifts and projections",
+    "title": "Find donors who made a recurring payment",
     "route": "audience.php?view=analytics&section=giving&schedule_page=1",
     "steps": [
-      "Expand Recurring Gifts to see each current schedule. Check its status, amount, frequency, fund, start date and next gift.",
-      "Only active schedules with a known amount and frequency contribute to the monthly and annual estimates. These amounts are before fees. Actual receipts may differ.",
-      "Open the connection to compare its recorded gifts with the schedule. To find similar schedules later, use the Recurring Giving rules in Connections."
+      "Select Recurring Donors to open the matching connections in a new tab. The dates below the count show the payment period.",
+      "Check Recurring Payment Date in the new tab. A donor who made several posted recurring payments appears once, even if the schedule was later canceled.",
+      "Expand Recurring Gifts to inspect schedules. The monthly and annual projections use eligible active schedules at the last sync, before fees."
     ],
     "viewport": {
       "width": 1850,
@@ -3267,7 +3508,7 @@
       "x": 564,
       "y": 168,
       "width": 1251,
-      "height": 818
+      "height": 927
     },
     "focus": "#giving-recurring",
     "focus_offset_css": 180,
@@ -3283,18 +3524,30 @@
         "x": 564,
         "y": 168,
         "width": 1251,
-        "height": 818
+        "height": 927
       },
       "theme": "light",
-      "captured_at": "2026-12-19",
+      "captured_at": "2026-12-24",
       "dpi": 460,
       "native_pixels": [
         5994,
-        3920
+        4442
       ],
-      "sha256": "c8e5e119fbf262191663e9d551029e1122f909b4b89069247434620cb5d4f057"
+      "sha256": "e5f7c7048ed4f71c32f0392b0f2c00a95dd6f97903455ccd57e0c0ada33753a5"
     },
-    "frame_focus": true
+    "frame_focus": true,
+    "actions": [
+      {
+        "op": "scroll",
+        "selector": "#giving-recurring",
+        "offset": 180
+      },
+      {
+        "op": "hover",
+        "selector": "#giving-recurring a.giving-segment"
+      }
+    ],
+    "web_example": true
   },
   {
     "id": "giving-breakdowns",
@@ -3837,7 +4090,7 @@
     "focus": "label[for=\"setting-hard-bounce-threshold\"]",
     "steps": [
       "Choose Consecutive Hard Bounces Before Cleaning. The allowed range is 1 through 5; 1 (Default) cleans after the first permanent bounce.",
-      "Keep 1 to avoid repeated attempts to an undeliverable address. Read the sender-reputation caution before restoring a Cleaned connection.",
+      "Keep the default of 1 to avoid repeated attempts. In Connections, select Cleaned and choose Review Next to check flagged addresses with a recent successful delivery.",
       "Automatically Archive Connections on Unsubscribe is a separate setting. Save Audience Defaults to apply your choices."
     ],
     "file": "screenshots/audience-bounce-cleaning.png",

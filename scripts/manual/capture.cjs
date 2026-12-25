@@ -33,6 +33,7 @@ function route(s){
  let u=new URL(s.route,base+'/');const file=u.pathname.slice(1);
  const ids={'view_inquiry.php':f.inquiry,'edit_inquiry.php':f.inquiry,'convert_inquiry.php':f.inquiry,'compose_inquiry_email.php':f.inquiry,'view_engagement.php':f.event,'edit_engagement.php':f.event,'close_engagement.php':f.event,'view_organization.php':f.org,'edit_organization.php':f.org,'view_contact.php':f.contact,'edit_contact.php':f.contact,'view_speaker.php':f.speaker,'edit_speaker.php':f.speaker,'edit_task.php':f.task,'inbound_mail.php':f.mail,'map_pin.php':f.event,'edit_email_template.php':x.template,'edit_user.php':x.target_user,'view_standard_task.php':x.standard,'reimbursement_request.php':x.request,'reimbursement_submit.php':x.request,'reimbursement_expense.php':(x.expenses || [])[2]};
  if(ids[file] && s.id!=='reply-task-edit')u.searchParams.set('id',ids[file]);
+ if(s.id==='task-closeout')u.searchParams.set('id',f.closeout_task);
  if(['final-report','financial-history','financial-correction'].includes(s.id))u.searchParams.set('id',x.past_event);
  if(s.id==='inquiry-archive')u.searchParams.set('id',x.archived_inquiry);
  if(s.id==='reimbursement-delivery')u.searchParams.set('id',x.submitted);
@@ -111,7 +112,7 @@ const targets={
    const mapFigure=s.id==='map'||s.id==='map-pin';
    const mapVisible=mapFigure||s.id==='map-pending-filters';
    const statisticsFigure=['media-statistics','speaker-statistics'].includes(s.id);
-   const height=s.id==='map-pin'?1440:mapFigure?1380:s.id==='task-form'||statisticsFigure?1240:1000;
+   const height=s.id==='map-pin'?1440:mapFigure?1380:['task-form','task-closeout'].includes(s.id)||statisticsFigure?1240:1000;
    await page.setViewportSize({width:mobile?390:mapFigure?Math.max(width,1600):width,height:mobile?844:height});
    await page.mouse.move(0,0);
    const requiresUnlock=s.elevated===true;
@@ -331,6 +332,14 @@ const targets={
     const last=rows.filter(bottom=>bottom>clip.y&&bottom<=clip.y+clip.height).pop();
     if(last&&rows.some(bottom=>bottom>clip.y+clip.height))clip.height=Math.floor(last-clip.y);
     else if(!last&&rows[0]>clip.y&&rows[0]<=page.viewportSize().height)clip.height=Math.ceil(rows[0]-clip.y);
+   }
+   if(s.id==='task-closeout'){
+    const first=await page.locator('.form-section:has(#task-closeout-engagement)').boundingBox();
+    const last=page.locator('.form-section:has(#task-assignee)');
+    await last.getByRole('link',{name:'Financial Closeout',exact:true}).waitFor({state:'visible'});
+    const end=await last.boundingBox();
+    clip={x:Math.floor(first.x-8),y:Math.floor(first.y-8),width:Math.ceil(first.width+16),height:Math.ceil(end.y+end.height-first.y+16)};
+    if(clip.y<0||clip.y+clip.height>height)throw Error('The task and closeout instructions must both fit.');
    }
    if(s.id==='reply-task-edit'){
     const panel=page.locator('.form-section:has(#task-details)');

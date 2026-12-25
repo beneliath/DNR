@@ -2,6 +2,50 @@ import {$, $$, el, button, setValue, hidden, request, workspaceUrl, bindPopoverP
 import {initializeSegmentBuilder} from './segments.mjs';
 import {initializeConnectionBriefing} from './connection-briefing.mjs';
 
+function initializeBulkTagPicker(picker) {
+    const form = picker.closest('form'), operation = form.elements.operation;
+    const select = $('select', picker), input = $('input', picker), label = $('label', picker);
+    const toggle = $('[data-switch-tag]', picker), help = $('[data-new-tag-help]', picker);
+    const submit = $('button.primary', form), originalText = submit.textContent;
+    const description = $('[data-bulk-description]', form);
+    const existing = new Set($$('option[value]:not([data-archived])', select)
+        .filter(option => option.value).map(option => option.textContent.trim().toLowerCase()));
+    const updateName = () => {
+        const match = existing.has(input.value.trim().toLowerCase());
+        submit.textContent = match ? 'Apply Existing Tag' : 'Create & Apply Tag';
+        help.textContent = match ? 'This tag already exists. It will be reused.' : 'Other tags on these connections will stay in place.';
+    };
+    const render = create => {
+        const action = operation.value;
+        picker.hidden = !['tag', 'untag'].includes(action);
+        toggle.hidden = action !== 'tag';
+        create = create && action === 'tag';
+        for (const option of $$('option[data-archived]', select)) {
+            option.hidden = option.disabled = action === 'tag';
+            if (option.disabled && option.selected) select.value = '';
+        }
+        select.hidden = select.disabled = picker.hidden || create;
+        select.required = !select.disabled;
+        input.hidden = input.disabled = help.hidden = !create;
+        input.required = create;
+        label.htmlFor = create ? input.id : select.id;
+        label.textContent = create ? 'New Tag Name' : 'Tag';
+        toggle.firstElementChild.hidden = create;
+        toggle.lastElementChild.textContent = create ? 'Use Existing Tag' : 'New Tag';
+        if (description) description.hidden = create;
+        if (create) updateName();
+        else submit.textContent = originalText;
+    };
+    toggle.addEventListener('click', () => {
+        render(input.disabled);
+        (input.disabled ? select : input).focus();
+    });
+    input.addEventListener('input', updateName);
+    operation.addEventListener('change', () => render(false));
+    form.closest('dialog').addEventListener('close', () => { input.value = ''; render(false); });
+    render(false);
+}
+
 export function initializeConnectionsWorkspace(config, show) {
     initializeConnectionBriefing(config, show);
     const audienceUrl = params => workspaceUrl(config, params);
@@ -239,12 +283,20 @@ export function initializeConnectionsWorkspace(config, show) {
         }
         if (panel.getAttribute('role') !== 'menu') return;
         const items = () => $$('[role="menuitem"], [role="menuitemradio"]', panel);
+        panel.addEventListener('toggle', event => {
+            if (event.newState === 'open' && trigger.matches(':focus-visible')) {
+                $('[role="menuitemradio"][aria-checked="true"]', panel)?.focus();
+            }
+        });
         trigger.addEventListener('keydown', event => {
             if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return;
             event.preventDefault(); panel.showPopover(); place();
             const choices = items(); choices[event.key === 'ArrowDown' ? 0 : choices.length - 1]?.focus();
         });
         panel.addEventListener('keydown', event => {
+            if (event.key === 'Escape') {
+                event.preventDefault(); panel.hidePopover(); trigger.focus(); return;
+            }
             const choices = items(), index = choices.indexOf(document.activeElement);
             if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
             event.preventDefault();
@@ -252,7 +304,7 @@ export function initializeConnectionsWorkspace(config, show) {
             choices[next]?.focus();
         });
         panel.addEventListener('click', event => {
-            const item = event.target.closest('[role="menuitem"]');
+            const item = event.target.closest('[role="menuitem"], [role="menuitemradio"]');
             if (item && item.getAttribute('aria-disabled') !== 'true') panel.hidePopover();
         }, true);
     });
@@ -395,18 +447,17 @@ export function initializeConnectionsWorkspace(config, show) {
     const descriptions = {
         archive: 'Archive connections to exclude them from campaigns while retaining their profiles and permission history.',
         restore: 'Unarchive connections. Their existing email subscription status is preserved.',
-        subscribe: 'Subscribe these connections, including previously cleaned addresses. For cleaned addresses, include the reason for retrying in the permission record.',
+        subscribe: 'Subscribe these connections with recorded permission. For cleaned addresses, include the reason for retrying. Addresses awaiting review must be verified individually on their profiles.',
         unsubscribe: 'Stop audience email for these connections. Cleaned addresses remain suppressed.',
         delete: 'Permanently remove personal data and prevent these addresses from being imported again. This cannot be undone.',
         tag: 'Add this tag without changing other tags.', untag: 'Remove this tag. Connections and their other tags will be kept.',
         group: 'Add this group choice. For single-choice categories, it replaces the previous choice.', ungroup: 'Remove this group choice. Connections will be kept.'
     };
+    $$('[data-bulk-tag]').forEach(initializeBulkTagPicker);
     const bulkOperation = $('#bulk-operation');
     const updateBulk = () => {
         if (!bulkOperation) return;
         const action = bulkOperation.value;
-        $('[data-bulk-tag]').hidden = !['tag', 'untag'].includes(action);
-        $('#bulk-selection-tag').required = ['tag', 'untag'].includes(action);
         $('[data-bulk-group]').hidden = !['group', 'ungroup'].includes(action);
         $('#bulk-selection-group').required = ['group', 'ungroup'].includes(action);
         $('[data-bulk-consent]').hidden = action !== 'subscribe';
@@ -593,6 +644,10 @@ export function initializeConnectionsWorkspace(config, show) {
                 else if (typeof values[control.name] !== 'object') control.value = values[control.name];
             }
             if (id === 'tag-editor') $('[data-tag-heading]').textContent = Number(values.id) ? 'Rename Tag' : 'Create Tag';
+            if (id === 'bulk-tag') {
+                form.elements.operation.dispatchEvent(new Event('change'));
+                if ('new_tag_name' in values && values.operation === 'tag') $('[data-switch-tag]', form).click();
+            }
             if (id === 'field-editor') { lockFieldType(values.id); updateFieldChoices(); mergeTagEdited = true; }
             const notice = el('p', {class: 'audience-notice error', role: 'alert', tabindex: '-1'}, error);
             form.prepend(notice); show(id); notice.focus();

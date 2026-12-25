@@ -39,11 +39,11 @@ trait AudienceProfileEngagement
         return $this->all("SELECT hits.*,
                 SUBSTRING(m.body_text,GREATEST(1,CAST(hits.body_at AS SIGNED)-55),320) body
             FROM (
-                SELECT c.id contact_id,c.first_name,c.last_name,c.email,t.id thread_id,t.source,t.source_ref,
+                SELECT c.id contact_id,c.first_name,c.last_name,c.email,c.is_archived,t.id thread_id,t.source,t.source_ref,
                     t.subject,$subject message_subject,m.id message_id,LOCATE(?,m.body_text) body_at,
                     COALESCE(s.delivery_started_at,m.occurred_at) sent_at,
                     ROW_NUMBER() OVER (PARTITION BY t.id ORDER BY COALESCE(s.delivery_started_at,m.occurred_at) DESC,m.id DESC) latest
-                $from AND c.deleted_at IS NULL AND c.is_archived=0 AND t.status<>'trash'
+                $from AND c.deleted_at IS NULL AND t.status<>'trash'
                     AND (NOT ".self::DONOR_MAIL_SQL." OR (t.status='done' AND m.id=t.last_message_id AND t.contact_id=c.id))
                     AND (LOCATE(?,t.subject)>0 OR LOCATE(?,$subject)>0 OR LOCATE(?,m.body_text)>0)
             ) hits JOIN marketing_inbox_messages m ON m.id=hits.message_id

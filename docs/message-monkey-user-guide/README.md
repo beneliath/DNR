@@ -1,5 +1,34 @@
 # MessageMonkey Comprehensive User Guide
 
+## December 24, 2026 · MOED 3.3.6
+
+Chapters 1 and 3 show how to find archived records in global search,
+open a matching note or email, and check **Active** or **Archived** beside
+**Connection Profile**. The examples show why a person can still appear
+as **Subscribed** after being archived.
+
+Chapter 4 explains how to create and apply a tag to several connections.
+Chapters 4 and 12 show how **Recurring Donors** uses posted payment dates
+and why the number of donors can differ from the number of active schedules.
+
+The 146-page guide contains 99 figures. The online manual shares 22 of
+them, including five new or refreshed examples captured at 460 dpi.
+
+## December 24, 2026 · MOED 3.3.4
+
+Chapters 4 and 12 show how to open a donor list from Donations, a
+payment method or Active Schedules, then review and save its filters.
+The examples explain how the date range, fee details and pending ACH
+payments affect the list and why several gifts can lead to a single donor.
+
+The guide also covers campaign sender names, sorting, curly quotes,
+the 60-second sending rate, the send confirmation and how to review
+cleaned addresses and suggested matches for campaign replies.
+
+The 140-page guide contains 96 figures. The online manual shares 18,
+including the 460 dpi examples of the Donations card and the highlighted
+Card slice in Gifts by Payment Method.
+
 ## Giving Over Time · Development update
 
 Chapter 12 shows how to open the gifts behind a daily or monthly bar,
@@ -220,8 +249,15 @@ For the October screenshot captures, the project is `dnr-mm-guide-20261031`, the
    Run the same guide seed with `--giving-dashboard` after `--giving-examples`.
    It adds fictional gifts, mailing regions, funds, recurring schedules and
    hourly API measurements without connecting to Subsplash. Capture the new
-   panels with `DNR_MANUAL_ONLY=giving-history,subsplash-activity,giving-dashboard,giving-today,giving-trend-gifts,giving-donors,giving-recurring,giving-breakdowns`.
+   panels with `DNR_MANUAL_ONLY=giving-history,subsplash-activity,giving-dashboard,giving-today,giving-hover,giving-payment-donors,giving-trend-gifts,giving-donors,giving-recurring,giving-breakdowns`.
    The original contact keeps the three gifts totaling $400.
+
+   Check the outlines on Donations and Recurring Donors. In
+   `giving-recurring`, verify the period, eight donors with posted payments
+   and five active schedules at the last sync. In
+   `giving-payment-donors`, the Card label and its slice should be
+   highlighted together. Keep the `#giving-donors` fragment in the
+   `giving-donors` route so the first-time donor list opens for capture.
 
    For `giving-trend-gifts`, the capture opens a bar four days before
    the end of the default 90-day period and hovers over a recurring gift.
@@ -256,6 +292,15 @@ For the October screenshot captures, the project is `dnr-mm-guide-20261031`, the
    Check that Avery’s profile shows 2 notes, 5 conversations and 3 gifts
    totaling $400. Use the same connection ID in all three profile routes.
    Capture with `DNR_MANUAL_ONLY=message-jump,connection-search,profile,correspondence,giving-history`.
+
+   After `--giving-dashboard` and `--inbox-examples`, run the same seed with
+   `--archive-examples` once and save its output as `archive-examples.json`
+   in the ignored preview directory. Capture with
+   `DNR_MANUAL_ONLY=archived-search,profile,profile-archived,bulk-tag,giving-recurring`.
+   The search for “Ashford” should show Nora and Sam, both subscribed.
+   Only Sam and his note and email should carry archive badges. Check the
+   profile heading for Avery (active) and Sam (archived). The bulk tag
+   example selects two connections and enters a new tag without submitting.
 
    To reproduce the quoted reply, copy the example application YAML into
    the ignored preview work directory as `guide.yaml`. Under `inbound_email`

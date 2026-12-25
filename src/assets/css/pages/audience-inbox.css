@@ -42,6 +42,11 @@
     color: var(--paper);
 }
 #inbox-action-dialog .confirmation-dialog-actions { display: flex; flex-wrap: wrap; gap: 10px var(--audience-action-gap); }
+#inbox-action-dialog.inbox-send-confirmation .save-button:enabled:is(:hover, :focus-visible) {
+    background: var(--inbox-accent);
+    border-color: var(--inbox-accent);
+    color: var(--inbox-surface);
+}
 #inbox-action-dialog.inbox-note-delete-confirmation .save-button {
     background: var(--inbox-delete-fill);
     border-color: var(--inbox-delete-fill);
@@ -226,6 +231,29 @@ html.dark-mode .inbox-main .inbox-purge-button { color: #fda29b; }
 .inbox-resolve-form .inbox-icon { width: 16px; height: 16px; }
 .inbox-person-row, .inbox-person, .inbox-person-tools, .inbox-history-switches { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .inbox-person-row { position: relative; padding-bottom: 20px; }
+.inbox-main .inbox-campaign-match {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 20px;
+    margin: 0 0 16px;
+    padding: 14px 18px;
+    border: 1px solid var(--inbox-note-line);
+    border-inline-start: 4px solid var(--inbox-accent);
+    border-radius: 8px;
+    background: var(--inbox-note);
+    font-size: var(--inbox-font-small);
+    line-height: 1.5;
+}
+.inbox-campaign-match > div { flex: 1 1 22rem; min-width: 0; }
+.inbox-campaign-match .inbox-match-label { display: block; color: var(--inbox-note-accent); font-weight: 650; font-size: var(--inbox-font-caption); }
+.inbox-campaign-match strong { font-size: var(--inbox-font-body); margin-inline-end: 6px; }
+.inbox-campaign-match p { margin: 4px 0; }
+.inbox-campaign-match small { color: var(--inbox-note-accent); font-size: var(--inbox-font-caption); }
+.inbox-main .inbox-campaign-match button { min-height: 42px; padding-inline: 16px; }
+@container inbox-heading (max-width: 34rem) {
+    .inbox-campaign-match button { width: 100%; }
+}
 .inbox-person { flex-wrap: nowrap; min-width: 0; }
 .inbox-person-tools { margin-left: auto; gap: 6px 28px; }
 .inbox-history-switches { gap: 4px 20px; }

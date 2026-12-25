@@ -3,6 +3,8 @@ require_once dirname(__DIR__) . '/manual-example.php';
 $manualExamples = [
     'subsplash-sync' => ['subsplash-activity', 'Hourly Requests and Last Completed Sync'],
     'giving-dashboard' => ['giving-dashboard', 'Compare Donations and Net Giving'],
+    'giving-payment-donors' => ['giving-payment-donors', 'Card Gifts Highlighted by Payment Method'],
+    'giving-recurring' => ['giving-recurring', 'Recurring Donors by Payment Date and Projections at the Last Sync'],
     'giving-trend-gifts' => ['giving-trend-gifts', 'Individual Gifts and the Recurring Gift Badge'],
     'donate-block' => ['donate-block', 'Set a Subsplash Giving Link'],
     'campaign-giving' => ['campaign-giving', 'Compare Giving After Delivery and Clicks'],
@@ -11,6 +13,9 @@ $manualExamples = [
     'navigation' => ['dark', 'Audience Menu with the Sidebar Collapsed'],
     'quick-jump' => ['message-jump', 'Find Campaigns with Quick Jump'],
     'connection-search' => ['connection-search', 'Find a Note and an Email About the Welcome Team'],
+    'archived-search' => ['archived-search', 'Active and Archived Connections in the Same Search'],
+    'profile-archive' => ['profile-archived', 'Archived Profile with a Subscribed Email Address'],
+    'bulk-tag' => ['bulk-tag', 'Create a New Tag for Two Selected Connections'],
     'profile-activity' => ['profile', 'Profile Tab Counts and the Last 90 Days of Activity'],
     'connection-notes' => ['connection-notes', 'Search and Sort Connection Notes'],
     'find-connection' => ['correspondence', 'Conversations Linked to a Connection'],
@@ -21,9 +26,10 @@ $manualExamples = [
 ];
 // Give the introduction, longer procedures and the Connection Notes example a full row.
 $manualWideTopics = [
-    'workspace', 'audience-settings', 'connection-search', 'profile-activity', 'connection-notes', 'import-donations', 'subsplash-sync',
+    'workspace', 'audience-settings', 'connection-search', 'archived-search', 'profile-archive', 'profile-activity', 'connection-notes', 'import-donations', 'subsplash-sync',
+    'bulk-tag', 'giving-recurring',
     'donate-block', 'campaign-giving', 'giving-trigger', 'presentation-giving',
-    'giving-dashboard', 'giving-trend-gifts', 'delivery-results', 'build-flow', 'publish-form', 'inbox-history', 'inbox-reply', 'inbox-notes', 'inbox-done',
+    'giving-dashboard', 'giving-payment-donors', 'giving-trend-gifts', 'delivery-results', 'build-flow', 'publish-form', 'inbox-history', 'inbox-reply', 'inbox-notes', 'inbox-done',
 ];
 /** @var bool $canManage Permission supplied by renderAudienceManual(). */
 /** @var bool $canDelete Permission supplied by renderAudienceManual(). */

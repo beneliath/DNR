@@ -12,6 +12,59 @@ const open=async({dark=false,width=1600,role='admin',tab='active',mode='',view='
  await page.goto(`http://campaigns.test/audience.php?view=${view}&trash=${tab==='archived'?'1':'0'}`);return {page,errors};
 };
 try{
+ for (const tab of ['active','archived']) {
+  const {page,errors}=await open({tab,dark:tab==='active'});
+  const sort=page.getByRole('button',{name:'Sort By Date Edited',exact:true});
+  const menu=page.getByRole('menu',{name:'Sort By',exact:true});
+  const options=menu.getByRole('menuitemradio');
+  const style=element=>element.evaluate(el=>{
+   const s=getComputedStyle(el);
+   return [s.backgroundColor,s.color,s.border,s.borderRadius,s.boxShadow,s.font,s.padding,s.minHeight];
+  });
+  await page.getByRole('button',{name:'More Analytics Views'}).click();
+  const analytics=page.getByRole('menu',{name:'Analytics Views'});
+  const reference=analytics.getByRole('menuitem').first();
+  await analytics.waitFor();
+  const panelStyle=await style(analytics),rowStyle=await style(reference);
+  await reference.hover();
+  const hoverStyle=await style(reference);
+  await page.keyboard.press('Escape');
+  await sort.click();await menu.waitFor();
+  assert.deepEqual(await style(menu),panelStyle);
+  assert.deepEqual(await style(options.nth(1)),rowStyle);
+  await options.nth(1).hover();
+  assert.deepEqual(await style(options.nth(1)),hoverStyle);
+  assert.equal(await options.count(),4);
+  assert.equal(await menu.getByRole('menuitemradio',{checked:true,name:'Date Edited'}).count(),1);
+  const rows=await options.evaluateAll(items=>items.map(item=>item.getBoundingClientRect().toJSON()));
+  assert.ok(rows.every((row,i)=>row.height>0 && row.left===rows[0].left && (!i || row.top>=rows[i-1].bottom)),
+   'Open sort options form a single vertical list');
+  await page.keyboard.press('Escape');
+  await sort.press('ArrowDown');await menu.waitFor();
+  await page.keyboard.press('End');
+  assert.equal(await page.locator(':focus').getAttribute('data-value'),'name');
+  await page.keyboard.press('Escape');
+  assert.ok(await sort.evaluate(el=>el===document.activeElement));
+  await page.locator('#campaign-list-search').fill('newsletter');
+  for (const [width,value] of [[1600,'created_at'],[390,'sent_at'],[390,'name'],[1600,'updated_at']]) {
+   await page.setViewportSize({width,height:1050});
+   await page.locator(width===390?'.mm-mobile-list-tools #campaign-sort-controls':'thead #campaign-sort-controls').waitFor();
+   assert.equal(await page.locator('#campaign-selection').evaluate(form=>new FormData(form).has('sort')),false);
+   if(width===390)assert.equal(await page.locator('tbody [data-campaign-column=date]').first().getAttribute('data-mm-label'),'Date Edited');
+   await sort.click();await menu.waitFor();
+   const box=await menu.boundingBox();
+   assert.ok(box.x>=0 && box.x+box.width<=width,'The dropdown stays in the viewport');
+   await menu.locator('[data-value="'+value+'"]').click();
+   await menu.waitFor({state:'hidden'});
+   assert.deepEqual(await page.locator('#campaign-filters').evaluate(form=>new FormData(form).getAll('sort')),[value]);
+   const sent=await page.evaluate(()=>window.submissions.splice(0));
+   assert.equal(sent.length,1);
+   assert.deepEqual([sent[0].sort,sent[0].direction,sent[0].search,sent[0].trash],[value,'desc','newsletter',tab==='archived'?'1':'0']);
+  }
+  await page.getByRole('button',{name:'Sort Direction Toggle'}).click();
+  assert.deepEqual(await page.evaluate(()=>window.submissions.map(s=>[s.sort,s.direction])),[['updated_at','asc']]);
+  assert.deepEqual(errors,[]);await page.close();checks++;
+ }
  for(const dark of [false,true])for(const width of [390,1600])for(const role of ['admin','editor','reviewer'])for(const tab of ['active','archived']){
   const {page,errors}=await open({dark,width,role,tab});const row=page.locator('.campaign-row-actions').first();await row.scrollIntoViewIfNeeded();const mobile=width<861;await expandRowActions(row,true);await assertActionGeometry(page,row.locator('.action-icon-button'),mobile);
   assert.equal(await row.locator('[data-campaign-op=delete]').count(),role==='admin'&&tab==='archived'?1:0);

@@ -73,6 +73,10 @@ $classicRename=['action'=>'flow_operation','operation'=>'rename','id'=>$overview
 audienceHttpExpect($editor($classicPath,['csrf_token'=>$renameToken]+$classicRename)['status']===302
     &&str_contains($editor($classicPath)['body'],'Overview renamed classic'),'A classic draft can be renamed in its own tab');
 $fs->flowOperation($overviewIds[2],2,'archive');
+$flowHits=json_decode($editor('audience.php?api=workspace_search&category=flows&q=Overview%20renamed%20classic')['body'],true,32,JSON_THROW_ON_ERROR)['groups'][0]['items'];
+audienceHttpExpect(count($flowHits)===1&&$flowHits[0]['archived']===true&&$flowHits[0]['status']==='paused'
+    &&$flowHits[0]['href']==='audience.php?view=flow-report&id='.$overviewIds[2]&&$reviewer($flowHits[0]['href'])['status']===200,
+    'Archived flow search retains execution status and links to the accessible report');
 $archivedRename=$editor($classicPath,['csrf_token'=>$renameToken,'version'=>3,'name'=>'Archived rename','format'=>'json']+$classicRename);
 audienceHttpExpect($archivedRename['status']===422&&$fs->flow($overviewIds[2],false,true)['name']==='Overview renamed classic','Archived flows cannot be renamed by direct POST');
 audienceHttpExpect($editor('audience.php?view=automations&sort=unknown')['status']===400,'Overview rejects unknown SQL sort choices');

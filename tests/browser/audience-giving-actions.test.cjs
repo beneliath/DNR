@@ -61,7 +61,7 @@ function dashboard(query) {
             $givingData['schedules']=['available'=>true]+givingScheduleProjections($rows,$now);
             $count=$inclusive?2:1;
             $net=$inclusive?126755:50000;
-            $givingData=array_replace($givingData,['count'=>$count,'net'=>$net,'pendingCount'=>$count,'pendingNet'=>$net,
+            $givingData=array_replace($givingData,['count'=>$count,'net'=>$net,'pendingCount'=>$count,'pendingNet'=>$net,'recurringDonors'=>0,
                 'known'=>$count,'gross'=>$net+505,'fees'=>505,'grossPaymentMethods'=>['ach'=>$net+505],
                 'unmatchedCount'=>$inclusive?1:0,'unmatchedNet'=>$inclusive?76755:0,
                 'summary'=>['mtd'=>$net,'ytd'=>$net,'pending_mtd'=>$net,'pending_ytd'=>$net],
@@ -190,7 +190,36 @@ function dashboard(query) {
         const trendCursor=trendCard.getByRole('slider');
         const trendView=trendCard.locator('.giving-chart-view:visible');
         const chart=page.locator('.giving-method-chart:visible');
+        await page.context().route('https://giving.test/audience.php?view=contacts&**',route=>route.fulfill({contentType:'text/html',body:'Connections'}));
+        const openSegment=async action=>{
+            const original=page.url();
+            const [tab]=await Promise.all([page.waitForEvent('popup'),action()]);
+            await tab.waitForLoadState();
+            const query=new URL(tab.url()).searchParams;
+            assert.equal(query.get('view'),'contacts');
+            assert.equal(query.get('archived'),'all');
+            assert.equal(await tab.evaluate(()=>window.opener),null);
+            await tab.close();
+            assert.equal(page.url(),original);
+            const filters=JSON.parse(query.get('rules'));
+            assert.equal(filters.rules.length,1);
+            return filters.rules[0];
+        };
+        const clickCardEdge=async card=>{
+            assert.equal(await card.getAttribute('title'),null);
+            await page.mouse.move(0,0);
+            await card.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+            const border=()=>card.evaluate(el=>getComputedStyle(el).borderColor);
+            const normal=await border();
+            const box=await card.boundingBox();
+            const x=box.x+box.width-11,y=box.y+box.height-13;
+            await page.mouse.move(x,y);
+            assert.notEqual(await border(),normal);
+            return openSegment(()=>page.mouse.click(x,y));
+        };
         const donorHelp=page.locator('#giving-donors > .giving-cards + .audience-help');
+        const fees=page.locator('#giving-summary .analytics-card').filter({hasText:'Processing Fees'});
+        const feeShare=fees.locator('.giving-fee-share');
         for (const width of [1500,390]) {
             await page.setViewportSize({width,height:800});
             await page.goto('https://giving.test/audience.php?view=analytics&section=giving&cohort=all#giving-donors');
@@ -215,7 +244,9 @@ function dashboard(query) {
             const period=page.locator('[data-giving-filters] select[name=range]');
             assert.equal(await period.locator('option').first().textContent(),'Today');
             assert.equal(await period.inputValue(),'90');
+            assert.equal(await feeShare.count(),0,'No fee percentage for an empty period');
             assert.match(await page.locator('.giving-methods').innerText(),/No gifts in this period/);
+            assert.equal(await page.locator('#giving-recurring a.giving-segment').count(),0);
             assert.match(await trendCard.innerText(),/No gifts in this period/);
             const prompts=await page.locator('.analytics-report-prompts').boundingBox();
             const reportArea=await page.locator('.giving-dashboard').boundingBox();
@@ -263,10 +294,34 @@ function dashboard(query) {
             assert.equal(await page.evaluate(()=>window.scrollY),0, `Apply should return to the top at ${width}px`);
             assert.equal(await toggle.getAttribute('aria-checked'),'true');
             assert.equal(await chart.locator('.giving-method-label strong').innerText(),'$500.00');
+            assert.equal(await fees.locator('strong').innerText(),'$5.05');
+            assert.equal(await feeShare.innerText(),'1.0% of gross','Use $505.05 gross, including pending ACH');
+            const amountBox=await fees.locator('strong').boundingBox();
+            const rateBox=await feeShare.boundingBox();
+            const totalBox=await fees.locator('.giving-card-total').boundingBox();
+            if (width===390) {
+                assert.ok(rateBox.y>=amountBox.y+amountBox.height,'Narrow cards stack the percentage below the amount');
+                assert.ok(await fees.locator('h2,strong,small').evaluateAll(items=>
+                    items.every(el=>getComputedStyle(el).textAlign==='center')),'The stacked card is centered');
+                assert.ok(Math.abs(rateBox.x+rateBox.width/2-totalBox.x-totalBox.width/2)<1,'The stacked percentage is centered');
+            } else {
+                assert.ok(Math.abs(rateBox.x+rateBox.width-totalBox.x-totalBox.width)<1,'The fee percentage sits at the right edge');
+                assert.ok(rateBox.x>amountBox.x+amountBox.width && rateBox.y<amountBox.y+amountBox.height,
+                    'The percentage sits alongside the fee amount');
+            }
+            assert.ok(await fees.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'The rate fits the card');
             assert.equal(await thankYou.locator('strong').innerText(),'34');
             const recurring=page.locator('#giving-recurring');
             const projections=recurring.locator('.giving-cards strong');
-            assert.deepEqual(await projections.allTextContents(),['1','—','—']);
+            assert.deepEqual(await projections.allTextContents(),['0','—','—']);
+            assert.match(await recurring.locator('a.giving-segment').innerText(),/Recurring Donors.*Nov 16 – Dec 15, 2026/s);
+            assert.deepEqual(await clickCardEdge(recurring.locator('a.giving-segment')),{
+                field:'giving:recurring_payment',operator:'between',value:'2026-11-16',end_date:'2026-12-15',timezone:'America/Chicago'
+            });
+            assert.deepEqual(await clickCardEdge(page.locator('#giving-summary a.giving-segment')),{
+                field:'giving:payment_method',operator:'net',value:'any',period:'between',
+                start_date:'2026-11-16',end_date:'2026-12-15',timezone:'America/Chicago'
+            });
             assert.ok(await recurring.getByText('Check dates in Subsplash').isVisible());
             assert.ok(await recurring.locator('#giving-schedule-list').isHidden());
             const flagged=recurring.locator('tbody tr').first().locator('td');
@@ -278,7 +333,8 @@ function dashboard(query) {
             await page.mouse.move(0,0);
             assert.equal(await toggle.getAttribute('aria-checked'),'false');
             await checkQuestions('subsplash','2026-11-16');
-            assert.deepEqual(await projections.allTextContents(),['2','$10.00','$120.00']);
+            assert.deepEqual(await projections.allTextContents(),['0','$10.00','$120.00']);
+            assert.match(await recurring.locator('.giving-projections small').innerText(),/1 of 2 active schedules at the last sync/);
             assert.equal(await thankYou.locator('strong').innerText(),'34');
             assert.deepEqual(await chart.locator('.giving-method-label > *').allTextContents(),['ACH','$1,267.55','(100.00%)']);
             const note=page.locator('.giving-scope-note');
@@ -286,6 +342,7 @@ function dashboard(query) {
             assert.match(await note.innerText(),/Includes 2 pending ACH gifts totaling \$1,267\.55 net, subject to bank clearance\./);
             assert.ok(await note.evaluate(el=>el.scrollWidth<=el.clientWidth));
             assert.equal(await page.locator('#giving-summary small').filter({hasText:'$1,267.55 pending ACH'}).count(),2);
+            assert.equal(await feeShare.innerText(),'0.4% of gross','The rate follows the updated gift scope');
             assert.equal(new URL(page.url()).searchParams.get('scope'),'subsplash');
             assert.ok(await page.locator('a[href*="cohort=retained"][href*="scope=subsplash"]').count());
             assert.ok(await trendNet.isChecked());
@@ -355,6 +412,7 @@ function dashboard(query) {
             await gross.check();
             assert.ok(await trendGross.isChecked());
             if (range==='mtd') {
+                assert.equal(await feeShare.count(),0,'No percentage when fee details are unavailable');
                 assert.equal(await chart.count(),0);
                 assert.match(await page.locator('.giving-methods').innerText(),/Gross amounts are unavailable/);
                 assert.match(await trendView.innerText(),/Gross amounts are unavailable/);
@@ -362,6 +420,8 @@ function dashboard(query) {
                 continue;
             }
             if (range==='365') {
+                assert.equal(await fees.locator('small').innerText(),'3 of 4 gifts with fee details');
+                assert.equal(await feeShare.innerText(),'1.5% of gross','Use only the $9,977 with fee details');
                 assert.equal(await chart.locator('.giving-method-label').count(),3);
                 assert.match(await paymentCard.locator('.giving-chart-view:visible small').innerText(),/Partial · 3 of 4 gifts/);
                 assert.match(await trendView.innerText(),/Partial · 3 of 4 gifts/);
@@ -373,12 +433,39 @@ function dashboard(query) {
                 assert.ok(await gross.isChecked());
                 assert.ok(await trendGross.isChecked());
                 assert.match(await trendView.innerText(),/Gross giving · peak \$10,150\.00/);
+                assert.equal(await feeShare.innerText(),'1.5% of gross','Round the new period’s fee percentage to one decimal');
                 continue;
             }
             assert.deepEqual(await chart.locator('.giving-method-label.giving-method-card > *').allTextContents(),['Card','$4,890.00','(48.18%)']);
+            const cardLabel=chart.locator('.giving-method-label.giving-method-card');
+            const cardSlice=chart.locator('svg a.giving-method-card');
+            await cardLabel.hover();
+            assert.equal(await chart.locator('a.is-highlighted').count(),2);
+            assert.equal(await chart.locator('svg a.giving-method-card.is-highlighted').count(),1);
+            await page.waitForFunction(()=>{
+                const g=document.querySelector('.giving-method-chart svg a.is-highlighted g');
+                return g && g.getCTM().e-g.ownerSVGElement.getCTM().e>4;
+            });
+            assert.equal(await cardSlice.getAttribute('href'),await cardLabel.getAttribute('href'));
+            assert.deepEqual(await openSegment(()=>cardLabel.click()),{
+                field:'giving:payment_method',operator:'gross',value:'card',period:'between',
+                start_date:'2026-01-01',end_date:'2026-12-15',timezone:'America/Chicago'
+            });
             await trendNet.check();
             assert.ok(await net.isChecked());
             assert.deepEqual(await chart.locator('.giving-method-label.giving-method-cash > *').allTextContents(),['Cash','$47.00','(0.47%)']);
+            await chart.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+            const cash=await chart.locator('svg a.giving-method-cash g').evaluate(group=>{
+                const move=group.transform.baseVal.getItem(0).matrix;
+                const point=new DOMPoint(move.e*45/6,move.f*45/6).matrixTransform(group.ownerSVGElement.getScreenCTM());
+                return {x:point.x,y:point.y};
+            });
+            await page.mouse.move(cash.x,cash.y);
+            assert.equal(await chart.locator('.giving-method-label.giving-method-cash.is-highlighted').count(),1);
+            const sliceRule=await openSegment(()=>page.mouse.click(cash.x,cash.y));
+            assert.equal(sliceRule.value,'cash');
+            assert.equal(sliceRule.operator,'net');
+            await page.mouse.move(0,0);
             for (const dark of [false,true]) {
                 await page.evaluate(dark=>document.documentElement.classList.toggle('dark-mode',dark),dark);
                 const colors=await chart.evaluate(el=>({

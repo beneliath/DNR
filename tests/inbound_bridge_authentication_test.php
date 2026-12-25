@@ -43,6 +43,25 @@ foreach ([
     );
 }
 putenv('DNR_INBOUND_TRUSTED_AUTH_SERVERS=mx.example.net');
+$reviewPayload = json_encode(['kind'=>'spf-review','from'=>$message['sender_address'],
+    'id'=>hash('sha256',$message['rfc_message_id'])], JSON_THROW_ON_ERROR);
+$reviewKey = hash_hmac('sha256','dnr:proton-sender-auth:key:v1',str_repeat('R',32),true);
+$reviewHeader = 'X-Dnr-Sender-Authentication: v1.'.rtrim(strtr(base64_encode($reviewPayload),'+/','-_'),'=')
+    .'.'.hash_hmac('sha256',"dnr:proton-sender-auth:v1\n".$reviewPayload,$reviewKey);
+$reviewMessage = ['raw_headers'=>$reviewHeader."\r\nAuthentication-Results: mx.example.net; dmarc=pass header.from=example.net"]+$message;
+$review = inboundEmailSenderAuthentication($reviewMessage);
+expectBridgeAuthentication(!$review['trusted'] && $review['method']==='proton-spf-review'
+    && $review['authentication_server']==='proton-bridge' && $review['reason']!==null,
+    'a signed SPF review hint never verifies a sender or falls through to raw DMARC results.');
+foreach ([
+    ['sender_address'=>'another@example.net'], ['rfc_message_id'=>'different@example.net'],
+    ['raw_headers'=>$reviewHeader.'0'], ['raw_headers'=>$reviewHeader."\r\n".$reviewHeader],
+    ['raw_headers'=>"Authentication-Results: mail.protonmail.ch; spf=pass; dmarc=none header.from=example.net"],
+] as $change) {
+    $invalid = inboundEmailSenderAuthentication($change+$reviewMessage);
+    expectBridgeAuthentication(!$invalid['trusted'] && $invalid['method']===null,
+        'mismatched or unsigned results cannot offer a campaign shortcut.');
+}
 expectBridgeAuthentication(
     !inboundEmailSenderAuthentication(array_replace($message, [
         'raw_headers' => "X-Dnr-Sender-Authentication: unavailable\r\n"

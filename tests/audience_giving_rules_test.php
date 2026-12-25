@@ -19,6 +19,10 @@ $givingDateRule = ['field'=>'giving:date', 'operator'=>'between', 'value'=>'2026
 [$givingSql, $givingParams] = audienceCompileRules($givingDateRule, $givingCatalog);
 givingRuleExpect($givingParams === ['2026-03-08 06:00:00','2026-03-09 05:00:00'], 'A DST date window contains the entire local day');
 givingRuleExpect(substr_count($givingSql, 'EXISTS') === 1 && !str_contains($givingSql, '2026'), 'Both date bounds constrain the same gift and remain bound values');
+[$recurringSql, $recurringParams] = audienceCompileRules(['field'=>'giving:recurring_payment'] + $givingDateRule, $givingCatalog);
+givingRuleExpect($recurringParams === $givingParams && substr_count($recurringSql, 'EXISTS') === 1
+    && str_contains($recurringSql, "gd.frequency='recurring'") && !str_contains($recurringSql,'marketing_giving_schedules'),
+    'Recurring payments use the same local days and do not require a current schedule');
 [, $givingParams] = audienceCompileRules(array_replace($givingDateRule, ['value'=>'2018-11-04','end_date'=>'2018-11-04','timezone'=>'America/Sao_Paulo']), $givingCatalog);
 givingRuleExpect($givingParams === ['2018-11-04 03:00:00','2018-11-05 02:00:00'], 'A midnight DST transition does not shift the following date boundary');
 $givingChangeRule = ['field'=>'giving:change', 'operator'=>'decreased', 'period'=>'between', 'start_date'=>'2026-03-08', 'end_date'=>'2026-03-08', 'timezone'=>'America/Chicago'];
@@ -43,5 +47,13 @@ givingRuleExpect($noLetterParams===$letterParams && str_contains($noLetterSql,'N
     'Exclude any recipient of a matching thank-you email in the same calendar window.');
 givingRuleReject(['end_date'=>'2026-03-07'] + $noLetter);
 givingRuleReject(['operator'=>'not_between'] + $givingDateRule);
-givingRuleExpect(count(array_filter($givingCatalog, fn($field)=>$field['section'] === 'Giving')) === 11, 'All requested giving filters are available');
+$payment = ['field'=>'giving:payment_method','operator'=>'gross','value'=>'card','period'=>'between',
+    'start_date'=>'2026-03-08','end_date'=>'2026-03-08','timezone'=>'America/Chicago'];
+[$sql,$params] = audienceCompileRules($payment,$givingCatalog);
+givingRuleExpect($params === ['card','2026-03-08 06:00:00','2026-03-09 05:00:00'] && str_contains($sql,'gd.fee_cents IS NOT NULL'), 'Gross method filters retain the selected local days and fee coverage');
+[$sql,$params] = audienceCompileRules(['value'=>'any']+$payment,$givingCatalog);
+givingRuleExpect(count($params)===4 && array_slice($params,0,2)===array_slice($params,2), 'Pending and posted gift dates use the same bounds');
+givingRuleReject(['value'=>'wire']+$payment);
+givingRuleReject(['operator'=>'all']+$payment);
+givingRuleExpect(count(array_filter($givingCatalog, fn($field)=>$field['section'] === 'Giving')) === 13, 'All requested giving filters are available');
 echo "Giving rule validation checks passed: $givingRuleChecks\n";

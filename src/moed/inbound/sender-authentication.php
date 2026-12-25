@@ -74,6 +74,11 @@ function inboundEmailSenderAuthentication(array $message, bool $force = false): 
             ) : null;
         $authentication['trusted'] = in_array($kind, ['internal', 'dmarc'], true);
         $authentication['authentication_server'] = $kind !== null ? 'proton-bridge' : null;
+        if ($kind === 'spf-review') {
+            $authentication['method'] = 'proton-spf-review';
+            $authentication['reason'] = 'SPF passed with DMARC none. The sender needs manual review.';
+            return $authentication;
+        }
         $authentication['method'] = $authentication['trusted'] ? 'proton-' . $kind : null;
         $authentication['reason'] = $authentication['trusted'] ? null : ($kind === 'unverified'
             ? 'Proton did not authenticate this message for automatic processing, or marked it as imported, spam, or phishing.'

@@ -40,7 +40,9 @@ foreach(['reviewer','editor','admin'] as $role){
     foreach(['assets/css/pages/audience-manual.min.css','assets/js/user-manual.min.js'] as $asset)manualExpect(str_contains($html,$asset),'Production manual assets are included');
     manualExpect(str_contains($html, 'All Activity</strong> for the <strong>Last 90 Days') && str_contains($html, 'counts individual donations across all pages'), 'Overview defaults and lifetime counts are explained');
     manualExpect(str_contains($html, 'latest matching message') && str_contains($html, 'Internal Inbox notes and attachments are outside this search'), 'Workspace search scope and destinations are explained');
-    foreach (['home', 'dark', 'message-jump', 'connection-search', 'profile', 'connection-notes', 'correspondence', 'conversation', 'inbox-forward', 'inbox-assign', 'inbox-note-thread', 'subsplash-activity', 'giving-dashboard', 'giving-trend-gifts', 'donate-block', 'campaign-giving', 'giving-trigger'] as $example) {
+    manualExpect(str_contains($html, 'Archived Connection') && str_contains($html, 'View Archived Connections'), 'The guide explains archived results and how to open the archived list');
+    manualExpect(str_contains($html, 'Create &amp; Apply Tag') && str_contains($html, 'Recurring Payment Date'), 'The guide covers bulk tag creation and recurring payment filters');
+    foreach (['home', 'dark', 'message-jump', 'connection-search', 'archived-search', 'profile', 'profile-archived', 'connection-notes', 'bulk-tag', 'correspondence', 'conversation', 'inbox-forward', 'inbox-assign', 'inbox-note-thread', 'subsplash-activity', 'giving-dashboard', 'giving-payment-donors', 'giving-trend-gifts', 'giving-recurring', 'donate-block', 'campaign-giving', 'giving-trigger'] as $example) {
         $images = $xpath->query('//figure[@class="manual-screenshot"]/a[@target="_blank"]/img[contains(@src,"/' . $example . '.png") and @alt!="" and @loading="lazy"]');
         manualExpect($images->length === 1 && is_file(__DIR__ . "/../src/assets/docs/examples/$example.png"), "Illustrated $example topic for $role");
     }

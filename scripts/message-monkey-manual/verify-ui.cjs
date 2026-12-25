@@ -123,6 +123,8 @@ async function verifyGivingDashboard(page) {
   for(const {id:example,capture} of shots.filter(shot=>shot.web_example)){
     const image=page.locator('.manual-screenshot img[src*="/'+example+'.png"]');
     await image.scrollIntoViewIfNeeded();
+    // Scrolling starts the lazy request. Wait for it to finish before asking Chromium to decode.
+    await page.waitForFunction(img=>img.complete,await image.elementHandle());
     await image.evaluate(img=>img.decode());
     // Quick Jump uses a native capture of the dialog alone in the online manual.
     const expected=example==='message-jump'

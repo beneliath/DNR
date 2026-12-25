@@ -114,6 +114,7 @@ $manual_access_summary = match ($manual_role) {
                     <p>Choose <strong>Quick Jump</strong> above your profile or press <kbd>Command + K</kbd> on a Mac or <kbd>Ctrl + K</kbd> on Windows. If you are typing in a field, leave the field first. On a phone, open the navigation menu and tap <strong>Quick Jump</strong>.</p>
                     <p>Type <strong>calendar</strong> or <strong>MessageMonkey</strong>. Select a result, or use the arrow keys and press <kbd>Enter</kbd>. Press <kbd>Esc</kbd> to cancel. Results include the pages available to your role, even in collapsed sidebar groups. To find a person or event by name, use <strong>Search Records</strong> instead.</p>
                     <p>To find a saved connection note or email, open <strong>MessageMonkey</strong> and type a phrase in <strong>Search MessageMonkey</strong> at the top. Choose <strong>Notes</strong> to narrow the results to connection notes. Editors and administrators can also choose <strong>Correspondence</strong> to search email subjects and message text.</p>
+                    <p>Search includes active and archived connections. <strong>Archived Connection</strong> beside a note or email describes the person. On the profile, check <strong>Active</strong> or <strong>Archived</strong> beside the title and read <strong>Subscription Status</strong> separately. An archived subscriber is excluded from campaigns.</p>
                     <?php renderManualExample('quick-jump', 'Quick Jump with Matching Destinations', inlineDialog: true); ?>
                 </section>
 
@@ -582,7 +583,8 @@ $manual_access_summary = match ($manual_role) {
                         <article class="manual-card"><h4>View PDF</h4><p>Opens a branded brief for the selected presentation in your browser for viewing, saving, or printing.</p></article>
                         <article class="manual-card"><h4>Download Selected QR Codes</h4><p>Lets you choose which of that presentation’s QR codes to include, then opens a themed landscape sheet.</p></article>
                     </section>
-                    <p>Editors and administrators can use <strong>Financial Closeout</strong> to save a receipt draft while work is still pending. Enter Giving Received, Lodging Received, Travel Received, and Book Table Received before finalizing. Leave unknown amounts blank while saving a draft; enter zero only when nothing was received. Drafts are excluded from finalized financial history. The original planning estimates remain unchanged. Finalizing completes the outstanding financial closeout task. Other tasks due through the last active presentation must first be Completed, including any canceled tasks due by that date. Confirm that the amounts are final to complete the engagement; later corrections retain the original close date and record the update.</p>
+                    <p>Editors and administrators can use <strong>Financial Closeout</strong> to save a receipt draft. Before finalizing, enter Giving Received, Lodging Received, Travel Received, and Book Table Received. Leave unknown amounts blank in a draft. Enter zero only when nothing was received. Drafts stay out of finalized financial history. The original planning estimates remain unchanged.</p>
+                    <p>Leave the standard closeout task open. If you canceled it and it is due on or before the last dated presentation, reopen it first. Complete all other tasks due by that date, including canceled tasks. Confirm that the amounts are final to complete the engagement and its outstanding closeout task. Later corrections preserve the original close date and record the update.</p>
                 </section>
 
                 <article class="manual-callout manual-callout-warning">
@@ -735,6 +737,12 @@ $manual_access_summary = match ($manual_role) {
                     <?php renderManualExample('reply-task-edit', 'Original Message Link and Editable Task Notes'); ?>
                 </section>
 
+                <section class="manual-subsection">
+                    <h3 id="manual-topic-work-queue-financial-closeout">Finish the Financial Closeout Task</h3>
+                    <p>For <strong>Complete the event financial closeout</strong>, choose <strong>View Financial Closeout</strong> in the Work Queue or on the engagement’s Tasks tab. If you are editing the task, follow the <strong>Financial Closeout</strong> link under <strong>Status</strong>. The task stays linked to its event.</p>
+                    <p>Saving a draft keeps the task open. Finalizing the report completes it automatically. Until then, the editor omits <strong>Completed</strong> for an open closeout task and a bulk <strong>Complete</strong> update skips it. If an older task already says Completed, check the engagement for a final report.</p>
+                    <?php renderManualExample('task-closeout', 'Financial Closeout Link Under Task Status'); ?>
+                </section>
                 <section class="manual-subsection">
                     <h3>Fast Actions and Record-Level Work</h3>
                     <p>The green check-mark icon opens <strong>Complete Task?</strong> and asks, “Are you sure you want to mark this task complete?” Select <strong>Complete Task</strong> to save the change, or <strong>Cancel</strong> or <kbd>Esc</kbd> to leave the task unchanged. This confirmation applies in the Work Queue and in record-level Follow-Up Work.</p>

@@ -5,7 +5,7 @@ const {execFileSync}=require('node:child_process');
 const {chromium}=require(process.env.DNR_PLAYWRIGHT_MODULE||'playwright');
 const root=path.resolve(__dirname,'../..');
 (async()=>{const browser=await chromium.launch({headless:true,...(process.env.DNR_BROWSER_EXECUTABLE?{executablePath:process.env.DNR_BROWSER_EXECUTABLE}:{})});try{
- for(const mode of ['send-html','send-html-scheduled','send-text','send-html-large'])for(const width of [390,1518]){
+ for(const mode of ['send-html','send-html-scheduled','send-text','send-html-large','delivery'])for(const width of [390,1518]){
   const html=execFileSync('php',['tests/browser/audience-campaign-checklist-fixture.php',mode],{cwd:root,encoding:'utf8',maxBuffer:8*1024*1024});
   const page=await browser.newPage({viewport:{width,height:1000}}),errors=[],posts=[];
   await page.clock.install();
@@ -18,6 +18,32 @@ const root=path.resolve(__dirname,'../..');
    const file=path.join(root,'src',url.pathname);
    return fs.existsSync(file)?route.fulfill({body:fs.readFileSync(file),contentType:file.endsWith('.css')?'text/css':file.endsWith('.js')?'text/javascript':'image/svg+xml'}):route.fulfill({status:404,body:''});
   });
+  if(mode==='delivery'){
+   await page.goto('http://send-preview.test/audience.php?view=campaign-delivery&id=13');
+   await page.evaluate(()=>document.fonts.ready);
+   const meter=page.getByRole('progressbar',{name:'Campaign Processing Progress'});
+   assert.equal(await meter.getAttribute('aria-valuetext'),'50.3% complete, 3,655 of 7,270 processed');
+   assert.equal(await meter.evaluate(el=>el.position),3655/7270);
+   const tracks=new Set();
+   for(const theme of ['light','dark']){
+    await page.evaluate(dark=>document.documentElement.classList.toggle('dark-mode',dark),theme==='dark');
+    const progress=page.locator('.campaign-delivery-progress');
+    assert.match(await progress.innerText(),/13\.3\s+messages\/sec\s+60-second average/);
+    assert(await progress.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Progress and rate fit the delivery card');
+    const bar=await meter.boundingBox(),box=await progress.boundingBox();
+    assert(bar.height>=18 && Math.abs(bar.width-box.width)<1,'The progress bar spans the card at full height');
+    tracks.add(await meter.evaluate(el=>getComputedStyle(el).backgroundColor));
+    if(process.env.DNR_REVIEW_OUTPUT){
+     fs.mkdirSync(process.env.DNR_REVIEW_OUTPUT,{recursive:true});
+     await page.locator('.campaign-delivery-card').screenshot({path:path.join(process.env.DNR_REVIEW_OUTPUT,`delivery-${theme}-${width}.png`)});
+    }
+   }
+   assert.equal(tracks.size,2,'Dark and light modes have distinct tracks');
+   const refresh=page.waitForRequest(request=>request.isNavigationRequest()&&request.url()===page.url(),{timeout:5000});
+   await page.clock.fastForward(20000);
+   assert.equal((await refresh).method(),'GET','The 20-second status refresh requests fresh delivery data');
+   assert.deepEqual(posts,[]);assert.deepEqual(errors,[]);await page.close();continue;
+  }
   await page.goto('http://send-preview.test/audience.php?view=campaign-send&id=13');
   const large=mode==='send-html-large';
   assert.equal(await page.locator('.campaign-send-review [data-campaign-size-warning]').count(),large?1:0);
@@ -82,5 +108,5 @@ const root=path.resolve(__dirname,'../..');
   assert.equal(posts.length,1,'The two submit attempts produce one send request');
   assert.deepEqual(errors,[]);await page.close();
  }
- console.log('Send-review previews and send progress passed for HTML/plain text on desktop/mobile.');
+ console.log('Send previews and delivery progress passed on desktop and mobile, including light and dark delivery cards.');
 }finally{await browser.close();}})().catch(error=>{console.error(error);process.exitCode=1;});

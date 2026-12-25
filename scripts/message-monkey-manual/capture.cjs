@@ -21,6 +21,10 @@ const examples = fs.existsSync(path.join(work, 'signup-examples.json'))
   ? JSON.parse(fs.readFileSync(path.join(work, 'signup-examples.json')))
   : null;
 function captureRoute(shot) {
+  if (shot.id === 'profile-archived') {
+    const {archived} = JSON.parse(fs.readFileSync(path.join(work, 'archive-examples.json')));
+    return 'audience.php?view=contact&id=' + Number(archived);
+  }
   if (shot.id === 'campaign-giving' && process.env.DNR_MANUAL_RESPONSE_JSON) {
     const {campaign} = JSON.parse(fs.readFileSync(process.env.DNR_MANUAL_RESPONSE_JSON));
     return 'audience.php?view=campaign-delivery&id=' + Number(campaign);

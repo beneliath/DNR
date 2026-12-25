@@ -7,17 +7,18 @@ $folder = $thread['folder'] ?? $thread['status'];
 $noteUrl = $filterUrl(['thread'=>$threadId,'message_page'=>$messagePage,'message_size'=>$messageSize,'before'=>$before]);
 $hasEditableNotes = false;
 $donorReview = audienceIsDonorMail($thread);
+$suggestion = $senderReview['campaign'] ?? null;
 $fromProtonLabel = $thread['source'] === 'direct' && (int)($thread['source_ref'] ?? 0) === AUDIENCE_INBOX_PROTON_LABEL;
 $directions=$sort==='oldest'?[-1=>'Older',1=>'Newer']:[-1=>'Newer',1=>'Older'];
 ?>
 <header class="inbox-conversation-heading">
     <div class="inbox-conversation-topline"><span class="inbox-source-tag"><?php $icon($thread['source']); ?><?= $h($donorReview ? 'Donor Correspondence' : ($fromProtonLabel ? 'MOED Correspondence' : $sourceNames[$thread['source']])) ?></span><span class="inbox-status-tag inbox-status-<?= $h($folder) ?>"><?= $h($statusNames[$folder]) ?></span><span class="inbox-top-spacer"></span><a class="inbox-icon-button" href="<?= $h($filterUrl(['thread'=>$threadId])) ?>" aria-label="Refresh Conversation" title="Refresh"><?php $icon('refresh'); ?></a></div>
-    <?php if ($senderReview): ?>
+    <?php if ($senderReview && !$suggestion): ?>
         <p class="inbox-notice"><strong><?= $thread['sender_verified'] ? 'Unmatched sender.' : 'Unverified sender.' ?></strong>
             <?php if ($donorReview): ?>Linking this letter moves it to the connection’s Correspondence tab.<?php endif; ?>
             Check the sender’s identity, then choose <strong>Review Sender</strong> to <?= $senderReview['state'] === 'new' ? 'add a non-subscribed connection.' : 'see your options.' ?>
         </p>
-    <?php elseif (($thread['source'] === 'email' || $fromProtonLabel) && empty($thread['sender_verified'])): ?>
+    <?php elseif (!$suggestion && ($thread['source'] === 'email' || $fromProtonLabel) && empty($thread['sender_verified'])): ?>
         <p class="inbox-notice"><strong>Unverified sender.</strong></p>
     <?php endif; ?>
     <div class="inbox-subject-row"><h1><?= $h($thread['subject']) ?></h1><?php if (!$donorReview || $thread['status']==='trash'): ?><form method="post" class="inbox-resolve-form"><?php $form('inbox_thread',['thread_id'=>$threadId,'version'=>$thread['version']]); ?><?php if($thread['status']==='trash'): ?><button class="primary" name="operation" value="restore">Restore Conversation</button><?php else: ?><button class="<?= $thread['status']==='todo'?'primary':'' ?>" name="operation" value="<?= $thread['status']==='done'?'todo':'done' ?>"><?php $icon($thread['status']==='done'?'todo':'done'); ?><?= $thread['status']==='done'?'Reopen':'Mark Done' ?></button><?php endif; ?></form><?php endif; ?></div>
@@ -32,7 +33,7 @@ $directions=$sort==='oldest'?[-1=>'Older',1=>'Newer']:[-1=>'Newer',1=>'Older'];
         <div class="inbox-person-tools">
             <?php if ($thread['contact']): ?>
                 <a class="inbox-connection-link" href="audience.php?view=contact&amp;id=<?= (int)$thread['contact']['id'] ?>" target="_blank" rel="noopener" title="Open connection in a new tab">View Connection <?php $icon('arrow'); ?></a>
-            <?php else: ?>
+            <?php elseif (!$suggestion): ?>
                 <details class="inbox-sender-details">
                     <summary>Review Sender</summary>
                     <div>
@@ -68,6 +69,22 @@ $directions=$sort==='oldest'?[-1=>'Older',1=>'Newer']:[-1=>'Newer',1=>'Older'];
             <?php endif; ?>
         </div>
     </div>
+    <?php if ($suggestion): ?>
+        <form method="post" class="inbox-campaign-match" aria-label="Suggested Connection">
+            <?php $form('inbox_confirm_campaign_reply', [
+                'thread_id'=>$threadId, 'version'=>$thread['version'],
+                'contact_id'=>$senderReview['id'], 'recipient_id'=>$thread['source_ref'],
+            ]); ?>
+            <div>
+                <span class="inbox-match-label">Suggested Connection</span>
+                <strong><?= $h($suggestion['name'] ?: $thread['sender_email']) ?></strong>
+                <?php if ($suggestion['name']): ?><span><?= $h($thread['sender_email']) ?></span><?php endif; ?>
+                <p>The address and reply references match <b><?= $h($suggestion['campaign']) ?></b>.</p>
+                <small>SPF passed · DMARC none · Sender unverified</small>
+            </div>
+            <button type="submit" class="primary"><?php $icon('done'); ?>Confirm &amp; Link</button>
+        </form>
+    <?php endif; ?>
     <div class="inbox-conversation-toolbar">
         <?php if (!$donorReview): ?>
         <details class="inbox-labels-picker"><summary><?php $icon('label'); ?>Labels<?php foreach($labels as$l)if(in_array((int)$l['id'],$thread['labels'],true)): ?><span class="inbox-label-tag"><?= $h($l['name']) ?></span><?php endif; ?></summary><div class="inbox-toolbar-popover"><form method="post"><?php $form('inbox_thread',['thread_id'=>$threadId,'version'=>$thread['version'],'operation'=>'labels']); ?><?php if(!$labels): ?><p>No labels yet. <a href="<?= $h($url(['panel'=>'labels','new'=>1])) ?>">Create a Label</a></p><?php else: ?><?php foreach($labels as$l): ?><label class="inbox-check"><input type="checkbox" name="labels[]" value="<?= (int)$l['id'] ?>"<?= in_array((int)$l['id'],$thread['labels'],true)?' checked':'' ?>><?= $h($l['name']) ?></label><?php endforeach; ?><button class="primary">Apply Labels</button><?php endif; ?></form></div></details>

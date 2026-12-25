@@ -217,6 +217,7 @@
   const linkError = document.getElementById('inbox-link-error');
   function ask(title, message, {link = false, action = ''} = {}) {
     if (dialog.open) return Promise.resolve(null);
+    dialog.classList.toggle('inbox-send-confirmation', action === 'inbox_send');
     dialog.classList.toggle('inbox-trash-purge-confirmation', action === 'inbox_thread_bulk_purge');
     dialog.classList.toggle('inbox-note-delete-confirmation', action === 'inbox_comment_delete');
     document.getElementById('inbox-action-title').textContent = title;
@@ -325,7 +326,7 @@
     });
     compose.querySelector('[data-inbox-send]').addEventListener('click',async event => {
       const button = event.currentTarget; button.disabled = true;
-      if (!await ask('Send Message','Send this message to the displayed connection?')) { button.disabled = false; return; }
+      if (!await ask('Send Message','Send this message to the displayed connection?',{action:'inbox_send'})) { button.disabled = false; return; }
       try { await save(); const result = await post('inbox_send',{draft_id:config.draft,version:config.draftVersion}); location.assign(result.redirect); }
       catch(error) { announce(error.message); button.disabled = false; }
     });

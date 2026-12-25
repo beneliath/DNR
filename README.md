@@ -410,10 +410,15 @@ reusable task content, priority, event-relative due rule, and order. Archived de
 excluded from future checklists and may be restored;
 administrators can permanently delete archived definitions after fresh authentication. Editing,
 archiving, or deleting a definition does not rewrite tasks already generated for events.
-The required built-in **Complete the event financial closeout** task cannot be edited, archived, or
-deleted; it is due seven days after the event end date and directs staff to finalize giving/income,
-lodging, and travel received. Finalizing the report completes this task. Saving or restoring a
-presentation completes the generated **Populate event record with one or more presentations** task.
+The built-in **Complete the event financial closeout** definition is fixed.
+The task is due seven days after the event ends and stays linked to the engagement.
+Choose **View Financial Closeout** in the Work Queue or **Financial Closeout**
+under **Status** when editing the task. Finalizing the report completes the
+open task automatically. Saving a draft leaves it open. A bulk **Complete**
+update skips it until the report is final.
+
+Saving or restoring a presentation completes the generated
+**Populate event record with one or more presentations** task.
 When one active presentation has a saved topic, date, and time, **Confirm presentation topics, dates, and times** also completes.
 If the activity has already happened when its checklist task is added, the task starts completed.
 
@@ -530,9 +535,10 @@ Editors and administrators can close an active event from its detail page by fin
 Giving, Lodging, Travel, and Book Table amounts received. Every category requires an explicit
 amount: enter zero when nothing was received; a blank draft amount remains unknown. These actual
 receipts are stored separately from the anticipated travel, lodging, and compensation fields used
-during planning. Finalization completes the outstanding financial closeout task. Other tasks due
-on or before the last active presentation must first be marked Completed. Canceled tasks due by
-that date also hold finalization. Later and undated tasks do not hold the closeout.
+during planning. Leave the financial closeout task open for MOED to complete when you
+finalize. If you canceled it and it is due on or before the last dated presentation,
+reopen it first. Complete all other tasks due by that date, including canceled tasks.
+Later and undated tasks do not hold the closeout.
 Corrections preserve the original closer and close timestamp. The app rejects stale corrections,
 and the database audit log records each finalization and correction.
 
@@ -703,12 +709,20 @@ Bridge IMAP or SMTP ports to the LAN or Internet.
 
 ### Finding connection notes and correspondence
 
-In **Search MessageMonkey**, enter a phrase to find a saved note or email
-on an active connection. Choose **Notes** to open the matching note on the
-profile. Editors and administrators can also search **Correspondence** by
-subject or message text. Each conversation links to its latest matching
-message. For archived connections, use **Audience → Notes**. Check the
-profile’s **Correspondence** tab for conversations in Trash.
+In **Search MessageMonkey**, enter a name or address to find active and
+archived connections. The **Archived** badge also marks archived campaigns
+and flows, which open in their reports. When both lists have matches, use
+the **View Active** and **View Archived** links to keep searching in either list.
+
+Enter a phrase and choose **Notes** to find a saved note. Editors and
+administrators can search **Correspondence** by subject or message text.
+Each conversation links to its latest matching message. **Archived Connection**
+beside a note or message describes the linked profile. Use **Audience → Notes**
+to search by author and the profile’s **Correspondence** tab for conversations in Trash.
+
+The badge beside **Connection Profile** shows **Active** or **Archived**.
+Check **Subscription Status** separately. A connection can still show
+**Subscribed** while archived and excluded from campaigns.
 
 On **Connection Profile**, the **Notes**, **Correspondence** and **Giving**
 badges count saved notes, linked conversations and individual donations.
@@ -724,6 +738,38 @@ to see the gifts for that day or month. The circled **r** marks a recurring
 gift. Select a linked row to open the donor’s **Giving** tab in a new browser
 tab with the posted gift highlighted. **Lifetime Giving** includes posted
 net gifts across all dates and excludes pending ACH payments.
+
+### Opening donor segments from the Giving Dashboard
+
+Choose a period and select **Apply**. These links open **Connections** in a
+new tab and leave the dashboard in place.
+
+- Select anywhere on **Donations** to see the donors for the selected period.
+  The prior count is for comparison.
+- In **Gifts by Payment Method**, hover over a label or slice to highlight
+  both. Select either one to see donors who used that method during the
+  period. With a keyboard, tab to the label and press Enter. **Gross**
+  includes only gifts with recorded gross amounts and fees. **Net** also
+  includes gifts without fee details. Both include matching pending ACH gifts.
+- Under **Recurring Gifts**, select **Recurring Donors** to see connections
+  with at least one posted recurring payment in the selected period. The
+  **Recurring Payment Date** filter includes both dates in the dashboard
+  time zone. Donors who later canceled still count. Pending payments and
+  schedules without a payment in the period do not qualify.
+  The monthly and annual projections use eligible active schedules at the
+  last sync, before fees.
+
+Each matching connection appears once, including archived connections.
+Unmatched gifts and schedules can contribute to totals but have no connection
+to open. Use **Edit Filters** to adjust the criteria or **Save as Segment**
+to reuse them. A saved segment follows the rules as records change. Email
+consent, archive status and delivery checks still apply.
+
+To tag the results, select the connections and choose **Actions → Add Tag**. Pick an
+existing tag or choose **+ New Tag**, enter a name and select **Create & Apply
+Tag**. To paste addresses, use **Audience → Tags → Bulk Tag** and enter one
+address per line. If the name matches an existing tag, choose **Apply Existing Tag**. Restore an archived
+tag before assigning it again. Other tags on each connection stay in place.
 
 ### Sharing and assigning MessageMonkey email
 
@@ -836,6 +882,9 @@ the original in Proton.
 #### Sending and matching replies
 
 Use **Reply** and **Send Reply** in MessageMonkey to keep the thread together.
+In a campaign, **From → Name** controls the display name readers see.
+Use a person or organization name and check the address in a test message.
+Changing the display name leaves reply routing unchanged.
 Amazon SES delivers outgoing MessageMonkey mail. When the verified SES sender
 matches the configured correspondence address, new Inbox messages and
 newsletters use that address for both **From** and **Reply-To**. A connection
@@ -850,7 +899,7 @@ is absent, `References` must contain both an SES ID and a MessageMonkey
 tracking reference. A reply to unrelated SES mail can therefore get the
 Proton label without appearing in MessageMonkey.
 
-The worker requires a [verified Proton sender](#proton-sender-authentication-incident-fix-and-verification)
+Automatic linking requires a [verified Proton sender](#proton-sender-authentication-incident-fix-and-verification)
 (internal mail or external mail that passed DMARC) matching exactly one active
 connection. It checks the original SES delivery ID against a tracked send
 accepted by SES for that same connection. The route must still be enabled.
@@ -860,6 +909,15 @@ Some mail apps drop that extra reference. A single, explicit `In-Reply-To`
 can still identify exactly one accepted delivery. An old ID buried in a
 quoted thread, the subject, a familiar display name or a conflicting reference
 cannot establish a match. Unrelated and ambiguous candidates stay out of Inbox.
+
+When Proton reports an SPF pass and a DMARC result of `none`, a direct
+campaign reply can appear separately in **Needs Review**. The sender address,
+regional SES parent ID and tracking reference must all match one accepted
+campaign send to an active connection. Check the suggested name, address
+and campaign before choosing **Confirm & Link**. This files the reply on the
+profile and moves it to **To Do**. The sender remains unverified. No email is
+sent and subscription preferences stay unchanged. Older unverified messages
+without this evidence still use **Review Sender**.
 
 A verified incoming reply moves the original conversation to **To Do**, even
 from **Done** or **Trash**. The first reply to a tracked newsletter delivery
@@ -1154,12 +1212,16 @@ it does not authenticate the person named in `From`.
 **Implementation.** The Proton sidecar retains the checksum-pinned official 3.25.0 package and uses
 a narrowly adapted backend built from the separately checksum-pinned 3.25.0 source archive. The
 adapter lives in `docker/proton-bridge-auth/`; its installation script inserts one call at the end of
-upstream `getMessageHeader()`. The backend reports `3.25.0+dnr.1`. Its decision uses the authenticated
-Proton API's `MessageMetadata.Flags` and `Sender`, rather than interpreting incoming `X-Pm-*` or
-sender-supplied `Authentication-Results` headers:
+upstream `getMessageHeader()`. The backend reports `3.25.0+dnr.1`. Only the authenticated
+Proton API's `MessageMetadata.Flags` and `Sender` can establish sender verification.
 
 - A received message marked both **Internal** and **E2E** gets an `internal` assertion.
 - Other received messages marked **DMARCPass** get a `dmarc` assertion.
+- For eligible external mail, the Bridge also checks the leading Proton
+  authentication results in the API headers before the MIME merge. Explicit
+  SPF pass and DMARC none for the sender domain can produce a signed
+  `spf-review` hint. This hint never grants sender verification or automatic
+  linking. The app requires the updated Bridge for new suggestions.
 - Imported mail, messages with **DMARCFail**, and messages flagged as spam or phishing get an
   `unverified` assertion, even if other flags claim success. Drafts and sent-only items also remain
   unverified. SPF failure alone does not override a DMARC pass, because DKIM can satisfy DMARC.
