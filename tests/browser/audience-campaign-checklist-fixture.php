@@ -31,6 +31,12 @@ if($fixtureMode==='delivery'){
     $deliveryCounts=['accepted'=>3654,'queued'=>3614,'processing'=>1,'uncertain'=>1];
     $deliveryReviewedCount=1;$deliveryUncertainReviewIds=[];$deliveryRate=798/60;$deliveryRows=[];
     $awaitingAudience=$showEligibleNow=$runtimeInstalled=false;
+    if (isset($argv[2])) {
+        $runtimeInstalled=true;
+        $delivery['id']=501;
+        $store=new class { use AudienceAnalytics; };
+        $deliveryReport=json_decode($argv[2],true,flags:JSON_THROW_ON_ERROR);
+    }
 }
 if(str_starts_with($fixtureMode,'send-')){
     $view='campaign-send';$dispatchReview=['count'=>2,'recipients'=>[['id'=>1,'first_name'=>'Ada','last_name'=>'Example','email'=>'ada@example.test'],['id'=>2,'first_name'=>'<script>','last_name'=>'Recipient','email'=>'second@example.test']],'proof'=>'fixture-proof'];$dispatchError='';$audience=['name'=>'Fixture audience'];$campaign['deleted_at']=null;$previewIdentity=[];

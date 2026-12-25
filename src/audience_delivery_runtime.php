@@ -207,17 +207,11 @@ trait AudienceDeliveryRuntime
     }
     public function deliveryReport(int $delivery,bool $testOnly=false):array
     {
-        $phase=$testOnly?" AND r.phase='test'":"";
-        $columns=audienceEngagementColumns();
+        $observations=audienceDeliveryObservationsSql($testOnly);
         $metrics=['opens','clicks','total_opens','total_clicks','delivered','bounced','failed','complaints','receipt','detected_bot','unsubscribed','delayed','rejected'];
         $sums=implode(',',array_map(static fn($key)=>"SUM(IF(state='accepted',`$key`,0)) `$key`",$metrics));
-        return $this->all("SELECT variant_key,COUNT(*) messages,SUM(state='accepted') accepted,$sums FROM (
-            SELECT r.id,r.variant_key,r.state,$columns,
-            COALESCE(MAX(e.event_type='delay' AND e.source='provider'),0) AS `delayed`,
-            EXISTS(SELECT 1 FROM marketing_contact_events ce WHERE ce.contact_id=r.contact_id AND ce.event_type='status' AND JSON_UNQUOTE(JSON_EXTRACT(ce.details_json,'$.to'))='unsubscribed' AND JSON_UNQUOTE(JSON_EXTRACT(ce.details_json,'$.recipient_id'))=CAST(r.id AS CHAR)) unsubscribed
-            FROM marketing_campaign_recipients r LEFT JOIN marketing_message_events e ON e.recipient_id=r.id AND e.audience_id=r.audience_id AND e.event_at<=UTC_TIMESTAMP()
-            WHERE r.audience_id=? AND r.delivery_id=? $phase GROUP BY r.id
-        ) observations GROUP BY variant_key ORDER BY variant_key",[$this->audienceId,$delivery]);
+        return $this->all("SELECT variant_key,COUNT(*) messages,SUM(state='accepted') accepted,$sums
+            FROM ($observations) observations GROUP BY variant_key ORDER BY variant_key",[$this->audienceId,$delivery]);
     }
     /** The recipient is resolved by the public route's validated token. */
     public function unsubscribeCampaignRecipient(array $recipient, array $interactionLocation = []): void

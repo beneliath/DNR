@@ -25,12 +25,13 @@ foreach ($slots as $index=>[$side,$row]) {
     if ($row===2) $angle = $side==='right' ? min($angle,10) : max($angle,170);
     $x = round(59*cos(deg2rad($angle)),2);
     $y = round(59*sin(deg2rad($angle)),2);
-    $endX = $sign*88;
-    $endY = ($row-2)*84;
+    // The chart is 280 units wide, with labels starting at ±78 on each side.
+    $endX = $sign*74;
+    $endY = ($row-2)*72;
     // All control points stay within the connector's own bounds. The final
     // tangent is horizontal where the curve meets the amount.
     if ($row===2) {
-        $line = "M$x $y C".($sign*72)." $y ".($sign*75)." 0 $endX 0";
+        $line = "M$x $y C".($sign*65)." $y ".($sign*68)." 0 $endX 0";
     } else {
         // Use the legend if a pair is too close or a slice approaches the middle band.
         if (($row-2)*$y<22 || (isset($anchors[$row]) && $anchors[$row]-$x<8)) $callouts=false;
@@ -54,10 +55,15 @@ foreach ($slots as $index=>[$side,$row]) {
             <title><?= GIVING_PAYMENT_METHODS[$method] ?> · View Donors in a New Tab</title>
             <!-- Keep the original hit area in place while the visible slice moves. -->
             <use href="#<?= $h($sliceId) ?>" stroke="transparent"/>
-            <g transform="translate(<?= $slice['dx'] ?> <?= $slice['dy'] ?>)"><use href="#<?= $h($sliceId) ?>"/></g>
             <?php if ($callouts): ?>
-            <path stroke-width="1.5" d="<?= $slice['line'] ?>"/>
+            <use href="#<?= $h($sliceId) ?>-line" stroke="transparent" stroke-width="6"/>
             <?php endif; ?>
+            <g transform="translate(<?= $slice['dx'] ?> <?= $slice['dy'] ?>)" stroke-width="1.5">
+                <use href="#<?= $h($sliceId) ?>"/>
+                <?php if ($callouts): ?>
+                <path id="<?= $h($sliceId) ?>-line" d="<?= $slice['line'] ?>" vector-effect="non-scaling-stroke"/>
+                <?php endif; ?>
+            </g>
         </a>
         <?php endforeach; ?>
     </svg>

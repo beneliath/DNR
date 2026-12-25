@@ -8,6 +8,7 @@ $countStatuses=array_values(array_unique($filters['status']));sort($countStatuse
 $countSelections=$filters['archived']==='1'?((int)$total===(int)($counts['archived']??0)?['archived']:[]):match($countStatuses){['non-subscribed','subscribed','unsubscribed']=>['total'],['subscribed']=>['subscribed'],['unsubscribed']=>['unsubscribed'],['non-subscribed']=>['non-subscribed'],['pending']=>['pending'],['cleaned']=>['cleaned'],default=>[]};
 if($filters['archived']==='0'&&!$hasFilters)$countSelections=['total','pending','cleaned'];
 $chips=[];
+$reportScopeLink=null;
 if($filters['q']!=='')$chips[]=['key'=>'q','value'=>$filters['q'],'label'=>'Search: '.$filters['q']];
 foreach($filters['status']as$value)$chips[]=['key'=>'status','value'=>$value,'label'=>ucfirst($value)];
 $tagNames=array_column($tags,'name','id');$filterTagNames=array_column(array_filter($tags,static fn($tag)=>empty($tag['archived_at'])),'name','id');
@@ -18,7 +19,10 @@ foreach($filters['source']as$value)$chips[]=['key'=>'source','value'=>$value,'la
 if($segment)$chips[]=['key'=>'segment','value'=>'','label'=>$segment['name']];
 elseif($rules['rules']){
     $filterLabel='Advanced Filters';
-    $singleRule=count($rules['rules'])===1 ? ($rules['rules'][0]??[]) : [];
+    $conditions=$rules['rules'];
+    $singleRule=count($conditions)===1 ? ($conditions[0]??[]) : [];
+    $reportDonors=$rules['match']==='all' && count($conditions)===2 && !isset($conditions[1]['rules'])
+        && ($conditions[1]['field']??'')==='giving:history' && ($conditions[1]['operator']??'')==='ever';
     if(!isset($singleRule['rules']) && ($singleRule['field']??'')==='giving:payment_method' && ($singleRule['period']??'')==='between'){
         $method=audienceText($singleRule,'value',100);
         $filterLabel=$method==='any'?'All donors':GIVING_PAYMENT_METHODS[$method].' donors';
@@ -28,6 +32,13 @@ elseif($rules['rules']){
         $filterLabel='Recurring donors · '.$singleRule['value'].' – '.$singleRule['end_date'];
     }elseif(!isset($singleRule['rules']) && ($singleRule['field']??'')==='giving:schedule' && ($singleRule['operator']??'')==='active'){
         $filterLabel='Donors with active recurring gifts';
+    }elseif(($singleRule || $reportDonors) && !isset($conditions[0]['rules']) && ($conditions[0]['field']??'')==='email_report'){
+        $reportRule=$conditions[0];
+        $filterLabel=AUDIENCE_EMAIL_REPORT_METRICS[$reportRule['operator']].' · '.$catalog['email_report']['options'][audienceText($reportRule,'value')];
+        if ($reportDonors) $filterLabel.=' · Donors Only';
+        $nextConditions=[$reportRule];
+        if (!$reportDonors) $nextConditions[]=['field'=>'giving:history','operator'=>'ever'];
+        $reportScopeLink=$url(['view'=>'contacts','rules'=>json_encode(['match'=>'all','rules'=>$nextConditions],JSON_THROW_ON_ERROR)]+$filters);
     }
     $chips[]=['key'=>'rules','value'=>'','label'=>$filterLabel];
 }
@@ -63,7 +74,10 @@ elseif($rules['rules']){
         if(in_array($chip['key'],['status','tags','source'],true))$without[$chip['key']]=array_values(array_filter($filters[$chip['key']],static fn($v)=>(string)$v!==(string)$chip['value']));
         elseif($chip['key']==='segment'){unset($without['segment']);$without['rules']=json_encode(['match'=>'all','rules'=>[]]);}
         elseif($chip['key']==='rules')$without['rules']=json_encode(['match'=>'all','rules'=>[]]);else $without[$chip['key']]='';
-    ?><a class="audience-filter-chip" href="<?= $h($url($without)) ?>" aria-label="Remove <?= $h($chip['label']) ?>"><?= $h($chip['label']) ?><span aria-hidden="true">×</span></a><?php endforeach; ?><a class="text-link" href="<?= $h($url(['archived'=>$filters['archived'],'per_page'=>$pageSize,'sort'=>$sort,'direction'=>$direction])) ?>">Clear Filters</a></div>
+    ?><a class="audience-filter-chip" href="<?= $h($url($without)) ?>" aria-label="Remove <?= $h($chip['label']) ?>"><?= $h($chip['label']) ?><span aria-hidden="true">×</span></a><?php endforeach; ?>
+        <?php if ($reportScopeLink): ?><a class="text-link" href="<?= $h($reportScopeLink) ?>"><?= $reportDonors?'Show All Matches':'Donors Only' ?></a><?php endif; ?>
+        <a class="text-link" href="<?= $h($url(['archived'=>$filters['archived'],'per_page'=>$pageSize,'sort'=>$sort,'direction'=>$direction])) ?>">Clear Filters</a>
+    </div>
     <?php if($canManage): ?><div class="audience-filter-actions"><button type="button" data-segment-current><?= $segment?'Edit Segment':'Edit Filters' ?></button><button type="button" data-open-dialog="filter-campaign">Send Campaign</button><button type="button" data-open-dialog="save-current-segment">Save as Segment</button></div><?php endif; ?>
 </div>
 <?php endif; ?>

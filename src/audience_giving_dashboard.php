@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__.'/audience_subsplash.php';
 require_once __DIR__.'/audience_giving_rules.php';
+require_once __DIR__.'/audience_giving_goals.php';
 require_once __DIR__.'/shared/addresses.php';
 
 const GIVING_SCHEDULE_REVIEW_YEARS = 5;
@@ -33,6 +34,29 @@ function givingWindow(array $input, DateTimeImmutable $now): array
     $to = $compare==='year' ? $priorYear($end) : $start->modify('-1 day');
     if ($to >= $start) $to = $start->modify('-1 day');
     return compact('start','end','from','to','range','compare','scope','days','today','now');
+}
+
+/** Connection filters use the same calendar and pending ACH eligibility as the dashboard. */
+function givingCohortRules(array $w): array
+{
+    $dates = static fn(string $from,string $to)=>['operator'=>'between','value'=>$w[$from]->format('Y-m-d'),
+        'end_date'=>$w[$to]->format('Y-m-d'),'timezone'=>$w['today']->getTimezone()->getName()];
+    $current = ['field'=>'giving:activity']+$dates('start','end');
+    $prior = ['field'=>'giving:activity']+$dates('from','to');
+    $before = static fn(array $range, string $op='before')=>['field'=>'giving:activity','operator'=>$op,
+        'value'=>$range['value'],'timezone'=>$range['timezone']];
+    $thankYou = ['field'=>'giving:thank_you']+$dates('start','end');
+    return [
+        'all'=>[$current],
+        'first'=>[$current,$before($current,'not_before')],
+        'returning'=>[$current,$before($current)],
+        'retained'=>[$current,$prior],
+        'lapsed'=>[$prior,['operator'=>'not_between']+$current],
+        'reactivated'=>[$current,['operator'=>'not_between']+$prior,$before($prior)],
+        'other'=>[$current,$before($current),['operator'=>'not_between']+$prior,$before($prior,'not_before')],
+        'thank_you'=>[$thankYou],
+        'needs_thanks'=>[['field'=>'giving:date']+$current,['operator'=>'not_between']+$thankYou],
+    ];
 }
 
 function givingDashboardParams(array $window): array
@@ -259,6 +283,26 @@ function givingTrendGifts(AudienceStore $store, array $w, string $bin, string $b
     return ['gifts'=>$gifts,'net'=>givingUsd($net),'gross'=>givingUsd($known ? $gross : null),'known'=>$known];
 }
 
+/** Align prior calendar days to the chart, keeping each gift in exactly one bucket. */
+function givingComparisonDays(array $w, string $step): array
+{
+    $map = $ranges = [];
+    $aligned = $w['start'];
+    for ($prior=$w['from']; $prior<=$w['to']; $prior=$prior->modify('+1 day')) {
+        if ($w['compare']==='year') {
+            $aligned = $prior->modify('+1 year');
+            if ($prior->format('m-d')==='02-29') $aligned = $aligned->modify('-1 day');
+        }
+        $bin = max($w['start'],min($w['end'],$aligned))->format($step);
+        $date = $prior->format('Y-m-d');
+        $map[$date] = $bin;
+        $ranges[$bin]['from'] ??= $date;
+        $ranges[$bin]['to'] = $date;
+        $aligned = $aligned->modify('+1 day');
+    }
+    return [$map,$ranges];
+}
+
 function givingDashboard(AudienceStore $store, array $w, ?array $thankYouList = null): array
 {
     $includeUnmatched = $w['scope']==='subsplash';
@@ -272,13 +316,26 @@ function givingDashboard(AudienceStore $store, array $w, ?array $thankYouList = 
         $w['from'],$w['to']->modify('+1 day'),
         $w['today']->modify('first day of this month'),$w['today']->modify('first day of January this year'),$w['now']->modify('+1 second')]);
     $thankYouEmails = $store->sentDonorEmails($start, $end, $thankYouList);
+    $lastSync = subsplashInstalled($store->db) ? ($store->one(
+        'SELECT last_success_at FROM marketing_subsplash_state WHERE audience_id=?',[$store->audienceId])['last_success_at'] ?? null) : null;
+    // Match the current calendar day, capped at the last day of a shorter month.
+    $previousMonth = $w['today']->modify('first day of previous month');
+    $monthDays = min((int)$w['today']->format('j'), (int)$previousMonth->format('t'));
+    $previousYear = $w['today']->modify('first day of January last year');
+    $previousYearEnd = $w['today']->modify('-1 year');
+    if ($w['today']->format('m-d')!=='02-29') $previousYearEnd = $previousYearEnd->modify('+1 day');
     $summary = $store->one("SELECT COALESCE(SUM(IF(d.donated_at>=?,d.amount,0)),0)*100 mtd,
-        COALESCE(SUM(d.amount),0)*100 ytd,
+        COALESCE(SUM(IF(d.donated_at>=?,d.amount,0)),0)*100 ytd,
         COALESCE(SUM(IF($pending AND d.donated_at>=?,d.amount,0)),0)*100 pending_mtd,
-        COALESCE(SUM(IF($pending,d.amount,0)),0)*100 pending_ytd
-        $source AND d.donated_at>=? AND d.donated_at<?",[$month,$month,...$params,$year,$now]);
+        COALESCE(SUM(IF($pending AND d.donated_at>=?,d.amount,0)),0)*100 pending_ytd,
+        COALESCE(SUM(IF(d.donated_at>=? AND d.donated_at<?,d.amount,0)),0)*100 previous_mtd,
+        COALESCE(SUM(IF(d.donated_at<?,d.amount,0)),0)*100 previous_ytd
+        $source AND d.donated_at>=? AND d.donated_at<?",[$month,$year,$month,$year,
+            audienceGivingRuleInstant($previousMonth),audienceGivingRuleInstant($previousMonth->modify("+$monthDays days")),
+            audienceGivingRuleInstant($previousYearEnd),...$params,audienceGivingRuleInstant($previousYear),$now]);
     $fields = array_column(array_filter($store->fields(),static fn($f)=>$f['field_type']==='address'),'id');
-    $donors = []; $cohorts = array_fill_keys(['all','first','returning','retained','lapsed'],[]);
+    $donors = [];
+    $cohorts = array_fill_keys(['all','first','returning','retained','reactivated','other','lapsed','needs_thanks'],[]);
     $net = $count = $previous = $priorCount = $priorDonors = $gross = $fees = $known = 0;
     $unmatchedCount = $unmatchedNet = $anonymousCount = $pendingCount = $pendingNet = 0;
     $groups = ['Gift Type'=>[],'Donor History'=>[],'Funds and Sub-Funds'=>[],'Donor Region'=>[],
@@ -289,13 +346,23 @@ function givingDashboard(AudienceStore $store, array $w, ?array $thankYouList = 
     $step = $w['days']>120 ? 'Y-m' : 'Y-m-d';
     for ($day=$w['start'];$day<=$w['end'];$day=$day->modify('+1 day')) $timeline[$day->format($step)] = [0,0];
     $grossTimeline = $timeline;
+    [$comparisonDays,$comparisonRanges] = givingComparisonDays($w,$step);
+    $empty = array_fill_keys(array_keys($comparisonRanges),0);
+    $comparison = ['ranges'=>$comparisonRanges,'net'=>$empty,'gross'=>$empty,'known'=>0,'fees'=>0];
+    $baseDonors = $previousRetained = 0;
+    $baseWindow = givingWindow(['range'=>'custom','start'=>$w['from']->format('Y-m-d'),
+        'end'=>$w['to']->format('Y-m-d'),'compare'=>$w['compare']],$w['now']);
+    $baseStart = audienceGivingRuleInstant($baseWindow['from']);
+    $baseEnd = audienceGivingRuleInstant($baseWindow['to']->modify('+1 day'));
     $increase = static function (array &$map,string $label,int $value=1): void { $map[$label] = ($map[$label] ?? 0)+$value; };
     // First-ever gift uses all history. Retention uses only the two selected windows.
     $result = $store->db->execute_query("SELECT c.id,c.first_name,c.last_name,c.email,c.custom_json,c.is_archived,$profile AS unmatched_profile,
         MIN(d.donated_at) first_at, SUM(d.donated_at>=?) gifts, SUM(IF(d.donated_at>=?,d.amount,0))*100 net,
+        MAX(d.donated_at>=? AND d.id IS NOT NULL) has_posted,
+        MAX(d.donated_at>=? AND d.donated_at<?) gave_before_prior,
         SUM(d.donated_at>=? AND d.donated_at<?) prior_count, SUM(IF(d.donated_at>=? AND d.donated_at<?,d.amount,0))*100 prior_net
-        $source AND d.donated_at<? GROUP BY c.id,unmatched_profile HAVING gifts>0 OR prior_count>0 ORDER BY net DESC,c.id,unmatched_profile",
-        [$start,$start,$from,$to,$from,$to,...$params,$end]);
+        $source AND d.donated_at<? GROUP BY c.id,unmatched_profile HAVING gifts>0 OR prior_count>0 OR gave_before_prior>0 ORDER BY net DESC,c.id,unmatched_profile",
+        [$start,$start,$start,$baseStart,$baseEnd,$from,$to,$from,$to,...$params,$end]);
     foreach ($result as $row) {
         $id = (int)$row['id']; $current = (int)$row['gifts']; $prior = (int)$row['prior_count'];
         $net += (int)$row['net']; $count += $current;
@@ -310,6 +377,11 @@ function givingDashboard(AudienceStore $store, array $w, ?array $thankYouList = 
             }
             $id = 'profile:'.$row['unmatched_profile'];
         }
+        if ($row['gave_before_prior']) {
+            ++$baseDonors;
+            if ($prior) ++$previousRetained;
+        }
+        if (!$current && !$prior) continue;
         if ($prior) ++$priorDonors;
         if ($current) {
             $cohorts['all'][] = $id;
@@ -317,6 +389,9 @@ function givingDashboard(AudienceStore $store, array $w, ?array $thankYouList = 
             $cohorts[$kind][] = $id;
             $increase($groups['Donor History'],$kind==='first'?'First-time':'Returning');
             if ($prior) $cohorts['retained'][] = $id;
+            elseif ($row['first_at'] < $from) $cohorts['reactivated'][] = $id;
+            elseif ($kind==='returning') $cohorts['other'][] = $id;
+            if ($row['has_posted'] && !isset($thankYouEmails['byRecipient'][$id])) $cohorts['needs_thanks'][] = $id;
             $custom = audienceJson($row['custom_json'] ?? '{}');
             $region = '';
             foreach ($fields as $field) {
@@ -338,18 +413,30 @@ function givingDashboard(AudienceStore $store, array $w, ?array $thankYouList = 
     $allDonors = array_flip($cohorts['all']);
     $donorShares = [];
     foreach ($cohorts as $key=>$ids) {
+        if ($key==='needs_thanks') continue;
         $members = $key==='all' ? $allDonors : array_flip($ids);
         $thankYouEmails['percentages'][$key] = $share($members, $thankYouEmails['byRecipient']);
-        if ($key!=='all') $donorShares[$key] = $share($allDonors, $members);
+        if ($key==='lapsed') $donorShares[$key] = $priorDonors ? round(100*count($ids)/$priorDonors,1) : null;
+        elseif ($key!=='all') $donorShares[$key] = $share($allDonors, $members);
     }
-    $donorShares['thank_you'] = $thankYouEmails['percentages']['all'];
     unset($thankYouEmails['byRecipient']);
     $recurringContacts = [];
     $gifts = $store->db->execute_query("SELECT d.contact_id,d.donated_at,CAST(d.amount*100 AS UNSIGNED) cents,$pending AS pending_ach $columns
-        $source AND d.donated_at>=? AND d.donated_at<?",[...$params,$start,$end]);
+        $source AND ((d.donated_at>=? AND d.donated_at<?) OR (d.donated_at>=? AND d.donated_at<?))",
+        [...$params,$start,$end,$from,$to]);
     foreach ($gifts as $gift) {
         $at = (new DateTimeImmutable($gift['donated_at'],new DateTimeZone('UTC')))->setTimezone($zone);
         $cents = (int)$gift['cents'];
+        if ($at < $w['start']) {
+            $bin = $comparisonDays[$at->format('Y-m-d')];
+            $comparison['net'][$bin] += $cents;
+            if (isset($gift['gross_cents'],$gift['fee_cents'])) {
+                ++$comparison['known'];
+                $comparison['gross'][$bin] += (int)$gift['gross_cents'];
+                $comparison['fees'] += (int)$gift['fee_cents'];
+            }
+            continue;
+        }
         if ($gift['pending_ach']) { ++$pendingCount; $pendingNet += $cents; }
         // Count only linked, posted payments, regardless of the schedule's current status.
         elseif ($gift['contact_id'] !== null && ($gift['frequency'] ?? null) === 'recurring') {
@@ -377,9 +464,10 @@ function givingDashboard(AudienceStore $store, array $w, ?array $thankYouList = 
     }
     arsort($paymentMethods); arsort($grossPaymentMethods);
     arsort($groups['Donor Region']); arsort($groups['Funds and Sub-Funds']);
+    $priorRetention = $baseDonors ? round(100*$previousRetained/$baseDonors,1) : null;
     $retention = $priorDonors ? round(count($cohorts['retained'])*100/$priorDonors,1) : null;
     $recurringDonors = $details ? count($recurringContacts) : null;
-    return compact('summary','net','count','previous','priorCount','priorDonors','retention','cohorts','donors','timeline','grossTimeline','recurringDonors',
+    return compact('priorRetention','comparison','lastSync','summary','net','count','previous','priorCount','priorDonors','retention','cohorts','donors','timeline','grossTimeline','recurringDonors',
         'paymentMethods','grossPaymentMethods','groups','gross','fees','known','funds','schedules','unmatchedCount','unmatchedNet','anonymousCount',
         'pendingCount','pendingNet','thankYouEmails','donorShares');
 }

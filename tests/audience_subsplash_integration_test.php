@@ -125,8 +125,8 @@ try {
         'value'=>'2026-03-08','end_date'=>'2026-03-08','timezone'=>'America/Chicago']);
     subsplashExpect(array_map('intval',array_column($s->all("SELECT c.id FROM marketing_contacts c WHERE $where",$params),'id'))===[$ids[0]],
         'Matching Connections lists a repeat recipient once. Replies, ordinary mail and adjacent days do not qualify.');
-    subsplashExpect($page['percentages']===array_fill_keys(['all','first','returning','retained','lapsed'],null)
-        && $report['donorShares']===array_fill_keys(['first','returning','retained','lapsed','thank_you'],null),
+    subsplashExpect($page['percentages']===array_fill_keys(['all','first','returning','retained','reactivated','other','lapsed'],null)
+        && $report['donorShares']===array_fill_keys(['first','returning','retained','reactivated','other','lapsed'],null),
         'A category without donors has no percentage, even when emails were sent.');
     // One retained donor, one other returning donor, a first-time donor and two lapsed donors.
     foreach ([7=>[0,2,4],8=>[0,1,3]] as $dayNumber=>$members) {
@@ -141,10 +141,23 @@ try {
     }
     $report = givingDashboard($s,$day,['thank_you_page'=>2,'thank_you_size'=>10]);
     $sent = $report['thankYouEmails'];
-    subsplashExpect($report['donorShares']===['first'=>33.3,'returning'=>66.7,'retained'=>33.3,'lapsed'=>0.0,'thank_you'=>66.7],
-        'Use the three unique current donors as the base. Only two were thanked, despite repeat emails and a lapsed recipient.');
+    subsplashExpect($report['donorShares']===['first'=>33.3,'returning'=>66.7,'retained'=>33.3,'reactivated'=>33.3,'other'=>0.0,'lapsed'=>66.7],
+        'Lapsed share uses prior donors. Only two current donors were thanked despite repeat emails.');
+    subsplashExpect($report['cohorts']['needs_thanks']===[$ids[1]] && $report['cohorts']['reactivated']===[$ids[1]]
+        && array_sum($report['comparison']['net'])===$report['previous'],'Follow-up counts distinct posted donors and the comparison series reconciles.');
+    $s->write('UPDATE marketing_contacts SET is_archived=1 WHERE id=?',[$ids[1]]);
+    $growth = givingDashboard($s,$day);
+    subsplashExpect($growth['cohorts']['needs_thanks']===[$ids[1]] && $growth['cohorts']['reactivated']===[$ids[1]] && !$growth['cohorts']['other'],
+        'An archived donor who skipped the prior period counts once as reactivated.');
+    $cohortRules = givingCohortRules($day);
+    foreach ($growth['cohorts'] as $cohort=>$expectedIds) {
+        [$where,$params]=$s->where(['archived'=>'all'],['match'=>'all','rules'=>$cohortRules[$cohort]]);
+        $matchIds=array_map('intval',array_column($s->all("SELECT c.id FROM marketing_contacts c WHERE $where",$params),'id'));
+        sort($matchIds);sort($expectedIds);
+        subsplashExpect($matchIds===$expectedIds,"The $cohort link returns the matching archived and active donors.");
+    }
     subsplashExpect($sent['total']===13 && count($sent['rows'])===3
-        && $sent['percentages']===['all'=>66.7,'first'=>100.0,'returning'=>50.0,'retained'=>100.0,'lapsed'=>50.0]
+        && $sent['percentages']===['all'=>66.7,'first'=>100.0,'returning'=>50.0,'retained'=>100.0,'reactivated'=>0.0,'other'=>null,'lapsed'=>50.0]
         && $sent['percentages']===givingDashboard($s,$day)['thankYouEmails']['percentages'],
         'Count each donor once per group across all email pages, including prior-period donors thanked in the selected period.');
     $gift = ['field'=>'giving:date','operator'=>'between','value'=>'2026-03-08','end_date'=>'2026-03-08','timezone'=>'America/Chicago'];

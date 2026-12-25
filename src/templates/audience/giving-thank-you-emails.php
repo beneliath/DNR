@@ -21,7 +21,7 @@ $readerUrl = $url(['view'=>'analytics','section'=>'giving','api'=>'thank_you_ema
     </table>
 </div>
 <?php audiencePagination($emails + ['page_key'=>'thank_you_page','size_key'=>'thank_you_size','label'=>'Thank You Email Pages',
-    'params'=>$givingParams,'url'=>$url,'anchor'=>'giving-donors']); ?>
+    'params'=>$givingParams,'url'=>$url,'anchor'=>'giving-donor-list']); ?>
 <dialog id="giving-email-reader" class="audience-wide-dialog" aria-labelledby="giving-email-subject" data-email-url="<?= $h($readerUrl) ?>">
     <form method="dialog" class="dialog-heading">
         <h2 id="giving-email-subject">Thank You Email</h2>

@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__.'/audience_giving_rules.php';
+require_once __DIR__.'/audience_engagement.php';
 
 const AUDIENCE_FIELD_TYPES = ['text' => 'Text', 'number' => 'Number', 'date' => 'Date', 'birthday' => 'Birthday', 'address' => 'Address', 'phone' => 'Phone', 'url' => 'Website', 'dropdown' => 'Dropdown', 'radio' => 'Radio Buttons', 'checkboxes' => 'Checkboxes'];
 
@@ -103,6 +104,7 @@ function audienceRuleCatalog(array $fields, array $tags, array $groups,array $ca
     foreach(['sent'=>'Email Sent (Accepted)','open'=>'Email Opened','click'=>'Email Link Clicked']as$key=>$label)$catalog['engagement:'.$key]=['label'=>$label,'kind'=>'engagement','section'=>'Email Engagement','campaigns'=>$campaigns,'links'=>$key==='click'?$links:[]];
     foreach ([
         'date' => ['Gift Date', 'giving_date'],
+        'activity' => ['Gift Activity Including Pending ACH', 'giving_activity'],
         'recurring_payment' => ['Recurring Payment Date', 'giving_date'],
         'payment_method' => ['Gift Payment Method', 'giving_payment_method', 'required'],
         'total' => ['All-Time Giving (USD)', 'giving_money'],
@@ -124,6 +126,8 @@ function audienceRuleOperators(string $kind): array
 {
     return match ($kind) {
         'giving_date' => ['between'=>'is within dates', 'is'=>'is on', 'before'=>'is before', 'after'=>'is after', 'last_days'=>'is within the last (days)'],
+        'giving_activity' => ['between'=>'gave within dates','not_between'=>'did not give within dates',
+            'before'=>'gave before','not_before'=>'did not give before'],
         'giving_payment_method' => ['net'=>'is (Net)', 'gross'=>'is (Gross with fee details)'],
         'giving_thank_you_date' => audienceRuleOperators('giving_date') + ['not_between'=>'none sent within dates'],
         'giving_recency' => audienceRuleOperators('giving_date') + ['older_days'=>'is more than (days) ago'],
@@ -135,6 +139,7 @@ function audienceRuleOperators(string $kind): array
             'increased'=>'increased a scheduled amount in the last 30 days','decreased'=>'decreased a scheduled amount in the last 30 days',
             'long_term'=>'has been active for at least one year','repeat'=>'gave at least twice without an active schedule'],
         'giving_history' => ['ever'=>'has recorded gifts', 'never'=>'has no recorded gifts'],
+        'email_report' => AUDIENCE_EMAIL_REPORT_METRICS,
         'membership' => ['any' => 'is any of', 'all' => 'is all of', 'none' => 'is none of', 'empty' => 'is blank', 'not_empty' => 'is not blank'],
         'event' => ['ever' => 'has happened', 'never' => 'has not happened', 'last_days' => 'happened in the last (days)', 'before' => 'happened before', 'after' => 'happened after'],
         'engagement' => ['ever'=>'has happened','never'=>'has not happened','last_days'=>'happened in the last (days)','not_last_days'=>'has not happened in the last (days)','before'=>'happened before','after'=>'happened after'],
@@ -184,6 +189,13 @@ function audienceCompileRules(array $tree, array $catalog): array
             return ($op === 'none' ? 'NOT ' : '') . "EXISTS ($base AND m.$column IN ($in))";
         }
         $value = audienceText(['value' => $node['value'] ?? ''], 'value', 2000);
+        if ($kind === 'email_report') {
+            if (!isset($field['options'][$value])) throw new InvalidArgumentException('Choose an available email delivery.');
+            $observations=audienceDeliveryObservationsSql(metric:$op);
+            array_push($params, $field['audience_id'], (int)$value);
+            return "c.id IN (SELECT contact_id FROM ($observations) report
+                WHERE report.state='accepted' AND report.`$op`=1)";
+        }
         if($kind==='engagement'){
             $campaign=audienceText($node,'campaign_id',10)?:'0';
             if(!ctype_digit($campaign)||($campaign!=='0'&&!array_key_exists($campaign,$field['campaigns'])))throw new InvalidArgumentException('Choose an available campaign.');

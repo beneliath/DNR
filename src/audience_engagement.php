@@ -3,6 +3,11 @@ declare(strict_types=1);
 
 // A provider failure invalidates these observations, even if the failure arrived later.
 const AUDIENCE_SUCCESS_ONLY_METRICS = ['delivered','opens','clicks','total_opens','total_clicks'];
+const AUDIENCE_EMAIL_REPORT_METRICS = [
+    'delivered'=>'Delivery Receipts', 'opens'=>'Observed Opens', 'clicks'=>'Observed Clicks',
+    'bounced'=>'Bounced', 'delayed'=>'Delayed', 'rejected'=>'Rejected',
+    'complaints'=>'Complaints', 'unsubscribed'=>'Unsubscribed',
+];
 
 /** Recipient-level evidence before applying the provider failure rule. */
 function audienceEngagementEvidence(string $bots):array
@@ -35,6 +40,27 @@ function audienceEngagementColumns(string $bots='filtered',?array $metrics=null)
         $selected[]=$value.' AS '.$key;
     }
     return implode(',',$selected);
+}
+
+/** One row per receipt. The report totals and the linked Connections filter use the same evidence. */
+function audienceDeliveryObservationsSql(bool $testOnly=false, ?string $metric=null): string
+{
+    $extra = [
+        'delayed'=>"COALESCE(MAX(e.event_type='delay' AND e.source='provider'),0) AS `delayed`",
+        'unsubscribed'=>"EXISTS(SELECT 1 FROM marketing_contact_events ce WHERE ce.contact_id=r.contact_id
+            AND ce.event_type='status' AND JSON_UNQUOTE(JSON_EXTRACT(ce.details_json,'$.to'))='unsubscribed'
+            AND JSON_UNQUOTE(JSON_EXTRACT(ce.details_json,'$.recipient_id'))=CAST(r.id AS CHAR)) AS unsubscribed",
+    ];
+    if ($metric !== null && !isset(AUDIENCE_EMAIL_REPORT_METRICS[$metric])) {
+        throw new InvalidArgumentException('Choose an Email Report metric.');
+    }
+    $columns = $metric === null ? audienceEngagementColumns().','.implode(',', $extra)
+        : ($extra[$metric] ?? audienceEngagementColumns('filtered', [$metric]));
+    $phase = $testOnly ? " AND r.phase='test'" : '';
+    return "SELECT r.contact_id,r.variant_key,r.state,$columns
+        FROM marketing_campaign_recipients r LEFT JOIN marketing_message_events e
+            ON e.recipient_id=r.id AND e.audience_id=r.audience_id AND e.event_at<=UTC_TIMESTAMP()
+        WHERE r.audience_id=? AND r.delivery_id=? $phase GROUP BY r.id";
 }
 
 function audienceEngagementExplanation():string
