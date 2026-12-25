@@ -1,0 +1,270 @@
+{
+  "schema_version": 1,
+  "redacted": true,
+  "reviewed_date": "2026-12-23",
+  "investigation_environment": "LOCAL source verification and disposable tests; read-only PRODUCTION intake",
+  "source": {
+    "host": "192.168.1.150",
+    "container": "moed-web-1",
+    "environment": "production",
+    "application_version": "3.2.18"
+  },
+  "production_guidance_revision": "c3cfc3795a3367f14833ed53b9b119ab30770c6d08325fc79f9bcf788261726f",
+  "local_builder_guidance_revision_at_intake": "c3cfc3795a3367f14833ed53b9b119ab30770c6d08325fc79f9bcf788261726f",
+  "starting_commit": "d458e786ea594c8c0cdc2bc6a0754d8aa234b6fc",
+  "merged_main_commit": "bb43b11345fbbc0efd5ff8b0388300b6a8a8f8d5",
+  "reconciliation_commit": "4a773c2a7e5b0cbde6d5d4a3afa29af3d30a623c",
+  "pending_in_batch": 22,
+  "previously_receipted_signal_versions": 19,
+  "newly_receipted_historical_signal_versions": 3,
+  "new_actionable_defects": 0,
+  "requests": [
+    {
+      "id": 25,
+      "feedback_version": 1,
+      "review_version": 1,
+      "outcome": "complete",
+      "original_application_version": "2.3.8",
+      "original_guidance_revision": "c27a0c57d078837d48c4104ef485275694ceb8fc502ea5ca3dede8d49b80ff1e",
+      "disposition": "verified_existing_behavior",
+      "summary": "Historical attendance misrouting is already corrected by the verified per-presentation Actual Attendance procedure. Source form, manual, role restrictions and nearby intents agree; no new correction."
+    },
+    {
+      "id": 29,
+      "feedback_version": 0,
+      "review_version": 1,
+      "outcome": "complete",
+      "original_application_version": "2.4.16",
+      "original_guidance_revision": "7a210392c5c49c37aa90f459d220ac7809c76ad8dde71416059510adf0c5d239",
+      "disposition": "verified_existing_behavior",
+      "summary": "Historical deletion instructions are already corrected by the verified active-presentation deletion procedure. Administrator confirmation, role restrictions, distinct archive/restore/file-removal intents and manual agree; no new correction."
+    },
+    {
+      "id": 28,
+      "feedback_version": 1,
+      "review_version": 0,
+      "outcome": "complete",
+      "original_application_version": "2.4.0",
+      "original_guidance_revision": "35ded4d7537a095b2816d35aa335e08bed35685be7a60d5f1fb522ca3f39e97e",
+      "disposition": "verified_existing_behavior",
+      "summary": "Helpful historical screen overview agrees with the reimbursement expense, draft-request and submission controls and current manual. Helpful feedback is retained as evidence, not automatic approval."
+    }
+  ],
+  "skipped_unchanged_requests": [
+    {
+      "id": 31,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 33,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 34,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 43,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 50,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 51,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 53,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 54,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 55,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 56,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 57,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 63,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "unavailable"
+    },
+    {
+      "id": 1,
+      "feedback_version": 1,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 7,
+      "feedback_version": 2,
+      "review_version": 1,
+      "outcome": "complete"
+    },
+    {
+      "id": 9,
+      "feedback_version": 1,
+      "review_version": 1,
+      "outcome": "complete"
+    },
+    {
+      "id": 15,
+      "feedback_version": 2,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 18,
+      "feedback_version": 1,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 23,
+      "feedback_version": 1,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 14,
+      "feedback_version": 1,
+      "review_version": 0,
+      "outcome": "complete"
+    }
+  ],
+  "investigation": {
+    "receipt_coverage": "Nineteen exact production identities match versioned production receipts. Three historical identities lacked individual receipt entries despite prior aggregate skip counts; this run source-verified and records them explicitly. No local request IDs were used for production signal matching.",
+    "current_routing": "Fresh exact-intent calls select attendance and active-presentation deletion procedures without model inference, completing in 0.277 seconds and below displayed 0.001-second precision respectively. The helpful general reimbursement question has no immediate deterministic reply; no model-quality claim is made for it.",
+    "source_verification": "Actual Attendance is per presentation and saves with the whole engagement form. Active presentation Delete is administrator-only and does not require engagement archive or restoration. Reimbursement screen exposes role-scoped expenses and draft requests, consistent with the Comprehensive Manual.",
+    "production_local_parity": "Current main and production both report 3.2.18. Main merged cleanly, preserving d458e78. The upstream release diff changes backup/restore and Test Account fixture operations, not coach routing, briefing generation or manual guidance. The existing local briefing patch remains local; no deployment is inferred.",
+    "deferred_findings": "Production guidance is unchanged from the last intake. Historical analytics latency/control-visibility findings and the exact original briefing failure remain deferred. Prior fictional briefing semantic issues and the broader SMTP-forward qualification failure are not claimed resolved. No changed guidance or new failing evidence justified another inference run or full integration rerun.",
+    "application_corrections_this_run": false,
+    "documentation_or_pdf_changes": false
+  },
+  "verification": {
+    "focused_briefing_checks": 57,
+    "fresh_model_calls": 0,
+    "current_deterministic_routing_probes": 2,
+    "nearby_intent_and_role_regressions": true,
+    "full_integration_rerun": false,
+    "pagination_limitation": false
+  },
+  "tests": [
+    {
+      "command": "python3 scripts/ai_help/read_production_feedback.py",
+      "exit_code": 0
+    },
+    {
+      "command": "php tests/ai_coach_presentation_intents_test.php",
+      "exit_code": 0
+    },
+    {
+      "command": "php tests/ai_coach_delete_presentation_test.php",
+      "exit_code": 0
+    },
+    {
+      "command": "php tests/ai_coach_interface_reference_test.php",
+      "exit_code": 0
+    },
+    {
+      "command": "docker run --rm --network none -v /Users/dgilmore/.codex/worktrees/moed-feedback-review/DNR/src:/opt/dnr/src:ro -v /Users/dgilmore/.codex/worktrees/moed-feedback-review/DNR/tests:/opt/dnr/tests:ro --entrypoint php dnr-app:local -r 'require \"/opt/dnr/vendor/autoload.php\"; require $argv[1];' /opt/dnr/tests/audience_ai_test.php",
+      "exit_code": 0
+    },
+    {
+      "command": "git diff --check",
+      "exit_code": 0
+    }
+  ],
+  "sources": [
+    {
+      "path": "scripts/ai_help/read_production_feedback.py",
+      "sha256": "5dff2b563b39baadc706a2b49207efd823191c439b6023a3e0e27a5c4bc212ff"
+    },
+    {
+      "path": "src/ai_coach_guidance_helpers.php",
+      "sha256": "81dce02830ffa79ea191f71c270b0f2274eb8a3cbc35b6ecf6bcff454a8c313a"
+    },
+    {
+      "path": "src/data/ai-coach-procedures.json",
+      "sha256": "f73a4a22141abb81e5c6ebd17e2d79cba443bfaf7484c01f8c7f7543dbac081b"
+    },
+    {
+      "path": "src/data/ai-coach-comprehensive-manual.json",
+      "sha256": "a277ba3984c80aad3c2ca959b194b0e68383c956d1e347374dccaa644a9cc94e"
+    },
+    {
+      "path": "src/templates/presentation_form.php",
+      "sha256": "00cf4f3a8a4270da20bd5efa0f149b672e3b2d17620a1876fc38f0cc859f63d8"
+    },
+    {
+      "path": "src/edit_engagement.php",
+      "sha256": "e2258d696bb413c0f719adef6aac277969c2c627a82b835d21f2e14a5a40f40c"
+    },
+    {
+      "path": "src/reimbursements.php",
+      "sha256": "ae6ec6934271adc82bb5e02c36beee0cd757b4584f2379d02c83729656617f7d"
+    },
+    {
+      "path": "src/audience_ai_briefing.php",
+      "sha256": "deff7d8a1e6076d1cd1fe9bc5dfd43762b5c369d3e56a37c3e4158e72259bf2f"
+    },
+    {
+      "path": "tests/ai_coach_presentation_intents_test.php",
+      "sha256": "7e93e8a53b8b50e079aaf9b5535c8fb10285b86f49fdcd1b8050033887fc959c"
+    },
+    {
+      "path": "tests/ai_coach_delete_presentation_test.php",
+      "sha256": "a69e6c90895033e11cd6010226749c8f4ba2cb105acd52c76258bb740c2fe52e"
+    },
+    {
+      "path": "tests/ai_coach_interface_reference_test.php",
+      "sha256": "747ce90abbd8e9b2eec5bcfc5cd81bedd60b08b0f9e9db588bb266fb93f8c397"
+    },
+    {
+      "path": "tests/audience_ai_test.php",
+      "sha256": "8709a206bc1c9f66d65a5dd3577dc8566174179660f12357eae43a0652a1af06"
+    }
+  ],
+  "worktree": "/Users/dgilmore/.codex/worktrees/moed-feedback-review/DNR",
+  "shared_files_written_by_run": false,
+  "shared_checkout_switched": false,
+  "shared_services_restarted": false,
+  "production_feedback_writes": false,
+  "production_inference": false,
+  "deployment": false,
+  "pushed": false
+}

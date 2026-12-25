@@ -1,0 +1,131 @@
+{
+  "schema_version": 1,
+  "redacted": true,
+  "reviewed_date": "2026-12-22",
+  "source": {
+    "host": "192.168.1.150",
+    "container": "moed-web-1",
+    "environment": "production",
+    "application_version": "3.2.16"
+  },
+  "production_guidance_revision": "c3cfc3795a3367f14833ed53b9b119ab30770c6d08325fc79f9bcf788261726f",
+  "local_builder_guidance_revision_at_intake": "f392a5995cae3673af22c61aa119043829ee65f4acd454e1644031e4cff21bda",
+  "tested_base_commit": "17f265866aa7666c7fc64472ff543c78fd647dd0",
+  "merged_main_commit": "7a7a1b8fa2ffa571461b9e9fc0911af09e2ea848",
+  "pending_in_batch": 22,
+  "new_signal_versions": 1,
+  "unchanged_previously_reviewed_signals": 21,
+  "requests": [
+    {
+      "id": 63,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "unavailable",
+      "role": "admin",
+      "original_application_version": "3.2.14",
+      "original_guidance_revision": "cd210b2288f1b338665f0b9a7dd49e95350117646732b0f8e89b8874fedcfc52",
+      "disposition": "deferred",
+      "original_duration_ms": 24891,
+      "original_queue_ms": 32,
+      "failure_code": "invalid_response",
+      "failure_stage": "briefing",
+      "summary": "New briefing verification failure retained. Original context and raw model response are absent from the bounded packet, so the failing validation branch cannot be reproduced or corrected safely."
+    }
+  ],
+  "investigation": {
+    "behavior": "Briefing fetches the selected connection and bounded notes/correspondence, excludes saved AI summaries, constrains response structure, rejects missing/empty/oversized or markup/link/reference-bearing summaries, and seals the resulting private briefing. The generic feedback packet deliberately omits private source records, selected connection identity and raw inference output. Multiple parse/validation branches map to the exported failure code.",
+    "production_local_parity": "The briefing implementation was introduced with the original application release and remains unchanged through current main. Current main was merged non-destructively before local verification. No source change by this run.",
+    "synthetic_probe": "One local inference used entirely fictional notes and inbound/outbound correspondence with the current briefing payload. It decoded successfully and satisfied the inspected structural field/length/markup/reference bounds in 5.352 seconds. This is a transport/schema probe, not an end-to-end reproduction or factual-accuracy pass. The generated text also used an unsupported gendered pronoun; that observation is retained as a limitation and does not explain the original verification failure.",
+    "manual": "Current manual requires Editors/Admins to verify briefing giving, dates and personal details against original records; copying/saving a note is a separate user action. No manual change or PDF/index rebuild indicated.",
+    "specific_blocker": "The read-only feedback packet contains neither the source notes/correspondence snapshot nor raw model output or a more specific failed validator reason. Without a privacy-approved redacted reproduction fixture or additional diagnostic evidence, the original failure cannot be isolated. No extra production records were fetched and no production inference was run.",
+    "reopen_when": "A changed feedback version, administrator-supplied redacted reproduction, or new failure-stage diagnostics make the cause actionable.",
+    "deferred_review": "Current main adds donation/location analytics and briefings plus correspondence search; these do not establish resolution of historical email/subscription latency or MOED control visibility. Existing deferred findings remain open.",
+    "application_changes": false
+  },
+  "verification": {
+    "validation_checks": 49,
+    "fictional_model_probes": 1,
+    "probe_seconds": 5.352,
+    "probe_model": "qwen3.5:9b-q4_K_M",
+    "probe_telemetry": {
+      "load_ms": 1074.81,
+      "prompt_eval_ms": 1069.76,
+      "eval_ms": 3199.56,
+      "total_ms": 5346.85,
+      "prompt_eval_count": 392,
+      "eval_count": 106
+    },
+    "original_failure_reproduced": false,
+    "integration_rerun": false,
+    "reason": "No application/test correction. Existing briefing admission, role, scope and source-selection regressions passed. Full HTTP fixture not rerun; original-context blocker remains."
+  },
+  "tests": [
+    {
+      "command": "docker run --rm --network none -v /Users/dgilmore/.codex/worktrees/moed-feedback-review/DNR/src:/opt/dnr/src:ro -v /Users/dgilmore/.codex/worktrees/moed-feedback-review/DNR/tests:/opt/dnr/tests:ro --entrypoint php dnr-app:local -r 'require \"/opt/dnr/vendor/autoload.php\"; require $argv[1];' /opt/dnr/tests/audience_ai_test.php",
+      "exit_code": 0
+    },
+    {
+      "command": "docker run --rm --network container:dnr-ai-coach-tunnel-1 -v /Users/dgilmore/.codex/worktrees/moed-feedback-review/DNR/src:/opt/dnr/src:ro -v /private/tmp/moed-briefing-probe-20261222.php:/opt/dnr/probe.php:ro --entrypoint php dnr-app:local /opt/dnr/probe.php",
+      "exit_code": 0
+    },
+    {
+      "command": "python3 scripts/ai_help/read_production_feedback.py",
+      "exit_code": 0
+    },
+    {
+      "command": "python3 scripts/ai_help/read_production_feedback.py --summary",
+      "exit_code": 0
+    },
+    {
+      "command": "git diff --check",
+      "exit_code": 0
+    }
+  ],
+  "sources": [
+    {
+      "path": "src/audience_ai_briefing.php",
+      "sha256": "588f51600417b9e7c94f76aaccacaedd8016d19026d695b5e4904000b6686096"
+    },
+    {
+      "path": "src/audience_ai.php",
+      "sha256": "ec373eb26f240f540157021ca23b04f1d44a15d863abfd415f3dae70716c57c6"
+    },
+    {
+      "path": "src/audience_ai_api.php",
+      "sha256": "7b696345485a39e5f25288c5f448aa143a1e0257289684afab58970c0d7d8db4"
+    },
+    {
+      "path": "src/ai_coach_helpers.php",
+      "sha256": "6d466c744a0fb5ccd20773553b3ace4602e7c3cb49dab72a600026616ab14710"
+    },
+    {
+      "path": "scripts/ai_help/read_production_feedback.py",
+      "sha256": "5dff2b563b39baadc706a2b49207efd823191c439b6023a3e0e27a5c4bc212ff"
+    },
+    {
+      "path": "tests/audience_ai_test.php",
+      "sha256": "94ce9026d0d476a5ee9a528c734be34f677a2e5c31695ff76dedca68f0329118"
+    },
+    {
+      "path": "tests/audience_ai_briefing_http.php",
+      "sha256": "375b7f855561dd1890396246b62a78de86c71266576b0c98895935de4d1a24d5"
+    },
+    {
+      "path": "src/templates/audience/manual-content.php",
+      "sha256": "f413a401c86017371dfc47f030fbad34df6f50934713e31e4125f2fdfbaaf3a4"
+    }
+  ],
+  "final_source": {
+    "host": "192.168.1.150",
+    "container": "moed-web-1",
+    "environment": "production",
+    "application_version": "3.2.16"
+  },
+  "final_production_guidance_revision": "c3cfc3795a3367f14833ed53b9b119ab30770c6d08325fc79f9bcf788261726f",
+  "worktree": "/Users/dgilmore/.codex/worktrees/moed-feedback-review/DNR",
+  "shared_files_written_by_run": false,
+  "shared_services_restarted": false,
+  "production_feedback_writes": false,
+  "production_inference": false,
+  "deployment": false
+}
