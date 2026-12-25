@@ -5,6 +5,14 @@ require_once __DIR__.'/audience_subsplash_test.php';
 $source=getenv('DNR_TEST_SOURCE_DIR') ?: __DIR__.'/../src';require_once $source.'/bootstrap.php';require_once $source.'/audience_subsplash_worker.php';
 require_once $source.'/audience_giving_dashboard.php';
 require_once $source.'/audience_ai.php';
+// Report the failing check in disposable CI without logging credentials or provider data.
+set_exception_handler(static function (Throwable $error): never {
+    $caller = $error->getTrace()[0] ?? [];
+    $line = ($caller['file'] ?? '') === __FILE__ ? $caller['line'] : $error->getLine();
+    fwrite(STDERR, 'Subsplash integration failed at line '.$line.' ('.$error::class.' at '
+        .basename($error->getFile()).':'.$error->getLine().")\n");
+    exit(1);
+});
 $db=applicationDatabaseConnection();$suffix=bin2hex(random_bytes(4));
 $db->execute_query('INSERT INTO marketing_audiences (name,settings_json) VALUES (?,?)',['Subsplash '.$suffix,'{}']);
 $s=new AudienceStore($db,(int)$db->insert_id,0,'Subsplash fixture');
@@ -454,6 +462,10 @@ $awaiting=$s->givingSummary($ids[0]);
 subsplashExpect($stats['mode']==='full' && $stats['added']===1 && (int)$awaiting['total']===(int)$beforeTransfer['total']+1
     && (int)$awaiting['amount']===(int)$beforeTransfer['amount']+120,'An existing Transfer Pending gift enters lifetime giving during the upgrade refresh.');
 $pendingRows=$readGifts();
+// A completed sync updates the timestamp even when every giving figure stays the same.
+$withLatestSync=static fn(array $report): array => array_replace($report,['lastSync'=>subsplashSettings($s)['last_success_at']]);
+// Exercise a distinct timestamp even when both syncs finish in the same second.
+$s->write('UPDATE marketing_subsplash_state SET last_success_at=last_success_at-INTERVAL 1 MINUTE WHERE audience_id=?',[$s->audienceId]);
 $pendingTotals=givingDashboard($s,$allWindow);
 subsplashExpect(!isset($pendingTotals['paymentMethods']['check']) && $pendingTotals['paymentMethods']['cash']===24000,
     'A payment method correction alone updates the published gift.');
@@ -463,10 +475,11 @@ foreach ([5,12,103] as $index) {
 }
 subsplashQueue($s,false);$finish();
 $stats=audienceJson(subsplashSettings($s)['stats_json']);
+subsplashExpect($pendingTotals['lastSync'] < subsplashSettings($s)['last_success_at'],'The completed sync advances the last successful sync time.');
 subsplashExpect($stats['mode']==='incremental' && $stats['added']===0 && $stats['updated']===0
     && (int)$s->one("SELECT COUNT(*) n FROM marketing_subsplash_gifts WHERE audience_id=? AND run_key=? AND source_status='paid' AND remote_id IN (?,?,?)",
         [$s->audienceId,$stats['checkpoint']['run'],subsplashFixtureId(6),subsplashFixtureId(13),subsplashFixtureId(104)])['n']===3
-    && $s->givingSummary($ids[0])===$awaiting && $readGifts()===$pendingRows && givingDashboard($s,$allWindow)===$pendingTotals,
+    && $s->givingSummary($ids[0])===$awaiting && $readGifts()===$pendingRows && givingDashboard($s,$allWindow)===$withLatestSync($pendingTotals),
     'Paid replaces Transfer Pending by gift ID without changing donation rows, lifetime giving or inclusive dashboard totals.');
 
 // Legacy checkpoints have donation amounts but no pre-fee breakdown. A fresh delta would miss unchanged gifts.
@@ -549,7 +562,7 @@ subsplashExpect($transferring['pendingCount']===0 && $transferring['pendingNet']
     'Transfer Pending moves ACH into history without changing the dashboard amounts, counts or attribution.');
 $gifts[$newIndex]['status']='paid';
 subsplashQueue($s,false);$finish();
-subsplashExpect($events()===['donation_added','gift_recurring'] && givingDashboard($s,$achWindow)===$transferring
+subsplashExpect($events()===['donation_added','gift_recurring'] && givingDashboard($s,$achWindow)===$withLatestSync($transferring)
     && $s->givingSummary((int)$new['id'])===$processedLifetime,
     'Pending ACH to Transfer Pending to Paid produces one gift and one giving event.');
 $extraSchedule['status']='canceled';
@@ -608,6 +621,7 @@ $historic=givingDashboard($s,givingWindow(['range'=>'custom','start'=>$yesterday
 subsplashExpect(!$historic['pendingCount'] && !$historic['pendingNet'] && (int)$historic['summary']['pending_ytd']===100000,
     'The selected-period notice is independent of year-to-date pending amounts.');
 subsplashQueue($s,false);$finish();
+$allAch=$withLatestSync($allAch);
 subsplashExpect(givingDashboard($s,$inclusiveWindow)===$allAch,'An unchanged incremental sync keeps pending ACH once.');
 foreach (['paid','failed','failed','failed'] as $i=>$status) {
     $gifts[$achStart+$i]['updated_at']=$newAt;
