@@ -1,0 +1,229 @@
+{
+  "schema_version": 1,
+  "redacted": true,
+  "reviewed_date": "2026-12-25",
+  "investigation_environment": "LOCAL source comparison and checks; read-only PRODUCTION intake",
+  "source": {
+    "host": "192.168.1.150",
+    "container": "moed-web-1",
+    "environment": "production",
+    "application_version": "3.3.6"
+  },
+  "production_guidance_revision": "48a050dbc138a59f6f72d0c79eab02d99bd2693e3a6c273a335bceb08ae9185a",
+  "local_builder_guidance_revision_at_intake": "b80c7264863e2cd3cb4abdadf1e19ff7149db0f4b6a1c1c987aaae86426b625b",
+  "local_guidance_revision_after_merge": "48a050dbc138a59f6f72d0c79eab02d99bd2693e3a6c273a335bceb08ae9185a",
+  "starting_commit": "e82cca612f58b48b79422b7b759f415c2066143b",
+  "merged_main_commit": "a547e3dd504f14af83ded6b1066907d79b5c77c8",
+  "reconciliation_commit": "e80d08e175a686db344584b391ea8f2748df8b99",
+  "pending_in_batch": 22,
+  "new_signal_versions": 0,
+  "unchanged_previously_reviewed_signals": 22,
+  "skipped_unchanged_requests": [
+    {
+      "id": 31,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 33,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 34,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 43,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 50,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 51,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 53,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 54,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 55,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 56,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 57,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 63,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "unavailable"
+    },
+    {
+      "id": 1,
+      "feedback_version": 1,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 7,
+      "feedback_version": 2,
+      "review_version": 1,
+      "outcome": "complete"
+    },
+    {
+      "id": 9,
+      "feedback_version": 1,
+      "review_version": 1,
+      "outcome": "complete"
+    },
+    {
+      "id": 15,
+      "feedback_version": 2,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 18,
+      "feedback_version": 1,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 23,
+      "feedback_version": 1,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 25,
+      "feedback_version": 1,
+      "review_version": 1,
+      "outcome": "complete"
+    },
+    {
+      "id": 29,
+      "feedback_version": 0,
+      "review_version": 1,
+      "outcome": "complete"
+    },
+    {
+      "id": 14,
+      "feedback_version": 1,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 28,
+      "feedback_version": 1,
+      "review_version": 0,
+      "outcome": "complete"
+    }
+  ],
+  "investigation": {
+    "classification": "All 22 production request/feedback/review/outcome identities match versioned redacted production receipts. No full 100-row batch or pagination limitation.",
+    "reconciliation": "Current main merged non-destructively. Application versions and post-merge guidance revisions match production 3.3.6; this does not establish the production commit or deployment of local coach fixes. Existing briefing patch remains intact.",
+    "changed_guidance_review": "Reviewed current manual text changes, distinguishing topic content from shifted figure/page references. Updates describe Quick Jump versus MessageMonkey search, archived-profile search results, financial closeout task finalization and donor/email operations. The procedure diff only refreshes an email-helper source hash. Coach runtime/routing, briefing, calendar, engagement details and Tasks source are unchanged from the prior coach checkout.",
+    "deferred_review": "New guidance provides no new cause for historical calendar/event/task visibility reports, model-host DNS reliability or analytics inference latency. Search and email delivery changes do not establish resolution of those failures. Original briefing raw-response diagnosis and prior fictional-answer semantic limitations remain unconfirmed. The previous SMTP-forward full-suite failure remains unverified. No failed signal was replayed merely because unrelated release work landed.",
+    "scope": "No new application correction, documentation edit, PDF/index rebuild, inference call, browser action, worker restart or full integration rerun was warranted. Relevant citation/grounding and location/context tests passed after guidance reconciliation; unchanged briefing checks were not repeated."
+  },
+  "verification": {
+    "citation_and_application_grounding_regressions": "passed",
+    "location_and_cross_page_regressions": "passed",
+    "new_application_fixes": 0,
+    "fresh_model_calls": 0,
+    "full_integration_rerun": false
+  },
+  "tests": [
+    {
+      "command": "python3 scripts/ai_help/read_production_feedback.py",
+      "exit_code": 0
+    },
+    {
+      "command": "php tests/ai_coach_sources_test.php",
+      "exit_code": 0
+    },
+    {
+      "command": "php tests/ai_coach_location_test.php",
+      "exit_code": 0
+    },
+    {
+      "command": "git diff --check",
+      "exit_code": 0
+    }
+  ],
+  "sources": [
+    {
+      "path": "scripts/ai_help/read_production_feedback.py",
+      "sha256": "5dff2b563b39baadc706a2b49207efd823191c439b6023a3e0e27a5c4bc212ff"
+    },
+    {
+      "path": "src/ai_coach_helpers.php",
+      "sha256": "a1fc24a1913dc167939a9097d056ab0a251d81c3bfc897d3e63d0c0b7d987fc1"
+    },
+    {
+      "path": "src/ai_coach_guidance_helpers.php",
+      "sha256": "81dce02830ffa79ea191f71c270b0f2274eb8a3cbc35b6ecf6bcff454a8c313a"
+    },
+    {
+      "path": "src/data/ai-coach-procedures.json",
+      "sha256": "1b2f052d875e7c4b38cd74ae4d1f1a13b62f16113072ddce6ad91199a327bfd1"
+    },
+    {
+      "path": "src/data/ai-coach-comprehensive-manual.json",
+      "sha256": "52bc15e48187e21baf9f53d4e9f7ca7a4ddfe620d62b26d9731d4f85897280f8"
+    },
+    {
+      "path": "src/audience_ai_briefing.php",
+      "sha256": "deff7d8a1e6076d1cd1fe9bc5dfd43762b5c369d3e56a37c3e4158e72259bf2f"
+    },
+    {
+      "path": "tests/ai_coach_sources_test.php",
+      "sha256": "4cabe44f0c47a8c1f4a5bd0c4bc41f26b3d946150f3a22fd20e11d905cc01ef4"
+    },
+    {
+      "path": "tests/ai_coach_location_test.php",
+      "sha256": "e2ebc43cfdce6da4e2e935821f367bf1c7dbf852ec1b30ce44239ced6f4dc1d8"
+    }
+  ],
+  "worktree": "/Users/dgilmore/.codex/worktrees/moed-feedback-review/DNR",
+  "shared_files_written_by_run": false,
+  "shared_checkout_switched": false,
+  "shared_services_restarted": false,
+  "production_feedback_writes": false,
+  "production_inference": false,
+  "deployment": false,
+  "pushed": false
+}
