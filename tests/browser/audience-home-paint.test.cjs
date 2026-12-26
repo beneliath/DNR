@@ -62,6 +62,17 @@ async function inspectHome(browser, mode, width, theme, javaScriptEnabled = true
             assert.equal(await page.locator('html[data-mm-ui-standards]').count(), 0, 'Content paints before the Home bundle executes');
             assert.equal(await page.locator('#snapshot-heading').innerText(), 'Email Snapshot');
             assert.equal(await page.locator('html').evaluate(node => node.classList.contains('dark-mode')), theme === 'dark');
+            const up = theme === 'dark' ? 'rgb(96, 219, 176)' : 'rgb(18, 116, 81)';
+            const down = theme === 'dark' ? 'rgb(248, 113, 113)' : 'rgb(185, 28, 28)';
+            const snapshot = page.locator('[aria-labelledby="snapshot-heading"]');
+            for (const [label, direction, color] of [['Total Sends','Up',up],['Open Rate','Down',down],['Unsubscribed Rate','Down',down]]) {
+                const trend = snapshot.locator('.analytics-metrics > div').filter({hasText:label}).locator('.analytics-trend');
+                assert.match(await trend.getAttribute('aria-label'), new RegExp('^'+direction+' '));
+                assert.deepEqual(await trend.evaluate(el=>[getComputedStyle(el).color,getComputedStyle(el.querySelector('svg')).fill]),
+                    [color,color],label+' arrow and percentage use the direction color');
+            }
+            assert.equal(await page.locator('.analytics-growth .analytics-horizontal-bars').last().locator('rect').first()
+                .evaluate(rect=>getComputedStyle(rect).fill),up,'Positive net subscriber change is green');
             assert.equal(await page.locator('body').evaluate(node => node.classList.contains('audience-sidebar-collapsed')), width > 860);
             // A visitor can already be hovering over the selected icon before Home finishes loading.
             if (width > 860) await page.locator('#audience-sidebar [aria-label="Home"]').hover();

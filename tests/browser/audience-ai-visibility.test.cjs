@@ -17,7 +17,9 @@ const savedReply = {...reply, headline: 'An invitation', text: 'Please join our 
 const analyticsReply = {purpose: 'audience-ai', mode: 'analytics', reason: '', interpretation: 'information', summary: 'Saved report details. '.repeat(120), recommendations: []};
 const campaignReply = {...analyticsReply, interpretation: 'data-only', summary: 'Campaign summary', observations: [{text: 'Check the comparison.', evidence_id: 'accepted'}],
     evidence: {window: {dataset: 'email'}, scope_description: 'Last week', calculations: {}, limitations: [],
-        series: [{day: '2026-11-02', accepted: 19}], facts: [{id: 'accepted', label: 'Accepted messages', value: 19, previous: 20, change: -5, unit: 'messages'}]}};
+        series: [{day: '2026-11-02', accepted: 19}], facts: [
+            {id: 'accepted', label: 'Accepted messages', value: 19, previous: 20, change: -5, unit: 'messages'},
+            {id: 'opens', label: 'Opened messages', value: 11, previous: 10, change: 10, unit: 'messages'}]}};
 const givingReply = {...analyticsReply, interpretation: 'calculated', summary: 'One matching donor.', observations: [], recommendations: ['Review <b>details</b> & follow up.'],
     evidence: {window: {}, scope_description: 'Posted gifts', facts: [], series: [], calculations: {Population: 'Current connections.'}, limitations: ['Posted gifts only.'],
         tables: [{id: 'query_0_contacts', title: 'Connections', total: 1,
@@ -205,7 +207,13 @@ const visibleInPane = (page, selector, paneSelector = '.writing-ai-content') => 
                         await answer.getByRole('button', {name: 'Copy as HTML'}).click();
                         await page.waitForFunction(() => window.copied?.plain.includes('Campaign summary'));
                         const campaign = await page.evaluate(() => window.copied);
-                        assert.equal(campaign.rows, 2, 'Chart data and comparisons both paste as tables');
+                        const dark = await page.locator('html').evaluate(el=>el.classList.contains('dark-mode'));
+                        assert.deepEqual(await answer.locator('.ai-facts small span').evaluateAll(items=>
+                            items.map(item=>[item.textContent,getComputedStyle(item).color])),[
+                            ['↓ 5%',dark?'rgb(248, 113, 113)':'rgb(185, 28, 28)'],
+                            ['↑ 10%',dark?'rgb(96, 219, 176)':'rgb(18, 116, 81)']
+                        ]);
+                        assert.equal(campaign.rows, 3, 'Chart data and comparisons both paste as tables');
                         assert.equal(campaign.unsafe, false);
                         assert.match(campaign.plain, /2026-11-02\t19/);
                         assert.match(campaign.text, /Previous: 20 · ↓ 5%/);

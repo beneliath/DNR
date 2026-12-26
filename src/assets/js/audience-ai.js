@@ -259,7 +259,22 @@ import { copyAnalyticsResponse } from './audience-ai-clipboard.mjs';
       }
       const displayedFacts = reply.interpretation === 'data-only' ? evidence.facts : evidence.facts.filter(fact=>cited.has(fact.id));
       const cards = node('dl',undefined,'ai-facts');
-      displayedFacts.forEach(fact => { const item = node('div'); item.id = `ai-evidence-${uuid}-${fact.id}`; const display = value => value === null ? '—' : Number(value).toLocaleString(undefined,{maximumFractionDigits:2})+(fact.unit === '%' ? '%' : ['count','messages'].includes(fact.unit) ? '' : ` ${fact.unit}`); item.append(node('dt',fact.label),node('dd',display(fact.value)),node('small',fact.previous === null ? 'No comparison baseline' : `Previous: ${display(fact.previous)}${fact.change === null ? '' : fact.change === 0 ? ' · Unchanged' : ` · ${fact.change>0?'↑':'↓'} ${Math.abs(fact.change)}%`}`)); cards.append(item); }); if(displayedFacts.length)box.append(cards);
+      displayedFacts.forEach(fact => {
+        const item = node('div');
+        item.id = `ai-evidence-${uuid}-${fact.id}`;
+        const display = value => value === null ? '—' : Number(value).toLocaleString(undefined,{maximumFractionDigits:2})+(fact.unit === '%' ? '%' : ['count','messages'].includes(fact.unit) ? '' : ` ${fact.unit}`);
+        const comparison = node('small',fact.previous === null ? 'No comparison baseline' : `Previous: ${display(fact.previous)}`);
+        if (fact.previous !== null && fact.change != null) {
+          if (fact.change === 0) comparison.append(' · Unchanged');
+          else {
+            const up = fact.change > 0;
+            comparison.append(' · ',node('span',`${up?'↑':'↓'} ${Math.abs(fact.change)}%`,up?'mm-trend-up':'mm-trend-down'));
+          }
+        }
+        item.append(node('dt',fact.label),node('dd',display(fact.value)),comparison);
+        cards.append(item);
+      });
+      if (displayedFacts.length) box.append(cards);
       reply.observations.forEach(observation => {
         const p = node('p',observation.text+' ');
         const sourcePanels=[];

@@ -1,10 +1,11 @@
 <?php
 declare(strict_types=1);
 
-// One season only. Set DNR_CHRISTMAS=0 to put away the decorations early.
+// Off by default. Set DNR_CHRISTMAS to the requested December year for one season.
 function christmasDecorationsActive(?DateTimeImmutable $now = null): bool
 {
-    if (getenv('DNR_CHRISTMAS') === '0') return false;
+    $year = getenv('DNR_CHRISTMAS');
+    if ($year === false || !preg_match('/^[1-9][0-9]{3}$/D', $year)) return false;
     $date = ($now ?? new DateTimeImmutable())->setTimezone(new DateTimeZone('America/Chicago'))->format('Y-m-d');
-    return $date >= '2026-12-01' && $date < '2027-01-06';
+    return $date >= $year.'-12-01' && $date < ((int)$year + 1).'-01-06';
 }

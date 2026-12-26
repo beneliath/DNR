@@ -23,7 +23,7 @@ function renderAudienceAnalytics(AudienceStore $store,array $audience,string $vi
                 $_SESSION['audience_message']='Giving goals saved.';
                 $return=givingDashboardParams($givingWindow);
                 if (($_GET['trend_basis']??'')==='gross') $return['trend_basis']=$return['payment_basis']='gross';
-                header('Location: '.$url($return).'#giving-goals',true,303);
+                header('Location: '.$url($return),true,303);
                 return;
             } catch (InvalidArgumentException $e) {
                 http_response_code(400);

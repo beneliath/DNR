@@ -133,8 +133,8 @@ try {
         'value'=>'2026-03-08','end_date'=>'2026-03-08','timezone'=>'America/Chicago']);
     subsplashExpect(array_map('intval',array_column($s->all("SELECT c.id FROM marketing_contacts c WHERE $where",$params),'id'))===[$ids[0]],
         'Matching Connections lists a repeat recipient once. Replies, ordinary mail and adjacent days do not qualify.');
-    subsplashExpect($page['percentages']===array_fill_keys(['all','first','returning','retained','reactivated','other','lapsed'],null)
-        && $report['donorShares']===array_fill_keys(['first','returning','retained','reactivated','other','lapsed'],null),
+    subsplashExpect($page['uniqueDonors']===0 && $page['percentages']===array_fill_keys(['all','first','returning','retained','reactivated','other','lapsed'],null)
+        && $report['donorShares']===array_fill_keys(['first','returning','retained','reactivated','other','lapsed','needs_thanks','unmatched_pending'],null),
         'A category without donors has no percentage, even when emails were sent.');
     // One retained donor, one other returning donor, a first-time donor and two lapsed donors.
     foreach ([7=>[0,2,4],8=>[0,1,3]] as $dayNumber=>$members) {
@@ -161,7 +161,7 @@ try {
     $onlySeven = givingWindow(['range'=>'custom','start'=>'2026-03-07','end'=>'2026-03-07'],$march);
     $isolated = array_column(givingTrendGifts($s,$onlySeven,'2026-03-07','net')['gifts'],'thanked','contact_id');
     subsplashExpect(!$isolated[$ids[4]] && $isolated[$ids[2]], 'Thank-you badges respect the local date boundaries of the selected range.');
-    subsplashExpect($report['donorShares']===['first'=>33.3,'returning'=>66.7,'retained'=>33.3,'reactivated'=>33.3,'other'=>0.0,'lapsed'=>66.7],
+    subsplashExpect($report['donorShares']===['first'=>33.3,'returning'=>66.7,'retained'=>33.3,'reactivated'=>33.3,'other'=>0.0,'lapsed'=>66.7,'needs_thanks'=>33.3,'unmatched_pending'=>0.0],
         'Lapsed share uses prior donors. Only two current donors were thanked despite repeat emails.');
     subsplashExpect($report['cohorts']['needs_thanks']===[$ids[1]] && $report['cohorts']['reactivated']===[$ids[1]]
         && array_sum($report['comparison']['net'])===$report['previous'],'Follow-up counts distinct posted donors and the comparison series reconciles.');
@@ -188,7 +188,7 @@ try {
         sort($matchIds);sort($expectedIds);
         subsplashExpect($matchIds===$expectedIds,"The $cohort link returns the matching archived and active donors.");
     }
-    subsplashExpect($sent['total']===13 && count($sent['rows'])===3
+    subsplashExpect($sent['total']===13 && count($sent['rows'])===3 && $sent['uniqueDonors']===2
         && $sent['percentages']===['all'=>66.7,'first'=>100.0,'returning'=>50.0,'retained'=>100.0,'reactivated'=>0.0,'other'=>null,'lapsed'=>50.0]
         && $sent['percentages']===givingDashboard($s,$day)['thankYouEmails']['percentages'],
         'Count each donor once per group across all email pages, including prior-period donors thanked in the selected period.');
@@ -620,6 +620,13 @@ unset($gifts[$achStart+3]['_embedded']['profile']);
 subsplashQueue($s,false);$finish();
 $linkedAch=givingDashboard($s,$achWindow);
 $allAch=givingDashboard($s,$inclusiveWindow);
+subsplashExpect(!in_array($achContact,$linkedAch['cohorts']['needs_thanks'],true)
+    && $linkedAch['donorShares']['unmatched_pending']===round(100/count($linkedAch['cohorts']['all']),1)
+    && $linkedAch['donorShares']['needs_thanks']===round(100*count($linkedAch['cohorts']['needs_thanks'])/count($linkedAch['cohorts']['all']),1),
+    'Pending-only donors count in the period total but not in the unthanked group.');
+$unlinkedProfiles=count(array_filter($allAch['cohorts']['all'],'is_string'));
+subsplashExpect($unlinkedProfiles>0 && $allAch['donorShares']['unmatched_pending']===round(100*(1+$unlinkedProfiles)/count($allAch['cohorts']['all']),1),
+    'Each unmatched profile and pending-only donor counts once, excluding anonymous gifts and donors with a posted gift.');
 $achDay=givingTrendGifts($s,$inclusiveWindow,$achNow->format('Y-m-d'),'net');
 $pendingRowsForContact=array_values(array_filter($achDay['gifts'],static fn($gift)=>$gift['contact_id']===$achContact));
 $achMember=static function(string $method,string $basis='net')use($s,$achContact,$achNow):bool{

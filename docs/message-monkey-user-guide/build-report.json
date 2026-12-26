@@ -1,7 +1,7 @@
 {
   "title": "MessageMonkey Comprehensive User Guide",
-  "version": "3.3.7",
-  "edition": "December 25, 2026",
+  "version": "3.3.9",
+  "edition": "December 26, 2026",
   "pages": 152,
   "chapters": 14,
   "figures": 103,
@@ -258,11 +258,11 @@
     "topic-giving-thanks": 119,
     "topic-giving-payment-donors": 119,
     "topic-giving-recurring": 119,
-    "topic-giving-trend-gifts": 119,
+    "topic-giving-trend-gifts": 120,
     "topic-giving-breakdowns": 120,
     "topic-presentation-giving": 120,
-    "topic-media-giving": 120,
-    "topic-custom-reports": 120,
+    "topic-media-giving": 121,
+    "topic-custom-reports": 121,
     "topic-report-sharing": 121,
     "shot-analytics": 122,
     "end-shot-analytics": 122,
@@ -1028,59 +1028,59 @@
     },
     "giving-dashboard": {
       "width_pixels": 6521,
-      "height_pixels": 2760,
+      "height_pixels": 3316,
       "width_points": 528,
-      "height_points": 223.475,
+      "height_points": 268.494,
       "effective_dpi": 889.23
     },
     "giving-today": {
       "width_pixels": 4653,
-      "height_pixels": 1251,
+      "height_pixels": 1907,
       "width_points": 528,
-      "height_points": 141.957,
+      "height_points": 216.397,
       "effective_dpi": 634.5
     },
     "giving-hover": {
       "width_pixels": 6521,
-      "height_pixels": 2003,
+      "height_pixels": 2108,
       "width_points": 528,
-      "height_points": 162.181,
+      "height_points": 170.683,
       "effective_dpi": 889.23
     },
     "giving-payment-donors": {
       "width_pixels": 2645,
-      "height_pixels": 2012,
+      "height_pixels": 2123,
       "width_points": 414.0,
-      "height_points": 314.922,
+      "height_points": 332.296,
       "effective_dpi": 460.0
     },
     "giving-trend-gifts": {
       "width_pixels": 5290,
-      "height_pixels": 2487,
+      "height_pixels": 2051,
       "width_points": 528,
-      "height_points": 248.23,
+      "height_points": 204.712,
       "effective_dpi": 721.36
     },
     "giving-goals": {
-      "width_pixels": 5994,
-      "height_pixels": 1624,
+      "width_pixels": 6521,
+      "height_pixels": 1979,
       "width_points": 528,
-      "height_points": 143.055,
-      "effective_dpi": 817.36
+      "height_points": 160.238,
+      "effective_dpi": 889.23
     },
     "giving-donors": {
-      "width_pixels": 5994,
-      "height_pixels": 3944,
+      "width_pixels": 7480,
+      "height_pixels": 4030,
       "width_points": 528,
-      "height_points": 347.419,
-      "effective_dpi": 817.36
+      "height_points": 284.471,
+      "effective_dpi": 1020.0
     },
     "giving-thanks": {
-      "width_pixels": 5994,
-      "height_pixels": 3944,
+      "width_pixels": 7480,
+      "height_pixels": 4030,
       "width_points": 528,
-      "height_points": 347.419,
-      "effective_dpi": 817.36
+      "height_points": 284.471,
+      "effective_dpi": 1020.0
     },
     "giving-recurring": {
       "width_pixels": 5994,
@@ -1195,6 +1195,6 @@
       "effective_dpi": 460.0
     }
   },
-  "pdf_sha256": "19da5cfd52992fc63c3384de7a88ff5b686db0804f5746b9c31ad080457e2ea6",
-  "shared_content_sha256": "ab8eb346f0f93d660dcf9842626e34af4149f2e0b2a1c292749ae4aaa22a8a45"
+  "pdf_sha256": "05899d6b09979b1165a24d507abec9701ffe105938bd3682d2d31035ee276dd0",
+  "shared_content_sha256": "3d4e5e72aadb0a86d06ed42a109abd3d6d82c6c3e55591576da90280f9a539cb"
 }

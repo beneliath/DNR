@@ -7,6 +7,9 @@ require_once __DIR__.'/audience_giving_goals.php';
 require_once __DIR__.'/shared/addresses.php';
 
 const GIVING_SCHEDULE_REVIEW_YEARS = 5;
+const GIVING_ROLLING_PERIODS = [
+    7=>'Last 7 Days', 30=>'Last 30 Days', 60=>'Last 60 Days', 90=>'Last 90 Days', 180=>'Last 180 Days', 365=>'Last 365 Days',
+];
 
 function givingWindow(array $input, DateTimeImmutable $now): array
 {
@@ -22,10 +25,11 @@ function givingWindow(array $input, DateTimeImmutable $now): array
         $start = audienceGivingRuleDay(audienceText($input,'start',10),$tz);
         $end = audienceGivingRuleDay(audienceText($input,'end',10),$tz);
         if ($start > $end || $end > $today || $start->diff($end)->days > 365) throw new InvalidArgumentException('Select up to 366 days ending today or earlier.');
+    } elseif (isset(GIVING_ROLLING_PERIODS[$range])) {
+        $start = $today->modify('-'.((int)$range-1).' days');
     } else $start = match ($range) {
         'today'=>$today,
         'mtd'=>$today->modify('first day of this month'), 'ytd'=>$today->modify('first day of January this year'),
-        '30','90','365'=>$today->modify('-'.((int)$range-1).' days'),
         default=>throw new InvalidArgumentException('Choose a giving period.'),
     };
     $days = $start->diff($end)->days + 1;
@@ -375,7 +379,8 @@ function givingDashboard(AudienceStore $store, array $w, ?array $thankYouList = 
     $cohorts = array_fill_keys(['all','first','returning','retained','reactivated','other','lapsed','needs_thanks'],[]);
     $net = $count = $previous = $priorCount = $priorDonors = $gross = $fees = $known = 0;
     $unmatchedCount = $unmatchedNet = $anonymousCount = $pendingCount = $pendingNet = 0;
-    $groups = ['Gift Type'=>[],'Donor History'=>[],'Funds and Sub-Funds'=>[],'Donor Region'=>[],
+    $unmatchedPendingDonors = 0;
+    $groups = ['Donor History'=>[],'Gift Type'=>[],'Funds and Sub-Funds'=>[],'Donor Region'=>[],
         'Day of Week'=>array_fill_keys(['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],0),
         'Hour of Day'=>array_fill_keys(array_map(static fn($n)=>sprintf('%02d:00',$n),range(0,23)),0),
         'Net Gift Size'=>array_fill_keys(['Under $25','$25–49','$50–99','$100–249','$250–499','$500–999','$1,000+'],0)];
@@ -428,7 +433,10 @@ function givingDashboard(AudienceStore $store, array $w, ?array $thankYouList = 
             if ($prior) $cohorts['retained'][] = $id;
             elseif ($row['first_at'] < $from) $cohorts['reactivated'][] = $id;
             elseif ($kind==='returning') $cohorts['other'][] = $id;
-            if ($row['has_posted'] && !isset($thankYouEmails['byRecipient'][$id])) $cohorts['needs_thanks'][] = $id;
+            if (!isset($thankYouEmails['byRecipient'][$id])) {
+                if ($row['has_posted']) $cohorts['needs_thanks'][] = $id;
+                else ++$unmatchedPendingDonors;
+            }
             $custom = audienceJson($row['custom_json'] ?? '{}');
             $region = '';
             foreach ($fields as $field) {
@@ -445,17 +453,18 @@ function givingDashboard(AudienceStore $store, array $w, ?array $thankYouList = 
     }
     $result->free();
     // Compare distinct donor IDs. Only linked profiles can match a thank-you recipient.
-    $share = static fn(array $base, array $group): ?float => $base
-        ? round(100 * count(array_intersect_key($base, $group)) / count($base), 1) : null;
-    $allDonors = array_flip($cohorts['all']);
+    $share = static fn(int $part, int $total): ?float => $total ? round(100*$part/$total,1) : null;
+    $donorCount = count($cohorts['all']);
     $donorShares = [];
     foreach ($cohorts as $key=>$ids) {
-        if ($key==='needs_thanks') continue;
-        $members = $key==='all' ? $allDonors : array_flip($ids);
-        $thankYouEmails['percentages'][$key] = $share($members, $thankYouEmails['byRecipient']);
-        if ($key==='lapsed') $donorShares[$key] = $priorDonors ? round(100*count($ids)/$priorDonors,1) : null;
-        elseif ($key!=='all') $donorShares[$key] = $share($allDonors, $members);
+        if ($key!=='needs_thanks') {
+            $thanked = count(array_intersect_key(array_flip($ids), $thankYouEmails['byRecipient']));
+            if ($key==='all') $thankYouEmails['uniqueDonors'] = $thanked;
+            $thankYouEmails['percentages'][$key] = $share($thanked, count($ids));
+        }
+        if ($key!=='all') $donorShares[$key] = $share(count($ids), $key==='lapsed' ? $priorDonors : $donorCount);
     }
+    $donorShares['unmatched_pending'] = $share($unmatchedPendingDonors, $donorCount);
     unset($thankYouEmails['byRecipient']);
     $recurringContacts = [];
     $gifts = $store->db->execute_query("SELECT d.contact_id,d.donated_at,CAST(d.amount*100 AS UNSIGNED) cents,$pending AS pending_ach $columns

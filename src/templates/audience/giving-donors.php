@@ -13,44 +13,58 @@ if ($cohorts['other']) {
 $growth['lapsed']=['Lapsed','Donors who gave during the comparison period and had no recorded gifts in the selected period. Their percentage uses all donors in the comparison period.'];
 $percent = static fn(?float $value) => $value===null ? '—' : $value.'%';
 $thanked = $g['thankYouEmails']['percentages'] ?? [];
+$uniqueThanked = $g['thankYouEmails']['uniqueDonors'];
 ?>
 <section class="analytics-card giving-disclosure" id="giving-donors">
 <header class="giving-growth-heading">
-    <h2><button type="button" aria-controls="giving-donor-list" aria-expanded="<?= $donorsOpen?'true':'false' ?>">Donor Growth &amp; Communication</button></h2>
+    <h2><button type="button" aria-controls="giving-donor-list" aria-expanded="<?= $donorsOpen?'true':'false' ?>">Donor Statistics and Appreciation</button></h2>
     <span><?= number_format($donorCount) ?> donors · <?= number_format($g['priorDonors']) ?> prior</span>
-    <strong>Net <?= $netChange>0 ? '+' : '' ?><?= number_format($netChange) ?></strong>
+    <strong class="<?= audienceAnalyticsTrendClass($netChange) ?>">Net <?= $netChange>0 ? '+' : '' ?><?= number_format($netChange) ?></strong>
 </header>
-<div class="giving-growth">
-    <div class="giving-cards">
-        <?php foreach ($growth as $key=>[$label,$description]): ?>
-        <div class="giving-summary-item">
-            <a class="giving-segment" href="<?= $h($connectionsUrl($cohortRules[$key])) ?>" target="_blank" rel="noopener"
-                aria-description="View matching connections in a new tab">
-                <span aria-hidden="true">↗</span><span class="giving-growth-label"><?= $label ?></span>
-                <strong><?= number_format(count($cohorts[$key])) ?></strong>
-                <small class="giving-donor-shares">
-                    <span><b><?= $percent($g['donorShares'][$key]??null) ?></b> of <?= $key==='lapsed'?'prior ':'' ?>donors</span>
-                    <span><b><?= $percent($thanked[$key]??null) ?></b> thanked</span>
-                </small>
-            </a>
-            <?php $givingInfoButton($cohortNames[$key],$description); ?>
-        </div>
-        <?php endforeach; ?>
+<div class="giving-cards giving-donor-cards">
+    <?php foreach ($growth as $key=>[$label,$description]): ?>
+    <div class="giving-summary-item giving-growth">
+        <a class="giving-segment" href="<?= $h($connectionsUrl($cohortRules[$key])) ?>" target="_blank" rel="noopener"
+            aria-description="View matching connections in a new tab">
+            <span aria-hidden="true">↗</span><span class="giving-growth-label"><?= $label ?></span>
+            <strong><?= number_format(count($cohorts[$key])) ?></strong>
+            <small class="giving-donor-shares">
+                <span><b><?= $percent($g['donorShares'][$key]??null) ?></b> of <?= $key==='lapsed'?'prior ':'' ?>donors</span>
+                <span><b><?= $percent($thanked[$key]??null) ?></b> thanked</span>
+            </small>
+        </a>
+        <?php $givingInfoButton($cohortNames[$key],$description); ?>
     </div>
-</div>
-<div class="giving-communication">
-    <div>
-        <a href="<?= $h($donorListUrl('thank_you')) ?>" data-giving-cohort="thank_you">Thank You Emails <strong><?= number_format($g['thankYouEmails']['total']) ?></strong></a>
-        <span><b><?= $percent($thanked['all']??null) ?></b> of donors thanked</span>
-        <?php $givingInfoButton('Thank You Emails','The email total includes repeat messages. The percentage thanked shows the share of donors in each group who were sent at least one thank-you email during the selected period.'); ?>
+    <?php endforeach; ?>
+    <div class="giving-summary-item giving-communication">
+        <a class="giving-email-card" href="<?= $h($donorListUrl('thank_you')) ?>" data-giving-cohort="thank_you">
+            <span class="giving-growth-label">Thank You Emails</span>
+            <strong><?= number_format($g['thankYouEmails']['total']) ?></strong>
+            <small class="giving-donor-shares">
+                <span><b><?= number_format($uniqueThanked) ?></b> unique <?= $uniqueThanked===1?'donor':'donors' ?> thanked</span>
+                <?php if ($donorCount): ?>
+                <span><b><?= $percent($thanked['all']??null) ?></b> of <?= $donorCount===1?'1 donor':'all '.number_format($donorCount).' donors' ?></span>
+                <?php else: ?>
+                <span>No donors in this period</span>
+                <?php endif; ?>
+            </small>
+        </a>
+        <?php $givingInfoButton('Thank You Emails','The email total includes repeat messages. Of everyone who gave in the selected period, the percentage shows how many were sent at least one thank-you email during that period.'); ?>
     </div>
-    <div class="giving-follow-up">
+    <div class="giving-summary-item giving-communication giving-follow-up">
         <a class="giving-segment" href="<?= $h($connectionsUrl($cohortRules['needs_thanks'])) ?>" target="_blank" rel="noopener"
-            aria-description="View matching connections in a new tab">Needs a Thank-You <strong><?= number_format(count($cohorts['needs_thanks'])) ?></strong> <span aria-hidden="true">↗</span></a>
-        <?php $givingInfoButton('Needs a Thank-You','Connections with a posted gift and no recorded thank-you email during the selected period. Donors with only pending ACH transfers are excluded.'); ?>
+            aria-description="View matching connections in a new tab">
+            <span aria-hidden="true">↗</span><span class="giving-growth-label">Needs a Thank-You</span>
+            <strong><?= number_format(count($cohorts['needs_thanks'])) ?></strong>
+            <small class="giving-donor-shares">
+                <span><b><?= $percent($g['donorShares']['unmatched_pending']??null) ?></b> unmatched/<wbr>pending</span>
+                <span><b><?= $percent($g['donorShares']['needs_thanks']??null) ?></b> posted and not thanked</span>
+            </small>
+        </a>
+        <?php $givingInfoButton('Needs a Thank-You','This count includes donors with a posted gift and no recorded thank-you email. Unmatched/pending covers donors without a recorded thank-you whose gifts are all unmatched or pending ACH. Both percentages use all donors in the selected period.'); ?>
     </div>
-    <a href="<?= $h($donorListUrl('all')) ?>" data-giving-cohort="all">View All Donors</a>
 </div>
+<a class="giving-all-donors" href="<?= $h($donorListUrl('all')) ?>" data-giving-cohort="all">View All Donors</a>
 <?php if (!empty($g['anonymousCount'])): ?><p class="audience-help">Gifts without a donor profile count toward giving totals only.</p><?php endif; ?>
 <div id="giving-donor-list"<?= $donorsOpen?'':' hidden' ?>>
 <nav class="giving-list-filters" aria-label="Donor and Email Lists">
