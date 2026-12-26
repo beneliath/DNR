@@ -30,14 +30,10 @@ $feeShare = $g['known'] && $g['gross'] > 0 ? number_format(100 * $g['fees'] / $g
 $netNote = static fn(int $pending) => $pending ? 'Net giving · '.givingUsd($pending).' pending ACH' : 'Net giving';
 $cohortRules = givingCohortRules($w);
 $donorListUrl = static fn(string $key) => $url(['cohort'=>$key]+$givingParams).'#giving-donor-list';
-$connectionsUrl = static fn(array $rules) => $url(['view'=>'contacts','archived'=>'all',
-    'rules'=>json_encode(['match'=>'all','rules'=>$rules],JSON_THROW_ON_ERROR)]);
+$connectionsUrl = givingConnectionsUrl(...);
 $donorSegmentUrl = static fn(array $rule) => $connectionsUrl([$rule]);
-$giftSegmentUrl = static fn(string $method, string $basis, ?DateTimeImmutable $start=null) => $donorSegmentUrl([
-    'field'=>'giving:payment_method','operator'=>$basis,'value'=>$method,'period'=>'between',
-    'start_date'=>($start ?? $w['start'])->format('Y-m-d'),'end_date'=>($start ? $w['today'] : $w['end'])->format('Y-m-d'),
-    'timezone'=>$w['today']->getTimezone()->getName(),
-]);
+$giftSegmentUrl = static fn(string $method, string $basis, ?DateTimeImmutable $start=null) => $donorSegmentUrl(
+    givingPaymentRule($method,$basis,$start ?? $w['start'],$start ? $w['today'] : $w['end']));
 $comparison = $g['comparison'] ?? null;
 $fullCoverage = $comparison && $g['known']===$g['count'] && $comparison['known']===$g['priorCount'];
 $average = static fn(int $net,int $gifts)=>$gifts ? (int)round($net/$gifts) : null;
@@ -120,7 +116,7 @@ $cards = [
         <span class="giving-scope-note" role="status">
             <?php if (!$hideUnmatched): ?>
                 <?php if ($g['unmatchedCount']): ?>
-                Includes <strong><?= number_format($g['unmatchedCount']) ?> <?= $g['unmatchedCount']===1?'gift':'gifts' ?> · <?= givingUsd($g['unmatchedNet']) ?> net</strong> without a matching audience email. Donor segments include only matching connections.
+                Includes <strong><?= number_format($g['unmatchedCount']) ?> <?= $g['unmatchedCount']===1?'gift':'gifts' ?> · <?= givingUsd($g['unmatchedNet']) ?> net</strong> without a matching audience email.
                 <?php else: ?>No unmatched Subsplash gifts in this period.<?php endif; ?>
             <?php endif; ?>
             <?php if (!empty($g['pendingCount'])): ?>

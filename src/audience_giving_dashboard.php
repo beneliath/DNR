@@ -36,6 +36,25 @@ function givingWindow(array $input, DateTimeImmutable $now): array
     return compact('start','end','from','to','range','compare','scope','days','today','now');
 }
 
+function givingConnectionsUrl(array $rules): string
+{
+    return 'audience.php?'.http_build_query(['view'=>'contacts','archived'=>'all',
+        'rules'=>json_encode(['match'=>'all','rules'=>$rules],JSON_THROW_ON_ERROR)]);
+}
+
+function givingPaymentRule(string $method, string $basis, DateTimeImmutable $start, DateTimeImmutable $end): array
+{
+    return ['field'=>'giving:payment_method','operator'=>$basis,'value'=>$method,'period'=>'between',
+        'start_date'=>$start->format('Y-m-d'),'end_date'=>$end->format('Y-m-d'),
+        'timezone'=>$start->getTimezone()->getName()];
+}
+
+function givingThankYouRule(array $w, string $operator): array
+{
+    return ['field'=>'giving:thank_you','operator'=>$operator,'value'=>$w['start']->format('Y-m-d'),
+        'end_date'=>$w['end']->format('Y-m-d'),'timezone'=>$w['today']->getTimezone()->getName()];
+}
+
 /** Connection filters use the same calendar and pending ACH eligibility as the dashboard. */
 function givingCohortRules(array $w): array
 {
@@ -45,7 +64,6 @@ function givingCohortRules(array $w): array
     $prior = ['field'=>'giving:activity']+$dates('from','to');
     $before = static fn(array $range, string $op='before')=>['field'=>'giving:activity','operator'=>$op,
         'value'=>$range['value'],'timezone'=>$range['timezone']];
-    $thankYou = ['field'=>'giving:thank_you']+$dates('start','end');
     return [
         'all'=>[$current],
         'first'=>[$current,$before($current,'not_before')],
@@ -54,8 +72,8 @@ function givingCohortRules(array $w): array
         'lapsed'=>[$prior,['operator'=>'not_between']+$current],
         'reactivated'=>[$current,['operator'=>'not_between']+$prior,$before($prior)],
         'other'=>[$current,$before($current),['operator'=>'not_between']+$prior,$before($prior,'not_before')],
-        'thank_you'=>[$thankYou],
-        'needs_thanks'=>[['field'=>'giving:date']+$current,['operator'=>'not_between']+$thankYou],
+        'thank_you'=>[givingThankYouRule($w,'between')],
+        'needs_thanks'=>[['field'=>'giving:date']+$current,givingThankYouRule($w,'not_between')],
     ];
 }
 
@@ -219,7 +237,7 @@ function givingDonorName(array $row): string
 }
 
 /** Limit the selected calendar day or month to the dates actually plotted. */
-function givingTrendBounds(array $w, string $bin): array
+function givingTrendWindow(array $w, string $bin): array
 {
     $monthly = $w['days'] > 120;
     $first = audienceGivingRuleDay($monthly ? $bin.'-01' : $bin, ['timezone'=>$w['today']->getTimezone()->getName()]);
@@ -227,13 +245,19 @@ function givingTrendBounds(array $w, string $bin): array
     $w['start'] = max($first, $w['start']);
     $w['end'] = min($last, $w['end']);
     if ($w['start'] > $w['end']) throw new InvalidArgumentException('Choose a date in the selected giving period.');
-    return givingPeriodBounds($w);
+    return $w;
+}
+
+function givingTrendBounds(array $w, string $bin): array
+{
+    return givingPeriodBounds(givingTrendWindow($w,$bin));
 }
 
 function givingTrendGifts(AudienceStore $store, array $w, string $bin, string $basis): array
 {
     if (!in_array($basis, ['net','gross'], true)) throw new InvalidArgumentException('Choose Net or Gross.');
-    [$start,$end] = givingTrendBounds($w, $bin);
+    $giftWindow = givingTrendWindow($w, $bin);
+    [$start,$end] = givingPeriodBounds($giftWindow);
     $details = audienceGivingAnalyticsInstalled($store->db);
     [$source,$params,$profile,$columns,$pending] = givingDashboardSource($store, $w['scope']==='subsplash', $details);
     $grossOnly = $basis === 'gross' ? ($details ? ' AND d.gross_cents IS NOT NULL AND d.fee_cents IS NOT NULL' : ' AND FALSE') : '';
@@ -241,6 +265,9 @@ function givingTrendGifts(AudienceStore $store, array $w, string $bin, string $b
         d.donated_at,CAST(d.amount*100 AS UNSIGNED) cents,$pending AS pending_ach $columns
         $source AND d.donated_at>=? AND d.donated_at<? $grossOnly
         ORDER BY d.donated_at DESC,c.last_name,c.first_name,c.id,d.id DESC,cents DESC", [...$params,$start,$end]);
+
+    // Thank-you mail belongs to the donor across the selected range, even when sent after the plotted day.
+    $thanked = $rows ? $store->sentDonorEmails(...givingPeriodBounds($w))['byRecipient'] : [];
 
     // Lifetime is posted net giving across the full history, even on the gross chart.
     // Fetch it once per identity, never combining gifts that lack a donor profile.
@@ -263,15 +290,19 @@ function givingTrendGifts(AudienceStore $store, array $w, string $bin, string $b
     $utc = new DateTimeZone('UTC');
     $net = $gross = $known = 0;
     $gifts = [];
+    $hasUnthanked = false;
     foreach ($rows as $row) {
         $net += (int)$row['cents'];
         $amount = isset($row['gross_cents'],$row['fee_cents']) ? (int)$row['gross_cents'] : null;
         if ($amount !== null) { ++$known; $gross += $amount; }
         $anonymous = $row['id']===null && $row['unmatched_profile']===null;
+        $wasThanked = $row['id']!==null && isset($thanked[$row['id']]);
+        if ($row['id']!==null && !$wasThanked) $hasUnthanked = true;
         $gifts[] = [
             'contact_id'=>$row['id']===null ? null : (int)$row['id'],
             'donation_id'=>$row['donation_id']===null ? null : (int)$row['donation_id'],
             'recurring'=>($row['frequency'] ?? null)==='recurring',
+            'thanked'=>$wasThanked,
             'unmatched'=>$row['id']===null && $row['unmatched_profile']!==null,
             'name'=>givingDonorName($row),
             'timestamp'=>(new DateTimeImmutable($row['donated_at'],$utc))->setTimezone($zone)->format('M j, Y, g:i:s A T'),
@@ -280,7 +311,13 @@ function givingTrendGifts(AudienceStore $store, array $w, string $bin, string $b
             'lifetime'=>givingUsd($anonymous ? null : ($lifetime[$donorKey($row)] ?? 0)),
         ];
     }
-    return ['gifts'=>$gifts,'net'=>givingUsd($net),'gross'=>givingUsd($known ? $gross : null),'known'=>$known];
+    // Match the displayed gifts, but use the same full-period mail rule as the envelope.
+    $unthankedUrl = $hasUnthanked ? givingConnectionsUrl([
+        givingPaymentRule('any',$basis,$giftWindow['start'],$giftWindow['end']),
+        givingThankYouRule($w,'not_between'),
+    ]) : null;
+    return ['gifts'=>$gifts,'net'=>givingUsd($net),'gross'=>givingUsd($known ? $gross : null),'known'=>$known,
+        'unthanked_url'=>$unthankedUrl];
 }
 
 /** Align prior calendar days to the chart, keeping each gift in exactly one bucket. */

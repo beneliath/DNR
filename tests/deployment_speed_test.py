@@ -178,6 +178,8 @@ esac
                 self.assertEqual(log.count('push bridge'), pushes, result.stderr)
                 self.assertEqual(log.count('manifest bridge'), 1 if error == 'push' else 2)
                 self.assertEqual(result.returncode == 0, error == 'interrupted', result.stderr)
+                self.assertEqual('Temporary registry transfer failure for ' in result.stderr, error == 'persistent')
+                self.assertNotIn('/blobs/upload/', result.stderr)
                 self.assertEqual((folder / 'release/images.json').exists(), error == 'interrupted')
 
     def test_workers_overlap_and_both_must_succeed(self):

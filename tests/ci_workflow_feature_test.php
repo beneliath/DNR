@@ -19,8 +19,8 @@ expectCiWorkflowFeature(
     'superseded runs for the same branch or pull request should be cancelled.'
 );
 expectCiWorkflowFeature(
-    substr_count($workflow, 'npm ci') === 3
-        && substr_count($workflow, '--no-audit') === 3
+    substr_count($workflow, 'npm ci') === 4
+        && preg_match_all('/npm ci\s+--no-audit/', $workflow) === 4
         && substr_count($workflow, 'timeout 45s npm audit ') === 1
         && substr_count($workflow, 'timeout 45s composer audit ') === 1,
     'frontend installation should skip its implicit audit and explicit dependency audits should not be duplicated.'
@@ -50,6 +50,26 @@ expectCiWorkflowFeature(
         && strpos($workflow, 'Verify browser workflows against the exact release image')
             < strpos($workflow, 'Write qualified release manifest'),
     'both integration and immutable release qualification should exercise real browser workflows.'
+);
+
+$pluginJob = explode("\n  integration-install:", explode("\n  mattermost-plugin:", $workflow)[1])[0];
+$releaseJob = explode("\n  release-image:", $workflow)[1];
+expectCiWorkflowFeature(
+    str_contains($pluginJob, 'make -C mattermost-plugin dist')
+        && !str_contains($releaseJob, 'make -C mattermost-plugin dist')
+        && substr_count($workflow, 'name: tested-plugin-${{ github.sha }}') === 2
+        && str_contains($releaseJob, 'uses: actions/download-artifact@')
+        && str_contains($releaseJob, 'test -n "$plugin" && test -f "$plugin"'),
+    'Build the plugin once on main, then qualify the archive from this workflow and commit.'
+);
+$browserImage = file_get_contents(dirname(__DIR__) . '/docker/browser-ci.Dockerfile');
+expectCiWorkflowFeature(
+    str_contains($browserImage, 'playwright install --with-deps chromium webkit firefox')
+        && str_contains($browserImage, 'CMD ["npm", "run", "test:browser"]')
+        && str_contains($workflow, "hashFiles('docker/browser-ci.Dockerfile', 'package.json', 'package-lock.json')")
+        && str_contains($workflow, 'docker image load') && str_contains($workflow, 'docker image save')
+        && str_contains($workflow, '--pull=never'),
+    'The frontend suite must run against the preinstalled browser runtime for its locked dependencies.'
 );
 
 $lanes = [

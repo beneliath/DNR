@@ -82,7 +82,7 @@ try {
     subsplashExpect(count($dayGifts['gifts'])===3 && $dayGifts['net']==='$1,019.50' && $dayGifts['known']===1
         && count(array_unique(array_column($dayGifts['gifts'],'donation_id')))===3
         && count($grossGifts['gifts'])===1 && $grossGifts['gross']==='$11.00'
-        && $grossGifts['gifts'][0]===['contact_id'=>$ids[0],'donation_id'=>$syncedGiftId,'recurring'=>false,'unmatched'=>false,'name'=>'Preserved','timestamp'=>'Jan 1, 2026, 10:00:00 AM UTC',
+        && $grossGifts['gifts'][0]===['contact_id'=>$ids[0],'donation_id'=>$syncedGiftId,'recurring'=>false,'thanked'=>false,'unmatched'=>false,'name'=>'Preserved','timestamp'=>'Jan 1, 2026, 10:00:00 AM UTC',
             'method'=>'Unknown','net'=>'$10.25','gross'=>'$11.00','lifetime'=>'$1,019.50'],
         'The daily and monthly gift lists preserve duplicates, contact links, gross coverage and lifetime net giving.');
     $priorGift=givingTrendGifts($s,givingWindow([],$now),'2025-12-01','net')['gifts'][0];
@@ -149,11 +149,35 @@ try {
     }
     $report = givingDashboard($s,$day,['thank_you_page'=>2,'thank_you_size'=>10]);
     $sent = $report['thankYouEmails'];
+    $marchGifts = givingTrendGifts($s,$day,'2026-03-08','net');
+    $badges = array_column($marchGifts['gifts'],'thanked','contact_id');
+    subsplashExpect($badges[$ids[0]] && !$badges[$ids[1]] && $badges[$ids[3]],
+        'Gift badges use verified outbound donor mail, including repeat recipients and excluding incoming replies.');
+    $twoDays = givingWindow(['range'=>'custom','start'=>'2026-03-07','end'=>'2026-03-08'],$march);
+    $earlierGifts = givingTrendGifts($s,$twoDays,'2026-03-07','net');
+    $earlier = array_column($earlierGifts['gifts'],'thanked','contact_id');
+    subsplashExpect($earlier[$ids[4]] && $earlierGifts['unthanked_url']===null,
+        'Thank-you emails from a later day in the range count for earlier gifts and leave no segment when everyone was thanked.');
+    $onlySeven = givingWindow(['range'=>'custom','start'=>'2026-03-07','end'=>'2026-03-07'],$march);
+    $isolated = array_column(givingTrendGifts($s,$onlySeven,'2026-03-07','net')['gifts'],'thanked','contact_id');
+    subsplashExpect(!$isolated[$ids[4]] && $isolated[$ids[2]], 'Thank-you badges respect the local date boundaries of the selected range.');
     subsplashExpect($report['donorShares']===['first'=>33.3,'returning'=>66.7,'retained'=>33.3,'reactivated'=>33.3,'other'=>0.0,'lapsed'=>66.7],
         'Lapsed share uses prior donors. Only two current donors were thanked despite repeat emails.');
     subsplashExpect($report['cohorts']['needs_thanks']===[$ids[1]] && $report['cohorts']['reactivated']===[$ids[1]]
         && array_sum($report['comparison']['net'])===$report['previous'],'Follow-up counts distinct posted donors and the comparison series reconciles.');
     $s->write('UPDATE marketing_contacts SET is_archived=1 WHERE id=?',[$ids[1]]);
+    $assertUnthanked = static function(array $details, array $expectedIds) use ($s): void {
+        parse_str(parse_url($details['unthanked_url'],PHP_URL_QUERY),$query);
+        $rules=json_decode($query['rules'],true,flags:JSON_THROW_ON_ERROR);
+        [$where,$params]=$s->where(['archived'=>$query['archived']],$rules);
+        $matches=array_map('intval',array_column($s->all("SELECT c.id FROM marketing_contacts c WHERE $where ORDER BY c.id",$params),'id'));
+        sort($expectedIds);
+        subsplashExpect($query['view']==='contacts' && $query['archived']==='all' && $matches===$expectedIds,
+            'Segment Unthanked opens only the distinct unthanked connections for the displayed gifts.');
+    };
+    $assertUnthanked($marchGifts,[$ids[1]]);
+    $assertUnthanked(givingTrendGifts($s,$twoDays,'2026-03-08','net'),[$ids[1]]);
+    $assertUnthanked($grossGifts,[$ids[0]]);
     $growth = givingDashboard($s,$day);
     subsplashExpect($growth['cohorts']['needs_thanks']===[$ids[1]] && $growth['cohorts']['reactivated']===[$ids[1]] && !$growth['cohorts']['other'],
         'An archived donor who skipped the prior period counts once as reactivated.');
@@ -291,6 +315,7 @@ subsplashExpect(count(array_filter($dailyGifts,static fn($gift)=>$gift['recurrin
 subsplashExpect(count($dailyGifts)===103 && count(givingTrendGifts($s,$linkedWindow,'2026-11-01','gross')['gifts'])===89
     && count(array_filter($dailyGifts,static fn($gift)=>$gift['unmatched']))===13 && !$byName['Anonymous']['unmatched']
     && $byName['Anonymous']['lifetime']==='—' && $byName['Anonymous']['contact_id']===null
+    && !$byName['Anonymous']['thanked'] && !$byName['Unmatched Subsplash donor']['thanked']
     && $byName['Unmatched Subsplash donor']['lifetime']==='$1,560.00' && $byName['Unmatched Subsplash donor']['contact_id']===null
     && in_array('Card',array_column($dailyGifts,'method'),true),
     'The dialog follows the match switch and never exposes a profile link or combined lifetime for anonymous gifts.');

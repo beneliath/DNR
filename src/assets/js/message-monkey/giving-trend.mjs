@@ -3,17 +3,32 @@ export function initializeGivingTrend() {
     if (!dialog) return;
     const list = dialog.querySelector('.giving-gift-list');
     const status = dialog.querySelector('[role=status]');
+    const segment = dialog.querySelector('.giving-segment-unthanked');
     const body = dialog.querySelector('tbody');
+    const recurring = dialog.querySelector('.giving-gift-legend .giving-recurring-badge');
+    const thanked = dialog.querySelector('.giving-gift-legend .giving-thanked-badge');
     let request;
+
+    function giftBadge(icon, label) {
+        const badge = icon.cloneNode(true);
+        badge.removeAttribute('aria-hidden');
+        badge.setAttribute('role', 'img');
+        badge.setAttribute('aria-label', label);
+        badge.title = label;
+        return badge;
+    }
 
     function clearGifts() {
         request?.abort();
+        segment.hidden = true;
+        segment.removeAttribute('href');
         list.hidden = true;
         body.replaceChildren();
     }
     dialog.addEventListener('close', () => {
         if (!dialog.open) clearGifts();
     });
+    segment.addEventListener('click', () => dialog.close());
     body.addEventListener('click', event => {
         if (event.target.closest('a,button') || window.getSelection()?.type === 'Range') return;
         event.target.closest('tr')?.querySelector('a')?.click();
@@ -33,7 +48,7 @@ export function initializeGivingTrend() {
         try {
             const response = await fetch(url, {signal, cache:'no-store', headers:{Accept:'application/json'}});
             if (!response.ok || response.redirected) throw new Error('Gifts unavailable');
-            const {gifts, net, gross, known} = await response.json();
+            const {gifts, net, gross, known, unthanked_url} = await response.json();
             if (signal.aborted || !dialog.open) return;
             if (!Array.isArray(gifts)) throw new Error('Missing gifts');
             if (!gifts.length) {
@@ -63,14 +78,8 @@ export function initializeGivingTrend() {
                 } else {
                     name.textContent = gift.name;
                 }
-                if (gift.recurring) {
-                    const badge = document.createElement('span');
-                    badge.className = 'giving-recurring-badge';
-                    badge.setAttribute('role', 'img');
-                    badge.setAttribute('aria-label', 'Recurring gift');
-                    badge.title = 'Recurring gift';
-                    name.prepend(badge);
-                }
+                if (gift.thanked) name.prepend(giftBadge(thanked, thanked.parentElement.title));
+                if (gift.recurring) name.prepend(giftBadge(recurring, 'Recurring gift'));
                 for (const key of ['timestamp','method','net','gross','lifetime']) {
                     row.insertCell().textContent = gift[key];
                 }
@@ -81,6 +90,10 @@ export function initializeGivingTrend() {
             const coverage = known < gifts.length ? ` (${known} of ${gifts.length})` : '';
             const grossTotal = known ? gross + ' gross' + coverage : 'Gross unavailable';
             status.textContent = count + ' · ' + net + ' net · ' + grossTotal;
+            if (unthanked_url) {
+                segment.href = unthanked_url;
+                segment.hidden = false;
+            }
             list.hidden = false;
             list.querySelector('.audience-table-scroll').scrollTop = 0;
         } catch {

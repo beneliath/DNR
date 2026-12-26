@@ -400,22 +400,43 @@ function dashboard(query) {
             assert.equal(await trendView.locator('.giving-comparison-line').count(),1);
             assert.doesNotMatch(await trendCard.locator('header').innerText(),/(Daily|Monthly) · USD/);
             const checkLegend=async()=>{
-                const current=await trendView.locator('.giving-amount-key').boundingBox();
-                const prior=await trendView.locator('.giving-comparison-key').boundingBox();
-                assert.ok(Math.abs(current.x-prior.x)<1 && prior.y>=current.y+current.height
+                const plot=await trendView.locator('.giving-plot').boundingBox();
+                const [current,prior]=await trendView.locator('.giving-amount-keys>span').evaluateAll(rows=>rows.map(row=>{
+                    const text=document.createRange();
+                    text.selectNodeContents(row);
+                    const {x,y,height}=row.getBoundingClientRect();
+                    return {x,y,height,right:text.getBoundingClientRect().right};
+                }));
+                assert.ok(Math.abs(current.x-prior.x)<1,'The solid and dashed line samples start in the same column');
+                for(const row of [current,prior]){
+                    assert.ok(Math.abs(row.right-(plot.x+plot.width))<1,'Both amount labels align with the right edge of the chart');
+                }
+                assert.ok(prior.y>=current.y+current.height
                     && prior.y-current.y-current.height<10,'Comparison sits directly under the amount legend');
             };
             await checkLegend();
+            const priorDates=trendView.locator('.giving-comparison-dates');
+            const currentDates=trendView.locator('.giving-dates>div:first-child');
+            const dates=await currentDates.boundingBox(), previousDates=await priorDates.boundingBox();
+            assert.ok(previousDates.y>=dates.y+dates.height && previousDates.y-dates.y-dates.height<8);
+            assert.equal(dates.width,previousDates.width);
+            assert.deepEqual(await currentDates.locator('time').allTextContents(),['Nov 16, 2026','Dec 15, 2026']);
+            assert.deepEqual(await priorDates.locator('time').allTextContents(),['Oct 17, 2026','Nov 15, 2026']);
             for(const dark of [true,false]){
                 const colors=await trendView.evaluate((el,dark)=>{
                     document.documentElement.classList.toggle('dark-mode',dark);
                     const prior=el.querySelector('.giving-comparison-line');
                     const current=el.querySelector('.amount-line');
+                    const halo=getComputedStyle(el.querySelector('.giving-comparison-halo'));
                     const bars=[...el.querySelectorAll('.giving-bar')].filter(b=>b.getBoundingClientRect().height);
                     const track=getComputedStyle(document.querySelector('#giving-goals progress'));
+                    const dates=el.querySelector('.giving-dates');
                     return {
+                        currentDate:getComputedStyle(dates).color,
+                        priorDate:getComputedStyle(dates.querySelector('.giving-comparison-dates')).color,
                         surface:getComputedStyle(el.closest('.analytics-card')).backgroundColor,
                         prior:getComputedStyle(prior).stroke,current:getComputedStyle(current).stroke,
+                        halo:halo.stroke,outline:(parseFloat(halo.strokeWidth)-parseFloat(getComputedStyle(prior).strokeWidth))/2,
                         legend:getComputedStyle(el.querySelector('.giving-comparison-key')).color,
                         bars:getComputedStyle(bars[0]).fill,
                         overlaid:bars.some(bar=>bar.getBoundingClientRect().top<current.getBoundingClientRect().bottom
@@ -426,12 +447,18 @@ function dashboard(query) {
                     };
                 },dark);
                 assert.equal(colors.prior,colors.legend);
+                assert.equal(colors.currentDate,colors.current);
+                assert.equal(colors.priorDate,colors.prior);
+                if (!dark) assert.equal(colors.prior,'rgb(0, 103, 95)');
+                assert.ok(contrast(colors.priorDate,colors.surface)>=4.5);
                 assert.ok(colors.overlaid);
-                assert.ok(contrast(colors.prior,colors.bars)>=(dark?3:5));
-                assert.ok(contrast(colors.prior,colors.surface)>=9);
+                // The dashed outline is the adjacent color at crossings with the bars and amount line.
+                assert.equal(colors.halo,colors.surface);
+                assert.ok(colors.outline>=(dark?1.5:2));
+                assert.ok(contrast(colors.prior,colors.halo)>=(dark?9:6.5));
                 assert.ok(contrast(colors.current,colors.surface)>=4.5);
                 assert.ok(contrast(colors.bars,colors.surface)>=3);
-                if (!dark) assert.ok(contrast(colors.prior,colors.current)>=3);
+                if (dark) assert.ok(contrast(colors.prior,colors.bars)>=3);
                 const rgb=hex=>hex.trim().slice(1).match(/../g).map(pair=>parseInt(pair,16)).join(',');
                 assert.ok(contrast(rgb(colors.track),rgb(colors.fill))>=4.5);
             }
@@ -451,6 +478,7 @@ function dashboard(query) {
             assert.ok(await trendCard.locator('header').evaluate(el=>el.scrollWidth<=el.clientWidth));
             await compare.click();
             assert.equal(await compare.getAttribute('aria-checked'),'false');
+            assert.ok(await priorDates.isHidden() && await currentDates.isVisible());
             assert.ok(await trendView.locator('.giving-comparison-line').isHidden());
             assert.ok(await trendView.locator('.giving-comparison-key').isHidden());
             assert.equal(await line.getAttribute('points'),solo);
@@ -467,6 +495,7 @@ function dashboard(query) {
             await trendNet.check();
             await compare.press('Space');
             assert.equal(await compare.getAttribute('aria-checked'),'true');
+            assert.ok(await priorDates.isVisible());
             assert.equal(await line.getAttribute('points'),shared);
             assert.ok(await trendView.locator('.giving-comparison-line').isVisible());
             await trendCursor.focus();
@@ -498,7 +527,8 @@ function dashboard(query) {
             assert.equal(await thankYou.locator('strong').innerText(),'34');
             assert.deepEqual(await chart.locator('.giving-method-label > *').allTextContents(),['ACH','$1,267.55','(100.00%)']);
             const note=page.locator('.giving-scope-note');
-            assert.match(await note.innerText(),/1 gift · \$767\.55 net without a matching audience email/);
+            assert.match(await note.innerText(),/1 gift · \$767\.55 net without a matching audience email\./);
+            assert.doesNotMatch(await note.innerText(),/Donor segments include/);
             assert.match(await note.innerText(),/Includes 2 pending ACH gifts totaling \$1,267\.55 net, subject to bank clearance\./);
             assert.ok(await note.evaluate(el=>el.scrollWidth<=el.clientWidth));
             assert.equal(await page.locator('#giving-summary small').filter({hasText:'$1,267.55 pending ACH'}).count(),2);

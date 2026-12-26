@@ -118,8 +118,8 @@ def main():
     if sys.argv[1:] == ['verify']:
         verify(os.environ.get('DNR_INTEGRATION_PROJECT', ''), os.environ.get('DNR_ISOLATION_TOKEN', ''))
         return
-    if not suite_group and sys.argv[1:] not in ([], ['deployment-backup'], ['backups'], ['backups-http'], ['downloads'], ['coach'], ['uploads'], ['calendar'], ['maintenance'], ['recovery'], ['scanning'], ['reimbursements'], ['authenticated'], ['uiux'], ['functional'], ['actions'], ['data-management'], ['test-account-closeout'], ['event-tasks'], ['audience'], ['audience-ses'], ['audience-minor-fixes'], ['audience-signup'], ['audience-presend'], ['audience-capacity'], ['user-timezone'], ['audience-planner'], ['audience-template-transfer'], ['audience-performance'], ['audience-security'], ['audience-data'], ['defensive-data'], ['queue-workers'], ['task-notification-recovery'], ['release-browser']):
-        raise ValueError('Usage: integration_environment.py [database|storage|deployment-backup|backups|backups-http|downloads|coach|uploads|calendar|maintenance|recovery|scanning|reimbursements|authenticated|uiux|functional|actions|test-account-closeout|event-tasks|audience|audience-ses|audience-minor-fixes|audience-signup|audience-presend|audience-capacity|user-timezone|audience-planner|audience-template-transfer|audience-performance|audience-security|audience-data|defensive-data|queue-workers|task-notification-recovery|release-browser|verify]')
+    if not suite_group and sys.argv[1:] not in ([], ['deployment-backup'], ['backups'], ['backups-http'], ['downloads'], ['coach'], ['uploads'], ['calendar'], ['maintenance'], ['recovery'], ['scanning'], ['reimbursements'], ['authenticated'], ['uiux'], ['functional'], ['actions'], ['data-management'], ['test-account-closeout'], ['event-tasks'], ['audience'], ['audience-ses'], ['release-audience'], ['audience-minor-fixes'], ['audience-signup'], ['audience-presend'], ['audience-capacity'], ['user-timezone'], ['audience-planner'], ['audience-template-transfer'], ['audience-performance'], ['audience-security'], ['audience-data'], ['defensive-data'], ['queue-workers'], ['task-notification-recovery'], ['release-browser']):
+        raise ValueError('Usage: integration_environment.py [database|storage|deployment-backup|backups|backups-http|downloads|coach|uploads|calendar|maintenance|recovery|scanning|reimbursements|authenticated|uiux|functional|actions|test-account-closeout|event-tasks|audience|audience-ses|release-audience|audience-minor-fixes|audience-signup|audience-presend|audience-capacity|user-timezone|audience-planner|audience-template-transfer|audience-performance|audience-security|audience-data|defensive-data|queue-workers|task-notification-recovery|release-browser|verify]')
     browser_only = sys.argv[1:] == ['release-browser']
     uiux_only = sys.argv[1:] in (['uiux'], ['functional'], ['actions'])
     authenticated_only = sys.argv[1:] == ['authenticated']
@@ -218,7 +218,7 @@ def main():
             override['services'][service]['volumes'] = [str(notice) + ':/run/dnr/deployment:ro']
         if sys.argv[1:] in (['audience'], ['audience-ses'], ['audience-minor-fixes'], ['audience-signup'], ['audience-presend'], ['audience-capacity'], ['user-timezone'], ['audience-planner'], ['audience-template-transfer'], ['audience-performance'], ['audience-security'], ['audience-data'], ['defensive-data']):
             override['services']['web']['volumes'].append(str(ROOT/'tests')+':/opt/dnr/tests:ro')
-        if sys.argv[1:] in ([], ['database'], ['storage'], ['task-notification-recovery']):
+        if sys.argv[1:] in ([], ['database'], ['storage'], ['release-audience'], ['task-notification-recovery']):
             override['services']['web']['volumes'] += [str(ROOT/'tests')+':/opt/dnr/tests:ro', values['DNR_MYSQL_MAIL_DISPATCH_PASSWORD_FILE']+':/run/secrets/test_dispatch_password:ro']
         if browser_only:
             override['services']['web']['environment'].update(DNR_MAIL_TRANSPORT='log', DNR_AI_COACH_ENABLED='0')
@@ -405,10 +405,14 @@ def main():
                         '-e', 'DNR_OUTBOUND_EMAIL_POLICY_REQUIRED=0',
                         'web', '/opt/dnr/tests/audience_subscription_notice_worker.php'], cwd=ROOT, env=env, check=True)
                 return
-            if sys.argv[1:] in (['audience'], ['audience-ses']):
-                if sys.argv[1:] == ['audience-ses']:
+            if sys.argv[1:] in (['audience'], ['audience-ses'], ['release-audience']):
+                focused = sys.argv[1:] == ['release-audience']
+                if focused or sys.argv[1:] == ['audience-ses']:
                     # The HTTP suite prepares the signed events and delivery fixtures used by the restricted SES worker.
                     suites = ['audience_ses_test.php', 'audience_http_integration_test.php']
+                    if focused:
+                        suites[:0] = ['audience_giving_flows_integration_test.php', 'audience_giving_integration_test.php',
+                                      'audience_giving_segments_integration_test.php']
                 else:
                     # Include every Audience integration suite, including newer lifecycle,
                     # transfer, AI and performance regressions, so focused QA cannot
@@ -418,7 +422,7 @@ def main():
                 for suite in suites:
                     print('Running ' + suite, flush=True)
                     run_audience_suite(compose, env, suite)
-                if sys.argv[1:] == ['audience-ses']:
+                if focused or sys.argv[1:] == ['audience-ses']:
                     passes = str(max(1, min(8, int(os.environ.get('DNR_SES_BENCHMARK_PASSES', '1')))))
                     benchmark = ['-e', 'DNR_SES_BENCHMARK_PASSES=' + passes]
                     run_audience_suite(compose, env, 'audience_ses_alert_admin_fixture.php', benchmark)
@@ -429,6 +433,8 @@ def main():
                         # Synthetic production recipient fixtures with an injected fake SES client.
                         '-e', 'DNR_OUTBOUND_EMAIL_POLICY_REQUIRED=0', *benchmark,
                         'web', '/opt/dnr/tests/audience_delivery_worker_privileges_test.php'], cwd=ROOT, env=env, check=True)
+                    if focused:
+                        run_audience_suite(compose, env, 'audience_subsplash_integration_test.php')
                     return
                 subprocess.run(compose + ['run', '--rm', '--no-deps', '--entrypoint', 'php',
                     '-e', 'DNR_INTEGRATION_TEST=1', '-e', 'DNR_INTEGRATION_TARGET=disposable',
