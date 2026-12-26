@@ -1,5 +1,17 @@
 # MessageMonkey Comprehensive User Guide
 
+## December 26, 2026 · Giving Dashboard
+
+Chapter 12 shows how to compare the last seven days with the preceding
+week, find the monthly and annual net goals below the period controls,
+and read the green and red arrows. The donor example follows five
+thank-you emails to four of the 38 donors in the selected period.
+It explains which donors appear under **Needs a Thank-You** and why
+unmatched or pending gifts can account for the rest.
+
+Pages 123–132 show the revised dashboard with fictional data. All ten
+figures were captured at 460 dpi. Eight also appear in the online manual.
+
 ## December 25, 2026 · Giving Dashboard and Email Report
 
 Chapter 8 shows how to read all eight Email Report cards, calculate
@@ -272,6 +284,14 @@ For the October screenshot captures, the project is `dnr-mm-guide-20261031`, the
    Capture the dashboard before adding the Giving Response example with
    `DNR_MANUAL_ONLY=giving-history,subsplash-activity,giving-dashboard,giving-today,giving-hover,giving-payment-donors,giving-trend-gifts,giving-goals,giving-donors,giving-thanks,giving-recurring,giving-breakdowns`.
    The original contact keeps the three gifts totaling $400.
+
+   For a dashboard-only update, capture the ten figures with
+   `DNR_MANUAL_ONLY=giving-dashboard,giving-today,giving-hover,giving-payment-donors,giving-trend-gifts,giving-goals,giving-donors,giving-thanks,giving-recurring,giving-breakdowns`.
+   Set `DNR_MANUAL_BASE_URL` to the loopback URL of the disposable preview
+   for both capture and UI verification. Check the card order and the
+   date-dependent counts, rates and projections against Chapter 12 and
+   the steps in `screenshots.json`. Confirm the percentage on **Thank You
+   Emails** uses all donors in the selected period.
 
    Check the outlines on Donations and Recurring Donors. In
    `giving-recurring`, verify the period, eight donors with posted payments

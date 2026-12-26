@@ -1,5 +1,5 @@
 {
-  "version": "3.3.7",
+  "version": "3.3.9",
   "edition_date": "December 24, 2026",
   "pages": 231,
   "screenshots": 141,
@@ -550,13 +550,13 @@
     "readme-section-27": 208,
     "readme-section-28": 208,
     "readme-section-29": 208,
-    "readme-section-30": 208,
-    "readme-section-31": 208,
+    "readme-section-30": 209,
+    "readme-section-31": 209,
     "readme-section-32": 209,
     "readme-section-33": 209,
     "readme-section-34": 210,
     "readme-section-35": 210,
-    "readme-section-36": 210,
+    "readme-section-36": 211,
     "readme-section-37": 211,
     "readme-section-38": 212,
     "readme-section-39": 212,
@@ -599,7 +599,7 @@
     "__total__": 231
   },
   "outline_entries": 449,
-  "edition_scope": "Application release 3.3.7",
+  "edition_scope": "Application release 3.3.9",
   "sources": [
     "src/bulk_delete.php",
     "src/bulk_delete_helpers.php",
@@ -1311,8 +1311,8 @@
   },
   "readme_appendix": {
     "source": "README.md",
-    "sha256": "dbdb407d35d11df0ff6523c751024b5bc0d1a7f0e16b82d99dad13dff4dab5f5",
-    "bytes": 153222,
+    "sha256": "c3f6e8dfc2c2901880e10725a044308dce1457f5c475caf114f2a5ec2d40444b",
+    "bytes": 154008,
     "start_page": 197,
     "sections": 75,
     "attachment": "README.md"

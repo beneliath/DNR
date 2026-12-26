@@ -19,7 +19,13 @@ $expect($long['days']>366&&$long['days']<3660,'Multi-year report windows are sup
 $expect(audienceAnalyticsRate(1,0)===null&&audienceAnalyticsRate(1,4)===25.0,'Zero denominators remain unknown');
 $expect(str_contains(audienceAnalyticsTrend(36,30,'accepted'),'Up 20.0%'),'Count change uses relative percentage');
 $expect(str_contains(audienceAnalyticsTrend(50,40,'open_rate'),'Up 25.0%'),'Rate change also uses relative percentage');
-$expect(str_contains(audienceAnalyticsTrend(0,1,'unsubscribed'),'improved'),'Fewer unsubscribes is an improvement');
+foreach (['accepted','open_rate','unsubscribe_rate','unsubscribed','bounce_rate','bounced'] as $metric) {
+    $expect(str_contains(audienceAnalyticsTrend(2,1,$metric),'mm-trend-up'),$metric.' increases use the up color');
+    $expect(str_contains(audienceAnalyticsTrend(0,1,$metric),'mm-trend-down'),$metric.' decreases use the down color');
+    $expect(!str_contains(audienceAnalyticsTrend(1,1,$metric),'mm-trend-'),$metric.' stays neutral when unchanged');
+}
+$expect(str_contains(audienceAnalyticsTrend(-2,-4,'net'),'Up 50.0%'),'A smaller net loss is an increase');
+$expect(str_contains(audienceAnalyticsTrend(-6,-4,'net'),'Down 50.0%'),'A larger net loss is a decrease');
 $expect(!str_contains(audienceAnalyticsTrend(10,0,'accepted'),'<svg'),'Missing baseline never invents an infinite trend');
 $expect(!str_contains(audienceAnalyticsTrend(20,10,'accepted',false),'<svg'),'Disabled comparison has no trend');
 $failed=false;try{audienceAnalyticsWindow(['messages'=>['1 OR 1=1']],$now);}catch(InvalidArgumentException){$failed=true;}$expect($failed,'Message selector IDs are strictly typed');

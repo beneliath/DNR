@@ -67,8 +67,8 @@ HTML],
         'topics'=>[
             ['permissions', 'Reviewer, Editor, and Administrator', <<<'HTML'
 <div class="manual-table-wrap"><table class="data-table"><caption>Common role permissions</caption><thead><tr><th scope="col">Role</th><th scope="col">What You Can Do</th></tr></thead><tbody>
-<tr><th scope="row">Reviewer</th><td>Browse permitted audience records, including Giving History, campaigns, forms, automations, and reports; use Ask Analytics AI and this manual. Editing, imports, exports, Inbox, and Write with AI require an editor or administrator.</td></tr>
-<tr><th scope="row">Editor</th><td>Create and edit content, manage audience records, review Giving Dashboard and Subsplash API activity, add or edit unmanaged donations, use imports and exports, and work in Inbox. Sending also requires unrestricted access and successful delivery checks.</td></tr>
+<tr><th scope="row">Reviewer</th><td>Browse permitted audience records, including Giving History, campaigns, forms, automations, and reports. Use Ask Analytics AI and this manual. The Giving Dashboard, editing, imports, exports, Inbox, and Write with AI require an editor or administrator.</td></tr>
+<tr><th scope="row">Editor</th><td>Create and edit content, manage audience records, use the Giving Dashboard, set giving goals, review Subsplash API activity, add or edit unmanaged donations, use imports and exports, and work in Inbox. Sending also requires unrestricted access and successful delivery checks.</td></tr>
 <tr><th scope="row">Administrator</th><td>Use editor tools plus administrative delivery settings and protected deletion or cleanup actions. Some actions also require a recent Admin Unlock.</td></tr>
 </tbody></table></div>
 <p>Demo restrictions, account security requirements, and role preview can further limit these capabilities. A role name alone does not guarantee that sending or account configuration is available.</p>
@@ -225,7 +225,7 @@ HTML],
 <ol><li>In <strong>Audience → Segments</strong>, create or edit a segment and add a <strong>Giving</strong> rule.</li><li>Choose a measure and comparison. Enter the requested amount, count, method or dates.</li><li>Set both dates and the <strong>Time Zone</strong>, or choose <strong>Last Number of Days</strong> and enter the day count.</li><li>Combine rules with <strong>all</strong> or <strong>any</strong>. Check the matches, then name and save the segment.</li></ol>
 <div class="manual-table-wrap"><table class="data-table"><caption>Giving rule choices</caption><thead><tr><th scope="col">Rule</th><th scope="col">What It Measures</th></tr></thead><tbody>
 <tr><th scope="row">Gift Date</th><td>Whether a posted gift falls on the selected date or in the chosen window.</td></tr>
-<tr><th scope="row">Gift Activity Including Pending ACH</th><td>Check when a donor gave or skipped a period. The donor growth cards use this rule to include eligible pending ACH payments.</td></tr>
+<tr><th scope="row">Gift Activity Including Pending ACH</th><td>Check when a donor gave or skipped a period. The donor groups in Donor Statistics and Appreciation include eligible pending ACH payments.</td></tr>
 <tr><th scope="row">Thank You Email Sent Date</th><td>Find connections sent a thank-you email during a period. Combine <strong>none sent within dates</strong> with <strong>Gift Date</strong> for the same period to reproduce <strong>Needs a Thank-You</strong>.</td></tr>
 <tr><th scope="row">Recurring Payment Date</th><td>Find connections with a posted recurring payment in the selected period. Both dates count in the saved time zone. A pending payment or a schedule alone does not qualify.</td></tr>
 <tr><th scope="row">Gift Payment Method</th><td>Find donors who used a particular method during the chosen period. Choose <strong>Any Method</strong> for all methods or <strong>Unknown</strong> for gifts with no recorded method. <strong>Net</strong> includes all matching gifts. <strong>Gross</strong> requires a recorded gross amount and fee. Both include matching pending ACH payments.</td></tr>
@@ -473,16 +473,18 @@ HTML],
         'topics'=>[
             ['analytics-filters', 'Choose the Reporting Context', <<<'HTML'
 <p>Start in <strong>Analytics</strong> and select the relevant dashboard or report. Set the date range, comparison period, message scope, and other available filters. Check the bot-activity setting when interpreting opens or clicks.</p>
+<p>A green up arrow means the value increased. A red down arrow means it decreased. The color follows the direction of the change, so a lower bounce rate also appears in red.</p>
 <p>Email reports focus on message performance; Audience reports describe the audience; Conversion insights report the supported form or conversion activity. Recipient activity, link performance, locations and clients, and timing views answer more specific questions.</p>
 <p>Read each metric’s label and denominator. A sent count differs from delivered messages, and a rate may use a different base from a nearby total. Mail privacy tools and automated link checks can affect engagement signals. An open or click is evidence of a recorded event, not proof that a person read the message.</p>
 HTML],
             ['giving-dashboard', 'Giving Dashboard', <<<'HTML'
-<p>Editors and administrators can open <strong>Analytics → Giving Dashboard</strong>. The default is <strong>Last 90 Days</strong>. Choose <strong>Today</strong> for gifts since midnight in the time zone below the filters, or <strong>Custom Dates</strong> for up to 366 days. Under <strong>Compare With</strong>, choose <strong>Previous Period</strong> or <strong>Same Dates Last Year</strong>. An outlined <strong>Apply</strong> means changes are pending. Select it to update the results.</p>
-<p>Choose the circled <strong>i</strong> on a summary card to see its definition and dates. Press <kbd>Esc</kbd> to close the explanation. Up and down arrows show changes from the comparison period. Cards with a diagonal arrow open matching <strong>Connections</strong> in a new tab.</p>
+<p>Editors and administrators can open <strong>Analytics → Giving Dashboard</strong>. The default is <strong>Last 90 Days</strong>. The last 7, 30, 60, 90, 180, or 365 days include today. Choose <strong>Today</strong> for gifts since midnight, <strong>Month to Date</strong> or <strong>Year to Date</strong> for the current calendar period, or <strong>Custom Dates</strong> for up to 366 days.</p>
+<p>To compare the last week with the week before it, choose <strong>Last 7 Days</strong> under <strong>Period</strong> and <strong>Previous Period</strong> under <strong>Compare With</strong>. For a year-over-year comparison, choose <strong>Same Dates Last Year</strong>. An outlined <strong>Apply</strong> means changes are pending. Select it and check both date ranges and the time zone below the controls.</p>
+<p>Choose the circled <strong>i</strong> on a summary card to see its definition and dates. Press <kbd>Esc</kbd> to close the explanation. A green up arrow shows an increase and a red down arrow shows a decrease. A diagonal arrow opens matching <strong>Connections</strong> in a new tab.</p>
 <ul>
 <li><strong>Net Giving</strong> includes posted net gifts and eligible pending ACH transfers. Check the two amounts and the last successful Subsplash sync below the cards.</li>
+<li><strong>Donor Retention</strong> shows how many donors from the comparison period gave again. Here, 32 of 36 returned (88.9%). The change in percentage points (pp) compares this rate with the previous retention rate.</li>
 <li><strong>Donations</strong> counts gifts. <strong>Average Gift</strong> divides net giving by that count. One person giving three times contributes three donations.</li>
-<li><strong>Donor Retention</strong> shows how many donors from the comparison period gave again. Here, 31 of 36 returned (86.1%). The change in percentage points (pp) compares this rate with the previous retention rate.</li>
 <li><strong>Month to Date</strong> and <strong>Year to Date</strong> always show net giving through today, including pending ACH. They compare the same part of last month or last year, even when you select different report dates.</li>
 </ul>
 <p>A $100 gift with a $3 fee adds $100 to <strong>Gross Giving</strong> and $97 to <strong>Net Giving</strong>. Gross Giving and <strong>Processing Fees</strong> use only gifts with both figures recorded. For a <strong>Partial</strong> total, check how many gifts have fee details. A dash means the amount is unavailable.</p>
@@ -496,27 +498,28 @@ HTML],
 HTML],
             ['giving-goals', 'Set Monthly and Annual Giving Goals', <<<'HTML'
 <ol>
-<li>Below the charts, open <strong>Set Giving Goals</strong> or <strong>Edit Giving Goals</strong>. These targets apply to everyone viewing this audience.</li>
-<li>Enter a positive USD amount for the monthly goal, the annual goal or both. Choose <strong>Save Goals</strong>. To remove one goal, clear its field and save again.</li>
+<li>Below the period controls, open <strong>Set Giving Goals</strong> or <strong>Edit Giving Goals</strong>. These targets apply to everyone viewing this audience.</li>
+<li>Enter a positive USD amount for <strong>Monthly Net Goal</strong>, <strong>Annual Net Goal</strong> or both. Choose <strong>Save Goals</strong>. To remove one goal, clear its field and save again.</li>
 <li>Read the progress bar for the current month or year. Each percentage divides net giving through today, including pending ACH, by the target. Changing the report dates leaves these calendar periods in place.</li>
 </ol>
-<p><strong>Projected at current pace</strong> extends the average net amount per calendar day through the end of the month or year. In this example, the audience has reached 76.7% of the monthly goal and is on pace to reach 95.1%.</p>
+<p><strong>Projected at current pace</strong> extends the average net amount per calendar day through the end of the month or year. In this example, the audience has reached 76.7% of the monthly goal and is on pace to reach 91.5%.</p>
 HTML],
-            ['giving-donors', 'Read Donor Growth & Communication', <<<'HTML'
-<p>Compare the donor counts beside the heading. <strong>Net</strong> is the selected period’s donor count minus the prior count. Each donor counts once per period. Select the circled <strong>i</strong> for a definition or the card itself to see matching connections in a new tab.</p>
+            ['giving-donors', 'Read Donor Statistics and Appreciation', <<<'HTML'
+<p>Compare the donor counts beside the heading. <strong>Net</strong> is the selected period’s donor count minus the prior count. Each donor counts once per period. Select the circled <strong>i</strong> for a definition. Cards with a diagonal arrow open matching connections in a new tab.</p>
 <ul>
 <li><strong>New</strong> donors made their first recorded gift in the selected period.</li>
 <li><strong>Retained</strong> donors gave in both periods.</li>
 <li><strong>Reactivated</strong> donors gave before the comparison period, skipped it and gave again in the selected period.</li>
 <li><strong>Other Returning</strong> appears when donors first gave in the gap between the two periods and gave again in the selected period.</li>
-<li><strong>Lapsed</strong> donors gave in the comparison period and skipped the selected period. Their percentage uses the prior donor count. The other cards use the selected period’s donor count.</li>
+<li><strong>Lapsed</strong> donors gave in the comparison period and skipped the selected period. Their share uses the prior donor count. The other groups use the selected period’s donor count.</li>
 </ul>
-<p>Expand <strong>Donor Growth &amp; Communication</strong> or select <strong>View All Donors</strong> to review lists on the dashboard. <strong>Returning Donors</strong> combines retained, reactivated and other returning donors. Choose a linked name to review giving history.</p>
+<p>Read the bottom line of each group card to see the share of that group thanked during the selected period. For example, <strong>20% thanked</strong> under <strong>New</strong> means one of the five new donors was thanked.</p>
+<p>Expand <strong>Donor Statistics and Appreciation</strong> or select <strong>View All Donors</strong> to review lists on the dashboard. <strong>Returning Donors</strong> combines retained, reactivated and other returning donors. Choose a linked name to review giving history.</p>
 HTML],
             ['giving-thanks', 'Find Donors Who Need a Thank-You', <<<'HTML'
-<p>In <strong>Donor Growth &amp; Communication</strong>, select <strong>Thank You Emails</strong> to review messages sent during the selected period. Select a row to read a message. The total includes repeats. The percentage thanked shows what share of each group was sent at least one thank-you during that period.</p>
-<p>In the example, one donor was thanked twice. The five emails went to four of the 37 donors, so the dashboard shows <strong>10.8% of donors thanked</strong>.</p>
-<p>Select <strong>Needs a Thank-You</strong> beside the email total to open matching connections in a new tab. These donors have a posted gift and no recorded thank-you email in the selected period. A pending ACH transfer alone does not qualify. To review the same group on the dashboard, expand the heading and select <strong>Needs a Thank-You</strong> in the list filters.</p>
+<p>Under <strong>Donor Statistics and Appreciation</strong>, select <strong>Thank You Emails</strong> to review sent messages. Select a row to read a message. In the example, five emails went to four donors because one donor was thanked twice. Those four donors are <strong>10.5% of all 38 donors</strong> who gave during the selected period.</p>
+<p><strong>Needs a Thank-You</strong> shows how many donors had a posted gift and no recorded thank-you email in that period. Here, 34 of 38 donors (89.5%) qualify. Select the card to open matching connections in a new tab, or expand the section and choose <strong>Needs a Thank-You</strong> in the list filters to stay on the dashboard.</p>
+<p>If the two percentages add up to less than 100%, check <strong>unmatched/pending</strong>. This share covers donors with no recorded thank-you whose gifts are all unmatched or pending ACH. They count toward the donor total but stay off the follow-up list. All three percentages use the same donor total and may differ slightly from 100% after rounding.</p>
 HTML],
             ['giving-payment-donors', 'Open a Donor Segment from the Giving Dashboard', <<<'HTML'
 <p>Choose a period and select <strong>Apply</strong>. Each option below opens a filtered <strong>Connections</strong> list in a new tab so you can keep the dashboard open.</p>
@@ -531,12 +534,15 @@ HTML],
             ['giving-trend-gifts', 'View Gifts by Day or Month', <<<'HTML'
 <ol><li>On the <strong>Giving Dashboard</strong>, click or tap a bar in <strong>Giving Over Time</strong>. With a keyboard, press <kbd>Tab</kbd> to reach the chart, choose a day or month with the arrow keys and press <kbd>Enter</kbd> or <kbd>Space</kbd>.</li>
 <li>In the <strong>Gifts</strong> window, check the totals and review each gift’s date and time, payment method, and net and gross amounts. A circled <strong>r</strong> beside the donor’s name marks a <strong>Recurring Gift</strong>.</li>
+<li>An envelope marks a donor who was sent a thank-you email during the selected period. When available, <strong>Segment Unthanked</strong> opens the matching connections from this list who still need a thank-you.</li>
 <li>Select a linked row to open the connection’s <strong>Giving</strong> tab in a new browser tab. The matching posted gift is highlighted in <strong>Giving History</strong>. The list stays open on the dashboard so you can review another gift. Choose <strong>×</strong> or press <kbd>Esc</kbd> to close it.</li></ol>
 <p>The list follows the chart’s filters. If a gift is missing in <strong>Gross</strong>, switch to <strong>Net</strong> and reopen the bar to include gifts without fee details. <strong>Lifetime Giving</strong> counts all posted net gifts for that donor across all dates. A gift marked <strong>ACH (pending)</strong> can appear in the list before it counts toward lifetime giving or appears in Giving History.</p>
 <p><strong>Unmatched Subsplash Donor</strong> means the gift has no matching audience connection. The label blinks unless you use reduced motion. Unmatched and anonymous gifts have no profile link.</p>
 HTML],
             ['giving-breakdowns', 'Read the Giving Breakdowns', <<<'HTML'
-<p>The orange percentages show each row’s share of the selected period’s total. <strong>Gift Type</strong> uses net giving. <strong>Donor History</strong> counts each donor once. <strong>Funds and Sub-Funds</strong> uses gross giving. When that panel says <strong>Partial</strong>, the shares use only gifts with recorded gross amounts and fees. A split gift counts as one donation. Each fund receives its designated share. <strong>Net Gift Size</strong> shows the percentage of donations in each amount range, counting each gift once. Donor regions come from mailing addresses.</p>
+<p>The orange percentages show each row’s share of the selected period’s total. <strong>Donor History</strong> counts each donor once. <strong>Gift Type</strong> uses net giving. <strong>Funds and Sub-Funds</strong> uses gross giving. When that panel says <strong>Partial</strong>, the shares use only gifts with recorded gross amounts and fees. A split gift counts as one donation. Each fund receives its designated share. Donor regions come from mailing addresses.</p>
+<p>In <strong>Net Gift Size</strong>, the range with the most gifts fills its bar. A range with half as many gifts has a bar half as long. The percentage beside each count shows that range’s share of all gifts.</p>
+<p><strong>Hour of Day</strong> opens with noon (12:00) in the middle. Scroll inside the card to see earlier or later hours.</p>
 HTML],
             ['presentation-giving', 'Giving Response for a Presentation', <<<'HTML'
 <p>In MOED, open <strong>Engagements → Presentations → Files and QR Codes</strong> for the scheduled event. Choose <strong>Giving Response</strong> on the Donate card. Editors and administrators can compare anonymous visits with account-wide giving for 1 to 48 hours from the scheduled start. The default is two hours.</p>

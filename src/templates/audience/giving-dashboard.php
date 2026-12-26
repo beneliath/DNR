@@ -17,7 +17,7 @@ if ($chartBasis==='gross') $givingParams['trend_basis'] = $givingParams['payment
 $analyticsAiQuery = ['view'=>'assistant','mode'=>'analytics','dataset'=>'giving']
     + array_intersect_key($givingParams,array_flip(['start','end','compare','scope']));
 $hideUnmatched = $w['scope']==='audience';
-$rangeNames = ['today'=>'Today','30'=>'Last 30 Days','90'=>'Last 90 Days','365'=>'Last 365 Days','mtd'=>'Month to Date','ytd'=>'Year to Date','custom'=>'Custom Dates'];
+$rangeNames = ['today'=>'Today'] + GIVING_ROLLING_PERIODS + ['mtd'=>'Month to Date','ytd'=>'Year to Date','custom'=>'Custom Dates'];
 $cohortNames = ['all'=>'All Donors','first'=>'New Donors','returning'=>'Returning Donors','retained'=>'Retained Donors',
     'reactivated'=>'Reactivated Donors','other'=>'Other Returning Donors','lapsed'=>'Lapsed Donors',
     'needs_thanks'=>'Needs a Thank-You','thank_you'=>'Thank You Emails'];
@@ -59,19 +59,25 @@ $givingInfoButton = static function(string $title, string $description, ?string 
 <?php };
 $today = $fmtDay($w['today']);
 $cards = [
-    ['Net Giving',givingUsd($g['net']),givingUsd($g['previous']).' prior',
-        'info'=>'The total after processing fees. This includes posted gifts and eligible pending ACH transfers, which can change before they clear. The change uses the comparison period’s net total as its baseline.',
-        'href'=>$giftSegmentUrl('any','net'),'delta'=>$delta($g['net'],$g['previous'])],
     ['Gross Giving'.$partial,givingUsd($g['known'] ? $g['gross'] : null),$coverage,
         'info'=>'The total before processing fees. Only gifts with both a gross amount and fee details count. A partial total leaves out gifts with missing details. A comparison appears when both periods have complete coverage.',
         'href'=>$g['known'] ? $giftSegmentUrl('any','gross') : null,
         'delta'=>$fullCoverage && $g['known'] ? $delta($g['gross'],array_sum($comparison['gross'])) : null],
-    ['Average Gift',givingUsd($average($g['net'],$g['count'])),'Net per donation',
-        'info'=>'Net giving divided by the number of donations. Each gift counts separately, even if one donor gave several times. An empty period has no average.',
-        'delta'=>$delta($average($g['net'],$g['count']),$average($g['previous'],$g['priorCount']))],
+    ['Net Giving',givingUsd($g['net']),givingUsd($g['previous']).' prior',
+        'info'=>'The total after processing fees. This includes posted gifts and eligible pending ACH transfers, which can change before they clear. The change uses the comparison period’s net total as its baseline.',
+        'href'=>$giftSegmentUrl('any','net'),'delta'=>$delta($g['net'],$g['previous'])],
+    ['Processing Fees'.$partial,givingUsd($g['known'] ? $g['fees'] : null),$coverage,'share'=>$feeShare,
+        'info'=>'The fees recorded for gifts with complete fee details. The percentage of gross divides those fees by the gross amount of those same gifts. The arrow shows how the dollar total changed between periods.',
+        'delta'=>$fullCoverage && $g['known'] ? $delta($g['fees'],$comparison['fees']) : null],
     ['Donor Retention',$g['retention']===null?'—':$g['retention'].'%',count($g['cohorts']['retained']).' of '.$g['priorDonors'].' prior donors',
         'info'=>'The percentage of comparison-period donors who gave again in the selected period. Each donor counts once. The change in percentage points (pp) compares this retention rate with the previous rate.',
         'href'=>$connectionsUrl($cohortRules['retained']),'delta'=>$delta($g['retention'],$g['priorRetention']??null,'points')],
+    ['Donations',number_format($g['count']),number_format($g['priorCount']).' prior',
+        'info'=>'The number of gifts, including eligible pending ACH transfers. A donor who gives three times adds three donations. The linked list shows each matching connection once, so it may be shorter.',
+        'href'=>$giftSegmentUrl('any','net'),'delta'=>$delta($g['count'],$g['priorCount'],'count')],
+    ['Average Gift',givingUsd($average($g['net'],$g['count'])),'Net per donation',
+        'info'=>'Net giving divided by the number of donations. Each gift counts separately, even if one donor gave several times. An empty period has no average.',
+        'delta'=>$delta($average($g['net'],$g['count']),$average($g['previous'],$g['priorCount']))],
     ['Month to Date',givingUsd((int)$g['summary']['mtd']),$netNote((int)($g['summary']['pending_mtd'] ?? 0)).' · vs. last month',
         'info'=>'Net giving from the first of this month through today, including pending ACH. The comparison ends on the same day last month or its last day if shorter. Changing the report dates does not change this card.',
         'dates'=>$fmtDay($w['today']->modify('first day of this month')).' – '.$today,
@@ -82,12 +88,6 @@ $cards = [
         'dates'=>$fmtDay($w['today']->modify('first day of January this year')).' – '.$today,
         'href'=>$giftSegmentUrl('any','net',$w['today']->modify('first day of January this year')),
         'delta'=>$delta((int)$g['summary']['ytd'],$g['summary']['previous_ytd']??null)],
-    ['Donations',number_format($g['count']),number_format($g['priorCount']).' prior',
-        'info'=>'The number of gifts, including eligible pending ACH transfers. A donor who gives three times adds three donations. The linked list shows each matching connection once, so it may be shorter.',
-        'href'=>$giftSegmentUrl('any','net'),'delta'=>$delta($g['count'],$g['priorCount'],'count')],
-    ['Processing Fees'.$partial,givingUsd($g['known'] ? $g['fees'] : null),$coverage,'share'=>$feeShare,
-        'info'=>'The fees recorded for gifts with complete fee details. The percentage of gross divides those fees by the gross amount of those same gifts. The arrow shows how the dollar total changed between periods.',
-        'delta'=>$fullCoverage && $g['known'] ? $delta($g['fees'],$comparison['fees']) : null],
 ];
 ?>
 <div class="analytics-report-layout">
@@ -126,6 +126,7 @@ $cards = [
         </span>
     </p>
     <p class="audience-help" role="alert" data-giving-error hidden>Couldn’t update giving totals. Your previous results are still shown. Try again.</p>
+    <?php require __DIR__.'/giving-goals.php'; ?>
 </section>
 <div class="giving-results" data-giving-scope="<?= $w['scope'] ?>">
 <div class="giving-cards giving-summary"<?php if (empty($error)): ?> id="giving-summary"<?php endif; ?>>
@@ -143,7 +144,7 @@ $cards = [
             <?php if (isset($card['share'])): ?><span class="giving-fee-share"><?= $h($card['share']) ?></span><?php endif; ?>
         </div>
         <?php if (!empty($card['delta'])): [$direction,$change]=$card['delta']; ?>
-        <span class="giving-delta giving-delta-<?= $direction ?>"><?= $h($change) ?></span>
+        <span class="giving-delta mm-trend-<?= $direction ?>"><?= $h($change) ?></span>
         <?php endif; ?>
         <small><?= $h($note) ?></small>
     <?php if (isset($card['href'])): ?></a><?php else: ?></section><?php endif; ?>
@@ -204,7 +205,6 @@ $cards = [
 <?php endforeach; ?>
 </div>
 <?php if ($g['count']) require __DIR__.'/giving-trend-dialog.php'; ?>
-<?php require __DIR__.'/giving-goals.php'; ?>
 <?php require __DIR__.'/giving-donors.php'; ?>
 <section class="analytics-card giving-disclosure" id="giving-recurring">
     <header><h2><button type="button" aria-controls="giving-schedule-list" aria-expanded="<?= $schedulesOpen?'true':'false' ?>">Recurring Gifts</button></h2></header>
@@ -246,25 +246,28 @@ $cards = [
 <div class="giving-breakdowns">
     <?php foreach ($g['groups'] as $title=>$group):
         [$unit,$total,$money] = match ($title) {
-            'Gift Type'=>['Net USD',$g['net'],true],
             'Donor History'=>['Donors',count($g['cohorts']['all']),false],
+            'Gift Type'=>['Net USD',$g['net'],true],
             'Funds and Sub-Funds'=>['Gross USD'.$partial,$g['gross'],true],
             'Net Gift Size'=>['Gifts',$g['count'],false],
             'Donor Region'=>['Donors',null,false],
             default=>['Gifts',null,false],
         };
-        $max = $total ?? max($group ?: [0]);
+        // Gift-size bars compare frequencies. Their labels still use all gifts.
+        $max = $total === null || $title === 'Net Gift Size' ? max($group ?: [0]) : $total;
     ?>
     <section class="analytics-card">
         <header><h2><?= $title ?></h2><span><?= $unit ?></span></header>
         <?php if (!$max || !$group): ?><p class="audience-help">No data available for this period.</p><?php else: ?>
         <div class="giving-bars<?= $total !== null ? ' giving-share-bars' : '' ?>">
-        <?php foreach ($group as $label=>$value): ?>
-            <div>
+        <?php foreach ($group as $label=>$value):
+            $share = $total ? number_format(100*$value/$total,1).'%' : null; ?>
+            <div<?= $title==='Hour of Day' && $label==='12:00' ? ' data-giving-noon' : '' ?>>
                 <span><?= $h($label) ?></span>
-                <progress aria-label="<?= $h($label) ?>" max="<?= $max ?>" value="<?= $value ?>"></progress>
-                <strong><?= $money ? givingUsd($value) : number_format($value) ?><?php if ($total !== null): ?>
-                    <span class="giving-share">(<?= number_format(100*$value/$total,1) ?>%)</span>
+                <progress aria-label="<?= $h($label) ?>" max="<?= $max ?>" value="<?= $value ?>"<?php if ($title==='Net Gift Size'): ?>
+                    aria-valuetext="<?= number_format($value) ?> of <?= number_format($total) ?> gifts (<?= $share ?>)"<?php endif; ?>></progress>
+                <strong><?= $money ? givingUsd($value) : number_format($value) ?><?php if ($share !== null): ?>
+                    <span class="giving-share">(<?= $share ?>)</span>
                 <?php endif; ?></strong>
             </div>
         <?php endforeach; ?>

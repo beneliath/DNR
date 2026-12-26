@@ -10,16 +10,17 @@ async function verifyGivingShares(page) {
     rows:Array.from(group.children,row=>{
       const share=row.querySelector('.giving-share');
       const bar=row.querySelector('progress');
-      return {text:share.textContent,amount:bar.value,total:bar.max,color:getComputedStyle(share).color};
+      return {text:share.textContent,amount:bar.value,max:bar.max,color:getComputedStyle(share).color};
     })
   })));
   const orange=await page.locator('.giving-plot:visible .amount-line').evaluate(line=>getComputedStyle(line).stroke);
-  assert.deepEqual(shares.map(group=>group.title),['Gift Type','Donor History','Funds and Sub-Funds','Net Gift Size']);
+  assert.deepEqual(shares.map(group=>group.title),['Donor History','Gift Type','Funds and Sub-Funds','Net Gift Size']);
   for(const {title,rows} of shares){
     const denominator=rows.reduce((sum,row)=>sum+row.amount,0);
+    const max=title==='Net Gift Size'?Math.max(...rows.map(row=>row.amount)):denominator;
     assert.ok(denominator>0,title);
     for(const row of rows){
-      assert.equal(row.total,denominator,title);
+      assert.equal(row.max,max,title);
       assert.equal(row.text,'('+(Math.round(row.amount*1000/denominator)/10).toFixed(1)+'%)',title);
       assert.equal(row.color,orange,title);
     }
@@ -43,6 +44,13 @@ async function verifyGivingDashboard(page) {
   };
   await pending(false);
   await verifyGivingShares(page);
+  assert.deepEqual(await field('range').locator('option').allTextContents(),
+    ['Today','Last 7 Days','Last 30 Days','Last 60 Days','Last 90 Days','Last 180 Days','Last 365 Days','Month to Date','Year to Date','Custom Dates']);
+  assert.equal(await field('range').inputValue(),'90');
+  const donors=page.locator('#giving-donors');
+  const count=(await donors.locator('.giving-growth-heading>span').innerText()).split(' ')[0];
+  assert.ok((await donors.locator('.giving-email-card small span:last-child').innerText()).endsWith('% of all '+count+' donors'),
+    'The percentage uses all donors shown in the selected period');
   const type=await page.locator('.giving-cards strong').first().evaluate(async el=>{
     const fonts=await document.fonts.load('700 16px Inter');
     const style=getComputedStyle(el);

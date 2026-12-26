@@ -748,22 +748,32 @@ given. **Donors Only** keeps people with a posted gift at any time.
 
 ### Reading the Giving Dashboard
 
-In **Analytics → Giving Dashboard**, choose **Period** and **Compare With**,
-then **Apply**. Select the circled **i** on a card to check its definition
-and dates. Up and down arrows show change. Donor retention changes use
-percentage points (pp). Check **Posted net**, **Pending ACH** and the last
-successful sync before interpreting the totals.
+Editors and administrators can open **Analytics → Giving Dashboard**.
+The default is **Last 90 Days**. Each rolling period includes today and
+covers 7, 30, 60, 90, 180, or 365 days. To compare the past week with
+the week before it, select **Last 7 Days** and **Previous Period**, then
+choose **Apply**. Check the dates and time zone below the controls.
+
+Select the circled **i** on a card to check its definition and dates.
+Green arrows point up for increases and red arrows point down for decreases.
+Donor retention changes use percentage points (pp). Check **Posted net**,
+**Pending ACH** and the last successful sync before interpreting the totals.
 
 In **Giving Over Time**, the bars count donations. The solid line shows
 giving, and the dashed line compares the earlier period. **Show Comparison**
 affects only this chart. **Net** and **Gross** switch both charts together.
 
-Below the charts, expand **Set Giving Goals** or **Edit Giving Goals**.
+Below the period controls, open **Set Giving Goals** or **Edit Giving Goals**.
 Enter monthly or annual USD targets and choose **Save Goals**. To remove a
 target, clear its field and save. These goals apply to the whole audience.
 Like **Month to Date** and **Year to Date**, they use net giving including
 pending ACH through today, regardless of the report dates. The projection
 extends the daily average through the end of the month or year.
+
+**Donor History** counts each donor once. **Gift Type** shows how much
+each type contributed to net giving. In **Net Gift Size**, the longest
+bar marks the most common gift range. Each percentage uses all gifts.
+**Hour of Day** opens with noon in the middle. Scroll to see other hours.
 
 ### Reviewing individual gifts
 
@@ -801,16 +811,18 @@ consent, archive status and delivery checks still apply.
 
 ### Following up with donors
 
-Expand **Donor Growth & Communication** or choose **View All Donors**.
+Expand **Donor Statistics and Appreciation** or choose **View All Donors**.
 Compare **New**, **Retained**, **Reactivated** and **Lapsed** donors.
 Reactivated donors gave before the comparison period, skipped it and gave
 again. Lapsed donors gave in the comparison period only. Their share uses
 the prior donor count.
 
-**Thank You Emails** lists sent messages, including repeats. The percentage
-thanked counts each donor once per group. **Needs a Thank-You** finds donors
-with a posted gift and no recorded thank-you email in the selected period.
-Pending ACH alone does not qualify.
+**Thank You Emails** counts sent messages, including repeats. The card also
+shows how many unique donors gave and were thanked during the selected period
+and what percentage they represent of all donors in that period.
+**Needs a Thank-You** opens matching connections with a posted gift and no
+recorded thank-you email in the period. The **unmatched/pending** percentage
+covers the remaining donors whose gifts are all unmatched or pending ACH.
 
 To tag a group from **Connections**, select the rows and choose **Actions → Add Tag**. Pick an
 existing tag or choose **+ New Tag**, enter a name and select **Create & Apply

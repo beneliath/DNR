@@ -42,6 +42,16 @@ givingExpect(audienceImportDonation([], []) === null, 'Existing contact-only imp
 givingExpect(audienceImportDonation(['donation_amount'=>'','donation_date'=>''], ['donation_timezone'=>'UTC']) === null, 'Rows without giving remain valid contact imports.');
 givingReject(fn()=>audienceImportDonation(['donation_amount'=>'10','donation_date'=>''], ['donation_timezone'=>'UTC']));
 $localNow = new DateTimeImmutable('2026-11-01 11:30:00', new DateTimeZone('America/Chicago'));
+foreach ([
+    7=>['2026-10-26','2026-10-19','2026-10-25'],
+    60=>['2026-09-03','2026-07-05','2026-09-02'],
+    180=>['2026-05-06','2025-11-07','2026-05-05'],
+] as $days=>[$start,$from,$to]) {
+    $rolling = givingWindow(['range'=>(string)$days], $localNow);
+    givingExpect($rolling['days']===$days && $rolling['start']->format('Y-m-d')===$start && $rolling['end']->format('Y-m-d')==='2026-11-01'
+        && $rolling['from']->format('Y-m-d')===$from && $rolling['to']->format('Y-m-d')===$to
+        && givingDashboardParams($rolling)['range']===(string)$days, "Last $days Days includes today and compares with the preceding $days calendar days.");
+}
 $daily = givingWindow(['range'=>'30'], $localNow);
 givingExpect(givingTrendBounds($daily,'2026-11-01')===['2026-11-01 05:00:00','2026-11-01 17:30:01'],
     'A daily bin follows local midnight across the clock change and stops at the dashboard cutoff.');
