@@ -4,6 +4,7 @@ if (getenv('DNR_INTEGRATION_TEST')!=='1' || getenv('DNR_INTEGRATION_TARGET')!=='
 require_once __DIR__.'/audience_subsplash_test.php';
 $source=getenv('DNR_TEST_SOURCE_DIR') ?: __DIR__.'/../src';require_once $source.'/bootstrap.php';require_once $source.'/audience_subsplash_worker.php';
 require_once $source.'/audience_giving_dashboard.php';
+require_once $source.'/audience_giving_review.php';
 require_once $source.'/audience_ai.php';
 // Report the failing check in disposable CI without logging credentials or provider data.
 set_exception_handler(static function (Throwable $error): never {
@@ -300,6 +301,20 @@ subsplashExpect(($s->one('SELECT recurring_id FROM marketing_donations WHERE sub
 subsplashExpect($stats['mode']==='full' && $stats['fetched']===104 && $stats['checkpoint']['version']===SUBSPLASH_SNAPSHOT_VERSION,'The first successful full download establishes a checkpoint.');
 $allWindow=givingWindow([],new DateTimeImmutable('2026-11-01 23:30:00',$zone));
 $linkedWindow=givingWindow(['scope'=>'audience'],$allWindow['now']);
+$review=givingUnmatchedReview($s,$linkedWindow,[],true);
+subsplashExpect($review['total']===2 && (int)$review['summary']['profiles']===1 && (int)$review['summary']['gifts']===14
+    && (int)$review['summary']['net']===14*12000 && (int)$review['summary']['missing']===1,
+    'Review counts unmatched processed gifts even when hidden, and does not count anonymous gifts as a donor.');
+$byIssue=array_column($review['rows'],null,'issue');
+$reviewId=$byIssue['restricted']['id'];
+$details=givingUnmatchedReview($s,$allWindow,['profile'=>$reviewId,'per_page'=>10,'page'=>2],false);
+subsplashExpect($details['total']===13 && count($details['rows'])===3 && !isset($details['rows'][0]['gift_id'])
+    && !isset($details['rows'][0]['profile_id']) && isset($byIssue['missing']),'Gift review paginates and keeps provider IDs private.');
+$outside=givingWindow(['range'=>'today'],$allWindow['now']->modify('+1 day'));
+subsplashExpect(givingUnmatchedReview($s,$outside,[],true)['total']===0
+    && givingUnmatchedReview($s,$outside,['history'=>'all','search_id'=>subsplashFixtureId(13)],true)['summary']['gifts']==1
+    && givingUnmatchedReview($s,$allWindow,['profile'=>'none'],true)['total']===1,
+    'The review honors local dates, all history, exact donation search, and the no-profile group.');
 $dashboard=givingDashboard($s,$linkedWindow);
 subsplashExpect($dashboard['count']===89 && $dashboard['net']===89*12000 && $dashboard['fees']===89*345,'Published fee and net totals reconcile.');
 subsplashExpect($dashboard['groups']['Funds and Sub-Funds']['Missions › Pantry']===10000 && $dashboard['groups']['Funds and Sub-Funds']['Missions']===2345,'Splits and sub-funds are allocated only once.');
@@ -720,6 +735,42 @@ $profiles[subsplashFixtureId(11)]['email']=null;
 subsplashQueue($s,false);$finish();
 subsplashExpect(!$linkedId(11) && $s->connectionCounts()['no_email_address']===$beforeNoEmail['no_email_address'],
     'Deleting a donor without an email still prevents automatic recreation.');
+
+// A People merge can happen without changing a gift's updated_at. The surviving
+// owner must be confirmed separately on each donation, including hidden gifts.
+$profiles[subsplashFixtureId(7)]['status']='gdpr';
+$profiles[subsplashFixtureId(13)]=['id'=>subsplashFixtureId(13),'org_key'=>'TEST0001',
+    'status'=>'restricted','email'=>$expected[$ids[0]]['email']];
+$move=count($gifts);
+foreach ([9130,9131] as $n) $gifts[]=subsplashFixtureGift($n,13)+['updated_at'=>$newAt,'hidden'=>$n===9130];
+subsplashQueue($s,false);$finish();
+$oldReview=givingUnmatchedReview($s,$allWindow,['search_id'=>subsplashFixtureId(13)],true);
+subsplashExpect(in_array('gdpr',array_column(givingUnmatchedReview($s,$allWindow,[],true)['rows'],'issue'),true)
+    && !$linkedId(7) && !$linkedId(13),'Deleted and restricted profiles stay unassigned even with a known email.');
+$eventCount=static fn()=>(int)$s->one("SELECT COUNT(*) n FROM marketing_contact_events e JOIN marketing_contacts c ON c.id=e.contact_id
+    WHERE c.audience_id=? AND e.event_type='donation_added'",[$s->audienceId])['n'];
+$beforeReconnect=$eventCount();
+$profiles[subsplashFixtureId(13)]['status']='merged';
+$gifts[$move]['_embedded']['profile']['id']=subsplashFixtureId(1);
+foreach ([$move,$move+1] as $index) $gifts[$index]['updated_at']='2026-11-01T18:00:00Z';
+$requests=[];subsplashQueue($s,false);
+for ($n=0;$n<16 && subsplashSettings($s)['phase']!=='publish';$n++) processSubsplashSync($db,$transport);
+subsplashExpect(subsplashSettings($s)['phase']==='publish'
+    && givingUnmatchedReview($s,$allWindow,['search_id'=>subsplashFixtureId(13)],true)===$oldReview,
+    'Staged profile changes do not alter a published review.');
+$finish();
+$stats=audienceJson(subsplashSettings($s)['stats_json']);
+$giftOwners=static fn()=>array_map('intval',array_column($s->all("SELECT d.contact_id FROM marketing_donations d JOIN marketing_contacts c ON c.id=d.contact_id
+    WHERE c.audience_id=? AND d.subsplash_id IN (?,?)",[$s->audienceId,subsplashFixtureId(9130),subsplashFixtureId(9131)]),'contact_id'));
+$remaining=givingUnmatchedReview($s,$allWindow,['search_id'=>subsplashFixtureId(9131)],true);
+subsplashExpect(isset($requests[0]['query']['filter']['updated_at.min']) && $stats['mode']==='full'
+    && $remaining['reconnected']===1 && $giftOwners()===[$ids[0]] && $remaining['rows'][0]['issue']==='merged'
+    && givingUnmatchedReview($s,$allWindow,['search_id'=>subsplashFixtureId(9130)],true)['total']===0,
+    'A fresh provider read confirms only the moved gift. Its sibling stays in review.');
+subsplashQueue($s,false);$finish();
+$stats=audienceJson(subsplashSettings($s)['stats_json']);
+subsplashExpect($stats['mode']==='incremental' && !$stats['reconnected'] && $giftOwners()===[$ids[0]]
+    && $eventCount()===$beforeReconnect,'A known merge causes no repeated full downloads, duplicate gifts or donation events.');
 
 $before=$s->givingSummary($ids[0]);$pauseDuringRequest=true;subsplashQueue($s,false);processSubsplashSync($db,$transport);
 subsplashExpect(!subsplashSettings($s)['enabled'] && $s->givingSummary($ids[0])===$before,'In-flight responses cannot override a settings change.');

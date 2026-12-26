@@ -127,6 +127,13 @@ function dashboard(query) {
             <header class="audience-topbar">Search</header><main class="audience-content">
             <div class="audience-page-heading audience-sticky-heading"><h1>Giving Dashboard</h1></div><div class="audience-page-body">';
         if ($error) echo '<p role="alert">'.htmlspecialchars($error).'</p>';
+        if (($_GET['review']??'')==='unmatched') {
+            $profile=$_GET['profile']??null;
+            $unmatchedReview=['synced'=>'2026-12-15 15:00:00','history'=>isset($_GET['history']),'showProviderIds'=>true,
+                'summary'=>['profiles'=>1,'gifts'=>1,'net'=>12345],'profile'=>$profile,'search'=>'','size'=>25,'total'=>1,'page'=>1,'reconnected'=>0,
+                'rows'=>[['id'=>8,'profile_id'=>'00000000-0000-4000-8000-000000000008','issue'=>'merged','gifts'=>1,'net'=>12345,
+                    'donated_at'=>'2026-12-14 17:00:00','gift_id'=>'00000000-0000-4000-8000-000000000015','source_status'=>'paid','payment_method'=>'ach']]];
+        }
         require 'src/templates/audience/giving-dashboard.php';
         echo '</div></main></body></html>';
     `, query);
@@ -1055,6 +1062,24 @@ function dashboard(query) {
         await page.reload();
         assert.equal(new URL(page.url()).hash,'');
         assert.equal(await page.evaluate(()=>window.scrollY),0,'Old goal-save URLs reload at the top');
+        for (const width of [1440,390]) {
+            await page.setViewportSize({width,height:900});
+            assert.equal(await page.locator('a[href*="review=unmatched"]').count(),0);
+            await page.goto('https://giving.test/audience.php?view=analytics&section=giving&review=unmatched');
+            const review=page.locator('.giving-review');
+            await review.waitFor();
+            assert.match(await review.innerText(),/Merged profile/);
+            assert.ok(await review.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+            await review.getByRole('link',{name:'Show All Dates'}).click();
+            await page.waitForURL(/history=all/);
+            await review.getByRole('link',{name:/View Gifts/}).click();
+            await page.waitForURL(/profile=8/);
+            assert.match(await review.innerText(),/Subsplash still lists the old profile/);
+            assert.match(await review.innerText(),/\$123\.45/);
+            assert.ok(await review.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+            await review.getByRole('link',{name:'Back to Giving Dashboard'}).click();
+            await page.locator('.giving-dashboard').waitFor();
+        }
         assert.deepEqual(errors,[]);
     } finally { await browser.close(); }
 })().catch(error=>{console.error(error); process.exitCode=1;});

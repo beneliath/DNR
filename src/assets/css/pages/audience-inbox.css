@@ -278,7 +278,7 @@ html.dark-mode .inbox-main .inbox-purge-button { color: #fda29b; }
 .inbox-person-email { display: block; font-size: var(--inbox-font-caption); margin-top: 3px; color: var(--inbox-muted); overflow-wrap: anywhere; }
 .inbox-connection-link { display: flex; gap: 4px; align-items: center; flex-shrink: 0; font-size: var(--inbox-font-caption); text-decoration: none; }
 .inbox-connection-link .inbox-icon { width: 14px; height: 14px; }
-.inbox-conversation-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; border-top: 1px solid var(--inbox-line); min-height: 48px; }
+.inbox-conversation-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-block: 6px; border-top: 1px solid var(--inbox-line); min-height: 48px; }
 .inbox-conversation-toolbar form { margin: 0; }
 .inbox-thread-controls { display: flex; align-items: center; gap: inherit; margin-left: auto; }
 .inbox-main .inbox-conversation-toolbar :is(.inbox-mark-unread,.inbox-email-action) { font-size: var(--inbox-font-small); padding: 7px 10px; white-space: nowrap; }

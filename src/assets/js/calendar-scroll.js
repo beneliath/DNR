@@ -312,9 +312,13 @@
     function sizeWindow() {
         if (!desktop.matches || !body.rows.length) return;
         const headerHeight = viewport.querySelector('thead').getBoundingClientRect().height;
-        const weekHeight = body.rows[0].getBoundingClientRect().height;
-        const frameHeight = headerHeight + 6 * weekHeight + viewport.offsetHeight - viewport.clientHeight;
-        viewport.style.setProperty('--calendar-window-height', `${Math.ceil(frameHeight)}px`);
+        const week = body.rows[0];
+        const weekHeight = week.getBoundingClientRect().height;
+        // The frame replaces the sixth week's divider. Keep the fractional
+        // header height so rounding cannot expose an extra pixel of that rule.
+        const divider = parseFloat(getComputedStyle(week.cells[0]).borderBottomWidth);
+        const frameHeight = headerHeight + 6 * weekHeight - divider + viewport.offsetHeight - viewport.clientHeight;
+        viewport.style.setProperty('--calendar-window-height', `${frameHeight}px`);
     }
     function goToMonth(month) {
         if (loading) { pendingJump = month; return; }
@@ -331,7 +335,7 @@
         const headerHeight = viewport.querySelector('thead').getBoundingClientRect().height;
         sizeWindow();
         viewport.scrollTop += row.getBoundingClientRect().top - viewport.getBoundingClientRect().top
-            - headerHeight + 1;
+            - headerHeight - viewport.clientTop;
         updateHeading();
         checkEdges();
     }

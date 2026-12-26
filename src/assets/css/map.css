@@ -206,6 +206,10 @@ html body .map-apply-reminder {
   background: #eef3f7;
 }
 
+.map-shell > .engagement-map {
+  border-bottom: 0;
+}
+
 html.dark-mode .engagement-map {
   background: var(--surface-hover);
 }

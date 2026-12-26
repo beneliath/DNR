@@ -13,6 +13,9 @@ function subsplashFixtureGift(int $n, int $profile = 1): array {
         '_embedded'=>['profile'=>['id'=>subsplashFixtureId($profile)]]];
 }
 $gift = subsplashFixtureGift(1);
+$foreignOwner = $gift;
+$foreignOwner['_embedded']['profile']['org_key'] = 'TEST0002';
+subsplashReject(fn()=>subsplashGift($foreignOwner,'TEST0001'));
 $parsed = subsplashGift($gift,'TEST0001');
 subsplashExpect($parsed['payment_method']===null,'Missing payment methods remain unclassified.');
 foreach (['Visa','MasterCard','American Express','Discover','JCB','Diners Club','card'] as $brand) {
