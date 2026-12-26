@@ -205,6 +205,8 @@ jobs:
           fi
       - name: Verify desktop and mobile fixtures
         run: |
+          # Docker cannot create the nested tmpfs mount point inside a read-only checkout.
+          mkdir -p tmp
           docker run --rm --init --pull=never --shm-size=2g --user "$(id -u):$(id -g)" \
             -e HOME=/tmp -e CI=true -v "$PWD:/workspace:ro" --tmpfs /workspace/tmp:mode=1777 moed-browser-ci:local
 

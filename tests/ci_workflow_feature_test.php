@@ -71,6 +71,13 @@ expectCiWorkflowFeature(
         && str_contains($workflow, '--pull=never'),
     'The frontend suite must run against the preinstalled browser runtime for its locked dependencies.'
 );
+$fixtures = explode("\n\n", explode('name: Verify desktop and mobile fixtures', $workflow)[1] ?? '')[0];
+expectCiWorkflowFeature(
+    str_contains($fixtures, 'mkdir -p tmp')
+        && strpos($fixtures, 'mkdir -p tmp') < strpos($fixtures, 'docker run')
+        && str_contains($fixtures, '-v "$PWD:/workspace:ro" --tmpfs /workspace/tmp:mode=1777'),
+    'Create the browser scratch mount point before mounting a clean checkout read-only.'
+);
 
 $lanes = [
     'integration-install' => ['migration_concurrency_test.py', 'database_encryption_runtime_test.py', 'http_authenticated_test.sh'],
