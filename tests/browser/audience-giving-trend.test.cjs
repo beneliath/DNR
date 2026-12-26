@@ -9,6 +9,7 @@ function fixture(period) {
     return execFileSync('php', ['-r', `
         require 'src/functions.php';
         require 'src/audience_store.php';
+        require_once 'src/audience_rendering_helpers.php';
         require_once 'src/audience_giving_dashboard.php';
         $monthly = $argv[1] === 'Month';
         $end = new DateTimeImmutable('2026-11-03', new DateTimeZone('America/Chicago'));
@@ -56,11 +57,15 @@ function fixture(period) {
                     const empty = ['2026-11-03','2026-11'].includes(params.bin);
                     const gift = {name:'Avery <Guest>',contact_id:7,donation_id:1,recurring:true,timestamp:'Nov 1, 2026, 6:00:00 AM CST',
                         method:'Card',net:'$25.00',gross:'$26.25',lifetime:'$75.00'};
-                    const gifts = empty ? [] : [gift,
+                    const gifts = empty ? [] : [{...gift,thanked:true},
                         {...gift,recurring:false,name:'Anonymous',contact_id:null,donation_id:null,lifetime:'—'},
                         {...gift,unmatched:true,name:'Unmatched Subsplash donor',contact_id:null,donation_id:null}];
-                    return route.fulfill({json:{gifts,net:'$75.00',gross:'$78.75',known:gifts.length}});
+                    const unthanked = ['2026-11-02','2026-08'].includes(params.bin);
+                    if (unthanked) gifts.push({...gift,contact_id:8,donation_id:2,recurring:false,thanked:false,name:'Taylor'});
+                    return route.fulfill({json:{gifts,net:unthanked?'$100.00':'$75.00',gross:unthanked?'$105.00':'$78.75',
+                        known:gifts.length,unthanked_url:unthanked?'audience.php?view=contacts&archived=all&rules=fixture':null}});
                 }
+                if (url.searchParams.get('view') === 'contacts') return route.fulfill({contentType:'text/html',body:'Connections'});
                 if (url.searchParams.get('view') === 'contact') {
                     const body = execFileSync('php',['tests/browser/audience-tag-actions-fixture.php','editor','active','locked','2',
                         url.searchParams.toString(),'','contact'],{cwd:root,encoding:'utf8'});
@@ -74,6 +79,7 @@ function fixture(period) {
             const tip = chart.locator('.giving-tooltip');
             const slider = chart.getByRole('slider', {name:'Giving by ' + period});
             const dialog = page.locator('#giving-trend-gifts');
+            const segment = dialog.locator('.giving-segment-unthanked');
             const plot = await chart.boundingBox();
             const bins = await chart.locator('.giving-hit').count();
             const legend = page.locator('.giving-key').first();
@@ -94,6 +100,8 @@ function fixture(period) {
                     assert.equal(await dialog.locator('h2').innerText(), 'Gifts · ' + date);
                     if (i === bins-1) await dialog.getByText('No gifts in this period.').waitFor();
                     else await dialog.locator('tbody tr').first().waitFor();
+                    assert.equal(await segment.isVisible(),i===1);
+                    if (i!==1) assert.equal(await segment.getAttribute('href'),null);
                     await dialog.getByRole('button',{name:'Close'}).tap();
                 } else await page.mouse.move(x, plot.y + 8);
                 assert.ok(await tip.isVisible());
@@ -103,7 +111,7 @@ function fixture(period) {
                 firstBox ??= box;
                 assert.deepEqual(box, firstBox, 'Data box stays fixed across peaks and empty intervals');
                 assert.ok(Math.abs(box.x + box.width / 2 - (plot.x + plot.width / 2)) < 1);
-                assert.ok(box.width <= plot.width && box.y + box.height < plot.y);
+                assert.ok(box.width <= plot.width && plot.y - box.y - box.height >= 13,'Readout clears the chart and focus outline');
                 assert.ok(box.y >= heading.y + heading.height || box.x >= heading.x + heading.width);
                 const highlight = await chart.locator('.giving-hit.is-active').boundingBox();
                 assert.ok(Math.abs(highlight.x + highlight.width / 2 - x) < 1);
@@ -134,16 +142,34 @@ function fixture(period) {
             assert.equal(requests.at(-1).scope,'subsplash');
             assert.equal(requests.at(-1).end,'2026-11-03');
             assert.deepEqual(await row.locator('td').allTextContents(),['Avery <Guest>','Nov 1, 2026, 6:00:00 AM CST','Card','$25.00','$26.25','$75.00']);
-            assert.equal(await dialog.locator('tr a').count(),1);
+            assert.equal(await dialog.locator('tr a').count(),2);
+            assert.ok(await dialog.getByRole('link',{name:'Segment Unthanked',exact:true}).isVisible());
+            assert.equal(await segment.locator('[aria-hidden=true]').textContent(),'↗');
+            assert.equal(await segment.getAttribute('target'),'_blank');
+            assert.equal(await segment.getAttribute('rel'),'noopener');
             assert.equal(await row.locator('guest').count(),0);
             const recurring = row.getByRole('img',{name:'Recurring gift'});
             assert.equal(await dialog.getByRole('img',{name:'Recurring gift'}).count(),2);
             assert.equal(await recurring.evaluate(el=>getComputedStyle(el,'::before').content),'"r"');
             const key = dialog.locator('.dialog-heading .giving-gift-legend');
             assert.ok(await key.isVisible());
-            assert.equal(await key.textContent(),'Recurring Gift');
+            assert.deepEqual(await key.locator(':scope > span').allTextContents(),['Recurring Gift','Thanked']);
+            const envelope = row.getByRole('img',{name:/Thank-you email sent to this donor during the selected period/});
+            assert.equal(await dialog.locator('tbody .giving-thanked-badge').count(),1);
+            assert.ok(await envelope.locator('svg').isVisible());
+            assert.ok(await key.locator('.giving-thanked-badge svg').isVisible());
             const keyBox = await key.boundingBox();
             const closeBox = await dialog.getByRole('button',{name:'Close'}).boundingBox();
+            const segmentBox = await segment.boundingBox();
+            const dialogBox = await dialog.boundingBox();
+            assert.ok(Math.abs(segmentBox.x+segmentBox.width/2-dialogBox.x-dialogBox.width/2)<1,'Segment Unthanked is centered');
+            if(width>940){
+                const title = await dialog.locator('h2').boundingBox();
+                assert.ok(Math.abs(segmentBox.y+segmentBox.height/2-title.y-title.height/2)<1);
+                assert.ok(segmentBox.x+segmentBox.width<keyBox.x);
+            }else {
+                assert.ok(segmentBox.y>=keyBox.y+keyBox.height);
+            }
             assert.ok(keyBox.y + keyBox.height <= (await dialog.locator('[role=status]').boundingBox()).y);
             if (width > 580) {
                 assert.ok(keyBox.x > (await dialog.boundingBox()).x + (await dialog.boundingBox()).width / 2);
@@ -156,6 +182,9 @@ function fixture(period) {
             const badge = await recurring.boundingBox();
             assert.equal((await keyBadge.boundingBox()).width,badge.width);
             const name = await row.getByRole('link').boundingBox();
+            const mail = await envelope.boundingBox();
+            assert.ok(mail.x - (badge.x + badge.width) >= 12 && mail.x + mail.width < name.x,
+                'Both icons fit beside the donor without covering the profile link');
             assert.equal(badge.height,badge.width);
             const rowBox = await row.boundingBox();
             assert.ok(badge.x >= rowBox.x && badge.x + badge.width < name.x,
@@ -166,6 +195,8 @@ function fixture(period) {
                     getComputedStyle(el.parentNode.querySelector('a')).color,getComputedStyle(el).color]);
                 assert.equal(colors[0],colors[1], 'Badge fill matches the donor name');
                 assert.equal(await keyBadge.evaluate(el=>getComputedStyle(el).backgroundColor),colors[0], 'Legend matches the recurring badge');
+                assert.equal(await envelope.locator('svg').evaluate(el=>getComputedStyle(el).stroke),colors[1]);
+                assert.equal(await key.locator('.giving-thanked-badge svg').evaluate(el=>getComputedStyle(el).stroke),colors[1]);
                 assert.notEqual(colors[0],colors[2], 'The letter contrasts with the circle');
             }
             assert.equal(await dialog.evaluate(el => el.scrollWidth > el.clientWidth),false);
@@ -200,6 +231,14 @@ function fixture(period) {
             assert.equal(await profile.evaluate(() => window.opener),null);
             await profile.close();
             assert.ok(await dialog.isVisible());
+            const [connections] = await Promise.all([page.waitForEvent('popup'),touch ? segment.tap() : segment.click()]);
+            await connections.waitForURL('http://giving.test/audience.php?view=contacts&archived=all&rules=fixture');
+            assert.equal(await connections.evaluate(()=>window.opener),null);
+            await connections.close();
+            assert.ok(await dialog.isHidden());
+            assert.ok(await slider.evaluate(el => el === document.activeElement));
+            await slider.press('Enter');
+            await dialog.waitFor({state:'visible'});
             await page.keyboard.press('Escape');
             await dialog.waitFor({state:'hidden'});
             assert.ok(await slider.evaluate(el => el === document.activeElement));

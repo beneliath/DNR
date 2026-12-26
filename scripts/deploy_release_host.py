@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """s1-only deployment transaction, invoked over SSH with a qualified manifest."""
+from concurrent.futures import ThreadPoolExecutor
 import datetime
 import fcntl
 import hashlib
@@ -11,6 +12,8 @@ import re
 import signal
 import subprocess
 import sys
+import time
+from ci_fetch import fetch
 from deployment_backup import create_verified_backup
 from storage_encryption_preflight import require_encrypted_upload_storage
 from deployment_notice import DeploymentNotice, earliest_save_window, login_restoration_estimate
@@ -24,7 +27,49 @@ from account_release import (discover_members, pause_members, backup_members, ap
 
 
 def run(args, **kwargs):
+    if args[:2] == ['docker', 'pull']:
+        # Read only. No direct deployment retries once maintenance has started.
+        result = fetch(args, timeout=300)
+        if result.returncode:
+            raise ValueError(f'Registry pull failed for {args[-1]} (exit {result.returncode})')
+        return result.stdout.decode().strip()
     return subprocess.check_output(args, text=True, **kwargs).strip()
+
+
+def backup_concurrency(root, members):
+    """Two isolated restores at most. Missing resource measurements mean serial backups."""
+    if not members or (os.cpu_count() or 1) < 4:
+        return 1
+    try:
+        available = next(int(line.split()[1]) * 1024 for line in Path('/proc/meminfo').read_text().splitlines()
+                         if line.startswith('MemAvailable:'))
+        docker_root = run(['docker', 'info', '--format', '{{.DockerRootDir}}'], timeout=10)
+        if available < 8 * 1024**3 or not docker_root.startswith('/'):
+            return 1
+        for path in (root, docker_root):
+            fs = os.statvfs(path)
+            if fs.f_bavail * fs.f_frsize < 20 * 1024**3 or (fs.f_files and fs.f_favail < 20000):
+                return 1
+    except (OSError, StopIteration, ValueError, subprocess.SubprocessError):
+        return 1
+    return 2
+
+
+def verified_backups(primary, others, keys, workers):
+    # Each account owns its recovery directory, lock and isolated restore container.
+    # Always join both workers, including on failure, before leaving the writer pause.
+    if workers == 2:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            primary_job = pool.submit(primary)
+            other_job = pool.submit(others)
+            backup, member_backups = primary_job.result(), other_job.result()
+    else:
+        backup, member_backups = primary(), others()
+    if ([entry['account_key'] for entry in member_backups] != keys or
+            backup.get('restore_verified') is not True or
+            any(entry['backup'].get('restore_verified') is not True for entry in member_backups)):
+        raise ValueError('Every Account must have a fresh restore-verified backup')
+    return backup, member_backups
 
 
 def retry_targets(compose, member, images):
@@ -214,6 +259,7 @@ def main():
                       maintenance_guard={'container': guard.name, 'draining_marker': str(guard.marker)})
         record_path = records / (expected + '.json')
         def save(phase):
+            record.setdefault('phase_times', {}).setdefault(phase, time.time())
             record['phase'] = phase
             temporary = record_path.with_suffix('.tmp')
             temporary.write_text(json.dumps(record, indent=2) + '\n')
@@ -270,14 +316,22 @@ def main():
             # Standing deployment directive: finish and verify a NEW backup before
             # changing the checkout, database version, schema, or application image.
             with candidate_migration_verifier(root, previous_commit, release) as verify_migrations:
-                record['backup'] = create_verified_backup(
-                    container('db'), previous_database_image_id, images['app'], previous_commit,
-                    run(['git', 'show', previous_commit + ':VERSION']), backup_password_file, records / 'backups',
-                    restore_verifier=lambda restored: verify_migrations(
-                        restored, account_configuration['config']['primary_key']),
-                )
-                record['account_backups'] = backup_members(
-                    members, images['app'], backup_password_file, records, verify_migrations=verify_migrations)
+                workers = backup_concurrency(root, members)
+                record['backup_workers'] = workers
+                print(f'RELEASE: Verifying backups for {1 + len(members)} Accounts with {workers} worker(s)', flush=True)
+                database = container('db')
+                prior_version = run(['git', 'show', previous_commit + ':VERSION'])
+                def primary_backup():
+                    return create_verified_backup(
+                        database, previous_database_image_id, images['app'], previous_commit,
+                        prior_version, backup_password_file, records / 'backups',
+                        restore_verifier=lambda restored: verify_migrations(
+                            restored, account_configuration['config']['primary_key']))
+                def other_backups():
+                    return backup_members(members, images['app'], backup_password_file, records,
+                                          verify_migrations=verify_migrations)
+                record['backup'], record['account_backups'] = verified_backups(
+                    primary_backup, other_backups, [m['key'] for m in members], workers)
             save('backup-verified')
             run(['git', 'merge', '--ff-only', expected])
             # After the verified backup, stage only missing per-worker passwords.

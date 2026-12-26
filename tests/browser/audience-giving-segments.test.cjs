@@ -71,6 +71,12 @@ async function alignedCondition(row) {
             await row.getByLabel('Time Zone', {exact:true}).selectOption('America/Chicago');
             await aligned();
             assert.deepEqual((await rules())[0], {field:'giving:date',operator:'between',value:'2026-03-01',timezone:'America/Chicago',end_date:'2026-03-31'});
+            await choose('Gift Activity Including Pending ACH');
+            await row.getByLabel('Condition Operator', {exact:true}).selectOption('not_between');
+            await fillDate('Start Date','2026-03-01');
+            await fillDate('End Date','2026-03-31');
+            assert.equal((await rules())[0].field,'giving:activity');
+            assert.equal((await rules())[0].end_date,'2026-03-31');
             await choose('Gift Payment Method');
             assert.equal((await rules())[0].value, 'any');
             await row.getByLabel('Payment Method', {exact:true}).selectOption('check');

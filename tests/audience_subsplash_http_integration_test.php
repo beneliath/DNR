@@ -69,7 +69,10 @@ try{
             && str_contains($matchedReport['body'],'value="subsplash" aria-checked="true"')
             && str_contains($report['body'],'Hide Non-Attributable Gifts')
             && str_contains($report['body'],'giving-scope-note'),'Unmatched gifts are included by default and can be hidden.');
-        if ($role!=='reviewer') $expect(str_contains($report['body'],'Giving Dashboard') && str_contains($report['body'],'Donor Activity &amp; Communication in Selected Period')
+        if ($role!=='reviewer') $expect(str_contains($report['body'],'Giving Dashboard') && substr_count($report['body'],'Donor Growth &amp; Communication')===1
+            && !str_contains($report['body'],'Donor Activity &amp; Communication')
+            && strpos($report['body'],'class="giving-charts"')<strpos($report['body'],'id="giving-goals"')
+            && strpos($report['body'],'id="giving-goals"')<strpos($report['body'],'id="giving-donors"')
             && str_contains($report['body'],'id="giving-donor-list" hidden')
             && str_contains($report['body'],'id="giving-schedule-list" hidden')
             && !preg_match('/(?:Warning|Deprecated|Fatal error):/',$report['body'])
@@ -79,6 +82,22 @@ try{
         $export=$clients[$role]($path.'&download=skipped');
         $expect($export['status']===($role==='admin'?200:403),'Skipped CSV access for '.$role);
     }
+    $goalsPage=$clients['editor']($dashboard.'&range=30');
+    preg_match('/name="action" value="save_giving_goals".*?name="version" value="(\d+)"/s',$goalsPage['body'],$version);
+    $goals=['action'=>'save_giving_goals','version'=>$version[1]??'','monthly'=>'1000.05','annual'=>'12000','csrf_token'=>$csrf($goalsPage)];
+    $expect($clients['reviewer']($dashboard,$goals)['status']===403,'Reviewers cannot edit giving goals.');
+    $expect($clients['editor']($dashboard,['csrf_token'=>'bad']+$goals)['status']===400,'Giving goals require CSRF.');
+    $expect($clients['editor']($dashboard,['monthly'=>'-5']+$goals)['status']===400,'Goal amounts must be positive.');
+    $saved=$clients['editor']($dashboard.'&range=30&scope=audience',$goals);
+    $expect($saved['status']===303 && str_contains($saved['headers'],'range=30') && str_contains($saved['headers'],'scope=audience'),
+        'Saving redirects to the selected dates and scope.');
+    $expect($clients['editor']($dashboard,$goals)['status']===400,'A stale goal form cannot overwrite newer settings.');
+    $shared=$admin($dashboard);
+    $expect(str_contains($shared['body'],'$1,000.05') && str_contains($shared['body'],'$12,000.00')
+        && substr_count($shared['body'],'Projected at current pace')===2,'Goals appear on the same audience for another manager.');
+    preg_match('/name="action" value="save_giving_goals".*?name="version" value="(\d+)"/s',$shared['body'],$version);
+    $expect($admin($dashboard,['version'=>$version[1]??'','monthly'=>'','annual'=>'','csrf_token'=>$csrf($shared)]+$goals)['status']===303
+        && !str_contains($admin($dashboard)['body'],'Projected at current pace'),'Blank goals clear both shared targets.');
     $expect($clients['editor']($dashboard.'&scope=invalid')['status']===400,'Unknown giving scopes are rejected.');
     $expanded=$clients['editor']($dashboard.'&cohort=first&schedule_page=1');
     $expect(str_contains($expanded['body'],'id="giving-donor-list">')

@@ -1599,6 +1599,65 @@ html.has-js .content-brand-logo-stage img:not([data-artwork-fitted]){visibility:
 :is(.campaign-recipient-activity, .delivery-first-send)[open] > summary { margin-bottom: 12px; }
 .campaign-delivery-refresh{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none}.campaign-delivery-refresh small{color:var(--audience-muted);font-size:calc(12px * var(--audience-font-scale, 1))}
 .campaign-delivery-summary{display:flex;gap:60px;flex-wrap:wrap;margin:28px 0}.campaign-delivery-summary dt{color:var(--audience-muted);margin-bottom:8px}.campaign-delivery-summary dd{margin:0}.campaign-delivery-summary small{display:block;margin-top:8px;color:var(--audience-muted)}
+.campaign-email-report {container-type:inline-size}
+.campaign-report-cards {
+  display:grid;
+  grid-template-columns:repeat(8,minmax(0,1fr));
+  gap:12px;
+  margin:20px 0;
+  font-variant-numeric:tabular-nums;
+}
+.campaign-report-cards > a {
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  padding:16px 10px;
+  border:1px solid var(--audience-border);
+  border-radius:10px;
+  background:var(--audience-heading-bg);
+  color:var(--audience-text);
+  text-decoration:none;
+  overflow-wrap:anywhere;
+}
+.campaign-report-label {display:flex;justify-content:space-between;gap:4px;margin-bottom:auto;color:var(--audience-muted);font-size:.9375em;font-weight:500;line-height:1.35;letter-spacing:-.01em}
+.campaign-report-label > span {color:var(--audience-link);font-size:16px;line-height:1.15}
+.campaign-report-cards strong {font-size:2em;letter-spacing:-.03em;font-weight:600;line-height:1.2}
+.campaign-report-detail {font-size:1.1em;line-height:1.2;font-weight:600;color:#ad4b08}
+.dark-mode .campaign-report-detail {color:#ffc16d}
+.campaign-report-cards > a:first-child {
+  background:var(--audience-selected);
+  border-color:color-mix(in srgb,var(--audience-link) 55%,var(--audience-border));
+}
+.campaign-report-cards > a:first-child > span {color:var(--audience-link)}
+.campaign-report-cards > a:is(:hover,:focus-visible) {
+  color:var(--audience-link);
+  border-color:var(--audience-link);
+  background:var(--audience-hover);
+  box-shadow:0 0 0 1px var(--audience-link);
+  text-decoration:none;
+}
+.campaign-report-cards + .audience-help {margin:0}
+@container (max-width:1299px) {
+  .campaign-report-cards {grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@container (max-width:643px) {
+  .campaign-report-cards {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .campaign-report-cards > a {padding-block:14px;gap:6px}
+}
+@media (max-width:480px) {
+  .campaign-delivery-card.campaign-email-report {padding-inline:16px}
+  .campaign-report-label {font-size:.875em}
+  .campaign-report-cards strong {font-size:1.75em}
+  .campaign-report-detail {font-size:1em}
+}
+@container (max-width:279px) {
+  .campaign-report-cards > a {padding-inline:8px}
+  .campaign-report-label {font-size:.8125em;gap:2px}
+  .campaign-report-label > span {font-size:14px}
+}
+@container (max-width:249px) {
+  .campaign-report-cards {grid-template-columns:minmax(0,1fr)}
+}
 .campaign-giving{scroll-margin-top:calc(var(--audience-shell-offset,0px) + var(--audience-topbar-height,68px) + 8rem)}
 .campaign-giving .section-title,.campaign-giving .audience-actions{display:flex;align-items:end;gap:12px;flex-wrap:wrap}
 .campaign-giving .section-title{justify-content:space-between}
@@ -1941,6 +2000,7 @@ body.audience-app.audience-collection-editor-mode .collection-survey-builder.sur
 /* Audience quick filters share the same rule tree as the segment editor. */
 .audience-active-filters{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;background:var(--audience-heading-bg);margin:0 0 20px;border-radius:4px}
 .audience-filter-chips,.audience-filter-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.audience-filter-chips .text-link + .text-link{border-inline-start:1px solid var(--audience-border);padding-inline-start:8px}
 .audience-filter-chip{display:inline-flex;align-items:center;gap:12px;background:var(--audience-control-bg,var(--audience-surface));color:var(--audience-text);padding:6px 10px;border-radius:4px;text-decoration:none;max-width:100%;overflow-wrap:anywhere}
 .audience-filter-chip:hover{background:var(--audience-border);text-decoration:none}
 .audience-filter-chip>span{font-size:calc(18px * var(--audience-font-scale,1));line-height:1}

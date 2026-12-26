@@ -16,6 +16,15 @@ foreach (['$1,234.50'=>'1234.50', '00020'=>'20.00', '0.1'=>'0.10', '  $206.47  '
     givingExpect(audienceDonationAmount((string)$input) === $expected, 'Money must normalize without losing cents.');
 }
 foreach (['0', '-1', '1.001', '1e3', '$1,00', '10000000000', 'NaN', '€10', ''] as $input) givingReject(fn()=>audienceDonationAmount($input));
+givingExpect(givingGoalAmounts(['monthly'=>'$1,000.01','annual'=>''])===['monthly'=>100001], 'Store exact goal cents and accept a cleared target');
+foreach (['0','1e3','-1','1.009'] as $invalid) givingReject(fn()=>givingGoalAmounts(['annual'=>$invalid]));
+$leapDay = new DateTimeImmutable('2024-02-29',new DateTimeZone('America/Chicago'));
+givingExpect(givingGoalProgress(11000,10000,$leapDay,false)['projected']===11000, 'Month-end projection includes the leap day and can exceed target');
+givingExpect(givingGoalProgress(6000,36600,$leapDay,true)['projected']===36600, 'Annual pace uses 366 days in a leap year');
+$leapCompare = givingWindow(['range'=>'custom','start'=>'2025-02-27','end'=>'2025-03-01','compare'=>'year'],$leapDay->modify('+2 years'));
+[$calendarMap] = givingComparisonDays($leapCompare,'Y-m-d');
+givingExpect(count($calendarMap)===4 && $calendarMap['2024-02-29']==='2025-02-28' && $calendarMap['2024-03-01']==='2025-03-01',
+    'Prior leap-day gifts appear once without moving March');
 $at = audienceDonationTimestamp('2026-12-03', '16:33:42 -0600 CST', 'UTC');
 givingExpect($at === '2026-12-03 22:33:42.000000', 'Split exported timestamps must use their numeric offset.');
 givingExpect(audienceDonationTimestamp('2026-12-03T22:33:42Z', '', 'America/Chicago') === $at, 'Equivalent instants must deduplicate.');

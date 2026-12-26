@@ -10,6 +10,13 @@ If the guide has changed, its application-version reference must identify the ap
 
 Commit the verified PDF and any updated guide sources/reports with the release before merge, final-main CI, and image publication. If the release version changes again, repeat the guide rebuild and verification. This requirement applies to every requested s1 deployment, including all deployment shorthands below; an unchanged guide does not require a version-only refresh. See the persistent [Comprehensive Guide version rule](../.cursor/rules/s1-comprehensive-guide-version.mdc).
 
+When retrying preparation for the same version, the runner can reuse a verified
+MOED or MessageMonkey guide. It compares the sources, native captures, build
+and verification scripts, fonts, tool versions, reports and installed outputs
+with a local record under `.git/dnr-deploy/`. A missing or changed record
+requires a fresh build and verification. Both guides require 460 dpi source
+captures and at least 460 effective dpi in the PDF.
+
 ## Fast local development updates
 
 Local deployment is for rapid iteration on the active feature source, including uncommitted changes. It does not wait for a version bump, commit/push, PR merge, final-main CI, release tag/images, deployment notice, or countdown. Those release gates apply to s1; protected PR checks remain required when merging.
@@ -122,6 +129,34 @@ Use `major` or `minor` for the corresponding SemVer increments and add
 summary becomes the commit and PR title. `--plan` validates the local branch and
 remote configuration without changing files, publishing, or contacting s1.
 
+### Continuing an interrupted release
+
+Once the protected PR exists, the runner saves its identity and the reviewed
+release inputs in `.git/dnr-deploy/pending-release.json`. Inspect the failure
+in `.git/dnr-deploy/last-release-run.json` and check the host receipt if the
+connection dropped during deployment. For the same authorized patch, run
+
+```sh
+python3 scripts/release_s1.py patch --resume
+```
+
+Use the original bump and preserve `--qualify-only` if present. Resume requires
+a clean checkout and the same PR head, version and deployed revision. It checks
+the protected merge tree, final-main run, artifact identity and both mirrors
+again. It can finish a GitLab main push interrupted immediately after the
+GitHub merge. It verifies existing publication and always requires host preflight,
+a full save window and fresh backups before changing the running application.
+
+If the only failed job was the first release-image attempt and both build
+workers report success or a confirmed temporary registry interruption, resume
+can request one rerun of that job. A failure in a test, scan or image identity
+check blocks this retry. An advanced s1 checkout requires inspection of the
+deployment result before taking further action.
+
+Use `--resume-version X.Y.Z` with a new summary and backup review when a fix
+requires another protected PR for an already merged, untagged version.
+Changing code invalidates the original checkpoint.
+
 ### Database backup and restore review
 
 For each release, [review the complete diff](../.cursor/rules/backup-before-database-upgrade.mdc)
@@ -146,16 +181,18 @@ start, when maintenance will begin and when users can sign in again. Report
 these Chicago times with the initial estimate and update them as checks progress.
 The host's save deadline takes precedence once it is available.
 
-Preflight uses the median times before and after merge from the latest three
-verified releases with the same number of active accounts. Without matching
-history the estimates are 11 and 26 minutes. Initial projections budget six
-minutes for a changed MOED manual and four for a changed MessageMonkey guide.
-The runner rebuilds changed guides for the target version, verifies them and
-installs the verified files. It recalculates at PR checks, merged CI and
-publication, allowing three minutes for publication and host preparation.
-Sign-in projections use the host's maintenance estimate. Delays or failed
-checks can change the forecast. Estimates never trigger a deployment or
-shorten the save window.
+The runner derives ranges for PR checks, merged checks and image qualification
+from up to ten recent local timing records. It uses the median before and
+after merge from up to three verified deployments with the same active account
+count to fill gaps. With no history it budgets 11 and 26 minutes respectively,
+including three minutes for publication and host preparation after merge.
+A changed guide adds six minutes for MOED or four for MessageMonkey when
+verification is needed.
+
+The runner updates its forecast on stage changes and at five-minute intervals.
+If a stage exceeds its projected range it pauses the estimate until the next
+stage. Sign-in estimates include the host's maintenance allowance. The requested
+earliest start and the full five-minute save window always apply.
 
 ### Reducing time to cutover
 
@@ -166,6 +203,19 @@ with current advisory data before posting the notice. Once the target version is
 before spending time verifying guides or publishing the first PR. The
 application and ingress reviews can carry forward only with matching
 evidence from the last successful deployment.
+
+Before the notice, the runner selects local checks from the changes since
+the deployed revision, including untracked files. PHP analysis can run
+alongside one disposable Docker suite. Audience PHP changes exercise giving,
+segments, email delivery and imports. Shared schema changes select the database
+and backup suites. Changes to deployment backup logic also trigger the backup
+fixture. CI still runs the full checks on the PR and merged commit.
+
+The frontend job caches a test image containing PHP, Node and the Playwright
+browsers. Its key includes the UTC week, runner platform, Dockerfile and npm
+inputs. Every run executes the browser fixtures against the current checkout.
+On main the plugin job packages the tested plugin while integration tests run.
+The release job uses that run's commit-specific archive after its gates pass.
 
 PR and merged builds run five independent integration jobs in parallel.
 Fresh installation, migrations, encryption and HTTP checks share a fixture
@@ -186,8 +236,10 @@ must finish successfully before the inventory is written. Registry access
 errors stop the build. Only an explicit missing manifest permits building a
 new tag. Transient registry reads, package index downloads and scanner
 database downloads get up to two retries with backoff. A second signed
-package mirror is used only for temporary index errors. These retries do
-not run tests, builds, pushes, migrations or deployments again.
+package mirror is used only for temporary index errors. A failed layer upload
+can be retried once after the registry confirms that the exact commit tag is
+still absent. Authentication, integrity and signature failures stop the operation.
+The host retries temporary pull failures only before the save countdown.
 
 ### Release checks and rollout
 
@@ -247,6 +299,14 @@ From a clean local main at the qualified, mirrored SHA:
 ```
 
 The command downloads the manifest from successful final-main CI and rechecks both remote branch/tag identities. The remote command holds `.git/dnr-deploy/deploy.lock` throughout preflight, backup, upgrade, and public readiness verification. Before any checkout change it fetches and checks the requested main SHA and validates migration checksums and image provenance.
+
+After all writers stop, the host can verify the primary backup alongside
+the other accounts, which run one at a time. Two workers require four CPUs,
+8 GiB available memory and at least 20 GiB free on both the project and Docker
+filesystems, with 20,000 free inodes where applicable. Unavailable capacity
+information selects serial verification. Both workers finish before recovery
+or rollout proceeds. Every active account needs a fresh restore-verified
+receipt. The host records worker count and stage timestamps for review.
 
 For a local timing and equivalence check, run
 `python3 scripts/integration_environment.py deployment-backup`. This builds

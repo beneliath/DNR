@@ -32,12 +32,12 @@ class BoundedReleaseRunner(unittest.TestCase):
                                                 'DNR_MAINTENANCE_ESTIMATE_MINUTES': ''}), \
                 patch.object(release_s1, 'release_clock', side_effect=str) as clock, \
                 patch.object(release_s1, 'milestone'):
-            for now, start in [(1797744000, 1797744600), (1797744550, 1797744730)]:
+            for now, starts in [(1797744000, [1797744600]), (1797744550, [1797744703, 1797744784])]:
                 clock.reset_mock()
                 with patch.object(release_s1.time, 'time', return_value=now):
                     release_s1.project_cutover(timings, 'publication')
                 self.assertEqual([call.args[0] for call in clock.call_args_list],
-                                 [start, start + 300, start + 720])
+                                 [start + offset for offset in (0, 300, 720) for start in starts])
 
     def test_estimates_refresh_without_shortening_save_window(self):
         timings = {'pre_merge': 600, 'post_merge': 1500, 'maintenance': 420}
@@ -47,13 +47,17 @@ class BoundedReleaseRunner(unittest.TestCase):
                 patch.object(release_s1, 'milestone') as output:
             release_s1.project_cutover(None, 'PR')
             output.assert_not_called()
-            for phase, elapsed, guides, countdown in [('PR', 0, 600, 12700), ('PR', 300, 0, 11800),
-                                                       ('CI', 600, 0, 10900), ('CI', 1800, 0, 10240),
-                                                       ('publication', 0, 0, 10180)]:
+            for phase, elapsed, guides, starts in [
+                    ('PR', 0, 600, [12385, 13330]), ('PR', 300, 0, [11485, 12430]),
+                    ('CI', 600, 0, [10770, 11350]), ('publication', 0, 0, [10153, 10234])]:
                 clock.reset_mock()
                 release_s1.project_cutover(timings, phase, elapsed, guides)
                 self.assertEqual([call.args[0] for call in clock.call_args_list],
-                                 [countdown, countdown + 300, countdown + 720])
+                                 [start + offset for offset in (0, 300, 720) for start in starts])
+            clock.reset_mock()
+            release_s1.project_cutover(timings, 'CI', 1800)
+            clock.assert_not_called()
+            self.assertIn('ETA paused', output.call_args.args[0])
 
     def test_changed_moed_guide_must_match_release_before_install_and_index(self):
         with tempfile.TemporaryDirectory() as directory:

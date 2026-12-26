@@ -158,7 +158,7 @@ export function initializeSegmentBuilder(config, show, currentFiltersReady, filt
                         }
                         if (!list.children.length) list.append(el('p', {}, 'No values available. Create a tag or group first.'));
                         picker.append(summary, list); row.append(picker);
-                    } else if (definition.kind === 'choice') {
+                    } else if (definition.kind === 'choice' || definition.kind === 'email_report') {
                         const value = el('select', {'aria-label': 'Condition Value'});
                         for (const [key, label] of Object.entries(definition.options || {})) value.append(el('option', {value: key}, label));
                         value.value = String(rule.value ?? ''); value.addEventListener('change', () => { rule.value = value.value; clearPreview(); }); row.append(value);

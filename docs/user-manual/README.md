@@ -1,5 +1,12 @@
 # MOED comprehensive PDF manual
 
+## Giving Dashboard and Email Report · Development update
+
+Appendix A includes the new README instructions for the Email Report
+cards, delivery receipt percentages and donor filters. It also explains
+the Giving Dashboard comparison switch, giving goals, donor groups and
+thank-you follow-up. The manual retains its 141 existing figures.
+
 ## December 24, 2026 · MOED 3.3.6
 
 Chapters 5 and 7 explain how to open **Financial Closeout** from an

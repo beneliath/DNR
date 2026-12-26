@@ -100,8 +100,36 @@ $rate=number_format($deliveryRate,$deliveryRate>0&&$deliveryRate<1?2:1);
 <?php if(!empty($runtimeInstalled)):
 $reportTotals=$store->analyticsTotals($deliveryReport);$reportTotals['delayed']=array_sum(array_column($deliveryReport,'delayed'));
 ?>
-<section class="campaign-delivery-card"><h2>Email Report</h2><div class="campaign-delivery-metrics"><?php foreach(['delivered'=>'Delivery Receipts','opens'=>'Observed Opens','clicks'=>'Observed Clicks','bounced'=>'Bounced','delayed'=>'Delayed','rejected'=>'Rejected','complaints'=>'Complaints','unsubscribed'=>'Unsubscribed']as$key=>$label): ?><div><strong><?= number_format($reportTotals[$key]??0) ?></strong><span><?= $label ?></span></div><?php endforeach; ?></div><p class="audience-help">Unique messages with events. Known bots are excluded from opens and clicks; image blocking and privacy proxies limit accuracy. Zero provider events means no authenticated receipt was recorded, not that delivery failed.</p>
-<p>Open rate: <strong><?= $reportTotals['open_rate']===null?'—':number_format($reportTotals['open_rate'],1).'%' ?></strong> · Click rate: <strong><?= $reportTotals['click_rate']===null?'—':number_format($reportTotals['click_rate'],1).'%' ?></strong> · Pending receipts: <?= (int)$reportTotals['awaiting_receipt'] ?></p><p class="audience-help"><?= $h(audienceEngagementExplanation()) ?></p>
+<section class="campaign-delivery-card campaign-email-report" aria-labelledby="campaign-email-report-title">
+    <h2 id="campaign-email-report-title">Email Report</h2>
+    <div class="campaign-report-cards">
+        <?php foreach (AUDIENCE_EMAIL_REPORT_METRICS as $key=>$label):
+            $reportRule = ['field'=>'email_report', 'operator'=>$key, 'value'=>(string)$delivery['id']];
+            $reportUrl = $url(['view'=>'contacts', 'archived'=>'all',
+                'rules'=>json_encode(['match'=>'all', 'rules'=>[$reportRule]], JSON_THROW_ON_ERROR)]);
+            if ($key === 'delivered') {
+                $detail = number_format($reportTotals['awaiting_receipt']).' pending';
+            } else {
+                $share = audienceAnalyticsRate($reportTotals[$key], $reportTotals['delivered']);
+                $detail = $share === null ? '—' : number_format($share, 2).'%';
+                if ($share === 0.0 && $reportTotals[$key] > 0) $detail = '<0.01%';
+            }
+        ?>
+        <a href="<?= $h($reportUrl) ?>" target="_blank" rel="noopener" aria-description="View matching connections in a new tab">
+            <span class="campaign-report-label"><?= $h($label) ?> <span aria-hidden="true">↗</span></span>
+            <strong><?= number_format($reportTotals[$key]) ?></strong>
+            <span class="campaign-report-detail"><?= $h($detail) ?></span>
+        </a>
+        <?php endforeach; ?>
+    </div>
+    <p class="audience-help" id="campaign-report-basis">
+        <?php if ($reportTotals['delivered']): ?>
+        Each card counts unique messages. Percentages use delivery receipts as the total.
+        <?php else: ?>
+        Percentages appear after the first delivery receipt. A missing receipt does not indicate a failed delivery.
+        <?php endif; ?>
+        Clicks count as opens. Open and click counts exclude known bots. Privacy settings and image blocking can affect tracking.
+    </p>
 <?php if(!empty($deliverySnapshot['draft']['send_time']['optimization_basis'])): ?><p><?= $h($deliverySnapshot['draft']['send_time']['optimization_basis']) ?></p><?php endif; ?>
 <?php if(!empty($delivery['resend_due_at'])): ?><h3>Automatic Resend</h3><p><?= !empty($delivery['resend_created_at'])?'Resend processing started or was cancelled.':'Scheduled for '.$h(formatUserTimestamp($delivery['resend_due_at'])).' after the original delivery completes.' ?></p><?php if($canSend&&empty($delivery['resend_created_at'])&&$state!=='cancelled'): ?><form method="post" data-confirm="Cancel the pending automatic resend?"><?php $dispatchForm('campaign_runtime_operation',['version'=>$delivery['version'],'operation'=>'cancel-resend']); ?><button>Cancel Automatic Resend</button></form><?php endif; ?><?php endif; ?>
 </section>

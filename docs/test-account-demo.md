@@ -123,7 +123,7 @@ never changes email permission. A volunteer without gifts demonstrates a useful
 relationship outside financial support. Personal donations remain separate from
 MOED host receipts and reimbursements; no invented accounting link is implied.
 
-Eleven additional saved segments cover every giving rule family, including gift
+Eleven additional saved segments cover giving rules, including gift
 date, first/last gift, period/all-time totals, count, largest gift, changes and
 no recorded gifts. Their date ranges move daily, and every segment has matching
 active connections. The first-gift thank-you draft targets its saved segment;
@@ -132,6 +132,11 @@ The large-gift follow-up draft demonstrates a MOED task assigned to TestEditor.
 It has no published revision and creates no tasks. Open Giving Response on
 **Mesa gathering — reserve your seat** to compare donations after delivery
 and after clicks on the Donate block.
+
+In the same campaign’s **Email Report**, compare **Observed Clicks** with
+**Delivery Receipts**. The percentage uses confirmed deliveries as its
+denominator. Select **Observed Clicks** to open all matching connections,
+including archived records. Try **Donors Only**, then **Show All Matches**.
 
 The completed giving import retains 31 accepted gift rows, one duplicate skipped,
 one pending gift skipped and one invalid-amount row for review. Its history is
@@ -154,10 +159,16 @@ Use TestEditor or TestAdmin for these examples. Sending stays disabled.
   the newsletter conversation. Jamie Ellis's profile has three correspondence
   entries and material for a Connection Briefing. Filter Activity to gifts and
   thank-you emails, then reverse the order.
-- Under **Analytics → Giving Dashboard**, select **90 days → Thank You Emails**.
-  Eight simulated letters cover seven fictional donors. Avery Lawson has two. Three
-  incoming donor replies appear on profiles and do not count as sent letters.
-  Switching to 30 days leaves seven letters.
+- In **Analytics → Giving Dashboard**, apply **Last 90 Days**. Under
+  **Donor Growth & Communication**, select **Thank You Emails**.
+  Eight simulated letters cover seven fictional donors. Avery Lawson has two.
+  The percentage thanked counts each donor once. Three incoming replies appear
+  on profiles and do not count as sent letters. Switching to **Last 30 Days**
+  leaves seven letters.
+- Select **Needs a Thank-You** beside the email total to find donors with a
+  posted gift and no recorded thank-you email in the selected period. Use the
+  circled **i** on a donor card to check its definition and the diagonal arrow
+  to open matching connections.
 - In TestEditor's active tasks, open Jamie's high-priority reply due today or
   Finley Ross's reply due tomorrow. Follow the link to the original Inbox
   message and expand the internal note thread. Try drafting an answer to

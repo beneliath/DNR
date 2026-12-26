@@ -1,5 +1,21 @@
 # MessageMonkey Comprehensive User Guide
 
+## December 25, 2026 · Giving Dashboard and Email Report
+
+Chapter 8 shows how to read all eight Email Report cards, calculate
+percentages from delivery receipts and open the matching connections.
+The example follows seven observed opens into Connections and explains
+**Donors Only** and **Show All Matches**.
+
+Chapter 12 covers the summary cards, **Show Comparison**, the linked
+Net and Gross charts, and monthly and annual goals. The **Donor Growth
+& Communication** examples distinguish donors from messages and show
+how to find donors who still need a thank-you. Chapter 4 describes the
+filters behind the lists.
+
+The 152-page guide contains 103 figures. The online manual shares 28 of them.
+Ten examples were captured at 460 dpi for this update.
+
 ## December 24, 2026 · MOED 3.3.6
 
 Chapters 1 and 3 show how to find archived records in global search,
@@ -248,16 +264,29 @@ For the October screenshot captures, the project is `dnr-mm-guide-20261031`, the
    segment IDs when setting capture routes.
    Run the same guide seed with `--giving-dashboard` after `--giving-examples`.
    It adds fictional gifts, mailing regions, funds, recurring schedules and
-   hourly API measurements without connecting to Subsplash. Capture the new
-   panels with `DNR_MANUAL_ONLY=giving-history,subsplash-activity,giving-dashboard,giving-today,giving-hover,giving-payment-donors,giving-trend-gifts,giving-donors,giving-recurring,giving-breakdowns`.
+   hourly API measurements without connecting to Subsplash. For the goals
+   and donor examples, run `--giving-follow-up` once after `--giving-dashboard`.
+   If also refreshing Inbox, capture it before adding the five simulated
+   thank-you messages. The fixture gives four donors a thank-you, sets both
+   targets and adds an older gift for one reactivated donor. No email is sent.
+   Capture the dashboard before adding the Giving Response example with
+   `DNR_MANUAL_ONLY=giving-history,subsplash-activity,giving-dashboard,giving-today,giving-hover,giving-payment-donors,giving-trend-gifts,giving-goals,giving-donors,giving-thanks,giving-recurring,giving-breakdowns`.
    The original contact keeps the three gifts totaling $400.
 
    Check the outlines on Donations and Recurring Donors. In
    `giving-recurring`, verify the period, eight donors with posted payments
    and five active schedules at the last sync. In
    `giving-payment-donors`, the Card label and its slice should be
-   highlighted together. Keep the `#giving-donors` fragment in the
-   `giving-donors` route so the first-time donor list opens for capture.
+   highlighted together. Check the goal percentages against the capture
+   date. Keep the `#giving-donors` fragment and the `cohort` parameter in
+   `giving-donors` and `giving-thanks` to show New Donors and Thank You Emails.
+
+   For the Email Report, use the first completed sample newsletter and
+   `DNR_MANUAL_ONLY=campaign-email-report,email-report-connections`.
+   The campaign ID in View Report and the delivery ID in the Observed Opens
+   filter are different. If the IDs change, follow the card to get the new
+   Connections route. Check both the count and the percentage against the
+   walkthrough before building.
 
    For `giving-trend-gifts`, the capture opens a bar four days before
    the end of the default 90-day period and hovers over a recurring gift.

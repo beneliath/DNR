@@ -1989,6 +1989,111 @@
     ]
   },
   {
+    "id": "campaign-email-report",
+    "chapter": 8,
+    "title": "Read the Email Report for a sent campaign",
+    "route": "audience.php?view=campaign-delivery&id=5",
+    "steps": [
+      "In Campaigns, select View Report and find Email Report. Delivery Receipts counts confirmed deliveries. Pending messages are still awaiting confirmation.",
+      "Divide each other count by Delivery Receipts. Here, 7 messages with an observed open out of 11 confirmed deliveries give 63.64%. A second open of the same message leaves that count unchanged.",
+      "A click also counts as an open. Other events can overlap too, so the percentages need not add up to 100%. A dash means there are no delivery receipts yet.",
+      "Select Observed Opens to see the matching connections in a new tab. Each of the eight cards opens its own list."
+    ],
+    "viewport": {
+      "width": 1840,
+      "height": 1080
+    },
+    "focus": ".campaign-email-report",
+    "frame_focus": true,
+    "focus_offset_css": 150,
+    "web_example": true,
+    "file": "screenshots/campaign-email-report.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1840,
+        "height": 1080
+      },
+      "clip_css": {
+        "x": 328,
+        "y": 137,
+        "width": 1424,
+        "height": 303
+      },
+      "theme": "light",
+      "captured_at": "2026-12-25",
+      "dpi": 460,
+      "native_pixels": [
+        6823,
+        1452
+      ],
+      "sha256": "efab22f29b52f792ba1d969756938c6087a39b3921dcd63abc3892d3a708a31e"
+    },
+    "clip": {
+      "x": 328,
+      "y": 137,
+      "width": 1424,
+      "height": 303
+    },
+    "actions": [
+      {
+        "op": "scroll",
+        "selector": ".campaign-email-report",
+        "offset": 150
+      },
+      {
+        "op": "hover",
+        "selector": ".campaign-report-cards a:has-text(\"Observed Opens\")"
+      }
+    ]
+  },
+  {
+    "id": "email-report-connections",
+    "chapter": 8,
+    "title": "Find the people behind an Email Report count",
+    "route": "audience.php?view=contacts&archived=all&rules=%7B%22match%22%3A%22all%22%2C%22rules%22%3A%5B%7B%22field%22%3A%22email_report%22%2C%22operator%22%3A%22opens%22%2C%22value%22%3A%221%22%7D%5D%7D",
+    "steps": [
+      "Check the campaign, delivery number and event in the applied filter. The list includes matching active and archived connections, whether or not they have given.",
+      "Here, all seven matches are archived. The report keeps the original message activity even when a connection is later archived.",
+      "Choose Donors Only to keep people with a posted gift at any time. Choose Show All Matches to remove that restriction. Saving the filters as a segment leaves subscription and archive status unchanged."
+    ],
+    "viewport": {
+      "width": 1960,
+      "height": 1080
+    },
+    "clip": {
+      "x": 260,
+      "y": 154,
+      "width": 1680,
+      "height": 771
+    },
+    "web_example": true,
+    "file": "screenshots/email-report-connections.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1960,
+        "height": 1080
+      },
+      "clip_css": {
+        "x": 260,
+        "y": 154,
+        "width": 1680,
+        "height": 771
+      },
+      "theme": "light",
+      "captured_at": "2026-12-25",
+      "dpi": 460,
+      "native_pixels": [
+        8050,
+        3694
+      ],
+      "sha256": "72689a2768af2f2e0b9e4bdcd93e099152c6b968c60bc55b5e5ecb029bfe7969"
+    }
+  },
+  {
     "id": "campaign-giving",
     "chapter": 8,
     "title": "Compare giving after delivery and clicks",
@@ -3179,22 +3284,22 @@
   {
     "id": "giving-dashboard",
     "chapter": 12,
-    "title": "Check net and gross giving for a period",
+    "title": "Read the Giving Dashboard summary cards",
     "route": "audience.php?view=analytics&section=giving",
     "steps": [
-      "Choose a Period and comparison, then select Apply. Last 90 Days is the default. For a single day, choose Today or set matching Custom Dates.",
-      "Select anywhere on Donations to see the donors for this period in a new tab. Each matching connection appears once, even when they gave several times.",
-      "Check the notes for pending ACH payments and unmatched gifts. Partial means that only some gifts have the fee details needed for gross totals."
+      "Choose a Period and Compare With, then select Apply. Check the dates, time zone and last successful sync. Posted net and Pending ACH show the two parts of Net Giving.",
+      "Select a circled i to see the definition and dates. The up and down arrows show change. Here, Gross Giving and Processing Fees are partial because only 361 of 364 gifts have fee details.",
+      "Select Donations to open matching connections in a new tab. The diagonal arrow marks a link. Someone who gave three times adds three donations and one row to the list."
     ],
     "viewport": {
       "width": 1960,
       "height": 1140
     },
     "clip": {
-      "x": 568,
+      "x": 564,
       "y": 198,
-      "width": 1358,
-      "height": 495
+      "width": 1361,
+      "height": 576
     },
     "web_example": true,
     "file": "screenshots/giving-dashboard.png",
@@ -3206,24 +3311,24 @@
         "height": 1140
       },
       "clip_css": {
-        "x": 568,
+        "x": 564,
         "y": 198,
-        "width": 1358,
-        "height": 495
+        "width": 1361,
+        "height": 576
       },
       "theme": "light",
-      "captured_at": "2026-12-24",
+      "captured_at": "2026-12-25",
       "dpi": 460,
       "native_pixels": [
-        6507,
-        2372
+        6521,
+        2760
       ],
-      "sha256": "b70c1c8fe5923089f60941e8bb2fc64000ce3dee2bf9de5383cb1d6d40a5a99d"
+      "sha256": "cf06af4cd67c191c119ad411d03c3a697218913964863beeffcecbcf812e8bf5"
     },
     "actions": [
       {
         "op": "hover",
-        "selector": "#giving-summary a.giving-segment"
+        "selector": "#giving-summary a.giving-segment:has(h2:text-is(\"Donations\"))"
       }
     ]
   },
@@ -3244,8 +3349,8 @@
     "clip": {
       "x": 564,
       "y": 197,
-      "width": 974,
-      "height": 427
+      "width": 971,
+      "height": 261
     },
     "file": "screenshots/giving-today.png",
     "capture": {
@@ -3258,18 +3363,21 @@
       "clip_css": {
         "x": 564,
         "y": 197,
-        "width": 974,
-        "height": 427
+        "width": 971,
+        "height": 261
       },
       "theme": "light",
-      "captured_at": "2026-12-19",
+      "captured_at": "2026-12-25",
       "dpi": 460,
       "native_pixels": [
-        4667,
-        2046
+        4653,
+        1251
       ],
-      "sha256": "35dc1b955d41b0f32752d920aab72cbf16e26aa8be29cdab65f3d5be2262cf80"
-    }
+      "sha256": "e61c423db083536a3fe79bbe259d3278b3aafaaec572d728b6838547a8676a53"
+    },
+    "focus": ".giving-dashboard > section.analytics-card",
+    "frame_focus": true,
+    "focus_offset_css": 210
   },
   {
     "id": "giving-hover",
@@ -3277,9 +3385,9 @@
     "title": "Compare giving by date and payment method",
     "route": "audience.php?view=analytics&section=giving",
     "steps": [
-      "Select Net or Gross on either chart to update both. Violet bars count gifts. The orange line shows the selected amount.",
-      "Hover over a bar to see the gift count and amount together. The ring shows how much came from each payment method. Unknown covers gifts without method details.",
-      "Click or tap a bar to see the individual gifts. With the keyboard, tab to the chart, choose a day or month with the arrow keys and press Enter."
+      "Use Net or Gross on either chart to change both. In Giving Over Time the bars count donations. The solid line shows the amount and the dashed line shows the comparison amount. Counts and amounts use separate scales.",
+      "Hover over a bar to compare the two dates. Turn off Show Comparison to focus on this period. The summary cards still compare periods.",
+      "Select a bar to inspect individual gifts. To find the donors who used a payment method, select a slice or its label in the chart on the right."
     ],
     "viewport": {
       "width": 1960,
@@ -3297,10 +3405,10 @@
       }
     ],
     "clip": {
-      "x": 567,
-      "y": 147,
-      "width": 1359,
-      "height": 414
+      "x": 564,
+      "y": 152,
+      "width": 1361,
+      "height": 418
     },
     "file": "screenshots/giving-hover.png",
     "capture": {
@@ -3311,20 +3419,21 @@
         "height": 1080
       },
       "clip_css": {
-        "x": 567,
-        "y": 147,
-        "width": 1359,
-        "height": 414
+        "x": 564,
+        "y": 152,
+        "width": 1361,
+        "height": 418
       },
       "theme": "light",
-      "captured_at": "2026-12-19",
+      "captured_at": "2026-12-25",
       "dpi": 460,
       "native_pixels": [
-        6512,
-        1984
+        6521,
+        2003
       ],
-      "sha256": "36d9f4db5363592ddd2eed850498fe72a0c3a55b03f7b0725f1cf45227265fa3"
-    }
+      "sha256": "218bc646bfbbf82a325c00af7e5c8bc9fbd40f92b18f5a0e7da1de9b0220adbe"
+    },
+    "web_example": true
   },
   {
     "id": "giving-payment-donors",
@@ -3333,7 +3442,7 @@
     "route": "audience.php?view=analytics&section=giving",
     "steps": [
       "Choose Net for all matching gifts or Gross for gifts with recorded gross amounts and fees. Each percentage is a share of the amount shown on the chart.",
-      "Hover over Card or its slice. The slice moves outward and the label lights up. Click either one, or tab to the label and press Enter, to open the matching connections in a new tab.",
+      "Hover over Card or its slice. The slice, line and label move together. Select the slice or label, or tab to the label and press Enter, to open the matching connections in a new tab.",
       "Check the method and date range above the list. Choose Edit Filters to change the rule or Save as Segment to reuse it. Donors who used several payment methods can appear in several lists."
     ],
     "viewport": {
@@ -3367,22 +3476,22 @@
         "x": 1636,
         "y": 168,
         "width": 552,
-        "height": 408
+        "height": 420
       },
       "theme": "light",
-      "captured_at": "2026-12-24",
+      "captured_at": "2026-12-25",
       "dpi": 460,
       "native_pixels": [
         2645,
-        1955
+        2012
       ],
-      "sha256": "ce6c95721c620f815d4c7dc4ab9aeee4f60572cfecffbd53a0d286f8e477a698"
+      "sha256": "090b3a042d29da3a103f111ad29f2e0c863f334f6e7adab2f2e1052e2e296ec0"
     },
     "clip": {
       "x": 1636,
       "y": 168,
       "width": 552,
-      "height": 408
+      "height": 420
     }
   },
   {
@@ -3423,35 +3532,89 @@
       },
       "clip_css": {
         "x": 160,
-        "y": 266,
+        "y": 220,
         "width": 1104,
-        "height": 428
+        "height": 519
       },
       "theme": "light",
-      "captured_at": "2026-12-23",
+      "captured_at": "2026-12-25",
       "dpi": 460,
       "native_pixels": [
         5290,
-        2051
+        2487
       ],
-      "sha256": "42a09037b728c3ae27caf05f079bc3e45ba17caf85588a5682a00b44944a2191"
+      "sha256": "b9157b72a65ce3035750496af6413763ba1f7d7b8baf6f4f5cdb396bb52fafe4"
     },
     "clip": {
       "x": 160,
-      "y": 266,
+      "y": 220,
       "width": 1104,
-      "height": 428
+      "height": 519
+    }
+  },
+  {
+    "id": "giving-goals",
+    "chapter": 12,
+    "title": "Set monthly and annual giving goals",
+    "route": "audience.php?view=analytics&section=giving",
+    "steps": [
+      "Below the charts, expand Set Giving Goals or Edit Giving Goals. Enter a monthly target, an annual target or both in USD. Select Save Goals. These goals apply to the whole audience.",
+      "The bars compare net giving through today, including pending ACH, with each target. In this example the audience has reached 76.7% of its monthly goal.",
+      "Projected at current pace extends the daily average through the end of the month or year. To remove a goal, clear its field and save again."
+    ],
+    "viewport": {
+      "width": 1850,
+      "height": 1080
+    },
+    "actions": [
+      {
+        "op": "click",
+        "selector": ".giving-goal-settings summary"
+      }
+    ],
+    "focus": "#giving-goals",
+    "frame_focus": true,
+    "focus_offset_css": 150,
+    "web_example": true,
+    "file": "screenshots/giving-goals.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1850,
+        "height": 1080
+      },
+      "clip_css": {
+        "x": 564,
+        "y": 308,
+        "width": 1251,
+        "height": 339
+      },
+      "theme": "light",
+      "captured_at": "2026-12-25",
+      "dpi": 460,
+      "native_pixels": [
+        5994,
+        1624
+      ],
+      "sha256": "a9608f4eb0c1f9945bde11c2888ed9c06b1170fbaeb2a80a909c2cd97849da80"
+    },
+    "clip": {
+      "x": 564,
+      "y": 308,
+      "width": 1251,
+      "height": 339
     }
   },
   {
     "id": "giving-donors",
     "chapter": 12,
-    "title": "Find first-time and returning donors",
+    "title": "Compare new, returning and lapsed donors",
     "route": "audience.php?view=analytics&section=giving&cohort=first#giving-donors",
     "steps": [
-      "Under Donor Activity & Communication in Selected Period, select First-Time Donors to see who made their first recorded gift during the period.",
-      "Retained Donors gave in both periods. Lapsed Donors gave in the comparison period only. The retention percentage uses all donors in the comparison period as its denominator.",
-      "Choose a connection to see its history. To reuse the group, open the matching connections, review the filters and choose Save as Segment."
+      "In Donor Growth & Communication, compare 37 donors with 36 in the prior period. Five new donors and one reactivated donor offset five lapsed donors, for a net gain of one.",
+      "Expand the heading and choose New Donors to see who made their first recorded gift during this period. Select a linked name to review giving history.",
+      "Use the diagonal arrow on a group card to open matching connections in a new tab. The circled i explains who counts in each group."
     ],
     "viewport": {
       "width": 1850,
@@ -3461,7 +3624,7 @@
       "x": 564,
       "y": 341,
       "width": 1251,
-      "height": 820
+      "height": 823
     },
     "focus": "#giving-donors",
     "focus_offset_css": 180,
@@ -3477,18 +3640,67 @@
         "x": 564,
         "y": 341,
         "width": 1251,
-        "height": 820
+        "height": 823
       },
       "theme": "light",
-      "captured_at": "2026-12-24",
+      "captured_at": "2026-12-25",
       "dpi": 460,
       "native_pixels": [
         5994,
-        3929
+        3944
       ],
-      "sha256": "85836a4b58b25934e5fdd6c31c6f0679f17ae67b4cfb9ecc12fc9a1c745f0405"
+      "sha256": "d6c42d07693a43a56dbc0f9fbb5f6c05e997fd28542f95027a84fec7db6d9a1f"
     },
-    "frame_focus": true
+    "frame_focus": true,
+    "web_example": true
+  },
+  {
+    "id": "giving-thanks",
+    "chapter": 12,
+    "title": "Find donors who still need a thank-you",
+    "route": "audience.php?view=analytics&section=giving&cohort=thank_you#giving-donors",
+    "steps": [
+      "Select Thank You Emails to review messages sent in the selected period. Select a row to read the message.",
+      "Five messages went to four of the 37 donors. One donor was thanked twice, so 10.8% of donors were thanked. Each card also shows the percentage thanked within that group.",
+      "Select Needs a Thank-You beside the email total to open the 33 matching connections. This list requires a posted gift. A pending ACH payment alone does not qualify."
+    ],
+    "viewport": {
+      "width": 1850,
+      "height": 1400
+    },
+    "focus": "#giving-donors",
+    "frame_focus": true,
+    "focus_offset_css": 180,
+    "web_example": true,
+    "file": "screenshots/giving-thanks.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1850,
+        "height": 1400
+      },
+      "clip_css": {
+        "x": 564,
+        "y": 341,
+        "width": 1251,
+        "height": 823
+      },
+      "theme": "light",
+      "captured_at": "2026-12-25",
+      "dpi": 460,
+      "native_pixels": [
+        5994,
+        3944
+      ],
+      "sha256": "e14946033c64462a558c9addb9b6f10594bb6d817fef366640f1e2d6977b4042"
+    },
+    "clip": {
+      "x": 564,
+      "y": 341,
+      "width": 1251,
+      "height": 823
+    }
   },
   {
     "id": "giving-recurring",

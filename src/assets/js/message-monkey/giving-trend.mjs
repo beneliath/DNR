@@ -3,17 +3,32 @@ export function initializeGivingTrend() {
     if (!dialog) return;
     const list = dialog.querySelector('.giving-gift-list');
     const status = dialog.querySelector('[role=status]');
+    const segment = dialog.querySelector('.giving-segment-unthanked');
     const body = dialog.querySelector('tbody');
+    const recurring = dialog.querySelector('.giving-gift-legend .giving-recurring-badge');
+    const thanked = dialog.querySelector('.giving-gift-legend .giving-thanked-badge');
     let request;
+
+    function giftBadge(icon, label) {
+        const badge = icon.cloneNode(true);
+        badge.removeAttribute('aria-hidden');
+        badge.setAttribute('role', 'img');
+        badge.setAttribute('aria-label', label);
+        badge.title = label;
+        return badge;
+    }
 
     function clearGifts() {
         request?.abort();
+        segment.hidden = true;
+        segment.removeAttribute('href');
         list.hidden = true;
         body.replaceChildren();
     }
     dialog.addEventListener('close', () => {
         if (!dialog.open) clearGifts();
     });
+    segment.addEventListener('click', () => dialog.close());
     body.addEventListener('click', event => {
         if (event.target.closest('a,button') || window.getSelection()?.type === 'Range') return;
         event.target.closest('tr')?.querySelector('a')?.click();
@@ -33,7 +48,7 @@ export function initializeGivingTrend() {
         try {
             const response = await fetch(url, {signal, cache:'no-store', headers:{Accept:'application/json'}});
             if (!response.ok || response.redirected) throw new Error('Gifts unavailable');
-            const {gifts, net, gross, known} = await response.json();
+            const {gifts, net, gross, known, unthanked_url} = await response.json();
             if (signal.aborted || !dialog.open) return;
             if (!Array.isArray(gifts)) throw new Error('Missing gifts');
             if (!gifts.length) {
@@ -63,14 +78,8 @@ export function initializeGivingTrend() {
                 } else {
                     name.textContent = gift.name;
                 }
-                if (gift.recurring) {
-                    const badge = document.createElement('span');
-                    badge.className = 'giving-recurring-badge';
-                    badge.setAttribute('role', 'img');
-                    badge.setAttribute('aria-label', 'Recurring gift');
-                    badge.title = 'Recurring gift';
-                    name.prepend(badge);
-                }
+                if (gift.thanked) name.prepend(giftBadge(thanked, thanked.parentElement.title));
+                if (gift.recurring) name.prepend(giftBadge(recurring, 'Recurring gift'));
                 for (const key of ['timestamp','method','net','gross','lifetime']) {
                     row.insertCell().textContent = gift[key];
                 }
@@ -81,6 +90,10 @@ export function initializeGivingTrend() {
             const coverage = known < gifts.length ? ` (${known} of ${gifts.length})` : '';
             const grossTotal = known ? gross + ' gross' + coverage : 'Gross unavailable';
             status.textContent = count + ' · ' + net + ' net · ' + grossTotal;
+            if (unthanked_url) {
+                segment.href = unthanked_url;
+                segment.hidden = false;
+            }
             list.hidden = false;
             list.querySelector('.audience-table-scroll').scrollTop = 0;
         } catch {
@@ -88,11 +101,27 @@ export function initializeGivingTrend() {
         }
     }
 
-    const disposers = Array.from(document.querySelectorAll('.giving-trend'), chart => initializeChart(chart, openGifts));
+    const charts = Array.from(document.querySelectorAll('.giving-trend'), chart => initializeChart(chart, openGifts));
+    const toggle = document.querySelector('.giving-comparison-switch');
+    if (toggle) {
+        const key = 'giving-comparison:' + (document.body.dataset.audienceKey || 'default');
+        const setComparison = enabled => {
+            toggle.setAttribute('aria-checked', String(enabled));
+            charts.forEach(chart => chart.compare(enabled));
+        };
+        let initial = true;
+        try { initial = localStorage.getItem(key) !== 'off'; } catch (_) { /* Storage is optional. */ }
+        setComparison(initial);
+        toggle.addEventListener('click', () => {
+            const enabled = toggle.getAttribute('aria-checked') !== 'true';
+            setComparison(enabled);
+            try { localStorage.setItem(key, enabled ? 'on' : 'off'); } catch (_) { /* Still works on this page. */ }
+        });
+    }
     return () => {
         clearGifts();
         if (dialog.open) dialog.close();
-        disposers.forEach(dispose => dispose());
+        charts.forEach(chart => chart.dispose());
     };
 }
 
@@ -100,12 +129,14 @@ function initializeChart(chart, openGifts) {
     const basis = chart.closest('[data-giving-basis]').dataset.givingBasis;
     const svg = chart.querySelector('.giving-plot');
     const bins = svg.querySelectorAll('.giving-hit');
-    const points = svg.querySelector('.amount-line').points;
+    const line = svg.querySelector('.amount-line');
+    const sharedPoints = line.getAttribute('points');
     const cursor = chart.querySelector('input[type="range"]');
     const overlay = chart.querySelector('.giving-inspect');
     const date = overlay.querySelector('[data-giving-date]');
     const gifts = overlay.querySelector('[data-giving-gifts]');
     const amount = overlay.querySelector('[data-giving-amount]');
+    const comparison = overlay.querySelector('[data-giving-comparison]');
     let active;
 
     function show(index) {
@@ -118,9 +149,14 @@ function initializeChart(chart, openGifts) {
         date.textContent = bin.dataset.date;
         gifts.textContent = bin.dataset.gifts;
         amount.textContent = bin.dataset.amount;
-        cursor.setAttribute('aria-valuetext', [date.textContent, gifts.textContent, amount.textContent].join(', '));
+        const values = [date.textContent, gifts.textContent, amount.textContent];
+        if (comparison && !comparison.hidden) {
+            comparison.textContent = bin.dataset.comparison;
+            values.push('Comparison ' + comparison.textContent);
+        }
+        cursor.setAttribute('aria-valuetext', values.join(', '));
 
-        const point = points.getItem(index);
+        const point = line.points.getItem(index);
         const {width, height} = svg.viewBox.baseVal;
         overlay.style.setProperty('--bin-x', 100 * point.x / width + '%');
         overlay.style.setProperty('--bin-line', 100 * point.y / height + '%');
@@ -169,5 +205,18 @@ function initializeChart(chart, openGifts) {
     };
     document.addEventListener('keydown', onKey);
     cursor.hidden = false;
-    return () => document.removeEventListener('keydown', onKey);
+    return {
+        compare(enabled) {
+            if (!comparison) return;
+            hide();
+            comparison.hidden = !enabled;
+            cursor.removeAttribute('aria-valuetext');
+            if (!line.dataset.soloPoints) return;
+            const points = enabled ? sharedPoints : line.dataset.soloPoints;
+            line.setAttribute('points', points);
+            svg.querySelector('.amount-halo').setAttribute('points', points);
+            svg.querySelector('.giving-single-point')?.setAttribute('cy', line.points.getItem(0).y);
+        },
+        dispose: () => document.removeEventListener('keydown', onKey)
+    };
 }
