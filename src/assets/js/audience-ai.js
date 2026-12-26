@@ -265,10 +265,10 @@ import { copyAnalyticsResponse } from './audience-ai-clipboard.mjs';
         const display = value => value === null ? '—' : Number(value).toLocaleString(undefined,{maximumFractionDigits:2})+(fact.unit === '%' ? '%' : ['count','messages'].includes(fact.unit) ? '' : ` ${fact.unit}`);
         const comparison = node('small',fact.previous === null ? 'No comparison baseline' : `Previous: ${display(fact.previous)}`);
         if (fact.previous !== null && fact.change != null) {
-          if (fact.change === 0) comparison.append(' · Unchanged');
+          if (fact.change === 0) comparison.append(document.createTextNode(' · Unchanged'));
           else {
             const up = fact.change > 0;
-            comparison.append(' · ',node('span',`${up?'↑':'↓'} ${Math.abs(fact.change)}%`,up?'mm-trend-up':'mm-trend-down'));
+            comparison.append(document.createTextNode(' · '),node('span',`${up?'↑':'↓'} ${Math.abs(fact.change)}%`,up?'mm-trend-up':'mm-trend-down'));
           }
         }
         item.append(node('dt',fact.label),node('dd',display(fact.value)),comparison);
