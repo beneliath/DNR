@@ -47,6 +47,20 @@ async function verifyGivingDashboard(page) {
   assert.deepEqual(await field('range').locator('option').allTextContents(),
     ['Today','Last 7 Days','Last 30 Days','Last 60 Days','Last 90 Days','Last 180 Days','Last 365 Days','Month to Date','Year to Date','Custom Dates']);
   assert.equal(await field('range').inputValue(),'90');
+  const manual=page.locator('#giving-recurring .giving-manual-recurring');
+  const frequency=manual.locator('#giving-manual-frequency');
+  assert.deepEqual(await frequency.locator('option').allTextContents(),['Monthly','Quarterly','Annually']);
+  assert.equal(await frequency.inputValue(),'annually');
+  const include=manual.getByRole('switch',{name:'Include in Projections'});
+  assert.equal(await include.getAttribute('aria-checked'),'true');
+  const totalsWithManual=page.locator('#giving-projections [data-projection]');
+  const combined=await totalsWithManual.allTextContents();
+  const countBefore=await manual.locator('strong').innerText();
+  await include.click();
+  assert.deepEqual(await totalsWithManual.allTextContents(),await totalsWithManual.evaluateAll(items=>items.map(el=>el.dataset.scheduled)));
+  assert.equal(await manual.locator('strong').innerText(),countBefore,'Excluding manual gifts leaves the donor list unchanged');
+  await include.click();
+  assert.deepEqual(await totalsWithManual.allTextContents(),combined);
   const donors=page.locator('#giving-donors');
   const count=(await donors.locator('.giving-growth-heading>span').innerText()).split(' ')[0];
   assert.ok((await donors.locator('.giving-email-card small span:last-child').innerText()).endsWith('% of all '+count+' donors'),

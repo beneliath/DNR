@@ -186,9 +186,13 @@ function audienceFlowAdvance(AudienceStore $store,array $flow,array $run,array $
                 if($changed){$custom[$field]=$typed;$store->write('UPDATE marketing_contacts SET custom_json=?,version=version+1 WHERE audience_id=? AND id=?',[json_encode((object)$custom,JSON_THROW_ON_ERROR),$store->audienceId,$p['id']]);}
             }
             if($changed)$store->event((int)$p['id'],'contact_updated',['changed_fields'=>[$field],'flow_id'=>(int)$flow['id']]);$result=['field'=>$field,'changed'=>$changed];break;
-        case 'unsubscribe':case 'archive':$store->mutatePerson((int)$p['id'],(int)$p['version'],$node['type']);$result=['changed'=>true];break;
+        case 'unsubscribe':
+            if ($p['email']===null) { $state='skipped'; $result=['reason'=>'No email address']; break; }
+            // Fall through to the shared mutation.
+        case 'archive':$store->mutatePerson((int)$p['id'],(int)$p['version'],$node['type']);$result=['changed'=>true];break;
         case 'exit':audienceFlowFinish($store,$run,'exited','Exit step',$now);$result=['exit'=>true];break;
         case 'email':
+            if ($p['email']===null) { $state='skipped'; $result=['reason'=>'No email address']; break; }
             $optout=$store->one('SELECT email_hash FROM marketing_email_optouts WHERE audience_id=? AND email_hash=?',[$store->audienceId,audienceDispatchEmailHash($p['email'])])
                 || audienceDeletedEmailSuppressed($store->db,$store->audienceId,(int)$p['id'],audienceDispatchEmailHash($p['email']));
             $eligible=$p['email_status']==='subscribed'&&!$optout;

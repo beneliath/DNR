@@ -299,10 +299,10 @@ trait AudienceAnalytics
         $metadata=$this->analyticsReportMetadata($window);
         $audience = $this->one("SELECT COUNT(*) total,SUM(email_status='subscribed') subscribed,
             SUM(email_status='unsubscribed') unsubscribed,SUM(email_status='non-subscribed') non_subscribed,
-            SUM(email_status='cleaned') cleaned,SUM(email_status='pending') pending,
+            SUM(email_status='cleaned') cleaned,SUM(email_status='pending') pending,SUM(email IS NULL) no_email_address,
             SUM(created_at>=? AND created_at<?) added FROM marketing_contacts
             WHERE audience_id=? AND is_archived=0 AND deleted_at IS NULL",[$window['from'],$window['until'],$this->audienceId]);
-        $audience['visible_total']=(int)$audience['total']-(int)$audience['cleaned']-(int)$audience['pending'];
+        $audience['visible_total']=(int)$audience['subscribed']+(int)$audience['unsubscribed']+(int)$audience['non_subscribed'];
         $snapshot = ['audience' => $audience] + $metadata;
         if (!$includeEmailMetrics) {
             // Validate a bookmarked segment even when the view only uses the snapshot.

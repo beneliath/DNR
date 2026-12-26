@@ -169,6 +169,11 @@ export function wireSelectMenus() {
     }, true);
     window.addEventListener('resize', position);
     window.addEventListener('scroll', event => {
-        if (current && !current.list.contains(event.target)) position();
+        if (!current || current.list.contains(event.target)) return;
+        // A scrolling ancestor can pin the search bar or move it into the title.
+        // Dismiss suggestions without interrupting typing or scrolling the list itself.
+        if (suggestions.has(current.field) && event.target !== current.field && event.target.contains?.(current.field)) {
+            close();
+        } else position();
     }, true);
 }

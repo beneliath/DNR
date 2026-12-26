@@ -161,7 +161,7 @@
 .inbox-avatar-email { background: #e7eeed; color: #3e6863; }
 .inbox-avatar-contact { background: #eeebf6; color: #74618c; }
 .inbox-avatar-survey { background: #f8eedc; color: #896a35; }
-.inbox-avatar-direct { background: #e7eef6; color: #547698; }
+.inbox-avatar-direct { background: #e7eef6; color: #486989; }
 .inbox-thread-tags { display: flex; align-items: center; gap: 7px; min-width: 0; margin-top: 10px; }
 .inbox-thread-item[data-thread] .inbox-thread-tags { flex-wrap: wrap; margin-top: 6px; }
 .inbox-message-count { color: var(--inbox-muted); font-size: var(--inbox-font-caption); white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -626,11 +626,11 @@ html.dark-mode .inbox-avatar-survey { background: #4a4030; color: #e3cca7; }
 html.dark-mode .inbox-avatar-direct { background: #304657; color: #b9d3e8; }
 html.dark-mode .inbox-error { background: #4b302c; border-color: #b27c73; }
 /* Public contact forms share only their form styling with the private workspace. */
-.audience-inbox-public { background: #f3f5f5; color: #263237; font: 16px/1.6 system-ui,sans-serif; margin: 0; padding: 24px; }
-.audience-inbox-public main { max-width: 620px; margin: 5vh auto; padding: 35px; background: #fff; border: 1px solid #dce3e5; border-radius: 5px; }
+.audience-inbox-public { background: var(--audience-hover); color: var(--audience-text); font: 16px/1.6 system-ui,sans-serif; margin: 0; padding: 24px; }
+.audience-inbox-public main { max-width: 620px; margin: 5vh auto; padding: 35px; background: var(--audience-surface); border: 1px solid var(--audience-border); border-radius: 5px; overflow-wrap: anywhere; }
 .audience-inbox-public label { display: block; margin: 20px 0; }
-.audience-inbox-public input, .audience-inbox-public textarea { display: block; width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid #b7c4c9; font: inherit; margin-top: 5px; }
-.audience-inbox-public button { background: #007c89; border: 0; color: #fff; padding: 14px 22px; font: inherit; border-radius: 3px; }
+.audience-inbox-public input, .audience-inbox-public textarea { display: block; width: 100%; box-sizing: border-box; padding: 12px; border-color: var(--audience-input-border); font: inherit; margin-top: 5px; }
+.audience-inbox-public button { max-width: 100%; min-height: 44px; padding: 10px 18px; font: inherit; }
 .inbox-honeypot { position: absolute!important; left: -10000px!important; width: 1px; height: 1px; overflow: hidden; }
 @media(max-width:600px) { .audience-inbox-public { padding: 12px; }.audience-inbox-public main { padding: 22px; margin-top: 20px; } }
 /* Templates are a browsable library, with their content and actions together. */

@@ -3323,7 +3323,7 @@
         6521,
         3316
       ],
-      "sha256": "272d89983f8c75188a0cdded1ef11bc8b245071703fc3ec256a56340dee888ec"
+      "sha256": "f5d930fbcdbf0e4d463c59600d437daaaae0f6d7efcc3b403d708ccf0b4a6ddc"
     },
     "actions": [
       {
@@ -3373,7 +3373,7 @@
         4653,
         1907
       ],
-      "sha256": "cc693c32acd97df407fb4157959e4980ff8e04b7849ad629804b1a4fe4dd63f0"
+      "sha256": "cc9191e2bf249dffdc8847d07e5a8a70ef164c0a98f3e3181990ebbff69431c9"
     },
     "focus": ".giving-dashboard > section.analytics-card",
     "frame_focus": true,
@@ -3431,7 +3431,7 @@
         6521,
         2108
       ],
-      "sha256": "ce23ed0b5685337d75c33ce69092df37de5c2b1b15402f4006a4e1d67d1a325a"
+      "sha256": "2000fce7b1732472c4951005a8d1c11504a0e28ef821de61b444b399c063d7e4"
     },
     "web_example": true
   },
@@ -3497,13 +3497,13 @@
   {
     "id": "giving-trend-gifts",
     "chapter": 12,
-    "title": "Open a gift from Giving Over Time",
+    "title": "Read the gift badges and find unthanked donors",
     "route": "audience.php?view=analytics&section=giving",
     "steps": [
-      "Choose a bar in Giving Over Time. Check the date and totals above the list. Each row shows one gift, with the most recent first.",
-      "The circled r beside Morgan Rivera marks a recurring gift. Of the $100.00 gross gift, $3.20 went to processing fees, leaving $96.80 net.",
-      "An envelope marks a donor thanked during the selected period. Select Segment Unthanked to open the matching connections who still need a thank-you.",
-      "Select a linked row to open the connection’s Giving tab in a new browser tab. The matching posted gift is highlighted. Return to the dashboard tab to check another row."
+      "Select a bar in Giving Over Time. Here, eight gifts on December 6 total $1,225.00 gross and $1,187.06 net. The filled r beside Cameron Patel marks an automatic recurring gift.",
+      "Read the outlined letters. Drew Bennett gives monthly (m), Jamie Morgan quarterly (q) and Parker Nguyen annually (a). Each donor keeps the most frequent badge they qualify for.",
+      "The envelope beside Drew Kim marks a thank-you email. The crossed-out envelope beside Finley Alvarez means No Email Address. Select either name to open the highlighted gift in Giving History.",
+      "Choose Segment Unthanked at the bottom right to open connections who gave that day and received no thank-you email during the full reporting period."
     ],
     "viewport": {
       "width": 1440,
@@ -3512,11 +3512,11 @@
     "actions": [
       {
         "op": "click",
-        "selector": ".giving-trend:visible .giving-hit >> nth=85"
+        "selector": ".giving-trend:visible .giving-hit >> nth=69"
       },
       {
         "op": "hover",
-        "selector": "#giving-trend-gifts tbody tr:has(.giving-recurring-badge) >> nth=0"
+        "selector": "#giving-trend-gifts tbody tr:has(.giving-manual-badge[data-frequency=monthly])"
       }
     ],
     "focus": "#giving-trend-gifts[open]",
@@ -3531,25 +3531,25 @@
         "height": 960
       },
       "clip_css": {
-        "x": 160,
-        "y": 266,
-        "width": 1104,
-        "height": 428
+        "x": 100,
+        "y": 159,
+        "width": 1224,
+        "height": 641
       },
       "theme": "light",
       "captured_at": "2026-12-26",
       "dpi": 460,
       "native_pixels": [
-        5290,
-        2051
+        5865,
+        3071
       ],
-      "sha256": "4df04e9baa754ba41ada7537422ab39805bcdee57612182d6da087d042d6ffc7"
+      "sha256": "1380eac887f32e3a4a22735bd4ebc8f6567de6edfb8f9593d31faf7cf5011483"
     },
     "clip": {
-      "x": 160,
-      "y": 266,
-      "width": 1104,
-      "height": 428
+      "x": 100,
+      "y": 159,
+      "width": 1224,
+      "height": 641
     }
   },
   {
@@ -3597,7 +3597,7 @@
         6521,
         1979
       ],
-      "sha256": "6f900de6a9a137e5124120303dc4e8cf480b65cedf41d73dbdb30f0785dd3ada"
+      "sha256": "555b1d50fff6ac4f3544a9dc13853c44bb7aeb132ebc0e5ea19d906b31541bdd"
     },
     "clip": {
       "x": 564,
@@ -3693,7 +3693,7 @@
         7480,
         4030
       ],
-      "sha256": "8bb802c525344124a8bcc609266029f5cb04abb923b0f203e869061924360b86"
+      "sha256": "ed229006dc362b698b114f93660718bf9397b1dac9f9916539505659141e833b"
     },
     "clip": {
       "x": 564,
@@ -3705,12 +3705,13 @@
   {
     "id": "giving-recurring",
     "chapter": 12,
-    "title": "Find donors who made a recurring payment",
+    "title": "Compare scheduled and manually recurring gifts",
     "route": "audience.php?view=analytics&section=giving&schedule_page=1",
     "steps": [
-      "Select Recurring Donors to open the matching connections in a new tab. The dates below the count show the payment period.",
-      "Check Recurring Payment Date in the new tab. A donor who made several posted recurring payments appears once, even if the schedule was later canceled.",
-      "Expand Recurring Gifts to inspect schedules. The monthly and annual projections use eligible active schedules at the last sync, before fees."
+      "Select Recurring Donors to see the eight donors who made automatic payments in the date range. Expand Recurring Gifts to check the five active schedules at the last sync.",
+      "Manually Recurring Donors opens on Annually. Select the count to see all three connections. Choose Quarterly to include two donors or Monthly to include one.",
+      "With Annually selected and Include in Projections on, these donors add $7,925.00 a year, or $660.42 per month before fees. The total projections are $1,706.25 monthly and $20,475.00 annually.",
+      "Turn the switch off to see scheduled gifts alone. The annual projection falls to $12,550.00. The same three donors still appear on the card."
     ],
     "viewport": {
       "width": 1850,
@@ -3720,7 +3721,7 @@
       "x": 564,
       "y": 168,
       "width": 1251,
-      "height": 927
+      "height": 945
     },
     "focus": "#giving-recurring",
     "focus_offset_css": 180,
@@ -3736,16 +3737,16 @@
         "x": 564,
         "y": 168,
         "width": 1251,
-        "height": 927
+        "height": 945
       },
       "theme": "light",
       "captured_at": "2026-12-26",
       "dpi": 460,
       "native_pixels": [
         5994,
-        4442
+        4528
       ],
-      "sha256": "be01e2e7b242cdea017939e1f92bd8e385cc42e8a032a2a74ca8da5857645342"
+      "sha256": "30283caa9bd84c2cd3ce5ade087903c76454f138a4b42a90b480bed51281bf87"
     },
     "frame_focus": true,
     "actions": [
@@ -3756,7 +3757,7 @@
       },
       {
         "op": "hover",
-        "selector": "#giving-recurring a.giving-segment"
+        "selector": "#giving-recurring .giving-manual-recurring a.giving-segment strong"
       }
     ],
     "web_example": true
@@ -3804,7 +3805,7 @@
         7049,
         2635
       ],
-      "sha256": "7bfe273a2a0e1a32ea542bcf616e825db19b1cd070c990392a4def9ec6bde8fb"
+      "sha256": "287a103f15146d502802f8a11d536188414de34fe713ffab51325658ec245b25"
     },
     "frame_focus": true
   },

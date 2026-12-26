@@ -62,6 +62,22 @@ async function exercise(engine, width, theme) {
             assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, pathname);
             assert.equal(await page.locator('html.dark-mode').count(), theme === 'dark' ? 1 : 0);
         };
+        const assertReadable = async selector => {
+            const ratio = await page.locator(selector).evaluate(el => {
+                const luminance = rgb => {
+                    const [r, g, b] = rgb.match(/[\d.]+/g).map(channel => {
+                        const value = Number(channel) / 255;
+                        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+                    });
+                    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+                };
+                const {color, backgroundColor} = getComputedStyle(el);
+                if (!color.startsWith('rgb(') || !backgroundColor.startsWith('rgb(')) return 0;
+                const fg = luminance(color), bg = luminance(backgroundColor);
+                return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+            });
+            assert.ok(ratio >= 4.5, `${selector} contrast is ${ratio.toFixed(2)} in ${theme} mode`);
+        };
         const checkSidebarShortcut = async (control, hint) => {
             await page.mouse.move(width / 2, 12);
             const badge = control.locator('kbd');
@@ -598,6 +614,7 @@ async function exercise(engine, width, theme) {
             await page.waitForURL('**/audience.php?view=contacts');
             await visit('/audience.php?view=designer');
             await expectDarkHeader('.designer-topbar');
+            await assertReadable('.designer-hint');
             await page.keyboard.press('Meta+Shift+z');
             assert.ok(page.url().endsWith('?view=designer'), 'Designer keeps Redo');
             await page.keyboard.press('Control+Meta+l');
@@ -655,6 +672,7 @@ async function exercise(engine, width, theme) {
         assert.equal(await jump.getByRole('option').count(), 0);
         if (!mobile) await page.setViewportSize({width: 2224, height: 1100});
         await visit('/help.php');
+        await assertReadable('.manual-current-role > strong');
         assert.deepEqual(await shortcutStyles(), dashboardShortcuts, 'Manual key styling stays out of the sidebar');
         assert.equal(await page.locator('.manual-container table').getByText('Shift + Control + Command + L', {exact: true}).count(), 1);
         const example = page.locator('#manual-topic-orientation-quick-jump ~ .manual-screenshot');

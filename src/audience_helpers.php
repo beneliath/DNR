@@ -34,7 +34,12 @@ function audienceConfirmationArchiveAllowed(mysqli $db,int $audience,array $pers
     return is_int($archive)&&$archive>=0&&$archive===audienceLatestArchiveEvent($db,$audience,(int)$person['id']);
 }
 
-const AUDIENCE_STATUSES = ['non-subscribed', 'subscribed', 'unsubscribed', 'pending', 'cleaned'];
+const AUDIENCE_STATUSES = ['non-subscribed', 'subscribed', 'unsubscribed', 'pending', 'cleaned', 'no_email_address'];
+
+function audienceStatusLabel(string $status): string
+{
+    return $status === 'no_email_address' ? 'No Email Address' : ucfirst($status);
+}
 const AUDIENCE_PERMISSION_EVENT_TYPES=['contact_added','subscription_changed','subscription-confirmed','status','collection-converted'];
 
 /** One address per line; validate the complete list before queuing any changes. */
@@ -77,14 +82,16 @@ function audienceActivityFilters(array $input): array
     return array_values(array_unique($types));
 }
 
-function audienceContactInput(array $input): array
+function audienceContactInput(array $input, bool $allowMissingEmail = false): array
 {
     $email = strtolower(audienceText($input, 'email', 254));
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    $status = audienceText($input, 'email_status');
+    if ($allowMissingEmail && $email === '' && $status === 'no_email_address') {
+        $email = null;
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         throw new InvalidArgumentException('Enter a valid email address.');
     }
-    $status = audienceText($input, 'email_status');
-    if (!in_array($status, AUDIENCE_STATUSES, true)) {
+    if (!in_array($status, AUDIENCE_STATUSES, true) || ($email !== null && $status === 'no_email_address')) {
         throw new InvalidArgumentException('Choose a valid subscription status.');
     }
     $tags = [];

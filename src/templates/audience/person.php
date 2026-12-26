@@ -3,7 +3,7 @@
 <?php include __DIR__.'/person-cleaned-review.php'; ?>
 <?php else: ?><a class="audience-back" href="<?= $h($url()) ?>">← Back to All Connections</a><?php endif; ?>
 <?php if(!$id): include __DIR__.'/person-form.php'; else: ?>
-<?php $profileName=trim(trim($contact['first_name']??'').' '.trim($contact['last_name']??'')); $canBrief=$canManage&&aiCoachEnabled(); ?>
+<?php $profileName=trim(trim($contact['first_name']??'').' '.trim($contact['last_name']??'')); if($profileName==='' && $contact['email']===null) $profileName='Subsplash Donor #'.$id; $canBrief=$canManage&&aiCoachEnabled(); ?>
 <div class="audience-person-layout">
     <aside class="audience-person-summary">
         <section class="audience-panel subtle person-marketing-card">
@@ -17,7 +17,7 @@
                     <button type="button" class="person-briefing-trigger" data-connection-briefing="<?= (int)$id ?>" aria-label="Generate AI Connection Briefing" aria-haspopup="dialog" aria-controls="connection-briefing"<?= audienceTooltip('Generate AI Connection Briefing') ?>><?php audienceNavIcon('sparkles'); ?></button>
                 <?php endif; ?>
             </div>
-            <?php if($profileName!==''): ?><p class="person-email" title="<?= $h($contact['email']) ?>"><?= $h($contact['email']) ?></p><?php endif; ?>
+            <?php if($profileName!=='' && $contact['email']!==null): ?><p class="person-email" title="<?= $h($contact['email']) ?>"><?= $h($contact['email']) ?></p><?php endif; ?>
             <p class="audience-help">Created on <?= $h(audienceProfileDate($contact['created_at'])) ?></p><hr>
             <div class="section-title"><h3>Subscription Status <button type="button" class="marketing-info" popovertarget="marketing-status-help" aria-label="What Do These Statuses Mean?"><?php audienceNavIcon('info'); ?></button></h3><?php if($canManage): ?><button class="text-button" data-open-dialog="edit-marketing">Edit</button><?php endif; ?></div>
             <div class="person-marketing-actions">
@@ -119,6 +119,6 @@
         <?php else: include __DIR__.'/person-insights.php'; ?><?php endif; ?>
     </section>
 </div>
-<div id="marketing-status-help" class="audience-filter-panel person-status-help" popover="auto" role="dialog" aria-label="Subscription Status Information"><h3>Status</h3><dl><dt>Subscribed</dt><dd>Gave permission to receive audience email.</dd><dt>Unsubscribed</dt><dd>Opted out of audience email.</dd><dt>Non-Subscribed</dt><dd>Has not given permission to receive audience email.</dd><dt>Pending</dt><dd>Has not yet confirmed their subscription.</dd><dt>Cleaned</dt><dd>The address is suppressed after delivery problems.</dd></dl></div>
+<div id="marketing-status-help" class="audience-filter-panel person-status-help" popover="auto" role="dialog" aria-label="Subscription Status Information"><h3>Status</h3><dl><dt>Subscribed</dt><dd>Gave permission to receive audience email.</dd><dt>Unsubscribed</dt><dd>Opted out of audience email.</dd><dt>Non-Subscribed</dt><dd>Has not given permission to receive audience email.</dd><dt>Pending</dt><dd>Has not yet confirmed their subscription.</dd><dt>Cleaned</dt><dd>The address is suppressed after delivery problems.</dd><dt>No Email Address</dt><dd>This donor has no email address on file and cannot receive email.</dd></dl></div>
 <?php if($canManage): ?><?php include __DIR__.'/profile-editors.php'; ?><dialog id="person-action"><form method="post"><?= $csrf ?><?php audienceInputs($baseForm+['action'=>'person_action','id'=>$id,'version'=>$contact['version'],'operation'=>'archive']); ?><div class="dialog-heading"><h2 data-person-action-title>Update Connection</h2><button type="button" data-close-dialog aria-label="Close">×</button></div><p data-person-action-description></p><div data-person-delete-confirm hidden><label for="person-delete-word">Type DELETE to Permanently Remove Personal Data</label><input id="person-delete-word" name="confirm_text" autocomplete="off"></div><div class="form-actions"><button class="primary" data-person-action-submit>Confirm</button><button type="button" data-close-dialog>Cancel</button></div></form></dialog><?php endif; ?>
 <?php endif; ?>

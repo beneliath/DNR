@@ -1,16 +1,16 @@
 <?php $defaultConnectionColumns=['email','first_name','last_name','tags','all_time_giving','email_status','source','created_at','updated_at'];$columns=['email'=>'Email Address','first_name'=>'First Name','last_name'=>'Last Name','tags'=>'Tags','all_time_giving'=>'All-Time Giving','email_status'=>'Status','source'=>'Source','created_at'=>'Date Added','updated_at'=>'Last Changed'];foreach($groups as$group)$columns['group:'.$group['id']]='Groups: '.$group['name'];foreach($fields as$field)$columns['custom:'.$field['id']]=$field['label']; ?>
 <?php
-$statusHelp=['subscribed'=>'Opted in to Receive Audience Email','unsubscribed'=>'Opted Out After Subscribing','non-subscribed'=>'Never Opted in to Receive Audience Email','pending'=>'Waiting for Email Confirmation','cleaned'=>'Email Address Is Invalid or Bounced'];
+$statusHelp=['subscribed'=>'Opted in to Receive Audience Email','unsubscribed'=>'Opted Out After Subscribing','non-subscribed'=>'Never Opted in to Receive Audience Email','pending'=>'Waiting for Email Confirmation','cleaned'=>'Email Address Is Invalid or Bounced','no_email_address'=>'No Email Address on File'];
 $sourceOptions=[];$sourceLabels=audienceSignupSourceLabels();foreach($sources as$source)$sourceOptions['type:'.$source['source_type']]=$sourceLabels[$source['source_type']];asort($sourceOptions);
 foreach($filters['source']as$value)if(!str_starts_with($value,'type:'))$sourceOptions[$value]=$value;
 $activeRules=audienceActiveRules($filters,$rules);$hasFilters=$activeRules['rules']!==[]||$segment;
 $countStatuses=array_values(array_unique($filters['status']));sort($countStatuses,SORT_STRING);
-$countSelections=$filters['archived']==='1'?((int)$total===(int)($counts['archived']??0)?['archived']:[]):match($countStatuses){['non-subscribed','subscribed','unsubscribed']=>['total'],['subscribed']=>['subscribed'],['unsubscribed']=>['unsubscribed'],['non-subscribed']=>['non-subscribed'],['pending']=>['pending'],['cleaned']=>['cleaned'],default=>[]};
-if($filters['archived']==='0'&&!$hasFilters)$countSelections=['total','pending','cleaned'];
+$countSelections=$filters['archived']==='1'?((int)$total===(int)($counts['archived']??0)?['archived']:[]):match($countStatuses){['non-subscribed','subscribed','unsubscribed']=>['total'],['subscribed']=>['subscribed'],['unsubscribed']=>['unsubscribed'],['non-subscribed']=>['non-subscribed'],['pending']=>['pending'],['no_email_address']=>['no_email_address'],['cleaned']=>['cleaned'],default=>[]};
+if($filters['archived']==='0'&&!$hasFilters)$countSelections=['total','pending','cleaned','no_email_address'];
 $chips=[];
 $reportScopeLink=null;
 if($filters['q']!=='')$chips[]=['key'=>'q','value'=>$filters['q'],'label'=>'Search: '.$filters['q']];
-foreach($filters['status']as$value)$chips[]=['key'=>'status','value'=>$value,'label'=>ucfirst($value)];
+foreach($filters['status']as$value)$chips[]=['key'=>'status','value'=>$value,'label'=>audienceStatusLabel($value)];
 $tagNames=array_column($tags,'name','id');$filterTagNames=array_column(array_filter($tags,static fn($tag)=>empty($tag['archived_at'])),'name','id');
 foreach($tags as$tag)if(!empty($tag['archived_at'])&&in_array((int)$tag['id'],array_map('intval',$filters['tags']),true))$filterTagNames[$tag['id']]=$tag['name'].' (Archived)';
 foreach($filters['tags']as$value)$chips[]=['key'=>'tags','value'=>$value,'label'=>'Tag: '.($tagNames[$value]??'Unavailable tag')];
@@ -41,6 +41,11 @@ elseif($rules['rules']){
         $filterLabel.=' · '.$singleRule['start_date'].' – '.$singleRule['end_date'];
     }elseif(!isset($singleRule['rules']) && ($singleRule['field']??'')==='giving:recurring_payment' && ($singleRule['operator']??'')==='between'){
         $filterLabel='Recurring donors · '.$singleRule['value'].' – '.$singleRule['end_date'];
+    }elseif(!isset($singleRule['rules']) && ($singleRule['field']??'')==='giving:manual_recurring'){
+        $frequency=audienceManualFrequency($singleRule['operator']);
+        [$manualStart,$manualEnd]=audienceManualRecurringWindow(audienceGivingRuleDay($singleRule['value'],$singleRule));
+        if($frequency==='annually')$manualStart=$manualStart->modify('-1 year');
+        $filterLabel='Manually recurring donors · '.ucfirst($frequency).' · '.$manualStart->format('M Y').' – '.$manualEnd->modify('-1 month')->format('M Y');
     }elseif(!isset($singleRule['rules']) && ($singleRule['field']??'')==='giving:schedule' && ($singleRule['operator']??'')==='active'){
         $filterLabel='Donors with active recurring gifts';
     }elseif(($singleRule || $reportDonors) && !isset($conditions[0]['rules']) && ($conditions[0]['field']??'')==='email_report'){
@@ -64,7 +69,7 @@ elseif($rules['rules']){
         <div class="filter-choice-scroll"><?php foreach($pickerSegments as$s): ?><a data-filter-choice href="<?= $h($url(['segment'=>$s['id'],'archived'=>$filters['archived'],'per_page'=>$pageSize,'sort'=>$sort,'direction'=>$direction])) ?>"<?= $segment&&(int)$segment['id']===(int)$s['id']?' aria-current="true"':'' ?>><?= $h($s['name']) ?><?= !empty($s['archived_at'])?' (Archived)':'' ?></a><?php endforeach; ?><?php if(!$pickerSegments): ?><p class="filter-empty">No saved segments yet.</p><?php endif; ?><p class="filter-empty" data-filter-empty hidden>No matching segments</p></div>
         <a class="filter-manage-link" href="<?= $h($url(['view'=>'segments'])) ?>">Manage Segments</a>
     </div>
-    <?php foreach(['status'=>'Subscription Status','tags'=>'Tags','source'=>'Signup Source']as$key=>$label): $options=$key==='status'?array_combine(array_keys($statusHelp),array_map('ucfirst',array_keys($statusHelp))):($key==='tags'?$filterTagNames:$sourceOptions);$reopen=($_GET['open_filter']??'')===$key; ?>
+    <?php foreach(['status'=>'Subscription Status','tags'=>'Tags','source'=>'Signup Source']as$key=>$label): $options=$key==='status'?array_combine(array_keys($statusHelp),array_map('audienceStatusLabel',array_keys($statusHelp))):($key==='tags'?$filterTagNames:$sourceOptions);$reopen=($_GET['open_filter']??'')===$key; ?>
     <button type="button" class="audience-filter-trigger<?= count($filters[$key])?' active':'' ?>" popovertarget="filter-<?= $key ?>" aria-haspopup="dialog" title="Filter by <?= $label ?>"><?= $label ?><?= count($filters[$key])?' ('.count($filters[$key]).')':'' ?><?php audienceNavIcon('chevron'); ?></button>
     <div id="filter-<?= $key ?>" class="audience-filter-panel" popover="auto" role="dialog" aria-label="Filter by <?= $label ?>" data-filter-panel<?= $reopen?' data-reopen-filter':'' ?>>
         <?php if($key==='status'): ?><div class="filter-section-label">Email</div><?php else: ?><label class="filter-search"><?php audienceNavIcon('search'); ?><input type="search" autocomplete="off" placeholder="Search" aria-label="Search <?= strtolower($label) ?>" value="<?= $reopen?$h(audienceText($_GET,'filter_query',200)):'' ?>" data-filter-search></label><?php endif; ?>
@@ -99,9 +104,10 @@ elseif($rules['rules']){
 <span class="audience-count-term"><span class="audience-count-operator" aria-hidden="true">+</span><a class="audience-count-pill<?= in_array('unsubscribed',$countSelections,true)?' is-selected':'' ?>" data-audience-count="unsubscribed" href="<?= $h($url(['archived'=>'0','status'=>['unsubscribed']])) ?>"<?= count($countSelections)===1&&in_array('unsubscribed',$countSelections,true)?' aria-current="page"':'' ?>><strong><?= number_format((int)($counts['unsubscribed']??0)) ?></strong> Unsubscribed</a></span>
 <span class="audience-count-term"><span class="audience-count-operator" aria-hidden="true">+</span><a class="audience-count-pill<?= in_array('non-subscribed',$countSelections,true)?' is-selected':'' ?>" data-audience-count="non-subscribed" href="<?= $h($url(['archived'=>'0','status'=>['non-subscribed']])) ?>"<?= count($countSelections)===1&&in_array('non-subscribed',$countSelections,true)?' aria-current="page"':'' ?>><strong><?= number_format((int)($counts['non_subscribed']??0)) ?></strong> Non-subscribed</a><span class="audience-count-brace" aria-hidden="true">}</span></span>
 </span>
-<span class="audience-count-other" role="group" aria-label="Pending, Cleaned, and Archived Connections">
+<span class="audience-count-other" role="group" aria-label="Pending, Cleaned, No Email Address, and Archived Connections">
 <a class="audience-count-pill<?= in_array('pending',$countSelections,true)?' is-selected':'' ?>" data-audience-count="pending" href="<?= $h($url(['archived'=>'0','status'=>['pending']])) ?>"<?= count($countSelections)===1&&in_array('pending',$countSelections,true)?' aria-current="page"':'' ?>><strong><?= number_format((int)($counts['pending']??0)) ?></strong> Pending</a>
 <a class="audience-count-pill<?= in_array('cleaned',$countSelections,true)?' is-selected':'' ?>" data-audience-count="cleaned" href="<?= $h($url(['archived'=>'0','status'=>['cleaned']])) ?>"<?= count($countSelections)===1&&in_array('cleaned',$countSelections,true)?' aria-current="page"':'' ?>><strong><?= number_format((int)$counts['cleaned']) ?></strong> Cleaned<?php if(!empty($cleanedReviews)): ?> <span class="cleaned-review-badge"><?= number_format(count($cleanedReviews)) ?> to review</span><?php endif; ?></a>
+<a class="audience-count-pill<?= in_array('no_email_address',$countSelections,true)?' is-selected':'' ?>" data-audience-count="no_email_address" href="<?= $h($url(['archived'=>'0','status'=>['no_email_address']])) ?>"<?= count($countSelections)===1&&in_array('no_email_address',$countSelections,true)?' aria-current="page"':'' ?>><strong><?= number_format((int)($counts['no_email_address']??0)) ?></strong> No Email Address</a>
 <a class="audience-count-pill<?= in_array('archived',$countSelections,true)?' is-selected':'' ?>" data-audience-count="archived" href="<?= $h($url(['archived'=>'1'])) ?>"<?= count($countSelections)===1&&in_array('archived',$countSelections,true)?' aria-current="page"':'' ?>><strong><?= number_format((int)($counts['archived']??0)) ?></strong> Archived</a>
 </span>
 </p></div>
@@ -124,10 +130,10 @@ elseif($rules['rules']){
         <?php if($canManage): ?><th class="selection-cell"><input type="checkbox" data-select-page aria-label="Select This Page"></th><?php endif; ?>
         <?php foreach($columns as$key=>$label): ?><th scope="col" data-column="<?= $h($key) ?>"<?= !in_array($key,$defaultConnectionColumns,true)?' hidden':'' ?><?= in_array($key,$sortColumns,true)?' aria-sort="'.($sort===$key?($direction==='asc'?'ascending':'descending'):'none').'"':'' ?>><?php if(in_array($key,$sortColumns,true)): ?><a href="<?= $h($url(array_replace($query,['sort'=>$key,'direction'=>$sort===$key&&$direction==='asc'?'desc':'asc']))) ?>"><?= $h($label) ?><?= $sort===$key?($direction==='asc'?' ↑':' ↓'):'' ?></a><?php else: ?><?= $h($label) ?><?php endif; ?></th><?php endforeach; ?>
     </tr></thead><tbody>
-    <?php foreach($rows as$row): $custom=audienceJson($row['custom_json']); ?><tr data-connection-row>
-        <?php if($canManage): ?><td class="selection-cell"><input type="checkbox" data-person-select value="<?= (int)$row['id'] ?>" aria-label="Select <?= $h($row['email']) ?>"></td><?php endif; ?>
+    <?php foreach($rows as$row): $custom=audienceJson($row['custom_json']); $identity=$row['email'] ?? (trim($row['first_name'].' '.$row['last_name']) ?: 'Subsplash Donor #'.$row['id']); ?><tr data-connection-row>
+        <?php if($canManage): ?><td class="selection-cell"><input type="checkbox" data-person-select value="<?= (int)$row['id'] ?>" aria-label="Select <?= $h($identity) ?>"></td><?php endif; ?>
         <?php foreach($columns as$key=>$label): ?><td data-column="<?= $h($key) ?>"<?= !in_array($key,$defaultConnectionColumns,true)?' hidden':'' ?>>
-            <?php if($key==='email'): ?><a data-connection-link href="<?= $h($url(['view'=>'contact','id'=>$row['id']])) ?>"><?= $h($row['email']) ?></a>
+            <?php if($key==='email'): ?><a data-connection-link href="<?= $h($url(['view'=>'contact','id'=>$row['id']])) ?>"><?= $h($identity) ?></a>
                 <?php if(isset($cleanedReviews[$row['id']])): ?>
                     <a class="cleaned-review-badge" href="<?= $h($url(['view'=>'contact','id'=>$row['id']])) ?>" aria-label="Review <?= $h($row['email']) ?>">Review</a>
                 <?php endif; ?>

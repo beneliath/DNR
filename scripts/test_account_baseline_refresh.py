@@ -165,6 +165,18 @@ MESSAGE_MONKEY_READ_INDEXES={
  ('marketing_campaign_recipients','idx_marketing_recipient_accepted'):'audience_id,state,delivery_id,accepted_at,contact_id',
 }
 
+def check_donor_email_schema(db,ledger):
+ # No new tables or dependencies. Profiles are still cleared before restoring contacts.
+ if not any(line.startswith('20261226_subsplash_donors_without_email.sql\t') for line in ledger.splitlines()):return
+ result=query(db,"""SELECT
+  EXISTS(SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='dnr' AND TABLE_NAME='marketing_contacts'
+    AND COLUMN_NAME='email' AND IS_NULLABLE='YES'),
+  EXISTS(SELECT 1 FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA='dnr' AND TABLE_NAME='marketing_contacts'
+    AND CONSTRAINT_NAME='chk_marketing_contact_email_status' AND CONSTRAINT_TYPE='CHECK' AND ENFORCED='YES'),
+  (SELECT GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA='dnr' AND TABLE_NAME='marketing_contacts' AND INDEX_NAME='uq_marketing_person_email' AND NON_UNIQUE=0)""")
+ require(result=='1\t1\taudience_id,email','Missing donor email or subscription safeguards')
+
 def check_message_monkey_read_indexes(db,ledger):
  if not any(line.startswith('20261216_optimize_message_monkey_reads.sql\t') for line in ledger.splitlines()):return
  rows=query(db,"""SELECT TABLE_NAME,INDEX_NAME,GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX)
@@ -429,7 +441,7 @@ def validate_message_monkey(db,anchor,chart):
  for table,count in expected.items():
   require(int(query(db,'SELECT COUNT(*) FROM dnr.'+table))==count,'Wrong MessageMonkey sample count: '+table)
  for table,condition in {
-  'marketing_contacts':"email NOT LIKE '%@example.invalid'",
+  'marketing_contacts':"email IS NULL OR email NOT LIKE '%@example.invalid'",
   'marketing_campaign_deliveries':"state<>'completed'",
   'marketing_campaign_recipients':"state<>'accepted'",
   'marketing_campaigns':"status IN ('scheduled','sending')",
@@ -769,6 +781,7 @@ def stage_approved_baseline(source_db,image,database_image,member_directory,base
  baseline_manifest_sha256=sha(baseline_path/'SHA256SUMS.json')
  baseline,manifest,checks,password=read_approved_baseline(baseline_path,member_directory,image)
  current_ledger=query(source_db,MIGRATIONS_SQL)
+ check_donor_email_schema(source_db,current_ledger)
  check_message_monkey_read_indexes(source_db,current_ledger)
  current_columns=query(source_db,SCHEMA_COLUMNS_SQL)
  protected_before=table_state(source_db,PRESERVE)
@@ -778,6 +791,7 @@ def stage_approved_baseline(source_db,image,database_image,member_directory,base
   (work/'tables.json').write_text(json.dumps(TABLES)); (work/'tables.json').chmod(0o444)
   with restored_database(baseline_path/'database.sql.gz.dnrenc',database_image,image,password,work,'test-account-baseline-refresh') as staged:
    schema_upgrade=upgrade_staged_schema(staged,current_ledger,current_columns,baseline['database_state']['migrations'],migration_sources)
+   check_donor_email_schema(staged,current_ledger)
    check_message_monkey_read_indexes(staged,current_ledger)
    def run_staged(source,args=()):
     return stage_php(staged,work,image,source,args,member_directory=member_directory)

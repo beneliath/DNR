@@ -778,10 +778,41 @@ bar marks the most common gift range. Each percentage uses all gifts.
 ### Reviewing individual gifts
 
 On **Analytics → Giving Dashboard**, select a bar in **Giving Over Time**
-to see the gifts for that day or month. The circled **r** marks a recurring
-gift. Select a linked row to open the donor’s **Giving** tab in a new browser
+to see the gifts for that day or month. A filled **r** marks an automatic
+recurring gift. An outlined **m**, **q** or **a** shows the donor’s most
+frequent manual giving pattern (monthly, quarterly or annual). These
+badges stay the same when you change the projection settings.
+
+An envelope marks a donor thanked by email during the full reporting
+period. An amber crossed-out envelope means **No Email Address**. A donor
+can have a linked profile and giving history without an email address.
+Select **Segment Unthanked** at the bottom right to open connections
+from this bar who received no thank-you email during the reporting period.
+Opening the list sends no email.
+
+Select a linked row to open the donor’s **Giving** tab in a new browser
 tab with the posted gift highlighted. **Lifetime Giving** includes posted
 net gifts across all dates and excludes pending ACH payments.
+
+### Estimating recurring giving
+
+Under **Recurring Gifts**, **Manually Recurring Donors** starts with
+**Annually** selected and **Include in Projections** on. The frequency
+is a minimum. Each qualifying donor counts once. The periods end on the
+last day of the previous month, regardless of the dashboard date range.
+
+- **Monthly** requires a posted one-time gift in each of the last 12 months.
+- **Quarterly** includes everyone who gave in each of four consecutive
+  three-month periods, including monthly donors.
+- **Annually** includes the quarterly group plus donors who gave in both
+  of the last two 12-month periods. A single gift alone does not qualify.
+
+An active automatic schedule or a recurring payment in the qualifying
+period excludes a donor. For donors with complete gross amounts, the
+**Annual Projection** adds the last 12 complete months of one-time gifts
+before fees to eligible active schedules. **Monthly Projection** adds
+one twelfth of that giving. Turn the switch off to see scheduled gifts
+alone. The switch leaves the donor list and net goal estimates unchanged.
 
 ### Opening donor segments from the Giving Dashboard
 
@@ -800,8 +831,9 @@ Cards with a diagonal arrow open **Connections** in a new tab. For example,
   **Recurring Payment Date** filter includes both dates in the dashboard
   time zone. Donors who later canceled still count. Pending payments and
   schedules without a payment in the period do not qualify.
-  The monthly and annual projections use eligible active schedules at the
-  last sync, before fees.
+- Select the count on **Manually Recurring Donors** to open connections
+  matching the chosen frequency. In **Edit Filters**, check the minimum
+  frequency, **As of Date** and time zone before saving the segment.
 
 Each matching connection appears once, including archived connections.
 Unmatched gifts and schedules can contribute to totals but have no connection

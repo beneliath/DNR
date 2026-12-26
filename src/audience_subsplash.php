@@ -241,7 +241,7 @@ function subsplashResolveProfiles(AudienceStore $store, string $run): void
     // processed donation or an independent schedule can create or update a contact.
     $profiles = $store->all("SELECT p.*,
         (EXISTS (SELECT 1 FROM marketing_subsplash_gifts g
-            WHERE g.audience_id=p.audience_id AND g.run_key=p.run_key AND g.profile_id=p.remote_id AND g.amount>0)
+            WHERE g.audience_id=p.audience_id AND g.run_key=p.run_key AND g.profile_id=p.remote_id AND g.amount>0 AND g.reason='')
          OR EXISTS (SELECT 1 FROM marketing_giving_schedules r
             WHERE r.audience_id=p.audience_id AND r.run_key=p.run_key AND r.profile_id=p.remote_id)) AS publish_contact
         FROM marketing_subsplash_profiles p WHERE p.audience_id=? AND p.run_key=? ORDER BY p.id FOR UPDATE", [$store->audienceId,$run]);
@@ -249,19 +249,29 @@ function subsplashResolveProfiles(AudienceStore $store, string $run): void
     foreach ($profiles as $profile) {
         $id = (int)$profile['id']; $reason = $profile['reason']; $contact = null;
         $data = $reason === '' ? json_decode(ApplicationKey::open($profile['profile_ciphertext']),true,16,JSON_THROW_ON_ERROR) : [];
+        $email = $data['email'] ?? '';
         if ($profile['linked_at'] !== null) {
-            if ($profile['contact_id'] !== null) $contact = $store->one('SELECT id FROM marketing_contacts WHERE audience_id=? AND id=? AND deleted_at IS NULL FOR UPDATE', [$store->audienceId,$profile['contact_id']]);
+            if ($profile['contact_id'] !== null) $contact = $store->one('SELECT id,email FROM marketing_contacts WHERE audience_id=? AND id=? AND deleted_at IS NULL FOR UPDATE', [$store->audienceId,$profile['contact_id']]);
             if (!$contact) $reason = 'This connection was deleted; automatic recreation is blocked.';
+            // Preserve the linked identity. Never merge donors or replace an address on a later sync.
+            elseif ($profile['publish_contact'] && $contact['email'] === null && $email !== ''
+                && !$store->one('SELECT id FROM marketing_contacts WHERE audience_id=? AND email=? FOR UPDATE', [$store->audienceId,$email])
+                && !$store->one('SELECT email_hash FROM marketing_deleted_emails WHERE audience_id=? AND email_hash=?', [$store->audienceId,hash('sha256',$email)])) {
+                $store->write("UPDATE marketing_contacts SET email=?,email_status='non-subscribed',version=version+1 WHERE audience_id=? AND id=? AND email IS NULL",
+                    [$email,$store->audienceId,$contact['id']]);
+                $store->event((int)$contact['id'],'contact_updated',['origin'=>'Subsplash','changed_fields'=>['email'],'status'=>'non-subscribed']);
+            }
         } elseif ($reason === '') {
-            $email = $data['email'];
-            if ($store->one('SELECT email_hash FROM marketing_deleted_emails WHERE audience_id=? AND email_hash=?', [$store->audienceId,hash('sha256',$email)])) {
+            if ($email !== '' && $store->one('SELECT email_hash FROM marketing_deleted_emails WHERE audience_id=? AND email_hash=?', [$store->audienceId,hash('sha256',$email)])) {
                 $reason = 'This email was permanently deleted; automatic recreation is blocked.';
             } else {
-                $contact = $store->one('SELECT id,deleted_at FROM marketing_contacts WHERE audience_id=? AND email=? FOR UPDATE', [$store->audienceId,$email]);
+                // Without an email only this audience's stable Subsplash profile identifies the donor.
+                if ($email !== '') $contact = $store->one('SELECT id,deleted_at FROM marketing_contacts WHERE audience_id=? AND email=? FOR UPDATE', [$store->audienceId,$email]);
                 if ($contact && $contact['deleted_at'] !== null) { $contact = null; $reason = 'This connection was deleted; automatic recreation is blocked.'; }
                 if (!$contact && $reason === '' && $profile['publish_contact']) {
                     try {
-                        $contact = ['id'=>$store->savePerson(['email'=>$email,'first_name'=>$data['first_name'],'last_name'=>$data['last_name'],'email_status'=>'non-subscribed'],0,0,'Subsplash')];
+                        $contact = ['id'=>$store->savePerson(['email'=>$email,'first_name'=>$data['first_name'],'last_name'=>$data['last_name'],
+                            'email_status'=>$email === '' ? 'no_email_address' : 'non-subscribed'],0,0,'Subsplash')];
                     } catch (InvalidArgumentException) { $reason = 'The donor could not be added. Check required audience fields or deleted-email restrictions.'; }
                 }
             }

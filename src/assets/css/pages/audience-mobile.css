@@ -83,7 +83,7 @@
   body[data-mm-workspace] .audience-counts{margin:12px 0 16px;padding:0;border:0;background:transparent}
   body[data-mm-workspace] .mm-mobile-counts-toggle{width:100%;justify-content:space-between;align-items:center;padding:10px 14px;font-size:14px}
   body[data-mm-workspace] [data-mm-counts]:not([data-mm-open])>p{display:none}
-  body[data-mm-workspace] .audience-counts>p{padding:12px 0;display:flex;flex-wrap:wrap;gap:8px}
+  body[data-mm-workspace] .audience-counts>p{padding:12px 0;display:flex;flex-wrap:wrap;gap:8px 14px}
   body[data-mm-workspace] :is(.audience-count-equation,.audience-count-other,.audience-count-term){display:contents}
   body[data-mm-workspace] :is(.audience-count-operator,.audience-count-brace){display:none}
   body[data-mm-workspace] .audience-count-pill{display:flex;flex-direction:column;align-items:flex-start;gap:2px;flex:1 1 40%;padding:12px;border-radius:12px;white-space:normal;background:var(--audience-surface);font-size:13px}
@@ -177,7 +177,7 @@
   body[data-mm-workspace] [data-mm-calendar] time[data-mm-date]{font-size:0}
   body[data-mm-workspace] [data-mm-calendar] time[data-mm-date]::after{content:attr(data-mm-date);font-size:14px;font-weight:650}
   body[data-mm-workspace] [data-mm-calendar] :is(a,.campaign-touchpoint-chip){white-space:normal;min-height:48px;padding:12px;font-size:15px}
-  body[data-mm-workspace] [data-mm-calendar] .campaign-day-add{min-width:44px;opacity:1}
+  body[data-mm-workspace] [data-mm-calendar] .campaign-day-add{min-width:44px;min-height:44px}
   body[data-mm-workspace] .mm-mobile-calendar-toggle{align-items:center;margin:0 0 12px}
 
   /* Editors alternate between the canvas and tools. No nested phone-height

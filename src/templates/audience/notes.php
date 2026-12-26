@@ -22,9 +22,9 @@
             <article class="audience-note" data-note-id="<?= (int)$note['id'] ?>">
                 <header class="audience-notes-heading">
                     <div>
-                        <a class="audience-notes-connection" href="<?= $h($url(['view'=>'contact','id'=>$note['contact_id'],'tab'=>'notes'])) ?>"><?= $h($connectionName!==''?$connectionName:$note['email']) ?></a>
+                        <a class="audience-notes-connection" href="<?= $h($url(['view'=>'contact','id'=>$note['contact_id'],'tab'=>'notes'])) ?>"><?= $h($connectionName!==''?$connectionName:($note['email']??'Subsplash Donor #'.$note['contact_id'])) ?></a>
                         <?php if($note['is_archived']): ?><span class="audience-help"> · Archived</span><?php endif; ?>
-                        <?php if($connectionName!==''&&$note['email']!==''): ?><span class="audience-notes-email audience-help"><?= $h($note['email']) ?></span><?php endif; ?>
+                        <?php if($connectionName!==''&&!empty($note['email'])): ?><span class="audience-notes-email audience-help"><?= $h($note['email']) ?></span><?php endif; ?>
                     </div>
                     <time class="audience-help" datetime="<?= $h(str_replace(' ','T',$note['created_at']).'Z') ?>"><?= $h(audienceProfileDate($note['created_at'])) ?></time>
                 </header>

@@ -20,7 +20,7 @@ function fixture(post, savedName, filters) {
     const dialogPost = post && JSON.parse(post._form_reminder).key.endsWith(':dialog');
     return `<!doctype html><html>${head}<body class="has-app-shell">
         <aside class="app-sidebar"><form method="get" action="/edit.php" class="shell-search">
-            <input name="q" type="search" aria-label="Sidebar search">
+            <input id="shell-query" name="q" type="search" aria-label="Sidebar search">
             <button class="button-secondary" data-pending-reminder="shell-search" aria-label="Search sidebar">⌕</button>
         </form></aside>
         <main class="container">
@@ -162,12 +162,17 @@ function fixture(post, savedName, filters) {
         await pending('dialog-save', false);
         await page.evaluate(() => document.getElementById('editor').close());
         const spacing = await page.locator('.app-sidebar').evaluate(sidebar => {
+            const field = sidebar.querySelector('input').getBoundingClientRect();
             const button = sidebar.querySelector('button').getBoundingClientRect();
-            return {gap: button.left - sidebar.querySelector('input').getBoundingClientRect().right,
-                right: sidebar.getBoundingClientRect().right - button.right};
+            const search = sidebar.querySelector('.shell-search').getBoundingClientRect();
+            return {gap: button.left - field.right, inset: search.right - button.right,
+                fieldHeight: field.height, buttonHeight: button.height};
         });
-        assert.equal(spacing.gap, 16);
-        assert.ok(Math.abs(spacing.gap - spacing.right) <= 1, JSON.stringify(spacing));
+        // The field and submit button now share one outlined search control.
+        assert.equal(spacing.gap, 0);
+        assert.ok(spacing.inset >= 0 && spacing.inset <= 1, JSON.stringify(spacing));
+        assert.equal(spacing.fieldHeight, spacing.buttonHeight);
+        assert.ok(spacing.buttonHeight >= 44);
         assert.deepEqual(errors, []);
         console.log('Form reminders passed: edits/reverts, selectors, checkboxes, files, added/removed rows, reset, failed and successful saves, named submitters, GET filters, dialog reuse, reduced motion, and sidebar spacing.');
     } finally {
