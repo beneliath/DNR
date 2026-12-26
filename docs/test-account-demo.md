@@ -160,11 +160,11 @@ Use TestEditor or TestAdmin for these examples. Sending stays disabled.
   entries and material for a Connection Briefing. Filter Activity to gifts and
   thank-you emails, then reverse the order.
 - In **Analytics → Giving Dashboard**, apply **Last 90 Days**. Under
-  **Donor Growth & Communication**, select **Thank You Emails**.
+  **Donor Statistics and Appreciation**, select **Thank You Emails**.
   Eight simulated letters cover seven fictional donors. Avery Lawson has two.
-  The percentage thanked counts each donor once. Three incoming replies appear
-  on profiles and do not count as sent letters. Switching to **Last 30 Days**
-  leaves seven letters.
+  The card counts each donor once and shows their share of all donors in the
+  period. Three incoming replies appear on profiles and do not count as sent
+  letters. Switching to **Last 30 Days** leaves seven letters.
 - Select **Needs a Thank-You** beside the email total to find donors with a
   posted gift and no recorded thank-you email in the selected period. Use the
   circled **i** on a donor card to check its definition and the diagonal arrow

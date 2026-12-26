@@ -56,6 +56,30 @@ async function showThankYouEmail(row, request) {
 export function initializeGivingDashboard() {
     const dashboard = document.querySelector('.giving-dashboard');
     if (!dashboard) return;
+    function centerNoon() {
+        const noon = dashboard.querySelector('[data-giving-noon]');
+        if (!noon) return;
+        // Scroll just the hour list, leaving the dashboard and other cards in place.
+        const hours = noon.parentElement;
+        const row = noon.getBoundingClientRect();
+        const viewport = hours.getBoundingClientRect();
+        hours.scrollTop += row.top - viewport.top + (row.height - viewport.height) / 2;
+    }
+    if (document.readyState === 'complete') centerNoon();
+    else window.addEventListener('pageshow', centerNoon, {once:true});
+
+    // A fresh donor or pager link still opens its destination. Reloads and old
+    // goal-save URLs should show the period controls at the top of the page.
+    const reload = performance.getEntriesByType('navigation')[0]?.type === 'reload' || performance.navigation?.type === 1;
+    if (reload || location.hash === '#giving-goals') {
+        if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
+        const restoration = history.scrollRestoration;
+        history.scrollRestoration = 'manual';
+        window.addEventListener('pageshow', () => {
+            window.scrollTo({top:0, behavior:'instant'});
+            requestAnimationFrame(() => { history.scrollRestoration = restoration; });
+        }, {once:true});
+    }
     // Delegate so switching the giving scope also works with the new chart.
     for (const type of ['pointerover', 'pointerout', 'focusin', 'focusout']) {
         dashboard.addEventListener(type, event => {
@@ -88,7 +112,7 @@ export function initializeGivingDashboard() {
     const disclosure = dashboard.querySelector('[aria-controls="giving-donor-list"]');
     // Explicit card and pager links open the list. Reloading a bookmarked selection starts folded.
     const linkedList = ['#giving-donors', '#giving-donor-list'].includes(location.hash);
-    if (donors && (!linkedList || performance.getEntriesByType('navigation')[0]?.type === 'reload')) {
+    if (donors && !linkedList) {
         donors.hidden = true;
         disclosure.setAttribute('aria-expanded', 'false');
     }
@@ -141,6 +165,7 @@ export function initializeGivingDashboard() {
     const apply = toggle.form.querySelector('.primary');
     const results = dashboard.querySelector('.giving-results');
     const note = dashboard.querySelector('.giving-scope-note');
+    const goals = dashboard.querySelector('#giving-goals');
     const error = dashboard.querySelector('[data-giving-error]');
     // Each card keeps its own keyboard-accessible radio group. Both show the same amounts.
     const basisFields = ['trend_basis', 'payment_basis'];
@@ -190,7 +215,8 @@ export function initializeGivingDashboard() {
             if (signal.aborted) return;
             const next = parsed.querySelector('.giving-results');
             const nextNote = parsed.querySelector('.giving-scope-note');
-            if (next?.dataset.givingScope !== scope || !nextNote) throw new Error('Missing giving results');
+            const nextGoals = parsed.querySelector('#giving-goals');
+            if (next?.dataset.givingScope !== scope || !nextNote || !nextGoals) throw new Error('Missing giving results');
             for (const button of results.querySelectorAll(sections)) {
                 const id = button.getAttribute('aria-controls');
                 const expanded = button.getAttribute('aria-expanded');
@@ -201,14 +227,17 @@ export function initializeGivingDashboard() {
             const basis = setBasisParams(url);
             history.replaceState(history.state, '', url);
             disposeTrend?.();
-            const goals = results.querySelector('.giving-goal-settings[open]');
-            const freshGoals = next.querySelector('.giving-goal-settings');
-            if (goals && freshGoals) {
+            const editor = goals.querySelector('.giving-goal-settings[open]');
+            const nextEditor = nextGoals.querySelector('.giving-goal-settings');
+            if (editor && nextEditor) {
                 // Keep unsaved targets and the original version check when changing the giving scope.
-                goals.querySelector('form').action = freshGoals.querySelector('form').action;
-                freshGoals.replaceWith(goals);
+                // The hidden input named "action" shadows the form's action property.
+                editor.querySelector('form').setAttribute('action', nextEditor.querySelector('form').getAttribute('action'));
+                nextEditor.replaceWith(editor);
             }
+            goals.replaceChildren(...nextGoals.childNodes);
             results.replaceChildren(...next.childNodes);
+            centerNoon();
             syncBasis(basis);
             results.dataset.givingScope = scope;
             note.replaceChildren(...nextNote.childNodes);

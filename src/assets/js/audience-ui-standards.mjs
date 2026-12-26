@@ -1,3 +1,5 @@
+import {wireSelectMenus} from './message-monkey/select-menu.mjs';
+
 const SEARCH_ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg>';
 const CLOSE_ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>';
 const FILTERS='select[name=state],select[name=status],select[name=type],select[name=source],select[name=bots],select[data-flow-template-channel],select[data-flow-template-topic],select[data-flow-template-integration],select[data-template-category-filter]';
@@ -17,6 +19,7 @@ export function wireMessageMonkeyUiStandards(){
     if(!document.body){document.addEventListener('DOMContentLoaded',wireMessageMonkeyUiStandards,{once:true});return;}
     if(!document.body.classList.contains('audience-app')||document.documentElement.dataset.mmUiStandards)return;
     document.documentElement.dataset.mmUiStandards='1';
+    wireSelectMenus();
     const groups=new WeakMap();let queued=false;
     const icon=html=>{const template=document.createElement('template');template.innerHTML=html;return template.content.firstElementChild;};
     function actions(){

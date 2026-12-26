@@ -1,5 +1,12 @@
 # MOED comprehensive PDF manual
 
+## Giving periods and donor follow-up · Development update
+
+Appendix A explains how to compare rolling periods, set net giving goals,
+read the donor and gift breakdowns, and distinguish the number of thank-you
+emails from the share of donors thanked. The Giving Dashboard instructions
+appear on pages 208–209 and in the attached README.
+
 ## Giving Dashboard and Email Report · Development update
 
 Appendix A includes the new README instructions for the Email Report

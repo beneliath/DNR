@@ -191,6 +191,7 @@ function fixture(period) {
                 'Badge is in the left gutter ' + JSON.stringify({width,badge,name,rowBox}));
             for (const dark of [false,true]) {
                 await page.evaluate(dark=>document.documentElement.classList.toggle('dark-mode',dark),dark);
+                if (dark) assert.equal(await segment.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(213, 209, 255)');
                 const colors = await recurring.evaluate(el=>[getComputedStyle(el).backgroundColor,
                     getComputedStyle(el.parentNode.querySelector('a')).color,getComputedStyle(el).color]);
                 assert.equal(colors[0],colors[1], 'Badge fill matches the donor name');
