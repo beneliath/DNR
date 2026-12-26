@@ -15,7 +15,7 @@ if($editorError){
         <div class="person-editor-body">
         <?php if($section==='marketing'): ?>
             <?php if($contact['email_status']==='cleaned'): ?><p class="audience-help">Editors and Admins can resubscribe this cleaned address. Confirm consent and record the permission and reason for retrying below. Resubscribing starts a new count toward the hard bounce threshold in Audience Settings.</p><?php endif; ?>
-            <h3>Email</h3><label for="marketing-email">Email Address</label><input id="marketing-email" name="email" type="email" maxlength="254" required value="<?= $h($editorContact['email']) ?>">
+            <h3>Email</h3><label for="marketing-email">Email Address</label><input id="marketing-email" name="email" type="email" maxlength="254" required value="<?= $h($editorContact['email'] ?? '') ?>">
             <?php if(!empty($cleanedReview)): ?>
                 <input type="hidden" name="cleaning_id" value="<?= (int)$cleanedReview['cleaning_id'] ?>">
                 <label class="audience-check"><input type="checkbox" name="address_verified" value="1"<?= $editorError && ($_POST['address_verified']??'')==='1'?' checked':'' ?>><strong>I Verified This Address Directly with the Recipient</strong></label>

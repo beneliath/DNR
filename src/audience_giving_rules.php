@@ -2,6 +2,13 @@
 declare(strict_types=1);
 
 const GIVING_PAYMENT_METHODS = ['card'=>'Card','check'=>'Check','ach'=>'ACH','cash'=>'Cash','other'=>'Other','unknown'=>'Unknown'];
+const GIVING_MANUAL_FREQUENCIES = ['as_of'=>'monthly', 'quarterly'=>'quarterly', 'annually'=>'annually'];
+
+/** Preserve existing saved "as_of" filters as monthly. */
+function audienceManualFrequency(string $operator): string
+{
+    return GIVING_MANUAL_FREQUENCIES[$operator] ?? throw new InvalidArgumentException('Choose a manual giving frequency.');
+}
 
 /** Shared eligibility for the dashboard and its donor segments. */
 function audiencePendingAchCondition(string $alias): string
@@ -29,6 +36,13 @@ function audienceGivingRuleDays(string $value): int
 function audienceGivingRuleInstant(DateTimeImmutable $date): string
 {
     return $date->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+}
+
+/** The dashboard and Connections both exclude the incomplete month containing the reference date. */
+function audienceManualRecurringWindow(DateTimeImmutable $asOf): array
+{
+    $end = $asOf->modify('first day of this month')->setTime(0, 0);
+    return [$end->modify('-1 year')->setTime(0, 0), $end];
 }
 
 /** Half-open windows include every instant on the selected end date, including fractions. */
@@ -84,6 +98,36 @@ function audienceCompileGivingRule(array $node, array &$params): string
     }
     if ($key === 'giving:history') return ($op === 'never' ? 'NOT ' : '').'EXISTS (SELECT 1'.$base.')';
     $value = audienceText($node, 'value', 100);
+    if ($key === 'giving:manual_recurring') {
+        [$start,$end] = audienceManualRecurringWindow(audienceGivingRuleDay($value, $node));
+        $frequency = audienceManualFrequency($op);
+        // The annual option retains every quarterly donor, including those
+        // who started in the past year. Others must also qualify the year before.
+        $months = $frequency === 'monthly' ? 1 : 3;
+        $periods = intdiv(12, $months);
+        $params[] = audienceGivingRuleInstant($start);
+        $params[] = audienceGivingRuleInstant($end);
+        // Use local boundaries without depending on MySQL time zone tables.
+        $period = 'CASE';
+        for ($i=1; $i<$periods; ++$i) {
+            $period .= " WHEN gd.donated_at<? THEN $i";
+            $params[] = audienceGivingRuleInstant($start->modify('+'.($i*$months).' months')->setTime(0, 0));
+        }
+        $coverage = "COUNT(DISTINCT $period ELSE $periods END)=$periods";
+        if ($frequency === 'annually') {
+            $params[] = audienceGivingRuleInstant($start->modify('-1 year')->setTime(0, 0));
+            $params[] = audienceGivingRuleInstant($start);
+            $coverage = "($coverage OR EXISTS (SELECT 1 FROM marketing_donations prior_gift
+                WHERE prior_gift.contact_id=gd.contact_id AND prior_gift.donated_at>=? AND prior_gift.donated_at<?
+                AND prior_gift.frequency IN ('one_time','recurring') GROUP BY prior_gift.contact_id
+                HAVING MAX(prior_gift.frequency='recurring')=0))";
+        }
+        return "(EXISTS (SELECT 1$base AND gd.donated_at>=? AND gd.donated_at<?
+            AND gd.frequency IN ('one_time','recurring') GROUP BY gd.contact_id
+            HAVING MAX(gd.frequency='recurring')=0 AND $coverage)
+            AND NOT EXISTS (SELECT 1 FROM marketing_giving_schedules gs
+                WHERE gs.audience_id=c.audience_id AND gs.contact_id=c.id AND gs.published=1 AND gs.fresh=1 AND gs.status='active'))";
+    }
     if ($key === 'giving:payment_method' || $key === 'giving:activity') {
         $activity = $key === 'giving:activity';
         $periodParams = [];

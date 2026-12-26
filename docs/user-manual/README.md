@@ -4,8 +4,10 @@
 
 Appendix A explains how to compare rolling periods, set net giving goals,
 read the donor and gift breakdowns, and distinguish the number of thank-you
-emails from the share of donors thanked. The Giving Dashboard instructions
-appear on pages 208–209 and in the attached README.
+emails from the share of donors thanked. Pages 208–209 and the attached
+README also cover the Gifts legend, **Segment Unthanked** and how the
+three manual giving frequencies affect projections. **Annually** is
+selected and **Include in Projections** is on by default.
 
 ## Giving Dashboard and Email Report · Development update
 

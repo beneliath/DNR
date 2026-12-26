@@ -19,6 +19,7 @@ export const javascriptAssets = [
     {name: 'audience-collection', bundle: true},
     {name: 'audience-collection-embed', bundle: true, globalName: 'DnrCollectionEmbed'},
     {name: 'audience-collection-public', bundle: true},
+    {name: 'audience-public', bundle: true},
     {name: 'account-context'},
     {name: 'main'},
     {name: 'theme-init'},

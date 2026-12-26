@@ -42,6 +42,21 @@ function fixture(request) {
 const response = (unlocked, token = 'fresh', error = '') => ({ ok: !error, status: error ? 422 : 200,
     json: async () => ({ unlocked, csrf_token: token, expires_at: unlocked ? 1300 : null, server_now: 1000, error }) });
 
+test('an access check does not refocus the password after the user tabs to the code', async () => {
+    let finishCheck;
+    const page = fixture(() => new Promise(resolve => { finishCheck = resolve; }));
+    const pending = page.request();
+    assert.equal(page.password.focused, true);
+    page.password.focused = false;
+    page.code.focus();
+    finishCheck(response(false));
+    await settle();
+    assert.equal(page.submit.disabled, false);
+    assert.equal(page.password.focused, false);
+    page.escape();
+    assert.equal(await pending, false);
+});
+
 test('cancel and Escape leave the activity untouched, clear credentials, and never submit', async () => {
     for (const cancelWith of ['cancel', 'escape']) {
         const page = fixture(async () => response(false));

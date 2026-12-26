@@ -134,8 +134,11 @@ function processSubsplashSync(mysqli $db, mixed $transport = null): int
                     $row = $byId[$profile['remote_id']];
                     $email = strtolower(trim((string)($row['email'] ?? '')));
                     if (!in_array($row['status'] ?? '', ['active','archived'], true)) $reason = 'The donor profile is merged, removed, or restricted in Subsplash.';
-                    elseif ($profile['linked_at'] === null && (!filter_var($email,FILTER_VALIDATE_EMAIL) || strlen($email)>254)) $reason = 'The donor has no valid primary email in Subsplash.';
-                    else $data = ['email'=>$email,'first_name'=>mb_substr((string)($row['first_name'] ?? ''),0,100),'last_name'=>mb_substr((string)($row['last_name'] ?? ''),0,100)] + subsplashProfileDetails($row);
+                    else {
+                        if (strlen($email)>254 || !filter_var($email,FILTER_VALIDATE_EMAIL)) $email = '';
+                        $data = ['email'=>$email,'first_name'=>mb_substr((string)($row['first_name'] ?? ''),0,100),
+                            'last_name'=>mb_substr((string)($row['last_name'] ?? ''),0,100)] + subsplashProfileDetails($row);
+                    }
                     $store->write('UPDATE marketing_subsplash_profiles SET profile_ciphertext=?,reason=? WHERE id=?', [ApplicationKey::seal(json_encode($data,JSON_THROW_ON_ERROR)),$reason,$profile['id']]);
                 }
             } else {

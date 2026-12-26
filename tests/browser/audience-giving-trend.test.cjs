@@ -61,8 +61,14 @@ function fixture(period) {
                         {...gift,recurring:false,name:'Anonymous',contact_id:null,donation_id:null,lifetime:'—'},
                         {...gift,unmatched:true,name:'Unmatched Subsplash donor',contact_id:null,donation_id:null}];
                     const unthanked = ['2026-11-02','2026-08'].includes(params.bin);
-                    if (unthanked) gifts.push({...gift,contact_id:8,donation_id:2,recurring:false,thanked:false,name:'Taylor'});
-                    return route.fulfill({json:{gifts,net:unthanked?'$100.00':'$75.00',gross:unthanked?'$105.00':'$78.75',
+                    if (unthanked) {
+                        for (const [i,manual_frequency] of ['monthly','quarterly','annually'].entries()) {
+                            gifts.push({...gift,contact_id:8+i,donation_id:2+i,recurring:false,manually_recurring:true,
+                                manual_frequency,no_email:i===0,name:['Taylor','Blake','Drew'][i]});
+                        }
+                        gifts.push(...Array(18).fill(gifts[1]));
+                    }
+                    return route.fulfill({json:{gifts,net:unthanked?'$600.00':'$75.00',gross:unthanked?'$630.00':'$78.75',
                         known:gifts.length,unthanked_url:unthanked?'audience.php?view=contacts&archived=all&rules=fixture':null}});
                 }
                 if (url.searchParams.get('view') === 'contacts') return route.fulfill({contentType:'text/html',body:'Connections'});
@@ -142,7 +148,7 @@ function fixture(period) {
             assert.equal(requests.at(-1).scope,'subsplash');
             assert.equal(requests.at(-1).end,'2026-11-03');
             assert.deepEqual(await row.locator('td').allTextContents(),['Avery <Guest>','Nov 1, 2026, 6:00:00 AM CST','Card','$25.00','$26.25','$75.00']);
-            assert.equal(await dialog.locator('tr a').count(),2);
+            assert.equal(await dialog.locator('tr a').count(),4);
             assert.ok(await dialog.getByRole('link',{name:'Segment Unthanked',exact:true}).isVisible());
             assert.equal(await segment.locator('[aria-hidden=true]').textContent(),'↗');
             assert.equal(await segment.getAttribute('target'),'_blank');
@@ -150,10 +156,31 @@ function fixture(period) {
             assert.equal(await row.locator('guest').count(),0);
             const recurring = row.getByRole('img',{name:'Recurring gift'});
             assert.equal(await dialog.getByRole('img',{name:'Recurring gift'}).count(),2);
-            assert.equal(await recurring.evaluate(el=>getComputedStyle(el,'::before').content),'"r"');
             const key = dialog.locator('.dialog-heading .giving-gift-legend');
             assert.ok(await key.isVisible());
-            assert.deepEqual(await key.locator(':scope > span').allTextContents(),['Recurring Gift','Thanked']);
+            const legendRows = key.locator(':scope > span');
+            assert.deepEqual(await legendRows.evaluateAll(rows=>rows.map(row=>Array.from(row.children,item=>item.lastChild.textContent))),
+                [['Recurring','Thanked','No Email Address'],['Manually Recurring:','Monthly','Quarterly','Annual']]);
+            assert.equal(await key.locator('[title],svg title,[data-tooltip]').count(),0,'Legend icons have no hover tooltips');
+            const manualBadge = frequency=>dialog.getByRole('img',{name:'Manually recurring donor · '+frequency,exact:true});
+            for (const frequency of ['monthly','quarterly','annually']) {
+                for (const icon of [manualBadge(frequency),key.locator('[data-frequency="'+frequency+'"]')]) {
+                    assert.equal(await icon.textContent(),frequency[0]);
+                    assert.deepEqual(await icon.evaluate(el=>{
+                        const s=getComputedStyle(el);
+                        return [s.backgroundColor,s.borderStyle,s.borderRadius,s.width,s.height,s.fontSize];
+                    }),['rgba(0, 0, 0, 0)','solid','50%','19px','19px','11px']);
+                }
+            }
+            const manual = manualBadge('monthly');
+            const manualBox = await manual.boundingBox();
+            const manualLink = await dialog.getByRole('link',{name:'Taylor'}).boundingBox();
+            assert.ok(manualBox.x + manualBox.width < manualLink.x);
+            const missing = dialog.getByRole('img',{name:'No Email Address'});
+            assert.equal(await missing.count(),1,'An unknown donor alone does not imply a missing email');
+            assert.equal(await missing.getAttribute('title'),'No Email Address');
+            const missingBox = await missing.boundingBox();
+            assert.ok(manualBox.x + manualBox.width < missingBox.x && missingBox.x + missingBox.width < manualLink.x);
             const envelope = row.getByRole('img',{name:/Thank-you email sent to this donor during the selected period/});
             assert.equal(await dialog.locator('tbody .giving-thanked-badge').count(),1);
             assert.ok(await envelope.locator('svg').isVisible());
@@ -162,23 +189,39 @@ function fixture(period) {
             const closeBox = await dialog.getByRole('button',{name:'Close'}).boundingBox();
             const segmentBox = await segment.boundingBox();
             const dialogBox = await dialog.boundingBox();
-            assert.ok(Math.abs(segmentBox.x+segmentBox.width/2-dialogBox.x-dialogBox.width/2)<1,'Segment Unthanked is centered');
-            if(width>940){
-                const title = await dialog.locator('h2').boundingBox();
-                assert.ok(Math.abs(segmentBox.y+segmentBox.height/2-title.y-title.height/2)<1);
-                assert.ok(segmentBox.x+segmentBox.width<keyBox.x);
-            }else {
-                assert.ok(segmentBox.y>=keyBox.y+keyBox.height);
+            const giftList = dialog.getByRole('region',{name:'Gift Details'});
+            const scroll = await giftList.boundingBox();
+            const note = await dialog.locator('.giving-gift-footer .audience-help').boundingBox();
+            assert.ok(Math.min(segmentBox.y,note.y) >= scroll.y+scroll.height+24,
+                'Leave at least 24px between the scrolling gift list and the footer');
+            assert.ok(Math.abs(segmentBox.x+segmentBox.width-closeBox.x-closeBox.width)<1,
+                'Segment Unthanked aligns with the dialog’s right edge');
+            assert.ok(segmentBox.y+segmentBox.height <= dialogBox.y+dialogBox.height,'The segment link fits in the dialog');
+            const legendBounds=await legendRows.evaluateAll(rows=>rows.map(row=>row.getBoundingClientRect()));
+            assert.ok(legendBounds[1].top > legendBounds[0].bottom,'The legend separates gift status and manual frequency');
+            if (width>=768) {
+                assert.ok(note.x+note.width <= segmentBox.x);
+                assert.ok(Math.abs(segmentBox.y+segmentBox.height/2-note.y-note.height/2)<1);
+                assert.ok(legendBounds.every(r=>r.height<=22),'Each group fits on one line');
+            } else {
+                assert.ok(segmentBox.y >= note.y+note.height);
             }
             assert.ok(keyBox.y + keyBox.height <= (await dialog.locator('[role=status]').boundingBox()).y);
-            if (width > 580) {
-                assert.ok(keyBox.x > (await dialog.boundingBox()).x + (await dialog.boundingBox()).width / 2);
+            if (width > 1000) {
+                const title = await dialog.locator('h2').boundingBox();
+                assert.ok(title.x+title.width <= keyBox.x);
+                assert.ok(Math.abs(keyBox.y+keyBox.height/2-title.y-title.height/2)<1);
                 assert.ok(closeBox.x - (keyBox.x + keyBox.width) >= 48, 'Leave space between the legend and the close button');
             } else {
                 assert.ok(Math.abs(keyBox.x + keyBox.width - closeBox.x - closeBox.width) < 1);
             }
             const keyBadge = key.locator('.giving-recurring-badge');
-            assert.equal(await keyBadge.evaluate(el=>getComputedStyle(el,'::before').content),'"r"');
+            for (const icon of [recurring,keyBadge]) {
+                assert.deepEqual(await icon.evaluate(el=>{
+                    const letter=getComputedStyle(el,'::before');
+                    return [letter.content,letter.fontSize];
+                }),['"r"','11px']);
+            }
             const badge = await recurring.boundingBox();
             assert.equal((await keyBadge.boundingBox()).width,badge.width);
             const name = await row.getByRole('link').boundingBox();
@@ -196,11 +239,27 @@ function fixture(period) {
                     getComputedStyle(el.parentNode.querySelector('a')).color,getComputedStyle(el).color]);
                 assert.equal(colors[0],colors[1], 'Badge fill matches the donor name');
                 assert.equal(await keyBadge.evaluate(el=>getComputedStyle(el).backgroundColor),colors[0], 'Legend matches the recurring badge');
+                assert.equal(await manual.evaluate(el=>getComputedStyle(el).color),colors[1]);
                 assert.equal(await envelope.locator('svg').evaluate(el=>getComputedStyle(el).stroke),colors[1]);
                 assert.equal(await key.locator('.giving-thanked-badge svg').evaluate(el=>getComputedStyle(el).stroke),colors[1]);
+                for (const icon of [missing,key.locator('.giving-no-email-badge')]) {
+                    assert.equal(await icon.locator('svg').evaluate(el=>getComputedStyle(el).stroke),
+                        dark?'rgb(255, 193, 109)':'rgb(173, 75, 8)','No Email uses the amber accent');
+                }
                 assert.notEqual(colors[0],colors[2], 'The letter contrasts with the circle');
             }
             assert.equal(await dialog.evaluate(el => el.scrollWidth > el.clientWidth),false);
+            for (const position of [0,0.5,1]) {
+                const gap = await giftList.evaluate(async (el,fraction)=>{
+                    el.scrollTo({top:(el.scrollHeight-el.clientHeight)*fraction,behavior:'instant'});
+                    await new Promise(requestAnimationFrame);
+                    const bottom=el.getBoundingClientRect().top+el.clientHeight;
+                    const rows=Array.from(el.querySelectorAll('tbody tr'),tr=>tr.getBoundingClientRect());
+                    return bottom-rows.filter(r=>r.top<bottom-1).at(-1).bottom;
+                },position);
+                assert.ok(Math.abs(gap)<=1,'The last visible gift fits in full at width '+width+' and position '+position);
+            }
+            await giftList.evaluate(el=>el.scrollTo({top:0,behavior:'instant'}));
             const unmatched = dialog.locator('.giving-unmatched-donor');
             assert.equal(await unmatched.innerText(),'Unmatched Subsplash Donor');
             assert.deepEqual(await unmatched.evaluate(label=>{

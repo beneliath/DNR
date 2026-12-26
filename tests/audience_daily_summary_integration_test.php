@@ -43,10 +43,13 @@ try{
                 VALUES (1,?,'',JSON_OBJECT(),?,?,IF(?,UTC_TIMESTAMP(),NULL))",
                 ["summary-status-$i-$suffix@example.test",$status,(int)in_array($i,[5,6],true),(int)($i===7)]);
         }
+        $db->query("INSERT INTO marketing_contacts(audience_id,email,notes,custom_json,email_status)
+            VALUES (1,NULL,'',JSON_OBJECT(),'no_email_address')");
         $totals = $store->connectionCounts();
         $snapshot = audienceChangeAlertReady($db,$message($quiet));
         foreach (['total'=>['Total Connections',3], 'subscribed'=>['Subscribed',1], 'unsubscribed'=>['Unsubscribed',1],
-            'non_subscribed'=>['Non-Subscribed',1], 'cleaned'=>['Total Cleaned',1], 'archived'=>['Total Archived',2]] as $key=>[$label,$change]) {
+            'non_subscribed'=>['Non-Subscribed',1], 'no_email_address'=>['No Email Address',1],
+            'cleaned'=>['Total Cleaned',1], 'archived'=>['Total Archived',2]] as $key=>[$label,$change]) {
             $expected=number_format($beforeCounts[$key]+$change);
             $expect($totals[$key]===$beforeCounts[$key]+$change && str_contains($snapshot['text'],$label.' · '.$expected)
                 && preg_match('~>'.preg_quote($label,'~').'</td>\s*<td[^>]*>'.$expected.'</td>~',$snapshot['html'])===1, 'Both summary formats include '.$label);

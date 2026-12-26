@@ -162,6 +162,7 @@
 }
 
 .network-metric-card {
+    container: network-metric / inline-size;
     min-width: 0;
     padding: 20px;
     border: 1px solid var(--border);
@@ -344,6 +345,7 @@
 
 .network-page-breakdown thead th {
     vertical-align: bottom;
+    white-space: normal;
 }
 
 .network-page-breakdown thead tr:first-child th {
@@ -381,6 +383,10 @@
 
 .network-page-breakdown td:first-child {
     font-weight: 700;
+}
+
+@container network-metric (max-width: 34rem) {
+    .network-route-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 760px) {

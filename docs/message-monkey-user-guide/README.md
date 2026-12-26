@@ -9,8 +9,15 @@ thank-you emails to four of the 38 donors in the selected period.
 It explains which donors appear under **Needs a Thank-You** and why
 unmatched or pending gifts can account for the rest.
 
-Pages 123–132 show the revised dashboard with fictional data. All ten
-figures were captured at 460 dpi. Eight also appear in the online manual.
+Chapter 4 covers the **Manually Recurring Donors** filter. Chapter 12
+shows how **Annually** includes the monthly and quarterly groups, how
+to open their connections and how to compare projections with and without
+their gifts. The Gifts example on page 129 explains the filled **r**,
+outlined **m**, **q** and **a**, both envelopes and **Segment Unthanked**.
+Page 133 shows the projection settings and active schedules.
+
+Pages 125–134 show the dashboard with fictional data. All ten figures
+were captured at 460 dpi. Eight also appear in the online manual.
 
 ## December 25, 2026 · Giving Dashboard and Email Report
 
@@ -280,7 +287,9 @@ For the October screenshot captures, the project is `dnr-mm-guide-20261031`, the
    and donor examples, run `--giving-follow-up` once after `--giving-dashboard`.
    If also refreshing Inbox, capture it before adding the five simulated
    thank-you messages. The fixture gives four donors a thank-you, sets both
-   targets and adds an older gift for one reactivated donor. No email is sent.
+   targets and adds an older gift for one reactivated donor. It extends the
+   history of three one-time donors and marks another connection as having
+   no email address. No email is sent.
    Capture the dashboard before adding the Giving Response example with
    `DNR_MANUAL_ONLY=giving-history,subsplash-activity,giving-dashboard,giving-today,giving-hover,giving-payment-donors,giving-trend-gifts,giving-goals,giving-donors,giving-thanks,giving-recurring,giving-breakdowns`.
    The original contact keeps the three gifts totaling $400.
@@ -293,9 +302,12 @@ For the October screenshot captures, the project is `dnr-mm-guide-20261031`, the
    the steps in `screenshots.json`. Confirm the percentage on **Thank You
    Emails** uses all donors in the selected period.
 
-   Check the outlines on Donations and Recurring Donors. In
+   Check the outlines on Donations and Manually Recurring Donors. In
    `giving-recurring`, verify the period, eight donors with posted payments
-   and five active schedules at the last sync. In
+   and five active schedules at the last sync. Check that **Annually** and
+   **Include in Projections** start selected. The example shows three
+   donors annually, two quarterly and one monthly. Check both amounts
+   before and after switching off manual gifts. In
    `giving-payment-donors`, the Card label and its slice should be
    highlighted together. Check the goal percentages against the capture
    date. Keep the `#giving-donors` fragment and the `cohort` parameter in
@@ -308,12 +320,13 @@ For the October screenshot captures, the project is `dnr-mm-guide-20261031`, the
    Connections route. Check both the count and the percentage against the
    walkthrough before building.
 
-   For `giving-trend-gifts`, the capture opens a bar four days before
-   the end of the default 90-day period and hovers over a recurring gift.
-   The seed uses dates relative to the day it runs. Check that the
-   highlighted row matches the donor and amounts in the walkthrough.
-   If the dates shift, choose a bar with both recurring and one-time
-   gifts and update the example to match.
+   For `giving-trend-gifts`, the capture opens the bar 20 days before the
+   end of the default 90-day period and highlights the monthly donor.
+   The eight gifts share a date in both UTC and Chicago. Check the
+   two-row legend, all four recurring badges, both email icons and the
+   bottom-right **Segment Unthanked** button. The seed uses relative
+   dates. Match the date, names and amounts in the walkthrough to the
+   new screenshot before rebuilding.
 
    For the shared Giving Response example, also run `scripts/manual/seed.php`
    and `scripts/manual/augment.php` once in the disposable guide account.

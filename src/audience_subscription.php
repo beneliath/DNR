@@ -37,7 +37,10 @@ if($html===null&&!$preferences&&($system=audienceCollectionSystem($publicStore,'
     echo audienceCollectionHtml($system,[],[],'?token='.$token,'',[],'',$done?$system['done']:'');exit;
 }
 ?><!doctype html><html lang="en">
-<?php renderPageHead($done?'Unsubscribed':($html!==null?'Email':($preferences?'Email Preferences':'Unsubscribe')),['styles'=>['assets/css/pages/audience.min.css']]); ?>
+<?php renderPageHead($done?'Unsubscribed':($html!==null?'Email':($preferences?'Email Preferences':'Unsubscribe')),[
+    'styles'=>['assets/css/pages/audience.min.css'],
+    'scripts'=>$preferences ? ['assets/js/audience-public.min.js'] : [],
+]); ?>
 <body class="audience-app campaign-public subscription-public"><main>
 <?php if($html!==null): ?><header><h1>Your Email</h1><nav aria-label="Subscription"><a href="?token=<?= $h($token) ?>&amp;preferences=1">Email Preferences</a> · <a href="?token=<?= $h($token) ?>">Unsubscribe</a></nav></header><iframe title="Your Email" sandbox="" referrerpolicy="no-referrer" srcdoc="<?= $h(audienceDesignPreviewSource($html,contentSecurityPolicyNonce())) ?>"></iframe>
 <?php elseif($done): ?><h1>You’re Unsubscribed</h1><p>You will no longer receive emails from this audience.</p>

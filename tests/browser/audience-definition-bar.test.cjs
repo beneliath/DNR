@@ -73,6 +73,7 @@ async function exercise(browser, width, theme, role) {
         }
         assert.equal(await search.evaluate(el => el === document.activeElement), true);
         assert.equal(await search.inputValue(), 'community');
+        assert.equal(await page.locator('.mm-select-menu').count(), 0, 'Stale search suggestions do not cover pinned controls');
         for (const control of await bar.locator('input[type=search], select, button:visible, .mm-clear-all').all()) {
             await control.click({trial: true});
         }

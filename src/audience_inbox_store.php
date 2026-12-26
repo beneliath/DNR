@@ -101,7 +101,7 @@ trait AudienceInbox
         }
         if(!$hasText||!filter_var($email,FILTER_VALIDATE_EMAIL))return;
         // Only a signed recipient link authenticates an identity; typed email is a claim.
-        $verified=$contact&&strtolower($contact['email'])===strtolower($email);
+        $verified=$contact&&$contact['email']!==null&&strtolower($contact['email'])===strtolower($email);
         $this->inboxReceive('survey',(int)$resource['id'],$email,$name,$resource['name'],implode("\n\n",$lines),hash('sha256','survey-response:'.$this->audienceId.':'.$response),(bool)$verified,[],0,[],true);
     }
     public function inboxReplyRoute(string $source,int $reference=0):string
@@ -290,7 +290,7 @@ trait AudienceInbox
                 AND m.direction='inbound' AND m.sender_email=c.email AND m.rfc_message_id=''"
             .($lock ? ' FOR SHARE' : ''), [$thread['id'], $thread['last_inbound_id'], $this->audienceId,
                 $thread['source_ref'], $contactId, audienceDispatchEmailHash($thread['sender_email'])]);
-        if (!$row || strtolower($row['email']) !== $thread['sender_email']) return null;
+        if (!$row || $row['email'] === null || strtolower($row['email']) !== $thread['sender_email']) return null;
         $parent = audienceSesReplyId((string)$row['provider_message_id'], (string)$row['provider_region']);
         if (!$parent || audienceJson($row['references_json']) !== [$parent, audienceInboxReplyReference($row['message_id'])]) return null;
         return ['name'=>trim($row['first_name'].' '.$row['last_name']), 'campaign'=>$row['campaign']];

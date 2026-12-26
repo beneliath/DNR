@@ -86,7 +86,7 @@ function audienceRuleCatalog(array $fields, array $tags, array $groups,array $ca
     $catalog['full_name']=['label'=>'Full Name','kind'=>'text','section'=>'Connection Information'];
     $catalog['source']['label']='Signup source detail';
     $catalog['signup_source']=['label'=>'Signup Source','kind'=>'choice','options'=>audienceSignupSourceLabels(),'section'=>'How Your Connections Were Acquired'];
-    $catalog['email_status'] = ['label' => 'Email Subscription Status', 'kind' => 'choice', 'options' => array_combine(AUDIENCE_STATUSES, AUDIENCE_STATUSES), 'section' => 'Email'];
+    $catalog['email_status'] = ['label' => 'Email Subscription Status', 'kind' => 'choice', 'options' => array_combine(AUDIENCE_STATUSES, array_map('audienceStatusLabel', AUDIENCE_STATUSES)), 'section' => 'Email'];
     $catalog['is_archived'] = ['label' => 'Archived', 'kind' => 'choice', 'options' => ['1' => 'Archived', '0' => 'Active'], 'section' => 'Connection Information'];
     foreach (['created_at' => 'Date Added', 'updated_at' => 'Information Changed'] as $key => $label) $catalog[$key] = ['label' => $label, 'kind' => 'date', 'section' => 'How Your Connections Were Acquired'];
     $tagOptions=[];$archivedTags=[];foreach($tags as$tag){$tagOptions[$tag['id']]=$tag['name'];if(!empty($tag['archived_at']))$archivedTags[]=(int)$tag['id'];}
@@ -106,6 +106,7 @@ function audienceRuleCatalog(array $fields, array $tags, array $groups,array $ca
         'date' => ['Gift Date', 'giving_date'],
         'activity' => ['Gift Activity Including Pending ACH', 'giving_activity'],
         'recurring_payment' => ['Recurring Payment Date', 'giving_date'],
+        'manual_recurring' => ['Manually Recurring Donors', 'giving_manual_recurring'],
         'payment_method' => ['Gift Payment Method', 'giving_payment_method', 'required'],
         'total' => ['All-Time Giving (USD)', 'giving_money'],
         'period_total' => ['Total Given in Period (USD)', 'giving_money', 'required'],
@@ -126,6 +127,7 @@ function audienceRuleOperators(string $kind): array
 {
     return match ($kind) {
         'giving_date' => ['between'=>'is within dates', 'is'=>'is on', 'before'=>'is before', 'after'=>'is after', 'last_days'=>'is within the last (days)'],
+        'giving_manual_recurring' => array_map(static fn($frequency) => 'at least '.$frequency, GIVING_MANUAL_FREQUENCIES),
         'giving_activity' => ['between'=>'gave within dates','not_between'=>'did not give within dates',
             'before'=>'gave before','not_before'=>'did not give before'],
         'giving_payment_method' => ['net'=>'is (Net)', 'gross'=>'is (Gross with fee details)'],

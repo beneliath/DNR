@@ -29,6 +29,19 @@ foreach (['between','not_between','before','not_before'] as $op) {
 givingRuleExpect($recurringParams === $givingParams && substr_count($recurringSql, 'EXISTS') === 1
     && str_contains($recurringSql, "gd.frequency='recurring'") && !str_contains($recurringSql,'marketing_giving_schedules'),
     'Recurring payments use the same local days and do not require a current schedule');
+$manualRule = ['field'=>'giving:manual_recurring','operator'=>'as_of','value'=>'2026-12-15','timezone'=>'America/Chicago'];
+[$manualSql, $manualParams] = audienceCompileRules($manualRule, $givingCatalog);
+givingRuleExpect(count($manualParams)===13 && array_slice($manualParams,0,2)===['2025-12-01 06:00:00','2026-12-01 06:00:00']
+    && in_array('2026-04-01 05:00:00',$manualParams,true) && !str_contains($manualSql,'2026'),
+    'Manual recurring membership uses the preceding 12 complete local months across DST');
+givingRuleReject(['value'=>'2026-02-30'] + $manualRule);
+givingRuleReject(['operator'=>'between'] + $manualRule);
+givingRuleReject(['operator'=>'weekly'] + $manualRule);
+foreach (['quarterly'=>5,'annually'=>7] as $frequency=>$expected) {
+    [$sql,$params] = audienceCompileRules(['operator'=>$frequency]+$manualRule, $givingCatalog);
+    givingRuleExpect(count($params)===$expected && substr_count($sql,'?')===$expected
+        && ($frequency!=='annually' || $params[5]==='2024-12-01 06:00:00'), 'Local boundaries for '.$frequency);
+}
 [, $givingParams] = audienceCompileRules(array_replace($givingDateRule, ['value'=>'2018-11-04','end_date'=>'2018-11-04','timezone'=>'America/Sao_Paulo']), $givingCatalog);
 givingRuleExpect($givingParams === ['2018-11-04 03:00:00','2018-11-05 02:00:00'], 'A midnight DST transition does not shift the following date boundary');
 $givingChangeRule = ['field'=>'giving:change', 'operator'=>'decreased', 'period'=>'between', 'start_date'=>'2026-03-08', 'end_date'=>'2026-03-08', 'timezone'=>'America/Chicago'];
@@ -61,5 +74,5 @@ givingRuleExpect($params === ['card','2026-03-08 06:00:00','2026-03-09 05:00:00'
 givingRuleExpect(count($params)===4 && array_slice($params,0,2)===array_slice($params,2), 'Pending and posted gift dates use the same bounds');
 givingRuleReject(['value'=>'wire']+$payment);
 givingRuleReject(['operator'=>'all']+$payment);
-givingRuleExpect(count(array_filter($givingCatalog, fn($field)=>$field['section'] === 'Giving')) === 14, 'All requested giving filters are available');
+givingRuleExpect(count(array_filter($givingCatalog, fn($field)=>$field['section'] === 'Giving')) === 15, 'All requested giving filters are available');
 echo "Giving rule validation checks passed: $givingRuleChecks\n";

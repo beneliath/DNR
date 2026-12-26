@@ -21,9 +21,14 @@ if(process.env.DNR_EXPORT_AUTOMATION_FIXTURES){fs.writeFileSync(process.env.DNR_
             for(const width of [390,1440])for(const dark of [false,true])for(const kind of kinds){
                 await page.setViewportSize({width,height:1000});await page.goto('http://automations.test/?view=flow-templates'+(kind==='catalog'?'':'&preview='+kind));await page.evaluate(dark=>{localStorage.clear();localStorage.setItem('theme',dark?'dark':'light');},dark);await page.setContent(fixtures[kind][Number(dark)]);
                 const label=`${engine} ${kind} ${width}px ${dark?'dark':'light'}`;
-                await page.waitForFunction(()=>document.querySelector('.flow-preview-map-scroll') || document.querySelector('.flow-map .flow-node') || document.querySelector('.flow-overview-tabs') || document.querySelector('[data-flow-template-count]')?.textContent==='17 flow templates');
+                await page.waitForFunction(()=>document.querySelector('.flow-preview-map-scroll') || document.querySelector('.flow-map .flow-node') || document.querySelector('.flow-overview-tabs') || document.querySelector('[data-flow-template-count]')?.textContent==='26 flow templates');
                 assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),label+': no page overflow');
                 if(kind==='catalog'){
+                    if(width===390){
+                        await page.setViewportSize({width:320,height:1000});
+                        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),label+': hero actions wrap on narrow phones');
+                        await page.setViewportSize({width,height:1000});
+                    }
                     const selectHeights=await page.locator('.flow-catalog-controls :is(select,.mm-filter-choice):visible').evaluateAll(es=>es.map(e=>e.getBoundingClientRect().height));assert.ok(selectHeights.length && selectHeights.every(h=>h>=34),label+': controls retain their box size '+selectHeights.join(','));
                     const filter=async (selector,value)=>{
                         const select=page.locator(selector);
@@ -37,7 +42,7 @@ if(process.env.DNR_EXPORT_AUTOMATION_FIXTURES){fs.writeFileSync(process.env.DNR_
                     await filter('[data-flow-template-integration]','forms');
                     assert.equal(await page.locator('[data-flow-template-count]').textContent(),'5 flow templates',label+': native integration filter');
                     await page.locator('[data-flow-template-clear]:visible').click();
-                    await filter('[data-flow-template-channel]','data');assert.equal(await page.locator('[data-flow-template-count]').textContent(),'3 flow templates',label+': data-only channel');
+                    await filter('[data-flow-template-channel]','data');assert.equal(await page.locator('[data-flow-template-count]').textContent(),'6 flow templates',label+': data-only channel');
                     await page.locator('[data-flow-template-clear]:visible').click();
                     await page.getByRole('searchbox',{name:'Search templates'}).fill('MOED Forms');assert.equal(await page.locator('[data-flow-template-count]').textContent(),'5 flow templates',label+': search by visible integration name');
                     await page.locator('[data-flow-template-clear]:visible').click();

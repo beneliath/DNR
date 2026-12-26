@@ -55,14 +55,14 @@ html body .inquiry-primary-action {
     align-items: center;
     justify-content: center;
     gap: .65rem;
-    border-color: #245bd7 !important;
-    background: linear-gradient(135deg, #2d66df, #1550cc) !important;
+    border-color: var(--action) !important;
+    background: var(--action) !important;
     color: #fff !important;
-    box-shadow: 0 5px 12px color-mix(in srgb, #1550cc 24%, transparent) !important;
+    box-shadow: 0 2px 4px color-mix(in srgb, var(--action) 12%, transparent) !important;
     text-decoration: none;
 }
 html body .inquiry-primary-action:hover,
-html body .inquiry-primary-action:focus-visible { border-color: #174bbd !important; background: linear-gradient(135deg, #245bd7, #1246b5) !important; color: #fff !important; }
+html body .inquiry-primary-action:focus-visible { border-color: var(--action-hover) !important; background: var(--action-hover) !important; color: #fff !important; }
 .inquiry-button-icon { display: grid; width: 21px; height: 21px; place-items: center; border: 1.5px solid currentColor; border-radius: 50%; font-size: 1rem; line-height: 1; }
 .inquiry-export-action { display: inline-flex !important; align-items: center; gap: .5rem; text-decoration: none; }
 .inquiry-export-action svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
@@ -638,11 +638,11 @@ html.dark-mode .inquiry-form .date-picker-box input { color-scheme: dark; }
     color: var(--text-muted);
     font-weight: 800;
 }
-.inquiry-stage-path > div.is-complete > span { border-color: var(--success); background: var(--success); color: #fff; }
-.inquiry-stage-path > div.is-current > span { border-color: #245bd7; color: #245bd7; box-shadow: 0 0 0 4px color-mix(in srgb, #245bd7 10%, transparent); }
+.inquiry-stage-path > div.is-complete > span { border-color: var(--success); background: var(--success); color: var(--primary-button-fg); }
+.inquiry-stage-path > div.is-current > span { border-color: var(--primary); color: var(--primary); box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 10%, transparent); }
 .inquiry-stage-path > div.is-current > strong { color: var(--text); }
 .inquiry-stage-path > div.is-declined > span { border-color: var(--danger); color: var(--danger); }
-.inquiry-stage-path > div.is-declined.is-current > span { background: var(--danger); color: #fff; }
+.inquiry-stage-path > div.is-declined.is-current > span { background: var(--danger); color: var(--primary-button-fg); }
 
 .inquiry-detail-layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(310px, .85fr); gap: 1.25rem; align-items: start; }
 .inquiry-detail-main,
@@ -793,7 +793,7 @@ html body .inquiry-tab-list button {
     box-shadow: none !important;
     font-size: .75rem !important;
 }
-html body .inquiry-tab-list button[aria-selected="true"] { border-bottom-color: #245bd7 !important; color: #245bd7 !important; }
+html body .inquiry-tab-list button[aria-selected="true"] { border-bottom-color: var(--primary) !important; color: var(--primary) !important; }
 .inquiry-tab-list button span { display: inline-grid; min-width: 1.25rem; height: 1.25rem; margin-left: .25rem; place-items: center; border-radius: 999px; background: var(--surface-hover); color: var(--text-muted); font-size: .62rem; }
 .inquiry-tab-panel { padding: 1rem 1.25rem; }
 .inquiry-tab-panel[hidden] { display: none; }
@@ -806,7 +806,7 @@ html body .inquiry-tab-list button[aria-selected="true"] { border-bottom-color: 
 .inquiry-activity-timeline article { position: relative; display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: .7rem; padding: .15rem 0 1rem; }
 .inquiry-activity-timeline article:not(:last-child)::before { position: absolute; top: 34px; bottom: 0; left: 16px; width: 1px; background: var(--border); content: ""; }
 .inquiry-activity-icon { position: relative; z-index: 1; display: grid; width: 34px; height: 34px; place-items: center; border: 1px solid var(--success); border-radius: 50%; background: var(--surface); color: var(--success); font-size: .76rem; }
-.inquiry-stage-activity-icon { border-color: #245bd7; color: #245bd7; }
+.inquiry-stage-activity-icon { border-color: var(--primary); color: var(--primary); }
 .inquiry-activity-timeline article > div { display: grid; gap: .16rem; }
 .inquiry-activity-timeline strong { font-size: .82rem; }
 .inquiry-activity-timeline small { color: var(--text-muted); font-size: .68rem; }
@@ -832,9 +832,9 @@ html body .inquiry-tab-list button[aria-selected="true"] { border-bottom-color: 
 .conversion-stepper li span { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; border: 2px solid var(--border-strong); border-radius: 50%; background: var(--surface); color: var(--text); font-size: .78rem; }
 .conversion-stepper li strong { font-size: .85rem; }
 .conversion-stepper li.is-complete::after,
-.conversion-stepper li.is-current::after { background: #245bd7; }
+.conversion-stepper li.is-current::after { background: var(--primary); }
 .conversion-stepper li.is-complete span,
-.conversion-stepper li.is-current span { border-color: #245bd7; }
+.conversion-stepper li.is-current span { border-color: var(--primary); }
 .conversion-stepper li.is-current { color: var(--text); }
 .inquiry-conversion-form { display: grid; gap: 0; }
 .conversion-review-layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(340px, .85fr); gap: 1.5rem; align-items: stretch; }
@@ -858,7 +858,7 @@ html body .inquiry-tab-list button[aria-selected="true"] { border-bottom-color: 
 .conversion-task-list label span { display: grid; gap: .12rem; }
 .conversion-task-list small { color: var(--text-muted); }
 .conversion-preservation-note { display: flex; align-items: flex-start; gap: .55rem; margin: 1rem 0 0; color: var(--text-muted); font-size: .72rem; }
-.conversion-preservation-note > span { display: grid; width: 18px; height: 18px; flex: 0 0 auto; place-items: center; border-radius: 4px; background: #245bd7; color: #fff; font-size: .67rem; }
+.conversion-preservation-note > span { display: grid; width: 18px; height: 18px; flex: 0 0 auto; place-items: center; border-radius: 4px; background: var(--action); color: #fff; font-size: .67rem; }
 
 .conversion-warning-panel { margin-bottom: 1rem; padding: 1rem; border: 1px solid color-mix(in srgb, var(--warning) 55%, var(--border)); border-radius: 9px; background: color-mix(in srgb, var(--warning-subtle) 60%, var(--surface)); }
 .conversion-warning-heading { display: flex; gap: .8rem; }
@@ -870,13 +870,13 @@ html body .inquiry-tab-list button[aria-selected="true"] { border-bottom-color: 
 .conversion-conflicts li { position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: .65rem; padding: .5rem 0; }
 .conversion-conflicts li:not(:last-child)::before { position: absolute; top: 26px; bottom: -5px; left: 7px; width: 1px; background: var(--border-strong); content: ""; }
 .conversion-conflict-node { position: relative; z-index: 1; width: 16px; height: 16px; margin-top: .12rem; border: 2px solid var(--success); border-radius: 50%; background: var(--surface); }
-.conversion-conflicts .is-proposed .conversion-conflict-node { border-color: #245bd7; }
+.conversion-conflicts .is-proposed .conversion-conflict-node { border-color: var(--primary); }
 .conversion-conflicts li > div { display: grid; gap: .18rem; }
 .conversion-conflicts a,
 .conversion-conflicts strong { color: var(--text); font-size: .78rem; font-weight: 750; }
 .conversion-conflicts li > div > span { color: var(--text-muted); font-size: .69rem; }
 .conversion-conflicts b { align-self: start; padding: .2rem .4rem; border: 1px solid color-mix(in srgb, var(--success) 25%, var(--border)); border-radius: 5px; background: var(--success-subtle); color: var(--success); font-size: .62rem; }
-.conversion-conflicts .is-proposed b { border-color: color-mix(in srgb, #245bd7 25%, var(--border)); background: var(--primary-subtle); color: #245bd7; }
+.conversion-conflicts .is-proposed b { border-color: color-mix(in srgb, var(--primary) 25%, var(--border)); background: var(--primary-subtle); color: var(--primary); }
 .conversion-acknowledgement { display: flex; align-items: flex-start; gap: .6rem; padding: .75rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
 .conversion-acknowledgement span { display: grid; gap: .15rem; }
 .conversion-acknowledgement small { color: var(--text-muted); }

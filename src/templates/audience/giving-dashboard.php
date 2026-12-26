@@ -6,6 +6,9 @@ $g = $givingData;
 $schedules = $g['schedules'];
 $schedulesOpen = isset($_GET['schedule_page']);
 $projected = $schedules['available'] && (!$schedules['active'] || $schedules['unknown']+$schedules['excludedDates']<$schedules['active']);
+$scheduledAnnual = $projected ? $schedules['forecast'] : null;
+$monthlyProjection = static fn(?int $annual) => $annual === null ? null : intdiv($annual + 6, 12);
+[$manualStart,$manualEnd] = audienceManualRecurringWindow($w['today']);
 $fmtDay = static fn($date)=>$date->format('M j, Y');
 $paymentDates = $w['days'] === 1 ? $fmtDay($w['start'])
     : $w['start']->format($w['start']->format('Y') === $w['end']->format('Y') ? 'M j' : 'M j, Y').' – '.$fmtDay($w['end']);
@@ -107,7 +110,7 @@ $cards = [
         <button class="primary" type="submit" name="scope" value="<?= $w['scope'] ?>">Apply</button>
         <button class="giving-scope" role="switch" type="submit"
             name="scope" value="<?= $hideUnmatched?'subsplash':'audience' ?>" aria-checked="<?= $hideUnmatched?'true':'false' ?>"
-            aria-description="Both views include linked gifts, including pending ACH payments. Turn off to include Subsplash gifts without a matching audience email.">
+            aria-description="Both views include linked gifts, including pending ACH payments. Turn off to include Subsplash gifts without a matching Connection.">
             Hide Non-Attributable Gifts
         </button>
     </form>
@@ -116,7 +119,7 @@ $cards = [
         <span class="giving-scope-note" role="status">
             <?php if (!$hideUnmatched): ?>
                 <?php if ($g['unmatchedCount']): ?>
-                Includes <strong><?= number_format($g['unmatchedCount']) ?> <?= $g['unmatchedCount']===1?'gift':'gifts' ?> · <?= givingUsd($g['unmatchedNet']) ?> net</strong> without a matching audience email.
+                Includes <strong><?= number_format($g['unmatchedCount']) ?> <?= $g['unmatchedCount']===1?'gift':'gifts' ?> · <?= givingUsd($g['unmatchedNet']) ?> net</strong> without a matching Connection.
                 <?php else: ?>No unmatched Subsplash gifts in this period.<?php endif; ?>
             <?php endif; ?>
             <?php if (!empty($g['pendingCount'])): ?>
@@ -220,9 +223,64 @@ $cards = [
         <?php else: ?>
         <div>Recurring Donors<strong>—</strong><small>Payment history unavailable</small></div>
         <?php endif; ?>
-        <div class="giving-projections">
-            <div>Monthly Projection<strong><?= $projected?givingUsd((int)round($schedules['forecast']/12)):'—' ?></strong></div>
-            <div>Annual Projection<strong><?= $projected?givingUsd($schedules['forecast']):'—' ?></strong></div>
+        <?php
+        $manualOptions = [];
+        foreach (GIVING_MANUAL_FREQUENCIES as $operator=>$frequency) {
+            $group = $g['manualRecurring'][$frequency] ?? null;
+            if (!$group) continue;
+            $amount = $group['forecast'];
+            $combined = $amount ? ($scheduledAnnual ?? 0) + $amount : $scheduledAnnual;
+            $first = $frequency === 'annually' ? $manualStart->modify('-1 year') : $manualStart;
+            $criteria = match ($frequency) {
+                'monthly'=>'A posted one-time gift in each of the last 12 complete months.',
+                'quarterly'=>'A posted one-time gift in each of the last four 3-month periods.',
+                'annually'=>'A posted one-time gift in each of the last two 12-month periods. Donors who qualify quarterly also count, even if they started more recently.',
+            };
+            $manualOptions[$frequency] = [
+                'count'=>number_format($group['count']),
+                'href'=>$donorSegmentUrl(['field'=>'giving:manual_recurring','operator'=>$operator,
+                    'value'=>$w['today']->format('Y-m-d'),'timezone'=>$w['today']->getTimezone()->getName()]),
+                'dates'=>$first->format('M Y').' – '.$manualEnd->modify('-1 month')->format('M Y').' · '.$manualEnd->getTimezone()->getName(),
+                'info'=>$criteria.' Periods end before this month. More frequent donors count once. An active schedule or a recurring payment in the qualifying period excludes a donor.'
+                    .' Projections use the last 12 complete months of giving before fees.'
+                    . ($amount ? ' The monthly average is '.givingUsd($monthlyProjection($amount)).'.' : '')
+                    . ($group['unknown'] ? ' Donors with incomplete gross amounts are counted but excluded from projections.' : '')
+                    .' Select the card to open matching Connections. Unlinked donors cannot appear in that list.',
+                'monthly'=>givingUsd($monthlyProjection($combined)),
+                'annual'=>givingUsd($combined),
+                'contribution'=>$amount ? ' · '.($projected ? 'Includes' : 'Manual gifts only ·').' '.givingUsd($monthlyProjection($amount)).' per month from manually recurring donors' : '',
+            ];
+        }
+        $defaultManualFrequency = 'annually';
+        $initialManual = $manualOptions[$defaultManualFrequency] ?? null;
+        ?>
+        <div class="giving-summary-item giving-manual-recurring">
+            <?php if (!$initialManual): ?>
+                <div><span class="giving-manual-title">Manually Recurring Donors</span><strong>—</strong><small>Payment history unavailable</small></div>
+            <?php else: ?>
+                <a class="giving-segment" href="<?= $h($initialManual['href']) ?>" target="_blank" rel="noopener"
+                    aria-description="View matching connections for the selected frequency in a new tab">
+                    <span class="giving-manual-title">Manually Recurring Donors</span> <span aria-hidden="true">↗</span>
+                    <strong aria-live="polite"><?= $initialManual['count'] ?></strong>
+                </a>
+                <?php $givingInfoButton('Manually Recurring Donors',$initialManual['info'],$initialManual['dates']); ?>
+                <select id="giving-manual-frequency" aria-label="Minimum Giving Frequency" aria-controls="giving-projections" autocomplete="off">
+                    <?php foreach ($manualOptions as $frequency=>$option): ?>
+                        <option value="<?= $frequency ?>"<?= $frequency === $defaultManualFrequency ? ' selected' : '' ?>
+                            data-count="<?= $option['count'] ?>" data-href="<?= $h($option['href']) ?>"
+                            data-dates="<?= $h($option['dates']) ?>" data-info="<?= $h($option['info']) ?>"
+                            data-monthly="<?= $option['monthly'] ?>" data-annual="<?= $option['annual'] ?>"
+                            data-contribution="<?= $h($option['contribution']) ?>"><?= ucfirst($frequency) ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <button type="button" class="giving-projection-switch" role="switch" aria-checked="true"
+                    aria-controls="giving-projections"<?= $initialManual['contribution'] ? '' : ' disabled' ?>>Include in Projections</button>
+            <?php endif; ?>
+        </div>
+        <div class="giving-projections" id="giving-projections" aria-live="polite" aria-atomic="true">
+            <?php foreach (['monthly'=>$monthlyProjection($scheduledAnnual),'annual'=>$scheduledAnnual] as $period=>$base): ?>
+            <div><?= ucfirst($period) ?> Projection<strong data-projection="<?= $period ?>" data-scheduled="<?= givingUsd($base) ?>"><?= $initialManual[$period] ?? givingUsd($base) ?></strong></div>
+            <?php endforeach; ?>
             <small>
                 <?php if ($schedules['available']): ?>
                     Before fees · <?= $includedSchedules !== $schedules['active'] ? number_format($includedSchedules).' of ' : '' ?><?= number_format($schedules['active']) ?>
@@ -230,6 +288,7 @@ $cards = [
                 <?php else: ?>
                     Schedule data unavailable
                 <?php endif; ?>
+                <span data-manual-contribution<?= empty($initialManual['contribution']) ? ' hidden' : '' ?>><?= $h($initialManual['contribution'] ?? '') ?></span>
             </small>
         </div>
     </div>

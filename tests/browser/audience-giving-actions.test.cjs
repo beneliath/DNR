@@ -76,6 +76,10 @@ function dashboard(query) {
             $rows=[['contact_id'=>7,'donor'=>'Example Donor','next_at'=>'2455-03-10 12:00:00']+$monthly];
             if ($inclusive) $rows[]=['next_at'=>'2027-01-10 12:00:00']+$monthly;
             $givingData['schedules']=['available'=>true]+givingScheduleProjections($rows,$now);
+            foreach (['monthly','quarterly','annually'] as $index=>$frequency) {
+                $number=($inclusive?2:1)+$index;
+                $givingData['manualRecurring'][$frequency]=['count'=>$number,'forecast'=>$number*12000+7,'unknown'=>0];
+            }
             $count=$inclusive?2:1;
             $net=$inclusive?126755:50000;
             $givingData['groups']['Funds and Sub-Funds']=[];
@@ -423,9 +427,51 @@ function dashboard(query) {
             assert.equal(await thankYou.locator('strong').innerText(),'34');
             const recurring=page.locator('#giving-recurring');
             const projections=recurring.locator('.giving-cards strong');
-            assert.deepEqual(await projections.allTextContents(),['0','—','—']);
-            assert.match(await recurring.locator('a.giving-segment').innerText(),/Recurring Donors.*Nov 16 – Dec 15, 2026/s);
-            assert.deepEqual(await clickCardEdge(recurring.locator('a.giving-segment')),{
+            assert.deepEqual(await projections.allTextContents(),['0','3','$30.01','$360.07']);
+            const includeManual=recurring.getByRole('switch',{name:'Include in Projections'});
+            const automaticCard=recurring.getByRole('link',{name:/^Recurring Donors/});
+            const manualCard=recurring.getByRole('link',{name:/^Manually Recurring Donors/});
+            const frequency=recurring.getByRole('combobox',{name:'Minimum Giving Frequency'});
+            assert.equal(await frequency.inputValue(),'annually');
+            const manualRule={field:'giving:manual_recurring',operator:'as_of',value:'2026-12-15',timezone:'America/Chicago'};
+            assert.equal(await includeManual.getAttribute('aria-checked'),'true');
+            assert.match(await recurring.locator('.giving-projections small').innerText(),/Manual gifts only/);
+            assert.deepEqual(await openSegment(()=>manualCard.press('Enter')),{...manualRule,operator:'annually'});
+            await frequency.selectOption('monthly');
+            await recurring.getByRole('button',{name:'About Manually Recurring Donors'}).click();
+            assert.match(await page.locator('#giving-info-dates').innerText(),/Dec 2025 – Nov 2026/);
+            await page.keyboard.press('Escape');
+            await includeManual.press('Space');
+            assert.deepEqual(await projections.allTextContents(),['0','1','—','—']);
+            assert.deepEqual(await openSegment(()=>manualCard.press('Enter')),manualRule);
+            assert.equal(await includeManual.getAttribute('aria-checked'),'false');
+            await includeManual.click();
+            assert.deepEqual(await projections.allTextContents(),['0','1','$10.01','$120.07']);
+            assert.deepEqual(await clickCardEdge(manualCard),manualRule);
+            const countBox=await manualCard.locator('strong').boundingBox();
+            const frequencyBox=await frequency.boundingBox();
+            assert.ok(countBox.x+countBox.width<=frequencyBox.x && Math.abs(countBox.y+countBox.height/2-frequencyBox.y-frequencyBox.height/2)<2,
+                'Frequency fits beside the donor count at '+width);
+            await frequency.click();
+            const frequencyMenu=page.getByRole('listbox',{name:'Minimum Giving Frequency'});
+            await frequencyMenu.waitFor();
+            assert.deepEqual(await frequencyMenu.getByRole('option').allTextContents(),['Monthly','Quarterly','Annually']);
+            await frequencyMenu.getByRole('option',{name:'Quarterly'}).click();
+            assert.deepEqual(await projections.allTextContents(),['0','2','$20.01','$240.07']);
+            assert.deepEqual(await openSegment(()=>manualCard.press('Enter')),{...manualRule,operator:'quarterly'});
+            await includeManual.click();
+            await frequency.selectOption('annually');
+            assert.deepEqual(await projections.allTextContents(),['0','3','—','—']);
+            await recurring.getByRole('button',{name:'About Manually Recurring Donors'}).click();
+            assert.match(await page.locator('#giving-info-dates').innerText(),/Dec 2024 – Nov 2026/);
+            await page.keyboard.press('Escape');
+            assert.deepEqual(await openSegment(()=>manualCard.press('Enter')),{...manualRule,operator:'annually'});
+            await includeManual.click();
+            assert.deepEqual(await projections.allTextContents(),['0','3','$30.01','$360.07']);
+            await frequency.selectOption('monthly');
+            assert.equal(await includeManual.getAttribute('aria-checked'),'true');
+            assert.match(await automaticCard.innerText(),/Recurring Donors.*Nov 16 – Dec 15, 2026/s);
+            assert.deepEqual(await clickCardEdge(automaticCard),{
                 field:'giving:recurring_payment',operator:'between',value:'2026-11-16',end_date:'2026-12-15',timezone:'America/Chicago'
             });
             const help=page.locator('#giving-summary button[data-giving-info],.giving-growth button[data-giving-info]');
@@ -616,6 +662,8 @@ function dashboard(query) {
             await goals.getByText('Edit Giving Goals').click();
             const monthly=goals.getByLabel('Monthly Net Goal (USD)');
             await monthly.fill('900.25');
+            await includeManual.click();
+            await frequency.selectOption('quarterly');
             await Promise.all([page.waitForURL(/scope=subsplash/),toggle.click()]);
             await checkNoon();
             assert.match(await goals.locator('.giving-goal-grid').innerText(),/158.4%/);
@@ -628,12 +676,22 @@ function dashboard(query) {
             await page.mouse.move(0,0);
             assert.equal(await toggle.getAttribute('aria-checked'),'false');
             await checkQuestions('subsplash','2026-11-16');
-            assert.deepEqual(await projections.allTextContents(),['0','$10.00','$120.00']);
+            assert.equal(await includeManual.getAttribute('aria-checked'),'false');
+            assert.equal(await frequency.inputValue(),'quarterly');
+            assert.deepEqual(await projections.allTextContents(),['0','3','$10.00','$120.00']);
+            await includeManual.press('Space');
+            assert.deepEqual(await projections.allTextContents(),['0','3','$40.01','$480.07']);
+            await frequency.selectOption('monthly');
+            assert.equal(await includeManual.getAttribute('aria-checked'),'true');
+            assert.deepEqual(await projections.allTextContents(),['0','2','$30.01','$360.07']);
+            await includeManual.press('Space');
+            assert.deepEqual(await projections.allTextContents(),['0','2','$10.00','$120.00']);
+            assert.ok(await recurring.locator('[data-manual-contribution]').isHidden());
             assert.match(await recurring.locator('.giving-projections small').innerText(),/1 of 2 active schedules at the last sync/);
             assert.equal(await thankYou.locator('strong').innerText(),'34');
             assert.deepEqual(await chart.locator('.giving-method-label > *').allTextContents(),['ACH','$1,267.55','(100.00%)']);
             const note=page.locator('.giving-scope-note');
-            assert.match(await note.innerText(),/1 gift · \$767\.55 net without a matching audience email\./);
+            assert.match(await note.innerText(),/1 gift · \$767\.55 net without a matching Connection\./);
             assert.doesNotMatch(await note.innerText(),/Donor segments include/);
             assert.match(await note.innerText(),/Includes 2 pending ACH gifts totaling \$1,267\.55 net, subject to bank clearance\./);
             assert.ok(await note.evaluate(el=>el.scrollWidth<=el.clientWidth));

@@ -91,7 +91,7 @@ html body .invite-user-page > .invite-user-layout > .invite-user-form,
     place-items: center;
     border-radius: 50%;
     background: var(--primary);
-    color: #fff;
+    color: var(--primary-button-fg);
     font-size: 0.75rem;
     font-weight: 800;
 }

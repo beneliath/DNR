@@ -125,7 +125,43 @@ export function initializeGivingDashboard() {
     dashboard.addEventListener('submit', event => {
         if (event.target.matches('#giving-donor-list .mm-pagination-size')) event.target.action = 'audience.php#giving-donor-list';
     });
+    // Keep both what-if choices across scope changes, using the new scope's totals.
+    let includeManual = true;
+    let manualFrequency;
+    function updateProjections() {
+        const select = dashboard.querySelector('#giving-manual-frequency');
+        if (!select) return;
+        if (manualFrequency) select.value = manualFrequency;
+        const option = select.selectedOptions[0].dataset;
+        const card = select.closest('.giving-manual-recurring');
+        const link = card.querySelector('.giving-segment');
+        link.href = option.href;
+        link.querySelector('strong').textContent = option.count;
+        const info = card.querySelector('[data-giving-info]');
+        info.dataset.givingInfo = option.info;
+        info.dataset.dates = option.dates;
+        const button = card.querySelector('.giving-projection-switch');
+        button.disabled = !option.contribution;
+        button.setAttribute('aria-checked', String(includeManual));
+        const projections = dashboard.querySelector('#giving-projections');
+        for (const amount of projections.querySelectorAll('[data-scheduled]')) {
+            amount.textContent = includeManual ? option[amount.dataset.projection] : amount.dataset.scheduled;
+        }
+        const contribution = projections.querySelector('[data-manual-contribution]');
+        contribution.textContent = option.contribution;
+        contribution.hidden = !includeManual || !option.contribution;
+    }
+    dashboard.addEventListener('change', event => {
+        if (event.target.id !== 'giving-manual-frequency') return;
+        manualFrequency = event.target.value;
+        updateProjections();
+    });
     dashboard.addEventListener('click', event => {
+        if (event.target.closest('.giving-projection-switch:enabled')) {
+            includeManual = !includeManual;
+            updateProjections();
+            return;
+        }
         const info = event.target.closest('[data-giving-info]');
         if (info) {
             const dialog = dashboard.querySelector('#giving-card-info');
@@ -239,6 +275,7 @@ export function initializeGivingDashboard() {
             results.replaceChildren(...next.childNodes);
             centerNoon();
             syncBasis(basis);
+            updateProjections();
             results.dataset.givingScope = scope;
             note.replaceChildren(...nextNote.childNodes);
             // Use the applied dates and scope, even while the filter form has pending edits.

@@ -19,22 +19,38 @@ if(isset($_GET['image'])&&!$formArchive){
 }
 $h=static fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
 $nonce=contentSecurityPolicyNonce();
-$archive=$formArchive||isset($_GET['archive']);$archiveParam=$formArchive?'form':'archive';$entries=[];$page=1;$pages=1;
+$archive=$formArchive||isset($_GET['archive']);
 if($archive){
+    $archiveParam=$formArchive?'form':'archive';
     $archiveWhere="p.audience_id=? AND p.enabled=1 AND p.archive_listed=1 AND c.status='sent' AND c.deleted_at IS NULL";
     $total=(int)$conn->execute_query("SELECT COUNT(*) n FROM marketing_campaign_publications p JOIN marketing_campaigns c ON c.id=p.campaign_id AND c.audience_id=p.audience_id WHERE $archiveWhere",[$publication['audience_id']])->fetch_assoc()['n'];
-    $pages=max(1,(int)ceil($total/25));$page=max(1,min($pages,\Dnr\Http\RequestInput::positiveInt($_GET,'page')??1));
-    $entries=$conn->execute_query("SELECT p.public_key,p.title,c.sent_at FROM marketing_campaign_publications p JOIN marketing_campaigns c ON c.id=p.campaign_id AND c.audience_id=p.audience_id WHERE $archiveWhere ORDER BY c.sent_at DESC,p.id DESC LIMIT 25 OFFSET ?",[$publication['audience_id'],($page-1)*25])->fetch_all(MYSQLI_ASSOC);
+    $size=audiencePageSize($_GET);
+    $pages=max(1,(int)ceil($total/$size));
+    $page=($_GET['page_size_change']??null)==='per_page' ? 1 : min($pages,\Dnr\Http\RequestInput::positiveInt($_GET,'page')??1);
+    $entries=$conn->execute_query("SELECT p.public_key,p.title,c.sent_at FROM marketing_campaign_publications p JOIN marketing_campaigns c ON c.id=p.campaign_id AND c.audience_id=p.audience_id WHERE $archiveWhere ORDER BY c.sent_at DESC,p.id DESC LIMIT ? OFFSET ?",[$publication['audience_id'],$size,($page-1)*$size])->fetch_all(MYSQLI_ASSOC);
 }
 ?><!doctype html><html lang="en">
 <?php
-ob_start();renderPageHead($archive?'Email Archive':$publication['title'],['styles'=>['assets/css/pages/audience.min.css']]);$head=(string)ob_get_clean();
+ob_start();renderPageHead($archive?'Email Archive':$publication['title'],[
+    'styles'=>['assets/css/pages/audience.min.css'],
+    'scripts'=>$archive ? ['assets/js/audience-public.min.js'] : [],
+]);$head=(string)ob_get_clean();
 $meta='<meta property="og:type" content="article"><meta property="og:title" content="'.$h($publication['title']).'"><meta property="og:description" content="'.$h($publication['description']).'"><meta name="description" content="'.$h($publication['description']).'">';
 try{$publicBase=currentAccountPublicUrl();}catch(InvalidArgumentException){$publicBase='';}
 if($publicBase!==''&&!$archive){$meta.='<meta property="og:url" content="'.$h($publicBase.'/audience_campaign_public.php?key='.$key).'">';if($publication['image_data']!=='')$meta.='<meta property="og:image" content="'.$h($publicBase.'/audience_campaign_public.php?key='.$key.'&image=1').'">';}
 echo str_replace('</head>',$meta.'</head>',$head);
 ?>
 <body class="audience-app campaign-public"><main>
-<?php if($archive): ?><h1>Email Archive</h1><?php foreach($entries as$item): ?><article><time><?= $h(substr($item['sent_at']??'',0,10)) ?></time><h2><a href="?key=<?= $h($item['public_key']) ?>"><?= $h($item['title']) ?></a></h2></article><?php endforeach; ?><?php if(!$entries): ?><p>No published emails in this archive.</p><?php endif; ?><nav class="campaign-pagination" aria-label="Archive Pages"><?php if($page>1): ?><a href="?<?= $archiveParam ?>=<?= $h($key) ?>&amp;page=<?= $page-1 ?>">Previous</a><?php endif; ?><span>Page <?= $page ?> of <?= $pages ?></span><?php if($page<$pages): ?><a href="?<?= $archiveParam ?>=<?= $h($key) ?>&amp;page=<?= $page+1 ?>">Next</a><?php endif; ?></nav>
+<?php if($archive): ?>
+    <h1>Email Archive</h1>
+    <?php foreach($entries as $item): ?>
+        <article><time><?= $h(substr($item['sent_at']??'',0,10)) ?></time><h2><a href="?key=<?= $h($item['public_key']) ?>"><?= $h($item['title']) ?></a></h2></article>
+    <?php endforeach; ?>
+    <?php if(!$entries): ?><p>No published emails in this archive.</p><?php endif; ?>
+    <?php audiencePagination([
+        'total'=>$total, 'page'=>$page, 'size'=>$size, 'label'=>'Archive Pages',
+        'params'=>[$archiveParam=>$key],
+        'url'=>static fn(array $params)=>'audience_campaign_public.php?'.http_build_query($params),
+    ]); ?>
 <?php else: ?><header><h1><?= $h($publication['title']) ?></h1><a href="?archive=<?= $h($key) ?>">Past Emails</a></header><p><?= $h($publication['description']) ?></p><iframe title="Email Browser Version" sandbox="" referrerpolicy="no-referrer" srcdoc="<?= $h(audienceDesignPreviewSource($publication['html'],$nonce)) ?>"></iframe><p class="audience-help">To manage your subscription, use the links in the email you received.</p><?php endif; ?>
 </main></body></html>

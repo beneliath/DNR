@@ -174,8 +174,8 @@ function givingScheduleProjections(array $rows, DateTimeImmutable $now): array
 
 function givingSchedules(AudienceStore $store, ?int $contact = null, bool $includeUnmatched = false, ?DateTimeImmutable $now = null): array
 {
-    $rows = $store->all("SELECT r.status,r.amount_cents,r.cadence,r.started_at,r.next_at,r.designations,r.previous_cents,r.changed_at,
-        c.id contact_id,COALESCE(NULLIF(TRIM(CONCAT(c.first_name,' ',c.last_name)),''),c.email) donor
+    $rows = $store->all("SELECT r.status,r.profile_id,r.amount_cents,r.cadence,r.started_at,r.next_at,r.designations,r.previous_cents,r.changed_at,
+        c.id contact_id,COALESCE(NULLIF(TRIM(CONCAT(c.first_name,' ',c.last_name)),''),c.email,CONCAT('Subsplash Donor #',c.id)) donor
         FROM marketing_giving_schedules r LEFT JOIN marketing_contacts c ON c.id=r.contact_id AND c.audience_id=r.audience_id AND c.deleted_at IS NULL
         WHERE r.audience_id=? AND r.published=1 AND r.fresh=1".
         ($includeUnmatched ? '' : ' AND c.id IS NOT NULL').
@@ -183,6 +183,72 @@ function givingSchedules(AudienceStore $store, ?int $contact = null, bool $inclu
     $state = $store->one('SELECT stats_json FROM marketing_subsplash_state WHERE audience_id=?',[$store->audienceId]);
     $available = $rows || !empty(audienceJson($state['stats_json'] ?? '{}')['schedules']);
     return ['available'=>$available] + givingScheduleProjections($rows,$now ?? new DateTimeImmutable());
+}
+
+/** A stable unmatched profile is a donor, but anonymous gifts cannot form a pattern. */
+function givingDonorKey(array $row): int|string|null
+{
+    return $row['id'] ?? (isset($row['unmatched_profile']) ? 'profile:'.$row['unmatched_profile'] : null);
+}
+
+/** One pass over posted payments. Every threshold includes more frequent donors once.
+ * Only the most recent 12 complete months contribute money to the forecast. */
+function givingManualRecurringTotals(iterable $payments, iterable $schedules, DateTimeImmutable $asOf): array
+{
+    [$start,$end] = audienceManualRecurringWindow($asOf);
+    $previous = $start->modify('-1 year')->setTime(0, 0);
+    $zone = $asOf->getTimezone();
+    $monthIndex = [];
+    for ($i=0; $i<12; ++$i) $monthIndex[$start->modify("+$i months")->format('Y-m')] = $i;
+    $excluded = $months = $missingGross = $prior = $gross = [];
+    foreach ($schedules as $schedule) {
+        if ($schedule['status'] !== 'active') continue;
+        if (isset($schedule['contact_id'])) $excluded[$schedule['contact_id']] = true;
+        if (isset($schedule['profile_id'])) $excluded['profile:'.$schedule['profile_id']] = true;
+    }
+    $utc = new DateTimeZone('UTC');
+    foreach ($payments as $payment) {
+        $id = givingDonorKey($payment);
+        if ($id === null || isset($excluded[$id]) || !in_array($payment['frequency'],['one_time','recurring'],true)) continue;
+        $date = (new DateTimeImmutable($payment['donated_at'], $utc))->setTimezone($zone);
+        if ($date < $previous || $date >= $end) continue;
+        if ($date < $start) {
+            // Only an exclusively one-time prior year establishes a two-year pattern.
+            $prior[$id] = ($prior[$id] ?? true) && $payment['frequency'] === 'one_time';
+            continue;
+        }
+        if ($payment['frequency'] === 'recurring') {
+            $excluded[$id] = true;
+            unset($months[$id]);
+            continue;
+        }
+        $months[$id][$monthIndex[$date->format('Y-m')]] = true;
+        if ($payment['gross_cents'] === null) $missingGross[$id] = true;
+        $gross[$id] = ($gross[$id] ?? 0) + (int)$payment['gross_cents'];
+    }
+    $totals = array_fill_keys(GIVING_MANUAL_FREQUENCIES, []);
+    foreach ($months as $id => $active) {
+        $annual = isset($missingGross[$id]) ? null : $gross[$id];
+        $quarters = [];
+        foreach ($active as $month=>$_) $quarters[intdiv($month,3)] = true;
+        if (count($active) === 12) $totals['monthly'][$id] = $annual;
+        if (count($quarters) === 4) $totals['quarterly'][$id] = $annual;
+        if (count($quarters) === 4 || !empty($prior[$id])) $totals['annually'][$id] = $annual;
+    }
+    return $totals;
+}
+
+/** The projections and the gift-detail badges share the same donor groups. */
+function givingManualRecurringDonors(AudienceStore $store, DateTimeImmutable $today, string $source,
+    array $params, string $profile, string $pending, ?array $schedules = null): array
+{
+    [$start,$end] = audienceManualRecurringWindow($today);
+    $schedules ??= $store->all("SELECT contact_id,profile_id,status FROM marketing_giving_schedules
+        WHERE audience_id=? AND published=1 AND fresh=1 AND status='active'", [$store->audienceId]);
+    $payments = $store->db->execute_query("SELECT c.id,$profile AS unmatched_profile,d.donated_at,d.frequency,d.gross_cents
+        $source AND d.donated_at>=? AND d.donated_at<? AND NOT ($pending) AND d.frequency IN ('one_time','recurring')",
+        [...$params,audienceGivingRuleInstant($start->modify('-1 year')->setTime(0, 0)),audienceGivingRuleInstant($end)]);
+    return givingManualRecurringTotals($payments,$schedules,$today);
 }
 
 /** Supplement the ledger only from the last completed Subsplash snapshot. */
@@ -237,7 +303,7 @@ function givingPeriodBounds(array $w): array
 function givingDonorName(array $row): string
 {
     if ($row['id'] === null) return $row['unmatched_profile'] === null ? 'Anonymous' : 'Unmatched Subsplash donor';
-    return trim($row['first_name'].' '.$row['last_name']) ?: $row['email'];
+    return trim($row['first_name'].' '.$row['last_name']) ?: ($row['email'] ?? 'Subsplash Donor #'.$row['id']);
 }
 
 /** Limit the selected calendar day or month to the dates actually plotted. */
@@ -265,10 +331,17 @@ function givingTrendGifts(AudienceStore $store, array $w, string $bin, string $b
     $details = audienceGivingAnalyticsInstalled($store->db);
     [$source,$params,$profile,$columns,$pending] = givingDashboardSource($store, $w['scope']==='subsplash', $details);
     $grossOnly = $basis === 'gross' ? ($details ? ' AND d.gross_cents IS NOT NULL AND d.fee_cents IS NOT NULL' : ' AND FALSE') : '';
+    // Older snapshots skipped donors without an address. Never infer this from an unmatched gift alone.
+    $legacyMissing = $w['scope']==='subsplash' && $profile!=='NULL';
+    $missing = $legacyMissing ? "EXISTS (SELECT 1 FROM marketing_subsplash_profiles sp
+        WHERE sp.audience_id=? AND sp.remote_id=$profile AND sp.contact_id IS NULL
+            AND sp.reason='The donor has no valid primary email in Subsplash.')" : '0';
+    $rowParams = $legacyMissing ? [$store->audienceId,...$params] : $params;
     $rows = $store->all("SELECT c.id,c.first_name,c.last_name,c.email,$profile AS unmatched_profile,d.id AS donation_id,
+        IF(c.id IS NULL,$missing,c.email IS NULL) no_email,
         d.donated_at,CAST(d.amount*100 AS UNSIGNED) cents,$pending AS pending_ach $columns
         $source AND d.donated_at>=? AND d.donated_at<? $grossOnly
-        ORDER BY d.donated_at DESC,c.last_name,c.first_name,c.id,d.id DESC,cents DESC", [...$params,$start,$end]);
+        ORDER BY d.donated_at DESC,c.last_name,c.first_name,c.id,d.id DESC,cents DESC", [...$rowParams,$start,$end]);
 
     // Thank-you mail belongs to the donor across the selected range, even when sent after the plotted day.
     $thanked = $rows ? $store->sentDonorEmails(...givingPeriodBounds($w))['byRecipient'] : [];
@@ -282,12 +355,19 @@ function givingTrendGifts(AudienceStore $store, array $w, string $bin, string $b
         $conditions[] = $field.' IN ('.implode(',',array_fill(0,count($ids),'?')).')';
         array_push($params,...$ids);
     }
-    $donorKey = static fn($row) => $row['id'] ?? 'profile:'.$row['unmatched_profile'];
+    $manual = [];
     if ($conditions) {
         $where = implode(' OR ', $conditions);
         $totals = $store->all("SELECT c.id,$profile AS unmatched_profile,SUM(d.amount)*100 cents
             $source AND NOT ($pending) AND ($where) GROUP BY c.id,unmatched_profile", $params);
-        foreach ($totals as $row) $lifetime[$donorKey($row)] = (int)$row['cents'];
+        foreach ($totals as $row) $lifetime[givingDonorKey($row)] = (int)$row['cents'];
+        if ($details) {
+            $groups = givingManualRecurringDonors($store,$w['today'],"$source AND ($where)",$params,$profile,$pending);
+            // Groups are cumulative. The first match is the donor's most frequent pattern.
+            foreach (GIVING_MANUAL_FREQUENCIES as $frequency) {
+                foreach ($groups[$frequency] as $key=>$_) $manual[$key] ??= $frequency;
+            }
+        }
     }
 
     $zone = $w['today']->getTimezone();
@@ -299,20 +379,24 @@ function givingTrendGifts(AudienceStore $store, array $w, string $bin, string $b
         $net += (int)$row['cents'];
         $amount = isset($row['gross_cents'],$row['fee_cents']) ? (int)$row['gross_cents'] : null;
         if ($amount !== null) { ++$known; $gross += $amount; }
-        $anonymous = $row['id']===null && $row['unmatched_profile']===null;
+        $donor = givingDonorKey($row);
+        $recurring = ($row['frequency'] ?? null)==='recurring';
+        $manualFrequency = !$recurring && $donor!==null ? ($manual[$donor] ?? null) : null;
         $wasThanked = $row['id']!==null && isset($thanked[$row['id']]);
         if ($row['id']!==null && !$wasThanked) $hasUnthanked = true;
         $gifts[] = [
             'contact_id'=>$row['id']===null ? null : (int)$row['id'],
             'donation_id'=>$row['donation_id']===null ? null : (int)$row['donation_id'],
-            'recurring'=>($row['frequency'] ?? null)==='recurring',
+            'recurring'=>$recurring,
+            'manually_recurring'=>$manualFrequency!==null, 'manual_frequency'=>$manualFrequency,
             'thanked'=>$wasThanked,
+            'no_email'=>(bool)$row['no_email'],
             'unmatched'=>$row['id']===null && $row['unmatched_profile']!==null,
             'name'=>givingDonorName($row),
             'timestamp'=>(new DateTimeImmutable($row['donated_at'],$utc))->setTimezone($zone)->format('M j, Y, g:i:s A T'),
             'method'=>$row['pending_ach'] ? 'ACH (pending)' : (GIVING_PAYMENT_METHODS[$row['payment_method'] ?? 'unknown'] ?? 'Unknown'),
             'net'=>givingUsd((int)$row['cents']), 'gross'=>givingUsd($amount),
-            'lifetime'=>givingUsd($anonymous ? null : ($lifetime[$donorKey($row)] ?? 0)),
+            'lifetime'=>givingUsd($donor===null ? null : ($lifetime[$donor] ?? 0)),
         ];
     }
     // Match the displayed gifts, but use the same full-period mail rule as the envelope.
@@ -356,6 +440,13 @@ function givingDashboard(AudienceStore $store, array $w, ?array $thankYouList = 
     [$from,$to,$month,$year,$now] = array_map('audienceGivingRuleInstant',[
         $w['from'],$w['to']->modify('+1 day'),
         $w['today']->modify('first day of this month'),$w['today']->modify('first day of January this year'),$w['now']->modify('+1 second')]);
+    $manualRecurring = null;
+    if ($details) {
+        $manual = givingManualRecurringDonors($store,$w['today'],$source,$params,$profile,$pending,$schedules['rows']);
+        $manualRecurring = array_map(static fn(array $donors) => [
+            'count'=>count($donors), 'forecast'=>array_sum($donors), 'unknown'=>count(array_keys($donors,null,true)),
+        ], $manual);
+    }
     $thankYouEmails = $store->sentDonorEmails($start, $end, $thankYouList);
     $lastSync = subsplashInstalled($store->db) ? ($store->one(
         'SELECT last_success_at FROM marketing_subsplash_state WHERE audience_id=?',[$store->audienceId])['last_success_at'] ?? null) : null;
@@ -514,6 +605,6 @@ function givingDashboard(AudienceStore $store, array $w, ?array $thankYouList = 
     $retention = $priorDonors ? round(count($cohorts['retained'])*100/$priorDonors,1) : null;
     $recurringDonors = $details ? count($recurringContacts) : null;
     return compact('priorRetention','comparison','lastSync','summary','net','count','previous','priorCount','priorDonors','retention','cohorts','donors','timeline','grossTimeline','recurringDonors',
-        'paymentMethods','grossPaymentMethods','groups','gross','fees','known','funds','schedules','unmatchedCount','unmatchedNet','anonymousCount',
+        'paymentMethods','grossPaymentMethods','groups','gross','fees','known','funds','schedules','manualRecurring','unmatchedCount','unmatchedNet','anonymousCount',
         'pendingCount','pendingNet','thankYouEmails','donorShares');
 }

@@ -342,6 +342,19 @@ class BaselineRefreshTest(unittest.TestCase):
         for current in ['',baseline.replace('a'*64,'b'*64),baseline.replace('applied','applying'),baseline+'\n20261015_mileage.sql\t'+'b'*64+'\tfailed']:
             with self.assertRaises(RuntimeError):migration_plan(baseline,current)
 
+    def test_missing_email_support_preserves_contacts_and_consent_checks(self):
+        self.assertIn('marketing_contacts',MESSAGE_MONKEY_TABLES)
+        self.assertIn('marketing_subsplash_profiles',refresh_operator.CLEAR_TABLES)
+        ledger='20261226_subsplash_donors_without_email.sql\t'+'a'*64+'\tapplied'
+        with patch.object(refresh_operator,'query',return_value='1\t1\taudience_id,email') as query:
+            refresh_operator.check_donor_email_schema('fixture','')
+            query.assert_not_called()
+            refresh_operator.check_donor_email_schema('fixture',ledger)
+            for invalid in ['0\t1\taudience_id,email','1\t0\taudience_id,email','1\t1\temail']:
+                query.return_value=invalid
+                with self.assertRaisesRegex(RuntimeError,'donor email'):
+                    refresh_operator.check_donor_email_schema('fixture',ledger)
+
     def test_message_monkey_read_indexes_preserve_existing_refresh_tables(self):
         indexes=refresh_operator.MESSAGE_MONKEY_READ_INDEXES
         self.assertLessEqual({table for table,name in indexes},set(MESSAGE_MONKEY_TABLES))

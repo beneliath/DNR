@@ -113,7 +113,11 @@ audienceHttpExpect($reviewer($thumbPath.$photoCampaign)['status']===404,'Permane
 $c2publicPage=$c2anon($c2public);audienceHttpExpect($c2publicPage['status']===200&&str_contains($c2publicPage['body'],'og:title')&&str_contains($c2publicPage['body'],'Public fixture title'),'Anonymous sent browser version and social metadata');
 audienceHttpExpect(preg_match("/style-src [^;]*'nonce-/",$c2publicPage['headers'])===1&&str_contains($c2publicPage['body'],'sandbox=""'),'Public email retains nonce styles and script-disabled frame');
 audienceHttpExpect(!str_contains($c2publication['html'],'*|UNSUB|*')&&!str_contains($c2publication['html'],'completion-subscriber@example.test'),'Public snapshot has no recipient identity or unsubscribe token');
-audienceHttpExpect($c2anon('audience_campaign_public.php?archive='.$c2publication['public_key'])['status']===200,'Public archive accessible');
+$c2archive=$c2anon('audience_campaign_public.php?archive='.$c2publication['public_key'].'&per_page=10');
+audienceHttpExpect($c2archive['status']===200&&str_contains($c2archive['body'],'data-mm-pagination')
+    &&str_contains($c2archive['body'],'name="archive" value="'.$c2publication['public_key'].'"')
+    &&str_contains($c2archive['body'],'<option value="10" selected>')
+    &&str_contains($c2archive['body'],'audience-public.min.js'),'Public archive keeps the publication and selected page size in the shared pager');
 audienceHttpExpect($c2anon('audience_campaign_public.php?key=invalid')['status']===404,'Invalid public key rejected');
 $campaignStore->saveCampaignPublication($c2id,$c2version+1,['enabled'=>'0'],$c2audience);audienceHttpExpect($c2anon($c2public)['status']===404,'Revoking publication removes anonymous access');
 $c2beforeVip=$campaignStore->person($c2person);$c2reject(fn()=>$campaignStore->mutatePerson($c2person,(int)$c2beforeVip['version'],'vip'),'VIP designation action removed');

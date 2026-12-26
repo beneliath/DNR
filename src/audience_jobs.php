@@ -6,7 +6,7 @@ require_once __DIR__ . '/audience_export.php';
 trait AudienceJobs
 {
     /** Called inside contact deletion's transaction; never match another identity by substring. */
-    private function redactPersonJobs(int $personId,string $email):void
+    private function redactPersonJobs(int $personId,?string $email):void
     {
         $clear="payload_json=JSON_OBJECT(),result_json=NULL,error_message='Connection data removed',state='skipped'";
         // A previously downloaded snapshot cannot remain available after erasure.
@@ -16,6 +16,7 @@ trait AudienceJobs
             WHERE j.audience_id=? AND j.job_type='export' AND JSON_UNQUOTE(JSON_EXTRACT(j.params_json,'$.export_format'))='mailchimp'
             AND EXISTS(SELECT 1 FROM marketing_job_items i WHERE i.job_id=j.id AND i.contact_id=?)",[$this->audienceId,$personId]);
         $this->write("UPDATE marketing_job_items i JOIN marketing_jobs j ON j.id=i.job_id SET i.payload_json=JSON_OBJECT(),i.result_json=NULL,i.error_message='Connection data removed',i.state='skipped' WHERE j.audience_id=? AND i.contact_id=?",[$this->audienceId,$personId]);
+        if ($email === null) return;
         // Unprocessed imports have no contact ID yet. JSON_SEARCH only narrows the
         // candidates; the decoded, mapped email must match exactly before erasure.
         $pattern='%'.str_replace(['!','%','_'],['!!','!%','!_'],$email).'%';$cursor=0;

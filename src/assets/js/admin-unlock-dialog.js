@@ -56,6 +56,8 @@
         code.value = '';
         submit.disabled = true;
         dialog.showModal();
+        // Focus once on open. A delayed status response must not interrupt code entry.
+        password.focus({ preventScroll: true });
         const finishFeedback = window.DnrButtonFeedback?.begin(submit, 'Checking Access…');
         stopChecking = finishFeedback;
         fetchStatus().then(status => {
@@ -63,7 +65,6 @@
             if (status.unlocked === true) { finish(true); return; }
             csrf.value = status.csrf_token;
             submit.disabled = false;
-            password.focus({ preventScroll: true });
         }).catch(() => {
             if (current !== revision) return;
             error.textContent = 'Unable to check administrator access. Close this dialog and try again.';

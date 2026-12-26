@@ -110,6 +110,14 @@ $givingSegmentsPage = $editor('audience.php?view=segments');
 preg_match('/<script type="application\/json" id="audience-config">(.*?)<\/script>/s', $givingSegmentsPage['body'], $givingConfigMatch);
 $givingConfig = json_decode($givingConfigMatch[1], true, flags: JSON_THROW_ON_ERROR);
 audienceHttpExpect($givingConfig['catalog']['giving:date']['default_timezone'] === 'America/Chicago' && isset($givingConfig['operators']['giving_change']['increased']), 'Segment builder uses the profile timezone and exposes giving operators');
+$manualDonors = ['match'=>'all','rules'=>[['field'=>'giving:manual_recurring','operator'=>'as_of','value'=>'2026-12-15','timezone'=>'America/Chicago']]];
+$manualList = $editor('audience.php?view=contacts&archived=all&rules='.rawurlencode(json_encode($manualDonors)));
+audienceHttpExpect($manualList['status']===200 && str_contains($manualList['body'],'Manually recurring donors · Monthly · Dec 2025 – Nov 2026')
+    && isset($givingConfig['operators']['giving_manual_recurring']['as_of']), 'Connections shows the manual donation window and the filter is editable');
+$manualDonors['rules'][0]['operator']='annually';
+$annualList=$editor('audience.php?view=contacts&archived=all&rules='.rawurlencode(json_encode($manualDonors)));
+audienceHttpExpect($annualList['status']===200 && str_contains($annualList['body'],'Manually recurring donors · Annually · Dec 2024 – Nov 2026')
+    && count($givingConfig['operators']['giving_manual_recurring'])===3,'Manual giving frequency is editable and the annual test uses two years');
 $givingFilteredPage = $editor('audience.php?segment='.$givingSegment['id']);
 audienceHttpExpect($givingFilteredPage['status'] === 200 && str_contains($givingFilteredPage['body'], $givingStore->person($givingPerson)['email']), 'Saved giving segment lists its matching connection');
 $givingInvalidRules = $givingRules;
