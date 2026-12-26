@@ -170,6 +170,8 @@ html body .short-link-report .stats-legend button:hover, html body .short-link-r
 .stats-table-scroll { max-height: 280px; overflow: auto; margin-top: .6rem; border: 1px solid var(--border); border-radius: 6px; }
 .stats-table-scroll table { width: 100%; border-collapse: collapse; font-size: .8rem; margin: 0; }
 .stats-table-scroll th, .stats-table-scroll td { padding: .65rem .7rem; border-bottom: 1px solid var(--border); }
+.stats-table-scroll tbody tr:last-child > :is(th, td),
+.stats-table-scroll table:not(:has(tbody tr)) th { border-bottom: 0; }
 .stats-table-scroll th { text-align: left; overflow-wrap: anywhere; }
 .stats-table-scroll tbody th { font-weight: 400; }
 .stats-table-scroll td { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }

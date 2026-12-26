@@ -77,6 +77,18 @@ function calendar(month,day='') {
         const trigger = cell('2026-10-13').locator('.calendar-day-toggle');
         const panel = page.locator('#calendar-day-popover');
         await trigger.waitFor();
+        await page.waitForFunction(() => {
+            const first = document.querySelector('.calendar-month-table time[datetime="2026-10-01"]').closest('tr');
+            return first.parentElement.rows.length >= first.sectionRowIndex + 6;
+        });
+        const bottomGap = await cell('2026-10-01').evaluate(day => {
+            const first = day.closest('tr');
+            const last = first.parentElement.rows[first.sectionRowIndex + 5].cells[0];
+            const viewport = day.closest('.calendar-month-scroll');
+            const frame = viewport.getBoundingClientRect().bottom - parseFloat(getComputedStyle(viewport).borderBottomWidth);
+            return frame - (last.getBoundingClientRect().bottom - parseFloat(getComputedStyle(last).borderBottomWidth));
+        });
+        assert.ok(Math.abs(bottomGap) < 0.5, 'Six full weeks end at the frame without a second divider');
         const media = cell('2026-10-12').locator('.calendar-event-media');
         assert.equal(await media.getAttribute('href'), 'media.php?id=4');
         assert.match(await page.locator('.calendar-view-filter-media').getAttribute('href'), /show=media/);

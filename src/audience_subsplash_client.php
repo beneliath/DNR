@@ -162,7 +162,10 @@ function subsplashGift(array $row, string $org): array
         || $money['value'] > 999999999999 || $fee['value'] > $money['value']) throw new SubsplashException('Subsplash returned an invalid donation amount.');
     $net = $money['value'] - $fee['value'];
     if ($net === 0) { $gift['reason'] = 'The donation has no positive net amount.'; return $gift; }
-    $profile = $row['_embedded']['profile']['id'] ?? null;
+    if (isset($embedded['profile']['org_key']) && $embedded['profile']['org_key'] !== $org) {
+        throw new SubsplashException('Subsplash returned a donation owner for a different organization.');
+    }
+    $profile = $embedded['profile']['id'] ?? null;
     // A gift can lack a donor. Keep its financial details in the snapshot.
     // Publication to a connection still requires a matched profile.
     if ($profile !== null) $gift['profile_id'] = subsplashUuid($profile);

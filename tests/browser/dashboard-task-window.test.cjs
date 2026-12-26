@@ -1,7 +1,6 @@
 'use strict';
-// Optional browser regression: actual My Tasks markup, with no database or sign-in.
+// Exercise the dashboard lists using the real panel markup without a database or sign-in.
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { chromium } = require(process.env.DNR_PLAYWRIGHT_MODULE || 'playwright');
@@ -50,15 +49,13 @@ function panel(count) {
         page.on('pageerror', error => errors.push(error.message));
         await page.route('http://dashboard.test/**', route => {
             const url = new URL(route.request().url());
-            if (url.pathname.startsWith('/assets/')) {
-                const file = path.join(root, 'src', url.pathname);
-                return route.fulfill({ body: fs.readFileSync(file), contentType: file.endsWith('.css') ? 'text/css' : 'text/javascript' });
-            }
+            if (url.pathname.startsWith('/assets/')) return route.fulfill({ path: path.join(root, 'src', url.pathname) });
             return route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!doctype html><html><head>'
                 + '<meta name="viewport" content="width=device-width,initial-scale=1">'
                 + '<link rel="stylesheet" href="assets/css/style.min.css"><link rel="stylesheet" href="assets/css/modern.min.css">'
                 + '<link rel="stylesheet" href="assets/css/pages/dashboard.min.css">'
-                + '<link rel="stylesheet" href="assets/css/pages/native-selects.min.css"></head><body class="dashboard-body">'
+                + '<link rel="stylesheet" href="assets/css/pages/native-selects.min.css">'
+                + '<link rel="stylesheet" href="assets/css/pages/workspace.min.css"></head><body class="dashboard-body">'
                 + '<main class="container dashboard-page">' + panel(Number(url.searchParams.get('count')))
                 + '</main><script src="assets/js/task-attention.min.js"></script></body></html>' });
         });
@@ -111,16 +108,39 @@ function panel(count) {
                     assert.ok(Math.abs(leftBounds.height - rightBounds.height) < 1, `${left} and ${right} show the same four-row height`);
                 }
             }
+            if (count === 4) {
+                // Leave just one entry opposite a full list, in each direction.
+                for (const id of ['event-readiness', 'financial-closeouts']) {
+                    const short = page.locator(`#${id} ul`);
+                    const others = short.locator('li:not(:first-child)');
+                    await others.evaluateAll(rows => rows.forEach(row => row.style.display = 'none'));
+                    await short.locator('li').first().hover();
+                    await checkAttentionPanels();
+                    assert.equal(await short.evaluate(ul => ul.getBoundingClientRect().bottom -
+                        ul.firstElementChild.getBoundingClientRect().bottom), 0, `${id} hover fills the list to its bottom edge`);
+                    await others.evaluateAll(rows => rows.forEach(row => row.style.removeProperty('display')));
+                }
+            }
         }
         await page.locator('summary').click();
-        for (const id of ['upcoming-engagements', 'event-readiness', 'financial-closeouts', 'booking-inquiries']) {
+        for (const id of ['my-work', 'upcoming-engagements', 'event-readiness', 'financial-closeouts', 'booking-inquiries']) {
             const list = page.locator(`#${id} ul`);
+            await list.evaluate(item => { item.scrollTop = 0; });
             await page.waitForFunction(id => {
                 const item = document.querySelector(`#${id} ul`);
                 return Math.abs(item.children[3].getBoundingClientRect().bottom - item.getBoundingClientRect().bottom) < 1.5;
             }, id);
             assert.equal(await list.locator('li').count(), 8);
             assert.equal(await list.getAttribute('tabindex'), '0');
+            const edges = await list.evaluate(ul => {
+                const [first, second, , fourth] = ul.children;
+                return {
+                    gap: second.getBoundingClientRect().top - first.getBoundingClientRect().bottom,
+                    border: getComputedStyle(fourth).borderBottomWidth,
+                    space: ul.getBoundingClientRect().bottom - fourth.getBoundingClientRect().bottom,
+                };
+            });
+            assert.deepEqual(edges, { gap: 1, border: '0px', space: 0 }, `${id} has a divider between rows and a single bottom edge`);
             await list.focus();
             const headingOffset = await list.evaluate(item => item.closest('.dashboard-panel').querySelector('.dashboard-panel-heading').getBoundingClientRect().top - item.getBoundingClientRect().top);
             await page.keyboard.press('End');
@@ -128,6 +148,8 @@ function panel(count) {
                 const item = document.querySelector(`#${id} ul`);
                 return item.scrollTop >= item.scrollHeight - item.clientHeight - 1;
             }, id);
+            assert.equal(await list.evaluate(ul => ul.getBoundingClientRect().bottom -
+                ul.lastElementChild.getBoundingClientRect().bottom), 0, `${id} ends flush with the last row`);
             const afterOffset = await list.evaluate(item => item.closest('.dashboard-panel').querySelector('.dashboard-panel-heading').getBoundingClientRect().top - item.getBoundingClientRect().top);
             assert.ok(Math.abs(afterOffset - headingOffset) < 1.5, `${id} header stays outside the scrolling list`);
         }

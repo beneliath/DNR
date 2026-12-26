@@ -8,8 +8,10 @@ function renderAudienceAnalytics(AudienceStore $store,array $audience,string $vi
     $url=static fn(array $p=[]):string=>'audience.php'.($p?'?'.http_build_query($p):'');
     if ($view==='analytics' && ($_GET['section'] ?? '')==='giving') {
         if (!$canManage) { http_response_code(403); exit('Forbidden.'); }
-        $saveGoals=$_SERVER['REQUEST_METHOD']==='POST' && !isset($_GET['api']) && ($_POST['action']??'')==='save_giving_goals';
-        if (!$saveGoals && !in_array($_SERVER['REQUEST_METHOD'],['GET','HEAD'],true)) { http_response_code(405); header('Allow: '.(isset($_GET['api'])?'GET, HEAD':'GET, HEAD, POST')); return; }
+        $reviewUnmatched=($_GET['review']??'')==='unmatched' && !isset($_GET['api']);
+        $readOnly=$reviewUnmatched || isset($_GET['api']);
+        $saveGoals=$_SERVER['REQUEST_METHOD']==='POST' && !$readOnly && ($_POST['action']??'')==='save_giving_goals';
+        if (!$saveGoals && !in_array($_SERVER['REQUEST_METHOD'],['GET','HEAD'],true)) { http_response_code(405); header('Allow: '.($readOnly?'GET, HEAD':'GET, HEAD, POST')); return; }
         require_once __DIR__.'/audience_giving_dashboard.php';
         header('Cache-Control: no-store');
         if ($saveGoals) requireValidCsrfToken();
@@ -54,10 +56,23 @@ function renderAudienceAnalytics(AudienceStore $store,array $audience,string $vi
             return;
         }
         // Keep the checkpoint, its gifts and the published contact links consistent across a sync.
-        $thankYouList=($_GET['cohort'] ?? '')==='thank_you' ? $_GET : null;
-        $givingData=$store->transaction(static fn()=>givingDashboard($store,$givingWindow,$thankYouList));
-        $givingFunds=$givingData['funds'];
-        $section='giving'; $pageTitle='Giving Dashboard';
+        $section='giving';
+        if ($reviewUnmatched) {
+            require_once __DIR__.'/audience_giving_review.php';
+            $pageTitle='Unmatched Donors';
+            try {
+                $unmatchedReview=$store->transaction(static fn()=>givingUnmatchedReview($store,$givingWindow,$_GET,audienceCanConfigureSubsplash($canDelete)));
+            } catch (InvalidArgumentException $e) {
+                http_response_code(400);
+                $error=$e->getMessage();
+                $unmatchedReview=[];
+            }
+        } else {
+            $thankYouList=($_GET['cohort'] ?? '')==='thank_you' ? $_GET : null;
+            $givingData=$store->transaction(static fn()=>givingDashboard($store,$givingWindow,$thankYouList));
+            $givingFunds=$givingData['funds'];
+            $pageTitle='Giving Dashboard';
+        }
         $themeKey=currentAccountKey().':'.$actor.':'.$audienceId;
         $catalog=[]; $rules=['match'=>'all','rules'=>[]]; $filters=audienceListFilters([]); $segment=$job=null;
         $workspacePageTitle=applicationPageTitle($pageTitle);

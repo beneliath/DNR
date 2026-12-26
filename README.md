@@ -794,6 +794,19 @@ Select a linked row to open the donor’s **Giving** tab in a new browser
 tab with the posted gift highlighted. **Lifetime Giving** includes posted
 net gifts across all dates and excludes pending ACH payments.
 
+**Unmatched Subsplash Donor** means the gift has no verified link to a
+Connection. For example, a donor can delete their Subsplash account while
+the gift stays on record. The amount still counts when **Hide Non-Attributable
+Gifts** is off. Leave these gifts unassigned unless Subsplash identifies
+the owner. After a profile merge, the sync checks each donation ID again.
+It reconnects only the gifts Subsplash assigns to a verified profile.
+
+Editors and administrators can review processed gifts at
+`audience.php?view=analytics&section=giving&review=unmatched` by direct
+URL. Choose **Show All Dates** for the full history or **View Gifts** for
+one profile. Only administrators with Subsplash access can see and search
+provider IDs. The review is read-only.
+
 ### Estimating recurring giving
 
 Under **Recurring Gifts**, **Manually Recurring Donors** starts with
