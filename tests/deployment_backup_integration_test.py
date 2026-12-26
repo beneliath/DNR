@@ -12,6 +12,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'scripts'))
+from deploy_release_host import verified_backups
 from deployment_backup import create_verified_backup, fingerprint, migrate_isolated_restore, query
 
 
@@ -58,9 +59,21 @@ class DeploymentBackupIntegration(unittest.TestCase):
                 self.assertEqual(query(restored, 'SELECT COUNT(*) FROM dnr.release_rehearsal_fixture'), '0')
                 return {'fixture_migration': checksum}
 
-            receipt = create_verified_backup(container, image, os.environ['DNR_DEPLOYMENT_BACKUP_APP_IMAGE'],
-                commit, (ROOT / 'VERSION').read_text().strip(),
-                os.environ['DNR_DEPLOYMENT_BACKUP_PASSWORD_FILE'], Path(directory) / 'backups', restore_verifier=verify)
+            def backup(target):
+                return create_verified_backup(container, image, os.environ['DNR_DEPLOYMENT_BACKUP_APP_IMAGE'],
+                    commit, (ROOT / 'VERSION').read_text().strip(),
+                    os.environ['DNR_DEPLOYMENT_BACKUP_PASSWORD_FILE'], Path(directory) / target, restore_verifier=verify)
+
+            if os.getenv('DNR_DEPLOYMENT_BACKUP_BENCHMARK') == '1':
+                # Two independent encrypted archives and isolated restores of the same paused fixture.
+                receipt, members = verified_backups(lambda: backup('backups'), lambda: [
+                    {'account_key': 'fixture', 'backup': backup('member')}], ['fixture'], 2)
+                member = members[0]['backup']
+                self.assertNotEqual(receipt['backup_path'], member['backup_path'])
+                self.assertEqual(member['restore_qualification'], {'fixture_migration': checksum})
+                self.assertEqual(member['database_state'], receipt['database_state'])
+            else:
+                receipt = backup('backups')
             self.assertEqual(receipt['restore_qualification'], {'fixture_migration': checksum})
             self.assertEqual(query(container, "SELECT COUNT(*) FROM information_schema.tables "
                 "WHERE table_schema='dnr' AND table_name='release_rehearsal_fixture'"), '0')

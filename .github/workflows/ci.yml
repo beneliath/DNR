@@ -148,12 +148,13 @@ jobs:
 
   frontend-quality:
     runs-on: ubuntu-latest
-    # Browser dependency downloads can take over ten minutes on hosted runners.
+    # Cold starts preinstall all three engines. Reuse only a matching weekly image.
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          persist-credentials: false
+          fetch-depth: 1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
@@ -181,10 +182,33 @@ jobs:
       - run: composer install --no-interaction --no-progress --prefer-dist
       - name: Inventory standard, extended and environment-dependent browser tests
         run: node scripts/test-browser.mjs --inventory
-      - name: Install browsers for layout and interaction checks
-        run: npx playwright install --with-deps chromium webkit firefox
+      - name: Select weekly browser runtime
+        id: browser-week
+        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      - name: Restore preinstalled browser runtime
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        id: browsers
+        with:
+          path: ${{ runner.temp }}/browser-runtime.tar
+          key: browsers-${{ runner.os }}-${{ runner.arch }}-${{ steps.browser-week.outputs.week }}-${{ hashFiles('docker/browser-ci.Dockerfile', 'package.json', 'package-lock.json') }}
+      - name: Prepare browsers for layout and interaction checks
+        env:
+          CACHE_HIT: ${{ steps.browsers.outputs.cache-hit }}
+        run: |
+          if [ "$CACHE_HIT" = true ] && docker image load -i "$RUNNER_TEMP/browser-runtime.tar" \
+              && docker image inspect moed-browser-ci:local >/dev/null; then
+            exit 0
+          fi
+          docker build -f docker/browser-ci.Dockerfile -t moed-browser-ci:local .
+          if [ "$CACHE_HIT" != true ]; then
+            docker image save -o "$RUNNER_TEMP/browser-runtime.tar" moed-browser-ci:local
+          fi
       - name: Verify desktop and mobile fixtures
-        run: npm run test:browser
+        run: |
+          # Docker cannot create the nested tmpfs mount point inside a read-only checkout.
+          mkdir -p tmp
+          docker run --rm --init --pull=never --shm-size=2g --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp -e CI=true -v "$PWD:/workspace:ro" --tmpfs /workspace/tmp:mode=1777 moed-browser-ci:local
 
   mattermost-plugin:
     runs-on: ubuntu-latest
@@ -211,6 +235,26 @@ jobs:
       - name: Scan plugin dependencies
         working-directory: mattermost-plugin
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.7.0 ./...
+      # Package the tested plugin while the independent integration jobs finish.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Build plugin artifact
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          npm ci --no-audit
+          make -C mattermost-plugin dist
+          test "$(find mattermost-plugin/dist -maxdepth 1 -name '*.tar.gz' | wc -l)" -eq 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: tested-plugin-${{ github.sha }}
+          path: mattermost-plugin/dist/*.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
 
   # Keep every suite on both PRs and main. Only tests sharing a live
   # Compose project need to run in order. Other jobs use separate Docker hosts.
@@ -389,10 +433,6 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: mattermost-plugin/go.mod
-          cache-dependency-path: mattermost-plugin/go.sum
       - name: Log in to the image registry
         env:
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -405,11 +445,13 @@ jobs:
         run: python3 tests/deployment_guard_integration_test.py --image "$(cat release/ingress.digest)"
       - name: Scan images and retain software inventories
         run: sh scripts/scan_release_images.sh
-      - name: Build plugin artifact
-        run: |
-          npm ci --no-audit
-          make -C mattermost-plugin dist
-          cp mattermost-plugin/dist/*.tar.gz release/
+      - name: Collect tested plugin from this exact run and commit
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: tested-plugin-${{ github.sha }}
+          path: release
+      - name: Install release fixture dependencies
+        run: npm ci --no-audit
       - name: Exercise the exact application image
         run: |
           mkdir -p secrets backups
@@ -464,6 +506,7 @@ jobs:
       - name: Write qualified release manifest
         run: |
           plugin=$(find release -maxdepth 1 -name '*.tar.gz' -print)
+          test -n "$plugin" && test -f "$plugin"
           python3 scripts/release_manifest.py create --images release/images.json --plugin "$plugin" --run-id "$GITHUB_RUN_ID" --output release/manifest.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

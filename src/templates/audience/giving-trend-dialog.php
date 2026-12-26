@@ -5,8 +5,15 @@ $giftsUrl = $url(['view'=>'analytics','section'=>'giving','api'=>'trend_gifts','
 <dialog id="giving-trend-gifts" class="audience-wide-dialog" aria-labelledby="giving-trend-title" data-gifts-url="<?= $h($giftsUrl) ?>">
     <form method="dialog" class="dialog-heading">
         <h2 id="giving-trend-title">Gifts</h2>
-        <span class="giving-gift-legend"><span class="giving-recurring-badge" aria-hidden="true"></span>Recurring Gift</span>
-        <button type="submit" aria-label="Close" autofocus>×</button>
+        <a class="audience-button giving-segment-unthanked" target="_blank" rel="noopener" hidden
+            aria-description="Open matching connections in a new tab for donors shown here with no thank-you email during the selected period">Segment Unthanked <span aria-hidden="true">↗</span></a>
+        <div class="giving-gift-tools">
+            <span class="giving-gift-legend">
+                <span><span class="giving-recurring-badge" aria-hidden="true"></span>Recurring Gift</span>
+                <span title="Thank-you email sent to this donor during the selected period"><span class="giving-thanked-badge" aria-hidden="true"><?php audienceNavIcon('mail'); ?></span>Thanked</span>
+            </span>
+            <button type="submit" aria-label="Close" autofocus>×</button>
+        </div>
     </form>
     <p role="status"></p>
     <div class="giving-gift-list" hidden>

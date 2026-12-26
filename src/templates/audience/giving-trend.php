@@ -70,4 +70,15 @@ foreach (array_values($series) as $n=>[$qty,$amt]) {
     </div>
 </div>
 </div>
-<div class="giving-key"><span><?= $fmtDay($w['start']) ?></span><span><?= $fmtDay($w['end']) ?></span></div>
+<div class="giving-key giving-dates">
+    <div role="group" aria-label="Selected Period">
+        <time datetime="<?= $w['start']->format('Y-m-d') ?>"><?= $fmtDay($w['start']) ?></time>
+        <time datetime="<?= $w['end']->format('Y-m-d') ?>"><?= $fmtDay($w['end']) ?></time>
+    </div>
+    <?php if ($priorPath): ?>
+    <div class="giving-comparison-dates" role="group" aria-label="Comparison Period">
+        <time datetime="<?= $w['from']->format('Y-m-d') ?>"><?= $fmtDay($w['from']) ?></time>
+        <time datetime="<?= $w['to']->format('Y-m-d') ?>"><?= $fmtDay($w['to']) ?></time>
+    </div>
+    <?php endif; ?>
+</div>

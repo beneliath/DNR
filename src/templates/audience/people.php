@@ -23,7 +23,18 @@ elseif($rules['rules']){
     $singleRule=count($conditions)===1 ? ($conditions[0]??[]) : [];
     $reportDonors=$rules['match']==='all' && count($conditions)===2 && !isset($conditions[1]['rules'])
         && ($conditions[1]['field']??'')==='giving:history' && ($conditions[1]['operator']??'')==='ever';
-    if(!isset($singleRule['rules']) && ($singleRule['field']??'')==='giving:payment_method' && ($singleRule['period']??'')==='between'){
+    $unthanked=$rules['match']==='all' && count($conditions)===2
+        && ($conditions[0]['field']??'')==='giving:payment_method' && ($conditions[0]['value']??'')==='any'
+        && ($conditions[0]['period']??'')==='between' && ($conditions[1]['field']??'')==='giving:thank_you'
+        && ($conditions[1]['operator']??'')==='not_between';
+    if($unthanked){
+        [$gift,$thanks]=$conditions;
+        $filterLabel='Unthanked donors · '.($gift['operator']==='gross'?'Gross gifts':'Gifts').' '.$gift['start_date'];
+        if($gift['start_date']!==$gift['end_date'])$filterLabel.=' – '.$gift['end_date'];
+        if($gift['start_date']!==$thanks['value'] || $gift['end_date']!==$thanks['end_date']){
+            $filterLabel.=' · No thank-you '.$thanks['value'].' – '.$thanks['end_date'];
+        }
+    }elseif(!isset($singleRule['rules']) && ($singleRule['field']??'')==='giving:payment_method' && ($singleRule['period']??'')==='between'){
         $method=audienceText($singleRule,'value',100);
         $filterLabel=$method==='any'?'All donors':GIVING_PAYMENT_METHODS[$method].' donors';
         if($singleRule['operator']==='gross')$filterLabel.=' · Gross';
