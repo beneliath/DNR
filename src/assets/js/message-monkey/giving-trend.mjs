@@ -1,6 +1,8 @@
 export function initializeGivingTrend(showComparison = true) {
     const dialog = document.getElementById('giving-trend-gifts');
     if (!dialog) return;
+    const previous = dialog.querySelector('[data-giving-previous]');
+    const next = dialog.querySelector('[data-giving-next]');
     const list = dialog.querySelector('.giving-gift-list');
     const status = dialog.querySelector('[role=status]');
     const segment = dialog.querySelector('.giving-segment-unthanked');
@@ -12,7 +14,7 @@ export function initializeGivingTrend(showComparison = true) {
         icon => [icon.dataset.frequency, icon]));
     const thanked = dialog.querySelector('.giving-gift-legend .giving-thanked-badge');
     const noEmail = dialog.querySelector('.giving-gift-legend .giving-no-email-badge');
-    let request;
+    let activeChart, request;
 
     // Gift rows can wrap, so use their actual edges before enabling the shared
     // end-of-row scroll snapping. Keep oversized cards freely scrollable.
@@ -61,15 +63,37 @@ export function initializeGivingTrend(showComparison = true) {
         event.target.closest('tr')?.querySelector('a')?.click();
     });
 
-    async function openGifts(bin, basis) {
+    previous.addEventListener('click', () => loadGifts(-1));
+    next.addEventListener('click', () => loadGifts(1));
+    dialog.addEventListener('keydown', event => {
+        if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        event.preventDefault();
+        loadGifts(event.key === 'ArrowLeft' ? -1 : 1);
+    });
+
+    function openGifts(chart) {
         if (dialog.open) return;
+        activeChart = chart;
+        loadGifts(0);
+    }
+
+    async function loadGifts(offset) {
+        const {bins, cursor, basis} = activeChart;
+        const index = cursor.valueAsNumber + offset;
+        const bin = bins[index];
+        if (!bin) return;
         clearGifts();
+        cursor.valueAsNumber = index;
+        // Keep keyboard focus on the arrow even when it reaches the range boundary.
+        previous.setAttribute('aria-disabled', String(index === 0));
+        next.setAttribute('aria-disabled', String(index === bins.length - 1));
         const url = new URL(dialog.dataset.giftsUrl, location.href);
         url.searchParams.set('bin', bin.dataset.bin);
         url.searchParams.set('trend_basis', basis);
         dialog.querySelector('h2').textContent = 'Gifts · ' + bin.dataset.date;
         status.textContent = 'Loading gifts…';
-        dialog.showModal();
+        if (!dialog.open) dialog.showModal();
         request = new AbortController();
         const {signal} = request;
         try {
@@ -163,6 +187,7 @@ function initializeChart(chart, openGifts) {
     const line = svg.querySelector('.amount-line');
     const sharedPoints = line.getAttribute('points');
     const cursor = chart.querySelector('input[type="range"]');
+    const selection = {bins, cursor, basis};
     const overlay = chart.querySelector('.giving-inspect');
     const date = overlay.querySelector('[data-giving-date]');
     const gifts = overlay.querySelector('[data-giving-gifts]');
@@ -220,7 +245,7 @@ function initializeChart(chart, openGifts) {
     chart.addEventListener('pointercancel', hide);
     chart.addEventListener('click', event => {
         inspect(event);
-        openGifts(active, basis);
+        openGifts(selection);
     });
     cursor.addEventListener('focus', () => show(cursor.valueAsNumber));
     cursor.addEventListener('input', () => show(cursor.valueAsNumber));
@@ -228,7 +253,7 @@ function initializeChart(chart, openGifts) {
     cursor.addEventListener('keydown', event => {
         if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();
-            openGifts(bins[cursor.valueAsNumber], basis);
+            openGifts(selection);
         }
     });
     const onKey = event => {

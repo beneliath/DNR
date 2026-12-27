@@ -149,7 +149,9 @@ elseif($rules['rules']){
     <?php foreach($rows as$row): $custom=audienceJson($row['custom_json']); $identity=$row['email'] ?? (trim($row['first_name'].' '.$row['last_name']) ?: 'Subsplash Donor #'.$row['id']); ?><tr data-connection-row>
         <?php if($canManage): ?><td class="selection-cell"><input type="checkbox" data-person-select value="<?= (int)$row['id'] ?>" aria-label="Select <?= $h($identity) ?>"></td><?php endif; ?>
         <?php foreach($columns as$key=>$label): ?><td data-column="<?= $h($key) ?>"<?= !in_array($key,$defaultConnectionColumns,true)?' hidden':'' ?>>
-            <?php if($key==='email'): ?><a data-connection-link href="<?= $h($url(['view'=>'contact','id'=>$row['id']])) ?>"><?= $h($identity) ?></a>
+            <?php if($key==='email'): ?>
+                <?php if(isset($connectionBadges[$row['id']])) audienceRecurringBadge($connectionBadges[$row['id']]); ?>
+                <a data-connection-link href="<?= $h($url(['view'=>'contact','id'=>$row['id']])) ?>"><?= $h($identity) ?></a>
                 <?php if(isset($cleanedReviews[$row['id']])): ?>
                     <a class="cleaned-review-badge" href="<?= $h($url(['view'=>'contact','id'=>$row['id']])) ?>" aria-label="Review <?= $h($row['email']) ?>">Review</a>
                 <?php endif; ?>

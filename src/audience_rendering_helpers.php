@@ -162,6 +162,17 @@ function audienceTooltip(string $label, bool $canConfigureSubsplash = false):str
     ];
     return ' data-audience-tooltip="'.htmlspecialchars($help[$label] ?? $label,ENT_QUOTES,'UTF-8').'"';
 }
+/** The Gifts legend labels its own icons. In Connections each badge stands alone. */
+function audienceRecurringBadge(string $frequency, bool $legend = false): void
+{
+    $automatic = $frequency === 'recurring';
+    if (!$automatic && !in_array($frequency,GIVING_MANUAL_FREQUENCIES,true)) return;
+    $label = $automatic ? 'Recurring Donor · Active Schedule' : 'Manually Recurring Donor · '.ucfirst($frequency);
+    $attributes = $legend ? 'aria-hidden="true"' : 'role="img" aria-label="'.$label.'" title="'.$label.'"';
+    if ($automatic) echo '<span class="giving-recurring-badge" '.$attributes.'></span>';
+    else echo '<span class="giving-manual-badge" data-frequency="'.$frequency.'" '.$attributes.'>'.$frequency[0].'</span>';
+}
+
 /** Sidebar icons use the reference normal/active pairs; action icons stay independent. */
 function audienceSidebarIcon(string $name): void
 {

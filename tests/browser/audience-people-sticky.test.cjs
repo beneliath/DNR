@@ -16,8 +16,22 @@ const root=path.resolve(__dirname,'../..');
    if(url.pathname==='/admin_unlock_status.php')return route.fulfill({contentType:'application/json',body:'{"unlocked":false}'});
    const file=path.join(root,'src',url.pathname);return fs.existsSync(file)&&fs.statSync(file).isFile()?route.fulfill({path:file}):route.fulfill({status:404,body:''});
   });
-  await page.goto('https://sticky.test/audience.php?fixture_role=admin');
+  await page.goto('https://sticky.test/audience.php?fixture_role=admin&fixture_badges=1');
   const scroll=page.getByRole('region',{name:'Connections Table',exact:true}),table=page.locator('[data-people-table]');
+  const identities=table.locator('td[data-column="email"]');
+  for (const [index,frequency] of [[0,'recurring'],[1,'monthly'],[2,'quarterly'],[3,'annually'],[22,'monthly']]) {
+   const cell=identities.nth(index),link=cell.locator('[data-connection-link]');
+   const badge=cell.getByRole('img',{name:frequency==='recurring'?'Recurring Donor · Active Schedule':'Manually Recurring Donor · '+frequency[0].toUpperCase()+frequency.slice(1)});
+   const box=await badge.boundingBox(),name=await link.boundingBox();
+   assert.equal(box.width,19);assert.equal(box.height,19);
+   assert(box.x+box.width<name.x,'The badge clears the email address or fallback name');
+   assert.equal(await badge.evaluate(el=>getComputedStyle(el).borderStyle),frequency==='recurring'?'none':'solid');
+   assert.equal(await badge.evaluate(el=>el.textContent||getComputedStyle(el,'::before').content),frequency==='recurring'?'"r"':frequency[0]);
+   assert.equal(await badge.getAttribute('title'),await badge.getAttribute('aria-label'));
+   checks+=6;
+  }
+  assert.equal(await identities.nth(4).getByRole('img').count(),0);
+  if(viewport.width>860)assert.equal((await identities.nth(4).locator('a').boundingBox()).x,(await identities.first().locator('a').boundingBox()).x);
   if(viewport.width===390){
    // Phone layouts intentionally scroll the document and render connection cards.
    // Desktop keeps the surrounding workspace fixed and scrolls only the table.

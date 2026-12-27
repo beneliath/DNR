@@ -566,10 +566,21 @@ html.dark-mode .giving-method-cash{--method-color:#ff5072}
 .giving-trend input[type=range]{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none;margin:0;padding:0}
 .giving-trend:has(:focus-visible){outline:2px solid var(--audience-link);outline-offset:4px}
 .giving-hit.is-active{fill:currentColor;opacity:.13}
-#giving-trend-gifts{width:1200px;max-width:calc(100vw - 32px);max-height:90dvh;overscroll-behavior:contain}
+#giving-trend-gifts{width:1200px;max-width:calc(100vw - 32px);max-height:90dvh;margin-block:5dvh auto;overscroll-behavior:contain}
 #giving-trend-gifts[open]{display:flex;flex-direction:column}
 #giving-trend-gifts .dialog-heading{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px 48px;margin-bottom:4px}
-#giving-trend-gifts .dialog-heading button{grid-column:-2;grid-row:1}
+#giving-trend-gifts .dialog-heading>button{grid-column:-2;grid-row:1}
+.giving-gift-navigation{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:10px;width:min(100%,352px)}
+.giving-gift-navigation h2{text-align:center;text-wrap:balance;font-variant-numeric:tabular-nums}
+#giving-trend-gifts .giving-gift-navigation button{
+  display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid var(--audience-control-border);
+  border-radius:8px;background:var(--audience-surface);color:var(--audience-link)
+}
+.giving-gift-navigation svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#giving-trend-gifts .giving-gift-navigation button[aria-disabled=true]{opacity:.4;cursor:not-allowed}
+#giving-trend-gifts .giving-gift-navigation button[aria-disabled=false]:is(:hover,:focus-visible){
+  background:var(--audience-action-hover-bg);border-color:var(--audience-action-hover-color);color:var(--audience-action-hover-color)
+}
 .giving-gift-list:not([hidden]){display:flex;flex-direction:column;min-height:0}
 .giving-gift-footer{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin-top:24px;flex:none}
 #giving-trend-gifts .audience-help{font-size:13px;margin:0;flex:1 1 24rem}
@@ -588,12 +599,15 @@ html.dark-mode .giving-method-cash{--method-color:#ff5072}
 .giving-gift-legend>span{display:flex;align-items:center;justify-content:space-between;gap:18px}
 .giving-gift-legend>span>span{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
 .giving-gift-legend .giving-manual-prefix{color:var(--audience-muted);font-weight:500}
-#giving-trend-gifts:has(.giving-gift-list[hidden]) .giving-gift-legend{display:none}
-@media(max-width:940px){
+#giving-trend-gifts:has(.giving-gift-list[hidden]) .giving-gift-legend{visibility:hidden}
+@media(max-width:1000px){
   #giving-trend-gifts .dialog-heading{grid-template-columns:minmax(0,1fr) auto;column-gap:12px}
   .giving-gift-legend{grid-column:1/-1;grid-row:2}
+  #giving-trend-gifts:has(.giving-gift-list[hidden]) .giving-gift-legend{display:none}
 }
 @media(max-width:540px){
+  .giving-gift-navigation{gap:4px}
+  #giving-trend-gifts .giving-gift-navigation h2{font-size:calc(16px * var(--audience-font-scale, 1))}
   .giving-gift-legend{justify-self:stretch;font-size:12px;gap:6px}
   .giving-gift-legend>span{gap:6px}
   .giving-gift-legend>span>span{gap:4px;white-space:normal}
@@ -618,13 +632,6 @@ html.dark-mode .giving-method-cash{--method-color:#ff5072}
 @media(prefers-reduced-motion:no-preference){
   .giving-gift-table .giving-unmatched-donor{animation:giving-unmatched-blink 1s step-end infinite}
 }
-.giving-recurring-badge,.giving-manual-badge{
-  display:inline-grid;place-items:center;box-sizing:border-box;width:19px;height:19px;border-radius:50%;
-  font-size:11px;font-weight:700;line-height:1;text-transform:none
-}
-.giving-recurring-badge{background:var(--gift-name-color,var(--audience-link));color:var(--audience-surface)}
-.giving-recurring-badge::before{content:"r"}
-.giving-manual-badge{border:1.5px solid currentColor;background:transparent;color:var(--gift-name-color,var(--audience-link))}
 .giving-mail-badge{display:inline-flex;color:var(--gift-name-color,var(--audience-link))}
 .giving-mail-badge.giving-no-email-badge{color:var(--amount-color)}
 .giving-mail-badge svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}

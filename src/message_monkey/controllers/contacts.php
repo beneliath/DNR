@@ -186,6 +186,7 @@ $segments=$store->all('SELECT * FROM marketing_segments WHERE audience_id=? ORDE
 $pageSize=audiencePageSize($_GET);
 $sortColumns=['email','first_name','last_name','all_time_giving','email_status','source','created_at','updated_at'];foreach($fields as$field)if($field['field_type']==='date')$sortColumns[]='custom:'.(int)$field['id'];
 ['sort'=>$sort,'direction'=>$direction]=audienceConnectionSortPreference($_GET,$sortColumns,$view==='contacts'?$actor:0);
+$pageIds = $view==='contact' && $id ? [$id] : [];
 if ($view === 'contacts') {
     $sources=$store->all('SELECT DISTINCT c.source,'.audienceSignupSourceExpression().' source_type FROM marketing_contacts c WHERE c.audience_id=? AND c.deleted_at IS NULL ORDER BY c.source',[$audienceId]);
     $counts = $store->connectionCounts();
@@ -198,7 +199,13 @@ if ($view === 'contacts') {
     $page = max(1,min(max(1,(int)ceil($total/$pageSize)),\Dnr\Http\RequestInput::positiveInt($_GET,'page')??1));
     $connectionOrder=audienceConnectionOrder($sort,$direction,$fields);
     $rows=$store->all("SELECT c.*,(SELECT COALESCE(SUM(d.amount),0.00) FROM marketing_donations d WHERE d.contact_id=c.id) AS all_time_giving FROM marketing_contacts c WHERE $where ORDER BY $connectionOrder LIMIT ? OFFSET ?",[...$params,$pageSize,($page-1)*$pageSize]);
-    ['tags'=>$rowTags,'groups'=>$rowGroups]=$store->contactListRelations(array_column($rows,'id'));
+    $pageIds = array_column($rows,'id');
+    ['tags'=>$rowTags,'groups'=>$rowGroups]=$store->contactListRelations($pageIds);
+}
+$extendedGiving = $canManage && $pageIds && audienceGivingAnalyticsInstalled($db);
+if ($extendedGiving) {
+    require_once __DIR__.'/../../audience_giving_dashboard.php';
+    $connectionBadges = givingConnectionBadges($store,$pageIds,new DateTimeImmutable('today',userDisplayTimezone()));
 }
 $query=$filters+['rules'=>json_encode($rules,JSON_THROW_ON_ERROR),'sort'=>$sort,'direction'=>$direction,'per_page'=>$pageSize];if($segment)$query['segment']=(int)$segment['id'];
 $contact=['id'=>0,'version'=>0,'email'=>'','first_name'=>'','last_name'=>'','email_status'=>'non-subscribed','source'=>'Manual Entry','custom'=>[],'tag_ids'=>[],'group_ids'=>[],'language'=>'','timezone'=>'','is_archived'=>0,'consent_note'=>''];
@@ -247,8 +254,6 @@ if($view==='contact'&&$id){
     $givingManaged = subsplashGivingManaged($store);
     $givingRows = [];
     if ($tab === 'giving') {
-        require_once __DIR__.'/../../audience_giving_dashboard.php';
-        $extendedGiving=$canManage && audienceGivingAnalyticsInstalled($store->db);
         $givingFunds=$extendedGiving ? givingFundNames($store) : [];
         $schedules=$extendedGiving ? givingSchedules($store,$id) : ['rows'=>[]];
         $givingSize = audiencePageSize($_GET, 'giving_size');

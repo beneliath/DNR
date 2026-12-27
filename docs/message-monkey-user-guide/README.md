@@ -1,5 +1,16 @@
 # MessageMonkey Comprehensive User Guide
 
+## December 27, 2026 · Recurring giving badges and gift navigation
+
+Chapter 3 shows where editors and administrators can see giving badges in
+**Connections** and on a **Connection Profile**. The examples show how to
+check an active schedule and why monthly and quarterly donors appear when
+you select **Annually**. Chapter 12 shows how to move between days or months
+in **Gifts** and open **Segment Unthanked** for the displayed period.
+
+The two new examples and the updated Gifts window use the same native
+460 dpi captures in the online manual and PDF.
+
 ## December 26, 2026 · Giving Dashboard
 
 Chapter 12 shows how to compare the last seven days with the preceding
@@ -327,10 +338,19 @@ For the October screenshot captures, the project is `dnr-mm-guide-20261031`, the
 
    Use the preview user's Chicago display time zone for these examples
    so the reporting date matches the seed even after midnight UTC.
+   To refresh the badge and navigation examples together, use
+   `DNR_MANUAL_ONLY=connection-badges,profile-recurring,giving-trend-gifts`.
+   Copy the **Annually** count link for the current fixture into the
+   `connection-badges` route. Check that the capture includes the header
+   and all three names with their outlined letters. For `profile-recurring`,
+   use the profile for Taylor Chen and check for the filled **r** and
+   an active schedule under **Giving**.
+
    For `giving-trend-gifts`, the capture opens the bar 20 days before the
    end of the default 90-day period and highlights the monthly donor.
-   The eight gifts share a date in both UTC and Chicago. Check the
-   two-row legend, all four recurring badges, both email icons and the
+   The Chicago date groups eight gifts together. Check the arrows on
+   either side of the date, the two-row legend, all four recurring
+   badges, both email icons and the
    bottom-right **Segment Unthanked** button. The example letter dated
    the next day covers Drew Kim's gift. The seed uses relative
    dates. Match the date, names and amounts in the walkthrough to the
