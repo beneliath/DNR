@@ -50,7 +50,7 @@ $evidenceText=static function(array $e): string {
         </section>
     <?php endforeach; ?>
     </div>
-    <h3>Matching evidence</h3>
+    <h3>Matching Evidence</h3>
     <p><?= $h($evidenceText($preview['evidence'])) ?></p>
     <?php if (!$remove): ?>
         <p class="audience-help">Verify that both records represent the same donor. Households can share contact details. Separate Subsplash profiles can belong to different people.</p>
