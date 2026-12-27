@@ -761,7 +761,8 @@ Donor retention changes use percentage points (pp). Check **Posted net**,
 
 In **Giving Over Selected Time**, the bars count donations. The solid line shows
 giving, and the dashed line compares the earlier period. **Show Comparison**
-affects only this chart. **Net** and **Gross** switch both charts together.
+starts on each time the page loads or reloads. Turning it off hides the
+comparison on this chart only. **Net** and **Gross** switch both charts together.
 
 Below the period controls, open **Set Giving Goals** or **Edit Giving Goals**.
 Enter monthly or annual USD targets and choose **Save Goals**. To remove a
@@ -863,64 +864,48 @@ the prior donor count.
 
 #### How MessageMonkey matches a thank-you to a gift
 
-**One thank-you can cover multiple gifts from the same donor on the same
-calendar day.** MessageMonkey works through each connection’s posted gifts
-and correspondence in time order within the same audience. Each gift keeps
-its own amount, timestamp and envelope in the Gifts window.
+**A sent thank-you covers every earlier posted gift from that donor.**
+This applies across days, months and reporting periods. The envelope records
+a sent thank-you. It cannot establish delivery or what the donor read.
 
-1. A gift becomes eligible when it appears in the posted donation ledger
-   with a linked connection. Automatic, manually recurring and one-time
-   gifts follow the same rule. Pending ACH payments and unmatched gifts do
-   not use up thank-yous. Once a gift posts or is linked, its original
-   gift timestamp determines where it belongs in the history.
-2. A qualifying email is a sent letter imported through
-   [donor thank-you correspondence](#donor-thank-you-correspondence).
-   The import checks the configured sender alias and matches the single
-   recipient to one active connection. Copies with the same Message-ID
-   count once. Incoming replies, regular Inbox mail, campaign sends and
-   queued messages do not qualify.
-3. For each letter, MessageMonkey finds that connection’s **most recent
-   unthanked gift strictly before the send time**. It compares the stored
-   UTC timestamps, including any fractional seconds. The mail importer
-   uses the message’s sent time. If that time is missing, invalid or later
-   than the mailbox receipt time, it uses the receipt time. The displayed
-   time zone and the time the records were imported do not change the order.
-   An email sent at exactly the gift time can cover an older outstanding
-   gift, but it cannot cover the simultaneous gift.
-4. The letter covers that gift and **all other outstanding gifts from that
-   donor on the same gift date** that came before the email. This includes
-   simultaneous gifts, different amounts and payments from separate
-   recurring schedules. The dashboard uses the calendar day in your display
-   time zone. Connections uses the time zone saved with the filter. The
-   gift date determines the group, even if the email arrives days later.
-5. A gift made after the email needs another thank-you, even on the same
-   day. An email can cover only one gift date. A second email goes to the
-   most recent date that still has eligible gifts. If none qualify, the
-   email stays in the sent count and cannot cover a future gift.
-
-For example, suppose one donor has no previous outstanding gifts.
+1. MessageMonkey looks for a posted gift on a connection in this audience.
+   One-time, automatic and manually recurring gifts follow the same rule.
+   Pending ACH payments and unmatched gifts stay outside follow-up. When a
+   gift posts or becomes linked, the original gift timestamp applies.
+2. Only sent letters imported through
+   [donor thank-you correspondence](#donor-thank-you-correspondence) count.
+   The import verifies the sender alias and recipient. Copies of the same
+   message count once. Incoming replies, ordinary Inbox messages, campaign
+   emails and queued mail do not qualify.
+3. MessageMonkey finds the latest qualifying email sent through the present
+   on the gift's connection or its [approved donor link](#review-duplicate-connections).
+   It compares the gift and send times in UTC, including fractional seconds.
+   The mail importer uses the mailbox receipt time if the sent time is missing,
+   invalid or later than receipt.
+4. A gift receives an envelope only when the email was sent **strictly after**
+   the gift. Every earlier gift qualifies, regardless of amount or payment
+   method. A gift made at the same instant as the email, or later, needs
+   another thank-you.
 
 | Event | Result |
 | --- | --- |
-| Dec 26, 9:00 AM · $25 gift | The $25 gift needs a thank-you. |
-| Dec 26, 9:00 AM · Email at exactly the same instant | The $25 gift still needs a thank-you. |
-| Dec 26, 3:00 PM · $50 gift | Both gifts need a thank-you. |
-| Dec 27, 10:00 AM · Email | Both December 26 gifts get an envelope. The donor leaves the follow-up list for December 26. |
-| Dec 27, 11:00 AM · $40 gift | The $40 gift needs a new thank-you. The two December 26 gifts remain thanked. |
+| Dec 4, 9:00 AM · $25 gift | The gift needs a thank-you. |
+| Dec 5, 3:00 PM · $50 gift | Both gifts need a thank-you. |
+| Dec 7, 10:00 AM · One thank-you | Both gifts receive envelopes. The donor leaves the follow-up list for Dec 4–5. |
+| Dec 7, 10:00 AM · $40 gift at exactly the send time | The $40 gift still needs a thank-you. |
+| Dec 8, 11:00 AM · $20 gift | The $40 and $20 gifts need a later email. |
 
-**Earlier reports show current status.** Reopening December 26 after the
-December 27 email shows two thanked gifts. The selected dates determine which
-gifts you see. Matching considers later gifts and letters through the
-present, including gifts hidden by the Gross filter. Changing the date
-range or switching between Net and Gross cannot give the same letter to
-another gift date.
+**Earlier reports show current status.** The selected dates and time zone
+determine which gifts you see. The December 7 email counts toward coverage
+even when viewing December 4 alone. A newer gift cannot remove an older
+gift's envelope. Switching between Net and Gross leaves matching unchanged.
 
 **What the dashboard counts**
 
 - **Thank You Emails** counts qualifying letters sent within the selected
   dates, including repeats. **Received Thank You Email(s)** lists those
-  recipients. In the example, the December 26 report counts one email
-  even after both gifts have been thanked.
+  recipients. In the example, December 7 counts one email even though it
+  covers two gifts. December 4–5 counts zero sent emails.
 - The **unique donors thanked** count and percentage include a donor once
   all their posted gifts in the selected period have a match. The percentage
   uses all donors in the period. Each donor group uses its own total.
@@ -931,9 +916,10 @@ another gift date.
   use **Gifts Needing a Thank-You** to save a filter that updates as new
   letters arrive. **Thank You Email Sent Date** answers a different question
   about when messages were sent.
-- **Hide No Email Address** starts off. Turn it on to exclude connections
-  with that exact status from the **Needing Thank-You** count, its list and
-  the linked Connections segment. Percentages still use all donors in the
+- **Hide No Email Address** starts on each time the page loads or reloads.
+  Connections with that exact status are excluded from the orange-outlined
+  **Needing Thank-You** count, its list and the linked Connections segment.
+  Turn the switch off to include them. Percentages still use all donors in the
   selected period. The switch leaves gift history, thank-you matches and
   email permissions unchanged.
 - **Unmatched/pending** covers donors whose gifts in the period are all
@@ -945,6 +931,41 @@ The match is inferred from the connection and timestamps. MessageMonkey
 does not read the subject or body to decide which gift the writer meant.
 If the result looks unexpected, compare **Giving** and **Correspondence** on the donor’s
 profile and check that the latest gift and sent letter have both arrived.
+
+#### Review Duplicate Connections
+
+On **Analytics → Giving Dashboard**, administrators can select **Review
+Duplicate Connections** at the bottom left of **Donor Statistics and
+Appreciation**. The review opens in a new tab. Use this when giving
+history and thank-you correspondence belong to the same donor but appear
+on different connections. The review includes all dates in the current
+audience, including archived connections.
+
+1. Select **Compare** beside a possible duplicate. Suggestions require a
+   gift on one record and sent donor correspondence on the other. A shared
+   name needs matching phone or mailing information, or a past gift record
+   matching a posted gift on the other connection by timestamp and net
+   amount. A historical gift match plus a shared phone or address can also
+   surface a pair whose names differ. Suggestions never create links.
+2. Select either name to open that connection’s profile in a new tab.
+   Compare the two profiles, original correspondence, giving histories
+   and proposed changes. Family members and organizations may share
+   contact details. Leave uncertain pairs separate.
+3. If both profiles represent the same donor, enter a reason, confirm the
+   identity and choose **Approve Donor Link**. An administrator's approval
+   applies to past and future thank-you matching in both directions. A
+   connection can have one link at a time. Changes to the reviewed records
+   may require a fresh preview.
+4. Under **Approved Donor Links**, select **Review Link** to see which
+   gifts would need thanks again. Give a reason, confirm and choose
+   **Remove Donor Link** to restore independent matching. Deleting either
+   connection also stops shared matching. **Recent Decisions** shows the
+   administrator, time, action and reason.
+
+Links send no mail and leave Subsplash ownership, giving totals, actual
+recipients, correspondence, notes, subscriptions and archive status intact.
+The sent-email list still shows the original recipient once per message.
+The follow-up count and saved gift filters use the updated coverage.
 
 #### Tagging a group of donors
 

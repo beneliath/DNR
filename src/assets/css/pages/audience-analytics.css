@@ -242,10 +242,13 @@ html:has(.analytics-report-layout){scrollbar-gutter:stable}
 .giving-summary-item button.giving-info:is(:hover,:focus-visible){color:var(--audience-link);background:var(--audience-hover)}
 .giving-summary-item button.giving-info:focus-visible{outline:2px solid currentColor;outline-offset:1px}
 .giving-summary small{display:block}
-#giving-card-info{box-sizing:border-box;width:min(430px,calc(100vw - 32px));padding:22px;border-radius:14px;color:var(--audience-text)}
-#giving-card-info .dialog-heading{margin-bottom:12px}
+#giving-card-info{box-sizing:border-box;width:min(430px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:22px;border-radius:14px;color:var(--audience-text)}
+#giving-card-info[open]{display:flex;flex-direction:column}
+#giving-card-info:has(#giving-info-description p){width:620px;max-width:calc(100vw - 32px)}
+#giving-card-info .dialog-heading{flex:none;margin-bottom:12px}
 #giving-card-info h2{font-size:19px}
-#giving-card-info p{line-height:1.55;margin:0}
+#giving-card-info .giving-info-body{overflow:auto;overscroll-behavior:contain;line-height:1.55}
+#giving-card-info p{margin:12px 0 0}
 #giving-card-info #giving-info-dates{margin-top:16px;padding-top:12px;border-top:1px solid var(--audience-border);color:var(--audience-muted);font-size:13px;text-wrap:balance}
 @media(max-width:860px),(pointer:coarse){
     .giving-summary-item{--info-size:44px}
@@ -256,14 +259,16 @@ html:has(.analytics-report-layout){scrollbar-gutter:stable}
 .giving-freshness,.giving-goal-amount,.giving-growth-heading{display:flex;align-items:baseline;gap:6px 16px;flex-wrap:wrap}
 .giving-freshness{color:var(--audience-muted);font-size:13px;margin-block:-8px}
 .giving-freshness b{color:var(--audience-text)}
-.giving-freshness span:last-child,.giving-growth-heading strong,.giving-goal-amount strong{margin-inline-start:auto}
+.giving-freshness span:last-child,.giving-goal-amount strong{margin-inline-start:auto}
+.giving-donor-summary :is(span,strong){white-space:nowrap}
+.giving-donor-summary [aria-hidden]{margin-inline:4px}
 .giving-dashboard .giving-growth-heading h2{margin:0}
 .giving-growth-heading strong,.giving-goal-amount strong{color:var(--audience-link)}
-.giving-dashboard header.giving-growth-heading{justify-content:start;gap:6px 16px;margin-bottom:14px}
+.giving-dashboard header.giving-growth-heading{justify-content:start;gap:6px 24px;margin-bottom:14px}
 .giving-cards.giving-donor-cards{display:flex;flex-wrap:wrap;gap:10px}
 .giving-donor-cards>.giving-summary-item{flex:1 1 0;--card-pad:14px;container:growth-card/inline-size}
 /* Reserve room for the longer follow-up label without crowding the second card on phones. */
-.giving-donor-cards>.giving-follow-up{flex-basis:48px;min-width:min(284px,40%)}
+.giving-donor-cards>.giving-follow-up{flex-basis:68px;min-width:min(304px,40%)}
 /* Wrap six cards into two rows of three, or seven into four and three. */
 @container giving-dashboard (max-width:970px){
     .giving-donor-cards>.giving-summary-item{flex-basis:28%}
@@ -273,7 +278,7 @@ html:has(.analytics-report-layout){scrollbar-gutter:stable}
 }
 @container giving-dashboard (max-width:620px){
     .giving-donor-cards>.giving-summary-item{flex-basis:45%}
-    .giving-donor-cards>.giving-follow-up{min-width:min(230px,100%)}
+    .giving-donor-cards>.giving-follow-up{min-width:min(246px,100%)}
     .giving-donor-cards>:nth-child(5):nth-last-child(3){flex-basis:100%}
 }
 @container giving-dashboard (max-width:325px){
@@ -300,7 +305,9 @@ html:has(.analytics-report-layout){scrollbar-gutter:stable}
 .giving-donor-shares{display:grid;grid-template-rows:1fr auto;gap:3px;font-variant-numeric:tabular-nums}
 .giving-donor-shares b{color:var(--audience-link)}
 .giving-donor-shares span+span b,.giving-communication b{color:var(--amount-color)}
-.giving-all-donors{display:flex;align-items:center;width:fit-content;margin:10px 0 0 auto;min-height:34px;font-size:14px;font-weight:600;text-decoration:none}
+.giving-donor-actions{display:flex;flex-wrap:wrap-reverse;align-items:center;gap:8px 16px;margin-top:14px}
+.giving-donor-actions .audience-button{max-width:100%;white-space:normal;text-align:center}
+.giving-all-donors{display:flex;align-items:center;width:fit-content;margin-inline-start:auto;min-height:34px;font-size:14px;font-weight:600;text-decoration:none}
 .giving-all-donors:hover{text-decoration:underline}
 .giving-goal-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:20px;margin-block-start:16px;font-variant-numeric:tabular-nums}
 .giving-goal-grid>div{container:giving-goal/inline-size}
@@ -323,7 +330,6 @@ html:has(.analytics-report-layout){scrollbar-gutter:stable}
     .giving-freshness span:last-child{margin-inline-start:0}
 }
 @container(max-width:620px){
-    .giving-growth-heading strong{margin-inline-start:0}
     .giving-goal-settings label,.giving-goal-settings form button{width:100%}
 }
 @container giving-goal (max-width:450px){
@@ -353,7 +359,7 @@ html:has(.analytics-report-layout){scrollbar-gutter:stable}
 }
 /* Let the switch move below a long count as a unit. Only the switch intercepts card clicks. */
 .giving-donor-cards>.giving-follow-up{grid-template-rows:auto auto 1fr}
-#giving-donors .giving-follow-up a.giving-segment{grid-area:1/1/-1/-1;grid-template-rows:subgrid}
+#giving-donors .giving-follow-up a.giving-segment{grid-area:1/1/-1/-1;grid-template-rows:subgrid;border-color:var(--amount-color);box-shadow:none}
 .giving-follow-up small{grid-row:3}
 .giving-follow-up .giving-card-total{
     grid-area:2/1;align-items:center;margin:calc(var(--info-size)/2 - 10px) 15px 4px;pointer-events:none
@@ -361,6 +367,7 @@ html:has(.analytics-report-layout){scrollbar-gutter:stable}
 #giving-donors .giving-follow-up .giving-card-total strong{margin:0}
 .giving-follow-up a:is(:hover,:focus-visible)~.giving-card-total strong{color:var(--audience-link)}
 .giving-dashboard button.giving-no-email-switch{font-size:12px;gap:6px;line-height:1.25;pointer-events:auto}
+.giving-no-email-switch .audience-status{font-size:inherit;font-weight:400}
 @container(max-width:490px){
   .giving-dashboard .giving-time>header:has(.giving-comparison-switch){grid-template-columns:minmax(0,1fr) auto;gap:6px}
   .giving-time>header:has(.giving-comparison-switch) h2{grid-column:1/-1}
@@ -457,7 +464,7 @@ html.dark-mode .giving-method-cash{--method-color:#ff5072}
   .giving-method-callouts [data-row="3"]{grid-row:3}
 }
 /* Leave room for the pinned dashboard title and a gap above the first row. */
-#giving-summary,#giving-donors,#giving-donor-list{scroll-margin-top:calc(var(--audience-shell-offset) + var(--audience-topbar-height,68px) + var(--analytics-heading-height,88px) + 16px)}
+#giving-summary,#giving-donors,#giving-donor-list,.donor-links>section[id]{scroll-margin-top:calc(var(--audience-shell-offset) + var(--audience-topbar-height,68px) + var(--analytics-heading-height,88px) + 16px)}
 .giving-dashboard .analytics-card{min-width:0}
 .giving-cards,.giving-breakdowns{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
 .giving-breakdowns{grid-template-columns:repeat(12,minmax(0,1fr));align-items:stretch}
@@ -502,6 +509,26 @@ html.dark-mode .giving-method-cash{--method-color:#ff5072}
 .giving-review .audience-actions{margin-top:16px;flex-wrap:wrap}
 .giving-review .audience-actions input{min-width:0;width:min(100%,24em)}
 .giving-review :is(h3,.giving-text){overflow-wrap:anywhere}
+.donor-links :is(h2,h3,p){overflow-wrap:anywhere}
+.donor-links p{margin:8px 0;line-height:1.5}
+.donor-link-comparison{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:18px;margin-block:20px}
+.donor-link-comparison section{min-width:0;border:1px solid var(--audience-border);padding:18px;border-radius:12px}
+.donor-link-comparison h3{margin:0}
+.donor-link-comparison dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px;font-size:14px}
+.donor-link-comparison dt{color:var(--audience-muted)}
+.donor-link-comparison dd{margin:0;text-align:right;overflow-wrap:anywhere}
+.donor-link-row,.donor-link-log{border-top:1px solid var(--audience-border);padding-block:17px;overflow-wrap:anywhere}
+.donor-link-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;align-items:center;gap:10px 24px}
+.donor-link-row>span{grid-column:1/-1}
+.donor-link-row>div,.donor-link-log{display:grid;gap:6px}
+.donor-link-row .audience-button{justify-self:start}
+.donor-link-gifts{max-height:min(42vh,440px);overflow:auto;margin-block:16px}
+.donor-link-gifts table{width:100%;white-space:nowrap}
+.donor-link-gifts :is(th,td){padding:10px;text-align:left}
+.donor-link-decision{margin-top:20px;padding-top:18px;border-top:1px solid var(--audience-border)}
+.donor-link-decision input[type=text]{display:block;width:min(100%,660px);margin-block:8px 16px}
+.donor-link-decision .donor-link-confirm{display:flex;align-items:center;gap:10px}
+@media(max-width:760px){.donor-link-row{grid-template-columns:minmax(0,1fr)}.donor-link-row>span{grid-row:3}.donor-link-comparison dl{grid-template-columns:1fr;gap:4px}.donor-link-comparison dd{text-align:left;margin-bottom:8px}}
 .giving-dashboard .audience-table-scroll{max-width:100%;overflow:auto}
 .giving-plot{position:absolute;inset:0;width:100%;height:100%;color:var(--audience-primary)}
 .giving-time{--comparison-color:#00675f;--gift-bar:#9385e9;--gift-edge:#7161c5}

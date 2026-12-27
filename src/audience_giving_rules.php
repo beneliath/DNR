@@ -95,49 +95,57 @@ function audienceLocalGiftSql(?DateTimeImmutable $from, DateTimeImmutable $end, 
 }
 
 /**
- * Consecutive gifts on one local day share a single place in the donor's
- * stack of outstanding gifts. A letter has no gift_day, so it both pops the
- * newest group and starts a fresh group for any subsequent same-day gift.
- * Sort mail first at equal timestamps so it never covers a simultaneous gift.
- * A later drop below a group's balance marks every gift in that group thanked.
- *
- * Older gifts cannot take priority over these gifts. Newer gifts CAN, so only
- * apply the report end date and fee filters after matching through the present.
+ * A link exists only while the two latest decisions are reciprocal approvals
+ * from the same transaction. Deleting either connection disables both sides.
+ * The event-type index keeps this independent of the rest of the activity log.
  */
-function audienceGiftThanksSql(string|int $since, ?int $audienceId = null, ?DateTimeImmutable $now = null, ?DateTimeZone $timezone = null): array
+function audienceDonorLinksSql(): string
 {
-    $utc = new DateTimeZone('UTC');
-    $end = $now ?? new DateTimeImmutable('now', $timezone ?? $utc);
-    $from = is_int($since) ? $end->setTimezone($utc)->modify("-$since days") : new DateTimeImmutable($since, $utc);
-    $params = [];
-    $local = audienceLocalGiftSql($from, $end->modify('+1 second'), $params);
+    return "WITH decisions AS (
+        SELECT e.id,e.contact_id,c.audience_id,e.event_type,
+            CAST(e.details_json->>'$.peer_id' AS UNSIGNED) peer_id,
+            e.details_json->>'$.decision' decision,
+            ROW_NUMBER() OVER (PARTITION BY e.contact_id ORDER BY e.id DESC) sequence_no
+        FROM marketing_contact_events e JOIN marketing_contacts c ON c.id=e.contact_id
+        WHERE e.event_type IN ('donor_link_approved','donor_link_revoked') AND c.deleted_at IS NULL
+    )
+    SELECT a.contact_id,a.peer_id,a.audience_id,a.id event_id
+    FROM decisions a JOIN decisions b ON b.audience_id=a.audience_id
+        AND b.contact_id=a.peer_id AND b.peer_id=a.contact_id AND b.decision=a.decision
+    WHERE a.sequence_no=1 AND b.sequence_no=1 AND a.contact_id<>b.contact_id
+        AND a.event_type='donor_link_approved' AND b.event_type='donor_link_approved'";
+}
+
+/** Bind the UTC cutoff. A qualifying letter covers every strictly earlier gift. */
+function audienceLatestThanksSql(): string
+{
+    return "SELECT t.contact_id,MAX(m.occurred_at) sent_at,COUNT(*) letters".AudienceStore::SENT_DONOR_MAIL."
+        AND m.occurred_at<=COALESCE(?,UTC_TIMESTAMP(6))
+        AND EXISTS (SELECT 1 FROM marketing_contacts recipient WHERE recipient.id=t.contact_id
+            AND recipient.audience_id=t.audience_id AND recipient.deleted_at IS NULL)
+        GROUP BY t.contact_id";
+}
+
+/** Keep gift ownership and actual recipients intact. Only the coverage test uses the peer. */
+function audienceGiftThanksSql(string|int $since, ?int $audienceId = null, ?DateTimeImmutable $now = null): array
+{
+    $cutoff = $now?->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s.u');
     $start = is_int($since) ? 'DATE_SUB(UTC_TIMESTAMP(6), INTERVAL ? DAY)' : '?';
-    $through = $now ? '?' : 'UTC_TIMESTAMP(6)';
-    $audience = $audienceId === null ? '' : ' AND owner.audience_id=?';
-    $params[] = $since;
-    if ($now) $params[] = $now->setTimezone($utc)->format('Y-m-d H:i:s.u');
-    if ($audienceId !== null) $params[] = $audienceId;
-    $order = 'PARTITION BY contact_id ORDER BY event_at, delta, event_id';
-    $sql = "SELECT event_id AS id, contact_id, event_at AS donated_at, balance > lowest AS thanked
-        FROM (
-            SELECT balances.*, MIN(balance) OVER ($order ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING) AS lowest
-            FROM (
-                SELECT grouped.*, SUM(IF(gift_day=previous_day,0,delta)) OVER ($order ROWS UNBOUNDED PRECEDING) AS balance
-                FROM (
-                    SELECT events.*, LAG(gift_day) OVER ($order) AS previous_day
-                    FROM (
-                        SELECT d.id AS event_id, d.contact_id, d.donated_at AS event_at, 1 AS delta, DATE($local) AS gift_day
-                        FROM marketing_donations d
-                        UNION ALL
-                        SELECT m.id, t.contact_id, m.occurred_at, -1, NULL".AudienceStore::SENT_DONOR_MAIL."
-                            AND EXISTS (SELECT 1 FROM marketing_contacts recipient
-                                WHERE recipient.id=t.contact_id AND recipient.audience_id=t.audience_id)
-                    ) events
-                    JOIN marketing_contacts owner ON owner.id=events.contact_id AND owner.deleted_at IS NULL
-                    WHERE events.event_at>=$start AND events.event_at<=$through$audience
-                ) grouped
-            ) balances
-        ) matched WHERE delta=1";
+    $params = [$cutoff,$since,$cutoff];
+    $audience = '';
+    if ($audienceId !== null) {
+        $audience = ' AND owner.audience_id=?';
+        $params[] = $audienceId;
+    }
+    $sql = "WITH sent AS (".audienceLatestThanksSql().")
+        SELECT d.id,d.contact_id,d.donated_at,
+            COALESCE(own.sent_at>d.donated_at OR peer.sent_at>d.donated_at,0) thanked
+        FROM marketing_donations d JOIN marketing_contacts owner ON owner.id=d.contact_id
+        LEFT JOIN (".audienceDonorLinksSql().") verified ON verified.contact_id=d.contact_id
+        LEFT JOIN sent own ON own.contact_id=d.contact_id
+        LEFT JOIN sent peer ON peer.contact_id=verified.peer_id
+        WHERE owner.deleted_at IS NULL AND d.donated_at>=$start
+            AND d.donated_at<=COALESCE(?,UTC_TIMESTAMP(6))$audience";
     return [$sql, $params];
 }
 
@@ -166,8 +174,8 @@ function audienceCompileGivingRule(array $node, array &$params): string
     if ($key === 'giving:unthanked') {
         $dates = [];
         $bounds = audienceGivingRulePeriod($node, $dates);
-        $zone = new DateTimeZone(validateUserTimezone($node['timezone'] ?? 'UTC') ?? 'UTC');
-        [$status,$args] = audienceGiftThanksSql($dates[0], timezone: $zone);
+        validateUserTimezone($node['timezone'] ?? 'UTC');
+        [$status,$args] = audienceGiftThanksSql($dates[0]);
         array_push($params, ...$args, ...$dates);
         $gross = $op === 'gross' ? ' AND gd.gross_cents IS NOT NULL AND gd.fee_cents IS NOT NULL' : '';
         return "c.id IN (SELECT gd.contact_id FROM ($status) gift_status

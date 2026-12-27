@@ -1,7 +1,7 @@
 {
   "title": "MessageMonkey Comprehensive User Guide",
-  "version": "3.3.13",
-  "edition": "December 26, 2026",
+  "version": "3.3.14",
+  "edition": "December 27, 2026",
   "pages": 154,
   "chapters": 14,
   "figures": 103,
@@ -257,13 +257,13 @@
     "topic-giving-donors": 119,
     "topic-giving-thanks": 120,
     "topic-giving-payment-donors": 120,
-    "topic-giving-recurring": 120,
+    "topic-giving-recurring": 121,
     "topic-giving-trend-gifts": 121,
     "topic-giving-breakdowns": 122,
     "topic-presentation-giving": 122,
     "topic-media-giving": 122,
     "topic-custom-reports": 122,
-    "topic-report-sharing": 122,
+    "topic-report-sharing": 123,
     "shot-analytics": 124,
     "end-shot-analytics": 124,
     "shot-giving-dashboard": 125,
@@ -1072,16 +1072,16 @@
     },
     "giving-donors": {
       "width_pixels": 7480,
-      "height_pixels": 4035,
+      "height_pixels": 4068,
       "width_points": 528,
-      "height_points": 284.824,
+      "height_points": 287.153,
       "effective_dpi": 1020.0
     },
     "giving-thanks": {
       "width_pixels": 7480,
-      "height_pixels": 4035,
+      "height_pixels": 4068,
       "width_points": 528,
-      "height_points": 284.824,
+      "height_points": 287.153,
       "effective_dpi": 1020.0
     },
     "giving-recurring": {
@@ -1197,6 +1197,6 @@
       "effective_dpi": 460.0
     }
   },
-  "pdf_sha256": "53d69f352d04ac57e8f94d75e2829be616087d49d8c5962c381af00b43bc3f19",
-  "shared_content_sha256": "08601b833e98294203cf3c45b71abdc622b0ea6324abd975ec73c7394f571812"
+  "pdf_sha256": "b6305c091d7ff865854306e464a26befd11eef4d4c8e3838ffcc44d9a6a57d4b",
+  "shared_content_sha256": "7f865059db584edfa463b2bce2c70c9be3d94ebc4f08331e5cd864b69707f12a"
 }
