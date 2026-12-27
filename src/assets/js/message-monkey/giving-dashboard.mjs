@@ -224,37 +224,41 @@ export function initializeGivingDashboard() {
         return basis;
     };
     let request;
-    const emailSwitch = () => results.querySelector('.giving-no-email-switch');
-    const selectFilters = (scope, hideNoEmail) => {
+    const statusParams = {hideNoEmail:'hide_no_email', hideCleaned:'hide_cleaned'};
+    const statusSwitch = key => results.querySelector(`[data-follow-up-filter="${key}"]`);
+    const selectScope = scope => {
         toggle.setAttribute('aria-checked', String(scope === 'audience'));
         toggle.value = scope === 'audience' ? 'subsplash' : 'audience';
         apply.value = scope;
-        emailSwitch()?.setAttribute('aria-checked', String(hideNoEmail));
     };
 
     // Leave native GET submission as the fallback without JS. Keep the live form
     // mounted so focus, pending date edits and the switch label never change.
     toggle.type = 'button';
-    toggle.addEventListener('click', () => updateFilters(toggle.value, emailSwitch()?.getAttribute('aria-checked') === 'true'));
+    toggle.addEventListener('click', () => updateFilters(toggle.value));
     results.addEventListener('click', event => {
-        const button = event.target.closest('.giving-no-email-switch');
-        if (button) updateFilters(apply.value, button.getAttribute('aria-checked') !== 'true');
+        const button = event.target.closest('[data-follow-up-filter]');
+        if (button) updateFilters(apply.value, button);
     });
-    async function updateFilters(scope, hideNoEmail) {
+    async function updateFilters(scope, changed) {
         request?.abort();
         error.hidden = true;
-        const previousHide = results.dataset.hideNoEmail === '1';
-        selectFilters(scope, hideNoEmail);
-        if (scope === results.dataset.givingScope && hideNoEmail === previousHide) return;
+        selectScope(scope);
+        if (changed) changed.setAttribute('aria-checked', String(changed.getAttribute('aria-checked') !== 'true'));
+        // Read both live choices so a second click during a request keeps the first choice.
+        const filters = Object.entries(statusParams).map(([key, param]) => ({
+            key, param, value:statusSwitch(key)?.getAttribute('aria-checked') === 'false' ? '0' : '1',
+        }));
+        if (scope === results.dataset.givingScope && filters.every(({key,value}) => results.dataset[key] === value)) return;
 
         const url = new URL(location.href);
         url.searchParams.set('scope', scope);
         // Keep temporary switch choices out of the address bar and full-page links.
-        url.searchParams.delete('hide_no_email');
+        for (const {param} of filters) url.searchParams.delete(param);
         setBasisParams(url);
         url.hash = '';
         const requestUrl = new URL(url);
-        if (!hideNoEmail) requestUrl.searchParams.set('hide_no_email', '0');
+        for (const {param,value} of filters) if (value === '0') requestUrl.searchParams.set(param, value);
         request = new AbortController();
         const {signal} = request;
         const finishLoading = window.DnrPageLoading?.begin();
@@ -268,7 +272,7 @@ export function initializeGivingDashboard() {
             const nextNote = parsed.querySelector('.giving-scope-note');
             const nextGoals = parsed.querySelector('#giving-goals');
             if (next?.dataset.givingScope !== scope || !nextNote || !nextGoals
-                || next.dataset.hideNoEmail !== (hideNoEmail ? '1' : '0')) throw new Error('Missing giving results');
+                || filters.some(({key,value}) => next.dataset[key] !== value)) throw new Error('Missing giving results');
             for (const button of results.querySelectorAll(sections)) {
                 const id = button.getAttribute('aria-controls');
                 const expanded = button.getAttribute('aria-expanded');
@@ -289,14 +293,14 @@ export function initializeGivingDashboard() {
                 nextEditor.replaceWith(editor);
             }
             goals.replaceChildren(...nextGoals.childNodes);
-            const refocus = document.activeElement === emailSwitch();
+            const refocus = document.activeElement?.dataset.followUpFilter;
             results.replaceChildren(...next.childNodes);
-            if (refocus) emailSwitch().focus({preventScroll:true});
+            if (refocus) statusSwitch(refocus)?.focus({preventScroll:true});
             centerNoon();
             syncBasis(basis);
             updateProjections();
             results.dataset.givingScope = scope;
-            results.dataset.hideNoEmail = next.dataset.hideNoEmail;
+            for (const {key,value} of filters) results.dataset[key] = value;
             note.replaceChildren(...nextNote.childNodes);
             // Use the applied dates and scope, even while the filter form has pending edits.
             const tools = dashboard.closest('.analytics-report-layout')?.querySelector('.analytics-ai-tools');
@@ -305,7 +309,8 @@ export function initializeGivingDashboard() {
             disposeTrend = initializeGivingTrend(compare);
         } catch {
             if (!signal.aborted) {
-                selectFilters(results.dataset.givingScope, previousHide);
+                selectScope(results.dataset.givingScope);
+                for (const {key} of filters) statusSwitch(key)?.setAttribute('aria-checked', String(results.dataset[key] === '1'));
                 error.hidden = false;
             }
         } finally {

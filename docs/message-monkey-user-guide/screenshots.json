@@ -3624,7 +3624,7 @@
       "x": 564,
       "y": 342,
       "width": 1561,
-      "height": 849
+      "height": 883
     },
     "focus": "#giving-donors",
     "focus_offset_css": 180,
@@ -3640,16 +3640,16 @@
         "x": 564,
         "y": 342,
         "width": 1561,
-        "height": 849
+        "height": 883
       },
       "theme": "light",
       "captured_at": "2026-12-27",
       "dpi": 460,
       "native_pixels": [
         7480,
-        4068
+        4231
       ],
-      "sha256": "b1c7dbc9998445407326f3f9efd7ee880a84d939f4c140cbb35f0b7aa5f71dac"
+      "sha256": "7a93c113485d646f66185cf584965da10c428f7aa4c8ca2fc8479eeb4dc30a2a"
     },
     "frame_focus": true,
     "web_example": true
@@ -3662,7 +3662,7 @@
     "steps": [
       "Select Thank You Emails to review messages sent in the selected period. Select a row to read the message.",
       "Five emails went to four donors. Only one has every gift covered. A thank-you covers all earlier gifts, even across dates. Gifts at or after the send time still need thanks.",
-      "Needing Thank-You shows 35 of the 37 donors. One is fully thanked and Hide No Email Address hides one more by default. Select the circled i for matching and duplicate review."
+      "Hide No Email Address and Hide Cleaned start on. Of 37 donors, one is fully thanked, one has no email address and three are marked Cleaned. That leaves 32 for follow-up."
     ],
     "viewport": {
       "width": 2160,
@@ -3684,22 +3684,22 @@
         "x": 564,
         "y": 342,
         "width": 1561,
-        "height": 849
+        "height": 883
       },
       "theme": "light",
       "captured_at": "2026-12-27",
       "dpi": 460,
       "native_pixels": [
         7480,
-        4068
+        4231
       ],
-      "sha256": "b5dc32472de25b776d1bc86ec5cd4b30d22d61e6c7ba77c83eaa1b074360189e"
+      "sha256": "e713b1e9dfef2f1ddd6fecdab956e7985c6a9bf8b8c0d4af587016711201a66a"
     },
     "clip": {
       "x": 564,
       "y": 342,
       "width": 1561,
-      "height": 849
+      "height": 883
     }
   },
   {

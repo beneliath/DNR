@@ -17,8 +17,9 @@ function givingWindow(array $input, DateTimeImmutable $now): array
     $range = audienceText($input,'range',12) ?: '90';
     $compare = audienceText($input,'compare',12) ?: 'previous';
     $scope = audienceText($input,'scope',16) ?: 'subsplash';
-    // Only an in-page filter refresh opts out. Fresh dashboard links start with both switches on.
+    // Only an in-page filter refresh opts out. Fresh dashboard links hide both statuses.
     $hideNoEmail = ($input['hide_no_email'] ?? '1') !== '0';
+    $hideCleaned = ($input['hide_cleaned'] ?? '1') !== '0';
     if (!in_array($scope,['audience','subsplash'],true)) throw new InvalidArgumentException('Choose a giving scope.');
     if (!in_array($compare,['previous','year'],true)) throw new InvalidArgumentException('Choose a comparison period.');
     $end = $today;
@@ -39,7 +40,7 @@ function givingWindow(array $input, DateTimeImmutable $now): array
     $from = $compare==='year' ? $priorYear($start) : $start->modify("-$days days");
     $to = $compare==='year' ? $priorYear($end) : $start->modify('-1 day');
     if ($to >= $start) $to = $start->modify('-1 day');
-    return compact('start','end','from','to','range','compare','scope','hideNoEmail','days','today','now');
+    return compact('start','end','from','to','range','compare','scope','hideNoEmail','hideCleaned','days','today','now');
 }
 
 function givingConnectionsUrl(array $rules): string
@@ -68,6 +69,15 @@ function givingUnthankedRule(array $w, string $basis = 'net'): array
         'timezone'=>$w['today']->getTimezone()->getName()];
 }
 
+/** Keep the follow-up card, its donor list and the linked Connections segment in sync. */
+function givingHiddenFollowUpStatuses(array $w): array
+{
+    $statuses = [];
+    if ($w['hideNoEmail']) $statuses[] = 'no_email_address';
+    if ($w['hideCleaned']) $statuses[] = 'cleaned';
+    return $statuses;
+}
+
 /** Connection filters use the same calendar and pending ACH eligibility as the dashboard. */
 function givingCohortRules(array $w): array
 {
@@ -78,7 +88,9 @@ function givingCohortRules(array $w): array
     $before = static fn(array $range, string $op='before')=>['field'=>'giving:activity','operator'=>$op,
         'value'=>$range['value'],'timezone'=>$range['timezone']];
     $followUp = [givingUnthankedRule($w)];
-    if ($w['hideNoEmail']) $followUp[] = ['field'=>'email_status','operator'=>'is_not','value'=>'no_email_address'];
+    foreach (givingHiddenFollowUpStatuses($w) as $status) {
+        $followUp[] = ['field'=>'email_status','operator'=>'is_not','value'=>$status];
+    }
     return [
         'all'=>[$current],
         'first'=>[$current,$before($current,'not_before')],
@@ -513,6 +525,7 @@ function givingDashboard(AudienceStore $store, array $w, ?array $thankYouList = 
     $baseStart = audienceGivingRuleInstant($baseWindow['from']);
     $baseEnd = audienceGivingRuleInstant($baseWindow['to']->modify('+1 day'));
     $increase = static function (array &$map,string $label,int $value=1): void { $map[$label] = ($map[$label] ?? 0)+$value; };
+    $hiddenFollowUp = givingHiddenFollowUpStatuses($w);
     // First-ever gift uses all history. Retention uses only the two selected windows.
     $result = $store->db->execute_query("SELECT c.id,c.first_name,c.last_name,c.email,c.email_status,c.custom_json,c.is_archived,$profile AS unmatched_profile,
         MIN(d.donated_at) first_at, SUM(d.donated_at>=?) gifts, SUM(IF(d.donated_at>=?,d.amount,0))*100 net,
@@ -549,8 +562,8 @@ function givingDashboard(AudienceStore $store, array $w, ?array $thankYouList = 
             if ($prior) $cohorts['retained'][] = $id;
             elseif ($row['first_at'] < $from) $cohorts['reactivated'][] = $id;
             elseif ($kind==='returning') $cohorts['other'][] = $id;
-            // The email filter changes follow-up only. Keep every donor in the period totals.
-            if (!isset($fullyThanked[$id]) && (!$w['hideNoEmail'] || $row['email_status']!=='no_email_address')) {
+            // The status filters change follow-up only. Keep every donor in the period totals.
+            if (!isset($fullyThanked[$id]) && !in_array($row['email_status'],$hiddenFollowUp,true)) {
                 if ($row['has_posted']) $cohorts['needs_thanks'][] = $id;
                 else ++$unmatchedPendingDonors;
             }

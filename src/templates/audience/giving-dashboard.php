@@ -139,7 +139,8 @@ $cards = [
     <p class="audience-help" role="alert" data-giving-error hidden>Couldn’t update giving totals. Your previous results are still shown. Try again.</p>
     <?php require __DIR__.'/giving-goals.php'; ?>
 </section>
-<div class="giving-results" data-giving-scope="<?= $w['scope'] ?>" data-hide-no-email="<?= $w['hideNoEmail']?'1':'0' ?>">
+<div class="giving-results" data-giving-scope="<?= $w['scope'] ?>" data-hide-no-email="<?= $w['hideNoEmail']?'1':'0' ?>"
+    data-hide-cleaned="<?= $w['hideCleaned']?'1':'0' ?>">
 <div class="giving-cards giving-summary"<?php if (empty($error)): ?> id="giving-summary"<?php endif; ?>>
     <?php foreach ($cards as $card): [$label,$value,$note]=$card; ?>
     <div class="giving-summary-item">

@@ -92,6 +92,15 @@ trait AudienceContacts
         return $person;
     }
 
+    /** Show the profile used for thank-you matching without exposing the approval record. */
+    public function linkedDonorProfile(int $id): ?array
+    {
+        return $this->one("SELECT c.id,c.first_name,c.last_name,c.email,c.is_archived
+            FROM (".audienceDonorLinksSql().") l
+            JOIN marketing_contacts c ON c.audience_id=l.audience_id AND c.id=l.peer_id
+            WHERE l.audience_id=? AND l.contact_id=?", [$this->audienceId,$id]);
+    }
+
     /** Load membership labels for one contact page without per-contact queries. */
     public function contactListRelations(array $ids): array
     {

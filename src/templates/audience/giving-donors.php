@@ -59,22 +59,28 @@ $uniqueThanked = $g['thankYouEmails']['uniqueDonors'];
             aria-labelledby="giving-follow-up-label giving-follow-up-count" aria-description="View matching connections in a new tab">
             <span aria-hidden="true">↗</span><span id="giving-follow-up-label" class="giving-growth-label"><?= $h($cohortNames['needs_thanks']) ?></span>
             <small class="giving-donor-shares">
-                <span><b><?= $percent($g['donorShares']['unmatched_pending']??null) ?></b> unmatched/<wbr>pending</span>
-                <span><b><?= $percent($g['donorShares']['needs_thanks']??null) ?></b> posted and not thanked</span>
+                <span><b><?= $percent($g['donorShares']['unmatched_pending']??null) ?></b> <span>unmatched/<wbr>pending</span></span>
+                <span><b><?= $percent($g['donorShares']['needs_thanks']??null) ?></b> <span>posted and not thanked</span></span>
             </small>
         </a>
         <?php $givingInfoButton($cohortNames['needs_thanks'],'Each connection counts once if any posted gift in the selected period still needs a thank-you.'); ?>
         <template data-giving-info-details>
+            <p><strong>Hide No Email Address</strong> and <strong>Hide Cleaned</strong> start on each time you load the dashboard. Each switch hides that status from this count and the follow-up lists. Turn either off to include those donors.</p>
+            <p><strong>What does Cleaned mean?</strong> MessageMonkey excludes the address from campaign email, usually after a hard bounce. That means the receiving mail server reported a permanent delivery failure, such as a mailbox that no longer exists. Showing these donors here doesn’t change their status or allow email to be sent.</p>
             <p><strong>Which gifts count?</strong> One thank-you covers every gift made before it was sent. A Tuesday email clears Sunday’s and Monday’s gifts, even if your report ends Monday. Gifts made at or after the send time still need another email.</p>
             <p><strong>What does the envelope mean?</strong> MessageMonkey recorded a sent donor thank-you email. It cannot confirm delivery. Replies, campaigns, queued mail and ordinary Inbox messages don’t count.</p>
             <p><strong>Two connections for one donor?</strong> Administrators can select <strong>Review Duplicate Connections</strong> at the bottom left of this section. In the new tab, compare the evidence and preview affected gifts before approving. A shared name alone is insufficient. Nothing links automatically.</p>
             <p>After approval, either connection’s thank-yous cover earlier gifts on both. Each connection can have one link. Removing it restores separate matching. Both decisions are logged. No email is sent. Gifts, messages and subscriptions stay on their original profiles.</p>
-            <p><strong>Hide No Email Address</strong> starts on. It excludes connections with that status from this count and list. Turn it off to include them. <strong>Unmatched/pending</strong> counts donors with only unmatched gifts or pending ACH payments. Both percentages use all donors in the period.</p>
+            <p><strong>Unmatched/pending</strong> counts donors with only unmatched gifts or pending ACH payments. Both percentages use all donors in the period.</p>
         </template>
         <div class="giving-card-total">
             <strong id="giving-follow-up-count"><?= number_format(count($cohorts['needs_thanks'])) ?></strong>
-            <button type="button" class="giving-no-email-switch" role="switch" aria-checked="<?= $w['hideNoEmail']?'true':'false' ?>"
-                aria-description="Exclude connections with No Email Address from this count and its follow-up list.">Hide <span class="audience-status no_email_address">No Email Address</span></button>
+            <div class="giving-follow-up-filters">
+                <?php foreach (['hideNoEmail'=>'no_email_address','hideCleaned'=>'cleaned'] as $key=>$status): ?>
+                <button type="button" class="giving-follow-up-switch" role="switch" data-follow-up-filter="<?= $key ?>"
+                    aria-checked="<?= $w[$key]?'true':'false' ?>" aria-description="Exclude this status from the count and follow-up list">Hide <span class="audience-status <?= $status ?>"><?= $h(audienceStatusLabel($status)) ?></span></button>
+                <?php endforeach; ?>
+            </div>
         </div>
     </div>
 </div>

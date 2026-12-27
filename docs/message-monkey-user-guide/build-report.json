@@ -1,6 +1,6 @@
 {
   "title": "MessageMonkey Comprehensive User Guide",
-  "version": "3.3.14",
+  "version": "3.3.15",
   "edition": "December 27, 2026",
   "pages": 154,
   "chapters": 14,
@@ -1072,16 +1072,16 @@
     },
     "giving-donors": {
       "width_pixels": 7480,
-      "height_pixels": 4068,
+      "height_pixels": 4231,
       "width_points": 528,
-      "height_points": 287.153,
+      "height_points": 298.659,
       "effective_dpi": 1020.0
     },
     "giving-thanks": {
       "width_pixels": 7480,
-      "height_pixels": 4068,
+      "height_pixels": 4231,
       "width_points": 528,
-      "height_points": 287.153,
+      "height_points": 298.659,
       "effective_dpi": 1020.0
     },
     "giving-recurring": {
@@ -1197,6 +1197,6 @@
       "effective_dpi": 460.0
     }
   },
-  "pdf_sha256": "b6305c091d7ff865854306e464a26befd11eef4d4c8e3838ffcc44d9a6a57d4b",
-  "shared_content_sha256": "7f865059db584edfa463b2bce2c70c9be3d94ebc4f08331e5cd864b69707f12a"
+  "pdf_sha256": "2a6b1341f496e79f85363922cbe6c1f330de2ab8cf2e504c60a7c27653e71ac9",
+  "shared_content_sha256": "3623f61211910f16193766d256a62d1a890a51e6274c58ba92059dad757285ec"
 }

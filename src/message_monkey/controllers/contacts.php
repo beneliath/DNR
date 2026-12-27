@@ -207,6 +207,7 @@ $tab=\Dnr\Http\RequestInput::enum($_GET,'tab',array_keys(audienceProfileTabs($ca
 if($view==='contact'&&$id){
     try {
         $contact=array_replace($contact,$store->person($id));
+        $linkedDonor=$store->linkedDonorProfile($id);
         $cleanedReview = $canManage && $contact['email_status']==='cleaned'
             ? ($store->cleanedAddressReviews($id, pendingOnly:false)[$id] ?? null) : null;
         if ($cleanedReview && !$cleanedReview['reviewed']) {

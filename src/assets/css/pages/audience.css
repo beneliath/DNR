@@ -630,6 +630,29 @@ dialog .primary{margin-top:16px}
 .group-option-row .group-option-drag{display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:44px;padding:4px;border:0;background:transparent;cursor:grab;touch-action:none}
 .group-option-drag svg{width:22px;height:26px}
 .group-option-drag:active{cursor:grabbing}
+.person-donor-link{
+    display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px 16px;
+    margin:0 0 16px;padding:16px 20px;border:1px solid color-mix(in srgb,var(--audience-link) 55%,var(--audience-border));
+    border-radius:14px;background:color-mix(in srgb,var(--audience-selected) 60%,var(--audience-surface));overflow-wrap:anywhere
+}
+.person-donor-link svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-1px}
+.person-link-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--audience-surface);color:var(--audience-link)}
+.person-link-icon svg{width:23px;height:23px}
+.person-link-details,.person-link-identity{display:flex;align-items:center;flex-wrap:wrap;gap:5px 12px}
+.person-link-details h2{margin:0;font-size:1.15em;font-weight:700}
+.person-link-identity{min-width:0}
+.person-link-identity a{font-weight:600}
+.person-link-identity .audience-record-state{font-size:.85em;padding:2px 9px}
+.person-donor-link p{flex-basis:100%;margin:0;color:var(--audience-muted);font-size:.93em}
+.person-donor-link .audience-button{gap:7px;white-space:nowrap;background:var(--audience-surface)}
+@media(max-width:850px){
+    .person-donor-link{grid-template-columns:auto minmax(0,1fr);align-items:start;padding:14px;column-gap:10px}
+    .person-link-icon{width:32px;height:32px}
+    .person-link-icon svg{width:19px;height:19px}
+    .person-link-details{display:contents}
+    .person-link-details h2{line-height:32px}
+    .person-donor-link :is(.person-link-identity,p,.audience-button){grid-column:1/-1;justify-self:start}
+}
 /* Reserve 360px for the activity panel plus the gap when the profile needs to shrink. */
 .audience-person-layout{display:grid;grid-template-columns:clamp(290px,100% - 372px,518.4px) minmax(0,1fr);gap:12px;align-items:start}
 .audience-person-summary{display:flex;flex-direction:column;gap:22px;min-width:0}
