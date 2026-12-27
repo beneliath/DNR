@@ -90,26 +90,6 @@ function audienceAiDonationPeriod(array $plan, array $window, string $timezone, 
     return compact('start','end','prior','buckets','timezone');
 }
 
-/** MySQL installations need not have timezone tables. Bind the actual UTC offset transitions. */
-function audienceAiLocalGiftSql(array $period, array &$params): string
-{
-    $end=$period['end'];
-    $zone=$end->getTimezone();
-    $from=$period['start']??new DateTimeImmutable('1000-01-01',$zone);
-    $transitions=$zone->getTransitions($from->getTimestamp(),$end->getTimestamp());
-    $offset=$zone->getOffset($from);
-    $parts=[];
-    foreach (array_slice($transitions?:[],1) as $change) {
-        if ($change['offset']===$offset) continue;
-        $parts[]='WHEN d.donated_at < ? THEN CAST(? AS SIGNED)';
-        array_push($params,gmdate('Y-m-d H:i:s',$change['ts']),$offset);
-        $offset=$change['offset'];
-    }
-    $params[]=$offset;
-    $seconds=$parts?'CASE '.implode(' ',$parts).' ELSE CAST(? AS SIGNED) END':'CAST(? AS SIGNED)';
-    return "TIMESTAMPADD(SECOND,$seconds,d.donated_at)";
-}
-
 function audienceAiGiftBucketSql(string $unit): string
 {
     return match ($unit) {

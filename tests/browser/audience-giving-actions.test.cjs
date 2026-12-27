@@ -63,6 +63,10 @@ function dashboard(query) {
             $givingData['priorDonors']=2;
             $givingData['donorShares']=['first'=>33.3,'returning'=>66.7,'retained'=>33.3,'lapsed'=>50,'reactivated'=>$year?0:33.3,'other'=>$year?33.3:0,'needs_thanks'=>33.3,'unmatched_pending'=>0];
             $givingData['donors']=array_fill(1,4,['name'=>'Sample Donor','archived'=>false,'gifts'=>1,'net'=>100,'prior'=>0]);
+            if ($givingWindow['hideNoEmail']) {
+                $givingData['cohorts']['needs_thanks']=[];
+                $givingData['donorShares']['needs_thanks']=0;
+            }
             $emails['uniqueDonors']=2;
             $emails['percentages']=['all'=>66.7,'first'=>100,'returning'=>50,'retained'=>100,'lapsed'=>0,'reactivated'=>$year?null:0,'other'=>$year?0:null];
             $givingData['thankYouEmails']=$emails;
@@ -256,6 +260,7 @@ function dashboard(query) {
             return openSegment(()=>page.mouse.click(x,y));
         };
         const donorPanel=page.locator('#giving-donors');
+        const hideNoEmail=donorPanel.getByRole('switch',{name:'Hide No Email Address',exact:true});
         const donorCards=donorPanel.locator('.giving-growth');
         const list=donorPanel.locator('#giving-donor-list');
         const filters=list.locator('.giving-list-filters');
@@ -296,6 +301,23 @@ function dashboard(query) {
             assert.ok(await list.isVisible());
             const communication=donorPanel.locator('.giving-communication');
             assert.deepEqual(await communication.locator('.giving-growth-label').allTextContents(),['Thank You Emails','Needing Thank-You']);
+            assert.ok(await hideNoEmail.evaluate(button=>{
+                const card=button.closest('.giving-follow-up'), count=card.querySelector('strong');
+                const initial=count.textContent, range=document.createRange();
+                range.selectNodeContents(button);
+                const fits=['43','431','12,345'].every(value=>{
+                    count.textContent=value;
+                    const box=button.getBoundingClientRect();
+                    return range.getClientRects().length===1 && button.scrollWidth<=button.clientWidth+1
+                        && box.right<=card.getBoundingClientRect().right
+                        && [count,card.querySelector('.giving-info'),card.querySelector('small')].every(el=>{
+                            const other=el.getBoundingClientRect();
+                            return box.left>=other.right || box.right<=other.left || box.top>=other.bottom || box.bottom<=other.top;
+                        });
+                });
+                count.textContent=initial;
+                return fits;
+            }),'Hide No Email Address stays on one line and clears the count, help button and shares');
             assert.ok(await communication.locator('a').evaluateAll(links=>links.length===2 && links.every(link=>
                 getComputedStyle(link).borderTopWidth==='1px' && link.offsetHeight===link.parentElement.offsetHeight
                 && link.scrollWidth<=link.clientWidth+1)));
@@ -775,7 +797,9 @@ function dashboard(query) {
         for (const title of ['Thank You Emails','Needing Thank-You']) {
             await donorPanel.getByRole('button',{name:'About '+title}).click();
             assert.equal(await page.locator('#giving-info-title').innerText(),title);
-            assert.match(await page.locator('#giving-info-description').innerText(),/thank-you email/);
+            const explanation = await page.locator('#giving-info-description').innerText();
+            assert.match(explanation,/thank-you email/);
+            if (title === 'Thank You Emails') assert.match(explanation,/earlier gifts on that same day/);
             await page.keyboard.press('Escape');
         }
         const checkDetailsPosition=async()=>{
@@ -991,6 +1015,25 @@ function dashboard(query) {
         }
         assert.equal(await page.locator('.giving-follow-up strong').innerText(),'1');
         assert.equal(await page.locator('.giving-follow-up a').getAttribute('href'),await missing.getAttribute('href'));
+        assert.equal(await hideNoEmail.getAttribute('aria-checked'),'false');
+        const unfilteredLink=await missing.getAttribute('href');
+        await Promise.all([page.waitForURL(url=>url.searchParams.get('hide_no_email')==='1'),hideNoEmail.press('Space')]);
+        assert.equal(await hideNoEmail.getAttribute('aria-checked'),'true');
+        assert.ok(await hideNoEmail.evaluate(button=>document.activeElement===button));
+        assert.equal(await page.locator('.giving-follow-up strong').innerText(),'0');
+        assert.deepEqual(await page.locator('.giving-follow-up small span').allTextContents(),['0% unmatched/pending','0% posted and not thanked']);
+        const filteredLink=await missing.getAttribute('href');
+        assert.equal(await page.locator('.giving-follow-up a').getAttribute('href'),filteredLink);
+        assert.deepEqual(JSON.parse(new URL(filteredLink,page.url()).searchParams.get('rules')),{match:'all',rules:[
+            {field:'giving:unthanked',operator:'net',period:'between',start_date:dates.value,end_date:dates.end_date,timezone:dates.timezone},
+            {field:'email_status',operator:'is_not',value:'no_email_address'}
+        ]});
+        assert.equal(await page.locator('#giving-filters').evaluate(form=>new FormData(form).get('hide_no_email')),'1');
+        assert.equal(new URL(await filters.locator('[data-giving-cohort=needs_thanks]').getAttribute('href'),page.url()).searchParams.get('hide_no_email'),'1');
+        await Promise.all([page.waitForURL(url=>!url.searchParams.has('hide_no_email')),hideNoEmail.click()]);
+        assert.equal(await hideNoEmail.getAttribute('aria-checked'),'false');
+        assert.equal(await missing.getAttribute('href'),unfilteredLink);
+        await checkShares();
         const readerRow=list.locator('[data-thank-you-email="7"]');
         const shading=()=>readerRow.evaluate(row=>[row,row.cells[0]].map(el=>getComputedStyle(el).backgroundColor));
         await page.mouse.move(0,0);

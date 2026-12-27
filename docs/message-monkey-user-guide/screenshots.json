@@ -3503,7 +3503,7 @@
       "Select a bar in Giving Over Selected Time. Here, eight gifts on December 6 total $1,225.00 gross and $1,187.06 net. The filled r beside Cameron Patel marks an automatic recurring gift.",
       "Read the outlined letters. Drew Bennett gives monthly (m), Jamie Morgan quarterly (q) and Parker Nguyen annually (a). Each donor keeps the most frequent badge they qualify for.",
       "The envelope beside Drew Kim means the December 7 letter covered this December 6 gift. The crossed-out envelope beside Finley Alvarez means No Email Address. Select either name to review the gift in Giving History.",
-      "Choose Segment Unthanked to find donors with a posted gift that still needs a letter for that day. A donor with two gifts and just one later letter stays on the list."
+      "Choose Segment Unthanked to find donors who still need a letter for that day. One email sent after two gifts from the same donor that day covers both gifts."
     ],
     "viewport": {
       "width": 1440,
@@ -3624,7 +3624,7 @@
       "x": 564,
       "y": 342,
       "width": 1561,
-      "height": 841
+      "height": 842
     },
     "focus": "#giving-donors",
     "focus_offset_css": 180,
@@ -3640,16 +3640,16 @@
         "x": 564,
         "y": 342,
         "width": 1561,
-        "height": 841
+        "height": 842
       },
       "theme": "light",
       "captured_at": "2026-12-26",
       "dpi": 460,
       "native_pixels": [
         7480,
-        4030
+        4035
       ],
-      "sha256": "28f962d9f51747ae197db0c00b51551939e92a61a20a3f4c2654ef08be35b2ae"
+      "sha256": "a5fd1f7c4de82e1a78830c14b310af25c6c1d70a8734d0ae561fd8103ad8cc78"
     },
     "frame_focus": true,
     "web_example": true
@@ -3661,8 +3661,8 @@
     "route": "audience.php?view=analytics&section=giving&cohort=thank_you#giving-donors",
     "steps": [
       "Select Thank You Emails to review messages sent in the selected period. Select a row to read the message.",
-      "Five emails went to four donors. Each letter covers only the most recent unthanked gift made before it was sent. All four donors made other gifts that still need a letter.",
-      "Select Needing Thank-You to open all 37 donors. Each has at least one posted gift still awaiting a letter, so the share fully thanked is 0%. A later letter can update this report even after the period ends."
+      "Five emails went to four donors. Each email covers the most recent unthanked gift and earlier gifts from that donor on the same day. All four donors still need thanks for other dates.",
+      "Select Needing Thank-You to see all 37 donors with an unthanked gift. Turn on Hide No Email Address to leave out donors with that status. Later letters count even after the period ends."
     ],
     "viewport": {
       "width": 2160,
@@ -3684,22 +3684,22 @@
         "x": 564,
         "y": 342,
         "width": 1561,
-        "height": 841
+        "height": 842
       },
       "theme": "light",
       "captured_at": "2026-12-26",
       "dpi": 460,
       "native_pixels": [
         7480,
-        4030
+        4035
       ],
-      "sha256": "b8241252e2c1c95a983150271c559e574117e8c90f8098e5b061724e09494a91"
+      "sha256": "e4f158b87bf5729da9b95f58e12ed05189b4d17860b092991948f6921571842c"
     },
     "clip": {
       "x": 564,
       "y": 342,
       "width": 1561,
-      "height": 841
+      "height": 842
     }
   },
   {

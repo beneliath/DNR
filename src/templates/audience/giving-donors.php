@@ -49,19 +49,24 @@ $uniqueThanked = $g['thankYouEmails']['uniqueDonors'];
                 <?php endif; ?>
             </small>
         </a>
-        <?php $givingInfoButton('Thank You Emails','The total counts thank-you emails sent during the selected period. The donor count and percentage show who has since been thanked for every posted gift in that period. Each email covers the most recent unthanked gift made before it was sent.'); ?>
+        <?php $givingInfoButton('Thank You Emails','The total counts thank-you emails sent during the selected period. The donor count and percentage include donors thanked for every posted gift in that period. Each email covers the donor’s most recent unthanked gift before it was sent and any earlier gifts on that same day.'); ?>
     </div>
     <div class="giving-summary-item giving-communication giving-follow-up">
         <a class="giving-segment" href="<?= $h($connectionsUrl($cohortRules['needs_thanks'])) ?>" target="_blank" rel="noopener"
-            aria-description="View matching connections in a new tab">
-            <span aria-hidden="true">↗</span><span class="giving-growth-label"><?= $h($cohortNames['needs_thanks']) ?></span>
-            <strong><?= number_format(count($cohorts['needs_thanks'])) ?></strong>
+            aria-labelledby="giving-follow-up-label giving-follow-up-count" aria-description="View matching connections in a new tab">
+            <span aria-hidden="true">↗</span><span id="giving-follow-up-label" class="giving-growth-label"><?= $h($cohortNames['needs_thanks']) ?></span>
             <small class="giving-donor-shares">
                 <span><b><?= $percent($g['donorShares']['unmatched_pending']??null) ?></b> unmatched/<wbr>pending</span>
                 <span><b><?= $percent($g['donorShares']['needs_thanks']??null) ?></b> posted and not thanked</span>
             </small>
         </a>
-        <?php $givingInfoButton($cohortNames['needs_thanks'],'Each donor counts once if any posted gift in the selected period still needs a thank-you email. A later email counts even after the period ends. Unmatched/pending covers donors whose gifts are all unmatched or pending ACH. Both percentages use all donors in the selected period.'); ?>
+        <?php $givingInfoButton($cohortNames['needs_thanks'],'Each donor counts once if any posted gift in the selected period still needs a thank-you email. Later emails count even after the period ends. Hide No Email Address excludes connections with that status from follow-up. Unmatched/pending covers donors whose gifts are all unmatched or pending ACH. Both percentages use all donors in the selected period.'); ?>
+        <div class="giving-card-total">
+            <strong id="giving-follow-up-count"><?= number_format(count($cohorts['needs_thanks'])) ?></strong>
+            <button type="button" class="giving-no-email-switch" role="switch" aria-checked="<?= $w['hideNoEmail']?'true':'false' ?>"
+                aria-description="Exclude connections with No Email Address from this count and its follow-up list.">Hide No Email Address</button>
+        </div>
+        <?php if ($w['hideNoEmail']): ?><input type="hidden" form="giving-filters" name="hide_no_email" value="1"><?php endif; ?>
     </div>
 </div>
 <a class="giving-all-donors" href="<?= $h($donorListUrl('all')) ?>" data-giving-cohort="all">View All Donors</a>

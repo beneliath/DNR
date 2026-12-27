@@ -220,24 +220,33 @@ export function initializeGivingDashboard() {
         return basis;
     };
     let request;
-    const selectScope = scope => {
+    const emailSwitch = () => results.querySelector('.giving-no-email-switch');
+    const selectFilters = (scope, hideNoEmail) => {
         toggle.setAttribute('aria-checked', String(scope === 'audience'));
         toggle.value = scope === 'audience' ? 'subsplash' : 'audience';
         apply.value = scope;
+        emailSwitch()?.setAttribute('aria-checked', String(hideNoEmail));
     };
 
     // Leave native GET submission as the fallback without JS. Keep the live form
     // mounted so focus, pending date edits and the switch label never change.
     toggle.type = 'button';
-    toggle.addEventListener('click', async () => {
+    toggle.addEventListener('click', () => updateFilters(toggle.value, emailSwitch()?.getAttribute('aria-checked') === 'true'));
+    results.addEventListener('click', event => {
+        const button = event.target.closest('.giving-no-email-switch');
+        if (button) updateFilters(apply.value, button.getAttribute('aria-checked') !== 'true');
+    });
+    async function updateFilters(scope, hideNoEmail) {
         request?.abort();
         error.hidden = true;
-        const scope = toggle.value;
-        selectScope(scope);
-        if (scope === results.dataset.givingScope) return;
+        const previousHide = !!toggle.form.elements.namedItem('hide_no_email');
+        selectFilters(scope, hideNoEmail);
+        if (scope === results.dataset.givingScope && hideNoEmail === previousHide) return;
 
         const url = new URL(location.href);
         url.searchParams.set('scope', scope);
+        if (hideNoEmail) url.searchParams.set('hide_no_email', '1');
+        else url.searchParams.delete('hide_no_email');
         setBasisParams(url);
         url.hash = '';
         request = new AbortController();
@@ -252,7 +261,8 @@ export function initializeGivingDashboard() {
             const next = parsed.querySelector('.giving-results');
             const nextNote = parsed.querySelector('.giving-scope-note');
             const nextGoals = parsed.querySelector('#giving-goals');
-            if (next?.dataset.givingScope !== scope || !nextNote || !nextGoals) throw new Error('Missing giving results');
+            if (next?.dataset.givingScope !== scope || !nextNote || !nextGoals
+                || !!next.querySelector('[name="hide_no_email"]') !== hideNoEmail) throw new Error('Missing giving results');
             for (const button of results.querySelectorAll(sections)) {
                 const id = button.getAttribute('aria-controls');
                 const expanded = button.getAttribute('aria-expanded');
@@ -272,7 +282,9 @@ export function initializeGivingDashboard() {
                 nextEditor.replaceWith(editor);
             }
             goals.replaceChildren(...nextGoals.childNodes);
+            const refocus = document.activeElement === emailSwitch();
             results.replaceChildren(...next.childNodes);
+            if (refocus) emailSwitch().focus({preventScroll:true});
             centerNoon();
             syncBasis(basis);
             updateProjections();
@@ -285,12 +297,12 @@ export function initializeGivingDashboard() {
             disposeTrend = initializeGivingTrend();
         } catch {
             if (!signal.aborted) {
-                selectScope(results.dataset.givingScope);
+                selectFilters(results.dataset.givingScope, previousHide);
                 error.hidden = false;
             }
         } finally {
             finishLoading?.();
             if (request.signal === signal) results.removeAttribute('aria-busy');
         }
-    });
+    }
 }

@@ -6,9 +6,12 @@ Chapter 12 shows how to compare the last seven days with the preceding
 week, find the monthly and annual net goals below the period controls,
 and read the green and red arrows. The donor example follows five
 thank-you emails to four of the 37 donors in the selected period.
-Each of those four still has an outstanding gift. Chapters 4 and 12
-explain how each letter covers the newest eligible gift and how to use
-**Gifts Needing a Thank-You** to track the remaining gifts.
+Each of those four still has an outstanding gift on another date.
+Chapters 4 and 12 explain how one email covers a donor’s most recent
+eligible gift and earlier gifts on the same local day. Use **Gifts
+Needing a Thank-You** to track the remaining gifts. The **Hide No Email
+Address** switch on **Needing Thank-You** starts off. It filters the
+follow-up count and list while keeping all donors in the percentage base.
 
 Chapter 4 covers the **Manually Recurring Donors** filter. Chapter 12
 shows how **Annually** includes the monthly and quarterly groups, how

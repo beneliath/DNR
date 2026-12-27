@@ -75,39 +75,67 @@ function audienceGivingRulePeriod(array $node, array &$params, bool $previous = 
     return ' AND gd.donated_at>=? AND gd.donated_at<?';
 }
 
+/** Use the report's local dates even when MySQL has no named time zone tables. */
+function audienceLocalGiftSql(?DateTimeImmutable $from, DateTimeImmutable $end, array &$params): string
+{
+    $zone=$end->getTimezone();
+    $from ??= new DateTimeImmutable('1000-01-01',$zone);
+    $transitions=$zone->getTransitions($from->getTimestamp(),$end->getTimestamp());
+    $offset=$zone->getOffset($from);
+    $parts=[];
+    foreach (array_slice($transitions?:[],1) as $change) {
+        if ($change['offset']===$offset) continue;
+        $parts[]='WHEN d.donated_at < ? THEN CAST(? AS SIGNED)';
+        array_push($params,gmdate('Y-m-d H:i:s',$change['ts']),$offset);
+        $offset=$change['offset'];
+    }
+    $params[]=$offset;
+    $seconds=$parts?'CASE '.implode(' ',$parts).' ELSE CAST(? AS SIGNED) END':'CAST(? AS SIGNED)';
+    return "TIMESTAMPADD(SECOND,$seconds,d.donated_at)";
+}
+
 /**
- * Match each verified letter to the newest outstanding posted gift for this
- * connection. A gift pushes the running balance up one. The first later drop
- * below that level takes that gift off the stack. Surplus mail cannot prepay
- * a gift. Process mail before gifts at the same instant, then break ties by ID.
+ * Consecutive gifts on one local day share a single place in the donor's
+ * stack of outstanding gifts. A letter has no gift_day, so it both pops the
+ * newest group and starts a fresh group for any subsequent same-day gift.
+ * Sort mail first at equal timestamps so it never covers a simultaneous gift.
+ * A later drop below a group's balance marks every gift in that group thanked.
  *
  * Older gifts cannot take priority over these gifts. Newer gifts CAN, so only
  * apply the report end date and fee filters after matching through the present.
  */
-function audienceGiftThanksSql(string|int $since, ?int $audienceId = null, ?DateTimeImmutable $now = null): array
+function audienceGiftThanksSql(string|int $since, ?int $audienceId = null, ?DateTimeImmutable $now = null, ?DateTimeZone $timezone = null): array
 {
+    $utc = new DateTimeZone('UTC');
+    $end = $now ?? new DateTimeImmutable('now', $timezone ?? $utc);
+    $from = is_int($since) ? $end->setTimezone($utc)->modify("-$since days") : new DateTimeImmutable($since, $utc);
+    $params = [];
+    $local = audienceLocalGiftSql($from, $end->modify('+1 second'), $params);
     $start = is_int($since) ? 'DATE_SUB(UTC_TIMESTAMP(6), INTERVAL ? DAY)' : '?';
     $through = $now ? '?' : 'UTC_TIMESTAMP(6)';
     $audience = $audienceId === null ? '' : ' AND owner.audience_id=?';
-    $params = [$since];
-    if ($now) $params[] = $now->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s.u');
+    $params[] = $since;
+    if ($now) $params[] = $now->setTimezone($utc)->format('Y-m-d H:i:s.u');
     if ($audienceId !== null) $params[] = $audienceId;
     $order = 'PARTITION BY contact_id ORDER BY event_at, delta, event_id';
     $sql = "SELECT event_id AS id, contact_id, event_at AS donated_at, balance > lowest AS thanked
         FROM (
             SELECT balances.*, MIN(balance) OVER ($order ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING) AS lowest
             FROM (
-                SELECT events.*, SUM(delta) OVER ($order ROWS UNBOUNDED PRECEDING) AS balance
+                SELECT grouped.*, SUM(IF(gift_day=previous_day,0,delta)) OVER ($order ROWS UNBOUNDED PRECEDING) AS balance
                 FROM (
-                    SELECT d.id AS event_id, d.contact_id, d.donated_at AS event_at, 1 AS delta
-                    FROM marketing_donations d
-                    UNION ALL
-                    SELECT m.id, t.contact_id, m.occurred_at, -1".AudienceStore::SENT_DONOR_MAIL."
-                        AND EXISTS (SELECT 1 FROM marketing_contacts recipient
-                            WHERE recipient.id=t.contact_id AND recipient.audience_id=t.audience_id)
-                ) events
-                JOIN marketing_contacts owner ON owner.id=events.contact_id AND owner.deleted_at IS NULL
-                WHERE events.event_at>=$start AND events.event_at<=$through$audience
+                    SELECT events.*, LAG(gift_day) OVER ($order) AS previous_day
+                    FROM (
+                        SELECT d.id AS event_id, d.contact_id, d.donated_at AS event_at, 1 AS delta, DATE($local) AS gift_day
+                        FROM marketing_donations d
+                        UNION ALL
+                        SELECT m.id, t.contact_id, m.occurred_at, -1, NULL".AudienceStore::SENT_DONOR_MAIL."
+                            AND EXISTS (SELECT 1 FROM marketing_contacts recipient
+                                WHERE recipient.id=t.contact_id AND recipient.audience_id=t.audience_id)
+                    ) events
+                    JOIN marketing_contacts owner ON owner.id=events.contact_id AND owner.deleted_at IS NULL
+                    WHERE events.event_at>=$start AND events.event_at<=$through$audience
+                ) grouped
             ) balances
         ) matched WHERE delta=1";
     return [$sql, $params];
@@ -138,7 +166,8 @@ function audienceCompileGivingRule(array $node, array &$params): string
     if ($key === 'giving:unthanked') {
         $dates = [];
         $bounds = audienceGivingRulePeriod($node, $dates);
-        [$status,$args] = audienceGiftThanksSql($dates[0]);
+        $zone = new DateTimeZone(validateUserTimezone($node['timezone'] ?? 'UTC') ?? 'UTC');
+        [$status,$args] = audienceGiftThanksSql($dates[0], timezone: $zone);
         array_push($params, ...$args, ...$dates);
         $gross = $op === 'gross' ? ' AND gd.gross_cents IS NOT NULL AND gd.fee_cents IS NOT NULL' : '';
         return "c.id IN (SELECT gd.contact_id FROM ($status) gift_status
