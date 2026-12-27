@@ -14,6 +14,7 @@ const SUBSPLASH_PROFILE_ISSUES = [
     'restricted'=>'Subsplash has restricted or disabled this profile.',
     'deleted'=>'This connection was deleted; automatic recreation is blocked.',
     'erased'=>'This email was permanently deleted; automatic recreation is blocked.',
+    'conflict'=>'Another linked donor supplied this new email. Verify the profiles in Subsplash before matching.',
     'incomplete'=>'The donor could not be added. Check required audience fields or deleted-email restrictions.',
 ];
 
@@ -210,41 +211,89 @@ function subsplashVerifiedUiBackup(mysqli $db): array
         'expires_at'=>min($backup['expires_at'],$backup['created_at']+86400),'account_key'=>currentAccountKey()];
 }
 
-/** Fill empty address/phone fields only; never overwrite recorded profile or consent data. */
-function subsplashAddContactDetails(AudienceStore $store, int $contactId, array $data, array &$fields): void
+/** Resolve each primary field once per publication. Leave secondary fields alone. */
+function subsplashContactField(AudienceStore $store, string $type): array
 {
-    $person = $store->one('SELECT custom_json FROM marketing_contacts WHERE audience_id=? AND id=? AND deleted_at IS NULL FOR UPDATE', [$store->audienceId,$contactId]);
-    if (!$person) return;
-    $custom = audienceJson($person['custom_json']); $changed = [];
-    foreach (['address'=>['ADDRESS','Mailing Address'],'phone'=>['PHONE','Phone Number']] as $type=>[$tag,$label]) {
-        $value = $data[$type] ?? null;
-        if ($value === null || $value === '') continue;
-        $candidates = array_values(array_filter($fields, static fn($field) => $field['field_type'] === $type));
-        $named = array_values(array_filter($candidates, static fn($field) => in_array($field['merge_tag'], [$tag,'SUBSPLASH_'.$tag], true)));
-        $field = $named[0] ?? (count($candidates) === 1 ? $candidates[0] : null);
-        if (!$field) {
-            $used = array_column($fields,'merge_tag');
-            if (in_array($tag,$used,true)) $tag = 'SUBSPLASH_'.$tag;
-            $base = $tag; $suffix = 2;
-            while (in_array($tag,$used,true)) $tag = $base.'_'.$suffix++;
-            $fieldId = $store->saveField(['label'=>$label,'merge_tag'=>$tag,'field_type'=>$type],0,0);
-            $fields = $store->fields();
-            $field = array_values(array_filter($fields, static fn($item) => (int)$item['id'] === $fieldId))[0];
-        }
-        $current = $custom[$field['id']] ?? '';
-        if ($current !== null && $current !== '' && (!is_string($current) || trim($current) !== '')) continue;
-        $field['required'] = false;
-        try { $value = audienceFieldValue($field,$value); } catch (InvalidArgumentException) { continue; }
-        if ($value === '') continue;
-        $custom[$field['id']] = $value; $changed[] = 'custom:'.$field['id'];
+    $tag = strtoupper($type);
+    $label = $type === 'address' ? 'Mailing Address' : 'Phone Number';
+    $fields = array_column($store->fields(),null,'merge_tag');
+    $base = 'SUBSPLASH_'.$tag;
+    $compatible = array_filter($fields,static fn($field) => $field['field_type'] === $type);
+    foreach ([$tag,$base] as $key) {
+        if (isset($compatible[$key])) return $compatible[$key];
     }
-    if ($changed) {
-        $store->write('UPDATE marketing_contacts SET custom_json=?,version=version+1 WHERE audience_id=? AND id=?', [json_encode((object)$custom,JSON_THROW_ON_ERROR),$store->audienceId,$contactId]);
-        $store->event($contactId,'contact_updated',['origin'=>'Subsplash','changed_fields'=>$changed]);
+    // Older syncs used a single field of the right type. Reuse it only when
+    // its label identifies the primary field, never e.g. an emergency phone.
+    if (count($compatible) === 1) {
+        $field = reset($compatible);
+        if (in_array(strtolower(trim($field['label'])),[$type,strtolower($label)],true)) return $field;
     }
+    $key = isset($fields[$tag]) ? $base : $tag;
+    for ($suffix=2; isset($fields[$key]); $suffix++) {
+        if (isset($compatible[$key])) return $compatible[$key];
+        $key = $base.'_'.$suffix;
+    }
+    $id = $store->saveField(['label'=>$label,'merge_tag'=>$key,'field_type'=>$type],0,0);
+    return array_column($store->fields(),null,'id')[$id];
 }
 
-/** Resolve stable identities and fill missing contact details without changing consent. */
+/** Refresh a single resolved donor. Return whether the incoming email needs review. */
+function subsplashSyncContactDetails(AudienceStore $store, int $contactId, array $data, array &$fields, bool $uniqueEmail): bool
+{
+    $person = $store->one('SELECT first_name,last_name,email,email_status,custom_json FROM marketing_contacts
+        WHERE audience_id=? AND id=? AND deleted_at IS NULL FOR UPDATE', [$store->audienceId,$contactId]);
+    if (!$person) return false;
+    $values = [];
+    foreach (['first_name','last_name'] as $key) {
+        if ($data[$key] !== '' && $data[$key] !== $person[$key]) $values[$key] = $data[$key];
+    }
+    $changed = array_keys($values);
+    $custom = audienceJson($person['custom_json']);
+    $original = $custom;
+    foreach (['address','phone'] as $type) {
+        $value = $data[$type] ?? null;
+        if ($value === null || $value === '') continue;
+        $field = $fields[$type] ??= subsplashContactField($store,$type);
+        $current = $custom[$field['id']] ?? '';
+        $field['required'] = false;
+        try { $value = audienceFieldValue($field,$value); } catch (InvalidArgumentException) { continue; }
+        if ($value === '' || $value === $current) continue;
+        if ($type === 'address' && $current !== '') {
+            // Replace the address as a unit. Don't lose the locality to a partial
+            // response or carry an old apartment number to a different street.
+            $before = audienceAddressParts($current);
+            $after = audienceAddressParts($value);
+            foreach (['city','region','postal_code','country'] as $part) {
+                if ($before[$part] !== '' && $after[$part] === '') continue 2;
+            }
+        }
+        $custom[$field['id']] = $value; $changed[] = 'custom:'.$field['id'];
+    }
+    if ($custom !== $original) $values['custom_json'] = json_encode((object)$custom,JSON_THROW_ON_ERROR);
+
+    // Consent belongs to the saved address. Only an unclaimed first address
+    // may be added automatically, and it never inherits marketing consent.
+    $email = $data['email'];
+    $review = $email !== '' && strcasecmp((string)$person['email'],$email) !== 0;
+    if ($review && $uniqueEmail && $person['email'] === null && $person['email_status'] === 'no_email_address'
+        && !$store->one('SELECT id FROM marketing_contacts WHERE audience_id=? AND email=? FOR UPDATE', [$store->audienceId,$email])
+        && !$store->one('SELECT email_hash FROM marketing_deleted_emails WHERE audience_id=? AND email_hash=? FOR SHARE', [$store->audienceId,hash('sha256',$email)])) {
+        $values['email'] = $email;
+        $values['email_status'] = 'non-subscribed';
+        $changed[] = 'email';
+        $review = false;
+    }
+    if ($changed) {
+        $set = implode('=?,',array_keys($values)).'=?';
+        $store->write("UPDATE marketing_contacts SET $set,version=version+1 WHERE audience_id=? AND id=?", [...array_values($values),$store->audienceId,$contactId]);
+        $event = ['origin'=>'Subsplash','changed_fields'=>$changed];
+        if (isset($values['email_status'])) $event['status'] = $values['email_status'];
+        $store->event($contactId,'contact_updated',$event);
+    }
+    return $review;
+}
+
+/** Resolve stable identities before changing contact details, regardless of provider response order. */
 function subsplashResolveProfiles(AudienceStore $store, string $run): array
 {
     // Pending ACH alone can match an existing email for the dashboard. Only a
@@ -254,23 +303,18 @@ function subsplashResolveProfiles(AudienceStore $store, string $run): array
             WHERE g.audience_id=p.audience_id AND g.run_key=p.run_key AND g.profile_id=p.remote_id AND g.amount>0 AND g.reason='')
          OR EXISTS (SELECT 1 FROM marketing_giving_schedules r
             WHERE r.audience_id=p.audience_id AND r.run_key=p.run_key AND r.profile_id=p.remote_id)) AS publish_contact
-        FROM marketing_subsplash_profiles p WHERE p.audience_id=? AND p.run_key=? ORDER BY p.id FOR UPDATE", [$store->audienceId,$run]);
-    $fields = $store->fields();
-    $issues = [];
-    foreach ($profiles as $profile) {
+        FROM marketing_subsplash_profiles p WHERE p.audience_id=? AND p.run_key=? ORDER BY p.linked_at IS NULL DESC,p.id DESC FOR UPDATE", [$store->audienceId,$run]);
+    $fields = $issues = $pending = $emailClaims = $review = [];
+    // Process established links first. Release each encrypted row as we go.
+    while ($profile = array_pop($profiles)) {
         $id = (int)$profile['id']; $reason = $profile['reason']; $contact = null;
         $data = $reason === '' ? json_decode(ApplicationKey::open($profile['profile_ciphertext']),true,16,JSON_THROW_ON_ERROR) : [];
         $email = $data['email'] ?? '';
         if ($profile['linked_at'] !== null) {
             if ($profile['contact_id'] !== null) $contact = $store->one('SELECT id,email FROM marketing_contacts WHERE audience_id=? AND id=? AND deleted_at IS NULL FOR UPDATE', [$store->audienceId,$profile['contact_id']]);
             if (!$contact && $reason === '') $reason = SUBSPLASH_PROFILE_ISSUES['deleted'];
-            // Preserve the linked identity. Never merge donors or replace an address on a later sync.
-            elseif ($contact && $profile['publish_contact'] && $contact['email'] === null && $email !== ''
-                && !$store->one('SELECT id FROM marketing_contacts WHERE audience_id=? AND email=? FOR UPDATE', [$store->audienceId,$email])
-                && !$store->one('SELECT email_hash FROM marketing_deleted_emails WHERE audience_id=? AND email_hash=?', [$store->audienceId,hash('sha256',$email)])) {
-                $store->write("UPDATE marketing_contacts SET email=?,email_status='non-subscribed',version=version+1 WHERE audience_id=? AND id=? AND email IS NULL",
-                    [$email,$store->audienceId,$contact['id']]);
-                $store->event((int)$contact['id'],'contact_updated',['origin'=>'Subsplash','changed_fields'=>['email'],'status'=>'non-subscribed']);
+            if ($contact && $profile['publish_contact'] && $email !== '' && $contact['email'] !== $email) {
+                $emailClaims[$email] = ($emailClaims[$email] ?? 0) + 1;
             }
         } elseif ($reason === '') {
             if ($email !== '' && $store->one('SELECT email_hash FROM marketing_deleted_emails WHERE audience_id=? AND email_hash=?', [$store->audienceId,hash('sha256',$email)])) {
@@ -279,6 +323,11 @@ function subsplashResolveProfiles(AudienceStore $store, string $run): array
                 // Without an email only this audience's stable Subsplash profile identifies the donor.
                 if ($email !== '') $contact = $store->one('SELECT id,deleted_at FROM marketing_contacts WHERE audience_id=? AND email=? FOR UPDATE', [$store->audienceId,$email]);
                 if ($contact && $contact['deleted_at'] !== null) { $contact = null; $reason = SUBSPLASH_PROFILE_ISSUES['deleted']; }
+                if (!$contact && $reason === '' && isset($emailClaims[$email])) {
+                    // A changed email on another stable profile is not proof of a new identity.
+                    if ($profile['publish_contact']) $emailClaims[$email]++;
+                    $reason = SUBSPLASH_PROFILE_ISSUES['conflict'];
+                }
                 if (!$contact && $reason === '' && $profile['publish_contact']) {
                     try {
                         $contact = ['id'=>$store->savePerson(['email'=>$email,'first_name'=>$data['first_name'],'last_name'=>$data['last_name'],
@@ -292,14 +341,24 @@ function subsplashResolveProfiles(AudienceStore $store, string $run): array
             // Import Undo must not remove a newly linked donor, even one without posted gifts.
             $store->write('UPDATE marketing_contacts SET version=version+1 WHERE audience_id=? AND id=?', [$store->audienceId,$contact['id']]);
         }
-        if ($publish && $reason === '') subsplashAddContactDetails($store,(int)$contact['id'],$data,$fields);
+        if ($publish && $reason === '') {
+            $contactId = (int)$contact['id'];
+            if (isset($pending[$contactId]) && $pending[$contactId] !== $data) $review[$contactId] = 'shared';
+            else $pending[$contactId] = $data;
+        }
         // The next download reuses the profile row. Preserve only the local key
         // and a reason code alongside the published checkpoint for review.
         if ($reason !== '') $issues[$id] = array_search($reason,SUBSPLASH_PROFILE_ISSUES,true) ?: 'unknown';
         $store->write('UPDATE marketing_subsplash_profiles SET contact_id=?,linked_at=IF(?,COALESCE(linked_at,UTC_TIMESTAMP()),linked_at),reason=? WHERE id=?',
             [$contact['id'] ?? null,(int)$publish,$reason,$id]);
     }
-    return $issues;
+    foreach ($pending as $contactId=>$data) {
+        if (isset($review[$contactId])) continue;
+        if (subsplashSyncContactDetails($store,$contactId,$data,$fields,($emailClaims[$data['email']] ?? 0) <= 1)) {
+            $review[$contactId] = 'email';
+        }
+    }
+    return [$issues,$review];
 }
 
 /** Complete the staged snapshot before resolving profiles; published history is untouched. */
@@ -337,7 +396,7 @@ function subsplashPublish(AudienceStore $store, array $state): void
     $run = $state['run_key'];
     $count = (int)$store->one('SELECT COUNT(*) n FROM marketing_subsplash_gifts WHERE audience_id=? AND run_key=?', [$store->audienceId,$run])['n'];
     if ($state['expected_total'] === null || $count !== (int)$state['expected_total']) throw new SubsplashException('The Subsplash download is incomplete. Existing history has been retained.');
-    $issues = subsplashResolveProfiles($store, $run);
+    [$issues,$review] = subsplashResolveProfiles($store, $run);
     $eligible = "FROM marketing_subsplash_gifts g JOIN marketing_subsplash_profiles p ON p.audience_id=g.audience_id AND p.remote_id=g.profile_id AND p.run_key=g.run_key
         JOIN marketing_contacts c ON c.id=p.contact_id AND c.audience_id=p.audience_id AND c.deleted_at IS NULL
         WHERE g.audience_id=? AND g.run_key=? AND g.amount>0 AND g.reason='' AND p.reason=''";
@@ -405,7 +464,7 @@ function subsplashPublish(AudienceStore $store, array $state): void
     subsplashPublishGiving($store,$run,$active,$state['started_at'],$after);
     // The checkpoint advances only in the same transaction as published history.
     $stats = json_encode(['downloaded'=>$count,'included'=>$posted,'excluded'=>$count-$posted,'needs_attention'=>$unassigned,
-        'unmatched_profiles'=>$issues,'reconnected'=>$reconnected,
+        'unmatched_profiles'=>$issues,'contact_review'=>$review,'reconnected'=>$reconnected,
         'added'=>$added,'updated'=>(int)$updated['n'],'profiles'=>(int)$refreshed['n'],
         'funds'=>$active['funds'] ?? false,'schedules'=>$active['schedules'] ?? false,
         'mode'=>$active['mode'],'fetched'=>$active['fetched'],

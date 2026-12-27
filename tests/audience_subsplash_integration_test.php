@@ -28,7 +28,7 @@ $ids=[];$profiles=[];$gifts=[];$expected=[];
 foreach (['subscribed','unsubscribed','pending','cleaned','non-subscribed'] as $i=>$status) {
     $email="sync-$i-$suffix@example.invalid";$id=$s->savePerson(['email'=>$email,'first_name'=>'Preserved','email_status'=>'non-subscribed']);$ids[]=$id;
     $s->write('UPDATE marketing_contacts SET email_status=?,is_archived=1 WHERE id=?',[$status,$id]);
-    $expected[$id]=$s->one('SELECT email,first_name,email_status,is_archived,custom_json FROM marketing_contacts WHERE id=?',[$id]);
+    $expected[$id]=$s->one('SELECT email,first_name,last_name,email_status,is_archived,custom_json FROM marketing_contacts WHERE id=?',[$id]);
     $profiles[subsplashFixtureId($i+1)]=['id'=>subsplashFixtureId($i+1),'org_key'=>'TEST0001','email'=>$email,'first_name'=>'Source name','last_name'=>'Donor','status'=>'active'];
 }
 $profiles[subsplashFixtureId(6)]=['id'=>subsplashFixtureId(6),'org_key'=>'TEST0001','email'=>"new-$suffix@example.invalid",'first_name'=>'New','last_name'=>'Donor','status'=>'active'];
@@ -492,14 +492,22 @@ subsplashExpect($api['failed']>0 && $api['last'] && $api['requests']===array_sum
 $scheduledAmount=5500;
 $profileRequests=array_values(array_filter($requests,fn($request)=>isset($request['query']['filter']['id'])));
 subsplashExpect(count($profileRequests)===1 && count(explode(',',$profileRequests[0]['query']['filter']['id']))===7 && $profileRequests[0]['query']['include']==='address','Donor profiles and expanded mailing addresses are downloaded together in a bounded batch.');
-foreach($expected as $id=>$person)subsplashExpect($s->one('SELECT email,first_name,email_status,is_archived,custom_json FROM marketing_contacts WHERE id=?',[$id])===$person,'All five email states, archive flags and contact details are preserved.');
+foreach($expected as $id=>$person)subsplashExpect($s->one('SELECT email,first_name,last_name,email_status,is_archived,custom_json FROM marketing_contacts WHERE id=?',[$id])
+    ===array_replace($person,['first_name'=>'Source name','last_name'=>'Donor']),'First sync refreshes names and preserves all five email states, archive flags and unrelated fields.');
 subsplashExpect($s->givingSummary($ids[0])['amount']!=='999.00','First sync replaces prior imported history.');
 $new=$s->one('SELECT id,email_status FROM marketing_contacts WHERE email=?',[$profiles[subsplashFixtureId(6)]['email']]);subsplashExpect($new['email_status']==='non-subscribed','New donors are Non-Subscribed.');
 subsplashExpect($other->givingSummary($otherPerson)['amount']==='5.00','Other audiences remain untouched.');
 $contactFields=$s->fields();$phoneField=array_values(array_filter($contactFields,fn($field)=>$field['field_type']==='phone'))[0];$addressField=array_values(array_filter($contactFields,fn($field)=>$field['field_type']==='address'))[0];
 $newPerson=$s->person((int)$new['id']);
 subsplashExpect($newPerson['custom'][$phoneField['id']]==='+12535550101' && str_contains($newPerson['custom'][$addressField['id']],'123 Example Street'),'New donors receive available mailing address and phone details in audience fields.');
-$recordedDetails=$newPerson['custom'];$profiles[subsplashFixtureId(6)]['phone_number']['significant']='2535550199';$profiles[subsplashFixtureId(6)]['_embedded']['address']['street']='Different source street';
+$profiles[subsplashFixtureId(6)]['first_name']=' Updated ';
+$profiles[subsplashFixtureId(6)]['last_name']='Name';
+$profiles[subsplashFixtureId(6)]['phone_number']['significant']='2535550199';
+$profiles[subsplashFixtureId(6)]['_embedded']['address']['street']="Different source street\nUnit 2";
+$sparePhone=$s->saveField(['merge_tag'=>'ALTERNATE','label'=>'Alternate','field_type'=>'phone'],0,0);
+$s->write('UPDATE marketing_contacts SET custom_json=JSON_SET(custom_json,?,?) WHERE id=?',['$."'.$sparePhone.'"','2535550177',$new['id']]);
+$updates=static fn()=>$s->all("SELECT details_json FROM marketing_contact_events WHERE contact_id=? AND event_type='contact_updated' AND actor_label='Subsplash Sync' ORDER BY id",[$new['id']]);
+$beforeUpdates=count($updates());
 $profiles[subsplashFixtureId(1)]['phone']='2535550123';
 $total=(int)$s->one('SELECT COUNT(*) n FROM marketing_donations d JOIN marketing_contacts c ON c.id=d.contact_id WHERE c.audience_id=?',[$s->audienceId])['n'];
 subsplashExpect($total===89,'Distinct source IDs with identical date/amount are retained; restricted profiles and pending gifts excluded.');
@@ -507,6 +515,14 @@ subsplashExpect(array_filter(subsplashDonationChart($s,strtotime('2026-11-02 06:
     'The chart counts each included donation once at the provider time, regardless of the date of the sync.');
 $requests=[];subsplashQueue($s,false);$finish();subsplashExpect((int)$s->one('SELECT COUNT(*) n FROM marketing_donations d JOIN marketing_contacts c ON c.id=d.contact_id WHERE c.audience_id=?',[$s->audienceId])['n']===$total,'An empty incremental download preserves all prior gifts.');
 $stats=audienceJson(subsplashSettings($s)['stats_json']);
+$refreshedDonor=$s->person((int)$new['id']);
+subsplashExpect($refreshedDonor['first_name']==='Updated' && $refreshedDonor['last_name']==='Name'
+    && $refreshedDonor['custom'][$phoneField['id']]==='+12535550199' && $refreshedDonor['custom'][$sparePhone]==='2535550177'
+    && $refreshedDonor['custom'][$addressField['id']]==="Different source street\nUnit 2\nExample City\nTN\n37024\nUS"
+    && $refreshedDonor['version']===$newPerson['version']+1,'An empty donation delta still updates existing details together, leaving secondary fields alone.');
+subsplashExpect(count($updates())===$beforeUpdates+1 && audienceJson($updates()[$beforeUpdates]['details_json'])===
+    ['origin'=>'Subsplash','changed_fields'=>['first_name','last_name','custom:'.$addressField['id'],'custom:'.$phoneField['id']]],
+    'One audit event records only the fields that changed, without new contact values.');
 $again=givingDashboard($s,$linkedWindow);
 subsplashExpect($again['paymentMethods']===$dashboard['paymentMethods']
     && givingDashboard($s,$allWindow)['paymentMethods']===$allGifts['paymentMethods'],
@@ -522,7 +538,8 @@ $denySchedules=false;
 subsplashExpect(($s->one('SELECT recurring_id FROM marketing_donations WHERE subsplash_id=?',[$gifts[0]['id']])['recurring_id']??null)===subsplashFixtureId(910),'Published gift retains its recurring plan.');
 subsplashExpect($stats['mode']==='incremental' && $stats['fetched']===0 && $stats['downloaded']===104,'Later runs request only changed donations and retain the full published snapshot.');
 subsplashExpect(isset($requests[0]['query']['filter']['updated_at.min'],$requests[0]['query']['filter']['updated_at.max']) && !isset($requests[0]['query']['filter']['auth_date.max']),'Incremental requests use a bounded updated-at window.');
-subsplashExpect($s->person((int)$new['id'])['custom']===$recordedDetails,'Existing mailing addresses and phone values are not overwritten by later source changes.');
+subsplashExpect($s->person((int)$new['id'])['version']===$refreshedDonor['version'] && count($updates())===$beforeUpdates+1,
+    'Identical profile refreshes do not increment the version or trigger another update.');
 subsplashExpect($s->person($ids[0])['custom'][$phoneField['id']]==='2535550123' && $s->person($ids[0])['email_status']===$expected[$ids[0]]['email_status'],'Existing contacts receive missing phone details without changing email permission.');
 subsplashReject(fn()=>$s->saveDonation($ids[0],['amount'=>'1.00','donated_at'=>'2026-01-01']));
 $gift=$s->one('SELECT * FROM marketing_donations WHERE contact_id=? LIMIT 1',[$ids[0]]);subsplashReject(fn()=>$s->deleteDonation($ids[0],(int)$gift['id'],(int)$gift['version']));
@@ -533,11 +550,23 @@ $gifts[2]['status']='deleted';$gifts[2]['updated_at']=$recent;
 $gifts[]=subsplashFixtureGift(105)+['updated_at'=>$recent,'hidden'=>true];
 $profiles[subsplashFixtureId(2)]['email']="changed-$suffix@example.invalid";
 $profiles[subsplashFixtureId(1)]['email']="changed-existing-$suffix@example.invalid";
+$profiles[subsplashFixtureId(1)]['last_name']='Corrected';
+$profiles[subsplashFixtureId(6)]['first_name']=' ';
+$profiles[subsplashFixtureId(6)]['last_name']=['invalid'];
+$profiles[subsplashFixtureId(6)]['phone_number']=null;
+$profiles[subsplashFixtureId(6)]['_embedded']['address']=['street'=>'Partial street'];
 subsplashQueue($s,false);$finish();
 subsplashExpect(!$s->one('SELECT id FROM marketing_contacts WHERE email=?',[$profiles[subsplashFixtureId(2)]['email']]),'Deleted donors cannot be recreated even after their source email changes.');
 subsplashExpect((int)$s->one('SELECT COUNT(*) n FROM marketing_donations WHERE contact_id=?',[$ids[1]])['n']===0,'Deleted donor gifts stay deleted.');
-subsplashExpect($s->person($ids[0])['email']===$expected[$ids[0]]['email'],'Stable IDs preserve local email after source changes.');
+subsplashExpect($s->person((int)$new['id'])['custom']===$refreshedDonor['custom']
+    && $s->person((int)$new['id'])['first_name']==='Updated' && $s->person((int)$new['id'])['last_name']==='Name'
+    && count($updates())===$beforeUpdates+1,'Missing, malformed and partial details never erase existing data.');
 $stats=audienceJson(subsplashSettings($s)['stats_json']);
+$linkedDonor=$s->person($ids[0]);
+subsplashExpect($linkedDonor['last_name']==='Corrected' && $linkedDonor['email']===$expected[$ids[0]]['email']
+    && $linkedDonor['email_status']==='subscribed' && $linkedDonor['is_archived']
+    && !$s->one('SELECT id FROM marketing_contacts WHERE email=?',[$profiles[subsplashFixtureId(1)]['email']])
+    && $stats['contact_review']===[$ids[0]=>'email'],'Stable identities follow name corrections while preserving subscribed addresses and flagging only the local ID for review.');
 subsplashExpect($stats['mode']==='incremental' && $stats['fetched']===3 && $stats['downloaded']===105,'Incremental downloads merge changed and new hidden gifts with the previous snapshot.');
 subsplashExpect(!$s->one('SELECT id FROM marketing_donations WHERE subsplash_id IN (?,?)',[subsplashFixtureId(2),subsplashFixtureId(3)]) && $s->one('SELECT id FROM marketing_donations WHERE contact_id=? AND subsplash_id=?',[$ids[0],subsplashFixtureId(105)])!==null,'Refund and deletion updates remove old giving while new hidden gifts are included.');
 
@@ -824,6 +853,20 @@ $s->saveProfileSection((int)$manualAddress['id'],(int)$manualAddress['version'],
 subsplashExpect($s->person($linkedId(12))['email_status']==='non-subscribed','Adding an address does not supply consent.');
 subsplashExpect(in_array($linkedId(12),givingDashboard($s,$hiddenWindow)['cohorts']['needs_thanks'],true),
     'A non-subscribed connection with an address still appears when No Email Address is hidden.');
+$sharedEmail="shared-$suffix@example.invalid";
+$profiles[subsplashFixtureId(10)]['email']=$sharedEmail;
+$profiles[subsplashFixtureId(11)]['email']=strtoupper($sharedEmail);
+$profiles[subsplashFixtureId(12)]['email']="proposed-$suffix@example.invalid";
+subsplashQueue($s,false);$finish();
+$review=audienceJson(subsplashSettings($s)['stats_json'])['contact_review'];
+subsplashExpect($s->person($linkedId(10))['email']===null && $s->person($linkedId(11))['email']===null
+    && isset($review[$linkedId(10)],$review[$linkedId(11)],$review[$linkedId(12)])
+    && $s->person($linkedId(12))['email']==="entered-$suffix@example.invalid",
+    'Two existing donors cannot claim one new address by processing order. Manually entered addresses also stay local.');
+$profiles[subsplashFixtureId(10)]['email']=$expected[$ids[1]]['email'];
+$profiles[subsplashFixtureId(11)]['email']=null;
+subsplashQueue($s,false);$finish();
+subsplashExpect($s->person($missingId)['email']===null,'An erased email cannot be assigned to a different donor.');
 $profiles[subsplashFixtureId(10)]['email']="later-$suffix@example.invalid";
 $profiles[subsplashFixtureId(11)]['email']=$expected[$ids[0]]['email'];
 subsplashQueue($s,false);$finish();
@@ -872,6 +915,23 @@ subsplashQueue($s,false);$finish();
 $stats=audienceJson(subsplashSettings($s)['stats_json']);
 subsplashExpect($stats['mode']==='incremental' && !$stats['reconnected'] && $giftOwners()===[$ids[0]]
     && $eventCount()===$beforeReconnect,'A known merge causes no repeated full downloads, duplicate gifts or donation events.');
+
+$sharedId=$ids[4];
+$sharedPerson=$s->person($sharedId);
+$profiles[subsplashFixtureId(5)]['first_name']='One';
+$profiles[subsplashFixtureId(14)]=['id'=>subsplashFixtureId(14),'org_key'=>'TEST0001','status'=>'active',
+    'email'=>$sharedPerson['email'],'first_name'=>'Another','phone'=>'2535550101'];
+$profiles[subsplashFixtureId(15)]=['id'=>subsplashFixtureId(15),'org_key'=>'TEST0001','status'=>'active',
+    'email'=>$profiles[subsplashFixtureId(1)]['email'],'first_name'=>'Ambiguous'];
+foreach ([14,15] as $n) $gifts[]=subsplashFixtureGift(9200+$n,$n)+['updated_at'=>$newAt];
+subsplashQueue($s,false);$finish();
+$stats=audienceJson(subsplashSettings($s)['stats_json']);
+subsplashExpect($linkedId(14)===$sharedId && $stats['contact_review'][$sharedId]==='shared'
+    && $s->person($sharedId)['first_name']===$sharedPerson['first_name'] && $s->person($sharedId)['custom']===$sharedPerson['custom'],
+    'Competing profiles on one Connection retain the gift links without overwriting the shared contact by processing order.');
+subsplashExpect(!$linkedId(15) && in_array('conflict',$stats['unmatched_profiles'],true)
+    && !$s->one('SELECT id FROM marketing_contacts WHERE email=?',[$profiles[subsplashFixtureId(15)]['email']]),
+    'A new profile claiming another linked donor’s proposed address cannot create a duplicate Connection.');
 
 $before=$s->givingSummary($ids[0]);$pauseDuringRequest=true;subsplashQueue($s,false);processSubsplashSync($db,$transport);
 subsplashExpect(!subsplashSettings($s)['enabled'] && $s->givingSummary($ids[0])===$before,'In-flight responses cannot override a settings change.');

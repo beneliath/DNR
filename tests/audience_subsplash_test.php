@@ -67,6 +67,14 @@ $bad=$gift;$bad['auth_date']='2026-11-01 12:00:00';subsplashReject(fn()=>subspla
 $profile=['org_key'=>'TEST0001','phone'=>'2535550100','phone_number'=>['country'=>['calling_code'=>'+1'],'significant'=>'2535550101'],
     '_embedded'=>['address'=>['org_key'=>'TEST0001','street'=>"123 Example Street\nSuite 2",'city'=>'Example City','state'=>'TN','postal_code'=>'37024','country'=>'US']]];
 $details=subsplashProfileDetails($profile);
+$normalized=subsplashProfileData($profile+['first_name'=>'  Léa ','last_name'=>'Jones','email'=>'  Test@EXAMPLE.invalid ']);
+subsplashExpect($normalized===['email'=>'test@example.invalid','first_name'=>'Léa','last_name'=>'Jones']+$details,
+    'Normalize valid profile fields before matching and comparing.');
+foreach ([[],true,"invalid\nname",str_repeat('x',101)] as $badName) {
+    $data=subsplashProfileData(['first_name'=>$badName,'last_name'=>'Kept','email'=>['invalid']]);
+    subsplashExpect($data['first_name']==='' && $data['last_name']==='Kept' && $data['email']==='',
+        'Malformed provider fields are ignored individually.');
+}
 subsplashExpect($details['phone']==='+12535550101' && $details['address']['address1']==='123 Example Street' && $details['address']['address2']==='Suite 2','Copy expanded mailing addresses and prefer phone numbers with their country calling code.');
 subsplashExpect(subsplashProfileDetails(['phone'=>'2535550100'])['phone']==='2535550100','Keep a valid legacy phone exactly as supplied without guessing a country.');
 subsplashExpect(subsplashProfileDetails([])===['address'=>null,'phone'=>''],'Missing optional contact details remain empty.');

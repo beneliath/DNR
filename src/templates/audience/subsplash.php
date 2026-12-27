@@ -41,7 +41,7 @@
         </div>
         <div class="subsplash-save"><button class="primary" type="submit">Save Settings</button><span class="audience-help">Changes take effect after saving.</span></div>
     </form>
-    <div class="subsplash-permissions"><strong>Email permissions stay unchanged.</strong><p>Available mailing addresses and phone numbers fill empty contact fields. Existing values and archive status are preserved. New donors are added as Non-Subscribed.</p></div>
+    <div class="subsplash-permissions"><strong>Email permissions stay unchanged.</strong><p>Each sync updates names, primary phone numbers and mailing addresses from Subsplash. Blank fields leave saved details intact. Existing email addresses and archive status stay unchanged. New addresses start as Non-Subscribed. Check Last Completed Sync for conflicts.</p></div>
 </section>
 <section class="audience-panel subsplash-monitor" aria-labelledby="subsplash-status-title">
     <div class="subsplash-panel-heading"><h2 id="subsplash-status-title">Connection &amp; Sync Status</h2><span class="subsplash-status-pill<?= $settings['enabled']?' enabled':'' ?>"><?= $settings['enabled']?'Schedule enabled':($settings['managed']?'Schedule paused':'Schedule off') ?></span></div>

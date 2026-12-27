@@ -10,6 +10,7 @@ $issues = [
     'restricted'=>['Restricted profile','Subsplash has not made this profile available for matching. Check its status in Subsplash.'],
     'deleted'=>['Deleted Connection','MessageMonkey respects deleted Connections and will not recreate them automatically.'],
     'erased'=>['Deleted email address','MessageMonkey blocks automatic recreation after permanent deletion.'],
+    'conflict'=>['Shared email address','Another linked donor supplied the same new address. Verify the profiles in Subsplash and sync again.'],
     'incomplete'=>['Connection unavailable','Check required audience fields and any restrictions on deleted email addresses.'],
     'missing'=>['No donor profile','Subsplash supplied no usable donor profile for these gifts. Check the original donations in Subsplash.'],
     'unknown'=>['Unconfirmed owner','The last sync could not link these gifts to a Connection. Check the original donations in Subsplash after the next sync.'],

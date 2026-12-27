@@ -17,7 +17,7 @@ const root = path.resolve(__dirname, '../..');
         assert.doesNotMatch(page, /Set up Subsplash API access/, role);
         assert.match(page, /subsplash-overview/, role);
         assert.match(page, /API Activity[\s\S]*Last Completed Sync/, role);
-        assert.doesNotMatch(page, /data-subsplash-status-url|subsplash-settings-form|Connection verified|TEST0001/, role);
+        assert.doesNotMatch(page, /data-subsplash-status-url|subsplash-settings-form|Connection verified|TEST0001|Review Connection Details/, role);
     }
     const browser = await chromium.launch();
     try {
@@ -73,6 +73,11 @@ const root = path.resolve(__dirname, '../..');
             await page.locator('#subsplash-client').fill('unsaved');
             await page.getByText('Refresh Status').click();
             await chart.getByText('15 donations totaling $123,456.78').waitFor({timeout:5000});
+            assert.equal(await adminApi.getByRole('heading', {name:'Review Connection Details (2)'}).isVisible(), true);
+            const profile = adminApi.getByRole('link', {name:'Casey Sample #17'});
+            assert.equal(await profile.getAttribute('href'), 'audience.php?view=contact&id=17');
+            assert.equal(await profile.getAttribute('target'), '_blank');
+            assert.equal(await adminApi.getByText(/Linked profiles disagree/).isVisible(), true);
             const bars = chart.locator('svg rect:not(.interval-marker)');
             assert.equal(await bars.count(), 90);
             assert.equal(await chart.locator('.subsplash-donation-legend').isVisible(), true);

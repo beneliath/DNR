@@ -123,19 +123,13 @@ function processSubsplashSync(mysqli $db, mixed $transport = null): int
                     throw new SubsplashException("Subsplash omitted {$missing} of ".count($profiles)." requested donor profiles. Giving history was retained. Retry the sync or check People access.");
                 }
                 foreach ($profiles as $profile) {
-                    $data = ['email'=>'','first_name'=>'','last_name'=>''];
                     $row = $byId[$profile['remote_id']];
-                    $email = strtolower(trim((string)($row['email'] ?? '')));
                     $reason = match ($row['status']) {
                         'active','archived' => '',
                         'merged','gdpr' => SUBSPLASH_PROFILE_ISSUES[$row['status']],
                         default => SUBSPLASH_PROFILE_ISSUES['restricted'],
                     };
-                    if ($reason === '') {
-                        if (strlen($email)>254 || !filter_var($email,FILTER_VALIDATE_EMAIL)) $email = '';
-                        $data = ['email'=>$email,'first_name'=>mb_substr((string)($row['first_name'] ?? ''),0,100),
-                            'last_name'=>mb_substr((string)($row['last_name'] ?? ''),0,100)] + subsplashProfileDetails($row);
-                    }
+                    $data = $reason === '' ? subsplashProfileData($row) : [];
                     $store->write('UPDATE marketing_subsplash_profiles SET profile_ciphertext=?,reason=? WHERE id=?', [ApplicationKey::seal(json_encode($data,JSON_THROW_ON_ERROR)),$reason,$profile['id']]);
                 }
             } else {

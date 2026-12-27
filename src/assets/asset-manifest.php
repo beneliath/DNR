@@ -204,7 +204,7 @@ return [
     "assets/docs/examples/subsplash-activity.png" => "60b0c67ab418",
     "assets/docs/examples/task-closeout.png" => "5b1df4c90c2d",
     "assets/docs/examples/task-focus.png" => "2ff17759ca73",
-    "assets/docs/message-monkey-comprehensive-user-guide.pdf" => "902ecbb13c6e",
+    "assets/docs/message-monkey-comprehensive-user-guide.pdf" => "830cd17a5ea5",
     "assets/docs/moed-comprehensive-user-manual.pdf" => "0710cbb1c128",
     "assets/editor-icons/align-center.svg" => "5a39660d6800",
     "assets/editor-icons/align-justify.svg" => "e7ed8b4f7b86",

@@ -70,6 +70,8 @@ function renderAudienceSubsplash(AudienceStore $store, array $audience, string $
     };
     $progress = subsplashProgress($store, $live && is_string($_GET['chart'] ?? null) ? $_GET['chart'] : '');
     $issuePage = subsplashIssuePage($store,$_GET,$export);
+    $contactReview = subsplashContactReview($store,$settings,$_GET);
+    if ($contactReview) $issuePage['params']['review_page'] = $contactReview['page'];
     $issues = $issuePage['issues'];
     $api = audienceGivingAnalyticsInstalled($store->db) ? subsplashApiActivity($store,$settings) : null;
     $pagination = $issuePage + ['label'=>'Skipped Donation Pages','url'=>static fn($params)=>$url($params).'#skipped'];
