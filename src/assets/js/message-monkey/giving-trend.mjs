@@ -1,4 +1,4 @@
-export function initializeGivingTrend() {
+export function initializeGivingTrend(showComparison = true) {
     const dialog = document.getElementById('giving-trend-gifts');
     if (!dialog) return;
     const list = dialog.querySelector('.giving-gift-list');
@@ -140,18 +140,13 @@ export function initializeGivingTrend() {
     const charts = Array.from(document.querySelectorAll('.giving-trend'), chart => initializeChart(chart, openGifts));
     const toggle = document.querySelector('.giving-comparison-switch');
     if (toggle) {
-        const key = 'giving-comparison:' + (document.body.dataset.audienceKey || 'default');
         const setComparison = enabled => {
             toggle.setAttribute('aria-checked', String(enabled));
             charts.forEach(chart => chart.compare(enabled));
         };
-        let initial = true;
-        try { initial = localStorage.getItem(key) !== 'off'; } catch (_) { /* Storage is optional. */ }
-        setComparison(initial);
+        setComparison(showComparison);
         toggle.addEventListener('click', () => {
-            const enabled = toggle.getAttribute('aria-checked') !== 'true';
-            setComparison(enabled);
-            try { localStorage.setItem(key, enabled ? 'on' : 'off'); } catch (_) { /* Still works on this page. */ }
+            setComparison(toggle.getAttribute('aria-checked') !== 'true');
         });
     }
     return () => {

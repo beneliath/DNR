@@ -166,9 +166,13 @@ export function initializeGivingDashboard() {
         if (info) {
             const dialog = dashboard.querySelector('#giving-card-info');
             dialog.querySelector('h2').textContent = info.dataset.givingTitle;
-            dialog.querySelector('#giving-info-description').textContent = info.dataset.givingInfo;
+            const description = dialog.querySelector('#giving-info-description');
+            description.textContent = info.dataset.givingInfo;
+            const details = info.parentElement.querySelector('template[data-giving-info-details]');
+            if (details) description.append(details.content.cloneNode(true));
             dialog.querySelector('#giving-info-dates').textContent = info.dataset.dates;
             dialog.showModal();
+            description.parentElement.scrollTop = 0;
             return;
         }
         const row = event.target.closest('[data-thank-you-email]');
@@ -239,22 +243,24 @@ export function initializeGivingDashboard() {
     async function updateFilters(scope, hideNoEmail) {
         request?.abort();
         error.hidden = true;
-        const previousHide = !!toggle.form.elements.namedItem('hide_no_email');
+        const previousHide = results.dataset.hideNoEmail === '1';
         selectFilters(scope, hideNoEmail);
         if (scope === results.dataset.givingScope && hideNoEmail === previousHide) return;
 
         const url = new URL(location.href);
         url.searchParams.set('scope', scope);
-        if (hideNoEmail) url.searchParams.set('hide_no_email', '1');
-        else url.searchParams.delete('hide_no_email');
+        // Keep temporary switch choices out of the address bar and full-page links.
+        url.searchParams.delete('hide_no_email');
         setBasisParams(url);
         url.hash = '';
+        const requestUrl = new URL(url);
+        if (!hideNoEmail) requestUrl.searchParams.set('hide_no_email', '0');
         request = new AbortController();
         const {signal} = request;
         const finishLoading = window.DnrPageLoading?.begin();
         results.setAttribute('aria-busy', 'true');
         try {
-            const response = await fetch(url, {signal, cache:'no-store', headers:{Accept:'text/html'}});
+            const response = await fetch(requestUrl, {signal, cache:'no-store', headers:{Accept:'text/html'}});
             if (!response.ok || response.redirected) throw new Error('Giving dashboard unavailable');
             const parsed = new DOMParser().parseFromString(await response.text(), 'text/html');
             if (signal.aborted) return;
@@ -262,7 +268,7 @@ export function initializeGivingDashboard() {
             const nextNote = parsed.querySelector('.giving-scope-note');
             const nextGoals = parsed.querySelector('#giving-goals');
             if (next?.dataset.givingScope !== scope || !nextNote || !nextGoals
-                || !!next.querySelector('[name="hide_no_email"]') !== hideNoEmail) throw new Error('Missing giving results');
+                || next.dataset.hideNoEmail !== (hideNoEmail ? '1' : '0')) throw new Error('Missing giving results');
             for (const button of results.querySelectorAll(sections)) {
                 const id = button.getAttribute('aria-controls');
                 const expanded = button.getAttribute('aria-expanded');
@@ -272,6 +278,7 @@ export function initializeGivingDashboard() {
             // The user can still change the sliders while the new scope loads.
             const basis = setBasisParams(url);
             history.replaceState(history.state, '', url);
+            const compare = results.querySelector('.giving-comparison-switch')?.getAttribute('aria-checked') !== 'false';
             disposeTrend?.();
             const editor = goals.querySelector('.giving-goal-settings[open]');
             const nextEditor = nextGoals.querySelector('.giving-goal-settings');
@@ -289,12 +296,13 @@ export function initializeGivingDashboard() {
             syncBasis(basis);
             updateProjections();
             results.dataset.givingScope = scope;
+            results.dataset.hideNoEmail = next.dataset.hideNoEmail;
             note.replaceChildren(...nextNote.childNodes);
             // Use the applied dates and scope, even while the filter form has pending edits.
             const tools = dashboard.closest('.analytics-report-layout')?.querySelector('.analytics-ai-tools');
             const nextTools = parsed.querySelector('.analytics-ai-tools');
             if (tools && nextTools) tools.replaceChildren(...nextTools.childNodes);
-            disposeTrend = initializeGivingTrend();
+            disposeTrend = initializeGivingTrend(compare);
         } catch {
             if (!signal.aborted) {
                 selectFilters(results.dataset.givingScope, previousHide);

@@ -17,7 +17,8 @@ function givingWindow(array $input, DateTimeImmutable $now): array
     $range = audienceText($input,'range',12) ?: '90';
     $compare = audienceText($input,'compare',12) ?: 'previous';
     $scope = audienceText($input,'scope',16) ?: 'subsplash';
-    $hideNoEmail = ($input['hide_no_email'] ?? '') === '1';
+    // Only an in-page filter refresh opts out. Fresh dashboard links start with both switches on.
+    $hideNoEmail = ($input['hide_no_email'] ?? '1') !== '0';
     if (!in_array($scope,['audience','subsplash'],true)) throw new InvalidArgumentException('Choose a giving scope.');
     if (!in_array($compare,['previous','year'],true)) throw new InvalidArgumentException('Choose a comparison period.');
     $end = $today;
@@ -95,8 +96,7 @@ function givingDashboardParams(array $window): array
 {
     return ['view'=>'analytics','section'=>'giving','scope'=>$window['scope'],
         'range'=>$window['range'],'compare'=>$window['compare'],
-        'start'=>$window['start']->format('Y-m-d'),'end'=>$window['end']->format('Y-m-d')]
-        + ($window['hideNoEmail'] ? ['hide_no_email'=>'1'] : []);
+        'start'=>$window['start']->format('Y-m-d'),'end'=>$window['end']->format('Y-m-d')];
 }
 
 /** Return a readable cadence and expected payments/year for supported, unambiguous RRULEs. */

@@ -230,7 +230,7 @@ HTML],
 <tr><th scope="row">Gift Date</th><td>Whether a posted gift falls on the selected date or in the chosen window.</td></tr>
 <tr><th scope="row">Gift Activity Including Pending ACH</th><td>Check when a donor gave or skipped a period. The donor groups in Donor Statistics and Appreciation include eligible pending ACH payments.</td></tr>
 <tr><th scope="row">Thank You Email Sent Date</th><td>Find connections sent a thank-you during the selected dates.</td></tr>
-<tr><th scope="row">Gifts Needing a Thank-You</th><td>Find donors with a posted gift still awaiting thanks. One later email covers gifts from the same day. Choose gift dates and whether to require fee details.</td></tr>
+<tr><th scope="row">Gifts Needing a Thank-You</th><td>Find donors with a posted gift still awaiting thanks. One thank-you covers all earlier gifts, even across dates and approved donor links. Choose gift dates and whether to require fee details.</td></tr>
 <tr><th scope="row">Recurring Payment Date</th><td>Find connections with a posted recurring payment in the selected period. Both dates count in the saved time zone. A pending payment or a schedule alone does not qualify.</td></tr>
 <tr><th scope="row">Manually Recurring Donors</th><td>Choose a minimum frequency, <strong>As of Date</strong> and time zone. The rule looks at posted one-time gifts through the end of the preceding month. For example, choosing <strong>at least quarterly</strong> also finds monthly donors.</td></tr>
 <tr><th scope="row">Gift Payment Method</th><td>Find donors who used a particular method during the chosen period. Choose <strong>Any Method</strong> for all methods or <strong>Unknown</strong> for gifts with no recorded method. <strong>Net</strong> includes all matching gifts. <strong>Gross</strong> requires a recorded gross amount and fee. Both include matching pending ACH payments.</td></tr>
@@ -498,7 +498,7 @@ HTML],
 HTML],
             ['giving-charts', 'Compare Giving Over Selected Time and by Payment Method', <<<'HTML'
 <p>Choose <strong>Net</strong> or <strong>Gross</strong> on either chart to update both. In <strong>Giving Over Selected Time</strong>, the bars count donations and the solid line shows the dollar amount. Counts and dollars use separate scales. The chart groups gifts by day for up to 120 days and by month for longer periods.</p>
-<p>The dashed line shows the comparison amount. Hover over a bar to see both dates and amounts. Turn off <strong>Show Comparison</strong> to hide the dashed line and its details. This affects only the chart. The browser remembers your choice for this audience. Use <strong>Compare With</strong> and <strong>Apply</strong> to change the comparison dates across the dashboard.</p>
+<p>The dashed line shows the comparison amount. Hover over a bar to see both dates and amounts. <strong>Show Comparison</strong> starts on each time the page loads or reloads. Turn it off to hide the dashed line and its details on this chart. Use <strong>Compare With</strong> and <strong>Apply</strong> to change the comparison dates across the dashboard.</p>
 <p><strong>Gifts by Payment Method</strong> shows how much each method contributed. Its percentages use the total for the selected basis. <strong>Unknown</strong> covers gifts without a recorded method.</p>
 HTML],
             ['giving-goals', 'Set Monthly and Annual Giving Goals', <<<'HTML'
@@ -523,9 +523,11 @@ HTML],
 HTML],
             ['giving-thanks', 'Find Donors Who Need a Thank-You', <<<'HTML'
 <p>Under <strong>Donor Statistics and Appreciation</strong>, select <strong>Thank You Emails</strong> to read letters sent during the selected dates. The card also shows the share of donors thanked for every posted gift in that period.</p>
-<p>Each email covers the donor’s most recent unthanked gift and all earlier gifts on that same local day. If a donor gives twice on Monday, one thank-you on Tuesday gives both gifts an envelope. A gift made at or after the send time still needs a later email.</p>
-<p>Select <strong>Needing Thank-You</strong> to see each donor with an unthanked posted gift. Turn on <strong>Hide No Email Address</strong> to leave donors with that status out of the count and list. The percentage still uses all donors in the period. Turn it off to include donors who may need a call or note.</p>
+<p>A sent donor thank-you covers every earlier gift. A Tuesday email covers gifts from Sunday and Monday. Gifts made at or after the send time still need another email. The envelope records a send. Delivery is not verified.</p>
+<p>Select the orange-outlined <strong>Needing Thank-You</strong> card to see donors with an unthanked posted gift. <strong>Hide No Email Address</strong> starts on each time the page loads or reloads. It excludes donors with that status from the count and list. The percentage still uses all donors in the period. Turn it off to include donors who may need a call or note.</p>
 <p>Donors with only unmatched or pending ACH gifts appear under <strong>unmatched/pending</strong> and stay off this list.</p>
+<p>Administrators can select <strong>Review Duplicate Connections</strong> at the bottom left of <strong>Donor Statistics and Appreciation</strong>. In the new tab, choose <strong>Compare</strong> and check both profiles, matching evidence and affected gifts across all dates. A shared name alone is insufficient. If you verify the same donor, enter a reason, confirm and select <strong>Approve Donor Link</strong>.</p>
+<p>Either connection’s thank-yous now cover both histories. Gifts, original recipients, correspondence and subscriptions stay separate. Each connection can have one link. Under <strong>Approved Donor Links</strong>, choose <strong>Review Link</strong> to preview and remove a link. <strong>Recent Decisions</strong> records who made the change and why.</p>
 HTML],
             ['giving-payment-donors', 'Open a Donor Segment from the Giving Dashboard', <<<'HTML'
 <p>Choose a period and select <strong>Apply</strong>. Each option below opens a filtered <strong>Connections</strong> list in a new tab so you can keep the dashboard open.</p>

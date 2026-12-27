@@ -101,7 +101,7 @@ trait AudienceProfileEngagement
         // when it was entered and may be missing or obsolete after a sync.
         $union="SELECT CONCAT('contact-',e.id) event_id,e.event_type,e.actor_label,e.details_json,e.created_at
             FROM marketing_contact_events e JOIN marketing_contacts c ON c.id=e.contact_id
-            WHERE c.audience_id=? AND c.id=? AND e.event_type<>'donation_added'
+            WHERE c.audience_id=? AND c.id=? AND e.event_type NOT IN ('donation_added','donor_link_approved','donor_link_revoked')
             UNION ALL SELECT CONCAT('donation-',LPAD(d.id,20,'0')),'donation_added',d.actor_label,
                 JSON_OBJECT('donation_id',d.id,'amount',d.amount),d.donated_at
             FROM marketing_donations d JOIN marketing_contacts c ON c.id=d.contact_id
