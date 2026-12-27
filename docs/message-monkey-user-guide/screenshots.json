@@ -424,6 +424,99 @@
     }
   },
   {
+    "id": "connection-badges",
+    "chapter": 3,
+    "title": "Read manual giving badges in Connections",
+    "route": "audience.php?view=contacts&archived=all&rules=%7B%22match%22%3A%22all%22%2C%22rules%22%3A%5B%7B%22field%22%3A%22giving%3Amanual_recurring%22%2C%22operator%22%3A%22annually%22%2C%22value%22%3A%222026-12-27%22%2C%22timezone%22%3A%22America%2FChicago%22%7D%5D%7D",
+    "steps": [
+      "On the Giving Dashboard, choose Annually under Manually Recurring Donors and select the count. In this example, three connections meet the annual minimum.",
+      "Check the outlined letters beside the addresses. Drew Bennett gives monthly (m), Jamie Morgan quarterly (q) and Parker Nguyen annually (a). Each letter shows the most frequent pattern that donor meets.",
+      "Select an address to open the profile. The same letter appears beside the name. Open Giving to check the dates of the one-time gifts."
+    ],
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "clip": {
+      "x": 272,
+      "y": 543,
+      "width": 607,
+      "height": 233
+    },
+    "web_example": true,
+    "file": "screenshots/connection-badges.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1440,
+        "height": 960
+      },
+      "clip_css": {
+        "x": 272,
+        "y": 543,
+        "width": 607,
+        "height": 233
+      },
+      "theme": "light",
+      "captured_at": "2026-12-27",
+      "dpi": 460,
+      "native_pixels": [
+        2909,
+        1116
+      ],
+      "sha256": "b44481f29dfe840e99b43c24bbae3bcdf3fc400f119a6f9f0bd2232d0a92d9ad"
+    }
+  },
+  {
+    "id": "profile-recurring",
+    "chapter": 3,
+    "title": "Check an automatic schedule on a donor’s profile",
+    "route": "audience.php?view=contact&id=4&tab=giving",
+    "steps": [
+      "The filled r beside Taylor Chen’s name means Taylor had an active automatic giving schedule at the last sync. The same badge appears in Connections.",
+      "Open Giving and check Recurring Gifts to see the amount, frequency and next gift. An active schedule can appear before the first payment.",
+      "Check Giving History to confirm an actual payment. Past automatic gifts keep their r in the dashboard’s Gifts window even after the schedule ends."
+    ],
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "focus": ".person-marketing-card",
+    "focus_offset_css": 250,
+    "frame_focus": true,
+    "web_example": true,
+    "file": "screenshots/profile-recurring.png",
+    "capture": {
+      "source": "Native browser PNG; no resizing or sharpening",
+      "device_scale_factor": 4.791666666666667,
+      "viewport_css": {
+        "width": 1440,
+        "height": 960
+      },
+      "clip_css": {
+        "x": 260,
+        "y": 237,
+        "width": 543,
+        "height": 246
+      },
+      "theme": "light",
+      "captured_at": "2026-12-27",
+      "dpi": 460,
+      "native_pixels": [
+        2602,
+        1179
+      ],
+      "sha256": "d6339d797fd5f79b0c5cd646017ba668fb73939cbb40a83cc181ab56a9e497a7"
+    },
+    "clip": {
+      "x": 260,
+      "y": 237,
+      "width": 543,
+      "height": 246
+    }
+  },
+  {
     "id": "profile",
     "chapter": 3,
     "title": "Review a connection profile",
@@ -3497,13 +3590,13 @@
   {
     "id": "giving-trend-gifts",
     "chapter": 12,
-    "title": "Read the gift badges and find unthanked donors",
+    "title": "Move between days and find unthanked donors",
     "route": "audience.php?view=analytics&section=giving",
     "steps": [
-      "Select a bar in Giving Over Selected Time. Here, eight gifts on December 6 total $1,225.00 gross and $1,187.06 net. The filled r beside Cameron Patel marks an automatic recurring gift.",
-      "Read the outlined letters. Drew Bennett gives monthly (m), Jamie Morgan quarterly (q) and Parker Nguyen annually (a). Each donor keeps the most frequent badge they qualify for.",
-      "The envelope beside Drew Kim means the December 7 letter covered this December 6 gift. The crossed-out envelope beside Finley Alvarez means No Email Address. Select either name to review the gift in Giving History.",
-      "Choose Segment Unthanked to find donors who still need a letter for that day. One email sent after two gifts from the same donor that day covers both gifts."
+      "Select a bar in Giving Over Selected Time. The eight gifts on December 7 total $1,187.06 net and $1,225.00 gross.",
+      "Use the arrows beside the date or the left and right arrow keys. From December 7, go back to December 6 or ahead to December 8. On a monthly chart, each step moves one month.",
+      "Cameron Patel’s filled r marks an automatic payment. The outlined letters show manual giving patterns for Drew Bennett (monthly), Jamie Morgan (quarterly) and Parker Nguyen (annual).",
+      "Drew Kim’s envelope shows a matching thank-you. Finley Alvarez’s crossed-out envelope means No Email Address. Choose Segment Unthanked to see who still needs a letter for the displayed date."
     ],
     "viewport": {
       "width": 1440,
@@ -3532,22 +3625,22 @@
       },
       "clip_css": {
         "x": 100,
-        "y": 159,
+        "y": 36,
         "width": 1224,
         "height": 641
       },
       "theme": "light",
-      "captured_at": "2026-12-26",
+      "captured_at": "2026-12-27",
       "dpi": 460,
       "native_pixels": [
         5865,
         3071
       ],
-      "sha256": "bb4521b63578838a41580c7c21559c2008e703d921af2938692d9bf3b50c5b12"
+      "sha256": "e7bb7272c069f04d6ec7b392cf60f8006f73f92e24b712481fb65ec7fbc1e0a0"
     },
     "clip": {
       "x": 100,
-      "y": 159,
+      "y": 36,
       "width": 1224,
       "height": 641
     }

@@ -779,16 +779,32 @@ bar marks the most common gift range. Each percentage uses all gifts.
 ### Reviewing individual gifts
 
 On **Analytics → Giving Dashboard**, select a bar in **Giving Over Selected Time**
-to see the gifts for that day or month. A filled **r** marks an automatic
-recurring gift. An outlined **m**, **q** or **a** shows the donor’s most
+to see the gifts for that day or month. Use the arrows beside the date
+or the left and right arrow keys to step through the selected range,
+including days without gifts. For ranges longer than 120 days, the arrows
+move one month at a time. The totals and **Segment Unthanked** follow the
+displayed period. Press **Esc** to return to that bar on the chart.
+
+A filled **r** marks an automatic recurring gift. An outlined **m**,
+**q** or **a** shows the donor’s most
 frequent manual giving pattern (monthly, quarterly or annual). These
 badges stay the same when you change the projection settings.
+
+In **Connections** and on each **Connection Profile**, editors and
+administrators can see a badge beside the email address or name. A filled
+**r** means the connection has an active automatic schedule in the latest
+sync. If a donor cancels a schedule, earlier automatic gifts keep their
+**r**. The outlined **m**, **q** and **a** use the
+[manual giving rules](#estimating-recurring-giving).
+An active schedule takes precedence. Otherwise, only the most frequent
+qualifying pattern appears. Each connection uses its own giving history,
+even when two connections are linked for thank-you matching.
 
 An envelope means [this gift has a matching thank-you](#how-messagemonkey-matches-a-thank-you-to-a-gift).
 An amber crossed-out envelope means **No Email Address**. This takes
 precedence if an address has since been removed. Select **Segment Unthanked**
-to open the connections with at least one outstanding posted gift in this bar.
-Opening the list sends no email.
+to see connections with an outstanding posted gift in the displayed
+period. Opening the list sends no email.
 
 Select a linked row to open the donor’s **Giving** tab in a new browser
 tab with the posted gift highlighted. **Lifetime Giving** includes posted

@@ -1,20 +1,29 @@
 <?php
 $giftsUrl = $url(['view'=>'analytics','section'=>'giving','api'=>'trend_gifts','range'=>'custom',
     'start'=>$givingParams['start'],'end'=>$givingParams['end'],'scope'=>$givingParams['scope']]);
+$giftPeriod = $monthly ? 'Month' : 'Day';
 ?>
 <dialog id="giving-trend-gifts" class="audience-wide-dialog" aria-labelledby="giving-trend-title" data-gifts-url="<?= $h($giftsUrl) ?>">
     <form method="dialog" class="dialog-heading">
-        <h2 id="giving-trend-title">Gifts</h2>
+        <div class="giving-gift-navigation">
+            <button type="button" data-giving-previous aria-label="Previous <?= $giftPeriod ?>" aria-keyshortcuts="ArrowLeft" title="Previous <?= $giftPeriod ?>">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+            </button>
+            <h2 id="giving-trend-title" aria-live="polite">Gifts</h2>
+            <button type="button" data-giving-next aria-label="Next <?= $giftPeriod ?>" aria-keyshortcuts="ArrowRight" title="Next <?= $giftPeriod ?>">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+            </button>
+        </div>
         <span class="giving-gift-legend">
             <span>
-                <span><span class="giving-recurring-badge" aria-hidden="true"></span>Recurring</span>
+                <span><?php audienceRecurringBadge('recurring',legend:true); ?>Recurring</span>
                 <span><span class="giving-mail-badge giving-thanked-badge" aria-hidden="true"><?php audienceNavIcon('mail'); ?></span>Thanked</span>
                 <span><span class="giving-mail-badge giving-no-email-badge" aria-hidden="true"><?php audienceNavIcon('mail-off'); ?></span>No Email Address</span>
             </span>
             <span role="group" aria-label="Manually Recurring">
                 <span class="giving-manual-prefix">Manually Recurring:</span>
                 <?php foreach (GIVING_MANUAL_FREQUENCIES as $frequency): ?>
-                    <span><span class="giving-manual-badge" data-frequency="<?= $h($frequency) ?>" aria-hidden="true"><?= $h($frequency[0]) ?></span><?= $frequency === 'annually' ? 'Annual' : $h(ucfirst($frequency)) ?></span>
+                    <span><?php audienceRecurringBadge($frequency,legend:true); ?><?= $frequency === 'annually' ? 'Annual' : $h(ucfirst($frequency)) ?></span>
                 <?php endforeach; ?>
             </span>
         </span>

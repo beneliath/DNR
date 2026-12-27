@@ -31,6 +31,7 @@
     <aside class="audience-person-summary">
         <section class="audience-panel subtle person-marketing-card">
             <div class="person-heading">
+                <?php if(isset($connectionBadges[$id])) audienceRecurringBadge($connectionBadges[$id]); ?>
                 <?php if($profileName!==''): ?>
                     <h2 class="person-identity"><?= $h($profileName) ?></h2>
                 <?php else: ?>

@@ -46,6 +46,13 @@ try {
     $match(['value'=>'2026-03-02','end_date'=>'2026-03-30'] + $recurringRule, []);
     givingRuleExpect(givingDashboard($store,$march)['recurringDonors']===$priorRecurring+1,
         'The card counts a canceled donor with two posted payments once and excludes schedules without a payment in March');
+    $store->write("INSERT INTO marketing_giving_schedules (audience_id,run_key,remote_id,contact_id,status,cadence,published,fresh)
+        VALUES (1,?,UUID(),?,'active','FREQ=MONTHLY',0,1),(1,?,UUID(),?,'active','FREQ=MONTHLY',1,0)",
+        [$suffix,$people['beta'],$suffix,$people['outside']]);
+    givingRuleExpect(givingConnectionBadges($store,$people,$march['today'])===[$people['never']=>'recurring'],
+        'Only a published, fresh active schedule earns an automatic badge, including before the first posted gift');
+    givingRuleExpect(givingConnectionBadges($store,[$people['alpha']],$march['today'])===[],
+        'The Connections badge lookup stays within the displayed page');
 } finally {
     $db->rollback();
 }
@@ -80,6 +87,8 @@ try {
         return (array_column($rows,'manual_frequency','contact_id')[$member] ?? null)==='monthly';
     };
     givingRuleExpect($badged(),'The gift list identifies the same manually recurring donor as the projection');
+    givingRuleExpect(givingConnectionBadges($store,[$member],$march['today'])===[$member=>'monthly'],
+        'Connections uses the same local calendar and picks monthly before quarterly and annually');
     $store->write("UPDATE marketing_donations SET frequency='recurring' WHERE contact_id=? AND gross_cents=1051",[$member]);
     $match($manualRule, []);
     $store->write("UPDATE marketing_donations SET frequency='one_time' WHERE contact_id=? AND gross_cents=1051",[$member]);
@@ -87,6 +96,8 @@ try {
         VALUES (1,?,UUID(),?,'active','FREQ=MONTHLY',1)",[$suffix,$member]);
     givingRuleExpect(givingDashboard($store,$march)['manualRecurring']['monthly']===$baseline && !$badged(),
         'An active automatic schedule prevents double counting and removes the manual badge');
+    givingRuleExpect(givingConnectionBadges($store,[$member],$march['today'])===[$member=>'recurring'],
+        'An active schedule replaces the manual badge in Connections');
     $match($manualRule, []);
     $store->write("UPDATE marketing_giving_schedules SET status='canceled' WHERE contact_id=?",[$member]);
     $match($manualRule, ['never']);
@@ -101,6 +112,8 @@ try {
         $gifts = givingTrendGifts($store,$march,'2026-03-31','net')['gifts'];
         givingRuleExpect(array_column($gifts,'manual_frequency','contact_id')[$member]===($included[0] ?? null),
             'The badge uses the most frequent qualifying pattern, regardless of projection settings');
+        givingRuleExpect((givingConnectionBadges($store,[$member],$march['today'])[$member] ?? null)===($included[0] ?? null),
+            'The Connections badge agrees with the Gifts dialog including when no manual pattern qualifies');
         foreach (['as_of'=>'monthly','quarterly'=>'quarterly','annually'=>'annually'] as $op=>$frequency) {
             $eligible = in_array($frequency,$included,true);
             $match(['operator'=>$op]+$manualRule,$eligible ? ['never'] : []);

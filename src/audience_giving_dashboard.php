@@ -274,6 +274,31 @@ function givingManualRecurringDonors(AudienceStore $store, DateTimeImmutable $to
     return givingManualRecurringTotals($payments,$schedules,$today);
 }
 
+/** The groups overlap. Keep the most frequent pattern, even when the gross amount is unknown. */
+function givingManualBadgeFrequencies(array $groups): array
+{
+    $badges = [];
+    foreach (GIVING_MANUAL_FREQUENCIES as $frequency) {
+        foreach ($groups[$frequency] as $key=>$_) $badges[$key] ??= $frequency;
+    }
+    return $badges;
+}
+
+/** Classify only the displayed connections, using current schedules and their own posted gifts. */
+function givingConnectionBadges(AudienceStore $store, array $ids, DateTimeImmutable $today): array
+{
+    $ids = audienceIds($ids);
+    if (!$ids) return [];
+    $params = [$store->audienceId, ...$ids];
+    $where = 'c.audience_id=? AND c.deleted_at IS NULL AND c.id IN ('.implode(',',array_fill(0,count($ids),'?')).')';
+    $schedules = $store->all("SELECT DISTINCT s.contact_id,s.status FROM marketing_giving_schedules s
+        JOIN marketing_contacts c ON c.id=s.contact_id AND c.audience_id=s.audience_id
+        WHERE $where AND s.published=1 AND s.fresh=1 AND s.status='active'", $params);
+    $source = "FROM marketing_donations d JOIN marketing_contacts c ON c.id=d.contact_id WHERE $where";
+    $groups = givingManualRecurringDonors($store,$today,$source,$params,'NULL','0',$schedules);
+    return array_fill_keys(array_column($schedules,'contact_id'),'recurring') + givingManualBadgeFrequencies($groups);
+}
+
 /** Supplement the ledger only from the last completed Subsplash snapshot. */
 function givingDashboardSource(AudienceStore $store, bool $includeUnmatched, bool $details): array
 {
@@ -390,10 +415,7 @@ function givingTrendGifts(AudienceStore $store, array $w, string $bin, string $b
         foreach ($totals as $row) $lifetime[givingDonorKey($row)] = (int)$row['cents'];
         if ($details) {
             $groups = givingManualRecurringDonors($store,$w['today'],"$source AND ($where)",$params,$profile,$pending);
-            // Groups are cumulative. The first match is the donor's most frequent pattern.
-            foreach (GIVING_MANUAL_FREQUENCIES as $frequency) {
-                foreach ($groups[$frequency] as $key=>$_) $manual[$key] ??= $frequency;
-            }
+            $manual = givingManualBadgeFrequencies($groups);
         }
     }
 

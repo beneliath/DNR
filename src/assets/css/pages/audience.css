@@ -362,6 +362,20 @@ html.dark-mode .audience-counts .audience-count-pill:hover{background:#205253}
 .audience-table td>a:not(.audience-tag):not(.button){font-weight:600}
 .audience-table tbody tr:hover{background:var(--audience-row-hover)}
 .audience-table [data-connection-row]{cursor:pointer}
+.giving-recurring-badge,.giving-manual-badge{
+  display:inline-grid;place-items:center;box-sizing:border-box;width:19px;height:19px;border-radius:50%;
+  font-size:11px;font-weight:700;line-height:1;text-transform:none
+}
+.giving-recurring-badge{background:var(--gift-name-color,var(--audience-link));color:var(--audience-surface)}
+.giving-recurring-badge::before{content:"r"}
+.giving-manual-badge{border:1.5px solid currentColor;background:transparent;color:var(--gift-name-color,var(--audience-link))}
+[data-people-table]:not([data-mm-card-table]):has(.giving-recurring-badge,.giving-manual-badge) [data-column=email]{
+  position:relative;padding-inline-start:44px
+}
+[data-people-table]:not([data-mm-card-table]) :is(.giving-recurring-badge,.giving-manual-badge){
+  position:absolute;inset-inline-start:14px;top:50%;transform:translateY(-50%)
+}
+[data-people-table][data-mm-card-table] :is(.giving-recurring-badge,.giving-manual-badge){vertical-align:middle;margin-inline-end:5px}
 .audience-tag{display:inline-block;background:var(--audience-pill);padding:2px 7px;margin-right:4px;color:var(--audience-secondary);font-size:calc(14px * var(--audience-font-scale, 1));border-radius:1px}
 .audience-status{background:var(--audience-status);padding:3px 6px;border-radius:4px;font-size:calc(13px * var(--audience-font-scale, 1))}
 .audience-status.subscribed{background:var(--audience-subscribed)}
@@ -949,7 +963,9 @@ html.dark-mode .audience-brand>.audience-logo-wrap{background:transparent}
 .person-create-tag textarea{display:block;width:100%;margin-top:6px}
 .person-tag-actions{display:flex;justify-content:flex-end;gap:8px;padding:0 16px 16px}
 .person-marketing-card{padding:20px;overflow:hidden}
-.person-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.person-heading{display:flex;align-items:flex-start;gap:12px}
+.person-heading :is(.giving-recurring-badge,.giving-manual-badge){flex:none;align-self:center}
+.person-heading .person-briefing-trigger{margin-inline-start:auto}
 .person-heading .person-identity{min-width:0}
 .ai-thinking-dots{display:inline-flex;gap:5px;padding:12px 15px;border-radius:20px;background:var(--audience-hover)}
 .ai-thinking-dots i{width:7px;height:7px;border-radius:50%;background:var(--audience-primary);animation:ai-thinking-bounce 1.2s ease-in-out infinite}

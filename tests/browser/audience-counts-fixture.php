@@ -35,5 +35,6 @@ foreach([...array_fill(0,16,'subscribed'),'unsubscribed','non-subscribed','non-s
     $rowTags[$i+1]=$rowGroups[$i+1]=[];
 }
 $total=count($rows);
+if ($canManage && isset($_GET['fixture_badges'])) $connectionBadges=[1=>'recurring',2=>'monthly',3=>'quarterly',4=>'annually',25=>'monthly'];
 if ($canManage && isset($_GET['fixture_review'])) $cleanedReviews=[22=>['cleaning_id'=>115]];
 echo '<!doctype html><html>';renderPageHead('Audience count pills fixture',['styles'=>['assets/css/pages/audience.min.css'],'scripts'=>['assets/js/audience.min.js']]);require __DIR__.'/../../src/templates/audience/workspace.php';echo '</html>';
