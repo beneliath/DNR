@@ -60,7 +60,7 @@ $evidenceText=static function(array $e): string {
     <h2><?= number_format($changed) ?> <?= $changed===1?'gift':'gifts' ?> would <?= $remove?'need a thank-you again':'be marked thanked' ?></h2>
     <?php if ($changed): ?>
     <div class="donor-link-gifts" tabindex="0" role="region" aria-label="Affected Gifts">
-        <table data-mm-paginated-table>
+        <table class="data-table audience-table" data-mm-paginated-table>
             <thead><tr><th>Gift Date and Time</th><th>Connection</th><th>Net</th><th>Change</th></tr></thead>
             <tbody>
             <?php foreach (array_slice($preview['changes'],$page['offset'],$page['size']) as $gift): ?>
