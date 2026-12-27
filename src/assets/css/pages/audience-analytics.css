@@ -302,7 +302,7 @@ html:has(.analytics-report-layout){scrollbar-gutter:stable}
     #giving-donors .giving-summary-item a+button.giving-info{top:54px}
 }
 .giving-growth-heading span,#giving-goals small{color:var(--audience-muted);font-size:13px}
-.giving-donor-shares{display:grid;grid-template-rows:1fr auto;gap:3px;font-variant-numeric:tabular-nums}
+.giving-donor-shares{display:grid;align-self:end;gap:3px;font-variant-numeric:tabular-nums}
 .giving-donor-shares b{color:var(--audience-link)}
 .giving-donor-shares span+span b,.giving-communication b{color:var(--amount-color)}
 .giving-donor-actions{display:flex;flex-wrap:wrap-reverse;align-items:center;gap:8px 16px;margin-top:14px}
@@ -352,22 +352,25 @@ html:has(.analytics-report-layout){scrollbar-gutter:stable}
 .giving-dashboard .giving-charts header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-top:0}
 .giving-charts h2{text-wrap:balance}
 .giving-dashboard .giving-time>header:has(.giving-comparison-switch){grid-template-columns:minmax(0,1fr) auto auto;column-gap:18px}
-.giving-dashboard :is(button.giving-comparison-switch,button.giving-projection-switch,button.giving-no-email-switch){
+.giving-dashboard :is(button.giving-comparison-switch,button.giving-projection-switch,button.giving-follow-up-switch){
   display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0;margin:0;
   color:var(--audience-text);background:transparent;border:0;box-shadow:none;cursor:pointer;
   font-size:13px;font-weight:600;white-space:nowrap
 }
-/* Let the switch move below a long count as a unit. Only the switch intercepts card clicks. */
+/* Wrap both switches together below long counts. Only the controls intercept card clicks. */
 .giving-donor-cards>.giving-follow-up{grid-template-rows:auto auto 1fr}
 #giving-donors .giving-follow-up a.giving-segment{grid-area:1/1/-1/-1;grid-template-rows:subgrid;border-color:var(--amount-color);box-shadow:none}
-.giving-follow-up small{grid-row:3}
+.giving-follow-up .giving-donor-shares{grid-row:3;grid-template-columns:max-content minmax(0,1fr);column-gap:.3em}
+.giving-follow-up .giving-donor-shares>span{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:baseline}
+.giving-follow-up .giving-donor-shares b{text-align:right;white-space:nowrap}
 .giving-follow-up .giving-card-total{
-    grid-area:2/1;align-items:center;margin:calc(var(--info-size)/2 - 10px) 15px 4px;pointer-events:none
+    grid-area:2/1;align-items:flex-start;margin:calc(var(--info-size)/2 - 10px) 15px 4px;pointer-events:none
 }
 #giving-donors .giving-follow-up .giving-card-total strong{margin:0}
 .giving-follow-up a:is(:hover,:focus-visible)~.giving-card-total strong{color:var(--audience-link)}
-.giving-dashboard button.giving-no-email-switch{font-size:12px;gap:6px;line-height:1.25;pointer-events:auto}
-.giving-no-email-switch .audience-status{font-size:inherit;font-weight:400}
+.giving-follow-up-filters{display:grid;justify-items:start}
+.giving-dashboard button.giving-follow-up-switch{font-size:12px;gap:6px;line-height:1.25;pointer-events:auto}
+.giving-follow-up-switch .audience-status{font-size:inherit;font-weight:400}
 @container(max-width:490px){
   .giving-dashboard .giving-time>header:has(.giving-comparison-switch){grid-template-columns:minmax(0,1fr) auto;gap:6px}
   .giving-time>header:has(.giving-comparison-switch) h2{grid-column:1/-1}

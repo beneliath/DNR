@@ -9,10 +9,10 @@ thank-you emails to four of the 37 donors in the selected period.
 Chapters 4 and 12 explain how one email covers every earlier gift.
 Chapter 12 also covers approval and removal of donor links when gifts
 and thank-yous appear on separate connections. Use **Gifts
-Needing a Thank-You** to track the remaining gifts. The **Hide No Email
-Address** switch on **Needing Thank-You** and the **Show Comparison**
-switch both start on each time the dashboard loads. The first filters the
-follow-up count and list while keeping all donors in the percentage base.
+Needing a Thank-You** to track the remaining gifts. **Hide No Email Address**,
+**Hide Cleaned** and **Show Comparison** start on each time the dashboard
+loads. The two switches on **Needing Thank-You** filter the count and list
+independently. Both percentages still use all donors in the selected period.
 
 Chapter 4 covers the **Manually Recurring Donors** filter. Chapter 12
 shows how **Annually** includes the monthly and quarterly groups, how

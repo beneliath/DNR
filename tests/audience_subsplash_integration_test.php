@@ -191,6 +191,21 @@ try {
         sort($matchIds);sort($expectedIds);
         subsplashExpect($matchIds===$expectedIds,"The $cohort link returns the matching archived and active donors.");
     }
+    $previousStatus=$s->person($ids[1])['email_status'];
+    $s->write("UPDATE marketing_contacts SET email_status='cleaned' WHERE id=?",[$ids[1]]);
+    $hiddenCleaned=givingDashboard($s,$day);
+    $showCleaned=givingWindow(['hide_cleaned'=>'0','range'=>'custom','start'=>'2026-03-08','end'=>'2026-03-08'],$march);
+    $visibleCleaned=givingDashboard($s,$showCleaned);
+    subsplashExpect($day['hideCleaned'] && !$showCleaned['hideCleaned'] && $showCleaned['hideNoEmail']
+        && !isset(givingDashboardParams($showCleaned)['hide_cleaned'])
+        && $hiddenCleaned['cohorts']['needs_thanks']===[] && $hiddenCleaned['donorShares']['needs_thanks']===0.0
+        && $visibleCleaned['cohorts']['needs_thanks']===[$ids[1]] && $visibleCleaned['donorShares']['needs_thanks']===33.3
+        && $hiddenCleaned['cohorts']['all']===$visibleCleaned['cohorts']['all']
+        && $hiddenCleaned['net']===$visibleCleaned['net'] && $hiddenCleaned['thankYouEmails']===$visibleCleaned['thankYouEmails']
+        && $s->person($ids[1])['email_status']==='cleaned','Hide Cleaned changes only follow-up and leaves suppression intact.');
+    $assertUnthanked(['unthanked_url'=>givingConnectionsUrl(givingCohortRules($day)['needs_thanks'])],[]);
+    $assertUnthanked(['unthanked_url'=>givingConnectionsUrl(givingCohortRules($showCleaned)['needs_thanks'])],[$ids[1]]);
+    $s->write('UPDATE marketing_contacts SET email_status=? WHERE id=?',[$previousStatus,$ids[1]]);
     subsplashExpect($sent['total']===13 && count($sent['rows'])===3 && $sent['uniqueDonors']===2
         && $sent['percentages']===['all'=>66.7,'first'=>100.0,'returning'=>50.0,'retained'=>100.0,'reactivated'=>0.0,'other'=>null,'lapsed'=>100.0]
         && $sent['percentages']===givingDashboard($s,$day)['thankYouEmails']['percentages'],

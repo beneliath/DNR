@@ -53,6 +53,18 @@ declare(strict_types=1);
             [$old,$current,...$args]),'id'))===($deleted?[]:[$old]),'Mail attribution stays on the original recipient');
     };
     $check(false);
+    $period=['range'=>'custom','start'=>'2024-04-01','end'=>'2024-05-03'];
+    foreach ([
+        [[], ' · Hiding No Email Address and Cleaned'],
+        [['hide_no_email'=>'0'], ' · Hiding Cleaned'],
+        [['hide_cleaned'=>'0'], ' · Hiding No Email Address'],
+        [['hide_no_email'=>'0','hide_cleaned'=>'0'], ''],
+    ] as [$choices,$label]) {
+        $window=givingWindow($period+$choices,new DateTimeImmutable('2024-05-04 12:00:00 UTC'));
+        $contacts=$admin(givingConnectionsUrl(givingCohortRules($window)['needs_thanks']));
+        audienceHttpExpect($contacts['status']===200 && str_contains($contacts['body'],
+            'Unthanked donors · Gifts 2024-04-01 – 2024-05-03'.$label.'<'),'Connections shows the active follow-up exclusions');
+    }
     audienceHttpExpect($admin($pair)['status']===400 && !str_contains($admin($review)['body'],$email('old')),
         'Name alone never qualifies or enables a direct approval');
     $s->event($old,'donation_added',['donated_at'=>$at,'amount'=>'29.11']);
@@ -70,6 +82,9 @@ declare(strict_types=1);
     };
     $post=$form($pair);
     $comparison=$admin($pair)['body'];
+    $profile='audience.php?view=contact&id=';
+    audienceHttpExpect(!str_contains($admin($profile.$current)['body'],'person-donor-link'),
+        'A suggested match alone does not mark the profile as linked');
     audienceHttpExpect(str_contains($comparison,'2 gifts would be marked thanked'),'Show affected gifts before approval');
     foreach ([$old=>'old',$current=>'new'] as $id=>$label) {
         $href='audience.php?view=contact&id='.$id;
@@ -88,6 +103,23 @@ declare(strict_types=1);
     audienceHttpExpect($admin($pair,$post)['status']===400 && $admin($otherPair,$conflict)['status']===400,
         'No replay, competing link or chain');
     $check(true);
+    foreach ([$old=>$current,$current=>$old] as $id=>$peer) {
+        $page=$admin($profile.$id);
+        audienceHttpExpect($page['status']===200 && str_contains($page['body'],'id="linked-connection-title">Linked Connection')
+            && str_contains($page['body'],'href="'.htmlspecialchars($profile.$peer).'" target="_blank" rel="noopener"')
+            && str_contains($page['body'],$email($peer===$old?'old':'new'))
+            && str_contains($page['body'],'href="'.htmlspecialchars($pair).'"')
+            && !str_contains($page['body'],'Reviewed &amp; verified'),
+            'Both profiles link to the other connection and the same administrator review without publishing the reason');
+    }
+    foreach ([$editor,$reviewer] as $client) {
+        $page=$client($profile.$current.'&tab=giving');
+        audienceHttpExpect($page['status']===200 && str_contains($page['body'],'person-donor-link')
+            && str_contains($page['body'],$email('old')) && !str_contains($page['body'],'review=duplicates')
+            && !str_contains($page['body'],'Reviewed &amp; verified'),'Profile readers can see an approved link without administrative access');
+    }
+    audienceHttpExpect(!str_contains($admin($profile.$other)['body'],'person-donor-link'),
+        'An identical name on a third profile does not display a link');
     $list=$admin($review);
     audienceHttpExpect(str_contains($list['body'],'Approved Donor Links · 1') && str_contains($list['body'],'Reviewed &amp; verified'),
         'Audited administrator approval is visible and escaped');
@@ -107,6 +139,8 @@ declare(strict_types=1);
     audienceHttpExpect(str_contains($admin($pair)['body'],'5 gifts would need a thank-you again'),'Preview removal including later mail');
     audienceHttpExpect($admin($pair,$form($pair,true))['status']===303,'Remove link');
     $check(false);
+    audienceHttpExpect(!str_contains($admin($profile.$old)['body'],'person-donor-link')
+        && !str_contains($admin($profile.$current)['body'],$email('old')),'Removing the link clears both profiles');
     audienceHttpExpect($admin($pair,$post)['status']===400,'Replaying the pre-revocation approval cannot recreate the link');
     for ($day=1;$day<=11;$day++) $gift($current,sprintf('2024-03-%02d 12:00:00',$day),'10');
     $firstPage=$admin($pair.'&affected_size=10')['body'];
@@ -117,6 +151,7 @@ declare(strict_types=1);
     audienceHttpExpect($admin($pair,$form($pair))['status']===303,'An administrator can review and approve again');
     $s->write('UPDATE marketing_contacts SET deleted_at=UTC_TIMESTAMP() WHERE id=?',[$old]);
     $check(false,true);
+    audienceHttpExpect(!str_contains($admin($profile.$current)['body'],'person-donor-link'),'A deleted connection is no longer shown');
     audienceHttpExpect($admin($pair)['status']===400,'Deleted records cannot contribute letters or be relinked');
     echo "Donor link review, matching and removal passed.\n";
 })();

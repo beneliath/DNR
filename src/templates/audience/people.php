@@ -27,14 +27,22 @@ elseif($rules['rules']){
         && ($conditions[0]['field']??'')==='giving:payment_method' && ($conditions[0]['value']??'')==='any'
         && ($conditions[0]['period']??'')==='between' && ($conditions[1]['field']??'')==='giving:thank_you'
         && ($conditions[1]['operator']??'')==='not_between';
-    $hideNoEmail=$rules['match']==='all' && count($conditions)===2 && !isset($conditions[1]['rules'])
-        && ($conditions[1]['field']??'')==='email_status' && ($conditions[1]['operator']??'')==='is_not'
-        && ($conditions[1]['value']??'')==='no_email_address';
-    if(($singleRule || $hideNoEmail) && !isset($conditions[0]['rules']) && ($conditions[0]['field']??'')==='giving:unthanked' && ($conditions[0]['period']??'')==='between'){
+    $followUp=($singleRule || $rules['match']==='all') && !isset($conditions[0]['rules'])
+        && ($conditions[0]['field']??'')==='giving:unthanked' && ($conditions[0]['period']??'')==='between';
+    $hiddenStatuses=[];
+    if($followUp) foreach(array_slice($conditions,1) as $condition){
+        if(isset($condition['rules']) || ($condition['field']??'')!=='email_status' || ($condition['operator']??'')!=='is_not'
+            || !in_array($condition['value']??'',['no_email_address','cleaned'],true)){
+            $followUp=false;
+            break;
+        }
+        $hiddenStatuses[$condition['value']]=audienceStatusLabel($condition['value']);
+    }
+    if($followUp){
         $gift=$conditions[0];
         $filterLabel='Unthanked donors · '.($gift['operator']==='gross'?'Gross gifts':'Gifts').' '.$gift['start_date'];
         if($gift['start_date']!==$gift['end_date'])$filterLabel.=' – '.$gift['end_date'];
-        if($hideNoEmail)$filterLabel.=' · Hiding No Email Address';
+        if($hiddenStatuses)$filterLabel.=' · Hiding '.implode(' and ',$hiddenStatuses);
     }elseif($unthanked){
         [$gift,$thanks]=$conditions;
         $filterLabel='Unthanked donors · '.($gift['operator']==='gross'?'Gross gifts':'Gifts').' '.$gift['start_date'];

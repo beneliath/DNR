@@ -184,6 +184,7 @@ function audienceNavIcon(string $name): void
         'undo' => '<path d="M3 10h11a7 7 0 0 1 7 7M3 10l6-6m-6 6 6 6"/>',
         'redo' => '<path d="M21 10H10a7 7 0 0 0-7 7m18-7-6-6m6 6-6 6"/>',
         'external' => '<path d="M14 3h7v7M21 3l-9 9M10 5H4v16h16v-6"/>',
+        'link' => '<path d="m10 6 2.5-2.5a5.66 5.66 0 0 1 8 8L18 14M14 18l-2.5 2.5a5.66 5.66 0 0 1-8-8L6 10m2.5 5.5 7-7"/>',
         'plus-circle' => '<circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/>',
         'info' => '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="7.5" r="1.35" fill="currentColor" stroke="none"/><path d="M10.5 11.5H12V17m-1.5 0h3"/>',
         'filters' => '<path d="M3 7h10m4 0h4M3 17h4m4 0h10"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',

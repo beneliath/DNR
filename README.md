@@ -916,12 +916,14 @@ gift's envelope. Switching between Net and Gross leaves matching unchanged.
   use **Gifts Needing a Thank-You** to save a filter that updates as new
   letters arrive. **Thank You Email Sent Date** answers a different question
   about when messages were sent.
-- **Hide No Email Address** starts on each time the page loads or reloads.
-  Connections with that exact status are excluded from the orange-outlined
-  **Needing Thank-You** count, its list and the linked Connections segment.
-  Turn the switch off to include them. Percentages still use all donors in the
-  selected period. The switch leaves gift history, thank-you matches and
-  email permissions unchanged.
+- **Hide No Email Address** and **Hide Cleaned** both start on whenever the
+  dashboard loads or reloads. Each switch excludes connections with that
+  status from the **Needing Thank-You** count, its list and the linked
+  Connections segment. Both percentages still use all donors in the period
+  as their base. A **Cleaned** address is excluded from campaign email,
+  usually after a hard bounce (a permanent delivery failure). Turn either
+  switch off to include those donors for follow-up by phone or mail.
+  Neither switch changes gift history, thank-you matches or email permissions.
 - **Unmatched/pending** covers donors whose gifts in the period are all
   unmatched or pending ACH. A linked connection with **No Email Address**
   can still need a thank-you. Personal calls and handwritten notes are
@@ -961,6 +963,12 @@ audience, including archived connections.
    **Remove Donor Link** to restore independent matching. Deleting either
    connection also stops shared matching. **Recent Decisions** shows the
    administrator, time, action and reason.
+
+After approval, both profiles show a **Linked Connection** banner on every
+tab. Select the linked name to open the other profile in a new tab. Its
+email and Active or Archived status help distinguish identical names.
+Administrators can also select **Review Link** to inspect the pair.
+The banner disappears when the link is removed or either profile is deleted.
 
 Links send no mail and leave Subsplash ownership, giving totals, actual
 recipients, correspondence, notes, subscriptions and archive status intact.

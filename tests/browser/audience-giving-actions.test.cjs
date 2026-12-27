@@ -63,7 +63,8 @@ function dashboard(query) {
             $givingData['priorDonors']=2;
             $givingData['donorShares']=['first'=>33.3,'returning'=>66.7,'retained'=>33.3,'lapsed'=>50,'reactivated'=>$year?0:33.3,'other'=>$year?33.3:0,'needs_thanks'=>33.3,'unmatched_pending'=>0];
             $givingData['donors']=array_fill(1,4,['name'=>'Sample Donor','archived'=>false,'gifts'=>1,'net'=>100,'prior'=>0]);
-            if ($givingWindow['hideNoEmail']) {
+            // These two report fixtures have a different status for the donor awaiting thanks.
+            if ($year ? $givingWindow['hideCleaned'] : $givingWindow['hideNoEmail']) {
                 $givingData['cohorts']['needs_thanks']=[];
                 $givingData['donorShares']['needs_thanks']=0;
             }
@@ -261,6 +262,7 @@ function dashboard(query) {
         };
         const donorPanel=page.locator('#giving-donors');
         const hideNoEmail=donorPanel.getByRole('switch',{name:'Hide No Email Address',exact:true});
+        const hideCleaned=donorPanel.getByRole('switch',{name:'Hide Cleaned',exact:true});
         const donorCards=donorPanel.locator('.giving-growth');
         const list=donorPanel.locator('#giving-donor-list');
         const filters=list.locator('.giving-list-filters');
@@ -292,11 +294,11 @@ function dashboard(query) {
             assert.ok(await cards.evaluateAll(items=>items.every(item=>item.offsetTop===items[0].offsetTop
                 && item.scrollWidth<=item.clientWidth+1 && item.offsetHeight===items[0].offsetHeight)),
                 'All donor cards fit in one equal-height row on wide screens');
-            assert.ok(await donorPanel.locator('.giving-follow-up small span:last-child').evaluate(line=>
+            assert.ok(await donorPanel.locator('.giving-follow-up small > span:last-child').evaluate(line=>
                 line.closest('.giving-follow-up').offsetWidth>line.closest('.giving-donor-cards').firstElementChild.offsetWidth
                 && line.offsetHeight<=Math.ceil(parseFloat(getComputedStyle(line).lineHeight))),
                 'The wider follow-up card fits the posted and not thanked percentage on one line');
-            const percentages=donorPanel.locator('.giving-donor-shares span:last-child');
+            const percentages=donorPanel.locator('.giving-donor-shares > span:last-child');
             assert.equal(await percentages.count(),count);
             assert.ok(await percentages.evaluateAll(items=>
                 items.every(item=>Math.abs(item.getBoundingClientRect().bottom-items[0].getBoundingClientRect().bottom)<1
@@ -315,6 +317,29 @@ function dashboard(query) {
             assert.deepEqual(await communication.locator('.giving-growth-label').allTextContents(),['Thank You Emails','Needing Thank-You']);
             assert.equal(await hideNoEmail.getAttribute('aria-checked'),'true');
             assert.equal(await hideNoEmail.locator('.audience-status.no_email_address').innerText(),'No Email Address');
+            assert.equal(await hideCleaned.getAttribute('aria-checked'),'true');
+            assert.equal(await hideCleaned.locator('.audience-status.cleaned').innerText(),'Cleaned');
+            assert.ok(await hideCleaned.evaluate(cleaned=>{
+                const first=cleaned.previousElementSibling;
+                const top=first.getBoundingClientRect(), bottom=cleaned.getBoundingClientRect();
+                return bottom.top>=top.bottom && Math.abs(top.left-bottom.left)<1
+                    && Math.abs(first.querySelector('span').getBoundingClientRect().left-cleaned.querySelector('span').getBoundingClientRect().left)<1;
+            }),'The two switches and their pills line up on separate rows');
+            assert.ok(await donorPanel.locator('.giving-follow-up small').evaluate(shares=>{
+                const [a,b]=shares.querySelectorAll('b');
+                const original=[a.textContent,b.textContent];
+                const rightOfPercent=el=>{
+                    const range=document.createRange();
+                    range.selectNodeContents(el);
+                    return range.getBoundingClientRect().right;
+                };
+                a.textContent='0.5%';
+                b.textContent='93.3%';
+                const aligned=Math.abs(rightOfPercent(a)-rightOfPercent(b))<1
+                    && Math.abs(a.nextElementSibling.getBoundingClientRect().left-b.nextElementSibling.getBoundingClientRect().left)<1;
+                [a.textContent,b.textContent]=original;
+                return aligned;
+            }),'Different-length percentages share a right edge and their labels start in the same column');
             const followUp=donorPanel.locator('.giving-follow-up a');
             await followUp.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
             await followUp.hover({position:{x:22,y:20}});
@@ -658,7 +683,7 @@ function dashboard(query) {
             assert.match(await page.locator('.giving-goal-grid').innerText(),/62.5%/);
             assert.equal(await page.locator('.giving-follow-up strong').innerText(),'0');
             assert.equal(await letters.locator('small span:last-child').innerText(),'No donors in this period');
-            assert.deepEqual(await page.locator('.giving-follow-up small span').allTextContents(),['— unmatched/pending','— posted and not thanked']);
+            assert.deepEqual(await page.locator('.giving-follow-up small > span').allTextContents(),['— unmatched/pending','— posted and not thanked']);
             const compare=trendCard.getByRole('switch',{name:'Show Comparison',exact:true});
             const line=trendView.locator('.amount-line');
             const shared=await line.getAttribute('points');
@@ -680,12 +705,16 @@ function dashboard(query) {
             assert.equal(await hours.evaluate(el=>el.scrollTop),0,'The selected hour scroll position is left alone until reload');
             await hideNoEmail.click();
             await page.locator('.giving-results[data-hide-no-email="0"]').waitFor();
+            await hideCleaned.click();
+            await page.locator('.giving-results[data-hide-no-email="0"][data-hide-cleaned="0"]').waitFor();
             assert.equal(await compare.getAttribute('aria-checked'),'false','An in-page filter refresh keeps comparison off');
             assert.ok(!new URL(page.url()).searchParams.has('hide_no_email'));
+            assert.ok(!new URL(page.url()).searchParams.has('hide_cleaned'));
             await page.reload();
             await checkNoon();
             assert.equal(await page.evaluate(()=>window.scrollY),0,'Reload returns to the top from the charts');
             assert.equal(await hideNoEmail.getAttribute('aria-checked'),'true');
+            assert.equal(await hideCleaned.getAttribute('aria-checked'),'true');
             assert.equal(await compare.getAttribute('aria-checked'),'true');
             assert.equal(await line.getAttribute('points'),shared);
             await compare.click();
@@ -836,6 +865,8 @@ function dashboard(query) {
                 assert.match(explanation,/Review Duplicate Connections/);
                 assert.match(explanation,/Removing it restores separate matching/);
                 assert.match(explanation,/Hide No Email Address/);
+                assert.match(explanation,/Hide Cleaned/);
+                assert.match(explanation,/hard bounce.*permanent delivery failure/);
                 assert.ok(await page.locator('#giving-card-info').evaluate(dialog=>{
                     const body=dialog.querySelector('.giving-info-body');
                     body.scrollTop=body.scrollHeight;
@@ -845,6 +876,12 @@ function dashboard(query) {
             }
             await page.keyboard.press('Escape');
         }
+        await hideCleaned.press('Space');
+        await page.locator('.giving-results[data-hide-no-email="1"][data-hide-cleaned="0"]').waitFor();
+        assert.ok(await hideCleaned.evaluate(button=>document.activeElement===button));
+        assert.equal(await page.locator('#giving-follow-up-count').innerText(),'1');
+        const visibleRules=JSON.parse(new URL(await donorPanel.locator('.giving-follow-up a').getAttribute('href'),page.url()).searchParams.get('rules'));
+        assert.deepEqual(visibleRules.rules.slice(1),[{field:'email_status',operator:'is_not',value:'no_email_address'}]);
         const checkDetailsPosition=async()=>{
             const top=(await filters.boundingBox()).y;
             const banner=await page.locator('.audience-sticky-heading').boundingBox();
@@ -1012,7 +1049,7 @@ function dashboard(query) {
             assert.ok(await donorCards.locator('.giving-donor-shares span').evaluateAll(items=>items.every(el=>
                 el.getBoundingClientRect().height>0 && getComputedStyle(el).visibility==='visible')));
             assert.deepEqual(await letters.locator('small span').allTextContents(),['2 unique donors thanked','66.7% of all 3 donors']);
-            assert.deepEqual(await donorPanel.locator('.giving-follow-up small span').allTextContents(),
+            assert.deepEqual(await donorPanel.locator('.giving-follow-up small > span').allTextContents(),
                 ['0% unmatched/pending',hidden?'0% posted and not thanked':'33.3% posted and not thanked']);
         };
         assert.equal(await heading.getAttribute('aria-expanded'),'false');
@@ -1054,6 +1091,10 @@ function dashboard(query) {
         await hideNoEmail.press('Space');
         await page.locator('.giving-results[data-hide-no-email="0"]').waitFor();
         assert.ok(await hideNoEmail.evaluate(button=>document.activeElement===button));
+        const cleanedRule={field:'email_status',operator:'is_not',value:'cleaned'};
+        assert.deepEqual(JSON.parse(new URL(await missing.getAttribute('href'),page.url()).searchParams.get('rules')).rules.slice(1),[cleanedRule]);
+        await hideCleaned.click();
+        await page.locator('.giving-results[data-hide-cleaned="0"]').waitFor();
         const dates={value:'2026-12-14',end_date:'2026-12-14',timezone:'America/Chicago'};
         for (const [link,rules] of [
             [received,[{field:'giving:thank_you',operator:'between',...dates}]],
@@ -1073,13 +1114,16 @@ function dashboard(query) {
         await page.locator('.giving-results[data-hide-no-email="1"]').waitFor();
         assert.equal(await hideNoEmail.getAttribute('aria-checked'),'true');
         assert.ok(await hideNoEmail.evaluate(button=>document.activeElement===button));
+        assert.equal(await hideCleaned.getAttribute('aria-checked'),'false');
+        await hideCleaned.click();
+        await page.locator('.giving-results[data-hide-cleaned="1"]').waitFor();
         assert.equal(await page.locator('.giving-follow-up strong').innerText(),'0');
-        assert.deepEqual(await page.locator('.giving-follow-up small span').allTextContents(),['0% unmatched/pending','0% posted and not thanked']);
+        assert.deepEqual(await page.locator('.giving-follow-up small > span').allTextContents(),['0% unmatched/pending','0% posted and not thanked']);
         assert.equal(await missing.getAttribute('href'),filteredLink);
         assert.equal(await page.locator('.giving-follow-up a').getAttribute('href'),filteredLink);
         assert.deepEqual(JSON.parse(new URL(filteredLink,page.url()).searchParams.get('rules')),{match:'all',rules:[
             {field:'giving:unthanked',operator:'net',period:'between',start_date:dates.value,end_date:dates.end_date,timezone:dates.timezone},
-            {field:'email_status',operator:'is_not',value:'no_email_address'}
+            {field:'email_status',operator:'is_not',value:'no_email_address'},cleanedRule
         ]});
         assert.notEqual(filteredLink,unfilteredLink);
         assert.equal(await page.locator('#giving-filters').evaluate(form=>new FormData(form).get('hide_no_email')),null);
