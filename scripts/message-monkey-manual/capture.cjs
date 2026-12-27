@@ -84,11 +84,13 @@ function totp() {
     if (/login\.php|verify_2fa\.php/.test(page.url())) throw Error('Preview sign-in failed');
   }
   await context.storageState({ path: session });
+  const touch = await context.newCDPSession(page);
   const failures = [];
   for (const shot of shots) {
     if (only && !only.includes(shot.id)) continue;
     try {
       pageErrors = []; browserLogs = [];
+      await touch.send('Emulation.setTouchEmulationEnabled', {enabled: shot.id === 'mobile'});
       await page.setViewportSize(shot.viewport || { width: 1280, height: 1000 });
       await page.mouse.move(0,0);
       await page.evaluate(theme => {
@@ -128,6 +130,7 @@ function totp() {
       }
       if (shot.id === 'designer' && await page.locator('.designer-block').count() === 0) throw Error('The email canvas did not render its blocks.');
       if (shot.id === 'mobile') {
+        await page.locator('.phone-bar .phone-home').waitFor();
         const overlaps = await page.locator('.audience-count-pill').evaluateAll(pills => {
           const bounds = pills.map(pill => {
             const rect = pill.getBoundingClientRect(), style = getComputedStyle(pill);

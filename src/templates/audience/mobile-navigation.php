@@ -23,3 +23,4 @@ $mobileCanManage = $canManage ?? false;
         <a class="mm-mobile-return" href="dashboard.php">← Return to MOED</a>
     </nav>
 </dialog>
+<?php (require dirname(__DIR__) . '/phone-pages.php')($mobileCanManage, $canDelete ?? false); ?>

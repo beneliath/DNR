@@ -336,6 +336,7 @@ if (!empty($_SESSION['user_id'])) {
         </div>
 
         <?php include __DIR__ . '/quick-jump.php'; ?>
+        <?php (require __DIR__ . '/phone-pages.php')(in_array($user_role, ['admin', 'editor'], true), $user_role === 'admin'); ?>
         <div class="sidebar-account">
             <a href="profile.php" class="sidebar-account-link<?php echo $active_nav === 'profile' ? ' active' : ''; ?>"
                 <?php if ($active_nav === 'profile'): ?>aria-current="<?php echo $shell_current_page === 'profile.php' ? 'page' : 'location'; ?>"<?php endif; ?>

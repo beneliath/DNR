@@ -273,12 +273,12 @@
   {
     "id": "mobile",
     "chapter": 1,
-    "title": "Use the workspace on a small screen",
-    "route": "audience.php?view=contacts&status=subscribed",
+    "title": "Open a connection on a phone",
+    "route": "audience.php?view=contacts",
     "steps": [
-      "Open the navigation menu to move between workspaces.",
-      "Close the menu to work with the current page.",
-      "Use horizontal scrolling where a table contains more columns than the screen can show."
+      "Tap People or choose Connections in Menu. Tap a name to see the profile sections.",
+      "Tap Messages for correspondence or Giving for gift history when available.",
+      "Tap the M for the MOED Dashboard. Use Menu and Edit to change the three middle shortcuts."
     ],
     "viewport": {
       "width": 430,
@@ -294,14 +294,15 @@
       },
       "clip_css": null,
       "theme": "light",
-      "captured_at": "2026-12-23",
+      "captured_at": "2026-12-27",
       "dpi": 460,
       "native_pixels": [
         2060,
         4044
       ],
-      "sha256": "c8d5df62c219a554025fb6dc3512b3d3d4beaa69dde4baa1ca8a5de666e726fe"
-    }
+      "sha256": "d5f076032285915a377a0d7a4c2a1c453d77254d679cf9d138af29b9781eeee6"
+    },
+    "web_example": true
   },
   {
     "id": "manual-dark",

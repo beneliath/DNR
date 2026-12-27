@@ -9,6 +9,7 @@ function expectUserManual(bool $condition, string $message): void
 }
 
 $manual = file_get_contents(__DIR__ . '/../src/help.php');
+expectUserManual(str_contains($manual, 'Find a page') && str_contains($manual, 'MOED M') && str_contains($manual, 'Menu → Edit'), 'Phone navigation should cover finding a page, going home and changing shortcuts.');
 $header = file_get_contents(__DIR__ . '/../src/templates/header.php');
 $profile = file_get_contents(__DIR__ . '/../src/profile.php');
 $styles = file_get_contents(__DIR__ . '/../src/assets/css/pages/help.css');

@@ -111,11 +111,18 @@ $manual_access_summary = match ($manual_role) {
 
                 <section class="manual-subsection">
                     <h3 id="manual-topic-orientation-quick-jump">Open a Page with Quick Jump</h3>
-                    <p>Choose <strong>Quick Jump</strong> above your profile or press <kbd>Command + K</kbd> on a Mac or <kbd>Ctrl + K</kbd> on Windows. If you are typing in a field, leave the field first. On a phone, open the navigation menu and tap <strong>Quick Jump</strong>.</p>
+                    <p>On a computer, choose <strong>Quick Jump</strong> above your profile or press <kbd>Command + K</kbd> on a Mac or <kbd>Ctrl + K</kbd> on Windows. If you are typing in a field, leave the field first. On a phone, tap <strong>Menu</strong> and use <strong>Find a page</strong>.</p>
                     <p>Type <strong>calendar</strong> or <strong>MessageMonkey</strong>. Select a result, or use the arrow keys and press <kbd>Enter</kbd>. Press <kbd>Esc</kbd> to cancel. Results include the pages available to your role, even in collapsed sidebar groups. To find a person or event by name, use <strong>Search Records</strong> instead.</p>
                     <p>To find a saved connection note or email, open <strong>MessageMonkey</strong> and type a phrase in <strong>Search MessageMonkey</strong> at the top. Choose <strong>Notes</strong> to narrow the results to connection notes. Editors and administrators can also choose <strong>Correspondence</strong> to search email subjects and message text.</p>
                     <p>Search includes active and archived connections. <strong>Archived Connection</strong> beside a note or email describes the person. On the profile, check <strong>Active</strong> or <strong>Archived</strong> beside the title and read <strong>Subscription Status</strong> separately. An archived subscriber is excluded from campaigns.</p>
                     <?php renderManualExample('quick-jump', 'Quick Jump with Matching Destinations', inlineDialog: true); ?>
+                </section>
+
+                <section class="manual-subsection">
+                    <h3 id="manual-topic-orientation-phone-navigation">Get Around on a Phone</h3>
+                    <p>Tap the <strong>MOED M</strong> at the bottom left to return to your Dashboard from either workspace. When the menu is open, the M is at the top left.</p>
+                    <p>Tap <strong>Menu</strong> and type a destination in <strong>Find a page</strong>. For example, type <strong>calendar</strong> and tap <strong>Calendar</strong>. To look up an event or a person, use <strong>Search</strong> in the top bar.</p>
+                    <p>The three middle buttons are shortcuts. <strong>Mail</strong> opens MessageMonkey Home. To change a shortcut, tap <strong>Menu → Edit</strong>, tap the minus sign on a shortcut, then choose its replacement. Fill all three spaces, tap <strong>Done</strong> and close the menu. Your browser remembers separate choices for MOED and MessageMonkey for your user and account.</p>
                 </section>
 
                 <section class="manual-card-grid manual-card-grid-three">
@@ -125,7 +132,7 @@ $manual_access_summary = match ($manual_role) {
                         <p>Hover over a sidebar entry or use <kbd>Tab</kbd> to focus it. A tooltip explains what you can do there. Press <kbd>Esc</kbd> to dismiss the tooltip.</p>
                         <p>Choose <strong>Audience</strong> to look up a connection. Choose <strong>MessageMonkey</strong> for a summary of recent campaigns and audience growth. In its top bar, select the monkey to open MessageMonkey Home or the MOED logo to return to the Dashboard.</p>
                         <p>Scroll between the logo and your profile to reach every destination. Find <strong>Email Templates</strong> under Work and <strong>Media</strong> between Engagements and Calendar under Schedule. A teal outlined number beside <strong>Mailroom</strong> counts messages awaiting review.</p>
-                        <p>On a narrow screen, use the menu button in the top bar. The drawer keeps its logo, close button, and account controls visible while the menu scrolls. Select <strong>Close navigation</strong>, tap outside the panel, or press <kbd>Esc</kbd> to close it.</p>
+                        <p>In a narrow computer window, use the menu button in the top bar. Select <strong>Close navigation</strong>, tap outside the panel, or press <kbd>Esc</kbd> to close it.</p>
                     </article>
                     <article class="manual-card">
                         <span class="manual-card-number">2</span>

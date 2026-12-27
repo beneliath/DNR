@@ -1,5 +1,6 @@
 @import "../workspace-palette.css";
 @import "../landscape.css";
+@import "../phone-navigation.css";
 
 /* The shared application shell owns the fonts. Public forms and email designs
    keep their own type choices, and the offline maintenance page stays standalone. */

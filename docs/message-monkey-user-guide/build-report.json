@@ -1,6 +1,6 @@
 {
   "title": "MessageMonkey Comprehensive User Guide",
-  "version": "3.3.16",
+  "version": "3.3.17",
   "edition": "December 27, 2026",
   "pages": 156,
   "chapters": 14,
@@ -12,9 +12,10 @@
     "chapter-1": 5,
     "topic-workspace": 5,
     "topic-home-numbers": 5,
-    "topic-quick-jump": 5,
+    "topic-phone-navigation": 5,
+    "topic-quick-jump": 6,
     "topic-navigation": 6,
-    "topic-connection-search": 6,
+    "topic-connection-search": 7,
     "topic-archived-search": 7,
     "topic-lists-actions": 7,
     "shot-home": 8,
@@ -1218,6 +1219,6 @@
       "effective_dpi": 460.0
     }
   },
-  "pdf_sha256": "ba6a9e6417f9555ffee5ba065687ad7ff9b9fa837787a8c9cc113d08a9007a18",
-  "shared_content_sha256": "5abcaab1352ed47fdaa5f0e4f71e8ffd3815e9c08bc8fc283ddf9d6a5c47b901"
+  "pdf_sha256": "902ecbb13c6e4051639f4a088015bfe6c2f778b7acb27b6c1d1ce6f596ead9ae",
+  "shared_content_sha256": "191eeaf776796dad1272afef5086e08d43a4ce033a99691ec0a314920a5071ef"
 }

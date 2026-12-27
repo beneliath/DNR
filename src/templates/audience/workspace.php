@@ -55,6 +55,7 @@ if(in_array($view,['home','analytics'],true)&&($section??'')!=='giving'){
         </button>
     </nav>
     <?php include dirname(__DIR__) . '/quick-jump.php'; ?>
+    <?php (require dirname(__DIR__) . '/phone-pages.php')($canManage, $canDelete); ?>
     <div class="audience-sidebar-footer">
         <button type="button" class="audience-sidebar-toggle" data-sidebar-toggle aria-controls="audience-sidebar" aria-expanded="true" aria-label="Minimize Navigation"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 5h6v14H4z" fill="var(--audience-primary)"/><path d="M10 4v16" stroke="currentColor" stroke-width="2"/></svg></button>
     </div>

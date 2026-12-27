@@ -338,6 +338,18 @@ be supplied together.
 
 ## Application workflows
 
+### Phone navigation
+
+Tap the **MOED M** in the bottom bar or at the top of the open menu to return
+to the Dashboard. Use **Menu → Find a page** for destinations available to
+your role. Use the top search control for records. **Mail** opens MessageMonkey
+Home and **People** opens Connections.
+
+To customize the three middle shortcuts, open **Menu → Edit**, remove a
+shortcut with the minus sign, choose its replacement and tap **Done**.
+The browser stores choices per user, account and workspace. The M and Menu
+stay in place. Desktop navigation and keyboard shortcuts are unchanged.
+
 ### Daily operations dashboard
 
 The application root and completed sign-ins open **Dashboard**, a role-aware daily operations

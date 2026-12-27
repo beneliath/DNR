@@ -252,10 +252,11 @@ class ManualDoc(BaseDocTemplate):
         c.restoreState()
     def afterDocument(self):self.locations['__total__']=self.page;self.canv.showOutline()
 
-def table_from(e):
+def table_from(e, *, reverse=False):
     rows=[]
+    paragraph, render = (rp, readme_inline) if reverse else (p, inline)
     for tr in e.findall('.//tr'):
-        rows.append([p(inline(cell),'table_cell') for cell in tr if cell.tag in ('td','th')])
+        rows.append([paragraph(render(cell),'table_cell') for cell in tr if cell.tag in ('td','th')])
     if not rows:return []
     cols=max(map(len,rows));widths=[CW/cols]*cols
     if cols==4:widths=[CW*.49]+[CW*.17]*3
@@ -263,7 +264,7 @@ def table_from(e):
         for index,cell in enumerate(row):
             if cell.minWidth()>widths[index]-16:raise RuntimeError('Table word exceeds full-width cell: '+cell.getPlainText())
     t=Table(rows,colWidths=widths,repeatRows=1,hAlign='LEFT')
-    t.setStyle(TableStyle([('VALIGN',(0,0),(-1,-1),'TOP'),('BACKGROUND',(0,0),(-1,0),PALE),('LINEBELOW',(0,0),(-1,-1),.45,BORDER),('LEFTPADDING',(0,0),(-1,-1),8),('RIGHTPADDING',(0,0),(-1,-1),8),('TOPPADDING',(0,0),(-1,-1),8),('BOTTOMPADDING',(0,0),(-1,-1),8)]))
+    t.setStyle(TableStyle([('VALIGN',(0,0),(-1,-1),'TOP'),('BACKGROUND',(0,0),(-1,0),INK if reverse else PALE),('LINEBELOW',(0,0),(-1,-1),.45,BORDER),('LEFTPADDING',(0,0),(-1,-1),8),('RIGHTPADDING',(0,0),(-1,-1),8),('TOPPADDING',(0,0),(-1,-1),8),('BOTTOMPADDING',(0,0),(-1,-1),8)]))
     t.full_width=True;t.width_label=' / '.join(cell.getPlainText() for cell in rows[0])
     return [Spacer(1,6),t,Spacer(1,12)]
 
@@ -533,7 +534,7 @@ def readme_nodes(e):
                         out.append(item);first=False
                     else:out+=readme_nodes(child)
         return out
-    if e.tag=='table':return table_from(e)
+    if e.tag=='table':return table_from(e, reverse=True)
     out=[]
     for child in e:out+=readme_nodes(child)
     return out

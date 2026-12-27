@@ -1,0 +1,238 @@
+/* Only mounted on phones. Reserve the entire bar, including the iOS home indicator. */
+html:has(body.phone-layout) {
+  --phone-foot: calc(69px + env(safe-area-inset-bottom, 0px));
+  scroll-padding-bottom: calc(var(--phone-foot) + 12px);
+}
+html body.phone-layout::after {
+  content: ""; display: block; height: var(--phone-foot); flex-shrink: 0; grid-column: 1 / -1;
+}
+/* The guides have their own fixed Top and Bottom links. */
+html body.phone-layout .manual-page-nav {bottom:var(--phone-foot);left:0;padding:8px 12px}
+html body.phone-layout .phone-bar {
+  position: fixed; inset: auto 0 0; z-index: 80; display: grid; grid-template-columns: repeat(5,minmax(0,1fr));
+  height: var(--phone-foot); background: var(--paper); color: var(--quiet); border-top: 1px solid var(--line);
+  box-shadow: 0 -4px 18px #0d10390b; padding: 5px max(4px,env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left));
+}
+html body .phone-bar > :is(a,button),html body .phone-menu-icon {
+  box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  min-width: 0; width: 100%; height: 100%; margin: 0; padding: 0; font: 600 11px/1.2 Inter,sans-serif;
+  text-decoration: none; border: none; border-radius: 14px; box-shadow: none; background: transparent; color: var(--quiet);
+}
+html body.phone-layout .phone-bar > button.mm-mobile-tools-button {padding:0;min-height:44px;width:100%;height:100%;align-self:center}
+html body.phone-layout .phone-bar > button > :not(.phone-menu-icon) {display:none}
+html body .phone-bar .phone-shortcut span {
+  max-width: 100%; padding: 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html body .phone-bar > :is([aria-current],:active,:focus-visible) {background:var(--iris-tint);color:var(--iris)}
+html body.phone-layout :is(.phone-bar,.phone-panel) svg {
+  display: block; width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.85; color: inherit;
+  stroke-linejoin: round; stroke-linecap: round; flex-shrink: 0; margin: 0;
+}
+.phone-home img {height: 25px; width: 26px; border: 0; object-fit: contain}
+html.dark-mode .phone-home img {filter:brightness(1.4)}
+html body.phone-layout :is(#app-sidebar,#audience-sidebar,#mm-mobile-menu).phone-sheet {
+  position: fixed; inset: auto 0 0; margin: auto; width: 100%; height: calc(100dvh - max(32px,env(safe-area-inset-top)));
+  min-width: 0; max-width: 100%; max-height: none; box-sizing: border-box; overflow: hidden; padding: 0;
+  background: var(--paper)!important; color: var(--ink); border: none; border-radius: 26px 26px 0 0; box-shadow: var(--float);
+  transform: none; transition: none;
+}
+html body.phone-layout #app-sidebar.phone-sheet:not([aria-modal]) {visibility:hidden;pointer-events:none}
+html body.phone-layout :is(#app-sidebar,#audience-sidebar,#mm-mobile-menu[open]).phone-sheet {
+  display: flex; flex-direction: column; gap: 0;
+}
+html body.phone-layout :is(#app-sidebar,#audience-sidebar,#mm-mobile-menu).phone-sheet > :not(.phone-panel,[data-nav-close],[data-audience-nav-close],header,.sidebar-account),
+html body.phone-layout #mm-mobile-menu.phone-sheet > header > div,
+html body.phone-layout .phone-panel [hidden] {display:none!important}
+html body.phone-layout #mm-mobile-menu.phone-sheet > header {display:contents}
+html body.phone-layout :is(#app-sidebar,#audience-sidebar,#mm-mobile-menu).phone-sheet :is([data-nav-close],[data-audience-nav-close],[data-mm-menu-close]) {
+  position: absolute; top: 12px; right: 14px; z-index: 2; width: 44px; min-width: 44px; height: 44px;
+  margin: 0; padding: 0!important; font-size: 0!important; line-height:0!important;overflow:hidden; background: var(--wash); border: 1px solid var(--line); color: var(--ink);
+  border-radius: 50%; box-shadow: none;
+}
+.phone-sheet :is([data-nav-close],[data-audience-nav-close],[data-mm-menu-close])::after {
+  content: "×";display:grid;position:absolute;inset:0;place-items:center;font:400 26px/1 Inter,sans-serif;
+}
+html body .phone-sheet .phone-panel {flex:1; display:flex;flex-direction:column;min-height:0;width:100%;text-align:left}
+html body .phone-sheet .phone-panel-head {padding: 0 16px 12px;border-bottom:1px solid var(--line)}
+html body .phone-sheet .phone-title {display:flex;align-items:center;gap:12px;height:68px;color:var(--ink);font:700 23px/1.2 Inter,sans-serif;letter-spacing:-.7px}
+html body .phone-title .phone-home {display:grid;place-items:center;width:44px;height:44px;background:var(--iris-tint);border-radius:14px}
+.phone-title .phone-home span {display:none}
+html body .phone-sheet .phone-lookup {
+  display:flex;flex-direction:row;align-items:center;gap:10px;width:100%;height:46px;margin:0;background:var(--wash);
+  padding:0 13px;border:1px solid var(--line);border-radius:14px;color:var(--quiet);
+}
+html body .phone-sheet .phone-lookup:focus-within {border-color:var(--iris);box-shadow:var(--focus-ring)}
+html body.phone-layout .phone-sheet .phone-lookup input[type=search] {
+  width:100%;min-width:0;height:44px;min-height:0;margin:0;padding:0!important;background:transparent!important;color:var(--ink);
+  font:450 16px/1.4 Inter,sans-serif;box-shadow:none!important;outline:none!important;border:none!important;
+}
+html body .phone-sheet .phone-lookup input::placeholder {color:var(--quiet);opacity:1}
+html body .phone-sheet .phone-scroll {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior:contain; padding: 0 16px calc(24px + env(safe-area-inset-bottom));
+}
+html body .phone-sheet .phone-pins-heading,html body .phone-sheet .phone-section h3 {
+  display:flex; align-items:center; justify-content:space-between; margin:0;
+  color:var(--ink); font:680 17px/1.3 Inter,sans-serif; letter-spacing:-.4px; text-transform:none;
+}
+html body .phone-sheet .phone-pins-heading {height:54px}
+html body .phone-sheet button.phone-edit {
+  border:none!important;box-shadow:none;background:none!important;color:var(--iris)!important;padding:0 6px;margin:0;min-height:44px;font:650 14px/1.2 Inter,sans-serif;
+}
+.phone-pins .phone-slots {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+html body .phone-sheet .phone-slots :is(.phone-shortcut,.phone-vacancy) {
+  --tone:var(--iris);display:flex;position:relative;flex-direction:column;justify-content:center;align-items:center;
+  min-width:0;min-height:98px;gap:7px;border:none;padding:10px 4px;border-radius:16px;background:var(--iris-tint);color:var(--tone);
+  font:640 13px/1.23 Inter,sans-serif;overflow-wrap:anywhere;text-align:center;white-space:normal;text-decoration:none;
+}
+html body .phone-sheet .phone-slots .phone-shortcut:nth-child(2){--tone:#107766;background:#def6ef}
+html body .phone-sheet .phone-slots .phone-shortcut:nth-child(3){--tone:#98461b;background:#fff0df}
+html.dark-mode body .phone-sheet .phone-slots .phone-shortcut:nth-child(2){--tone:#67e5c9;background:#183c3e}
+html.dark-mode body .phone-sheet .phone-slots .phone-shortcut:nth-child(3){--tone:#ffc182;background:#453128}
+html body.phone-layout .phone-slots .phone-shortcut svg {width:26px;height:26px}
+.phone-shortcut .phone-minus {position:absolute;right:5px;top:5px;width:19px;line-height:19px;background:var(--paper);border-radius:50%}
+.phone-note:not(:empty),.phone-empty {padding:12px 0;color:var(--quiet);font-size:14px}
+html body .phone-sheet .phone-section {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:22px 0 0;padding:0;border:0}
+html body .phone-sheet .phone-section h3 {grid-column:1/-1;margin:0 0 4px}
+html body .phone-sheet .phone-section .phone-item {
+  display:flex;align-items:center;justify-content:flex-start;gap:9px;min-height:58px;width:100%;padding:10px;
+  color:var(--ink);background:var(--wash);border-radius:13px;border:1px solid var(--line);text-decoration:none;
+  font:560 13px/1.3 Inter,sans-serif;white-space:normal;overflow-wrap:anywhere;text-align:left;
+}
+html body .phone-sheet .phone-item .phone-mark {color:var(--iris);flex:none}
+html body.phone-layout .phone-item .phone-mark svg {width:20px;height:20px}
+html body .phone-sheet .phone-section .phone-item:is(:active,[aria-current]) {
+  background:var(--iris-tint);border-color:var(--iris);color:var(--iris)
+}
+html body .phone-sheet .phone-item .nav-notification-badge {font-size:11px;margin:0 0 0 auto}
+html body.phone-layout #app-sidebar.phone-sheet .sidebar-account {
+  background:var(--rail); margin:0; padding:10px 16px calc(10px + env(safe-area-inset-bottom));width:100%;
+}
+@media (prefers-reduced-motion:no-preference) {
+  body.phone-layout :is(#app-sidebar,#audience-sidebar,#mm-mobile-menu).phone-sheet:is([aria-modal=true],[open]) .phone-panel {
+    animation: phone-show .19s ease-out;
+  }
+  @keyframes phone-show {from{opacity:0;translate:0 12px}}
+}
+@media (max-height:500px) {
+  html:has(body.phone-layout){--phone-foot:calc(55px + env(safe-area-inset-bottom))}
+  html body .phone-bar > :is(a,button),html body .phone-menu-icon {flex-direction:row;gap:7px}
+  html body .phone-sheet .phone-panel-head {display:flex;align-items:center;gap:24px;padding:0 72px 0 12px}
+  html body .phone-sheet .phone-title {white-space:nowrap}
+  html body .phone-sheet .phone-section {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+
+/* Put the identity and every profile destination in the first screen. */
+html body.phone-layout .audience-content:has(.phone-person,.phone-giving) > .audience-page-heading,
+html body.phone-layout.audience-connections-mode .audience-content > .audience-page-heading {
+  display:flex;flex-flow:row wrap;align-items:center;justify-content:space-between;gap:8px;
+  min-height:64px;padding:10px 16px;position:static;
+}
+html body.phone-layout .audience-content:has(.phone-person) > .audience-page-heading h1 {font-size:20px}
+html body.phone-layout .audience-content:has(.phone-person) .audience-page-heading > .audience-actions,
+html body.phone-layout.audience-connections-mode .audience-page-heading > .audience-actions {width:auto}
+html body.phone-layout :is(.audience-content:has(.phone-person),.audience-content:has(.phone-giving)) > .audience-page-body,
+html body.phone-layout.audience-connections-mode .audience-content > .audience-page-body {background:var(--canvas)}
+html body.phone-layout .audience-page-body:has(.phone-person) > .audience-back {
+  display:inline-flex;align-items:center;min-height:44px;font-size:14px;margin:0 0 4px;
+}
+html body.phone-layout .audience-person-layout {display:flex;flex-direction:column;align-items:stretch;gap:14px;min-width:0}
+.phone-layout .audience-person-layout > * {min-width:0}
+.phone-layout .person-marketing-card > hr:first-child {display:none}
+html body.phone-layout .phone-person {
+  border:1px solid var(--line);border-radius:20px;padding:14px;
+  background:linear-gradient(140deg,var(--iris-tint),var(--paper) 58%);
+}
+html body.phone-layout .phone-person h2.person-identity {margin:0;line-height:1.25;font-size:21px;overflow-wrap:anywhere}
+html body.phone-layout .phone-person .person-email {overflow-wrap:anywhere;white-space:normal;margin:0;font-size:15px}
+html body.phone-layout .phone-person .audience-help {font-size:12px;margin:4px 0 0;color:var(--quiet)}
+html body.phone-layout .phone-person .person-briefing-trigger {width:44px;height:44px;flex-shrink:0}
+html body.phone-layout .phone-person .audience-tabs {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:0;overflow:visible;margin:16px 0 0;border:none;
+}
+html body.phone-layout .phone-person .audience-tabs > a {
+  display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;gap:6px;
+  white-space:normal;border:1px solid var(--line);border-radius:12px;color:var(--ink);background:var(--wash);
+  padding:9px 2px;margin:0;min-height:66px;font:570 12px/1.25 Inter,sans-serif;text-decoration:none;
+}
+html body.phone-layout .phone-person .audience-tabs > a:is([aria-current],:active) {background:var(--action);color:white;border-color:var(--action)}
+.phone-layout :is(.phone-person,.phone-giving,.phone-adjust) svg:not(.person-briefing-trigger svg) {
+  display:block;width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round;
+}
+html body.phone-layout .phone-person .audience-tabs .list-count-badge {
+  position:absolute;top:4px;right:4px;background:var(--iris-tint);color:var(--iris);font-size:10px;
+  padding:2px 4px;min-width:16px;line-height:1.25;text-align:center;border-radius:7px;
+}
+html body.phone-layout .phone-person .audience-tabs [aria-current] .list-count-badge {background:#ffffff30;color:white}
+
+/* Let the report lead with results and jump straight into its original disclosures. */
+html body.phone-layout .analytics-report-layout:has(.phone-giving) {display:flex;flex-direction:column;gap:16px}
+.phone-layout .analytics-report-layout:has(.phone-giving) .analytics-report-prompts {order:1}
+html body.phone-layout .phone-giving {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+html body.phone-layout .giving-dashboard .phone-giving button,html body.phone-layout button.phone-adjust {
+  display:flex;align-items:center;justify-content:center;gap:7px;min-height:46px;padding:6px;border-radius:12px;
+  border:1px solid var(--line);font:600 13px/1.2 Inter,sans-serif;background:var(--paper);color:var(--iris)
+}
+html body.phone-layout button.phone-adjust {width:100%;background:var(--wash);font-size:14px}
+.phone-adjust::after {content:"";width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:-3px 4px 0}
+.phone-adjust[aria-expanded=true]::after {transform:rotate(225deg);margin-top:4px}
+html body.phone-layout .phone-adjust[aria-expanded=false] + #giving-filters {display:none}
+.phone-adjust[aria-expanded=true] + #giving-filters {margin-top:16px}
+.phone-layout .giving-dashboard :is(.giving-time,#giving-donors,#giving-recurring) {scroll-margin-top:calc(var(--audience-shell-offset,0px) + 72px)}
+@media (max-width:360px) {
+  html body.phone-layout .giving-dashboard .phone-giving button {flex-direction:column}
+}
+
+/* Compact page actions leave space for the first record and its navigation. */
+html body.phone-layout .audience-content:has(.phone-person) .audience-page-heading > div:first-child,
+html body.phone-layout.audience-connections-mode .audience-page-heading > div:first-child {width:auto;min-width:0;flex:0 1 auto}
+html body.phone-layout .audience-content:has(.phone-person) .audience-page-heading > .audience-actions,
+html body.phone-layout.audience-connections-mode .audience-page-heading > .audience-actions {flex:0 0 auto}
+html body.phone-layout .audience-content:has(.phone-person) .audience-actions summary,
+html body.phone-layout.audience-connections-mode .audience-actions summary {
+  display:flex;align-items:center;justify-content:center;padding:0 11px;min-width:44px;min-height:44px;font-size:14px;border-radius:11px;
+}
+html body.phone-layout .audience-content:has(.phone-person) .audience-actions .audience-menu > div,
+html body.phone-layout.audience-connections-mode .audience-actions .audience-menu.primary > div {right:0;left:auto}
+html body.phone-layout.audience-connections-mode .audience-actions .audience-menu:not(.primary) > div {left:auto;right:-90px}
+html body.phone-layout.audience-connections-mode [data-mm-filters]:not([data-mm-open]) {
+  background:none;border:none;padding:0;gap:6px;
+}
+html body.phone-layout.audience-connections-mode [data-mm-filters]:not([data-mm-open])>[data-mm-filter=search]:has(input){flex:1;min-width:0}
+html body.phone-layout.audience-connections-mode .mm-mobile-filter-toggle {flex:none;border-radius:10px}
+html body.phone-layout .audience-people-toolbar .audience-lifecycle-tabs {margin:0;width:100%;justify-content:stretch}
+html body.phone-layout .audience-people-toolbar .audience-lifecycle-tabs a {flex:1;white-space:nowrap;padding-inline:6px;font-size:14px}
+.phone-layout .audience-lifecycle-tabs .list-count-badge {flex:none}
+html body.phone-layout.audience-connections-mode .audience-table-tools {background:transparent}
+html body.phone-layout.audience-connections-mode .audience-matching-count.is-aggregate {outline:none;box-shadow:none;border:0;padding:0}
+html body.phone-layout .inbox-top .inbox-top-spacer {display:none}
+html body.phone-layout .inbox-top .audience-account-tools {flex:0 0 auto;margin-left:auto}
+html body.phone-layout .inbox-top .inbox-brand {min-width:0}
+html body.phone-layout .inbox-top {padding:8px;gap:4px;flex-wrap:nowrap;height:60px}
+html body.phone-layout .inbox-sidebar.is-open {top:calc(var(--audience-shell-offset) + 60px);bottom:var(--phone-foot)}
+@media (max-width:365px) {
+  html body.phone-layout .inbox-top .inbox-brand {display:none}
+  html body.phone-layout .audience-content:has(.phone-person) > .audience-page-heading h1 {font-size:18px}
+  html body.phone-layout .audience-content:has(.phone-person) .audience-record-state {font-size:11px;padding-inline:5px}
+  html body.phone-layout.audience-connections-mode .audience-page-heading h1 {font-size:21px}
+}
+
+html body.phone-layout .audience-person-main [data-mm-card-row] > td.currency-cell:has(+ [data-giving-running-total]) {
+  display:flex;align-items:center;justify-content:space-between;color:var(--ink);font-size:18px;font-weight:660;
+}
+html body.phone-layout .giving-dashboard .giving-context {margin-bottom:0}
+.phone-layout #giving-goals:not(:has(*)) {display:none}
+.phone-layout .giving-dashboard .giving-scope-note {min-height:0}
+html body.phone-layout [data-mm-card-row] .mm-mobile-person-name a {color:var(--ink);font-size:17px;line-height:1.4;text-decoration:none}
+
+html body.phone-layout .phone-bar > button {padding:0!important;align-items:center;justify-content:center}
+html body.phone-layout .phone-bar > button:is(:hover,:active,:focus-visible) {background:var(--iris-tint)!important}
+html body.phone-layout .phone-item:focus-visible, html body.phone-layout .phone-shortcut:focus-visible {outline:2px solid var(--iris);outline-offset:-3px}
+html body.phone-layout .phone-sheet .phone-panel.is-editing .phone-item {border-style:dashed}
+html body.phone-layout .phone-sheet .phone-panel.is-editing .phone-item::after {content:"+";margin-left:auto;color:var(--iris);font-size:16px}
+@media print { .phone-layout .phone-bar {display:none!important} }
+html body.phone-layout .phone-bar .phone-shortcut {position:relative}
+html body.phone-layout .phone-bar .phone-counter,html body.phone-layout .phone-slots .phone-counter {
+  position:absolute;top:2px;right:8%;background:var(--action);color:white;font:700 10px/16px Inter,sans-serif;
+  text-align:center;min-width:16px;padding:0 3px;border-radius:9px;
+}
+.phone-panel.is-editing .phone-counter {display:none}

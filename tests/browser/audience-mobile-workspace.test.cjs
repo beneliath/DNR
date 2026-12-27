@@ -156,7 +156,7 @@ const visualDifference = (page, a, b) => page.evaluate(async ({a,b}) => {
             current='designer'; await visit('http://mobile-workspace.test/audience.php'); await settle(page);
             await page.locator('[data-mm-menu-open]').tap();
             assert.equal(await page.locator('#mm-mobile-menu').isVisible(),true);
-            assert.equal(await page.locator('#mm-mobile-menu a[href*="view=home"]').isVisible(),true);
+            assert.equal(await page.locator('#mm-mobile-menu a[href*="view=home"]:visible').count(),1);
             await page.keyboard.press('Escape');
             assert.equal(await page.locator('[data-mm-menu-open]').evaluate(node=>node===document.activeElement),true,'designer menu dismissal restores focus');
             assert.equal(await page.locator('.designer-inspector').isVisible(),false);
