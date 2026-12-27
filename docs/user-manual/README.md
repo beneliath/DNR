@@ -1,5 +1,11 @@
 # MOED comprehensive PDF manual
 
+## December 27, 2026 · Phone navigation
+
+Chapter 1 explains how to find a page, change the three shortcuts and return
+to the Dashboard using the MOED M. The phone walkthrough shows the open
+menu.
+
 ## Giving periods and donor follow-up · Development update
 
 Appendix A explains how to compare rolling periods, set net giving goals,

@@ -16,6 +16,7 @@ $manualExamples = [
     'campaign-giving' => ['campaign-giving', 'Compare Giving After Delivery and Clicks'],
     'giving-trigger' => ['giving-trigger', 'Set a Net Gift Threshold'],
     'home-numbers' => ['home', 'Current Audience Totals and Email Snapshot'],
+    'phone-navigation' => ['mobile', 'Connections and the Phone Navigation Bar'],
     'navigation' => ['dark', 'Audience Menu with the Sidebar Collapsed'],
     'quick-jump' => ['message-jump', 'Find Campaigns with Quick Jump'],
     'connection-search' => ['connection-search', 'Find a Note and an Email About the Welcome Team'],

@@ -67,12 +67,12 @@
             border: 1px solid var(--border);
             border-radius: var(--radius-sm);
         }
-        .user-details:hover {
-            background-color: var(--surface-hover);
+        .users-list > .user-details:hover {
+            border-color: cornflowerblue !important;
+            background-color: color-mix(in srgb, cornflowerblue 16%, var(--surface)) !important;
         }
-        .dark-mode .user-details:hover,
-        .dark-mode .user-details:hover div:not(.user-actions) {
-            background-color: var(--surface-hover) !important;
+        .dark-mode .users-list > .user-details:hover {
+            background-color: color-mix(in srgb, cornflowerblue 26%, var(--surface)) !important;
         }
         .user-main {
             display: flex;

@@ -126,7 +126,7 @@ export function initializeMessageMonkeyShell() {
                 event.preventDefault();
                 setNavigationOpen(false);
             } else if (event.key === 'Tab') {
-                const controls = $$('a[href], button:not([disabled]), [tabindex="0"]', sidebar)
+                const controls = $$('a[href], button:not([disabled]), input[type=search], [tabindex="0"]', sidebar)
                     .filter(element => !element.closest('[hidden], [inert]') && element.getClientRects().length > 0);
                 const first = controls[0], last = controls[controls.length - 1];
                 if (event.shiftKey && (document.activeElement === first || !sidebar.contains(document.activeElement))) {

@@ -1,5 +1,11 @@
 # MessageMonkey Comprehensive User Guide
 
+## December 27, 2026 · Phone navigation
+
+Chapter 1 shows the phone navigation bar, how to replace a shortcut and how
+to return to MOED. It traces the route from Connections to individual gifts
+and explains the separate Giving Dashboard controls.
+
 ## December 27, 2026 · Recurring giving badges and gift navigation
 
 Chapter 3 shows where editors and administrators can see giving badges in
