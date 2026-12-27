@@ -17,6 +17,7 @@ function givingWindow(array $input, DateTimeImmutable $now): array
     $range = audienceText($input,'range',12) ?: '90';
     $compare = audienceText($input,'compare',12) ?: 'previous';
     $scope = audienceText($input,'scope',16) ?: 'subsplash';
+    $hideNoEmail = ($input['hide_no_email'] ?? '') === '1';
     if (!in_array($scope,['audience','subsplash'],true)) throw new InvalidArgumentException('Choose a giving scope.');
     if (!in_array($compare,['previous','year'],true)) throw new InvalidArgumentException('Choose a comparison period.');
     $end = $today;
@@ -37,7 +38,7 @@ function givingWindow(array $input, DateTimeImmutable $now): array
     $from = $compare==='year' ? $priorYear($start) : $start->modify("-$days days");
     $to = $compare==='year' ? $priorYear($end) : $start->modify('-1 day');
     if ($to >= $start) $to = $start->modify('-1 day');
-    return compact('start','end','from','to','range','compare','scope','days','today','now');
+    return compact('start','end','from','to','range','compare','scope','hideNoEmail','days','today','now');
 }
 
 function givingConnectionsUrl(array $rules): string
@@ -75,6 +76,8 @@ function givingCohortRules(array $w): array
     $prior = ['field'=>'giving:activity']+$dates('from','to');
     $before = static fn(array $range, string $op='before')=>['field'=>'giving:activity','operator'=>$op,
         'value'=>$range['value'],'timezone'=>$range['timezone']];
+    $followUp = [givingUnthankedRule($w)];
+    if ($w['hideNoEmail']) $followUp[] = ['field'=>'email_status','operator'=>'is_not','value'=>'no_email_address'];
     return [
         'all'=>[$current],
         'first'=>[$current,$before($current,'not_before')],
@@ -84,7 +87,7 @@ function givingCohortRules(array $w): array
         'reactivated'=>[$current,['operator'=>'not_between']+$prior,$before($prior)],
         'other'=>[$current,$before($current),['operator'=>'not_between']+$prior,$before($prior,'not_before')],
         'thank_you'=>[givingThankYouRule($w,'between')],
-        'needs_thanks'=>[givingUnthankedRule($w)],
+        'needs_thanks'=>$followUp,
     ];
 }
 
@@ -92,7 +95,8 @@ function givingDashboardParams(array $window): array
 {
     return ['view'=>'analytics','section'=>'giving','scope'=>$window['scope'],
         'range'=>$window['range'],'compare'=>$window['compare'],
-        'start'=>$window['start']->format('Y-m-d'),'end'=>$window['end']->format('Y-m-d')];
+        'start'=>$window['start']->format('Y-m-d'),'end'=>$window['end']->format('Y-m-d')]
+        + ($window['hideNoEmail'] ? ['hide_no_email'=>'1'] : []);
 }
 
 /** Return a readable cadence and expected payments/year for supported, unambiguous RRULEs. */
@@ -393,7 +397,7 @@ function givingTrendGifts(AudienceStore $store, array $w, string $bin, string $b
         $donor = givingDonorKey($row);
         $recurring = ($row['frequency'] ?? null)==='recurring';
         $manualFrequency = !$recurring && $donor!==null ? ($manual[$donor] ?? null) : null;
-        $wasThanked = isset($thanked[$row['donation_id']]);
+        $wasThanked = $row['donation_id']!==null && isset($thanked[$row['donation_id']]);
         if ($row['donation_id']!==null && !$wasThanked) $hasUnthanked = true;
         $gifts[] = [
             'contact_id'=>$row['id']===null ? null : (int)$row['id'],
@@ -510,7 +514,7 @@ function givingDashboard(AudienceStore $store, array $w, ?array $thankYouList = 
     $baseEnd = audienceGivingRuleInstant($baseWindow['to']->modify('+1 day'));
     $increase = static function (array &$map,string $label,int $value=1): void { $map[$label] = ($map[$label] ?? 0)+$value; };
     // First-ever gift uses all history. Retention uses only the two selected windows.
-    $result = $store->db->execute_query("SELECT c.id,c.first_name,c.last_name,c.email,c.custom_json,c.is_archived,$profile AS unmatched_profile,
+    $result = $store->db->execute_query("SELECT c.id,c.first_name,c.last_name,c.email,c.email_status,c.custom_json,c.is_archived,$profile AS unmatched_profile,
         MIN(d.donated_at) first_at, SUM(d.donated_at>=?) gifts, SUM(IF(d.donated_at>=?,d.amount,0))*100 net,
         MAX(d.donated_at>=? AND d.id IS NOT NULL) has_posted,
         MAX(d.donated_at>=? AND d.donated_at<?) gave_before_prior,
@@ -545,7 +549,8 @@ function givingDashboard(AudienceStore $store, array $w, ?array $thankYouList = 
             if ($prior) $cohorts['retained'][] = $id;
             elseif ($row['first_at'] < $from) $cohorts['reactivated'][] = $id;
             elseif ($kind==='returning') $cohorts['other'][] = $id;
-            if (!isset($fullyThanked[$id])) {
+            // The email filter changes follow-up only. Keep every donor in the period totals.
+            if (!isset($fullyThanked[$id]) && (!$w['hideNoEmail'] || $row['email_status']!=='no_email_address')) {
                 if ($row['has_posted']) $cohorts['needs_thanks'][] = $id;
                 else ++$unmatchedPendingDonors;
             }

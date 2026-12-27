@@ -217,13 +217,13 @@ html:has(.analytics-report-layout){scrollbar-gutter:stable}
   background:transparent;color:inherit;border:0;box-shadow:none;cursor:pointer;
   font-size:.875rem;font-weight:600;white-space:normal;text-align:left
 }
-:is(.giving-scope,.giving-comparison-switch,.giving-projection-switch)::before{
+.giving-dashboard button[role="switch"]::before{
   content:"";flex:none;width:2.25rem;height:1.25rem;border-radius:1rem;
   background:radial-gradient(circle,white .42rem,transparent .47rem) left center/1.25rem 100% no-repeat #64748b
 }
-:is(.giving-scope,.giving-comparison-switch,.giving-projection-switch)[aria-checked="true"]::before{background-position:right center;background-color:#6755d9}
-@media(prefers-reduced-motion:no-preference){:is(.giving-scope,.giving-comparison-switch,.giving-projection-switch)::before{transition:background-position .15s,background-color .15s}}
-:is(.giving-scope,.giving-comparison-switch,.giving-projection-switch):focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.giving-dashboard button[role="switch"][aria-checked="true"]::before{background-position:right center;background-color:#6755d9}
+@media(prefers-reduced-motion:no-preference){.giving-dashboard button[role="switch"]::before{transition:background-position .15s,background-color .15s}}
+.giving-dashboard button[role="switch"]:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 .giving-dashboard{container:giving-dashboard/inline-size;min-width:0;grid-template-columns:minmax(0,1fr)}
 @container(min-width:1040px) and (max-width:1220px){.giving-dashboard .analytics-filters .date-picker-field{width:178px}}
 .giving-results{display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
@@ -263,7 +263,7 @@ html:has(.analytics-report-layout){scrollbar-gutter:stable}
 .giving-cards.giving-donor-cards{display:flex;flex-wrap:wrap;gap:10px}
 .giving-donor-cards>.giving-summary-item{flex:1 1 0;--card-pad:14px;container:growth-card/inline-size}
 /* Reserve room for the longer follow-up label without crowding the second card on phones. */
-.giving-donor-cards>.giving-follow-up{flex-basis:32px;min-width:min(270px,40%)}
+.giving-donor-cards>.giving-follow-up{flex-basis:48px;min-width:min(284px,40%)}
 /* Wrap six cards into two rows of three, or seven into four and three. */
 @container giving-dashboard (max-width:970px){
     .giving-donor-cards>.giving-summary-item{flex-basis:28%}
@@ -273,7 +273,7 @@ html:has(.analytics-report-layout){scrollbar-gutter:stable}
 }
 @container giving-dashboard (max-width:620px){
     .giving-donor-cards>.giving-summary-item{flex-basis:45%}
-    .giving-donor-cards>.giving-follow-up{min-width:min(230px,51%)}
+    .giving-donor-cards>.giving-follow-up{min-width:min(230px,100%)}
     .giving-donor-cards>:nth-child(5):nth-last-child(3){flex-basis:100%}
 }
 @container giving-dashboard (max-width:325px){
@@ -346,11 +346,21 @@ html:has(.analytics-report-layout){scrollbar-gutter:stable}
 .giving-dashboard .giving-charts header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-top:0}
 .giving-charts h2{text-wrap:balance}
 .giving-dashboard .giving-time>header:has(.giving-comparison-switch){grid-template-columns:minmax(0,1fr) auto auto;column-gap:18px}
-.giving-dashboard :is(button.giving-comparison-switch,button.giving-projection-switch){
+.giving-dashboard :is(button.giving-comparison-switch,button.giving-projection-switch,button.giving-no-email-switch){
   display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0;margin:0;
   color:var(--audience-text);background:transparent;border:0;box-shadow:none;cursor:pointer;
   font-size:13px;font-weight:600;white-space:nowrap
 }
+/* Let the switch move below a long count as a unit. Only the switch intercepts card clicks. */
+.giving-donor-cards>.giving-follow-up{grid-template-rows:auto auto 1fr}
+#giving-donors .giving-follow-up a.giving-segment{grid-area:1/1/-1/-1;grid-template-rows:subgrid}
+.giving-follow-up small{grid-row:3}
+.giving-follow-up .giving-card-total{
+    grid-area:2/1;align-items:center;margin:calc(var(--info-size)/2 - 10px) 15px 4px;pointer-events:none
+}
+#giving-donors .giving-follow-up .giving-card-total strong{margin:0}
+.giving-follow-up a:is(:hover,:focus-visible)~.giving-card-total strong{color:var(--audience-link)}
+.giving-dashboard button.giving-no-email-switch{font-size:12px;gap:6px;line-height:1.25;pointer-events:auto}
 @container(max-width:490px){
   .giving-dashboard .giving-time>header:has(.giving-comparison-switch){grid-template-columns:minmax(0,1fr) auto;gap:6px}
   .giving-time>header:has(.giving-comparison-switch) h2{grid-column:1/-1}

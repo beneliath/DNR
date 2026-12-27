@@ -863,9 +863,10 @@ the prior donor count.
 
 #### How MessageMonkey matches a thank-you to a gift
 
-**Each posted gift needs its own later thank-you.** MessageMonkey reads the
-gift and correspondence history for each connection in the same audience.
-It works through that history in time order.
+**One thank-you can cover multiple gifts from the same donor on the same
+calendar day.** MessageMonkey works through each connection’s posted gifts
+and correspondence in time order within the same audience. Each gift keeps
+its own amount, timestamp and envelope in the Gifts window.
 
 1. A gift becomes eligible when it appears in the posted donation ledger
    with a linked connection. Automatic, manually recurring and one-time
@@ -886,10 +887,16 @@ It works through that history in time order.
    time zone and the time the records were imported do not change the order.
    An email sent at exactly the gift time can cover an older outstanding
    gift, but it cannot cover the simultaneous gift.
-4. The letter covers one gift. A second letter can cover the next most
-   recent outstanding gift. If none is eligible, the letter stays in the
-   email list and cannot cover a future gift. When gifts have identical
-   timestamps, the higher donation record ID gets priority.
+4. The letter covers that gift and **all other outstanding gifts from that
+   donor on the same gift date** that came before the email. This includes
+   simultaneous gifts, different amounts and payments from separate
+   recurring schedules. The dashboard uses the calendar day in your display
+   time zone. Connections uses the time zone saved with the filter. The
+   gift date determines the group, even if the email arrives days later.
+5. A gift made after the email needs another thank-you, even on the same
+   day. An email can cover only one gift date. A second email goes to the
+   most recent date that still has eligible gifts. If none qualify, the
+   email stays in the sent count and cannot cover a future gift.
 
 For example, suppose one donor has no previous outstanding gifts.
 
@@ -898,15 +905,15 @@ For example, suppose one donor has no previous outstanding gifts.
 | Dec 26, 9:00 AM · $25 gift | The $25 gift needs a thank-you. |
 | Dec 26, 9:00 AM · Email at exactly the same instant | The $25 gift still needs a thank-you. |
 | Dec 26, 3:00 PM · $50 gift | Both gifts need a thank-you. |
-| Dec 27, 10:00 AM · Email | Only the $50 gift gets an envelope. The donor remains on the follow-up list. |
-| Dec 28, 8:00 AM · Another email | The $25 gift also gets an envelope. The donor leaves the follow-up list. |
+| Dec 27, 10:00 AM · Email | Both December 26 gifts get an envelope. The donor leaves the follow-up list for December 26. |
+| Dec 27, 11:00 AM · $40 gift | The $40 gift needs a new thank-you. The two December 26 gifts remain thanked. |
 
-**Earlier reports show current status.** Reopening December 26 after both
-letters arrive shows two thanked gifts. The selected dates determine which
+**Earlier reports show current status.** Reopening December 26 after the
+December 27 email shows two thanked gifts. The selected dates determine which
 gifts you see. Matching considers later gifts and letters through the
 present, including gifts hidden by the Gross filter. Changing the date
 range or switching between Net and Gross cannot give the same letter to
-another gift.
+another gift date.
 
 **What the dashboard counts**
 
@@ -924,6 +931,11 @@ another gift.
   use **Gifts Needing a Thank-You** to save a filter that updates as new
   letters arrive. **Thank You Email Sent Date** answers a different question
   about when messages were sent.
+- **Hide No Email Address** starts off. Turn it on to exclude connections
+  with that exact status from the **Needing Thank-You** count, its list and
+  the linked Connections segment. Percentages still use all donors in the
+  selected period. The switch leaves gift history, thank-you matches and
+  email permissions unchanged.
 - **Unmatched/pending** covers donors whose gifts in the period are all
   unmatched or pending ACH. A linked connection with **No Email Address**
   can still need a thank-you. Personal calls and handwritten notes are
@@ -931,8 +943,7 @@ another gift.
 
 The match is inferred from the connection and timestamps. MessageMonkey
 does not read the subject or body to decide which gift the writer meant.
-Even a letter mentioning two donations covers only one. If the result
-looks unexpected, compare **Giving** and **Correspondence** on the donor’s
+If the result looks unexpected, compare **Giving** and **Correspondence** on the donor’s
 profile and check that the latest gift and sent letter have both arrived.
 
 #### Tagging a group of donors

@@ -1,8 +1,8 @@
 [
   {
     "repository": "ghcr.io/beneliath/dnr/app",
-    "reviewed_image": "ghcr.io/beneliath/dnr/app@sha256:7ea6de9d3c6ed533a78965c94f0ec21394b3922cc2b9b2610c5f047bb8f0e7f2",
-    "version": "3.3.12",
+    "reviewed_image": "ghcr.io/beneliath/dnr/app@sha256:d6baf5c5e8b328e047514f313be7fe0af21c0d8693ef5aa9a317740ff96cab99",
+    "version": "3.3.13",
     "os": "debian 13.8",
     "dockerfile": "Dockerfile",
     "owner": "d.gilmore",
@@ -66,8 +66,8 @@
   },
   {
     "repository": "ghcr.io/beneliath/dnr/ingress",
-    "reviewed_image": "ghcr.io/beneliath/dnr/ingress@sha256:bca115a55fb2318bac0c09f2a0bce510fbd463143d0d09ece42ca84879e8a9b7",
-    "version": "3.3.12",
+    "reviewed_image": "ghcr.io/beneliath/dnr/ingress@sha256:3602b55b0d4e32d7faa40038d4359834fc8bb0a662aa359c30a2048e4c42652f",
+    "version": "3.3.13",
     "os": "debian 13.8",
     "dockerfile": "docker/ingress.Dockerfile",
     "owner": "d.gilmore",
