@@ -56,6 +56,30 @@ async function showThankYouEmail(row, request) {
 export function initializeGivingDashboard() {
     const dashboard = document.querySelector('.giving-dashboard');
     if (!dashboard) return;
+    function centerNoon() {
+        const noon = dashboard.querySelector('[data-giving-noon]');
+        if (!noon) return;
+        // Scroll just the hour list, leaving the dashboard and other cards in place.
+        const hours = noon.parentElement;
+        const row = noon.getBoundingClientRect();
+        const viewport = hours.getBoundingClientRect();
+        hours.scrollTop += row.top - viewport.top + (row.height - viewport.height) / 2;
+    }
+    if (document.readyState === 'complete') centerNoon();
+    else window.addEventListener('pageshow', centerNoon, {once:true});
+
+    // A fresh donor or pager link still opens its destination. Reloads and old
+    // goal-save URLs should show the period controls at the top of the page.
+    const reload = performance.getEntriesByType('navigation')[0]?.type === 'reload' || performance.navigation?.type === 1;
+    if (reload || location.hash === '#giving-goals') {
+        if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
+        const restoration = history.scrollRestoration;
+        history.scrollRestoration = 'manual';
+        window.addEventListener('pageshow', () => {
+            window.scrollTo({top:0, behavior:'instant'});
+            requestAnimationFrame(() => { history.scrollRestoration = restoration; });
+        }, {once:true});
+    }
     // Delegate so switching the giving scope also works with the new chart.
     for (const type of ['pointerover', 'pointerout', 'focusin', 'focusout']) {
         dashboard.addEventListener(type, event => {
@@ -88,7 +112,7 @@ export function initializeGivingDashboard() {
     const disclosure = dashboard.querySelector('[aria-controls="giving-donor-list"]');
     // Explicit card and pager links open the list. Reloading a bookmarked selection starts folded.
     const linkedList = ['#giving-donors', '#giving-donor-list'].includes(location.hash);
-    if (donors && (!linkedList || performance.getEntriesByType('navigation')[0]?.type === 'reload')) {
+    if (donors && !linkedList) {
         donors.hidden = true;
         disclosure.setAttribute('aria-expanded', 'false');
     }
@@ -101,7 +125,43 @@ export function initializeGivingDashboard() {
     dashboard.addEventListener('submit', event => {
         if (event.target.matches('#giving-donor-list .mm-pagination-size')) event.target.action = 'audience.php#giving-donor-list';
     });
+    // Keep both what-if choices across scope changes, using the new scope's totals.
+    let includeManual = true;
+    let manualFrequency;
+    function updateProjections() {
+        const select = dashboard.querySelector('#giving-manual-frequency');
+        if (!select) return;
+        if (manualFrequency) select.value = manualFrequency;
+        const option = select.selectedOptions[0].dataset;
+        const card = select.closest('.giving-manual-recurring');
+        const link = card.querySelector('.giving-segment');
+        link.href = option.href;
+        link.querySelector('strong').textContent = option.count;
+        const info = card.querySelector('[data-giving-info]');
+        info.dataset.givingInfo = option.info;
+        info.dataset.dates = option.dates;
+        const button = card.querySelector('.giving-projection-switch');
+        button.disabled = !option.contribution;
+        button.setAttribute('aria-checked', String(includeManual));
+        const projections = dashboard.querySelector('#giving-projections');
+        for (const amount of projections.querySelectorAll('[data-scheduled]')) {
+            amount.textContent = includeManual ? option[amount.dataset.projection] : amount.dataset.scheduled;
+        }
+        const contribution = projections.querySelector('[data-manual-contribution]');
+        contribution.textContent = option.contribution;
+        contribution.hidden = !includeManual || !option.contribution;
+    }
+    dashboard.addEventListener('change', event => {
+        if (event.target.id !== 'giving-manual-frequency') return;
+        manualFrequency = event.target.value;
+        updateProjections();
+    });
     dashboard.addEventListener('click', event => {
+        if (event.target.closest('.giving-projection-switch:enabled')) {
+            includeManual = !includeManual;
+            updateProjections();
+            return;
+        }
         const info = event.target.closest('[data-giving-info]');
         if (info) {
             const dialog = dashboard.querySelector('#giving-card-info');
@@ -141,6 +201,7 @@ export function initializeGivingDashboard() {
     const apply = toggle.form.querySelector('.primary');
     const results = dashboard.querySelector('.giving-results');
     const note = dashboard.querySelector('.giving-scope-note');
+    const goals = dashboard.querySelector('#giving-goals');
     const error = dashboard.querySelector('[data-giving-error]');
     // Each card keeps its own keyboard-accessible radio group. Both show the same amounts.
     const basisFields = ['trend_basis', 'payment_basis'];
@@ -159,24 +220,33 @@ export function initializeGivingDashboard() {
         return basis;
     };
     let request;
-    const selectScope = scope => {
+    const emailSwitch = () => results.querySelector('.giving-no-email-switch');
+    const selectFilters = (scope, hideNoEmail) => {
         toggle.setAttribute('aria-checked', String(scope === 'audience'));
         toggle.value = scope === 'audience' ? 'subsplash' : 'audience';
         apply.value = scope;
+        emailSwitch()?.setAttribute('aria-checked', String(hideNoEmail));
     };
 
     // Leave native GET submission as the fallback without JS. Keep the live form
     // mounted so focus, pending date edits and the switch label never change.
     toggle.type = 'button';
-    toggle.addEventListener('click', async () => {
+    toggle.addEventListener('click', () => updateFilters(toggle.value, emailSwitch()?.getAttribute('aria-checked') === 'true'));
+    results.addEventListener('click', event => {
+        const button = event.target.closest('.giving-no-email-switch');
+        if (button) updateFilters(apply.value, button.getAttribute('aria-checked') !== 'true');
+    });
+    async function updateFilters(scope, hideNoEmail) {
         request?.abort();
         error.hidden = true;
-        const scope = toggle.value;
-        selectScope(scope);
-        if (scope === results.dataset.givingScope) return;
+        const previousHide = !!toggle.form.elements.namedItem('hide_no_email');
+        selectFilters(scope, hideNoEmail);
+        if (scope === results.dataset.givingScope && hideNoEmail === previousHide) return;
 
         const url = new URL(location.href);
         url.searchParams.set('scope', scope);
+        if (hideNoEmail) url.searchParams.set('hide_no_email', '1');
+        else url.searchParams.delete('hide_no_email');
         setBasisParams(url);
         url.hash = '';
         request = new AbortController();
@@ -190,7 +260,9 @@ export function initializeGivingDashboard() {
             if (signal.aborted) return;
             const next = parsed.querySelector('.giving-results');
             const nextNote = parsed.querySelector('.giving-scope-note');
-            if (next?.dataset.givingScope !== scope || !nextNote) throw new Error('Missing giving results');
+            const nextGoals = parsed.querySelector('#giving-goals');
+            if (next?.dataset.givingScope !== scope || !nextNote || !nextGoals
+                || !!next.querySelector('[name="hide_no_email"]') !== hideNoEmail) throw new Error('Missing giving results');
             for (const button of results.querySelectorAll(sections)) {
                 const id = button.getAttribute('aria-controls');
                 const expanded = button.getAttribute('aria-expanded');
@@ -201,15 +273,21 @@ export function initializeGivingDashboard() {
             const basis = setBasisParams(url);
             history.replaceState(history.state, '', url);
             disposeTrend?.();
-            const goals = results.querySelector('.giving-goal-settings[open]');
-            const freshGoals = next.querySelector('.giving-goal-settings');
-            if (goals && freshGoals) {
+            const editor = goals.querySelector('.giving-goal-settings[open]');
+            const nextEditor = nextGoals.querySelector('.giving-goal-settings');
+            if (editor && nextEditor) {
                 // Keep unsaved targets and the original version check when changing the giving scope.
-                goals.querySelector('form').action = freshGoals.querySelector('form').action;
-                freshGoals.replaceWith(goals);
+                // The hidden input named "action" shadows the form's action property.
+                editor.querySelector('form').setAttribute('action', nextEditor.querySelector('form').getAttribute('action'));
+                nextEditor.replaceWith(editor);
             }
+            goals.replaceChildren(...nextGoals.childNodes);
+            const refocus = document.activeElement === emailSwitch();
             results.replaceChildren(...next.childNodes);
+            if (refocus) emailSwitch().focus({preventScroll:true});
+            centerNoon();
             syncBasis(basis);
+            updateProjections();
             results.dataset.givingScope = scope;
             note.replaceChildren(...nextNote.childNodes);
             // Use the applied dates and scope, even while the filter form has pending edits.
@@ -219,12 +297,12 @@ export function initializeGivingDashboard() {
             disposeTrend = initializeGivingTrend();
         } catch {
             if (!signal.aborted) {
-                selectScope(results.dataset.givingScope);
+                selectFilters(results.dataset.givingScope, previousHide);
                 error.hidden = false;
             }
         } finally {
             finishLoading?.();
             if (request.signal === signal) results.removeAttribute('aria-busy');
         }
-    });
+    }
 }

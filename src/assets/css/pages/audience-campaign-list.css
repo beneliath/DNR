@@ -88,10 +88,6 @@ html.dark-mode body.audience-app .campaign-list-table .campaign-status[data-stat
 .campaign-list-table .campaign-icon-button{display:inline-flex;align-items:center;justify-content:center;background:transparent}
 .campaign-list-table .campaign-icon-button:hover{background:var(--audience-hover)}
 .campaign-list-table .campaign-list-empty{text-align:center;padding:56px 20px}
-@media(min-width:1100px){
-  .campaign-list-table [data-campaign-column=actions]{position:sticky;right:0;background:var(--audience-surface)}
-  .campaign-list-table th[data-campaign-column=actions]{background:var(--audience-heading-bg)}
-}
 @media(max-width:1000px){
   .campaign-list-heading+.audience-page-body{padding-top:24px}
   .campaign-toolbar-actions{margin-left:0}

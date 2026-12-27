@@ -5,9 +5,34 @@ export function initializeGivingTrend() {
     const status = dialog.querySelector('[role=status]');
     const segment = dialog.querySelector('.giving-segment-unthanked');
     const body = dialog.querySelector('tbody');
+    const viewport = list.querySelector('.audience-table-scroll');
+    const table = body.closest('table');
     const recurring = dialog.querySelector('.giving-gift-legend .giving-recurring-badge');
+    const manual = new Map(Array.from(dialog.querySelectorAll('.giving-gift-legend .giving-manual-badge'),
+        icon => [icon.dataset.frequency, icon]));
     const thanked = dialog.querySelector('.giving-gift-legend .giving-thanked-badge');
+    const noEmail = dialog.querySelector('.giving-gift-legend .giving-no-email-badge');
     let request;
+
+    // Gift rows can wrap, so use their actual edges before enabling the shared
+    // end-of-row scroll snapping. Keep oversized cards freely scrollable.
+    function fitGifts() {
+        if (!dialog.open || list.hidden) return;
+        viewport.style.height = '';
+        const room = viewport.clientHeight;
+        const top = table.getBoundingClientRect().top;
+        let bottom = 0;
+        if (room && viewport.scrollHeight > room) {
+            for (const row of body.rows) {
+                const edge = Math.ceil(row.getBoundingClientRect().bottom - top);
+                if (edge > room) break;
+                bottom = edge;
+            }
+        }
+        viewport.toggleAttribute('data-mm-whole-rows', bottom > 0);
+        if (bottom) viewport.style.height = bottom + (viewport.offsetHeight - room) + 'px';
+    }
+    const sizes = new ResizeObserver(fitGifts);
 
     function giftBadge(icon, label) {
         const badge = icon.cloneNode(true);
@@ -20,6 +45,8 @@ export function initializeGivingTrend() {
 
     function clearGifts() {
         request?.abort();
+        sizes.disconnect();
+        window.removeEventListener('resize', fitGifts);
         segment.hidden = true;
         segment.removeAttribute('href');
         list.hidden = true;
@@ -78,8 +105,13 @@ export function initializeGivingTrend() {
                 } else {
                     name.textContent = gift.name;
                 }
-                if (gift.thanked) name.prepend(giftBadge(thanked, thanked.parentElement.title));
+                if (gift.no_email) name.prepend(giftBadge(noEmail, 'No Email Address'));
+                else if (gift.thanked) name.prepend(giftBadge(thanked, 'Thank-you email sent after this gift'));
                 if (gift.recurring) name.prepend(giftBadge(recurring, 'Recurring gift'));
+                else if (manual.has(gift.manual_frequency)) {
+                    const icon = manual.get(gift.manual_frequency);
+                    name.prepend(giftBadge(icon, 'Manually recurring donor · ' + gift.manual_frequency));
+                }
                 for (const key of ['timestamp','method','net','gross','lifetime']) {
                     row.insertCell().textContent = gift[key];
                 }
@@ -95,7 +127,11 @@ export function initializeGivingTrend() {
                 segment.hidden = false;
             }
             list.hidden = false;
-            list.querySelector('.audience-table-scroll').scrollTop = 0;
+            viewport.scrollTop = 0;
+            sizes.observe(table);
+            sizes.observe(list.querySelector('.giving-gift-footer'));
+            window.addEventListener('resize', fitGifts);
+            fitGifts();
         } catch {
             if (!signal.aborted) status.textContent = 'Couldn’t load gifts. Close this window and try again.';
         }

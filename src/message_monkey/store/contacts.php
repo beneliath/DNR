@@ -13,6 +13,7 @@ trait AudienceContacts
             COUNT(CASE WHEN is_archived=0 AND email_status='non-subscribed' THEN 1 END) non_subscribed,
             COUNT(CASE WHEN is_archived=0 AND email_status='pending' THEN 1 END) pending,
             COUNT(CASE WHEN is_archived=0 AND email_status='cleaned' THEN 1 END) cleaned,
+            COUNT(CASE WHEN is_archived=0 AND email IS NULL THEN 1 END) no_email_address,
             COUNT(CASE WHEN is_archived=1 THEN 1 END) archived
             FROM marketing_contacts WHERE audience_id=? AND deleted_at IS NULL", [$this->audienceId]);
         $counts = array_map('intval', $counts);
@@ -146,13 +147,13 @@ trait AudienceContacts
         return $this->transaction(function () use ($input,$id,$version,$origin) {
             $previous = $id ? $this->person($id,true) : null;
             if ($previous && (int)$previous['version'] !== $version) throw new InvalidArgumentException('This connection changed. Reload before saving.');
-            $data = audienceContactInput(array_replace($input,['tags'=>'','notes'=>'']));
+            $data = audienceContactInput(array_replace($input,['tags'=>'','notes'=>'']), !$id && $origin==='Subsplash');
             audienceRequireConsent($data,$previous);
             if ($previous && $previous['email_status']==='cleaned' && $data['email_status']==='subscribed'
                 && $this->cleanedAddressReviews($id, pendingOnly:false)) {
                 throw new InvalidArgumentException('Review this address in Subscription Status before resubscribing.');
             }
-            if ($this->one('SELECT email_hash FROM marketing_deleted_emails WHERE audience_id=? AND email_hash=?',[$this->audienceId,hash('sha256',$data['email'])])
+            if ($data['email'] !== null && $this->one('SELECT email_hash FROM marketing_deleted_emails WHERE audience_id=? AND email_hash=?',[$this->audienceId,hash('sha256',$data['email'])])
                 && ($origin==='Import'||!$previous||audienceDeletedEmailSuppressed($this->db,$this->audienceId,(int)$previous['id'],hash('sha256',$data['email'])))) throw new InvalidArgumentException('This address was permanently deleted. It can only resubscribe through a signup form and email confirmation.');
             $customInput = $input['custom'] ?? [];
             if (!is_array($customInput)) throw new InvalidArgumentException('Invalid audience fields.');
@@ -186,7 +187,7 @@ trait AudienceContacts
             $this->write('DELETE FROM marketing_contact_groups WHERE contact_id=?',[$id]);
             foreach ($groupIds as $group) $this->write('INSERT INTO marketing_contact_groups (contact_id,option_id) VALUES (?,?)',[$id,$group]);
             $changed=[];foreach(['first_name','last_name','language','timezone']as$key)if(!$previous||($previous[$key]??'')!==($key==='language'?$language:($key==='timezone'?$timezone:$data[$key])))$changed[]=$key;foreach($custom as$key=>$value)if(!$previous||($previous['custom'][$key]??'')!==$value)$changed[]=(string)$key;
-            if ($previous && strcasecmp($previous['email'],$data['email'])!==0) $changed[]='email';
+            if ($previous && strcasecmp((string)$previous['email'],$data['email'])!==0) $changed[]='email';
             $this->event($id,$previous?'contact_updated':'contact_added',['email'=>$data['email'],'status'=>$data['email_status'],'consent_note'=>$data['consent_note'],'changed_fields'=>$changed,'origin'=>$origin]);
             if ($previous && $previous['email_status']!==$data['email_status']) {
                 if ($data['email_status']==='subscribed') $this->activatePendingSignupTags($id);
@@ -212,7 +213,9 @@ trait AudienceContacts
                 foreach ($this->fields() as $field) if (array_key_exists($field['id'],$submitted)) $custom[(string)$field['id']]=audienceFieldValue($field,$submitted[$field['id']]);
                 $this->write('UPDATE marketing_contacts SET first_name=?,last_name=?,custom_json=?,version=version+1 WHERE id=? AND audience_id=?',[audienceText($input,'first_name'),audienceText($input,'last_name'),json_encode((object)$custom,JSON_THROW_ON_ERROR),$id,$this->audienceId]);
             } elseif ($section==='marketing') {
-                $status=!empty($input['email_consent'])?'subscribed':($person['email_status']==='subscribed'?'unsubscribed':$person['email_status']);
+                $status=!empty($input['email_consent'])?'subscribed':match($person['email_status']){
+                    'subscribed'=>'unsubscribed', 'no_email_address'=>'non-subscribed', default=>$person['email_status']
+                };
                 $data=audienceContactInput(['email'=>audienceText($input,'email',254),'email_status'=>$status,'consent_note'=>audienceText($input,'consent_note',1000)]);
                 audienceRequireConsent($data,$person,$allowCleanedResubscribe);
                 $review = null;
@@ -231,7 +234,7 @@ trait AudienceContacts
                     && audienceDeletedEmailSuppressed($this->db,$this->audienceId,$id,hash('sha256',$data['email']))) throw new InvalidArgumentException('This address was permanently deleted. It can only resubscribe through a signup form and email confirmation.');
                 $this->write('UPDATE marketing_contacts SET email=?,email_status=?,version=version+1 WHERE id=? AND audience_id=?',[$data['email'],$status,$id,$this->audienceId]);
                 $detail+=['email'=>$data['email'],'status'=>$status,'consent_note'=>$data['consent_note']];
-                if (strcasecmp($person['email'],$data['email'])!==0) $detail['changed_fields']=['email'];
+                if (strcasecmp((string)$person['email'],$data['email'])!==0) $detail['changed_fields']=['email'];
                 if ($person['email_status']!==$status) {
                     if ($status==='subscribed') $this->activatePendingSignupTags($id);
                     $subscriptionDetail=['from'=>$person['email_status'],'to'=>$status,'consent_note'=>$data['consent_note']];
@@ -297,6 +300,9 @@ trait AudienceContacts
     public function mutatePerson(int $id,int $version,string $action,array $params=[],bool $allowCleanedResubscribe=false): void
     {
         $this->transaction(function()use($id,$version,$action,$params,$allowCleanedResubscribe){$person=$this->person($id,true);if((int)$person['version']!==$version)throw new InvalidArgumentException('This connection changed since selection. Reload before retrying.');
+            if ($person['email']===null && in_array($action,['subscribe','unsubscribe'],true)) {
+                throw new InvalidArgumentException('Add an email address before changing the subscription status.');
+            }
             if ($action === 'subscribe') {
                 $consent = audienceText($params, 'consent_note', 1000);
                 if ($consent === '') throw new InvalidArgumentException('Record when and how these connections gave permission before subscribing.');
@@ -307,7 +313,7 @@ trait AudienceContacts
             }
             if($action==='delete'){
                 if (subsplashInstalled($this->db)) $this->write("UPDATE marketing_subsplash_profiles SET profile_ciphertext=NULL,reason='This connection was permanently deleted.' WHERE audience_id=? AND contact_id=?",[$this->audienceId,$id]);
-                $this->write('INSERT IGNORE INTO marketing_deleted_emails (audience_id,email_hash) VALUES (?,?)',[$this->audienceId,hash('sha256',$person['email'])]);
+                if ($person['email']!==null) $this->write('INSERT IGNORE INTO marketing_deleted_emails (audience_id,email_hash) VALUES (?,?)',[$this->audienceId,hash('sha256',$person['email'])]);
                 $this->write('DELETE FROM marketing_contact_tags WHERE contact_id=?',[$id]);$this->write('DELETE FROM marketing_contact_groups WHERE contact_id=?',[$id]);$this->write('DELETE FROM marketing_notes WHERE contact_id=?',[$id]);$this->write('DELETE FROM marketing_donations WHERE contact_id=?',[$id]);
                 $this->write("UPDATE marketing_contact_events SET details_json=JSON_OBJECT('redacted',true) WHERE contact_id=?",[$id]);
                 $this->write("UPDATE marketing_message_events e JOIN marketing_campaign_recipients r ON r.id=e.recipient_id AND r.audience_id=e.audience_id SET e.details_json=JSON_REMOVE(e.details_json,'$.interaction_location','$.bounce') WHERE r.audience_id=? AND r.contact_id=? AND JSON_CONTAINS_PATH(e.details_json,'one','$.interaction_location','$.bounce')",[$this->audienceId,$id]);

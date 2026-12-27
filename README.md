@@ -748,38 +748,91 @@ given. **Donors Only** keeps people with a posted gift at any time.
 
 ### Reading the Giving Dashboard
 
-In **Analytics → Giving Dashboard**, choose **Period** and **Compare With**,
-then **Apply**. Select the circled **i** on a card to check its definition
-and dates. Up and down arrows show change. Donor retention changes use
-percentage points (pp). Check **Posted net**, **Pending ACH** and the last
-successful sync before interpreting the totals.
+Editors and administrators can open **Analytics → Giving Dashboard**.
+The default is **Last 90 Days**. Each rolling period includes today and
+covers 7, 30, 60, 90, 180, or 365 days. To compare the past week with
+the week before it, select **Last 7 Days** and **Previous Period**, then
+choose **Apply**. Check the dates and time zone below the controls.
 
-In **Giving Over Time**, the bars count donations. The solid line shows
+Select the circled **i** on a card to check its definition and dates.
+Green arrows point up for increases and red arrows point down for decreases.
+Donor retention changes use percentage points (pp). Check **Posted net**,
+**Pending ACH** and the last successful sync before interpreting the totals.
+
+In **Giving Over Selected Time**, the bars count donations. The solid line shows
 giving, and the dashed line compares the earlier period. **Show Comparison**
 affects only this chart. **Net** and **Gross** switch both charts together.
 
-Below the charts, expand **Set Giving Goals** or **Edit Giving Goals**.
+Below the period controls, open **Set Giving Goals** or **Edit Giving Goals**.
 Enter monthly or annual USD targets and choose **Save Goals**. To remove a
 target, clear its field and save. These goals apply to the whole audience.
 Like **Month to Date** and **Year to Date**, they use net giving including
 pending ACH through today, regardless of the report dates. The projection
 extends the daily average through the end of the month or year.
 
+**Donor History** counts each donor once. **Gift Type** shows how much
+each type contributed to net giving. In **Net Gift Size**, the longest
+bar marks the most common gift range. Each percentage uses all gifts.
+**Hour of Day** opens with noon in the middle. Scroll to see other hours.
+
 ### Reviewing individual gifts
 
-On **Analytics → Giving Dashboard**, select a bar in **Giving Over Time**
-to see the gifts for that day or month. The circled **r** marks a recurring
-gift. Select a linked row to open the donor’s **Giving** tab in a new browser
+On **Analytics → Giving Dashboard**, select a bar in **Giving Over Selected Time**
+to see the gifts for that day or month. A filled **r** marks an automatic
+recurring gift. An outlined **m**, **q** or **a** shows the donor’s most
+frequent manual giving pattern (monthly, quarterly or annual). These
+badges stay the same when you change the projection settings.
+
+An envelope means [this gift has a matching thank-you](#how-messagemonkey-matches-a-thank-you-to-a-gift).
+An amber crossed-out envelope means **No Email Address**. This takes
+precedence if an address has since been removed. Select **Segment Unthanked**
+to open the connections with at least one outstanding posted gift in this bar.
+Opening the list sends no email.
+
+Select a linked row to open the donor’s **Giving** tab in a new browser
 tab with the posted gift highlighted. **Lifetime Giving** includes posted
 net gifts across all dates and excludes pending ACH payments.
+
+**Unmatched Subsplash Donor** means the gift has no verified link to a
+Connection. For example, a donor can delete their Subsplash account while
+the gift stays on record. The amount still counts when **Hide Non-Attributable
+Gifts** is off. Leave these gifts unassigned unless Subsplash identifies
+the owner. After a profile merge, the sync checks each donation ID again.
+It reconnects only the gifts Subsplash assigns to a verified profile.
+
+Editors and administrators can review processed gifts at
+`audience.php?view=analytics&section=giving&review=unmatched` by direct
+URL. Choose **Show All Dates** for the full history or **View Gifts** for
+one profile. Only administrators with Subsplash access can see and search
+provider IDs. The review is read-only.
+
+### Estimating recurring giving
+
+Under **Recurring Gifts**, **Manually Recurring Donors** starts with
+**Annually** selected and **Include in Projections** on. The frequency
+is a minimum. Each qualifying donor counts once. The periods end on the
+last day of the previous month, regardless of the dashboard date range.
+
+- **Monthly** requires a posted one-time gift in each of the last 12 months.
+- **Quarterly** includes everyone who gave in each of four consecutive
+  three-month periods, including monthly donors.
+- **Annually** includes the quarterly group plus donors who gave in both
+  of the last two 12-month periods. A single gift alone does not qualify.
+
+An active automatic schedule or a recurring payment in the qualifying
+period excludes a donor. For donors with complete gross amounts, the
+**Annual Projection** adds the last 12 complete months of one-time gifts
+before fees to eligible active schedules. **Monthly Projection** adds
+one twelfth of that giving. Turn the switch off to see scheduled gifts
+alone. The switch leaves the donor list and net goal estimates unchanged.
 
 ### Opening donor segments from the Giving Dashboard
 
 Cards with a diagonal arrow open **Connections** in a new tab. For example,
 **Donor Retention** opens the list of donors who gave in both periods.
 
-- Select **Donations** to see the donors for the selected period. A person
-  who gave three times adds three donations and one row to the list.
+- Select **Gifts** to see the donors for the selected period. A person
+  who gave three times adds three gifts to the card and one row to the list.
 - In **Gifts by Payment Method**, hover over a label or slice to highlight
   both. Select either one to see donors who used that method during the
   period. With a keyboard, tab to the label and press Enter. **Gross**
@@ -790,8 +843,9 @@ Cards with a diagonal arrow open **Connections** in a new tab. For example,
   **Recurring Payment Date** filter includes both dates in the dashboard
   time zone. Donors who later canceled still count. Pending payments and
   schedules without a payment in the period do not qualify.
-  The monthly and annual projections use eligible active schedules at the
-  last sync, before fees.
+- Select the count on **Manually Recurring Donors** to open connections
+  matching the chosen frequency. In **Edit Filters**, check the minimum
+  frequency, **As of Date** and time zone before saving the segment.
 
 Each matching connection appears once, including archived connections.
 Unmatched gifts and schedules can contribute to totals but have no connection
@@ -801,16 +855,98 @@ consent, archive status and delivery checks still apply.
 
 ### Following up with donors
 
-Expand **Donor Growth & Communication** or choose **View All Donors**.
-Compare **New**, **Retained**, **Reactivated** and **Lapsed** donors.
-Reactivated donors gave before the comparison period, skipped it and gave
+Expand **Donor Statistics and Appreciation** or choose **View All Donors**.
+Compare **New Donors**, **Retained Donors**, **Reactivated Donors** and
+**Lapsed Donors**. Reactivated donors gave before the comparison period, skipped it and gave
 again. Lapsed donors gave in the comparison period only. Their share uses
 the prior donor count.
 
-**Thank You Emails** lists sent messages, including repeats. The percentage
-thanked counts each donor once per group. **Needs a Thank-You** finds donors
-with a posted gift and no recorded thank-you email in the selected period.
-Pending ACH alone does not qualify.
+#### How MessageMonkey matches a thank-you to a gift
+
+**One thank-you can cover multiple gifts from the same donor on the same
+calendar day.** MessageMonkey works through each connection’s posted gifts
+and correspondence in time order within the same audience. Each gift keeps
+its own amount, timestamp and envelope in the Gifts window.
+
+1. A gift becomes eligible when it appears in the posted donation ledger
+   with a linked connection. Automatic, manually recurring and one-time
+   gifts follow the same rule. Pending ACH payments and unmatched gifts do
+   not use up thank-yous. Once a gift posts or is linked, its original
+   gift timestamp determines where it belongs in the history.
+2. A qualifying email is a sent letter imported through
+   [donor thank-you correspondence](#donor-thank-you-correspondence).
+   The import checks the configured sender alias and matches the single
+   recipient to one active connection. Copies with the same Message-ID
+   count once. Incoming replies, regular Inbox mail, campaign sends and
+   queued messages do not qualify.
+3. For each letter, MessageMonkey finds that connection’s **most recent
+   unthanked gift strictly before the send time**. It compares the stored
+   UTC timestamps, including any fractional seconds. The mail importer
+   uses the message’s sent time. If that time is missing, invalid or later
+   than the mailbox receipt time, it uses the receipt time. The displayed
+   time zone and the time the records were imported do not change the order.
+   An email sent at exactly the gift time can cover an older outstanding
+   gift, but it cannot cover the simultaneous gift.
+4. The letter covers that gift and **all other outstanding gifts from that
+   donor on the same gift date** that came before the email. This includes
+   simultaneous gifts, different amounts and payments from separate
+   recurring schedules. The dashboard uses the calendar day in your display
+   time zone. Connections uses the time zone saved with the filter. The
+   gift date determines the group, even if the email arrives days later.
+5. A gift made after the email needs another thank-you, even on the same
+   day. An email can cover only one gift date. A second email goes to the
+   most recent date that still has eligible gifts. If none qualify, the
+   email stays in the sent count and cannot cover a future gift.
+
+For example, suppose one donor has no previous outstanding gifts.
+
+| Event | Result |
+| --- | --- |
+| Dec 26, 9:00 AM · $25 gift | The $25 gift needs a thank-you. |
+| Dec 26, 9:00 AM · Email at exactly the same instant | The $25 gift still needs a thank-you. |
+| Dec 26, 3:00 PM · $50 gift | Both gifts need a thank-you. |
+| Dec 27, 10:00 AM · Email | Both December 26 gifts get an envelope. The donor leaves the follow-up list for December 26. |
+| Dec 27, 11:00 AM · $40 gift | The $40 gift needs a new thank-you. The two December 26 gifts remain thanked. |
+
+**Earlier reports show current status.** Reopening December 26 after the
+December 27 email shows two thanked gifts. The selected dates determine which
+gifts you see. Matching considers later gifts and letters through the
+present, including gifts hidden by the Gross filter. Changing the date
+range or switching between Net and Gross cannot give the same letter to
+another gift date.
+
+**What the dashboard counts**
+
+- **Thank You Emails** counts qualifying letters sent within the selected
+  dates, including repeats. **Received Thank You Email(s)** lists those
+  recipients. In the example, the December 26 report counts one email
+  even after both gifts have been thanked.
+- The **unique donors thanked** count and percentage include a donor once
+  all their posted gifts in the selected period have a match. The percentage
+  uses all donors in the period. Each donor group uses its own total.
+  The **Lapsed Donors** card uses gifts from the comparison period.
+- **Needing Thank-You** counts each donor once if any posted gift
+  in the period still needs a letter. **Segment Unthanked** narrows this to the
+  displayed day or month and the selected Net or Gross view. In Connections,
+  use **Gifts Needing a Thank-You** to save a filter that updates as new
+  letters arrive. **Thank You Email Sent Date** answers a different question
+  about when messages were sent.
+- **Hide No Email Address** starts off. Turn it on to exclude connections
+  with that exact status from the **Needing Thank-You** count, its list and
+  the linked Connections segment. Percentages still use all donors in the
+  selected period. The switch leaves gift history, thank-you matches and
+  email permissions unchanged.
+- **Unmatched/pending** covers donors whose gifts in the period are all
+  unmatched or pending ACH. A linked connection with **No Email Address**
+  can still need a thank-you. Personal calls and handwritten notes are
+  outside this email-based calculation.
+
+The match is inferred from the connection and timestamps. MessageMonkey
+does not read the subject or body to decide which gift the writer meant.
+If the result looks unexpected, compare **Giving** and **Correspondence** on the donor’s
+profile and check that the latest gift and sent letter have both arrived.
+
+#### Tagging a group of donors
 
 To tag a group from **Connections**, select the rows and choose **Actions → Add Tag**. Pick an
 existing tag or choose **+ New Tag**, enter a name and select **Create & Apply

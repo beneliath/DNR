@@ -46,11 +46,15 @@ try{
   await page.keyboard.press('Escape');
   assert.ok(await sort.evaluate(el=>el===document.activeElement));
   await page.locator('#campaign-list-search').fill('newsletter');
-  for (const [width,value] of [[1600,'created_at'],[390,'sent_at'],[390,'name'],[1600,'updated_at']]) {
+  for (const [width,value] of [[1440,'created_at'],[390,'sent_at'],[390,'name'],[1600,'updated_at']]) {
    await page.setViewportSize({width,height:1050});
    await page.locator(width===390?'.mm-mobile-list-tools #campaign-sort-controls':'thead #campaign-sort-controls').waitFor();
    assert.equal(await page.locator('#campaign-selection').evaluate(form=>new FormData(form).has('sort')),false);
    if(width===390)assert.equal(await page.locator('tbody [data-campaign-column=date]').first().getAttribute('data-mm-label'),'Date Edited');
+   else assert.ok(await page.locator('.campaign-list-table thead tr').evaluate(row=>{
+    const cells=Array.from(row.cells).filter(cell=>cell.offsetWidth);
+    return cells.every((cell,i)=>!i||cells[i-1].getBoundingClientRect().right<=cell.getBoundingClientRect().left+1);
+   }),'Campaign actions must leave the preceding columns readable');
    await sort.click();await menu.waitFor();
    const box=await menu.boundingBox();
    assert.ok(box.x>=0 && box.x+box.width<=width,'The dropdown stays in the viewport');

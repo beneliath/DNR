@@ -21,7 +21,7 @@ $groups=$store->groups(true,$view==='groups');
 $fields=$store->fields();
 $catalog = $store->catalogForDefinitions($fields, $tags, $groups);
 // A shared Connections link must not disclose correspondence membership to reviewers.
-if (!$canManage && $view==='contacts') unset($catalog['giving:thank_you']);
+if (!$canManage && $view==='contacts') unset($catalog['giving:thank_you'], $catalog['giving:unthanked']);
 $definitionArchiveAvailable=$store->definitionArchiveAvailable();
 $rules=['match'=>'all','rules'=>[]];$filters=audienceListFilters([]);$segment=null;
 try{

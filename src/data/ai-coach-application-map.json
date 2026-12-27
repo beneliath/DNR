@@ -623,19 +623,11 @@
       ]
     },
     "audience_campaign_public.php": {
-      "sha256": "ea385ddd994ec739c5ef4650348b1475025d467c4b9406f8fc5dd9a83ff24f62",
+      "sha256": "4a5a297ddda4803dfdac5d368850d049aef41e52a94bef574467ea8eae8037a5",
       "controls": [
         {
           "kind": "h1",
           "label": "Email Archive"
-        },
-        {
-          "kind": "a",
-          "label": "Previous"
-        },
-        {
-          "kind": "a",
-          "label": "Next"
         },
         {
           "kind": "a",
@@ -682,7 +674,7 @@
       ]
     },
     "audience_subscription.php": {
-      "sha256": "dd25a564a55533b00082d8baf9a61ce0e1eca55bcf99a0af2c3b953f31c96455",
+      "sha256": "325da9d41c2ea77d4e5eb777495565570787fdf2e4819c21562056971843c6e3",
       "controls": [
         {
           "kind": "h1",

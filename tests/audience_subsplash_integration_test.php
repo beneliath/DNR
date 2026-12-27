@@ -4,6 +4,7 @@ if (getenv('DNR_INTEGRATION_TEST')!=='1' || getenv('DNR_INTEGRATION_TARGET')!=='
 require_once __DIR__.'/audience_subsplash_test.php';
 $source=getenv('DNR_TEST_SOURCE_DIR') ?: __DIR__.'/../src';require_once $source.'/bootstrap.php';require_once $source.'/audience_subsplash_worker.php';
 require_once $source.'/audience_giving_dashboard.php';
+require_once $source.'/audience_giving_review.php';
 require_once $source.'/audience_ai.php';
 // Report the failing check in disposable CI without logging credentials or provider data.
 set_exception_handler(static function (Throwable $error): never {
@@ -31,7 +32,7 @@ foreach (['subscribed','unsubscribed','pending','cleaned','non-subscribed'] as $
     $profiles[subsplashFixtureId($i+1)]=['id'=>subsplashFixtureId($i+1),'org_key'=>'TEST0001','email'=>$email,'first_name'=>'Source name','last_name'=>'Donor','status'=>'active'];
 }
 $profiles[subsplashFixtureId(6)]=['id'=>subsplashFixtureId(6),'org_key'=>'TEST0001','email'=>"new-$suffix@example.invalid",'first_name'=>'New','last_name'=>'Donor','status'=>'active'];
-$profiles[subsplashFixtureId(7)]=['id'=>subsplashFixtureId(7),'org_key'=>'TEST0001','status'=>'active'];
+$profiles[subsplashFixtureId(7)]=['id'=>subsplashFixtureId(7),'org_key'=>'TEST0001','status'=>'restricted'];
 $profiles[subsplashFixtureId(6)]['phone_number']=['country'=>['calling_code'=>'+1'],'significant'=>'2535550101'];
 $profiles[subsplashFixtureId(6)]['_embedded']['address']=['street'=>'123 Example Street','city'=>'Example City','state'=>'TN','postal_code'=>'37024','country'=>'US'];
 
@@ -82,7 +83,7 @@ try {
     subsplashExpect(count($dayGifts['gifts'])===3 && $dayGifts['net']==='$1,019.50' && $dayGifts['known']===1
         && count(array_unique(array_column($dayGifts['gifts'],'donation_id')))===3
         && count($grossGifts['gifts'])===1 && $grossGifts['gross']==='$11.00'
-        && $grossGifts['gifts'][0]===['contact_id'=>$ids[0],'donation_id'=>$syncedGiftId,'recurring'=>false,'thanked'=>false,'unmatched'=>false,'name'=>'Preserved','timestamp'=>'Jan 1, 2026, 10:00:00 AM UTC',
+        && $grossGifts['gifts'][0]===['contact_id'=>$ids[0],'donation_id'=>$syncedGiftId,'recurring'=>false,'manually_recurring'=>false,'manual_frequency'=>null,'thanked'=>false,'no_email'=>false,'unmatched'=>false,'name'=>'Preserved','timestamp'=>'Jan 1, 2026, 10:00:00 AM UTC',
             'method'=>'Unknown','net'=>'$10.25','gross'=>'$11.00','lifetime'=>'$1,019.50'],
         'The daily and monthly gift lists preserve duplicates, contact links, gross coverage and lifetime net giving.');
     $priorGift=givingTrendGifts($s,givingWindow([],$now),'2025-12-01','net')['gifts'][0];
@@ -133,8 +134,8 @@ try {
         'value'=>'2026-03-08','end_date'=>'2026-03-08','timezone'=>'America/Chicago']);
     subsplashExpect(array_map('intval',array_column($s->all("SELECT c.id FROM marketing_contacts c WHERE $where",$params),'id'))===[$ids[0]],
         'Matching Connections lists a repeat recipient once. Replies, ordinary mail and adjacent days do not qualify.');
-    subsplashExpect($page['percentages']===array_fill_keys(['all','first','returning','retained','reactivated','other','lapsed'],null)
-        && $report['donorShares']===array_fill_keys(['first','returning','retained','reactivated','other','lapsed'],null),
+    subsplashExpect($page['uniqueDonors']===0 && $page['percentages']===array_fill_keys(['all','first','returning','retained','reactivated','other','lapsed'],null)
+        && $report['donorShares']===array_fill_keys(['first','returning','retained','reactivated','other','lapsed','needs_thanks','unmatched_pending'],null),
         'A category without donors has no percentage, even when emails were sent.');
     // One retained donor, one other returning donor, a first-time donor and two lapsed donors.
     foreach ([7=>[0,2,4],8=>[0,1,3]] as $dayNumber=>$members) {
@@ -160,8 +161,8 @@ try {
         'Thank-you emails from a later day in the range count for earlier gifts and leave no segment when everyone was thanked.');
     $onlySeven = givingWindow(['range'=>'custom','start'=>'2026-03-07','end'=>'2026-03-07'],$march);
     $isolated = array_column(givingTrendGifts($s,$onlySeven,'2026-03-07','net')['gifts'],'thanked','contact_id');
-    subsplashExpect(!$isolated[$ids[4]] && $isolated[$ids[2]], 'Thank-you badges respect the local date boundaries of the selected range.');
-    subsplashExpect($report['donorShares']===['first'=>33.3,'returning'=>66.7,'retained'=>33.3,'reactivated'=>33.3,'other'=>0.0,'lapsed'=>66.7],
+    subsplashExpect($isolated[$ids[4]] && $isolated[$ids[2]], 'An earlier report still credits thank-you emails sent after its end date.');
+    subsplashExpect($report['donorShares']===['first'=>33.3,'returning'=>66.7,'retained'=>33.3,'reactivated'=>33.3,'other'=>0.0,'lapsed'=>66.7,'needs_thanks'=>33.3,'unmatched_pending'=>0.0],
         'Lapsed share uses prior donors. Only two current donors were thanked despite repeat emails.');
     subsplashExpect($report['cohorts']['needs_thanks']===[$ids[1]] && $report['cohorts']['reactivated']===[$ids[1]]
         && array_sum($report['comparison']['net'])===$report['previous'],'Follow-up counts distinct posted donors and the comparison series reconciles.');
@@ -173,7 +174,7 @@ try {
         $matches=array_map('intval',array_column($s->all("SELECT c.id FROM marketing_contacts c WHERE $where ORDER BY c.id",$params),'id'));
         sort($expectedIds);
         subsplashExpect($query['view']==='contacts' && $query['archived']==='all' && $matches===$expectedIds,
-            'Segment Unthanked opens only the distinct unthanked connections for the displayed gifts.');
+            'Unthanked opens only the distinct unthanked connections for the displayed gifts.');
     };
     $assertUnthanked($marchGifts,[$ids[1]]);
     $assertUnthanked(givingTrendGifts($s,$twoDays,'2026-03-08','net'),[$ids[1]]);
@@ -188,15 +189,86 @@ try {
         sort($matchIds);sort($expectedIds);
         subsplashExpect($matchIds===$expectedIds,"The $cohort link returns the matching archived and active donors.");
     }
-    subsplashExpect($sent['total']===13 && count($sent['rows'])===3
-        && $sent['percentages']===['all'=>66.7,'first'=>100.0,'returning'=>50.0,'retained'=>100.0,'reactivated'=>0.0,'other'=>null,'lapsed'=>50.0]
+    subsplashExpect($sent['total']===13 && count($sent['rows'])===3 && $sent['uniqueDonors']===2
+        && $sent['percentages']===['all'=>66.7,'first'=>100.0,'returning'=>50.0,'retained'=>100.0,'reactivated'=>0.0,'other'=>null,'lapsed'=>100.0]
         && $sent['percentages']===givingDashboard($s,$day)['thankYouEmails']['percentages'],
-        'Count each donor once per group across all email pages, including prior-period donors thanked in the selected period.');
+        'Count fully thanked donors once per group across email pages. Lapsed donors use gifts in the comparison period.');
     $gift = ['field'=>'giving:date','operator'=>'between','value'=>'2026-03-08','end_date'=>'2026-03-08','timezone'=>'America/Chicago'];
     $missing = ['field'=>'giving:thank_you','operator'=>'not_between']+$gift;
     [$where,$params] = $s->where(['archived'=>'all'],['match'=>'all','rules'=>[$gift,$missing]]);
     subsplashExpect(array_map('intval',array_column($s->all("SELECT c.id FROM marketing_contacts c WHERE $where",$params),'id'))===[$ids[1]],
         'Only current donors without a sent thank-you are listed. Inbound messages do not count.');
+
+    // This donor already has surplus letters in March. Neither those nor a
+    // same-instant letter can be used for a new April gift.
+    $donor = $ids[3];
+    $sendThanks = static function(string $at) use ($s,$donor,$expected): void {
+        $s->recordDonorCorrespondence(
+            ['contact'=>$donor,'email'=>$expected[$donor]['email'],'verified'=>true,
+                'id'=>'<gift-'.bin2hex(random_bytes(8)).'@example.test>','key'=>random_bytes(32)],
+            ['subject'=>'Thank you','sender_name'=>'','sender_address'=>'gratitude@example.test'],false,'Fixture',$at);
+    };
+    // Different UTC dates, but both are April 10 in Chicago.
+    $s->write("INSERT INTO marketing_donations (contact_id,donated_at,amount,source,actor_label,gross_cents,fee_cents)
+        VALUES (?,'2026-04-10 12:00:00',10,'Import','Fixture',1100,100),
+               (?,'2026-04-11 04:59:59.999999',20,'Import','Fixture',NULL,NULL)",[$donor,$donor]);
+    $april = givingWindow(['range'=>'custom','start'=>'2026-04-10','end'=>'2026-04-10'],new DateTimeImmutable('2026-04-14 12:00:00',$zone));
+    $sendThanks('2026-04-10 11:59:59');
+    $sendThanks('2026-04-10 12:00:00');
+    $detail = givingTrendGifts($s,$april,'2026-04-10','net');
+    subsplashExpect(array_column($detail['gifts'],'thanked')===[false,false],
+        'Thank-you mail must be strictly later than the posted gift.');
+    $assertUnthanked($detail,[$donor]);
+    $sendThanks('2026-04-11 14:00:00');
+    $detail = givingTrendGifts($s,$april,'2026-04-10','net');
+    $complete = givingDashboard($s,$april);
+    subsplashExpect(array_column($detail['gifts'],'thanked')===[true,true] && $detail['unthanked_url']===null
+        && !$complete['cohorts']['needs_thanks'] && $complete['thankYouEmails']['uniqueDonors']===1
+        && $complete['count']===2 && $complete['net']===3000 && $complete['thankYouEmails']['total']===2,
+        'One later email covers both same-day gifts without changing gift totals or the two earlier sent emails.');
+    $grossDetail = givingTrendGifts($s,$april,'2026-04-10','gross');
+    subsplashExpect(array_column($grossDetail['gifts'],'thanked')===[true] && $grossDetail['unthanked_url']===null,
+        'Gross shows the same coverage even when the later gift has no fee details.');
+    [$where,$params]=$s->where(['archived'=>'all'],givingUnthankedRule($april));
+    subsplashExpect(!$s->all("SELECT c.id FROM marketing_contacts c WHERE $where",$params),
+        'The saved Chicago filter removes the donor after one letter covers both gifts.');
+    $utcApril = givingWindow(['range'=>'custom','start'=>'2026-04-10','end'=>'2026-04-10'],$april['now']->setTimezone(new DateTimeZone('UTC')));
+    $assertUnthanked(givingTrendGifts($s,$utcApril,'2026-04-10','net'),[$donor]);
+
+    // A gift one microsecond after the second gift belongs to the next local date.
+    $s->write("INSERT INTO marketing_donations (contact_id,donated_at,amount,source,actor_label)
+        VALUES (?,'2026-04-11 05:00:00',25,'Import','Fixture')",[$donor]);
+    $detail = givingTrendGifts($s,$april,'2026-04-10','net');
+    subsplashExpect(array_column($detail['gifts'],'thanked')===[false,false]
+        && givingDashboard($s,$april)['cohorts']['needs_thanks']===[$donor],
+        'The next local date takes priority even outside the report. Neither earlier gift gets the same letter.');
+    $assertUnthanked($detail,[$donor]);
+    $sendThanks('2026-04-12 14:00:00');
+    $detail = givingTrendGifts($s,$april,'2026-04-10','net');
+    subsplashExpect(array_column($detail['gifts'],'thanked')===[true,true] && $detail['unthanked_url']===null,
+        'The second letter covers both gifts on the older outstanding date.');
+
+    // Two late-arriving gifts belong before the second letter, outside the original report.
+    $s->write("INSERT INTO marketing_donations (contact_id,donated_at,amount,source,actor_label)
+        VALUES (?,'2026-04-12 13:59:59.999999',30,'Import','Fixture'),
+               (?,'2026-04-12 13:59:59.999999',40,'Import','Fixture')", [$donor,$donor]);
+    $detail = givingTrendGifts($s,$april,'2026-04-10','net');
+    subsplashExpect(array_column($detail['gifts'],'thanked')===[false,false],
+        'A later gift date takes priority over the earlier outstanding date.');
+    $assertUnthanked($detail,[$donor]);
+    $later = givingWindow(['range'=>'custom','start'=>'2026-04-12','end'=>'2026-04-12'],$april['now']);
+    $ties = givingTrendGifts($s,$later,'2026-04-12','net')['gifts'];
+    subsplashExpect(array_column($ties,'thanked')===[true,true] && $ties[0]['donation_id']>$ties[1]['donation_id'],
+        'A letter one microsecond later covers both simultaneous gifts.');
+    $s->write("INSERT INTO marketing_donations (contact_id,donated_at,amount,source,actor_label)
+        VALUES (?,'2026-04-12 14:00:00',50,'Import','Fixture'),(?,'2026-04-12 15:00:00',60,'Import','Fixture')",[$donor,$donor]);
+    $detail = givingTrendGifts($s,$later,'2026-04-12','net');
+    subsplashExpect(array_column($detail['gifts'],'thanked')===[false,false,true,true],
+        'Gifts at and after the send time still need thanks even on the same day.');
+    $assertUnthanked($detail,[$donor]);
+    $sendThanks('2026-04-13 12:00:00');
+    subsplashExpect(array_column(givingTrendGifts($s,$later,'2026-04-12','net')['gifts'],'thanked')===[true,true,true,true],
+        'One more letter covers the remaining same-day gifts.');
 } finally { $db->rollback(); }
 $until = strtotime('2026-12-14 21:30:00 UTC');
 subsplashExpect(subsplashDonationChart($s,strtotime('2026-01-02 UTC'),$zone)['bins']===array_fill(0,90,0),
@@ -300,6 +372,20 @@ subsplashExpect(($s->one('SELECT recurring_id FROM marketing_donations WHERE sub
 subsplashExpect($stats['mode']==='full' && $stats['fetched']===104 && $stats['checkpoint']['version']===SUBSPLASH_SNAPSHOT_VERSION,'The first successful full download establishes a checkpoint.');
 $allWindow=givingWindow([],new DateTimeImmutable('2026-11-01 23:30:00',$zone));
 $linkedWindow=givingWindow(['scope'=>'audience'],$allWindow['now']);
+$review=givingUnmatchedReview($s,$linkedWindow,[],true);
+subsplashExpect($review['total']===2 && (int)$review['summary']['profiles']===1 && (int)$review['summary']['gifts']===14
+    && (int)$review['summary']['net']===14*12000 && (int)$review['summary']['missing']===1,
+    'Review counts unmatched processed gifts even when hidden, and does not count anonymous gifts as a donor.');
+$byIssue=array_column($review['rows'],null,'issue');
+$reviewId=$byIssue['restricted']['id'];
+$details=givingUnmatchedReview($s,$allWindow,['profile'=>$reviewId,'per_page'=>10,'page'=>2],false);
+subsplashExpect($details['total']===13 && count($details['rows'])===3 && !isset($details['rows'][0]['gift_id'])
+    && !isset($details['rows'][0]['profile_id']) && isset($byIssue['missing']),'Gift review paginates and keeps provider IDs private.');
+$outside=givingWindow(['range'=>'today'],$allWindow['now']->modify('+1 day'));
+subsplashExpect(givingUnmatchedReview($s,$outside,[],true)['total']===0
+    && givingUnmatchedReview($s,$outside,['history'=>'all','search_id'=>subsplashFixtureId(13)],true)['summary']['gifts']==1
+    && givingUnmatchedReview($s,$allWindow,['profile'=>'none'],true)['total']===1,
+    'The review honors local dates, all history, exact donation search, and the no-profile group.');
 $dashboard=givingDashboard($s,$linkedWindow);
 subsplashExpect($dashboard['count']===89 && $dashboard['net']===89*12000 && $dashboard['fees']===89*345,'Published fee and net totals reconcile.');
 subsplashExpect($dashboard['groups']['Funds and Sub-Funds']['Missions › Pantry']===10000 && $dashboard['groups']['Funds and Sub-Funds']['Missions']===2345,'Splits and sub-funds are allocated only once.');
@@ -315,6 +401,7 @@ subsplashExpect(count(array_filter($dailyGifts,static fn($gift)=>$gift['recurrin
 subsplashExpect(count($dailyGifts)===103 && count(givingTrendGifts($s,$linkedWindow,'2026-11-01','gross')['gifts'])===89
     && count(array_filter($dailyGifts,static fn($gift)=>$gift['unmatched']))===13 && !$byName['Anonymous']['unmatched']
     && $byName['Anonymous']['lifetime']==='—' && $byName['Anonymous']['contact_id']===null
+    && !$byName['Anonymous']['no_email'] && !$byName['Unmatched Subsplash donor']['no_email']
     && !$byName['Anonymous']['thanked'] && !$byName['Unmatched Subsplash donor']['thanked']
     && $byName['Unmatched Subsplash donor']['lifetime']==='$1,560.00' && $byName['Unmatched Subsplash donor']['contact_id']===null
     && in_array('Card',array_column($dailyGifts,'method'),true),
@@ -399,7 +486,7 @@ subsplashExpect($newPerson['custom'][$phoneField['id']]==='+12535550101' && str_
 $recordedDetails=$newPerson['custom'];$profiles[subsplashFixtureId(6)]['phone_number']['significant']='2535550199';$profiles[subsplashFixtureId(6)]['_embedded']['address']['street']='Different source street';
 $profiles[subsplashFixtureId(1)]['phone']='2535550123';
 $total=(int)$s->one('SELECT COUNT(*) n FROM marketing_donations d JOIN marketing_contacts c ON c.id=d.contact_id WHERE c.audience_id=?',[$s->audienceId])['n'];
-subsplashExpect($total===89,'Distinct source IDs with identical date/amount are retained; missing-email and pending gifts excluded.');
+subsplashExpect($total===89,'Distinct source IDs with identical date/amount are retained; restricted profiles and pending gifts excluded.');
 subsplashExpect(array_filter(subsplashDonationChart($s,strtotime('2026-11-02 06:00:00 UTC'),$zone)['bins'])===[88=>89],
     'The chart counts each included donation once at the provider time, regardless of the date of the sync.');
 $requests=[];subsplashQueue($s,false);$finish();subsplashExpect((int)$s->one('SELECT COUNT(*) n FROM marketing_donations d JOIN marketing_contacts c ON c.id=d.contact_id WHERE c.audience_id=?',[$s->audienceId])['n']===$total,'An empty incremental download preserves all prior gifts.');
@@ -620,6 +707,13 @@ unset($gifts[$achStart+3]['_embedded']['profile']);
 subsplashQueue($s,false);$finish();
 $linkedAch=givingDashboard($s,$achWindow);
 $allAch=givingDashboard($s,$inclusiveWindow);
+subsplashExpect(!in_array($achContact,$linkedAch['cohorts']['needs_thanks'],true)
+    && $linkedAch['donorShares']['unmatched_pending']===round(100/count($linkedAch['cohorts']['all']),1)
+    && $linkedAch['donorShares']['needs_thanks']===round(100*count($linkedAch['cohorts']['needs_thanks'])/count($linkedAch['cohorts']['all']),1),
+    'Pending-only donors count in the period total but not in the unthanked group.');
+$unlinkedProfiles=count(array_filter($allAch['cohorts']['all'],'is_string'));
+subsplashExpect($unlinkedProfiles>0 && $allAch['donorShares']['unmatched_pending']===round(100*(1+$unlinkedProfiles)/count($allAch['cohorts']['all']),1),
+    'Each unmatched profile and pending-only donor counts once, excluding anonymous gifts and donors with a posted gift.');
 $achDay=givingTrendGifts($s,$inclusiveWindow,$achNow->format('Y-m-d'),'net');
 $pendingRowsForContact=array_values(array_filter($achDay['gifts'],static fn($gift)=>$gift['contact_id']===$achContact));
 $achMember=static function(string $method,string $basis='net')use($s,$achContact,$achNow):bool{
@@ -629,10 +723,10 @@ $achMember=static function(string $method,string $basis='net')use($s,$achContact
     return (bool)$s->one("SELECT c.id FROM marketing_contacts c WHERE c.id=? AND $where",[$achContact,...$params]);
 };
 subsplashExpect($achMember('any') && $achMember('ach') && $achMember('ach','gross') && !$achMember('card'),
-    'The pending-only connection belongs to Donations and both ACH segments.');
+    'The pending-only connection belongs to Gifts and both ACH segments.');
 subsplashExpect(count($pendingRowsForContact)===1 && $pendingRowsForContact[0]['method']==='ACH (pending)'
     && $pendingRowsForContact[0]['net']==='$500.00' && $pendingRowsForContact[0]['gross']==='$505.05'
-    && $pendingRowsForContact[0]['donation_id']===null && $pendingRowsForContact[0]['lifetime']==='$0.00',
+    && $pendingRowsForContact[0]['donation_id']===null && !$pendingRowsForContact[0]['thanked'] && $pendingRowsForContact[0]['lifetime']==='$0.00',
     'Pending ACH is shown but has no posted gift to highlight or include in lifetime net.');
 subsplashExpect($linkedAch['pendingCount']===2 && $linkedAch['pendingNet']===100000
     && $linkedAch['count']===$beforeLinked['count']+2 && $linkedAch['donors'][$achContact]['net']===50000
@@ -665,6 +759,101 @@ subsplashExpect(!$afterAch['pendingCount'] && !$afterAch['pendingNet'] && $after
     && (int)$s->givingSummary($achContact)['total']===0 && $events()===['donation_added','gift_recurring','gift_canceled','donation_added'],
     'Direct Pending to Paid posts one gift and one event. Failed payments disappear and never enter lifetime giving.');
 $s->write("UPDATE marketing_flows SET state='paused' WHERE id=?",[$flowId]);
+
+// The profile, never a blank email or a shared name, identifies donors without email.
+$beforeNoEmail=$s->connectionCounts();
+foreach([10=>null,11=>'invalid',12=>''] as $number=>$mail) {
+    $profiles[subsplashFixtureId($number)]=['id'=>subsplashFixtureId($number),'org_key'=>'TEST0001',
+        'first_name'=>'Example','last_name'=>'Donor','status'=>'active','email'=>$mail];
+    $gifts[]=subsplashFixtureGift(9100+$number,$number)+['updated_at'=>$newAt];
+}
+$gifts[]=subsplashFixtureGift(9120,10)+['updated_at'=>$newAt];
+subsplashQueue($s,false);$finish();
+$linkedId=static fn(int $number)=>(int)$s->one('SELECT contact_id FROM marketing_subsplash_profiles WHERE audience_id=? AND remote_id=?',
+    [$s->audienceId,subsplashFixtureId($number)])['contact_id'];
+$missingId=$linkedId(10);
+$withoutEmail=array_filter(givingTrendGifts($s,$allWindow,'2026-11-01','net')['gifts'],static fn($gift)=>$gift['no_email']);
+subsplashExpect(count($withoutEmail)===4 && count(array_unique(array_column($withoutEmail,'contact_id')))===3
+    && count(array_filter($withoutEmail,static fn($gift)=>$gift['contact_id']===$missingId))===2,
+    'The gift list marks every gift from a known donor without email, including repeated gifts.');
+$missingPerson=$s->person($missingId);
+subsplashExpect(count(array_unique(array_map($linkedId,[10,11,12])))===3 && $missingPerson['email']===null
+    && $missingPerson['email_status']==='no_email_address' && $missingPerson['first_name']==='Example' && $missingPerson['last_name']==='Donor'
+    && (int)$s->givingSummary($missingId)['total']===2,'Names and giving history stay with each stable profile without a placeholder address.');
+$afterNoEmail=$s->connectionCounts();
+[$noEmailWhere,$noEmailParams]=$s->where(['status'=>['no_email_address']]);
+subsplashExpect($afterNoEmail['no_email_address']===$beforeNoEmail['no_email_address']+3
+    && $afterNoEmail['total']===$beforeNoEmail['total'] && $afterNoEmail['records']===$beforeNoEmail['records']+3
+    && (int)$s->one("SELECT COUNT(*) n FROM marketing_contacts c WHERE $noEmailWhere",$noEmailParams)['n']===$afterNoEmail['no_email_address'],
+    'The new filter counts active connections outside the email totals.');
+$allFollowUp=givingDashboard($s,$allWindow);
+$hiddenWindow=givingWindow(['hide_no_email'=>'1'],$allWindow['now']);
+$hidden=givingDashboard($s,$hiddenWindow);
+$expectedIds=array_values(array_diff($allFollowUp['cohorts']['needs_thanks'],array_map($linkedId,[10,11,12])));
+subsplashExpect(count($expectedIds)===count($allFollowUp['cohorts']['needs_thanks'])-3
+    && $hidden['cohorts']['needs_thanks']===$expectedIds && $hidden['cohorts']['all']===$allFollowUp['cohorts']['all']
+    && $hidden['donorShares']['needs_thanks']===round(100*count($expectedIds)/count($allFollowUp['cohorts']['all']),1)
+    && $hidden['thankYouEmails']===$allFollowUp['thankYouEmails'] && $hidden['net']===$allFollowUp['net'],
+    'Hide No Email Address removes three distinct donors from follow-up only and retains the all-donor denominator.');
+$assertUnthanked(['unthanked_url'=>givingConnectionsUrl(givingCohortRules($hiddenWindow)['needs_thanks'])],$expectedIds);
+subsplashExpect($s->dispatchCandidateCount(['recipients_saved'=>true,'recipient_rules'=>['match'=>'all','rules'=>[
+    ['field'=>'email_status','operator'=>'is','value'=>'no_email_address']]]])===0
+    && $s->inboxRecipientEligibility(['contact_id'=>$missingId,'thread_id'=>null])['reasons']!==[],
+    'A donor without an address is ineligible for both campaign and inbox delivery.');
+foreach(['subscribe','unsubscribe'] as $action) subsplashReject(fn()=>$s->mutatePerson($missingId,(int)$missingPerson['version'],$action,['consent_note'=>'Test']));
+$manualAddress=$s->person($linkedId(12));
+$s->saveProfileSection((int)$manualAddress['id'],(int)$manualAddress['version'],'marketing',['email'=>"entered-$suffix@example.invalid"]);
+subsplashExpect($s->person($linkedId(12))['email_status']==='non-subscribed','Adding an address does not supply consent.');
+subsplashExpect(in_array($linkedId(12),givingDashboard($s,$hiddenWindow)['cohorts']['needs_thanks'],true),
+    'A non-subscribed connection with an address still appears when No Email Address is hidden.');
+$profiles[subsplashFixtureId(10)]['email']="later-$suffix@example.invalid";
+$profiles[subsplashFixtureId(11)]['email']=$expected[$ids[0]]['email'];
+subsplashQueue($s,false);$finish();
+subsplashExpect($linkedId(10)===$missingId && $s->person($missingId)['email']===$profiles[subsplashFixtureId(10)]['email']
+    && $s->person($missingId)['email_status']==='non-subscribed' && $s->person($linkedId(11))['email']===null
+    && $s->person($linkedId(12))['email']==="entered-$suffix@example.invalid",'Later email fills only an empty, unique address and never merges or subscribes donors.');
+$toRemove=$s->person($linkedId(11));
+$s->mutatePerson((int)$toRemove['id'],(int)$toRemove['version'],'delete');
+$profiles[subsplashFixtureId(11)]['email']=null;
+subsplashQueue($s,false);$finish();
+subsplashExpect(!$linkedId(11) && $s->connectionCounts()['no_email_address']===$beforeNoEmail['no_email_address'],
+    'Deleting a donor without an email still prevents automatic recreation.');
+
+// A People merge can happen without changing a gift's updated_at. The surviving
+// owner must be confirmed separately on each donation, including hidden gifts.
+$profiles[subsplashFixtureId(7)]['status']='gdpr';
+$profiles[subsplashFixtureId(13)]=['id'=>subsplashFixtureId(13),'org_key'=>'TEST0001',
+    'status'=>'restricted','email'=>$expected[$ids[0]]['email']];
+$move=count($gifts);
+foreach ([9130,9131] as $n) $gifts[]=subsplashFixtureGift($n,13)+['updated_at'=>$newAt,'hidden'=>$n===9130];
+subsplashQueue($s,false);$finish();
+$oldReview=givingUnmatchedReview($s,$allWindow,['search_id'=>subsplashFixtureId(13)],true);
+subsplashExpect(in_array('gdpr',array_column(givingUnmatchedReview($s,$allWindow,[],true)['rows'],'issue'),true)
+    && !$linkedId(7) && !$linkedId(13),'Deleted and restricted profiles stay unassigned even with a known email.');
+$eventCount=static fn()=>(int)$s->one("SELECT COUNT(*) n FROM marketing_contact_events e JOIN marketing_contacts c ON c.id=e.contact_id
+    WHERE c.audience_id=? AND e.event_type='donation_added'",[$s->audienceId])['n'];
+$beforeReconnect=$eventCount();
+$profiles[subsplashFixtureId(13)]['status']='merged';
+$gifts[$move]['_embedded']['profile']['id']=subsplashFixtureId(1);
+foreach ([$move,$move+1] as $index) $gifts[$index]['updated_at']='2026-11-01T18:00:00Z';
+$requests=[];subsplashQueue($s,false);
+for ($n=0;$n<16 && subsplashSettings($s)['phase']!=='publish';$n++) processSubsplashSync($db,$transport);
+subsplashExpect(subsplashSettings($s)['phase']==='publish'
+    && givingUnmatchedReview($s,$allWindow,['search_id'=>subsplashFixtureId(13)],true)===$oldReview,
+    'Staged profile changes do not alter a published review.');
+$finish();
+$stats=audienceJson(subsplashSettings($s)['stats_json']);
+$giftOwners=static fn()=>array_map('intval',array_column($s->all("SELECT d.contact_id FROM marketing_donations d JOIN marketing_contacts c ON c.id=d.contact_id
+    WHERE c.audience_id=? AND d.subsplash_id IN (?,?)",[$s->audienceId,subsplashFixtureId(9130),subsplashFixtureId(9131)]),'contact_id'));
+$remaining=givingUnmatchedReview($s,$allWindow,['search_id'=>subsplashFixtureId(9131)],true);
+subsplashExpect(isset($requests[0]['query']['filter']['updated_at.min']) && $stats['mode']==='full'
+    && $remaining['reconnected']===1 && $giftOwners()===[$ids[0]] && $remaining['rows'][0]['issue']==='merged'
+    && givingUnmatchedReview($s,$allWindow,['search_id'=>subsplashFixtureId(9130)],true)['total']===0,
+    'A fresh provider read confirms only the moved gift. Its sibling stays in review.');
+subsplashQueue($s,false);$finish();
+$stats=audienceJson(subsplashSettings($s)['stats_json']);
+subsplashExpect($stats['mode']==='incremental' && !$stats['reconnected'] && $giftOwners()===[$ids[0]]
+    && $eventCount()===$beforeReconnect,'A known merge causes no repeated full downloads, duplicate gifts or donation events.');
 
 $before=$s->givingSummary($ids[0]);$pauseDuringRequest=true;subsplashQueue($s,false);processSubsplashSync($db,$transport);
 subsplashExpect(!subsplashSettings($s)['enabled'] && $s->givingSummary($ids[0])===$before,'In-flight responses cannot override a settings change.');

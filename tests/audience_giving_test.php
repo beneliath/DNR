@@ -42,6 +42,16 @@ givingExpect(audienceImportDonation([], []) === null, 'Existing contact-only imp
 givingExpect(audienceImportDonation(['donation_amount'=>'','donation_date'=>''], ['donation_timezone'=>'UTC']) === null, 'Rows without giving remain valid contact imports.');
 givingReject(fn()=>audienceImportDonation(['donation_amount'=>'10','donation_date'=>''], ['donation_timezone'=>'UTC']));
 $localNow = new DateTimeImmutable('2026-11-01 11:30:00', new DateTimeZone('America/Chicago'));
+foreach ([
+    7=>['2026-10-26','2026-10-19','2026-10-25'],
+    60=>['2026-09-03','2026-07-05','2026-09-02'],
+    180=>['2026-05-06','2025-11-07','2026-05-05'],
+] as $days=>[$start,$from,$to]) {
+    $rolling = givingWindow(['range'=>(string)$days], $localNow);
+    givingExpect($rolling['days']===$days && $rolling['start']->format('Y-m-d')===$start && $rolling['end']->format('Y-m-d')==='2026-11-01'
+        && $rolling['from']->format('Y-m-d')===$from && $rolling['to']->format('Y-m-d')===$to
+        && givingDashboardParams($rolling)['range']===(string)$days, "Last $days Days includes today and compares with the preceding $days calendar days.");
+}
 $daily = givingWindow(['range'=>'30'], $localNow);
 givingExpect(givingTrendBounds($daily,'2026-11-01')===['2026-11-01 05:00:00','2026-11-01 17:30:01'],
     'A daily bin follows local midnight across the clock change and stops at the dashboard cutoff.');
@@ -77,4 +87,41 @@ $corrected = givingScheduleProjections([$monthly,['next_at'=>'2031-12-20 23:59:5
     ['next_at'=>null,'started_at'=>null,'cadence'=>'FREQ=MONTHLY']+$monthly],$asOf);
 givingExpect($corrected['excludedDates']===0 && $corrected['forecast']===90000 && $corrected['rows'][0]['date_warnings']===[],
     'Recompute after correction and allow the cutoff day and omitted dates.');
+$payments = [];
+for ($month=1; $month<=12; ++$month) {
+    $gift = ['frequency'=>'one_time','donated_at'=>sprintf('2025-%02d-15 12:00:00',$month),'gross_cents'=>1000];
+    foreach ([1,2,3] as $id) $payments[] = ['id'=>$id]+$gift;
+    $payments[] = ['id'=>null,'unmatched_profile'=>'steady']+$gift;
+    $payments[] = ['id'=>null,'unmatched_profile'=>'automatic']+$gift;
+    $payments[] = ['id'=>null,'unmatched_profile'=>null]+$gift;
+    $payments[] = ['id'=>4,'frequency'=>null]+$gift;
+    if ($month!==6) $payments[] = ['id'=>5]+$gift;
+}
+$payments[] = ['id'=>1,'frequency'=>'recurring']+$gift;
+$payments[] = ['id'=>3,'gross_cents'=>null]+$gift;
+$payments[] = ['id'=>5]+$gift;
+$payments[] = ['id'=>null,'unmatched_profile'=>'steady','gross_cents'=>501]+$gift;
+$schedules = [
+    ['contact_id'=>2,'status'=>'active'],
+    ['contact_id'=>3,'status'=>'canceled'],
+    ['profile_id'=>'automatic','status'=>'active'],
+];
+$asOf = new DateTimeImmutable('2026-01-18',new DateTimeZone('America/Chicago'));
+$totals = givingManualRecurringTotals($payments,$schedules,$asOf);
+givingExpect($totals['monthly']===[3=>null,'profile:steady'=>12501],
+    'Use identifiable, exclusively one-time donors in all 12 months. Preserve incomplete donors without estimating gross.');
+givingExpect(givingManualRecurringTotals(array_reverse($payments),$schedules,$asOf)==$totals,
+    'A recurring payment excludes the donor regardless of payment order');
+givingExpect($totals['quarterly']===[3=>null,'profile:steady'=>12501,5=>12000]
+    && $totals['annually']===$totals['quarterly'],'More frequent qualifying donors count once even without an older history');
+$history = [];
+foreach ([10=>[0,3,6,9],11=>[1,11],12=>[-12,0],13=>[0,1,2,3],14=>[-12,1],15=>[-13,0],16=>[0,12]] as $id=>$months) {
+    foreach ($months as $offset) {
+        $date = (new DateTimeImmutable('2025-01-01',$asOf->getTimezone()))->modify("$offset months");
+        $history[] = ['id'=>$id,'frequency'=>'one_time','donated_at'=>audienceGivingRuleInstant($date),'gross_cents'=>$offset<0 ? 9900 : 1234];
+    }
+}
+$history[] = ['id'=>14,'frequency'=>'recurring','donated_at'=>'2024-05-10 06:00:00','gross_cents'=>100];
+$groups = givingManualRecurringTotals($history,[],$asOf);
+givingExpect($groups===['monthly'=>[], 'quarterly'=>[10=>4936], 'annually'=>[10=>4936,12=>1234]],'Check each interval and both annual periods without projecting older gifts or counting a single period twice');
 echo "Donation validation and recurring schedule projections passed.\n";

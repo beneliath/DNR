@@ -1,5 +1,28 @@
 # MessageMonkey Comprehensive User Guide
 
+## December 26, 2026 · Giving Dashboard
+
+Chapter 12 shows how to compare the last seven days with the preceding
+week, find the monthly and annual net goals below the period controls,
+and read the green and red arrows. The donor example follows five
+thank-you emails to four of the 37 donors in the selected period.
+Each of those four still has an outstanding gift on another date.
+Chapters 4 and 12 explain how one email covers a donor’s most recent
+eligible gift and earlier gifts on the same local day. Use **Gifts
+Needing a Thank-You** to track the remaining gifts. The **Hide No Email
+Address** switch on **Needing Thank-You** starts off. It filters the
+follow-up count and list while keeping all donors in the percentage base.
+
+Chapter 4 covers the **Manually Recurring Donors** filter. Chapter 12
+shows how **Annually** includes the monthly and quarterly groups, how
+to open their connections and how to compare projections with and without
+their gifts. The Gifts example on page 129 explains the filled **r**,
+outlined **m**, **q** and **a**, both envelopes and **Segment Unthanked**.
+Page 133 shows the projection settings and active schedules.
+
+Pages 125–134 show the dashboard with fictional data. All ten figures
+were captured at 460 dpi. Eight also appear in the online manual.
+
 ## December 25, 2026 · Giving Dashboard and Email Report
 
 Chapter 8 shows how to read all eight Email Report cards, calculate
@@ -267,15 +290,28 @@ For the October screenshot captures, the project is `dnr-mm-guide-20261031`, the
    hourly API measurements without connecting to Subsplash. For the goals
    and donor examples, run `--giving-follow-up` once after `--giving-dashboard`.
    If also refreshing Inbox, capture it before adding the five simulated
-   thank-you messages. The fixture gives four donors a thank-you, sets both
-   targets and adds an older gift for one reactivated donor. No email is sent.
+   thank-you messages. The fixture records letters for four donors, sets both
+   targets and adds an older gift for one reactivated donor. It extends the
+   history of three one-time donors and marks another connection as having
+   no email address. No email is sent.
    Capture the dashboard before adding the Giving Response example with
    `DNR_MANUAL_ONLY=giving-history,subsplash-activity,giving-dashboard,giving-today,giving-hover,giving-payment-donors,giving-trend-gifts,giving-goals,giving-donors,giving-thanks,giving-recurring,giving-breakdowns`.
    The original contact keeps the three gifts totaling $400.
 
-   Check the outlines on Donations and Recurring Donors. In
+   For a dashboard-only update, capture the ten figures with
+   `DNR_MANUAL_ONLY=giving-dashboard,giving-today,giving-hover,giving-payment-donors,giving-trend-gifts,giving-goals,giving-donors,giving-thanks,giving-recurring,giving-breakdowns`.
+   Set `DNR_MANUAL_BASE_URL` to the loopback URL of the disposable preview
+   for both capture and UI verification. Check the card order and the
+   date-dependent counts, rates and projections against Chapter 12 and
+   the steps in `screenshots.json`. Confirm the percentage on **Thank You
+   Emails** uses all donors in the selected period.
+
+   Check the outlines on Gifts and Manually Recurring Donors. In
    `giving-recurring`, verify the period, eight donors with posted payments
-   and five active schedules at the last sync. In
+   and five active schedules at the last sync. Check that **Annually** and
+   **Include in Projections** start selected. The example shows three
+   donors annually, two quarterly and one monthly. Check both amounts
+   before and after switching off manual gifts. In
    `giving-payment-donors`, the Card label and its slice should be
    highlighted together. Check the goal percentages against the capture
    date. Keep the `#giving-donors` fragment and the `cohort` parameter in
@@ -288,12 +324,16 @@ For the October screenshot captures, the project is `dnr-mm-guide-20261031`, the
    Connections route. Check both the count and the percentage against the
    walkthrough before building.
 
-   For `giving-trend-gifts`, the capture opens a bar four days before
-   the end of the default 90-day period and hovers over a recurring gift.
-   The seed uses dates relative to the day it runs. Check that the
-   highlighted row matches the donor and amounts in the walkthrough.
-   If the dates shift, choose a bar with both recurring and one-time
-   gifts and update the example to match.
+   Use the preview user's Chicago display time zone for these examples
+   so the reporting date matches the seed even after midnight UTC.
+   For `giving-trend-gifts`, the capture opens the bar 20 days before the
+   end of the default 90-day period and highlights the monthly donor.
+   The eight gifts share a date in both UTC and Chicago. Check the
+   two-row legend, all four recurring badges, both email icons and the
+   bottom-right **Segment Unthanked** button. The example letter dated
+   the next day covers Drew Kim's gift. The seed uses relative
+   dates. Match the date, names and amounts in the walkthrough to the
+   new screenshot before rebuilding.
 
    For the shared Giving Response example, also run `scripts/manual/seed.php`
    and `scripts/manual/augment.php` once in the disposable guide account.

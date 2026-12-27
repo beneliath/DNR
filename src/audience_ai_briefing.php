@@ -154,7 +154,7 @@ function audienceAiBriefing(AudienceStore $store, array $request, string $base, 
     $answer = aiCoachDecodeObject($transport($base, $payload, $deadline, $cancelled, $metrics));
     $brief = [
         'contact_id'=>$id,
-        'name'=>trim(trim($person['first_name'] ?? '').' '.trim($person['last_name'] ?? '')) ?: $person['email'],
+        'name'=>trim(trim($person['first_name'] ?? '').' '.trim($person['last_name'] ?? '')) ?: ($person['email'] ?? 'Subsplash Donor #'.$id),
         'location'=>$location,
         'highlights'=>[],
         'giving'=>audienceBriefingGiving($gift, new DateTimeZone(validateUserTimezone($request['display_timezone'] ?? '') ?? 'UTC')),

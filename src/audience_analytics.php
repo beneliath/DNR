@@ -117,13 +117,17 @@ function audienceAnalyticsRate(int $numerator, int $denominator): ?float
     return $denominator > 0 ? round(100 * $numerator / $denominator, 2) : null;
 }
 
+function audienceAnalyticsTrendClass(int|float $change):string
+{
+    return $change>0 ? 'mm-trend-up' : ($change<0 ? 'mm-trend-down' : '');
+}
+
 function audienceAnalyticsTrend(int|float|null $current,int|float|null $previous,string $metric,bool $enabled=true):string
 {
     if(!$enabled||$current===null||$previous===null||$previous==0)return '<span class="analytics-trend steady" title="No Comparable Data">—</span>';
-    $change=100*($current-$previous)/$previous;
+    $change=100*($current-$previous)/abs($previous);
     if(abs($change)<0.05)return '<span class="analytics-trend steady">—</span>';
-    $better=in_array($metric,['unsubscribe_rate','unsubscribed','bounce_rate','bounced'],true)?$change<0:$change>0;
-    $tone=$better?'improved':($metric==='open_rate'?'muted':'declined');
+    $tone=audienceAnalyticsTrendClass($change);
     $label=($change>0?'Up ':'Down ').number_format(abs($change),1).'%';
     $path=$change>0?'M11 3 21 20H1Z':'M1 2h20L11 20Z';
     return '<span class="analytics-trend '.$tone.'" title="Relative Change Versus Comparison Period" aria-label="'.$label.'"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="'.$path.'"/></svg><span>'.rtrim(rtrim(number_format(abs($change),1),'0'),'.').'%</span></span>';
@@ -295,10 +299,10 @@ trait AudienceAnalytics
         $metadata=$this->analyticsReportMetadata($window);
         $audience = $this->one("SELECT COUNT(*) total,SUM(email_status='subscribed') subscribed,
             SUM(email_status='unsubscribed') unsubscribed,SUM(email_status='non-subscribed') non_subscribed,
-            SUM(email_status='cleaned') cleaned,SUM(email_status='pending') pending,
+            SUM(email_status='cleaned') cleaned,SUM(email_status='pending') pending,SUM(email IS NULL) no_email_address,
             SUM(created_at>=? AND created_at<?) added FROM marketing_contacts
             WHERE audience_id=? AND is_archived=0 AND deleted_at IS NULL",[$window['from'],$window['until'],$this->audienceId]);
-        $audience['visible_total']=(int)$audience['total']-(int)$audience['cleaned']-(int)$audience['pending'];
+        $audience['visible_total']=(int)$audience['subscribed']+(int)$audience['unsubscribed']+(int)$audience['non_subscribed'];
         $snapshot = ['audience' => $audience] + $metadata;
         if (!$includeEmailMetrics) {
             // Validate a bookmarked segment even when the view only uses the snapshot.

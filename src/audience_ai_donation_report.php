@@ -21,7 +21,7 @@ trait AudienceAiDonationReport
             $params[]=audienceGivingRuleInstant($start);
         }
         $local=$plan['cadence']!=='none'||in_array($group,['day','week','month','quarter','year'],true)
-            ? audienceAiLocalGiftSql($period,$params) : 'NULL';
+            ? audienceLocalGiftSql($start,$period['end'],$params) : 'NULL';
         $giftFilters=['d.donated_at<?'];
         $params[]=audienceGivingRuleInstant($period['end']);
         if ($start) {

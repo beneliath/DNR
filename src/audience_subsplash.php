@@ -7,6 +7,16 @@ use Dnr\Security\ApplicationKey;
 // Older snapshots lack payment methods or discarded the details of pending ACH gifts.
 const SUBSPLASH_SNAPSHOT_VERSION = 6;
 
+// Keep the provider's distinction between a merge and a privacy deletion.
+const SUBSPLASH_PROFILE_ISSUES = [
+    'merged'=>'Subsplash merged this profile but has not confirmed a new owner for this gift.',
+    'gdpr'=>'The donor deleted their Subsplash account.',
+    'restricted'=>'Subsplash has restricted or disabled this profile.',
+    'deleted'=>'This connection was deleted; automatic recreation is blocked.',
+    'erased'=>'This email was permanently deleted; automatic recreation is blocked.',
+    'incomplete'=>'The donor could not be added. Check required audience fields or deleted-email restrictions.',
+];
+
 function subsplashInstalled(mysqli $db): bool
 {
     static $ready;
@@ -235,34 +245,45 @@ function subsplashAddContactDetails(AudienceStore $store, int $contactId, array 
 }
 
 /** Resolve stable identities and fill missing contact details without changing consent. */
-function subsplashResolveProfiles(AudienceStore $store, string $run): void
+function subsplashResolveProfiles(AudienceStore $store, string $run): array
 {
     // Pending ACH alone can match an existing email for the dashboard. Only a
     // processed donation or an independent schedule can create or update a contact.
     $profiles = $store->all("SELECT p.*,
         (EXISTS (SELECT 1 FROM marketing_subsplash_gifts g
-            WHERE g.audience_id=p.audience_id AND g.run_key=p.run_key AND g.profile_id=p.remote_id AND g.amount>0)
+            WHERE g.audience_id=p.audience_id AND g.run_key=p.run_key AND g.profile_id=p.remote_id AND g.amount>0 AND g.reason='')
          OR EXISTS (SELECT 1 FROM marketing_giving_schedules r
             WHERE r.audience_id=p.audience_id AND r.run_key=p.run_key AND r.profile_id=p.remote_id)) AS publish_contact
         FROM marketing_subsplash_profiles p WHERE p.audience_id=? AND p.run_key=? ORDER BY p.id FOR UPDATE", [$store->audienceId,$run]);
     $fields = $store->fields();
+    $issues = [];
     foreach ($profiles as $profile) {
         $id = (int)$profile['id']; $reason = $profile['reason']; $contact = null;
         $data = $reason === '' ? json_decode(ApplicationKey::open($profile['profile_ciphertext']),true,16,JSON_THROW_ON_ERROR) : [];
+        $email = $data['email'] ?? '';
         if ($profile['linked_at'] !== null) {
-            if ($profile['contact_id'] !== null) $contact = $store->one('SELECT id FROM marketing_contacts WHERE audience_id=? AND id=? AND deleted_at IS NULL FOR UPDATE', [$store->audienceId,$profile['contact_id']]);
-            if (!$contact) $reason = 'This connection was deleted; automatic recreation is blocked.';
+            if ($profile['contact_id'] !== null) $contact = $store->one('SELECT id,email FROM marketing_contacts WHERE audience_id=? AND id=? AND deleted_at IS NULL FOR UPDATE', [$store->audienceId,$profile['contact_id']]);
+            if (!$contact && $reason === '') $reason = SUBSPLASH_PROFILE_ISSUES['deleted'];
+            // Preserve the linked identity. Never merge donors or replace an address on a later sync.
+            elseif ($contact && $profile['publish_contact'] && $contact['email'] === null && $email !== ''
+                && !$store->one('SELECT id FROM marketing_contacts WHERE audience_id=? AND email=? FOR UPDATE', [$store->audienceId,$email])
+                && !$store->one('SELECT email_hash FROM marketing_deleted_emails WHERE audience_id=? AND email_hash=?', [$store->audienceId,hash('sha256',$email)])) {
+                $store->write("UPDATE marketing_contacts SET email=?,email_status='non-subscribed',version=version+1 WHERE audience_id=? AND id=? AND email IS NULL",
+                    [$email,$store->audienceId,$contact['id']]);
+                $store->event((int)$contact['id'],'contact_updated',['origin'=>'Subsplash','changed_fields'=>['email'],'status'=>'non-subscribed']);
+            }
         } elseif ($reason === '') {
-            $email = $data['email'];
-            if ($store->one('SELECT email_hash FROM marketing_deleted_emails WHERE audience_id=? AND email_hash=?', [$store->audienceId,hash('sha256',$email)])) {
-                $reason = 'This email was permanently deleted; automatic recreation is blocked.';
+            if ($email !== '' && $store->one('SELECT email_hash FROM marketing_deleted_emails WHERE audience_id=? AND email_hash=?', [$store->audienceId,hash('sha256',$email)])) {
+                $reason = SUBSPLASH_PROFILE_ISSUES['erased'];
             } else {
-                $contact = $store->one('SELECT id,deleted_at FROM marketing_contacts WHERE audience_id=? AND email=? FOR UPDATE', [$store->audienceId,$email]);
-                if ($contact && $contact['deleted_at'] !== null) { $contact = null; $reason = 'This connection was deleted; automatic recreation is blocked.'; }
+                // Without an email only this audience's stable Subsplash profile identifies the donor.
+                if ($email !== '') $contact = $store->one('SELECT id,deleted_at FROM marketing_contacts WHERE audience_id=? AND email=? FOR UPDATE', [$store->audienceId,$email]);
+                if ($contact && $contact['deleted_at'] !== null) { $contact = null; $reason = SUBSPLASH_PROFILE_ISSUES['deleted']; }
                 if (!$contact && $reason === '' && $profile['publish_contact']) {
                     try {
-                        $contact = ['id'=>$store->savePerson(['email'=>$email,'first_name'=>$data['first_name'],'last_name'=>$data['last_name'],'email_status'=>'non-subscribed'],0,0,'Subsplash')];
-                    } catch (InvalidArgumentException) { $reason = 'The donor could not be added. Check required audience fields or deleted-email restrictions.'; }
+                        $contact = ['id'=>$store->savePerson(['email'=>$email,'first_name'=>$data['first_name'],'last_name'=>$data['last_name'],
+                            'email_status'=>$email === '' ? 'no_email_address' : 'non-subscribed'],0,0,'Subsplash')];
+                    } catch (InvalidArgumentException) { $reason = SUBSPLASH_PROFILE_ISSUES['incomplete']; }
                 }
             }
         }
@@ -272,9 +293,13 @@ function subsplashResolveProfiles(AudienceStore $store, string $run): void
             $store->write('UPDATE marketing_contacts SET version=version+1 WHERE audience_id=? AND id=?', [$store->audienceId,$contact['id']]);
         }
         if ($publish && $reason === '') subsplashAddContactDetails($store,(int)$contact['id'],$data,$fields);
+        // The next download reuses the profile row. Preserve only the local key
+        // and a reason code alongside the published checkpoint for review.
+        if ($reason !== '') $issues[$id] = array_search($reason,SUBSPLASH_PROFILE_ISSUES,true) ?: 'unknown';
         $store->write('UPDATE marketing_subsplash_profiles SET contact_id=?,linked_at=IF(?,COALESCE(linked_at,UTC_TIMESTAMP()),linked_at),reason=? WHERE id=?',
             [$contact['id'] ?? null,(int)$publish,$reason,$id]);
     }
+    return $issues;
 }
 
 /** Complete the staged snapshot before resolving profiles; published history is untouched. */
@@ -312,11 +337,23 @@ function subsplashPublish(AudienceStore $store, array $state): void
     $run = $state['run_key'];
     $count = (int)$store->one('SELECT COUNT(*) n FROM marketing_subsplash_gifts WHERE audience_id=? AND run_key=?', [$store->audienceId,$run])['n'];
     if ($state['expected_total'] === null || $count !== (int)$state['expected_total']) throw new SubsplashException('The Subsplash download is incomplete. Existing history has been retained.');
-    subsplashResolveProfiles($store, $run);
+    $issues = subsplashResolveProfiles($store, $run);
     $eligible = "FROM marketing_subsplash_gifts g JOIN marketing_subsplash_profiles p ON p.audience_id=g.audience_id AND p.remote_id=g.profile_id AND p.run_key=g.run_key
         JOIN marketing_contacts c ON c.id=p.contact_id AND c.audience_id=p.audience_id AND c.deleted_at IS NULL
         WHERE g.audience_id=? AND g.run_key=? AND g.amount>0 AND g.reason='' AND p.reason=''";
     $posted = (int)$store->one('SELECT COUNT(*) n '.$eligible, [$store->audienceId,$run])['n'];
+    $previousStats = audienceJson((string)($state['stats_json'] ?? '{}'));
+    $checkpoint = $previousStats['checkpoint'] ?? [];
+    // Only a refreshed donation with the same provider ID can establish a
+    // different owner. Never transfer other gifts by association.
+    $reconnected = 0;
+    if ($state['managed'] && !empty($checkpoint['run'])) {
+        $reconnected = (int)$store->one("SELECT COUNT(*) n $eligible
+            AND EXISTS (SELECT 1 FROM marketing_subsplash_gifts old
+                WHERE old.audience_id=g.audience_id AND old.run_key=? AND old.remote_id=g.remote_id
+                AND old.amount>0 AND old.reason='' AND old.profile_id<>g.profile_id)",
+            [$store->audienceId,$run,$checkpoint['run']])['n'];
+    }
     $old = (int)$store->one('SELECT COUNT(*) n FROM marketing_donations d JOIN marketing_contacts c ON c.id=d.contact_id WHERE c.audience_id=?', [$store->audienceId])['n'];
     // An empty snapshot has no evidence of a refund, restriction or deletion.
     // Incremental runs already include unchanged gifts from the last snapshot.
@@ -347,10 +384,8 @@ function subsplashPublish(AudienceStore $store, array $state): void
     $added = $store->db->affected_rows;
     $unassigned = (int)$store->one("SELECT COUNT(*) n FROM marketing_subsplash_gifts g LEFT JOIN marketing_subsplash_profiles p ON p.audience_id=g.audience_id AND p.remote_id=g.profile_id AND p.run_key=g.run_key
         WHERE g.audience_id=? AND g.run_key=? AND (g.reason<>'' OR (g.amount>0 AND (p.contact_id IS NULL OR p.reason<>'')))", [$store->audienceId,$run])['n'];
-    $previousStats = audienceJson((string)($state['stats_json'] ?? '{}'));
     $active = $previousStats['active_run'] ?? ['mode'=>'full','fetched'=>$count];
     $refreshed = $store->one('SELECT COUNT(*) n FROM marketing_subsplash_profiles WHERE audience_id=? AND run_key=?', [$store->audienceId,$run]);
-    $checkpoint=$previousStats['checkpoint']??[];
     $after=null;
     if ($state['managed'] && !empty($checkpoint['run']) && !empty($checkpoint['watermark'])) {
         $after=$store->one("SELECT MIN(JSON_UNQUOTE(JSON_EXTRACT(cursor_json,'$.giving_after.at'))) since_at
@@ -370,6 +405,7 @@ function subsplashPublish(AudienceStore $store, array $state): void
     subsplashPublishGiving($store,$run,$active,$state['started_at'],$after);
     // The checkpoint advances only in the same transaction as published history.
     $stats = json_encode(['downloaded'=>$count,'included'=>$posted,'excluded'=>$count-$posted,'needs_attention'=>$unassigned,
+        'unmatched_profiles'=>$issues,'reconnected'=>$reconnected,
         'added'=>$added,'updated'=>(int)$updated['n'],'profiles'=>(int)$refreshed['n'],
         'funds'=>$active['funds'] ?? false,'schedules'=>$active['schedules'] ?? false,
         'mode'=>$active['mode'],'fetched'=>$active['fetched'],

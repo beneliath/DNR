@@ -326,13 +326,15 @@ async function fits(page, selector) {
         assert.equal(await page.locator('.inbox-list').evaluate(el => el.offsetWidth), 710, 'Restored pane width');
         const checkRows = async () => {
             await settle(page);
-            const {cut, gap} = await list.evaluate(el => {
+            const {cut, gap, divider} = await list.evaluate(el => {
                 const end = el.getBoundingClientRect().top + el.clientTop + el.clientHeight;
-                const rows = Array.from(el.children, row => row.getBoundingClientRect());
-                const last = rows.filter(row => row.top < end - 1).at(-1);
+                const last = Array.from(el.children).filter(row => row.getBoundingClientRect().top < end - 1).at(-1);
                 const pager = el.parentElement.querySelector('.mm-pagination');
-                return {cut:last.bottom - end, gap:el.parentElement.getBoundingClientRect().bottom - pager.getBoundingClientRect().bottom};
+                const divider = parseFloat(getComputedStyle(last).borderBottomWidth)
+                    + (getComputedStyle(pager).borderTopColor === 'rgba(0, 0, 0, 0)' ? 0 : parseFloat(getComputedStyle(pager).borderTopWidth));
+                return {cut:last.getBoundingClientRect().bottom - end, divider, gap:el.parentElement.getBoundingClientRect().bottom - pager.getBoundingClientRect().bottom};
             });
+            assert.equal(divider, 1, 'Only one rule separates the visible inbox previews from the pager');
             assert.ok(Math.abs(cut) < 1.5 && Math.abs(gap) < 1, 'Whole previews fill the area above the bottom pager ' + JSON.stringify({cut,gap}));
         };
         await checkRows();

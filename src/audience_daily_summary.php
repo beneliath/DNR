@@ -137,6 +137,7 @@ function audienceDailySummaryEmail(string $audienceName, int $from, int $until, 
         'Unsubscribed'=>$totals['unsubscribed'],
         'Non-Subscribed'=>$totals['non_subscribed'],
         'Total Cleaned'=>$totals['cleaned'],
+        'No Email Address'=>$totals['no_email_address'] ?? 0,
         'Total Archived'=>$totals['archived'],
     ];
     $lines[] = '';

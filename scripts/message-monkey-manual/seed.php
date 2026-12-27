@@ -168,15 +168,33 @@ if (($argv[1] ?? '') === '--giving-follow-up') {
         // One earlier gift makes a donor who skipped the previous 90 days reactivated.
         $s->write("INSERT INTO marketing_donations (contact_id,donated_at,amount,source,actor_label)
             VALUES (?,UTC_TIMESTAMP() - INTERVAL 210 DAY,50.00,'Manual','Guide follow-up example')", [$people[31]['id']]);
+        // Extend three one-time donors' histories before the two 90-day comparison windows.
+        // Their more recent gifts already cover the last five complete months.
+        $month = new DateTimeImmutable('first day of this month 12:00', new DateTimeZone('America/Chicago'));
+        $utc = new DateTimeZone('UTC');
+        foreach ([8=>range(6,12), 11=>[8,11], 14=>[18]] as $index=>$monthsAgo) {
+            foreach ($monthsAgo as $offset) {
+                $when = $month->modify("-$offset months")->setTimezone($utc)->format('Y-m-d H:i:s');
+                $s->write("INSERT INTO marketing_donations
+                    (contact_id,donated_at,amount,source,actor_label,subsplash_id,gross_cents,fee_cents,frequency,payment_method)
+                    VALUES (?,?,25.00,'Subsplash','Guide giving pattern',?,2500,0,'one_time','check')",
+                    [$people[$index]['id'],$when,sprintf('f0040000-0000-4000-8000-%06d%06d',$index,$offset)]);
+            }
+        }
+        $s->write("UPDATE marketing_contacts SET email=NULL,email_status='no_email_address'
+            WHERE audience_id=1 AND id=?", [$people[17]['id']]);
         foreach ([0,1,32,31,0] as $i=>$index) {
             $person = $people[$index];
+            // Send the letter for the eight-gift walkthrough before the donor's next gift.
+            $sent = $index === 32 ? (new DateTimeImmutable('19 days ago noon', $month->getTimezone()))->setTimezone($utc)->format('Y-m-d H:i:s')
+                : gmdate('Y-m-d H:i:s',time()-(9-$i)*86400);
             $s->recordDonorCorrespondence(
                 ['contact'=>$person['id'],'email'=>$person['email'],'verified'=>true,
                     'id'=>"<guide-thanks-$i@example.test>",'key'=>random_bytes(32)],
                 ['subject'=>$i===4?'Thank you for giving again':'Thank you for your gift',
                     'sender_name'=>'Community Team','sender_address'=>'team@example.test'],
                 false,'Your gift helps us stock the community pantry. Thank you for your support.',
-                gmdate('Y-m-d H:i:s',time()-(9-$i)*86400));
+                $sent);
         }
     });
     echo "Fictional giving goals and correspondence ready. No messages sent.\n";
@@ -214,7 +232,8 @@ if (($argv[1] ?? '') === '--giving-dashboard') {
         // Keep the original $400 example intact. Include new, lapsed and returning donors.
         for ($ago=179; $ago>=1; --$ago) {
             $day = $today->modify("-$ago days");
-            $count = ($day->format('w')==='0' ? 8 : 1) + $ago*31%5;
+            // Keep the eight examples for the Gifts legend on one day in both Chicago and UTC.
+            $count = $ago === 20 ? 8 : ($day->format('w')==='0' ? 8 : 1) + $ago*31%5;
             for ($i=0; $i<$count; ++$i) {
                 $n = ($ago*7+$i*3)%36;
                 if ($ago>=90 && $n>=31) $n+=5;
@@ -222,7 +241,8 @@ if (($argv[1] ?? '') === '--giving-dashboard') {
                 $fee = (int)round($gross*.029)+30;
                 $parts = $i===2 ? [$funds[0]=>$gross-1000,$funds[2]=>1000] : [$funds[$n%4]=>$gross];
                 // Include one current gift for Today and a mix of payment methods for both charts.
-                $when = $ago===1 && $i===0 ? gmdate('Y-m-d H:i:s') : $date($day->setTime(8+($i*5+$ago)%13,15));
+                $hour = 8 + ($ago === 20 ? $i : ($i*5+$ago)%13);
+                $when = $ago===1 && $i===0 ? gmdate('Y-m-d H:i:s') : $date($day->setTime($hour,15));
                 $method = ['card','ach','card','check','cash','card','ach','other'][$gift % 8];
                 $s->write("INSERT INTO marketing_donations
                     (contact_id,donated_at,amount,source,actor_label,subsplash_id,gross_cents,fee_cents,frequency,designations,payment_method)

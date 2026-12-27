@@ -59,7 +59,7 @@ html body #inbound-queue-search {
     margin: 0;
     padding: 16px !important;
     border: 1px solid var(--border);
-    border-bottom: 0;
+    border-bottom: 0 !important;
     border-radius: 12px 12px 0 0 !important;
     background: var(--surface) !important;
     box-shadow: none;
@@ -219,7 +219,9 @@ html body .inbound-review-actions button:disabled { opacity: .5; cursor: not-all
     html body #inbound-queue-search { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; }
     .inbound-queue-search .inbound-search-field { grid-column: 1 / -1; }
     .inbound-mail-layout { grid-template-columns: minmax(0, 1fr); }
+    .inbound-mail-layout:not(.inbound-message-open) { min-height: 0; }
     .inbound-message-list { max-height: none; }
+    .inbound-message-list:last-child > .inbound-message-row:last-child { border-bottom: 0; }
     .inbound-message-detail { display: none; min-height: 0; border-left: 0; }
     .inbound-message-open .inbound-queue { display: none; }
     .inbound-mail-page:has(.inbound-message-open) > .bulk-delete-toolbar { display: none; }

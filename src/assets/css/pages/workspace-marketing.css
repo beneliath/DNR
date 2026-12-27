@@ -512,7 +512,8 @@
   body.audience-app .audience-counts .audience-count-other [data-audience-count="archived"] { margin-inline-start: 0; }
   @media (min-width: 1025px) {
     body.audience-app .audience-counts p { gap: 14px 20px; font-size: .85rem; }
-    body.audience-app :is(.audience-count-equation,.audience-count-other) { gap: 14px; }
+    body.audience-app .audience-count-equation { gap: 14px; }
+    body.audience-app .audience-count-other { gap: 16px 24px; }
     body.audience-app .audience-count-term { gap: 9px; }
     body.audience-app .audience-counts .audience-count-pill { padding: 8px 10px; }
   }

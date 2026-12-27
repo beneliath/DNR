@@ -24,12 +24,14 @@ const root=path.resolve(__dirname,'../..');
    assert.equal(await table.getAttribute('data-mm-card-table'),'');
    assert.equal(await scroll.evaluate(n=>getComputedStyle(n).overflowY),'visible');
    assert.equal(await page.evaluate(()=>document.scrollingElement.scrollHeight>innerHeight),true);
-   assert.equal(await table.locator('tbody tr').count(),22);
+   assert.equal(await table.locator('tbody tr').count(),23,'All active connections, including the one without an email address');
    assert.equal(await page.locator('.mm-mobile-dock').count(),0);
    const last=table.locator('tbody tr').last();await last.scrollIntoViewIfNeeded();
    assert((await page.evaluate(()=>scrollY))>0,'The phone document scrolls to later connections');
    const lastBox=await last.boundingBox();
    assert(lastBox.y>=0&&lastBox.y+lastBox.height<=viewport.height+1,'The last connection is fully visible without fixed phone navigation');
+   const pager=await page.locator('[data-audience-results] .mm-pagination').boundingBox();
+   assert(pager.y>lastBox.y+lastBox.height,'The last outlined card is separated from the mobile pager');
    assert.equal(await page.evaluate(()=>document.scrollingElement.scrollWidth>innerWidth),false);
    const selected=table.locator('[data-person-select]').first();await selected.check();
    assert.equal(await page.locator('[data-bulk-toolbar]').isVisible(),true);
@@ -47,16 +49,18 @@ const root=path.resolve(__dirname,'../..');
   const checkRows=async()=>{
    const metrics=await scroll.evaluate(el=>{
     const end=el.getBoundingClientRect().top+el.clientTop+el.clientHeight;
-    const rows=Array.from(el.querySelectorAll('tbody tr'),row=>row.getBoundingClientRect());
-    const last=rows.filter(row=>row.top<end-1).at(-1);
+    const last=Array.from(el.querySelectorAll('tbody tr')).filter(row=>row.getBoundingClientRect().top<end-1).at(-1);
     const pager=el.parentElement.querySelector('.mm-pagination');
-    return {cut:last.bottom-end,gap:pager.getBoundingClientRect().top-el.getBoundingClientRect().bottom,
+    const divider=parseFloat(getComputedStyle(last.cells[0]).borderBottomWidth)
+     +(getComputedStyle(pager).borderTopColor==='rgba(0, 0, 0, 0)'?0:parseFloat(getComputedStyle(pager).borderTopWidth));
+    return {cut:last.getBoundingClientRect().bottom-end,divider,gap:pager.getBoundingClientRect().top-el.getBoundingClientRect().bottom,
      shift:pager.getBoundingClientRect().top-window.initialPagerTop,
      square:[el,el.querySelector('table'),pager,el.parentElement.querySelector('.audience-table-tools')].every(node=>getComputedStyle(node).borderRadius==='0px')};
    });
    assert(Math.abs(metrics.shift)<1,'Pager moved after initial layout by '+metrics.shift);
    assert(Math.abs(metrics.cut)<1.5,'Last visible row ends at pager '+JSON.stringify(metrics));
-   assert(Math.abs(metrics.gap)<1&&metrics.square,'No blank row or rounded inner corners');checks+=3;
+   assert.equal(metrics.divider,1,'Only one rule separates the visible connections from the pager');
+   assert(Math.abs(metrics.gap)<1&&metrics.square,'No blank row or rounded inner corners');checks+=4;
   };
   await checkListReload(page, '.audience-table-scroll');
   await checkRows();

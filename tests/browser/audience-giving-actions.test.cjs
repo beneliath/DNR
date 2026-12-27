@@ -38,12 +38,13 @@ function dashboard(query) {
         $error = '';
         try { $givingWindow = givingWindow($_GET, $now); }
         catch (InvalidArgumentException $e) { $error = $e->getMessage(); $givingWindow = givingWindow([], $now); }
+        $canManage=true;
         $audience=['version'=>4,'settings_json'=>'{"giving_goals":{"monthly":80000,"annual":1200000}}'];
         $csrf='<input type="hidden" name="csrf_token" value="fixture">';
         $givingData = ['known'=>0, 'count'=>0, 'net'=>0, 'previous'=>0, 'priorCount'=>0, 'priorDonors'=>0, 'retention'=>null, 'unmatchedCount'=>0, 'grossPaymentMethods'=>[],
             'cohorts'=>array_fill_keys(['all','first','returning','retained','reactivated','other','lapsed','needs_thanks'], []), 'summary'=>['mtd'=>0, 'ytd'=>0],
-            'thankYouEmails'=>['total'=>match ($givingWindow['range']) {'90'=>1234, '30'=>34, default=>0}],
-            'schedules'=>['available'=>false], 'groups'=>['Gift Type'=>[], 'Donor History'=>[]]];
+            'thankYouEmails'=>['total'=>match ($givingWindow['range']) {'90'=>1234, '30'=>34, default=>0},'uniqueDonors'=>0],
+            'schedules'=>['available'=>false], 'groups'=>['Donor History'=>[], 'Gift Type'=>[]]];
         if ($givingWindow['range']==='custom' && $givingWindow['start']->format('Y-m-d')==='2026-12-14') {
             $size=audiencePageSize($_GET,'thank_you_size');
             $emails=paginationState(103,$size,$_GET['thank_you_page']??1)+['size'=>$size,'rows'=>[]];
@@ -60,8 +61,13 @@ function dashboard(query) {
             $givingData['cohorts']=['all'=>[1,2,3],'first'=>[1],'returning'=>[2,3],'retained'=>[2],'lapsed'=>[4],
                 'reactivated'=>$year?[]:[3],'other'=>$year?[3]:[],'needs_thanks'=>[3]];
             $givingData['priorDonors']=2;
-            $givingData['donorShares']=['first'=>33.3,'returning'=>66.7,'retained'=>33.3,'lapsed'=>50,'reactivated'=>$year?0:33.3,'other'=>$year?33.3:0];
+            $givingData['donorShares']=['first'=>33.3,'returning'=>66.7,'retained'=>33.3,'lapsed'=>50,'reactivated'=>$year?0:33.3,'other'=>$year?33.3:0,'needs_thanks'=>33.3,'unmatched_pending'=>0];
             $givingData['donors']=array_fill(1,4,['name'=>'Sample Donor','archived'=>false,'gifts'=>1,'net'=>100,'prior'=>0]);
+            if ($givingWindow['hideNoEmail']) {
+                $givingData['cohorts']['needs_thanks']=[];
+                $givingData['donorShares']['needs_thanks']=0;
+            }
+            $emails['uniqueDonors']=2;
             $emails['percentages']=['all'=>66.7,'first'=>100,'returning'=>50,'retained'=>100,'lapsed'=>0,'reactivated'=>$year?null:0,'other'=>$year?0:null];
             $givingData['thankYouEmails']=$emails;
         }
@@ -74,8 +80,15 @@ function dashboard(query) {
             $rows=[['contact_id'=>7,'donor'=>'Example Donor','next_at'=>'2455-03-10 12:00:00']+$monthly];
             if ($inclusive) $rows[]=['next_at'=>'2027-01-10 12:00:00']+$monthly;
             $givingData['schedules']=['available'=>true]+givingScheduleProjections($rows,$now);
+            foreach (['monthly','quarterly','annually'] as $index=>$frequency) {
+                $number=($inclusive?2:1)+$index;
+                $givingData['manualRecurring'][$frequency]=['count'=>$number,'forecast'=>$number*12000+7,'unknown'=>0];
+            }
             $count=$inclusive?2:1;
             $net=$inclusive?126755:50000;
+            $givingData['groups']['Funds and Sub-Funds']=[];
+            $givingData['groups']['Hour of Day']=array_fill_keys(array_map(static fn($n)=>sprintf('%02d:00',$n),range(0,23)),0);
+            $givingData['groups']['Hour of Day']['10:00']=$count;
             $givingData=array_replace($givingData,['count'=>$count,'net'=>$net,'pendingCount'=>$count,'pendingNet'=>$net,'recurringDonors'=>0,
                 'previous'=>60000,'priorCount'=>1,'comparison'=>['known'=>1,'fees'=>100,
                     'net'=>['2026-12-14'=>60000,'2026-12-15'=>0],'gross'=>['2026-12-14'=>60100,'2026-12-15'=>0],
@@ -102,6 +115,7 @@ function dashboard(query) {
                 $grossMethods['card']+=15000;
                 if ($givingWindow['range']==='365') {
                     unset($grossMethods['other']);
+                    $givingData['groups']['Net Gift Size']=['Under $25'=>0,'$100–249'=>1,'$250–499'=>1,'$1,000+'=>2];
                     $givingData['timeline']=['2026-11'=>[1,$methods['other']],$day=>[3,$net-$methods['other']]];
                 }
                 $givingData=array_replace($givingData,['known'=>count($grossMethods),'gross'=>array_sum($grossMethods),
@@ -117,6 +131,13 @@ function dashboard(query) {
             <header class="audience-topbar">Search</header><main class="audience-content">
             <div class="audience-page-heading audience-sticky-heading"><h1>Giving Dashboard</h1></div><div class="audience-page-body">';
         if ($error) echo '<p role="alert">'.htmlspecialchars($error).'</p>';
+        if (($_GET['review']??'')==='unmatched') {
+            $profile=$_GET['profile']??null;
+            $unmatchedReview=['synced'=>'2026-12-15 15:00:00','history'=>isset($_GET['history']),'showProviderIds'=>true,
+                'summary'=>['profiles'=>1,'gifts'=>1,'net'=>12345],'profile'=>$profile,'search'=>'','size'=>25,'total'=>1,'page'=>1,'reconnected'=>0,
+                'rows'=>[['id'=>8,'profile_id'=>'00000000-0000-4000-8000-000000000008','issue'=>'merged','gifts'=>1,'net'=>12345,
+                    'donated_at'=>'2026-12-14 17:00:00','gift_id'=>'00000000-0000-4000-8000-000000000015','source_status'=>'paid','payment_method'=>'ach']]];
+        }
         require 'src/templates/audience/giving-dashboard.php';
         echo '</div></main></body></html>';
     `, query);
@@ -212,7 +233,7 @@ function dashboard(query) {
         const openSegmentRules=async action=>{
             const original=page.url();
             const [tab]=await Promise.all([page.waitForEvent('popup'),action()]);
-            await tab.waitForLoadState();
+            await tab.waitForURL('https://giving.test/audience.php?view=contacts&**');
             const query=new URL(tab.url()).searchParams;
             assert.equal(query.get('view'),'contacts');
             assert.equal(query.get('archived'),'all');
@@ -239,12 +260,38 @@ function dashboard(query) {
             return openSegment(()=>page.mouse.click(x,y));
         };
         const donorPanel=page.locator('#giving-donors');
+        const hideNoEmail=donorPanel.getByRole('switch',{name:'Hide No Email Address',exact:true});
         const donorCards=donorPanel.locator('.giving-growth');
         const list=donorPanel.locator('#giving-donor-list');
         const filters=list.locator('.giving-list-filters');
-        const heading=donorPanel.getByRole('button',{name:'Donor Growth & Communication',exact:true});
+        const heading=donorPanel.getByRole('button',{name:'Donor Statistics and Appreciation',exact:true});
         const letters=donorPanel.locator('.giving-communication [data-giving-cohort=thank_you]');
-        const allDonors=donorPanel.locator('.giving-communication [data-giving-cohort=all]');
+        const allDonors=donorPanel.locator('.giving-all-donors');
+        const hours=page.locator('.giving-breakdowns section').filter({hasText:'Hour of Day'}).locator('.giving-bars');
+        const checkNoon=async()=>{
+            assert.ok(await hours.getByText('12:00',{exact:true}).evaluate(label=>{
+                const list=label.closest('.giving-bars'), viewport=list.getBoundingClientRect();
+                const row=label.parentElement.getBoundingClientRect();
+                return list.scrollTop>0 && Math.abs((row.top+row.bottom-viewport.top-viewport.bottom)/2)<=1;
+            }),'Noon sits in the center of the scrollable hours, even when no gifts were made at noon');
+        };
+        const checkDonorRow=async count=>{
+            const cards=donorPanel.locator('.giving-donor-cards>.giving-summary-item');
+            assert.equal(await cards.count(),count);
+            assert.ok(await cards.evaluateAll(items=>items.every(item=>item.offsetTop===items[0].offsetTop
+                && item.scrollWidth<=item.clientWidth+1 && item.offsetHeight===items[0].offsetHeight)),
+                'All donor cards fit in one equal-height row on wide screens');
+            assert.ok(await donorPanel.locator('.giving-follow-up small span:last-child').evaluate(line=>
+                line.closest('.giving-follow-up').offsetWidth>line.closest('.giving-donor-cards').firstElementChild.offsetWidth
+                && line.offsetHeight<=Math.ceil(parseFloat(getComputedStyle(line).lineHeight))),
+                'The wider follow-up card fits the posted and not thanked percentage on one line');
+            const percentages=donorPanel.locator('.giving-donor-shares span:last-child');
+            assert.equal(await percentages.count(),count);
+            assert.ok(await percentages.evaluateAll(items=>
+                items.every(item=>Math.abs(item.getBoundingClientRect().bottom-items[0].getBoundingClientRect().bottom)<1
+                    && (!item.previousElementSibling || item.previousElementSibling.getBoundingClientRect().bottom<=item.getBoundingClientRect().top))),
+                'Thanked and unthanked percentages share a separate bottom line');
+        };
         const fees=page.locator('#giving-summary .analytics-card').filter({hasText:'Processing Fees'});
         const feeShare=fees.locator('.giving-fee-share');
         for (const width of [1500,390]) {
@@ -252,13 +299,44 @@ function dashboard(query) {
             await page.goto('https://giving.test/audience.php?view=analytics&section=giving&cohort=all#giving-donors');
             assert.equal(await heading.count(),1);
             assert.ok(await list.isVisible());
-            assert.equal(await donorPanel.locator('.giving-cards').count(),1);
-            assert.deepEqual(await donorCards.locator('.giving-growth-label').allTextContents(),['New','Retained','Reactivated','Lapsed']);
+            const communication=donorPanel.locator('.giving-communication');
+            assert.deepEqual(await communication.locator('.giving-growth-label').allTextContents(),['Thank You Emails','Needing Thank-You']);
+            assert.ok(await hideNoEmail.evaluate(button=>{
+                const card=button.closest('.giving-follow-up'), count=card.querySelector('strong');
+                const initial=count.textContent, range=document.createRange();
+                range.selectNodeContents(button);
+                const fits=['43','431','12,345'].every(value=>{
+                    count.textContent=value;
+                    const box=button.getBoundingClientRect();
+                    return range.getClientRects().length===1 && button.scrollWidth<=button.clientWidth+1
+                        && box.right<=card.getBoundingClientRect().right
+                        && [count,card.querySelector('.giving-info'),card.querySelector('small')].every(el=>{
+                            const other=el.getBoundingClientRect();
+                            return box.left>=other.right || box.right<=other.left || box.top>=other.bottom || box.bottom<=other.top;
+                        });
+                });
+                count.textContent=initial;
+                return fits;
+            }),'Hide No Email Address stays on one line and clears the count, help button and shares');
+            assert.ok(await communication.locator('a').evaluateAll(links=>links.length===2 && links.every(link=>
+                getComputedStyle(link).borderTopWidth==='1px' && link.offsetHeight===link.parentElement.offsetHeight
+                && link.scrollWidth<=link.clientWidth+1)));
+            assert.deepEqual(await donorCards.locator('.giving-growth-label').allTextContents(),['New Donors','Retained Donors','Reactivated Donors','Lapsed Donors']);
             assert.ok(await donorPanel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
-            assert.ok(await page.locator('.giving-results').evaluate(el=>{
-                const top=selector=>el.querySelector(selector).getBoundingClientRect().top;
-                return top('.giving-charts')<top('#giving-goals') && top('#giving-goals')<top('#giving-donors');
-            }),'The chart row precedes goals and the merged donor section');
+            const goals=page.locator('#giving-goals');
+            assert.ok(await goals.evaluate(el=>{
+                const pane=document.querySelector('#giving-filters').closest('.analytics-card');
+                const box=selector=>document.querySelector(selector).getBoundingClientRect();
+                return pane.lastElementChild===el && !el.matches('.analytics-card')
+                    && !pane.querySelector('hr,h2') && getComputedStyle(el).borderTopWidth==='0px'
+                    && box('.giving-context').bottom<=box('#giving-goals').top
+                    && box('#giving-goals').bottom<=box('#giving-summary').top
+                    && box('.giving-charts').bottom<=box('#giving-donors').top
+                    && el.scrollWidth<=el.clientWidth+1;
+            }),'Goals finish the period pane above the summaries, with charts before the donors');
+            const goalNames=['Monthly Net Goal','Annual Net Goal'];
+            assert.deepEqual(await goals.locator('.giving-goal-amount b').allTextContents(),goalNames);
+            assert.deepEqual(await goals.locator('progress').evaluateAll(bars=>bars.map(bar=>bar.getAttribute('aria-label'))),goalNames);
             await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
             const questions=page.locator('.analytics-report-prompts .analytics-ai-question');
             const checkQuestions=async (scope,start) => {
@@ -274,8 +352,22 @@ function dashboard(query) {
             const thankYou=letters;
             assert.equal(await thankYou.locator('strong').innerText(),'1,234');
             const period=page.locator('[data-giving-filters] select[name=range]');
+            const comparison=page.getByRole('combobox',{name:'Compare With'});
             assert.equal(await period.locator('option').first().textContent(),'Today');
             assert.equal(await period.inputValue(),'90');
+            assert.equal(await comparison.inputValue(),'previous');
+            await comparison.press('ArrowDown');
+            const comparisonMenu=page.getByRole('listbox',{name:'Compare With'});
+            assert.ok(await comparisonMenu.isVisible());
+            await page.keyboard.press('End');
+            await page.keyboard.press('Enter');
+            assert.equal(await comparison.inputValue(),'year');
+            assert.ok(await comparisonMenu.isHidden());
+            assert.ok(await apply.getAttribute('aria-description'));
+            await comparison.click();
+            await comparisonMenu.getByRole('option',{name:'Same Dates Last Year',selected:true}).waitFor();
+            await comparisonMenu.getByRole('option',{name:'Previous Period'}).click();
+            assert.equal(await apply.getAttribute('aria-description'),null);
             assert.equal(await feeShare.count(),0,'No fee percentage for an empty period');
             assert.match(await page.locator('.giving-methods').innerText(),/No gifts in this period/);
             assert.equal(await page.locator('#giving-recurring a.giving-segment').count(),0);
@@ -318,10 +410,29 @@ function dashboard(query) {
             assert.deepEqual(await toggle.boundingBox(),position);
             assert.equal((await page.locator('#giving-summary').boundingBox()).y,cards.y);
             assert.equal(await page.locator('.giving-scope-note').innerText(),'');
-            await period.selectOption('30');
+            await period.click();
+            const periodMenu=page.getByRole('listbox',{name:'Period'});
+            await periodMenu.waitFor();
+            assert.deepEqual(await periodMenu.getByRole('option').allTextContents(),
+                ['Today','Last 7 Days','Last 30 Days','Last 60 Days','Last 90 Days','Last 180 Days','Last 365 Days','Month to Date','Year to Date','Custom Dates']);
+            assert.ok(await periodMenu.evaluate(menu=>{
+                const text=document.createRange();
+                return menu.scrollWidth<=menu.clientWidth && [...menu.querySelectorAll('[role=option]')].every(option=>{
+                    text.selectNodeContents(option.firstChild);
+                    return text.getClientRects().length===1 && option.scrollWidth<=option.clientWidth;
+                });
+            }), 'Each period fits on one line without horizontal scrolling');
+            await page.keyboard.press('Escape');
+            assert.ok(await periodMenu.isHidden());
+            assert.equal(await period.inputValue(),'90');
+            await period.click();
+            await periodMenu.getByRole('option',{name:'Last 30 Days'}).click();
+            assert.equal(await period.inputValue(),'30');
             await checkQuestions('audience','2026-09-17');
             await page.evaluate(()=>window.scrollTo({top:120,behavior:'instant'}));
             await Promise.all([page.waitForURL(/range=30/),apply.click()]);
+            await checkNoon();
+            await hours.evaluate(el=>{el.scrollTop=0;});
             assert.equal(new URL(page.url()).hash,'');
             assert.equal(await page.evaluate(()=>window.scrollY),0, `Apply should return to the top at ${width}px`);
             assert.equal(await toggle.getAttribute('aria-checked'),'true');
@@ -345,9 +456,51 @@ function dashboard(query) {
             assert.equal(await thankYou.locator('strong').innerText(),'34');
             const recurring=page.locator('#giving-recurring');
             const projections=recurring.locator('.giving-cards strong');
-            assert.deepEqual(await projections.allTextContents(),['0','—','—']);
-            assert.match(await recurring.locator('a.giving-segment').innerText(),/Recurring Donors.*Nov 16 – Dec 15, 2026/s);
-            assert.deepEqual(await clickCardEdge(recurring.locator('a.giving-segment')),{
+            assert.deepEqual(await projections.allTextContents(),['0','3','$30.01','$360.07']);
+            const includeManual=recurring.getByRole('switch',{name:'Include in Projections'});
+            const automaticCard=recurring.getByRole('link',{name:/^Recurring Donors/});
+            const manualCard=recurring.getByRole('link',{name:/^Manually Recurring Donors/});
+            const frequency=recurring.getByRole('combobox',{name:'Minimum Giving Frequency'});
+            assert.equal(await frequency.inputValue(),'annually');
+            const manualRule={field:'giving:manual_recurring',operator:'as_of',value:'2026-12-15',timezone:'America/Chicago'};
+            assert.equal(await includeManual.getAttribute('aria-checked'),'true');
+            assert.match(await recurring.locator('.giving-projections small').innerText(),/Manual gifts only/);
+            assert.deepEqual(await openSegment(()=>manualCard.press('Enter')),{...manualRule,operator:'annually'});
+            await frequency.selectOption('monthly');
+            await recurring.getByRole('button',{name:'About Manually Recurring Donors'}).click();
+            assert.match(await page.locator('#giving-info-dates').innerText(),/Dec 2025 – Nov 2026/);
+            await page.keyboard.press('Escape');
+            await includeManual.press('Space');
+            assert.deepEqual(await projections.allTextContents(),['0','1','—','—']);
+            assert.deepEqual(await openSegment(()=>manualCard.press('Enter')),manualRule);
+            assert.equal(await includeManual.getAttribute('aria-checked'),'false');
+            await includeManual.click();
+            assert.deepEqual(await projections.allTextContents(),['0','1','$10.01','$120.07']);
+            assert.deepEqual(await clickCardEdge(manualCard),manualRule);
+            const countBox=await manualCard.locator('strong').boundingBox();
+            const frequencyBox=await frequency.boundingBox();
+            assert.ok(countBox.x+countBox.width<=frequencyBox.x && Math.abs(countBox.y+countBox.height/2-frequencyBox.y-frequencyBox.height/2)<2,
+                'Frequency fits beside the donor count at '+width);
+            await frequency.click();
+            const frequencyMenu=page.getByRole('listbox',{name:'Minimum Giving Frequency'});
+            await frequencyMenu.waitFor();
+            assert.deepEqual(await frequencyMenu.getByRole('option').allTextContents(),['Monthly','Quarterly','Annually']);
+            await frequencyMenu.getByRole('option',{name:'Quarterly'}).click();
+            assert.deepEqual(await projections.allTextContents(),['0','2','$20.01','$240.07']);
+            assert.deepEqual(await openSegment(()=>manualCard.press('Enter')),{...manualRule,operator:'quarterly'});
+            await includeManual.click();
+            await frequency.selectOption('annually');
+            assert.deepEqual(await projections.allTextContents(),['0','3','—','—']);
+            await recurring.getByRole('button',{name:'About Manually Recurring Donors'}).click();
+            assert.match(await page.locator('#giving-info-dates').innerText(),/Dec 2024 – Nov 2026/);
+            await page.keyboard.press('Escape');
+            assert.deepEqual(await openSegment(()=>manualCard.press('Enter')),{...manualRule,operator:'annually'});
+            await includeManual.click();
+            assert.deepEqual(await projections.allTextContents(),['0','3','$30.01','$360.07']);
+            await frequency.selectOption('monthly');
+            assert.equal(await includeManual.getAttribute('aria-checked'),'true');
+            assert.match(await automaticCard.innerText(),/Recurring Donors.*Nov 16 – Dec 15, 2026/s);
+            assert.deepEqual(await clickCardEdge(automaticCard),{
                 field:'giving:recurring_payment',operator:'between',value:'2026-11-16',end_date:'2026-12-15',timezone:'America/Chicago'
             });
             const help=page.locator('#giving-summary button[data-giving-info],.giving-growth button[data-giving-info]');
@@ -375,7 +528,7 @@ function dashboard(query) {
                     assert.equal(await button.locator('svg').count(),1);
                 }
                 const period=await metricDialog.locator('#giving-info-dates').innerText();
-                assert.match(period,i===4?/Dec 1, 2026/:i===5?/Jan 1, 2026/:/Nov 16 – Dec 15, 2026 compared with/);
+                assert.match(period,title==='Month to Date'?/Dec 1, 2026/:title==='Year to Date'?/Jan 1, 2026/:/Nov 16 – Dec 15, 2026 compared with/);
                 if (i%2) await metricDialog.getByRole('button',{name:'Close'}).click();
                 else await page.keyboard.press('Escape');
                 assert.ok(await metricDialog.isHidden());
@@ -388,9 +541,12 @@ function dashboard(query) {
                 assert.ok(rules.every(rule=>rule.field==='giving:activity'));
             }
             const summaryLinks=page.locator('#giving-summary a.giving-segment');
+            assert.deepEqual(await page.locator('#giving-summary h2').allTextContents(),
+                ['Gross Giving','Net Giving','Processing Fees','Donor Retention','Gifts','Average Gift','Month to Date','Year to Date']);
             assert.deepEqual(await summaryLinks.locator('h2').allTextContents(),
-                ['Net Giving','Gross Giving','Donor Retention','Month to Date','Year to Date','Donations']);
-            assert.equal(await summaryLinks.first().locator('.giving-delta').innerText(),'↓ $100.00 · 16.7%');
+                ['Gross Giving','Net Giving','Donor Retention','Gifts','Month to Date','Year to Date']);
+            const netCard=summaryLinks.filter({has:page.getByRole('heading',{name:'Net Giving',exact:true})});
+            assert.equal(await netCard.locator('.giving-delta').innerText(),'↓ $100.00 · 16.7%');
             for(const link of await page.locator('.giving-results .giving-segment').all()){
                 const q=new URL(await link.getAttribute('href'),page.url()).searchParams;
                 assert.equal(q.get('archived'),'all');
@@ -448,6 +604,16 @@ function dashboard(query) {
                 },dark);
                 assert.equal(colors.prior,colors.legend);
                 assert.equal(colors.currentDate,colors.current);
+                for (const [arrow,color] of [['↓',dark?'rgb(248, 113, 113)':'rgb(185, 28, 28)'],
+                                            ['↑',dark?'rgb(96, 219, 176)':'rgb(18, 116, 81)']]) {
+                    const changes=await page.locator('#giving-summary .giving-delta').filter({hasText:arrow})
+                        .evaluateAll(items=>items.map(item=>getComputedStyle(item).color));
+                    assert.ok(changes.length && changes.every(actual=>actual===color),'Giving trend colors follow the arrow '+arrow);
+                    assert.ok(contrast(color,colors.surface)>=4.5);
+                }
+                assert.deepEqual(await donorPanel.locator('.giving-follow-up small b').evaluateAll(items=>
+                    items.map(item=>getComputedStyle(item).color)),[colors.current,colors.current],
+                    'Both follow-up percentages use the orange amount color');
                 assert.equal(colors.priorDate,colors.prior);
                 if (!dark) assert.equal(colors.prior,'rgb(0, 103, 95)');
                 assert.ok(contrast(colors.priorDate,colors.surface)>=4.5);
@@ -469,6 +635,8 @@ function dashboard(query) {
             assert.ok(await page.locator('#giving-summary').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
             assert.match(await page.locator('.giving-goal-grid').innerText(),/62.5%/);
             assert.equal(await page.locator('.giving-follow-up strong').innerText(),'0');
+            assert.equal(await letters.locator('small span:last-child').innerText(),'No donors in this period');
+            assert.deepEqual(await page.locator('.giving-follow-up small span').allTextContents(),['— unmatched/pending','— posted and not thanked']);
             const compare=trendCard.getByRole('switch',{name:'Show Comparison',exact:true});
             const line=trendView.locator('.amount-line');
             const shared=await line.getAttribute('points');
@@ -487,7 +655,10 @@ function dashboard(query) {
             await trendCursor.focus();
             assert.doesNotMatch(await trendCursor.getAttribute('aria-valuetext'),/Comparison/);
             assert.ok(await trendView.locator('[data-giving-comparison]').isHidden());
+            assert.equal(await hours.evaluate(el=>el.scrollTop),0,'The selected hour scroll position is left alone until reload');
             await page.reload();
+            await checkNoon();
+            assert.equal(await page.evaluate(()=>window.scrollY),0,'Reload returns to the top from the charts');
             assert.equal(await compare.getAttribute('aria-checked'),'false');
             assert.equal(await line.getAttribute('points'),solo);
             await trendGross.check();
@@ -500,13 +671,13 @@ function dashboard(query) {
             assert.ok(await trendView.locator('.giving-comparison-line').isVisible());
             await trendCursor.focus();
             assert.match(await trendCursor.getAttribute('aria-valuetext'),/Comparison/);
-            const donations=summaryLinks.filter({hasText:'Donations'});
+            const donations=summaryLinks.filter({has:page.getByRole('heading',{name:'Gifts',exact:true})});
             const arrow=donations.locator('span[aria-hidden="true"]');
-            assert.equal(await donations.locator('h2').textContent(),'Donations');
+            assert.equal(await donations.locator('h2').textContent(),'Gifts');
             assert.equal(await arrow.textContent(),'↗');
             const cardBox=await donations.boundingBox(),arrowBox=await arrow.boundingBox();
             assert.ok(arrowBox.x>cardBox.x+cardBox.width*.75 && arrowBox.y<cardBox.y+cardBox.height*.3,
-                'Donations shows the new-tab arrow at the upper right');
+                'The Gifts card shows the new-tab arrow at the upper right');
             assert.deepEqual(await clickCardEdge(donations),{
                 field:'giving:payment_method',operator:'net',value:'any',period:'between',
                 start_date:'2026-11-16',end_date:'2026-12-15',timezone:'America/Chicago'
@@ -517,17 +688,39 @@ function dashboard(query) {
             assert.match(await flagged.nth(6).textContent(),/2455.*Check date/s);
             assert.deepEqual((await flagged.allTextContents()).slice(-2),['—','—']);
             await checkQuestions('audience','2026-11-16');
+            await goals.getByText('Edit Giving Goals').click();
+            const monthly=goals.getByLabel('Monthly Net Goal (USD)');
+            await monthly.fill('900.25');
+            await includeManual.click();
+            await frequency.selectOption('quarterly');
             await Promise.all([page.waitForURL(/scope=subsplash/),toggle.click()]);
+            await checkNoon();
+            assert.match(await goals.locator('.giving-goal-grid').innerText(),/158.4%/);
+            assert.equal(await monthly.inputValue(),'900.25');
+            const saveUrl=new URL(await goals.locator('form').getAttribute('action'),page.url());
+            assert.equal(saveUrl.searchParams.get('scope'),'subsplash');
+            assert.equal(saveUrl.hash,'');
+            await goals.getByText('Edit Giving Goals').click();
             // Keep the hover tooltip from covering the legend as keyboard focus scrolls to the charts.
             await page.mouse.move(0,0);
             assert.equal(await toggle.getAttribute('aria-checked'),'false');
             await checkQuestions('subsplash','2026-11-16');
-            assert.deepEqual(await projections.allTextContents(),['0','$10.00','$120.00']);
+            assert.equal(await includeManual.getAttribute('aria-checked'),'false');
+            assert.equal(await frequency.inputValue(),'quarterly');
+            assert.deepEqual(await projections.allTextContents(),['0','3','$10.00','$120.00']);
+            await includeManual.press('Space');
+            assert.deepEqual(await projections.allTextContents(),['0','3','$40.01','$480.07']);
+            await frequency.selectOption('monthly');
+            assert.equal(await includeManual.getAttribute('aria-checked'),'true');
+            assert.deepEqual(await projections.allTextContents(),['0','2','$30.01','$360.07']);
+            await includeManual.press('Space');
+            assert.deepEqual(await projections.allTextContents(),['0','2','$10.00','$120.00']);
+            assert.ok(await recurring.locator('[data-manual-contribution]').isHidden());
             assert.match(await recurring.locator('.giving-projections small').innerText(),/1 of 2 active schedules at the last sync/);
             assert.equal(await thankYou.locator('strong').innerText(),'34');
             assert.deepEqual(await chart.locator('.giving-method-label > *').allTextContents(),['ACH','$1,267.55','(100.00%)']);
             const note=page.locator('.giving-scope-note');
-            assert.match(await note.innerText(),/1 gift · \$767\.55 net without a matching audience email\./);
+            assert.match(await note.innerText(),/1 gift · \$767\.55 net without a matching Connection\./);
             assert.doesNotMatch(await note.innerText(),/Donor segments include/);
             assert.match(await note.innerText(),/Includes 2 pending ACH gifts totaling \$1,267\.55 net, subject to bank clearance\./);
             assert.ok(await note.evaluate(el=>el.scrollWidth<=el.clientWidth));
@@ -568,6 +761,18 @@ function dashboard(query) {
             assert.equal(new URL(page.url()).searchParams.get('scope'),'audience');
             await checkQuestions('audience','2026-11-16');
             failGiving=false;
+            for (const [range,start,dates] of [
+                ['7','2026-12-09',/Dec 9, 2026 – Dec 15, 2026 compared with Dec 2, 2026 – Dec 8, 2026/],
+                ['60','2026-10-17',/Oct 17, 2026 – Dec 15, 2026 compared with Aug 18, 2026 – Oct 16, 2026/],
+                ['180','2026-06-19',/Jun 19, 2026 – Dec 15, 2026 compared with Dec 21, 2025 – Jun 18, 2026/],
+            ]) {
+                await period.click();
+                await periodMenu.getByRole('option',{name:`Last ${range} Days`}).click();
+                await Promise.all([page.waitForURL(url=>url.searchParams.get('range')===range),apply.click()]);
+                assert.equal(await period.inputValue(),range);
+                await checkQuestions('audience',start);
+                assert.match(await page.locator('.giving-context').innerText(),dates);
+            }
             await period.selectOption('today');
             await Promise.all([page.waitForURL(/range=today/),apply.click()]);
             assert.equal(await period.inputValue(),'today');
@@ -575,19 +780,26 @@ function dashboard(query) {
             await checkQuestions('audience','2026-12-15');
             assert.match(await page.locator('.giving-context').innerText(),/Dec 15, 2026 – Dec 15, 2026 compared with Dec 14, 2026 – Dec 14, 2026/);
             await page.getByRole('textbox',{name:/Custom End/}).fill('11/01/2026');
+            assert.equal(await period.inputValue(),'custom');
             await Promise.all([page.waitForURL(/range=custom/),apply.click()]);
             assert.ok(await page.getByRole('alert').evaluate(el=>el.getBoundingClientRect().top
                 >= document.querySelector('.audience-sticky-heading').getBoundingClientRect().bottom));
         }
+        await page.setViewportSize({width:2100,height:900});
         await page.goto('https://giving.test/audience.php?view=analytics&section=giving&range=custom&start=2026-12-14&end=2026-12-14&compare=year');
+        await checkDonorRow(7);
+        assert.equal(await donorPanel.locator('.giving-growth-label').nth(3).textContent(),'Other Returning Donors');
+        await page.setViewportSize({width:390,height:800});
         await page.getByRole('button',{name:'About Other Returning Donors'}).click();
         assert.match(await page.locator('#giving-info-description').innerText(),/first recorded gift fell between the two periods/);
         assert.match(await page.locator('#giving-info-dates').innerText(),/Dec 14, 2026 compared with Dec 14, 2025/);
         await page.keyboard.press('Escape');
-        for (const title of ['Thank You Emails','Needs a Thank-You']) {
+        for (const title of ['Thank You Emails','Needing Thank-You']) {
             await donorPanel.getByRole('button',{name:'About '+title}).click();
             assert.equal(await page.locator('#giving-info-title').innerText(),title);
-            assert.match(await page.locator('#giving-info-description').innerText(),/thank-you email/);
+            const explanation = await page.locator('#giving-info-description').innerText();
+            assert.match(explanation,/thank-you email/);
+            if (title === 'Thank You Emails') assert.match(explanation,/earlier gifts on that same day/);
             await page.keyboard.press('Escape');
         }
         const checkDetailsPosition=async()=>{
@@ -605,6 +817,12 @@ function dashboard(query) {
         for (const [range,lines] of [['365',4],['ytd',5],['mtd',0]]) {
             await page.setViewportSize({width:2100,height:900});
             await page.goto('https://giving.test/audience.php?view=analytics&section=giving&range='+range);
+            if (range==='365') {
+                await checkDonorRow(6);
+                const sizes=page.locator('.giving-breakdowns section').filter({hasText:'Net Gift Size'});
+                assert.deepEqual(await sizes.locator('progress').evaluateAll(bars=>bars.map(bar=>bar.position)),[0,0.5,0.5,1]);
+                assert.deepEqual(await sizes.locator('.giving-share').allTextContents(),['(0.0%)','(25.0%)','(25.0%)','(50.0%)']);
+            }
             const trend=await page.locator('.giving-time').boundingBox();
             const methods=await page.locator('.giving-methods').boundingBox();
             assert.ok(Math.abs(trend.width-2*methods.width)<1 && trend.y===methods.y);
@@ -749,7 +967,9 @@ function dashboard(query) {
                 ['100% thanked','100% thanked','0% thanked','0% thanked']);
             assert.ok(await donorCards.locator('.giving-donor-shares span').evaluateAll(items=>items.every(el=>
                 el.getBoundingClientRect().height>0 && getComputedStyle(el).visibility==='visible')));
-            assert.match(await donorPanel.locator('.giving-communication').innerText(),/66.7% of donors thanked/);
+            assert.deepEqual(await letters.locator('small span').allTextContents(),['2 unique donors thanked','66.7% of all 3 donors']);
+            assert.deepEqual(await donorPanel.locator('.giving-follow-up small span').allTextContents(),
+                ['0% unmatched/pending','33.3% posted and not thanked']);
         };
         assert.equal(await heading.getAttribute('aria-expanded'),'false');
         await checkShares();
@@ -778,16 +998,15 @@ function dashboard(query) {
         await checkShares();
         assert.ok(await list.isVisible());
         const received=list.getByRole('link',{name:'Received Thank You Email(s)',exact:true});
-        const missing=list.getByRole('link',{name:'Did NOT Receive Thank You Email',exact:true});
+        const missing=list.locator('.giving-email-lists').getByRole('link',{name:'Needing Thank-You',exact:true});
         assert.equal(await list.locator('.giving-email-lists > span').innerText(),'•');
-        assert.equal(await missing.locator('strong').innerText(),'NOT');
         assert.equal(await missing.getAttribute('target'),'_blank');
         assert.equal(await missing.getAttribute('rel'),'noopener');
         assert.equal(await received.getAttribute('target'),null);
         const dates={value:'2026-12-14',end_date:'2026-12-14',timezone:'America/Chicago'};
         for (const [link,rules] of [
             [received,[{field:'giving:thank_you',operator:'between',...dates}]],
-            [missing,[{field:'giving:date',operator:'between',...dates},{field:'giving:thank_you',operator:'not_between',...dates}]]
+            [missing,[{field:'giving:unthanked',operator:'net',period:'between',start_date:dates.value,end_date:dates.end_date,timezone:dates.timezone}]]
         ]) {
             const params=new URL(await link.getAttribute('href'),page.url()).searchParams;
             assert.equal(params.get('view'),'contacts');
@@ -796,6 +1015,25 @@ function dashboard(query) {
         }
         assert.equal(await page.locator('.giving-follow-up strong').innerText(),'1');
         assert.equal(await page.locator('.giving-follow-up a').getAttribute('href'),await missing.getAttribute('href'));
+        assert.equal(await hideNoEmail.getAttribute('aria-checked'),'false');
+        const unfilteredLink=await missing.getAttribute('href');
+        await Promise.all([page.waitForURL(url=>url.searchParams.get('hide_no_email')==='1'),hideNoEmail.press('Space')]);
+        assert.equal(await hideNoEmail.getAttribute('aria-checked'),'true');
+        assert.ok(await hideNoEmail.evaluate(button=>document.activeElement===button));
+        assert.equal(await page.locator('.giving-follow-up strong').innerText(),'0');
+        assert.deepEqual(await page.locator('.giving-follow-up small span').allTextContents(),['0% unmatched/pending','0% posted and not thanked']);
+        const filteredLink=await missing.getAttribute('href');
+        assert.equal(await page.locator('.giving-follow-up a').getAttribute('href'),filteredLink);
+        assert.deepEqual(JSON.parse(new URL(filteredLink,page.url()).searchParams.get('rules')),{match:'all',rules:[
+            {field:'giving:unthanked',operator:'net',period:'between',start_date:dates.value,end_date:dates.end_date,timezone:dates.timezone},
+            {field:'email_status',operator:'is_not',value:'no_email_address'}
+        ]});
+        assert.equal(await page.locator('#giving-filters').evaluate(form=>new FormData(form).get('hide_no_email')),'1');
+        assert.equal(new URL(await filters.locator('[data-giving-cohort=needs_thanks]').getAttribute('href'),page.url()).searchParams.get('hide_no_email'),'1');
+        await Promise.all([page.waitForURL(url=>!url.searchParams.has('hide_no_email')),hideNoEmail.click()]);
+        assert.equal(await hideNoEmail.getAttribute('aria-checked'),'false');
+        assert.equal(await missing.getAttribute('href'),unfilteredLink);
+        await checkShares();
         const readerRow=list.locator('[data-thank-you-email="7"]');
         const shading=()=>readerRow.evaluate(row=>[row,row.cells[0]].map(el=>getComputedStyle(el).backgroundColor));
         await page.mouse.move(0,0);
@@ -858,7 +1096,33 @@ function dashboard(query) {
         assert.equal(await list.locator('tbody tr').count(),3);
         await page.reload();
         assert.ok(await list.isHidden());
+        assert.equal(await page.evaluate(()=>window.scrollY),0,'Reload clears the donor jump');
         await checkShares();
+        await page.evaluate(()=>{
+            history.replaceState(null,'',location.pathname+location.search+'#giving-goals');
+            window.scrollTo({top:400,behavior:'instant'});
+        });
+        await page.reload();
+        assert.equal(new URL(page.url()).hash,'');
+        assert.equal(await page.evaluate(()=>window.scrollY),0,'Old goal-save URLs reload at the top');
+        for (const width of [1440,390]) {
+            await page.setViewportSize({width,height:900});
+            assert.equal(await page.locator('a[href*="review=unmatched"]').count(),0);
+            await page.goto('https://giving.test/audience.php?view=analytics&section=giving&review=unmatched');
+            const review=page.locator('.giving-review');
+            await review.waitFor();
+            assert.match(await review.innerText(),/Merged profile/);
+            assert.ok(await review.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+            await review.getByRole('link',{name:'Show All Dates'}).click();
+            await page.waitForURL(/history=all/);
+            await review.getByRole('link',{name:/View Gifts/}).click();
+            await page.waitForURL(/profile=8/);
+            assert.match(await review.innerText(),/Subsplash still lists the old profile/);
+            assert.match(await review.innerText(),/\$123\.45/);
+            assert.ok(await review.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+            await review.getByRole('link',{name:'Back to Giving Dashboard'}).click();
+            await page.locator('.giving-dashboard').waitFor();
+        }
         assert.deepEqual(errors,[]);
     } finally { await browser.close(); }
 })().catch(error=>{console.error(error); process.exitCode=1;});

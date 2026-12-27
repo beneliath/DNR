@@ -1,8 +1,13 @@
 /* Approved MessageMonkey controls. Dialog action alignment remains context-specific. */
 :root{--audience-action-size:44px;--audience-action-gap:16px;--mm-search-control-height:44px;--mm-positive-bg:#d7efd9;--mm-positive-text:#22592c;--mm-pending-bg:#fff0c2;--mm-pending-text:#755000;--mm-negative-bg:#f9dddd;--mm-negative-text:#852424;--mm-active-bg:#007c89;--mm-active-text:#fff}
 
-/* One popup surface for every custom dropdown, including dynamic option lists.
-   Native select menus keep the browser's rounded selection popup. */
+/* Trend colors follow the numeric direction, including for bounces and unsubscribes. */
+body.audience-app .mm-trend-up{color:#127451}
+body.audience-app .mm-trend-down{color:#b91c1c}
+html.dark-mode body.audience-app .mm-trend-up{color:#60dbb0}
+html.dark-mode body.audience-app .mm-trend-down{color:#f87171}
+
+/* Shared popup surface for menus, select fields and dynamic option lists. */
 .audience-app {
   --mm-dropdown-background: var(--audience-surface);
   --mm-dropdown-border: var(--audience-control-border);
@@ -36,6 +41,26 @@ body.audience-app :is(.campaign-folder-options, .campaign-recipient-options, .an
   scrollbar-width: thin;
   scrollbar-color: var(--audience-control-border) transparent;
 }
+.audience-app .mm-select-menu {
+  position:fixed;inset:auto;margin:0;padding:0;box-sizing:border-box;
+  /* Leave space for the checkmark and scrollbar even on narrow fields. */
+  min-width:min(100vw - 24px,max(12em,var(--mm-field-width,0px)));scrollbar-gutter:stable;
+  width:max-content;max-width:min(32rem,100vw - 24px);font-size:var(--mm-control-font-size);
+  text-align:start;line-height:1.45;overflow-wrap:anywhere
+}
+.mm-select-menu [role=option] {
+  display:flex;align-items:center;justify-content:space-between;gap:12px;box-sizing:border-box;
+  min-height:46px;padding:12px 13px;cursor:pointer
+}
+.mm-select-menu [role=option]::after{content:"";flex:none;width:1em}
+.mm-select-menu [aria-selected=true]::after{content:"✓" / "";font-weight:700}
+.mm-select-menu [aria-selected=true]{background:var(--audience-selected);font-weight:600}
+.mm-select-menu [aria-disabled=true],.mm-select-menu .mm-select-group{color:var(--audience-muted);cursor:default}
+.mm-select-menu .mm-select-group{padding:10px 13px 4px;font-weight:600}
+.mm-select-menu [role=option]:not([aria-disabled=true]):is(:hover,[data-active-option]){
+  background:var(--audience-action-hover-bg);color:var(--audience-action-hover-color)
+}
+.mm-select-menu [data-active-option]{outline:2px solid var(--audience-primary);outline-offset:-2px}
 
 body[data-mm-workspace] :is(.audience-page-heading,.inbox-list-heading,.inbox-subject-row,.inbox-page-body) h1{font-size:var(--mm-page-title-size)}
 body[data-mm-workspace] .dialog-heading h2,

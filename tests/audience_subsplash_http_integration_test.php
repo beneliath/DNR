@@ -24,9 +24,18 @@ try{
     $expect(str_contains($page['body'],'Connection not configured'),'The connection state is explicit before credentials are saved.');
     $expect(str_contains(strtolower($page['headers']),'cache-control: no-store'),'Settings are not cached.');
     $dashboard='audience.php?view=analytics&section=giving';
+    $reviewPath=$dashboard.'&review=unmatched&history=all';
     foreach (['admin','editor','reviewer'] as $role) {
         $report=$clients[$role]($dashboard);
         $expect($report['status']===($role==='reviewer'?403:200),'Giving Dashboard permission for '.$role);
+        $review=$clients[$role]($reviewPath);
+        $expect($review['status']===$report['status'],'Unmatched review requires Giving Dashboard access.');
+        if ($role!=='reviewer') {
+            $expect(!str_contains($report['body'],'review=unmatched') && !str_contains($clients[$role]($path)['body'],'review=unmatched')
+                && str_contains($review['body'],'No completed Subsplash sync') && str_contains(strtolower($review['headers']),'cache-control: no-store'),
+                'The private review is available by direct URL only, including before the first sync.');
+            $expect($clients[$role]($reviewPath,['action'=>'save_giving_goals'])['status']===405,'Review is read-only.');
+        }
         $matchedReport=$clients[$role]($dashboard.'&scope=audience');
         $expect($matchedReport['status']===$report['status'],'Both giving scopes require the same permission.');
         $giftsPath=$dashboard.'&api=trend_gifts&range=custom&start=2024-02-01&end=2024-02-29&trend_basis=net';
@@ -34,7 +43,7 @@ try{
         $expect($dailyGifts['status']===$report['status'],'Gift details require dashboard access for '.$role);
         if ($role!=='reviewer') {
             $expect((bool)preg_match('/<a class="analytics-card giving-segment" href="([^"]+)" target="_blank" rel="noopener"/',$report['body'],$donations),
-                'Donations opens a separate donor list.');
+                'The Gifts card opens a separate donor list.');
             $connections=$clients[$role](html_entity_decode($donations[1],ENT_QUOTES));
             $expect($connections['status']===200 && str_contains($connections['body'],'All donors · ')
                 && str_contains($connections['body'],'Save as Segment'),'Dashboard filters open an editable Connections segment.');
@@ -54,8 +63,8 @@ try{
         if ($role!=='reviewer') $expect(str_contains($mail['body'],'id="giving-email-reader"')
             && str_contains($mail['body'],'name="thank_you_size"')
             && str_contains($mail['body'],'Received Thank You Email(s)')
-            && str_contains($mail['body'],'Did <strong>NOT</strong> Receive Thank You Email')
-            && str_contains(urldecode($mail['body']),'not_between')
+            && str_contains($mail['body'],'Needing Thank-You')
+            && str_contains(urldecode($mail['body']),'giving:unthanked')
             && str_contains(urldecode($mail['body']),'giving:thank_you'),'Thank-you list has pagination, matching connections and a reader.');
         $letter=$clients[$role]($dashboard.'&api=thank_you_email&id=invalid');
         $expect($letter['status']===($role==='reviewer'?403:400),'Check reader permissions before validating the message for '.$role);
@@ -69,10 +78,11 @@ try{
             && str_contains($matchedReport['body'],'value="subsplash" aria-checked="true"')
             && str_contains($report['body'],'Hide Non-Attributable Gifts')
             && str_contains($report['body'],'giving-scope-note'),'Unmatched gifts are included by default and can be hidden.');
-        if ($role!=='reviewer') $expect(str_contains($report['body'],'Giving Dashboard') && substr_count($report['body'],'Donor Growth &amp; Communication')===1
+        if ($role!=='reviewer') $expect(str_contains($report['body'],'Giving Dashboard') && substr_count($report['body'],'Donor Statistics and Appreciation')===1
             && !str_contains($report['body'],'Donor Activity &amp; Communication')
-            && strpos($report['body'],'class="giving-charts"')<strpos($report['body'],'id="giving-goals"')
-            && strpos($report['body'],'id="giving-goals"')<strpos($report['body'],'id="giving-donors"')
+            && strpos($report['body'],'id="giving-filters"')<strpos($report['body'],'id="giving-goals"')
+            && strpos($report['body'],'id="giving-goals"')<strpos($report['body'],'class="giving-results"')
+            && strpos($report['body'],'class="giving-charts"')<strpos($report['body'],'id="giving-donors"')
             && str_contains($report['body'],'id="giving-donor-list" hidden')
             && str_contains($report['body'],'id="giving-schedule-list" hidden')
             && !preg_match('/(?:Warning|Deprecated|Fatal error):/',$report['body'])
@@ -89,8 +99,8 @@ try{
     $expect($clients['editor']($dashboard,['csrf_token'=>'bad']+$goals)['status']===400,'Giving goals require CSRF.');
     $expect($clients['editor']($dashboard,['monthly'=>'-5']+$goals)['status']===400,'Goal amounts must be positive.');
     $saved=$clients['editor']($dashboard.'&range=30&scope=audience',$goals);
-    $expect($saved['status']===303 && str_contains($saved['headers'],'range=30') && str_contains($saved['headers'],'scope=audience'),
-        'Saving redirects to the selected dates and scope.');
+    $expect($saved['status']===303 && str_contains($saved['headers'],'range=30') && str_contains($saved['headers'],'scope=audience')
+        && !str_contains($saved['headers'],'#giving-goals'),'Saving returns to the top with the selected dates and scope.');
     $expect($clients['editor']($dashboard,$goals)['status']===400,'A stale goal form cannot overwrite newer settings.');
     $shared=$admin($dashboard);
     $expect(str_contains($shared['body'],'$1,000.05') && str_contains($shared['body'],'$12,000.00')
@@ -225,6 +235,19 @@ try{
     $expect(!str_contains($admin($path.'&issue_search=no-match-here')['body'],$giftId),'Skipped search is applied server-side.');
     $db->query("UPDATE marketing_subsplash_state SET last_error='The donation download will retry.' WHERE audience_id=1");
     $expect(!$issuesVisible($admin($path)),'Failed downloads do not present unfinished donor matching as final results.');
+    $profileKey=(int)$db->execute_query('SELECT id FROM marketing_subsplash_profiles WHERE audience_id=1 AND remote_id=?',[$profileId])->fetch_row()[0];
+    $db->execute_query('UPDATE marketing_subsplash_state SET managed=1,stats_json=? WHERE audience_id=1',
+        [json_encode(['checkpoint'=>['run'=>$run],'unmatched_profiles'=>[$profileKey=>'gdpr']],JSON_THROW_ON_ERROR)]);
+    foreach (['editor','admin'] as $role) {
+        $list=$clients[$role]($reviewPath);
+        $detail=$clients[$role]($reviewPath.'&profile='.$profileKey);
+        $expect($list['status']===200 && str_contains($list['body'],'Deleted in Subsplash')
+            && $detail['status']===200 && str_contains($detail['body'],'The donor deleted their account.')
+            && str_contains($detail['body'],'$10.00') && !preg_match('/(?:Warning|Deprecated|Fatal error):/',$list['body'].$detail['body']),
+            'A failed download keeps the last completed donor review and gift details.');
+        $expect(str_contains($list['body'],$profileId)===($role==='admin') && str_contains($detail['body'],$giftId)===($role==='admin')
+            && !str_contains($list['body'].$detail['body'],$replacement),'Provider identifiers stay with authorized administrators.');
+    }
     echo "$checks Subsplash HTTP authorization, settings, CSRF and credential checks passed.\n";
 }finally{
     $db->query('DELETE FROM marketing_subsplash_gifts WHERE audience_id=1');$db->query('DELETE FROM marketing_subsplash_profiles WHERE audience_id=1');

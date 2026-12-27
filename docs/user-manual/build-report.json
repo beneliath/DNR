@@ -1,10 +1,10 @@
 {
-  "version": "3.3.7",
+  "version": "3.3.10",
   "edition_date": "December 24, 2026",
-  "pages": 231,
+  "pages": 232,
   "screenshots": 141,
   "chapters": 14,
-  "link_annotations": 1974,
+  "link_annotations": 1979,
   "destinations": {
     "contents": 2,
     "how-to-use": 3,
@@ -550,56 +550,57 @@
     "readme-section-27": 208,
     "readme-section-28": 208,
     "readme-section-29": 208,
-    "readme-section-30": 208,
-    "readme-section-31": 208,
+    "readme-section-30": 209,
+    "readme-section-31": 209,
     "readme-section-32": 209,
     "readme-section-33": 209,
     "readme-section-34": 210,
     "readme-section-35": 210,
     "readme-section-36": 210,
     "readme-section-37": 211,
-    "readme-section-38": 212,
-    "readme-section-39": 212,
-    "readme-section-40": 214,
+    "readme-section-38": 211,
+    "readme-section-39": 213,
+    "readme-section-40": 213,
     "readme-section-41": 215,
     "readme-section-42": 216,
-    "readme-section-43": 218,
-    "readme-section-44": 218,
-    "readme-section-45": 218,
-    "readme-section-46": 218,
-    "readme-section-47": 218,
+    "readme-section-43": 217,
+    "readme-section-44": 219,
+    "readme-section-45": 219,
+    "readme-section-46": 219,
+    "readme-section-47": 219,
     "readme-section-48": 219,
-    "readme-section-49": 219,
-    "readme-section-50": 219,
+    "readme-section-49": 220,
+    "readme-section-50": 220,
     "readme-section-51": 220,
     "readme-section-52": 221,
-    "readme-section-53": 221,
+    "readme-section-53": 222,
     "readme-section-54": 222,
-    "readme-section-55": 222,
-    "readme-section-56": 222,
+    "readme-section-55": 223,
+    "readme-section-56": 223,
     "readme-section-57": 223,
-    "readme-section-58": 223,
-    "readme-section-59": 223,
+    "readme-section-58": 224,
+    "readme-section-59": 224,
     "readme-section-60": 224,
-    "readme-section-61": 224,
-    "readme-section-62": 224,
+    "readme-section-61": 225,
+    "readme-section-62": 225,
     "readme-section-63": 225,
-    "readme-section-64": 225,
+    "readme-section-64": 226,
     "readme-section-65": 226,
-    "readme-section-66": 226,
+    "readme-section-66": 227,
     "readme-section-67": 227,
-    "readme-section-68": 229,
-    "readme-section-69": 229,
+    "readme-section-68": 228,
+    "readme-section-69": 230,
     "readme-section-70": 230,
-    "readme-section-71": 230,
+    "readme-section-71": 231,
     "readme-section-72": 231,
-    "readme-section-73": 231,
-    "readme-section-74": 231,
-    "readme-section-75": 231,
-    "__total__": 231
+    "readme-section-73": 232,
+    "readme-section-74": 232,
+    "readme-section-75": 232,
+    "readme-section-76": 232,
+    "__total__": 232
   },
-  "outline_entries": 449,
-  "edition_scope": "Application release 3.3.7",
+  "outline_entries": 450,
+  "edition_scope": "Application release 3.3.10",
   "sources": [
     "src/bulk_delete.php",
     "src/bulk_delete_helpers.php",
@@ -856,18 +857,18 @@
     "209": "readme-columns",
     "210": "readme-columns",
     "211": "readme-columns",
-    "212": "readme-mixed",
+    "212": "readme-columns",
     "213": "readme-mixed",
     "214": "readme-mixed",
     "215": "readme-mixed",
-    "216": "readme-columns",
+    "216": "readme-mixed",
     "217": "readme-columns",
-    "218": "readme-mixed",
-    "219": "readme-columns",
+    "218": "readme-columns",
+    "219": "readme-mixed",
     "220": "readme-columns",
     "221": "readme-columns",
-    "222": "readme-mixed",
-    "223": "readme-columns",
+    "222": "readme-columns",
+    "223": "readme-mixed",
     "224": "readme-columns",
     "225": "readme-columns",
     "226": "readme-columns",
@@ -875,7 +876,8 @@
     "228": "readme-columns",
     "229": "readme-columns",
     "230": "readme-columns",
-    "231": "readme-columns"
+    "231": "readme-columns",
+    "232": "readme-columns"
   },
   "column_regions": {
     "3": {
@@ -1147,23 +1149,23 @@
       "bottom": 748
     },
     "212": {
-      "top": 138,
+      "top": 50,
       "bottom": 748
     },
     "213": {
-      "top": 151,
+      "top": 138,
       "bottom": 748
     },
     "214": {
-      "top": 164,
+      "top": 151,
       "bottom": 748
     },
     "215": {
-      "top": 190,
+      "top": 164,
       "bottom": 748
     },
     "216": {
-      "top": 50,
+      "top": 190,
       "bottom": 748
     },
     "217": {
@@ -1171,11 +1173,11 @@
       "bottom": 748
     },
     "218": {
-      "top": 125,
+      "top": 50,
       "bottom": 748
     },
     "219": {
-      "top": 50,
+      "top": 125,
       "bottom": 748
     },
     "220": {
@@ -1187,11 +1189,11 @@
       "bottom": 748
     },
     "222": {
-      "top": 151,
+      "top": 50,
       "bottom": 748
     },
     "223": {
-      "top": 50,
+      "top": 151,
       "bottom": 748
     },
     "224": {
@@ -1223,6 +1225,10 @@
       "bottom": 748
     },
     "231": {
+      "top": 50,
+      "bottom": 748
+    },
+    "232": {
       "top": 50,
       "bottom": 748
     }
@@ -1264,32 +1270,32 @@
       "width": 528.0
     },
     {
-      "page": 212,
+      "page": 213,
       "label": "Bridge maintains its own encrypted cache (https://proton.me/support/comprehensive-guide-to-bridge-se",
       "width": 528.0
     },
     {
-      "page": 213,
+      "page": 214,
       "label": "01 Keep the existing correspondence login, its two labels and confirmed routing in place. After the ",
       "width": 528.0
     },
     {
-      "page": 214,
+      "page": 215,
       "label": "03 Set DNR_DONOR_CORRESPONDENCE_FILE=./secrets/donor-correspondence.json in the primary host's priva",
       "width": 528.0
     },
     {
-      "page": 215,
+      "page": 216,
       "label": "\u2022 Automatic routing requires authenticated sender results by default. The bundled Proton Bridge adap",
       "width": 528.0
     },
     {
-      "page": 218,
+      "page": 219,
       "label": "Primary implementation references: Proton's pinned message metadata flags (https://github.com/Proton",
       "width": 528.0
     },
     {
-      "page": 222,
+      "page": 223,
       "label": "\u2022 DNR_INBOUND_REQUIRE_AUTHENTICATED_FROM and DNR_INBOUND_TRUSTED_AUTH_SERVERS: fail-closed automatic",
       "width": 528.0
     }
@@ -1311,10 +1317,10 @@
   },
   "readme_appendix": {
     "source": "README.md",
-    "sha256": "dbdb407d35d11df0ff6523c751024b5bc0d1a7f0e16b82d99dad13dff4dab5f5",
-    "bytes": 153222,
+    "sha256": "ce0e75720ed3ab00bf8b9ce91c197335168d6145c3e14858b4838e1b859c36a3",
+    "bytes": 155803,
     "start_page": 197,
-    "sections": 75,
+    "sections": 76,
     "attachment": "README.md"
   }
 }

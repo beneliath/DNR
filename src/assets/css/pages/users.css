@@ -142,13 +142,13 @@
             font-weight: var(--font-weight-semibold);
         }
         .account-status-active {
-            color: #067647;
+            color: var(--success);
         }
         .account-status-invited {
-            color: #175cd3;
+            color: var(--primary);
         }
         .account-status-inactive {
-            color: #b42318;
+            color: var(--danger);
         }
         .user-profile-summary {
             display: flex;

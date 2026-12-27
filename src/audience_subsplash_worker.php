@@ -22,39 +22,32 @@ function processSubsplashSync(mysqli $db, mixed $transport = null): int
             $store->transaction(function () use ($store, &$settings): void {
                 $state = subsplashCurrentRun($store,$settings);
                 if (!$state) return;
-                $stats = audienceJson((string)($state['stats_json'] ?? '{}'));
-                $checkpoint = $stats['checkpoint'] ?? [];
-                // Re-fetch older snapshots at the next authorized sync, without starting a paused schedule.
-                $incremental = $state['managed'] && ($checkpoint['version'] ?? null) === SUBSPLASH_SNAPSHOT_VERSION
-                    && preg_match('/^[a-f0-9]{32}$/D', (string)($checkpoint['run'] ?? ''))
-                    && isset($checkpoint['watermark'],$checkpoint['full_at'])
-                    && strtotime($checkpoint['watermark'].' UTC') !== false
-                    && strtotime($checkpoint['watermark'].' UTC') <= time()-60
-                    && strtotime($checkpoint['full_at'].' UTC') <= time()-60
-                    && strtotime($checkpoint['full_at'].' UTC') > time()-86400;
-                if ($incremental) {
-                    $baseline = $store->one('SELECT COUNT(*) n,COUNT(IF(amount>0 AND gross_cents IS NULL,1,NULL)) legacy
-                        FROM marketing_subsplash_gifts WHERE audience_id=? AND run_key=?', [$store->audienceId,$checkpoint['run']]);
-                    $incremental = !(int)$baseline['legacy'] && (int)$baseline['n'] === (int)($stats['downloaded'] ?? -1);
-                }
-                // Stamp the download at its start so a run spanning an upgrade cannot skip the backfill.
-                $stats['active_run'] = ['version'=>SUBSPLASH_SNAPSHOT_VERSION,'mode'=>$incremental?'incremental':'full','baseline'=>$incremental?$checkpoint['run']:null,
-                    'since'=>$incremental?gmdate('Y-m-d H:i:s',strtotime($checkpoint['watermark'].' UTC')-120):null,
-                    'full_at'=>$incremental?$checkpoint['full_at']:null];
-                $settings['stats_json'] = json_encode($stats,JSON_THROW_ON_ERROR);
-                $settings['run_key'] = bin2hex(random_bytes(16)); $settings['phase'] = 'donations';
-                $settings['page_number'] = 1; $settings['expected_total'] = null; $settings['first_total'] = 0;
-                $settings['started_at'] = gmdate('Y-m-d H:i:s', time()-60);
-                $store->write("UPDATE marketing_subsplash_state SET phase='donations',run_key=?,page_number=1,expected_total=NULL,first_total=0,started_at=?,stats_json=? WHERE audience_id=?", [$settings['run_key'],$settings['started_at'],$settings['stats_json'],$store->audienceId]);
-                foreach (['funds','schedules'] as $kind) $store->write("DELETE FROM marketing_giving_$kind WHERE audience_id=? AND published=0",[$store->audienceId]);
-                // Keep the last published snapshot until the replacement commits.
-                $store->write('DELETE FROM marketing_subsplash_gifts WHERE audience_id=? AND (? IS NULL OR run_key<>?)', [$store->audienceId,$checkpoint['run']??null,$checkpoint['run']??null]);
+                subsplashBeginDownload($store,$settings,$state);
             });
+            if ($settings['phase'] === 'idle') return 0;
         }
         if ($settings['phase'] === 'publish') {
             $store->transaction(function () use ($store,$settings): void {
                 $state = subsplashCurrentRun($store,$settings);
-                if ($state) subsplashPublish($store,$state);
+                if (!$state) return;
+                // A People merge need not update the donation timestamps. Re-read
+                // both gift partitions once before publishing a newly seen merge.
+                // Only Giving can confirm the surviving owner of each gift.
+                $stats = audienceJson($state['stats_json'] ?? '{}');
+                if (($stats['active_run']['mode'] ?? '') === 'incremental') {
+                    $merged = $store->all("SELECT p.id FROM marketing_subsplash_profiles p
+                        WHERE p.audience_id=? AND p.run_key=? AND p.reason=?
+                        AND EXISTS (SELECT 1 FROM marketing_subsplash_gifts g WHERE g.audience_id=p.audience_id
+                            AND g.run_key=p.run_key AND g.profile_id=p.remote_id AND g.amount>0 AND g.reason='')",
+                        [$store->audienceId,$state['run_key'],SUBSPLASH_PROFILE_ISSUES['merged']]);
+                    foreach ($merged as $profile) {
+                        if (($stats['unmatched_profiles'][$profile['id']] ?? null) !== 'merged') {
+                            subsplashBeginDownload($store,$settings,$state,true);
+                            return;
+                        }
+                    }
+                }
+                subsplashPublish($store,$state);
             });
             return 1;
         }
@@ -130,12 +123,19 @@ function processSubsplashSync(mysqli $db, mixed $transport = null): int
                     throw new SubsplashException("Subsplash omitted {$missing} of ".count($profiles)." requested donor profiles. Giving history was retained. Retry the sync or check People access.");
                 }
                 foreach ($profiles as $profile) {
-                    $reason = ''; $data = ['email'=>'','first_name'=>'','last_name'=>''];
+                    $data = ['email'=>'','first_name'=>'','last_name'=>''];
                     $row = $byId[$profile['remote_id']];
                     $email = strtolower(trim((string)($row['email'] ?? '')));
-                    if (!in_array($row['status'] ?? '', ['active','archived'], true)) $reason = 'The donor profile is merged, removed, or restricted in Subsplash.';
-                    elseif ($profile['linked_at'] === null && (!filter_var($email,FILTER_VALIDATE_EMAIL) || strlen($email)>254)) $reason = 'The donor has no valid primary email in Subsplash.';
-                    else $data = ['email'=>$email,'first_name'=>mb_substr((string)($row['first_name'] ?? ''),0,100),'last_name'=>mb_substr((string)($row['last_name'] ?? ''),0,100)] + subsplashProfileDetails($row);
+                    $reason = match ($row['status']) {
+                        'active','archived' => '',
+                        'merged','gdpr' => SUBSPLASH_PROFILE_ISSUES[$row['status']],
+                        default => SUBSPLASH_PROFILE_ISSUES['restricted'],
+                    };
+                    if ($reason === '') {
+                        if (strlen($email)>254 || !filter_var($email,FILTER_VALIDATE_EMAIL)) $email = '';
+                        $data = ['email'=>$email,'first_name'=>mb_substr((string)($row['first_name'] ?? ''),0,100),
+                            'last_name'=>mb_substr((string)($row['last_name'] ?? ''),0,100)] + subsplashProfileDetails($row);
+                    }
                     $store->write('UPDATE marketing_subsplash_profiles SET profile_ciphertext=?,reason=? WHERE id=?', [ApplicationKey::seal(json_encode($data,JSON_THROW_ON_ERROR)),$reason,$profile['id']]);
                 }
             } else {
@@ -177,6 +177,38 @@ function processSubsplashSync(mysqli $db, mixed $transport = null): int
         }
         return 0;
     } finally { $db->query("DO RELEASE_LOCK('marketing_subsplash_sync')"); }
+}
+
+/** Start or replace a staged download with settings and state locked. */
+function subsplashBeginDownload(AudienceStore $store, array &$settings, array $state, bool $forceFull = false): void
+{
+    $stats = audienceJson((string)($state['stats_json'] ?? '{}'));
+    $checkpoint = $stats['checkpoint'] ?? [];
+    // Re-fetch older snapshots at the next authorized sync, without starting a paused schedule.
+    $incremental = !$forceFull && $state['managed'] && ($checkpoint['version'] ?? null) === SUBSPLASH_SNAPSHOT_VERSION
+        && preg_match('/^[a-f0-9]{32}$/D', (string)($checkpoint['run'] ?? ''))
+        && isset($checkpoint['watermark'],$checkpoint['full_at'])
+        && strtotime($checkpoint['watermark'].' UTC') !== false
+        && strtotime($checkpoint['watermark'].' UTC') <= time()-60
+        && strtotime($checkpoint['full_at'].' UTC') <= time()-60
+        && strtotime($checkpoint['full_at'].' UTC') > time()-86400;
+    if ($incremental) {
+        $baseline = $store->one('SELECT COUNT(*) n,COUNT(IF(amount>0 AND gross_cents IS NULL,1,NULL)) legacy
+            FROM marketing_subsplash_gifts WHERE audience_id=? AND run_key=?', [$store->audienceId,$checkpoint['run']]);
+        $incremental = !(int)$baseline['legacy'] && (int)$baseline['n'] === (int)($stats['downloaded'] ?? -1);
+    }
+    // Stamp the download at its start so a run spanning an upgrade cannot skip the backfill.
+    $stats['active_run'] = ['version'=>SUBSPLASH_SNAPSHOT_VERSION,'mode'=>$incremental?'incremental':'full','baseline'=>$incremental?$checkpoint['run']:null,
+        'since'=>$incremental?gmdate('Y-m-d H:i:s',strtotime($checkpoint['watermark'].' UTC')-120):null,
+        'full_at'=>$incremental?$checkpoint['full_at']:null];
+    $settings['stats_json'] = json_encode($stats,JSON_THROW_ON_ERROR);
+    $settings['run_key'] = bin2hex(random_bytes(16)); $settings['phase'] = 'donations';
+    $settings['page_number'] = 1; $settings['expected_total'] = null; $settings['first_total'] = 0;
+    $settings['started_at'] = gmdate('Y-m-d H:i:s', time()-60);
+    $store->write("UPDATE marketing_subsplash_state SET phase='donations',run_key=?,page_number=1,expected_total=NULL,first_total=0,started_at=?,stats_json=? WHERE audience_id=?", [$settings['run_key'],$settings['started_at'],$settings['stats_json'],$store->audienceId]);
+    foreach (['funds','schedules'] as $kind) $store->write("DELETE FROM marketing_giving_$kind WHERE audience_id=? AND published=0",[$store->audienceId]);
+    // Keep the last published snapshot until the replacement commits.
+    $store->write('DELETE FROM marketing_subsplash_gifts WHERE audience_id=? AND (? IS NULL OR run_key<>?)', [$store->audienceId,$checkpoint['run']??null,$checkpoint['run']??null]);
 }
 
 /** Settings edits invalidate old worker responses without holding row locks during HTTP. */

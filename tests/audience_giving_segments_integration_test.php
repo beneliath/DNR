@@ -49,6 +49,80 @@ try {
 } finally {
     $db->rollback();
 }
+$db->begin_transaction();
+try {
+    $baseline = givingDashboard($store,$march)['manualRecurring']['monthly'];
+    $manualRule = ['field'=>'giving:manual_recurring','operator'=>'as_of','value'=>'2026-04-03','timezone'=>'America/Chicago'];
+    $member = $people['never'];
+    $oneTime = static function(string $when, int $gross=1050) use ($store,$member): void {
+        $store->write("INSERT INTO marketing_donations
+            (contact_id,donated_at,amount,source,actor_label,frequency,gross_cents,fee_cents)
+            VALUES (?,?,'10.00','Manual Entry','Giving test','one_time',?,?)",[$member,$when,$gross,$gross-1000]);
+    };
+    $first = new DateTimeImmutable('2025-04-01', $march['today']->getTimezone());
+    for ($i=0; $i<11; ++$i) $oneTime(audienceGivingRuleInstant($first->modify("+$i months")));
+    $oneTime('2025-04-01 04:59:59'); // Still March 2025 in Chicago.
+    $oneTime('2025-04-12 12:00:00', 1051);
+    $oneTime('2026-04-01 05:00:00'); // The current month is incomplete.
+    givingRuleExpect(givingDashboard($store,$march)['manualRecurring']['monthly']===$baseline,
+        'Extra payments cannot replace a missing month or cross the local year boundaries');
+    $match($manualRule, []);
+    foreach (['quarterly','annually'] as $frequency) $match(['operator'=>$frequency]+$manualRule,['never']);
+    $oneTime('2026-04-01 04:59:59'); // Last second of March 2026.
+    $match($manualRule, ['never']);
+    $match(['timezone'=>'UTC'] + $manualRule, []);
+    $daily = givingWindow(['range'=>'today','scope'=>'audience'],$march['now']);
+    $manual = givingDashboard($store,$daily)['manualRecurring']['monthly'];
+    givingRuleExpect($manual['count']===$baseline['count']+1 && $manual['forecast']===$baseline['forecast']+13651,
+        'A qualifying donor contributes every gross cent in the twelve complete months regardless of report dates');
+    $badged = static function() use ($store,$march,$member): bool {
+        $rows = givingTrendGifts($store,$march,'2026-03-31','gross')['gifts'];
+        return (array_column($rows,'manual_frequency','contact_id')[$member] ?? null)==='monthly';
+    };
+    givingRuleExpect($badged(),'The gift list identifies the same manually recurring donor as the projection');
+    $store->write("UPDATE marketing_donations SET frequency='recurring' WHERE contact_id=? AND gross_cents=1051",[$member]);
+    $match($manualRule, []);
+    $store->write("UPDATE marketing_donations SET frequency='one_time' WHERE contact_id=? AND gross_cents=1051",[$member]);
+    $store->write("INSERT INTO marketing_giving_schedules (audience_id,run_key,remote_id,contact_id,status,cadence,published)
+        VALUES (1,?,UUID(),?,'active','FREQ=MONTHLY',1)",[$suffix,$member]);
+    givingRuleExpect(givingDashboard($store,$march)['manualRecurring']['monthly']===$baseline && !$badged(),
+        'An active automatic schedule prevents double counting and removes the manual badge');
+    $match($manualRule, []);
+    $store->write("UPDATE marketing_giving_schedules SET status='canceled' WHERE contact_id=?",[$member]);
+    $match($manualRule, ['never']);
+} finally {
+    $db->rollback();
+}
+$db->begin_transaction();
+try {
+    $before = givingDashboard($store,$march)['manualRecurring'];
+    $checkFrequency = static function(array $included, int $amount) use ($store,$march,$match,$manualRule,$before,$member): void {
+        $dashboard = givingDashboard($store,$march)['manualRecurring'];
+        $gifts = givingTrendGifts($store,$march,'2026-03-31','net')['gifts'];
+        givingRuleExpect(array_column($gifts,'manual_frequency','contact_id')[$member]===($included[0] ?? null),
+            'The badge uses the most frequent qualifying pattern, regardless of projection settings');
+        foreach (['as_of'=>'monthly','quarterly'=>'quarterly','annually'=>'annually'] as $op=>$frequency) {
+            $eligible = in_array($frequency,$included,true);
+            $match(['operator'=>$op]+$manualRule,$eligible ? ['never'] : []);
+            givingRuleExpect($dashboard[$frequency]['count']===$before[$frequency]['count']+(int)$eligible
+                && $dashboard[$frequency]['forecast']===$before[$frequency]['forecast']+($eligible ? $amount : 0),
+                'Dashboard, link and forecast agree for '.$frequency);
+        }
+    };
+    $oneTime('2026-04-01 04:59:59',1011);
+    $checkFrequency([],1011);
+    $oneTime('2024-04-01 05:00:00',5600); // First instant of the prior year in Chicago.
+    $checkFrequency(['annually'],1011);
+    $oneTime('2025-04-01 05:00:00',1022);
+    $checkFrequency(['annually'],2033);
+    $oneTime('2025-07-01 05:00:00',1033);
+    $oneTime('2025-10-01 05:00:00',1044);
+    $checkFrequency(['quarterly','annually'],4110);
+    $store->write("UPDATE marketing_donations SET frequency='recurring' WHERE contact_id=? AND gross_cents=1022",[$member]);
+    $checkFrequency([],0);
+} finally {
+    $db->rollback();
+}
 $store->write("UPDATE marketing_donations SET payment_method='card' WHERE contact_id=? AND amount=150",[$people['alpha']]);
 $store->write("UPDATE marketing_donations SET payment_method='check',gross_cents=amount*100,fee_cents=0 WHERE contact_id=? AND amount<150",[$people['alpha']]);
 $store->write("UPDATE marketing_donations SET payment_method='card' WHERE contact_id=?",[$people['beta']]);

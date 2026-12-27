@@ -211,12 +211,16 @@ html.dark-mode .dashboard-page {
     align-items: start;
 }
 
-/* Share header and list heights, including when only one heading has pagination. */
+/* Align the panels and headings, even when only one heading has pagination. */
 .dashboard-attention-grid > .dashboard-panel {
     display: grid;
     grid-row: span 2;
     grid-template-rows: subgrid;
     row-gap: 0;
+}
+
+.dashboard-attention-list {
+    align-self: start;
 }
 
 .dashboard-panel {
@@ -281,6 +285,7 @@ html body .dashboard-panel-heading > a.dashboard-panel-button:focus-visible {
 
 .dashboard-record-list,
 .dashboard-attention-list {
+    --dashboard-divider: 1px;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -293,12 +298,19 @@ html body .dashboard-panel-heading > a.dashboard-panel-button:focus-visible {
     justify-content: space-between;
     gap: 16px;
     padding: 15px 22px;
-    border-bottom: 1px solid var(--border);
 }
 
-.dashboard-record-list > li:last-child,
-.dashboard-attention-list > li:last-child {
-    border-bottom: 0;
+/* Keep dividers in the gaps so a full row never doubles the list outline. */
+:is(.dashboard-record-list, .dashboard-attention-list) > li:not([hidden]) ~ li {
+    margin-top: var(--dashboard-divider);
+}
+
+:is(.dashboard-record-list, .dashboard-attention-list) > li:not([hidden]) ~ li::before {
+    content: "";
+    position: absolute;
+    inset: auto 0 100%;
+    height: var(--dashboard-divider);
+    background: var(--border);
 }
 
 .dashboard-record-list > li:hover,
@@ -339,12 +351,13 @@ html:not(.dark-mode) .dashboard-task-list > li.task-row-today {
 }
 
 .dashboard-page :is(.dashboard-record-list, .dashboard-attention-list) > li {
+    position: relative;
     box-sizing: border-box;
     min-height: var(--dashboard-row-height, 0px);
 }
 
 .dashboard-page .dashboard-row-window {
-    max-height: var(--dashboard-row-window-height, 400px);
+    max-height: calc(var(--dashboard-row-window-height, 400px) + 3 * var(--dashboard-divider));
     overflow-y: auto;
     overscroll-behavior-y: contain;
     scrollbar-gutter: stable;
@@ -500,7 +513,6 @@ html:not(.dark-mode) .dashboard-task-list > li.task-row-today {
 
 .dashboard-attention-list > li {
     padding: 15px 22px;
-    border-bottom: 1px solid var(--border);
     overflow-wrap: anywhere;
 }
 

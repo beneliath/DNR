@@ -83,7 +83,7 @@
 </section>
 <?php require __DIR__.'/subsplash-activity.php'; ?>
 <details id="skipped" class="audience-panel subsplash-issues"<?= $issues || !empty($issuePage['search'])?'':' hidden' ?><?= isset($_GET['issue_search'])?' open':'' ?>><summary>Skipped Donation Details <span data-subsplash-skipped-count>(<?= number_format($progress['skipped']) ?>)</span></summary>
-    <p>These donations are part of the excluded total. No action is required in MessageMonkey. If the donor or donation information is incorrect, correct it in Subsplash and sync again.</p>
+    <p>These donations are excluded from Connection histories. Processed gifts without a match still count on the Giving Dashboard when non-attributable gifts are shown. No action is required in MessageMonkey. Correct any errors in Subsplash and sync again.</p>
     <p>Showing records from the last completed sync.</p>
     <form method="get" class="audience-actions" action="audience.php#skipped">
         <input type="hidden" name="view" value="subsplash">

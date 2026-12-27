@@ -52,8 +52,8 @@ require dirname(__DIR__) . '/report-email-header.php';
                 </td></tr>
                 <tr><td class="content-padding" bgcolor="#f8f9fd" style="padding:15px 22px;border-top:1px solid #e1e4f0;border-radius:0 0 15px 15px">
                     <table role="presentation" width="100%" style="width:100%;table-layout:fixed"><tr>
-                        <?php foreach (['Total Cleaned','Total Archived'] as $label): ?>
-                            <td class="mobile-column" style="<?= $label === 'Total Cleaned' ? 'padding-right:22px' : 'padding-left:22px' ?>">
+                        <?php foreach (['Total Cleaned','No Email Address','Total Archived'] as $label): ?>
+                            <td class="mobile-column" style="<?= $label === 'Total Archived' ? '' : 'padding-right:18px' ?>">
                                 <table role="presentation" width="100%" style="width:100%"><tr>
                                     <td style="color:#555e7b;font-size:13px;line-height:1.6"><?= $h($label) ?></td>
                                     <td align="right" style="color:#1c203b;font-size:15px;font-weight:700"><?= number_format($audienceTotals[$label]) ?></td>
