@@ -74,5 +74,14 @@ givingRuleExpect($params === ['card','2026-03-08 06:00:00','2026-03-09 05:00:00'
 givingRuleExpect(count($params)===4 && array_slice($params,0,2)===array_slice($params,2), 'Pending and posted gift dates use the same bounds');
 givingRuleReject(['value'=>'wire']+$payment);
 givingRuleReject(['operator'=>'all']+$payment);
-givingRuleExpect(count(array_filter($givingCatalog, fn($field)=>$field['section'] === 'Giving')) === 15, 'All requested giving filters are available');
+$unthanked = ['field'=>'giving:unthanked','operator'=>'gross','period'=>'between',
+    'start_date'=>'2026-03-08','end_date'=>'2026-03-08','timezone'=>'America/Chicago'];
+[$sql,$params] = audienceCompileRules($unthanked,$givingCatalog);
+givingRuleExpect($params === [$letterParams[0], ...$letterParams] && str_contains($sql,'gd.fee_cents IS NOT NULL'),
+    'Find outstanding posted gifts in the selected local days with the requested fee coverage.');
+[$sql,$params] = audienceCompileRules(['period'=>'last_days','days'=>'7','operator'=>'net']+$unthanked,$givingCatalog);
+givingRuleExpect($params===[7,7] && !str_contains($sql,'gd.fee_cents'), 'Rolling follow-up filters use the same lookback for matching and display.');
+givingRuleReject(['operator'=>'between'] + $unthanked);
+givingRuleReject(['period'=>'all'] + $unthanked);
+givingRuleExpect(count(array_filter($givingCatalog, fn($field)=>$field['section'] === 'Giving')) === 16, 'All requested giving filters are available');
 echo "Giving rule validation checks passed: $givingRuleChecks\n";

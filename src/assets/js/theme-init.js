@@ -24,6 +24,11 @@
     const key = user ? defaultKey + ':' + screen() : defaultKey;
     const system = window.matchMedia?.('(prefers-color-scheme: dark)');
     let temporary;
+    // Give the browser the right canvas color before the page styles arrive.
+    function applyTheme(dark) {
+        root.classList.toggle('dark-mode', dark);
+        root.style.colorScheme = dark ? 'dark' : 'light';
+    }
     function syncTheme() {
         let saved = temporary;
         try {
@@ -31,12 +36,14 @@
             // A screen choice takes precedence over the user's default, then the old browser preference.
             if (user && !saved) saved = localStorage.getItem(defaultKey) || localStorage.getItem('theme');
         } catch { /* Follow the system preference when storage is unavailable. */ }
-        root.classList.toggle('dark-mode', saved === 'dark' || (saved !== 'light' && !!system?.matches));
+        applyTheme(saved === 'dark' || (saved !== 'light' && !!system?.matches));
     }
     syncTheme();
 
     window.toggleTheme = function ({allScreens = false} = {}) {
-        const value = root.classList.toggle('dark-mode') ? 'dark' : 'light';
+        const dark = !root.classList.contains('dark-mode');
+        applyTheme(dark);
+        const value = dark ? 'dark' : 'light';
         try {
             localStorage.setItem(allScreens ? defaultKey : key, value);
             if (allScreens && user) {

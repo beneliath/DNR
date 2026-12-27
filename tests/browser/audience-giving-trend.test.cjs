@@ -28,7 +28,7 @@ function fixture(period) {
             'scripts'=>['assets/js/audience.min.js']]);
         echo '<body class="audience-app" data-mm-workspace="workspace"><main class="audience-content">
             <div class="analytics-workspace giving-dashboard"><section class="analytics-card">
-            <header><h2>Giving Over Time</h2><span>'.($monthly ? 'Monthly' : 'Daily').' · USD</span></header>';
+            <header><h2>Giving Over Selected Time</h2><span>'.($monthly ? 'Monthly' : 'Daily').' · USD</span></header>';
         echo '<div class="giving-chart-view" data-giving-basis="'.$basis.'">';
         require 'src/templates/audience/giving-trend.php';
         echo '</div>';
@@ -181,7 +181,7 @@ function fixture(period) {
             assert.equal(await missing.getAttribute('title'),'No Email Address');
             const missingBox = await missing.boundingBox();
             assert.ok(manualBox.x + manualBox.width < missingBox.x && missingBox.x + missingBox.width < manualLink.x);
-            const envelope = row.getByRole('img',{name:/Thank-you email sent to this donor during the selected period/});
+            const envelope = row.getByRole('img',{name:/Thank-you email sent after this gift/});
             assert.equal(await dialog.locator('tbody .giving-thanked-badge').count(),1);
             assert.ok(await envelope.locator('svg').isVisible());
             assert.ok(await key.locator('.giving-thanked-badge svg').isVisible());

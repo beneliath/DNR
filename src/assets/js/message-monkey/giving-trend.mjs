@@ -106,7 +106,7 @@ export function initializeGivingTrend() {
                     name.textContent = gift.name;
                 }
                 if (gift.no_email) name.prepend(giftBadge(noEmail, 'No Email Address'));
-                else if (gift.thanked) name.prepend(giftBadge(thanked, 'Thank-you email sent to this donor during the selected period'));
+                else if (gift.thanked) name.prepend(giftBadge(thanked, 'Thank-you email sent after this gift'));
                 if (gift.recurring) name.prepend(giftBadge(recurring, 'Recurring gift'));
                 else if (manual.has(gift.manual_frequency)) {
                     const icon = manual.get(gift.manual_frequency);

@@ -3,7 +3,7 @@ require_once dirname(__DIR__) . '/manual-example.php';
 $manualExamples = [
     'subsplash-sync' => ['subsplash-activity', 'Hourly Requests and Last Completed Sync'],
     'giving-dashboard' => ['giving-dashboard', 'Summary Cards, Pending ACH and Last Successful Sync'],
-    'giving-charts' => ['giving-hover', 'Giving Over Time with Show Comparison On'],
+    'giving-charts' => ['giving-hover', 'Giving Over Selected Time with Show Comparison On'],
     'giving-goals' => ['giving-goals', 'Monthly and Annual Net Goals Below the Period Controls'],
     'giving-donors' => ['giving-donors', 'Donor Statistics and Appreciation with the New Donors List'],
     'giving-thanks' => ['giving-thanks', 'Five Thank You Emails Sent to Four Donors'],

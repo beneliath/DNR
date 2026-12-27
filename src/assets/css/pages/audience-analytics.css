@@ -263,7 +263,7 @@ html:has(.analytics-report-layout){scrollbar-gutter:stable}
 .giving-cards.giving-donor-cards{display:flex;flex-wrap:wrap;gap:10px}
 .giving-donor-cards>.giving-summary-item{flex:1 1 0;--card-pad:14px;container:growth-card/inline-size}
 /* Reserve room for the longer follow-up label without crowding the second card on phones. */
-.giving-donor-cards>.giving-follow-up{flex-basis:32px;min-width:min(230px,51%)}
+.giving-donor-cards>.giving-follow-up{flex-basis:32px;min-width:min(270px,40%)}
 /* Wrap six cards into two rows of three, or seven into four and three. */
 @container giving-dashboard (max-width:970px){
     .giving-donor-cards>.giving-summary-item{flex-basis:28%}
@@ -273,6 +273,7 @@ html:has(.analytics-report-layout){scrollbar-gutter:stable}
 }
 @container giving-dashboard (max-width:620px){
     .giving-donor-cards>.giving-summary-item{flex-basis:45%}
+    .giving-donor-cards>.giving-follow-up{min-width:min(230px,51%)}
     .giving-donor-cards>:nth-child(5):nth-last-child(3){flex-basis:100%}
 }
 @container giving-dashboard (max-width:325px){

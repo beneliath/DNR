@@ -38,7 +38,7 @@ $giftsUrl = $url(['view'=>'analytics','section'=>'giving','api'=>'trend_gifts','
         <div class="giving-gift-footer">
             <p class="audience-help">Lifetime giving includes all posted net gifts for each donor. Pending ACH payments are excluded.</p>
             <a class="audience-button giving-segment-unthanked" target="_blank" rel="noopener" hidden
-                aria-description="Open matching connections in a new tab for donors shown here with no thank-you email during the selected period">Segment Unthanked <span aria-hidden="true">↗</span></a>
+                aria-description="Open Connections in a new tab for donors with a posted gift shown here that still needs a thank-you">Segment Unthanked <span aria-hidden="true">↗</span></a>
         </div>
     </div>
 </dialog>

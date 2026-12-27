@@ -161,7 +161,7 @@ try {
         'Thank-you emails from a later day in the range count for earlier gifts and leave no segment when everyone was thanked.');
     $onlySeven = givingWindow(['range'=>'custom','start'=>'2026-03-07','end'=>'2026-03-07'],$march);
     $isolated = array_column(givingTrendGifts($s,$onlySeven,'2026-03-07','net')['gifts'],'thanked','contact_id');
-    subsplashExpect(!$isolated[$ids[4]] && $isolated[$ids[2]], 'Thank-you badges respect the local date boundaries of the selected range.');
+    subsplashExpect($isolated[$ids[4]] && $isolated[$ids[2]], 'An earlier report still credits thank-you emails sent after its end date.');
     subsplashExpect($report['donorShares']===['first'=>33.3,'returning'=>66.7,'retained'=>33.3,'reactivated'=>33.3,'other'=>0.0,'lapsed'=>66.7,'needs_thanks'=>33.3,'unmatched_pending'=>0.0],
         'Lapsed share uses prior donors. Only two current donors were thanked despite repeat emails.');
     subsplashExpect($report['cohorts']['needs_thanks']===[$ids[1]] && $report['cohorts']['reactivated']===[$ids[1]]
@@ -190,14 +190,65 @@ try {
         subsplashExpect($matchIds===$expectedIds,"The $cohort link returns the matching archived and active donors.");
     }
     subsplashExpect($sent['total']===13 && count($sent['rows'])===3 && $sent['uniqueDonors']===2
-        && $sent['percentages']===['all'=>66.7,'first'=>100.0,'returning'=>50.0,'retained'=>100.0,'reactivated'=>0.0,'other'=>null,'lapsed'=>50.0]
+        && $sent['percentages']===['all'=>66.7,'first'=>100.0,'returning'=>50.0,'retained'=>100.0,'reactivated'=>0.0,'other'=>null,'lapsed'=>100.0]
         && $sent['percentages']===givingDashboard($s,$day)['thankYouEmails']['percentages'],
-        'Count each donor once per group across all email pages, including prior-period donors thanked in the selected period.');
+        'Count fully thanked donors once per group across email pages. Lapsed donors use gifts in the comparison period.');
     $gift = ['field'=>'giving:date','operator'=>'between','value'=>'2026-03-08','end_date'=>'2026-03-08','timezone'=>'America/Chicago'];
     $missing = ['field'=>'giving:thank_you','operator'=>'not_between']+$gift;
     [$where,$params] = $s->where(['archived'=>'all'],['match'=>'all','rules'=>[$gift,$missing]]);
     subsplashExpect(array_map('intval',array_column($s->all("SELECT c.id FROM marketing_contacts c WHERE $where",$params),'id'))===[$ids[1]],
         'Only current donors without a sent thank-you are listed. Inbound messages do not count.');
+
+    // This donor already has surplus letters in March. Neither those nor a
+    // same-instant letter can be used for a new April gift.
+    $donor = $ids[3];
+    $sendThanks = static function(string $at) use ($s,$donor,$expected): void {
+        $s->recordDonorCorrespondence(
+            ['contact'=>$donor,'email'=>$expected[$donor]['email'],'verified'=>true,
+                'id'=>'<gift-'.bin2hex(random_bytes(8)).'@example.test>','key'=>random_bytes(32)],
+            ['subject'=>'Thank you','sender_name'=>'','sender_address'=>'gratitude@example.test'],false,'Fixture',$at);
+    };
+    $s->write("INSERT INTO marketing_donations (contact_id,donated_at,amount,source,actor_label,gross_cents,fee_cents)
+        VALUES (?,'2026-04-10 12:00:00',10,'Import','Fixture',1100,100),
+               (?,'2026-04-10 13:00:00',20,'Import','Fixture',NULL,NULL)",[$donor,$donor]);
+    $april = givingWindow(['range'=>'custom','start'=>'2026-04-10','end'=>'2026-04-10'],new DateTimeImmutable('2026-04-14 12:00:00',$zone));
+    $sendThanks('2026-04-10 11:59:59');
+    $sendThanks('2026-04-10 12:00:00');
+    $detail = givingTrendGifts($s,$april,'2026-04-10','net');
+    subsplashExpect(array_column($detail['gifts'],'thanked')===[false,false],
+        'Thank-you mail must be strictly later than the posted gift.');
+    $assertUnthanked($detail,[$donor]);
+    $sendThanks('2026-04-11 14:00:00');
+    $detail = givingTrendGifts($s,$april,'2026-04-10','net');
+    $partial = givingDashboard($s,$april);
+    subsplashExpect(array_column($detail['gifts'],'thanked')===[true,false]
+        && $partial['cohorts']['needs_thanks']===[$donor] && $partial['thankYouEmails']['uniqueDonors']===0,
+        'One later email covers only the newest outstanding gift. The donor still needs a thank-you.');
+    $assertUnthanked($detail,[$donor]);
+    $grossDetail = givingTrendGifts($s,$april,'2026-04-10','gross');
+    subsplashExpect(array_column($grossDetail['gifts'],'thanked')===[false], 'The gross chart cannot reuse a letter assigned to a net-only gift.');
+    $assertUnthanked($grossDetail,[$donor]);
+    $sendThanks('2026-04-12 14:00:00');
+    $complete = givingDashboard($s,$april);
+    $detail = givingTrendGifts($s,$april,'2026-04-10','net');
+    subsplashExpect(array_column($detail['gifts'],'thanked')===[true,true] && $detail['unthanked_url']===null
+        && !$complete['cohorts']['needs_thanks'] && $complete['thankYouEmails']['uniqueDonors']===1
+        && $complete['thankYouEmails']['total']===2, 'The second letter covers the older gift without changing the sent-date report.');
+    [$where,$params]=$s->where(['archived'=>'all'],givingUnthankedRule($april));
+    subsplashExpect(!$s->all("SELECT c.id FROM marketing_contacts c WHERE $where",$params),'A saved follow-up filter updates after each gift has a match.');
+
+    // Two late-arriving gifts belong before the second letter, outside the original report.
+    $s->write("INSERT INTO marketing_donations (contact_id,donated_at,amount,source,actor_label)
+        VALUES (?,'2026-04-12 13:59:59.999999',30,'Import','Fixture'),
+               (?,'2026-04-12 13:59:59.999999',40,'Import','Fixture')", [$donor,$donor]);
+    $detail = givingTrendGifts($s,$april,'2026-04-10','net');
+    subsplashExpect(array_column($detail['gifts'],'thanked')===[true,false],
+        'A newer gift outside the report has priority over an older outstanding gift inside it.');
+    $assertUnthanked($detail,[$donor]);
+    $later = givingWindow(['range'=>'custom','start'=>'2026-04-12','end'=>'2026-04-12'],$april['now']);
+    $ties = givingTrendGifts($s,$later,'2026-04-12','net')['gifts'];
+    subsplashExpect(array_column($ties,'thanked')===[true,false] && $ties[0]['donation_id']>$ties[1]['donation_id'],
+        'A letter one microsecond later covers just the higher ID of two simultaneous gifts.');
 } finally { $db->rollback(); }
 $until = strtotime('2026-12-14 21:30:00 UTC');
 subsplashExpect(subsplashDonationChart($s,strtotime('2026-01-02 UTC'),$zone)['bins']===array_fill(0,90,0),
@@ -652,7 +703,7 @@ $achMember=static function(string $method,string $basis='net')use($s,$achContact
     return (bool)$s->one("SELECT c.id FROM marketing_contacts c WHERE c.id=? AND $where",[$achContact,...$params]);
 };
 subsplashExpect($achMember('any') && $achMember('ach') && $achMember('ach','gross') && !$achMember('card'),
-    'The pending-only connection belongs to Donations and both ACH segments.');
+    'The pending-only connection belongs to Gifts and both ACH segments.');
 subsplashExpect(count($pendingRowsForContact)===1 && $pendingRowsForContact[0]['method']==='ACH (pending)'
     && $pendingRowsForContact[0]['net']==='$500.00' && $pendingRowsForContact[0]['gross']==='$505.05'
     && $pendingRowsForContact[0]['donation_id']===null && $pendingRowsForContact[0]['lifetime']==='$0.00',

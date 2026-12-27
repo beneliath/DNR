@@ -18,11 +18,12 @@
     visibility: visible;
 }
 .page-loading-indicator::before {
+    --ring: var(--audience-border, var(--border, GrayText));
     content: "";
     width: 1rem;
     height: 1rem;
-    border: 0.16rem solid var(--audience-border, var(--border, GrayText));
-    border-top-color: var(--audience-primary, var(--primary, Highlight));
+    border: 0.16rem solid;
+    border-color: var(--audience-primary, var(--primary, Highlight)) var(--ring) var(--ring);
     border-radius: 50%;
     animation: page-loading-spin 750ms linear infinite;
 }

@@ -118,6 +118,7 @@ function audienceRuleCatalog(array $fields, array $tags, array $groups,array $ca
         'history' => ['Giving History', 'giving_history'],
         'schedule' => ['Recurring Giving', 'giving_schedule'],
         'thank_you' => ['Thank You Email Sent Date', 'giving_thank_you_date'],
+        'unthanked' => ['Gifts Needing a Thank-You', 'giving_unthanked', 'required'],
     ] as $key => $definition) $catalog['giving:'.$key] = ['label'=>$definition[0], 'kind'=>$definition[1], 'section'=>'Giving', 'giving_period'=>$definition[2] ?? null, 'default_timezone'=>userDisplayTimezoneName()];
     $catalog['giving:payment_method']['options'] = ['any'=>'Any Method'] + GIVING_PAYMENT_METHODS;
     return $catalog;
@@ -131,6 +132,7 @@ function audienceRuleOperators(string $kind): array
         'giving_activity' => ['between'=>'gave within dates','not_between'=>'did not give within dates',
             'before'=>'gave before','not_before'=>'did not give before'],
         'giving_payment_method' => ['net'=>'is (Net)', 'gross'=>'is (Gross with fee details)'],
+        'giving_unthanked' => ['net'=>'any posted gift', 'gross'=>'posted gift with fee details'],
         'giving_thank_you_date' => audienceRuleOperators('giving_date') + ['not_between'=>'none sent within dates'],
         'giving_recency' => audienceRuleOperators('giving_date') + ['older_days'=>'is more than (days) ago'],
         'giving_money' => ['gt'=>'is greater than', 'gte'=>'is at least', 'lt'=>'is less than', 'lte'=>'is at most', 'is'=>'is', 'is_not'=>'is not'],

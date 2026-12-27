@@ -59,6 +59,13 @@ function givingThankYouRule(array $w, string $operator): array
         'end_date'=>$w['end']->format('Y-m-d'),'timezone'=>$w['today']->getTimezone()->getName()];
 }
 
+function givingUnthankedRule(array $w, string $basis = 'net'): array
+{
+    return ['field'=>'giving:unthanked','operator'=>$basis,'period'=>'between',
+        'start_date'=>$w['start']->format('Y-m-d'),'end_date'=>$w['end']->format('Y-m-d'),
+        'timezone'=>$w['today']->getTimezone()->getName()];
+}
+
 /** Connection filters use the same calendar and pending ACH eligibility as the dashboard. */
 function givingCohortRules(array $w): array
 {
@@ -77,7 +84,7 @@ function givingCohortRules(array $w): array
         'reactivated'=>[$current,['operator'=>'not_between']+$prior,$before($prior)],
         'other'=>[$current,$before($current),['operator'=>'not_between']+$prior,$before($prior,'not_before')],
         'thank_you'=>[givingThankYouRule($w,'between')],
-        'needs_thanks'=>[['field'=>'giving:date']+$current,givingThankYouRule($w,'not_between')],
+        'needs_thanks'=>[givingUnthankedRule($w)],
     ];
 }
 
@@ -343,8 +350,12 @@ function givingTrendGifts(AudienceStore $store, array $w, string $bin, string $b
         $source AND d.donated_at>=? AND d.donated_at<? $grossOnly
         ORDER BY d.donated_at DESC,c.last_name,c.first_name,c.id,d.id DESC,cents DESC", [...$rowParams,$start,$end]);
 
-    // Thank-you mail belongs to the donor across the selected range, even when sent after the plotted day.
-    $thanked = $rows ? $store->sentDonorEmails(...givingPeriodBounds($w))['byRecipient'] : [];
+    $thanked = [];
+    if ($rows && $store->inboxAvailable()) {
+        [$status,$args] = audienceGiftThanksSql($start, $store->audienceId, $w['now']);
+        $thanked = array_column($store->all("SELECT id FROM ($status) gifts WHERE thanked=1 AND donated_at<?",
+            [...$args,$end]), 'id', 'id');
+    }
 
     // Lifetime is posted net giving across the full history, even on the gross chart.
     // Fetch it once per identity, never combining gifts that lack a donor profile.
@@ -382,8 +393,8 @@ function givingTrendGifts(AudienceStore $store, array $w, string $bin, string $b
         $donor = givingDonorKey($row);
         $recurring = ($row['frequency'] ?? null)==='recurring';
         $manualFrequency = !$recurring && $donor!==null ? ($manual[$donor] ?? null) : null;
-        $wasThanked = $row['id']!==null && isset($thanked[$row['id']]);
-        if ($row['id']!==null && !$wasThanked) $hasUnthanked = true;
+        $wasThanked = isset($thanked[$row['donation_id']]);
+        if ($row['donation_id']!==null && !$wasThanked) $hasUnthanked = true;
         $gifts[] = [
             'contact_id'=>$row['id']===null ? null : (int)$row['id'],
             'donation_id'=>$row['donation_id']===null ? null : (int)$row['donation_id'],
@@ -399,11 +410,7 @@ function givingTrendGifts(AudienceStore $store, array $w, string $bin, string $b
             'lifetime'=>givingUsd($donor===null ? null : ($lifetime[$donor] ?? 0)),
         ];
     }
-    // Match the displayed gifts, but use the same full-period mail rule as the envelope.
-    $unthankedUrl = $hasUnthanked ? givingConnectionsUrl([
-        givingPaymentRule('any',$basis,$giftWindow['start'],$giftWindow['end']),
-        givingThankYouRule($w,'not_between'),
-    ]) : null;
+    $unthankedUrl = $hasUnthanked ? givingConnectionsUrl([givingUnthankedRule($giftWindow,$basis)]) : null;
     return ['gifts'=>$gifts,'net'=>givingUsd($net),'gross'=>givingUsd($known ? $gross : null),'known'=>$known,
         'unthanked_url'=>$unthankedUrl];
 }
@@ -448,6 +455,20 @@ function givingDashboard(AudienceStore $store, array $w, ?array $thankYouList = 
         ], $manual);
     }
     $thankYouEmails = $store->sentDonorEmails($start, $end, $thankYouList);
+    // Sent email volume belongs to the selected dates. Donor coverage instead
+    // requires every posted gift in the applicable window to have a match today.
+    $fullyThanked = $priorThanked = [];
+    if ($store->inboxAvailable()) {
+        [$status,$args] = audienceGiftThanksSql($from, $store->audienceId, $w['now']);
+        $coverage = $store->all("SELECT contact_id,
+            MIN(IF(donated_at>=?,thanked,NULL)) AS current_thanked,
+            MIN(IF(donated_at<?,thanked,NULL)) AS prior_thanked
+            FROM ($status) gifts WHERE donated_at<? GROUP BY contact_id", [$start,$to,...$args,$end]);
+        foreach ($coverage as $row) {
+            if ($row['current_thanked']) $fullyThanked[$row['contact_id']] = true;
+            if ($row['prior_thanked']) $priorThanked[$row['contact_id']] = true;
+        }
+    }
     $lastSync = subsplashInstalled($store->db) ? ($store->one(
         'SELECT last_success_at FROM marketing_subsplash_state WHERE audience_id=?',[$store->audienceId])['last_success_at'] ?? null) : null;
     // Match the current calendar day, capped at the last day of a shorter month.
@@ -524,7 +545,7 @@ function givingDashboard(AudienceStore $store, array $w, ?array $thankYouList = 
             if ($prior) $cohorts['retained'][] = $id;
             elseif ($row['first_at'] < $from) $cohorts['reactivated'][] = $id;
             elseif ($kind==='returning') $cohorts['other'][] = $id;
-            if (!isset($thankYouEmails['byRecipient'][$id])) {
+            if (!isset($fullyThanked[$id])) {
                 if ($row['has_posted']) $cohorts['needs_thanks'][] = $id;
                 else ++$unmatchedPendingDonors;
             }
@@ -549,7 +570,7 @@ function givingDashboard(AudienceStore $store, array $w, ?array $thankYouList = 
     $donorShares = [];
     foreach ($cohorts as $key=>$ids) {
         if ($key!=='needs_thanks') {
-            $thanked = count(array_intersect_key(array_flip($ids), $thankYouEmails['byRecipient']));
+            $thanked = count(array_intersect_key(array_flip($ids), $key==='lapsed' ? $priorThanked : $fullyThanked));
             if ($key==='all') $thankYouEmails['uniqueDonors'] = $thanked;
             $thankYouEmails['percentages'][$key] = $share($thanked, count($ids));
         }

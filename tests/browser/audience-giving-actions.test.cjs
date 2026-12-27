@@ -229,7 +229,7 @@ function dashboard(query) {
         const openSegmentRules=async action=>{
             const original=page.url();
             const [tab]=await Promise.all([page.waitForEvent('popup'),action()]);
-            await tab.waitForLoadState();
+            await tab.waitForURL('https://giving.test/audience.php?view=contacts&**');
             const query=new URL(tab.url()).searchParams;
             assert.equal(query.get('view'),'contacts');
             assert.equal(query.get('archived'),'all');
@@ -295,11 +295,11 @@ function dashboard(query) {
             assert.equal(await heading.count(),1);
             assert.ok(await list.isVisible());
             const communication=donorPanel.locator('.giving-communication');
-            assert.deepEqual(await communication.locator('.giving-growth-label').allTextContents(),['Thank You Emails','Needs a Thank-You']);
+            assert.deepEqual(await communication.locator('.giving-growth-label').allTextContents(),['Thank You Emails','Needing Thank-You']);
             assert.ok(await communication.locator('a').evaluateAll(links=>links.length===2 && links.every(link=>
                 getComputedStyle(link).borderTopWidth==='1px' && link.offsetHeight===link.parentElement.offsetHeight
                 && link.scrollWidth<=link.clientWidth+1)));
-            assert.deepEqual(await donorCards.locator('.giving-growth-label').allTextContents(),['New','Retained','Reactivated','Lapsed']);
+            assert.deepEqual(await donorCards.locator('.giving-growth-label').allTextContents(),['New Donors','Retained Donors','Reactivated Donors','Lapsed Donors']);
             assert.ok(await donorPanel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
             const goals=page.locator('#giving-goals');
             assert.ok(await goals.evaluate(el=>{
@@ -520,9 +520,9 @@ function dashboard(query) {
             }
             const summaryLinks=page.locator('#giving-summary a.giving-segment');
             assert.deepEqual(await page.locator('#giving-summary h2').allTextContents(),
-                ['Gross Giving','Net Giving','Processing Fees','Donor Retention','Donations','Average Gift','Month to Date','Year to Date']);
+                ['Gross Giving','Net Giving','Processing Fees','Donor Retention','Gifts','Average Gift','Month to Date','Year to Date']);
             assert.deepEqual(await summaryLinks.locator('h2').allTextContents(),
-                ['Gross Giving','Net Giving','Donor Retention','Donations','Month to Date','Year to Date']);
+                ['Gross Giving','Net Giving','Donor Retention','Gifts','Month to Date','Year to Date']);
             const netCard=summaryLinks.filter({has:page.getByRole('heading',{name:'Net Giving',exact:true})});
             assert.equal(await netCard.locator('.giving-delta').innerText(),'↓ $100.00 · 16.7%');
             for(const link of await page.locator('.giving-results .giving-segment').all()){
@@ -649,13 +649,13 @@ function dashboard(query) {
             assert.ok(await trendView.locator('.giving-comparison-line').isVisible());
             await trendCursor.focus();
             assert.match(await trendCursor.getAttribute('aria-valuetext'),/Comparison/);
-            const donations=summaryLinks.filter({hasText:'Donations'});
+            const donations=summaryLinks.filter({has:page.getByRole('heading',{name:'Gifts',exact:true})});
             const arrow=donations.locator('span[aria-hidden="true"]');
-            assert.equal(await donations.locator('h2').textContent(),'Donations');
+            assert.equal(await donations.locator('h2').textContent(),'Gifts');
             assert.equal(await arrow.textContent(),'↗');
             const cardBox=await donations.boundingBox(),arrowBox=await arrow.boundingBox();
             assert.ok(arrowBox.x>cardBox.x+cardBox.width*.75 && arrowBox.y<cardBox.y+cardBox.height*.3,
-                'Donations shows the new-tab arrow at the upper right');
+                'The Gifts card shows the new-tab arrow at the upper right');
             assert.deepEqual(await clickCardEdge(donations),{
                 field:'giving:payment_method',operator:'net',value:'any',period:'between',
                 start_date:'2026-11-16',end_date:'2026-12-15',timezone:'America/Chicago'
@@ -766,12 +766,13 @@ function dashboard(query) {
         await page.setViewportSize({width:2100,height:900});
         await page.goto('https://giving.test/audience.php?view=analytics&section=giving&range=custom&start=2026-12-14&end=2026-12-14&compare=year');
         await checkDonorRow(7);
+        assert.equal(await donorPanel.locator('.giving-growth-label').nth(3).textContent(),'Other Returning Donors');
         await page.setViewportSize({width:390,height:800});
         await page.getByRole('button',{name:'About Other Returning Donors'}).click();
         assert.match(await page.locator('#giving-info-description').innerText(),/first recorded gift fell between the two periods/);
         assert.match(await page.locator('#giving-info-dates').innerText(),/Dec 14, 2026 compared with Dec 14, 2025/);
         await page.keyboard.press('Escape');
-        for (const title of ['Thank You Emails','Needs a Thank-You']) {
+        for (const title of ['Thank You Emails','Needing Thank-You']) {
             await donorPanel.getByRole('button',{name:'About '+title}).click();
             assert.equal(await page.locator('#giving-info-title').innerText(),title);
             assert.match(await page.locator('#giving-info-description').innerText(),/thank-you email/);
@@ -973,16 +974,15 @@ function dashboard(query) {
         await checkShares();
         assert.ok(await list.isVisible());
         const received=list.getByRole('link',{name:'Received Thank You Email(s)',exact:true});
-        const missing=list.getByRole('link',{name:'Did NOT Receive Thank You Email',exact:true});
+        const missing=list.locator('.giving-email-lists').getByRole('link',{name:'Needing Thank-You',exact:true});
         assert.equal(await list.locator('.giving-email-lists > span').innerText(),'•');
-        assert.equal(await missing.locator('strong').innerText(),'NOT');
         assert.equal(await missing.getAttribute('target'),'_blank');
         assert.equal(await missing.getAttribute('rel'),'noopener');
         assert.equal(await received.getAttribute('target'),null);
         const dates={value:'2026-12-14',end_date:'2026-12-14',timezone:'America/Chicago'};
         for (const [link,rules] of [
             [received,[{field:'giving:thank_you',operator:'between',...dates}]],
-            [missing,[{field:'giving:date',operator:'between',...dates},{field:'giving:thank_you',operator:'not_between',...dates}]]
+            [missing,[{field:'giving:unthanked',operator:'net',period:'between',start_date:dates.value,end_date:dates.end_date,timezone:dates.timezone}]]
         ]) {
             const params=new URL(await link.getAttribute('href'),page.url()).searchParams;
             assert.equal(params.get('view'),'contacts');

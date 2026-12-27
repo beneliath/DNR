@@ -3288,8 +3288,8 @@
     "route": "audience.php?view=analytics&section=giving",
     "steps": [
       "Choose Period and Compare With, then select Apply. Check the dates, time zone and last successful sync. Posted net and Pending ACH show the two parts of Net Giving.",
-      "Select a circled i to see the definition and dates. Green arrows show increases and red arrows show decreases. Gross Giving and Processing Fees are partial because 355 of 358 gifts have fee details.",
-      "Select Donations to open matching connections in a new tab. The diagonal arrow marks a link. Someone who gave three times adds three donations and one row to the list."
+      "Select a circled i to see the definition and dates. Green arrows show increases and red arrows show decreases. Gross Giving and Processing Fees are partial because 353 of 356 gifts have fee details.",
+      "Select Gifts to open matching connections in a new tab. The diagonal arrow marks a link. Someone who gave three times adds three gifts and one row to the list."
     ],
     "viewport": {
       "width": 1960,
@@ -3323,12 +3323,12 @@
         6521,
         3316
       ],
-      "sha256": "f5d930fbcdbf0e4d463c59600d437daaaae0f6d7efcc3b403d708ccf0b4a6ddc"
+      "sha256": "e97e85ba0a0e65a6ab7082417a3ec1405a5f23311e5e3e887e08536ac5dc88d1"
     },
     "actions": [
       {
         "op": "hover",
-        "selector": "#giving-summary a.giving-segment:has(h2:text-is(\"Donations\"))"
+        "selector": "#giving-summary a.giving-segment:has(h2:text-is(\"Gifts\"))"
       }
     ]
   },
@@ -3385,7 +3385,7 @@
     "title": "Compare giving by date and payment method",
     "route": "audience.php?view=analytics&section=giving",
     "steps": [
-      "Use Net or Gross on either chart to change both. In Giving Over Time the bars count donations. The solid line shows the amount and the dashed line shows the comparison amount. Counts and amounts use separate scales.",
+      "Use Net or Gross on either chart to change both. In Giving Over Selected Time the bars count donations. The solid line shows the amount and the dashed line shows the comparison amount. Counts and amounts use separate scales.",
       "Hover over a bar to compare the two dates. Turn off Show Comparison to focus on this period. The summary cards still compare periods.",
       "Select a bar to inspect individual gifts. To find the donors who used a payment method, select a slice or its label in the chart on the right."
     ],
@@ -3431,7 +3431,7 @@
         6521,
         2108
       ],
-      "sha256": "2000fce7b1732472c4951005a8d1c11504a0e28ef821de61b444b399c063d7e4"
+      "sha256": "aa2028833239faf17462d06185175c836d627732055a88ca9141dd6b8f8f5e89"
     },
     "web_example": true
   },
@@ -3500,10 +3500,10 @@
     "title": "Read the gift badges and find unthanked donors",
     "route": "audience.php?view=analytics&section=giving",
     "steps": [
-      "Select a bar in Giving Over Time. Here, eight gifts on December 6 total $1,225.00 gross and $1,187.06 net. The filled r beside Cameron Patel marks an automatic recurring gift.",
+      "Select a bar in Giving Over Selected Time. Here, eight gifts on December 6 total $1,225.00 gross and $1,187.06 net. The filled r beside Cameron Patel marks an automatic recurring gift.",
       "Read the outlined letters. Drew Bennett gives monthly (m), Jamie Morgan quarterly (q) and Parker Nguyen annually (a). Each donor keeps the most frequent badge they qualify for.",
-      "The envelope beside Drew Kim marks a thank-you email. The crossed-out envelope beside Finley Alvarez means No Email Address. Select either name to open the highlighted gift in Giving History.",
-      "Choose Segment Unthanked at the bottom right to open connections who gave that day and received no thank-you email during the full reporting period."
+      "The envelope beside Drew Kim means the December 7 letter covered this December 6 gift. The crossed-out envelope beside Finley Alvarez means No Email Address. Select either name to review the gift in Giving History.",
+      "Choose Segment Unthanked to find donors with a posted gift that still needs a letter for that day. A donor with two gifts and just one later letter stays on the list."
     ],
     "viewport": {
       "width": 1440,
@@ -3543,7 +3543,7 @@
         5865,
         3071
       ],
-      "sha256": "1380eac887f32e3a4a22735bd4ebc8f6567de6edfb8f9593d31faf7cf5011483"
+      "sha256": "bb4521b63578838a41580c7c21559c2008e703d921af2938692d9bf3b50c5b12"
     },
     "clip": {
       "x": 100,
@@ -3612,7 +3612,7 @@
     "title": "Compare new, returning and lapsed donors",
     "route": "audience.php?view=analytics&section=giving&cohort=first#giving-donors",
     "steps": [
-      "In Donor Statistics and Appreciation, compare 38 donors with 36 in the prior period. Five new donors and one reactivated donor offset four lapsed donors, for a net gain of two.",
+      "In Donor Statistics and Appreciation, compare 37 donors with 36 in the prior period. Five new donors and one reactivated donor offset five lapsed donors, for a net gain of one.",
       "Expand the heading and choose New Donors to see who made their first recorded gift during this period. Select a linked name to review giving history.",
       "Use the diagonal arrow on a group card to open matching connections in a new tab. The circled i explains who counts in each group."
     ],
@@ -3649,7 +3649,7 @@
         7480,
         4030
       ],
-      "sha256": "5aa0ac1c58214b4a6eca208b5424f5c6c776a7c7277c4ca90c81e6531cc50dac"
+      "sha256": "28f962d9f51747ae197db0c00b51551939e92a61a20a3f4c2654ef08be35b2ae"
     },
     "frame_focus": true,
     "web_example": true
@@ -3661,8 +3661,8 @@
     "route": "audience.php?view=analytics&section=giving&cohort=thank_you#giving-donors",
     "steps": [
       "Select Thank You Emails to review messages sent in the selected period. Select a row to read the message.",
-      "Five messages went to four donors because one donor was thanked twice. The percentage uses all 38 donors in the period. Four of 38 were thanked (10.5%).",
-      "Select Needs a Thank-You to open the 34 matching connections with a posted gift and no thank-you (89.5%). The unmatched/pending line accounts for donors still outside both groups."
+      "Five emails went to four donors. Each letter covers only the most recent unthanked gift made before it was sent. All four donors made other gifts that still need a letter.",
+      "Select Needing Thank-You to open all 37 donors. Each has at least one posted gift still awaiting a letter, so the share fully thanked is 0%. A later letter can update this report even after the period ends."
     ],
     "viewport": {
       "width": 2160,
@@ -3693,7 +3693,7 @@
         7480,
         4030
       ],
-      "sha256": "ed229006dc362b698b114f93660718bf9397b1dac9f9916539505659141e833b"
+      "sha256": "b8241252e2c1c95a983150271c559e574117e8c90f8098e5b061724e09494a91"
     },
     "clip": {
       "x": 564,

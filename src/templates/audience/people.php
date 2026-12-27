@@ -27,7 +27,10 @@ elseif($rules['rules']){
         && ($conditions[0]['field']??'')==='giving:payment_method' && ($conditions[0]['value']??'')==='any'
         && ($conditions[0]['period']??'')==='between' && ($conditions[1]['field']??'')==='giving:thank_you'
         && ($conditions[1]['operator']??'')==='not_between';
-    if($unthanked){
+    if(!isset($singleRule['rules']) && ($singleRule['field']??'')==='giving:unthanked' && ($singleRule['period']??'')==='between'){
+        $filterLabel='Unthanked donors · '.($singleRule['operator']==='gross'?'Gross gifts':'Gifts').' '.$singleRule['start_date'];
+        if($singleRule['start_date']!==$singleRule['end_date'])$filterLabel.=' – '.$singleRule['end_date'];
+    }elseif($unthanked){
         [$gift,$thanks]=$conditions;
         $filterLabel='Unthanked donors · '.($gift['operator']==='gross'?'Gross gifts':'Gifts').' '.$gift['start_date'];
         if($gift['start_date']!==$gift['end_date'])$filterLabel.=' – '.$gift['end_date'];
