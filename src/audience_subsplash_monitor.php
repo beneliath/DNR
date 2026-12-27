@@ -27,6 +27,23 @@ function subsplashApiActivity(AudienceStore $store, ?array $settings = null): ar
     return compact('hours','hourly','start','last','stats') + $status;
 }
 
+/** Admin-only. Resolve display names locally, never publish proposed email addresses in sync statistics. */
+function subsplashContactReview(AudienceStore $store, array $settings, array $input): array
+{
+    $review = audienceJson($settings['stats_json'] ?? '{}')['contact_review'] ?? [];
+    if (!$review) return [];
+    $size = 10;
+    $total = count($review);
+    $pages = (int)ceil($total/$size);
+    $page = min($pages,max(1,\Dnr\Http\RequestInput::positiveInt($input,'review_page')));
+    $ids = array_keys(array_slice($review,($page-1)*$size,$size,true));
+    $marks = implode(',',array_fill(0,count($ids),'?'));
+    $rows = $store->all("SELECT id,first_name,last_name FROM marketing_contacts
+        WHERE audience_id=? AND deleted_at IS NULL AND id IN ($marks) ORDER BY last_name,first_name,id",[$store->audienceId,...$ids]);
+    foreach ($rows as $i=>$row) $rows[$i]['reason'] = $review[$row['id']];
+    return compact('rows','page','pages','total');
+}
+
 function subsplashIssuePage(AudienceStore $store, array $input, bool $export): array
 {
     $search = audienceText($input,'issue_search',100);

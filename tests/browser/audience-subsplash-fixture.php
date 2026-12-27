@@ -33,6 +33,10 @@ $api=['hours'=>array_column($hourly,'requests'),'hourly'=>$hourly,'start'=>$unti
     'requests'=>48,'failed'=>1,'limited'=>1,'retried'=>1,'duration'=>9600];
 if ($canConfigureSubsplash) {
     $issues=[['remote_id'=>'skipped-fixture','reason'=>'Missing donor']];
+    $contactReview=['total'=>2,'page'=>1,'pages'=>1,'rows'=>[
+        ['id'=>17,'first_name'=>'Casey','last_name'=>'Sample','reason'=>'email'],
+        ['id'=>18,'first_name'=>'Taylor','last_name'=>'Example','reason'=>'shared'],
+    ]];
     $progress['skipped']=1;
 } else {
     $progress=['donations'=>$progress['donations']];

@@ -37,5 +37,24 @@
     <?php foreach (['funds'=>'Funds','schedules'=>'Recurring schedules'] as $key=>$label): ?>
         <?php if (isset($stats[$key]) && !$stats[$key]): ?><p><?= $label ?> unavailable during the last sync. Check Subsplash read permissions and retry.</p><?php endif; ?>
     <?php endforeach; ?>
+    <?php if (!empty($contactReview)): ?>
+        <h3 id="contact-review">Review Connection Details (<?= number_format($contactReview['total']) ?>)</h3>
+        <p>Compare these Connections with Subsplash. Email permissions and gift links stayed the same. Verify any new email before editing <strong>Subscription Status</strong>.</p>
+        <ul>
+            <?php foreach ($contactReview['rows'] as $row): ?>
+                <li><a href="<?= $h($url(['view'=>'contact','id'=>$row['id']])) ?>" target="_blank" rel="noopener"><?= $h(trim($row['first_name'].' '.$row['last_name']) ?: 'Connection') ?> #<?= (int)$row['id'] ?></a>
+                    · <?= $row['reason']==='shared' ? 'Linked profiles disagree. Contact details kept.' : 'Subsplash email differs or is unavailable. Email kept.' ?></li>
+            <?php endforeach; ?>
+        </ul>
+        <?php if ($contactReview['pages'] > 1): ?>
+            <nav class="audience-actions" aria-label="Connection Review Pages">
+                <?php foreach ([-1=>'Previous',1=>'Next'] as $step=>$label):
+                    $next = $contactReview['page'] + $step;
+                    if ($next < 1 || $next > $contactReview['pages']) continue; ?>
+                    <a href="<?= $h($url(['view'=>'subsplash','review_page'=>$next])) ?>#contact-review"><?= $label ?></a>
+                <?php endforeach; ?>
+            </nav>
+        <?php endif; ?>
+    <?php endif; ?>
 </section>
 <?php endif; ?>

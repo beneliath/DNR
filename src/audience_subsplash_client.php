@@ -97,6 +97,19 @@ function subsplashCollection(array $response, string $kind): array
     return [$rows, $total];
 }
 
+/** Ignore unusable optional fields independently. Never turn a malformed name into "Array" or truncate it over a good one. */
+function subsplashProfileData(array $row): array
+{
+    $email = is_string($row['email'] ?? null) ? strtolower(trim($row['email'])) : '';
+    $data = ['email'=>strlen($email) <= 254 && filter_var($email,FILTER_VALIDATE_EMAIL) ? $email : ''];
+    foreach (['first_name','last_name'] as $key) {
+        $name = $row[$key] ?? '';
+        $data[$key] = is_string($name) && mb_check_encoding($name,'UTF-8') && !preg_match('/[\x00-\x1f\x7f]/',$name)
+            && mb_strlen(trim($name)) <= 100 ? trim($name) : '';
+    }
+    return $data + subsplashProfileDetails($row);
+}
+
 /** Optional contact details never turn a valid gift into a failed download. */
 function subsplashProfileDetails(array $row): array
 {
@@ -106,7 +119,7 @@ function subsplashProfileDetails(array $row): array
         $lines = preg_split('/\R/u', trim($address['street']));
         $parts = ['address1'=>array_shift($lines),'address2'=>implode(', ', $lines),'city'=>$address['city']??'',
             'region'=>$address['state']??'','postal_code'=>$address['postal_code']??'','country'=>$address['country']??''];
-        if (count(array_filter($parts, static fn($value) => !is_string($value) || mb_strlen($value) > 300 || preg_match('/[\r\n]/', $value))) === 0) $details['address'] = $parts;
+        if (count(array_filter($parts, static fn($value) => !is_string($value) || mb_strlen($value) > 300 || preg_match('/[\x00-\x1f\x7f]/', $value))) === 0) $details['address'] = $parts;
     }
     $number = $row['phone_number'] ?? null;
     if (is_array($number) && is_string($number['country']['calling_code'] ?? null) && is_string($number['significant'] ?? null)) {
