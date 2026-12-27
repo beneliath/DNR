@@ -18,7 +18,7 @@ trait AudienceInbox
     private const PROTON_REPLY_SQL = "m.direction='outbound' AND m.service_mail_id IS NULL
         AND m.actor_id IS NULL AND m.rfc_message_id<>'' AND m.sender_email<>''";
     // Donor ingestion verifies the exact From alias and deduplicates each sent letter.
-    private const SENT_DONOR_MAIL = " FROM marketing_inbox_threads t
+    public const SENT_DONOR_MAIL = " FROM marketing_inbox_threads t
         JOIN marketing_inbox_messages m ON m.audience_id=t.audience_id AND m.thread_id=t.id
         WHERE ".self::DONOR_MAIL_SQL." AND ".self::PROTON_REPLY_SQL;
     private const SENT_DONOR_EMAILS = self::SENT_DONOR_MAIL." AND t.audience_id=? AND m.occurred_at>=? AND m.occurred_at<?";

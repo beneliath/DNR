@@ -18,7 +18,7 @@ $paymentDates = $w['days'] === 1 ? $fmtDay($w['start'])
     : $w['start']->format($w['start']->format('Y') === $w['end']->format('Y') ? 'M j' : 'M j, Y').' – '.$fmtDay($w['end']);
 $includedSchedules = $schedules['available'] ? $schedules['active'] - $schedules['unknown'] - $schedules['excludedDates'] : 0;
 $givingParams = givingDashboardParams($w);
-$givingCharts = ['trend_basis'=>'Giving Over Time','payment_basis'=>'Gifts by Payment Method'];
+$givingCharts = ['trend_basis'=>'Giving Over Selected Time','payment_basis'=>'Gifts by Payment Method'];
 $chartBasis = ($_GET['trend_basis'] ?? $_GET['payment_basis'] ?? '')==='gross' ? 'gross' : 'net';
 if ($chartBasis==='gross') $givingParams['trend_basis'] = $givingParams['payment_basis'] = 'gross';
 $analyticsAiQuery = ['view'=>'assistant','mode'=>'analytics','dataset'=>'giving']
@@ -27,7 +27,7 @@ $hideUnmatched = $w['scope']==='audience';
 $rangeNames = ['today'=>'Today'] + GIVING_ROLLING_PERIODS + ['mtd'=>'Month to Date','ytd'=>'Year to Date','custom'=>'Custom Dates'];
 $cohortNames = ['all'=>'All Donors','first'=>'New Donors','returning'=>'Returning Donors','retained'=>'Retained Donors',
     'reactivated'=>'Reactivated Donors','other'=>'Other Returning Donors','lapsed'=>'Lapsed Donors',
-    'needs_thanks'=>'Needs a Thank-You','thank_you'=>'Thank You Emails'];
+    'needs_thanks'=>'Needing Thank-You','thank_you'=>'Thank You Emails'];
 $selected = is_string($_GET['cohort'] ?? null) && isset($cohortNames[$_GET['cohort']]) ? $_GET['cohort'] : 'all';
 $donorsOpen = isset($_GET['cohort']) || isset($_GET['giving_page']);
 if ($donorsOpen) $givingParams['cohort'] = $selected;
@@ -79,8 +79,8 @@ $cards = [
     ['Donor Retention',$g['retention']===null?'—':$g['retention'].'%',count($g['cohorts']['retained']).' of '.$g['priorDonors'].' prior donors',
         'info'=>'The percentage of comparison-period donors who gave again in the selected period. Each donor counts once. The change in percentage points (pp) compares this retention rate with the previous rate.',
         'href'=>$connectionsUrl($cohortRules['retained']),'delta'=>$delta($g['retention'],$g['priorRetention']??null,'points')],
-    ['Donations',number_format($g['count']),number_format($g['priorCount']).' prior',
-        'info'=>'The number of gifts, including eligible pending ACH transfers. A donor who gives three times adds three donations. The linked list shows each matching connection once, so it may be shorter.',
+    ['Gifts',number_format($g['count']),number_format($g['priorCount']).' prior',
+        'info'=>'The number of gifts, including eligible pending ACH transfers. A donor who gives three times adds three gifts. The linked list shows each matching connection once, so it may be shorter.',
         'href'=>$giftSegmentUrl('any','net'),'delta'=>$delta($g['count'],$g['priorCount'],'count')],
     ['Average Gift',givingUsd($average($g['net'],$g['count'])),'Net per donation',
         'info'=>'Net giving divided by the number of donations. Each gift counts separately, even if one donor gave several times. An empty period has no average.',

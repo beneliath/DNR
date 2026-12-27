@@ -2,15 +2,15 @@
 $cohorts = $g['cohorts'];
 $donorCount = count($cohorts['all']);
 $netChange = $donorCount - $g['priorDonors'];
-$growth = [
-    'first'=>['New','Donors whose first recorded gift falls in the selected period. Each donor counts once, even if they gave several times.'],
-    'retained'=>['Retained','Donors who gave at least once in both the comparison period and the selected period. Each donor counts once.'],
-    'reactivated'=>['Reactivated','Donors who gave before the comparison period, skipped that period and gave again in the selected period.'],
+$growthDescriptions = [
+    'first'=>'Donors whose first recorded gift falls in the selected period. Each donor counts once, even if they gave several times.',
+    'retained'=>'Donors who gave at least once in both the comparison period and the selected period. Each donor counts once.',
+    'reactivated'=>'Donors who gave before the comparison period, skipped that period and gave again in the selected period.',
 ];
 if ($cohorts['other']) {
-    $growth['other']=['Other Returning','Donors whose first recorded gift fell between the two periods and who gave again in the selected period.'];
+    $growthDescriptions['other']='Donors whose first recorded gift fell between the two periods and who gave again in the selected period.';
 }
-$growth['lapsed']=['Lapsed','Donors who gave during the comparison period and had no recorded gifts in the selected period. Their percentage uses all donors in the comparison period.'];
+$growthDescriptions['lapsed']='Donors who gave during the comparison period and had no recorded gifts in the selected period. Their percentage uses all donors in the comparison period.';
 $percent = static fn(?float $value) => $value===null ? '—' : $value.'%';
 $thanked = $g['thankYouEmails']['percentages'] ?? [];
 $uniqueThanked = $g['thankYouEmails']['uniqueDonors'];
@@ -22,11 +22,11 @@ $uniqueThanked = $g['thankYouEmails']['uniqueDonors'];
     <strong class="<?= audienceAnalyticsTrendClass($netChange) ?>">Net <?= $netChange>0 ? '+' : '' ?><?= number_format($netChange) ?></strong>
 </header>
 <div class="giving-cards giving-donor-cards">
-    <?php foreach ($growth as $key=>[$label,$description]): ?>
+    <?php foreach ($growthDescriptions as $key=>$description): ?>
     <div class="giving-summary-item giving-growth">
         <a class="giving-segment" href="<?= $h($connectionsUrl($cohortRules[$key])) ?>" target="_blank" rel="noopener"
             aria-description="View matching connections in a new tab">
-            <span aria-hidden="true">↗</span><span class="giving-growth-label"><?= $label ?></span>
+            <span aria-hidden="true">↗</span><span class="giving-growth-label"><?= $h($cohortNames[$key]) ?></span>
             <strong><?= number_format(count($cohorts[$key])) ?></strong>
             <small class="giving-donor-shares">
                 <span><b><?= $percent($g['donorShares'][$key]??null) ?></b> of <?= $key==='lapsed'?'prior ':'' ?>donors</span>
@@ -49,19 +49,19 @@ $uniqueThanked = $g['thankYouEmails']['uniqueDonors'];
                 <?php endif; ?>
             </small>
         </a>
-        <?php $givingInfoButton('Thank You Emails','The email total includes repeat messages. Of everyone who gave in the selected period, the percentage shows how many were sent at least one thank-you email during that period.'); ?>
+        <?php $givingInfoButton('Thank You Emails','The total counts thank-you emails sent during the selected period. The donor count and percentage show who has since been thanked for every posted gift in that period. Each email covers the most recent unthanked gift made before it was sent.'); ?>
     </div>
     <div class="giving-summary-item giving-communication giving-follow-up">
         <a class="giving-segment" href="<?= $h($connectionsUrl($cohortRules['needs_thanks'])) ?>" target="_blank" rel="noopener"
             aria-description="View matching connections in a new tab">
-            <span aria-hidden="true">↗</span><span class="giving-growth-label">Needs a Thank-You</span>
+            <span aria-hidden="true">↗</span><span class="giving-growth-label"><?= $h($cohortNames['needs_thanks']) ?></span>
             <strong><?= number_format(count($cohorts['needs_thanks'])) ?></strong>
             <small class="giving-donor-shares">
                 <span><b><?= $percent($g['donorShares']['unmatched_pending']??null) ?></b> unmatched/<wbr>pending</span>
                 <span><b><?= $percent($g['donorShares']['needs_thanks']??null) ?></b> posted and not thanked</span>
             </small>
         </a>
-        <?php $givingInfoButton('Needs a Thank-You','This count includes donors with a posted gift and no recorded thank-you email. Unmatched/pending covers donors without a recorded thank-you whose gifts are all unmatched or pending ACH. Both percentages use all donors in the selected period.'); ?>
+        <?php $givingInfoButton($cohortNames['needs_thanks'],'Each donor counts once if any posted gift in the selected period still needs a thank-you email. A later email counts even after the period ends. Unmatched/pending covers donors whose gifts are all unmatched or pending ACH. Both percentages use all donors in the selected period.'); ?>
     </div>
 </div>
 <a class="giving-all-donors" href="<?= $h($donorListUrl('all')) ?>" data-giving-cohort="all">View All Donors</a>
@@ -87,7 +87,7 @@ $matchingUrl = $connectionsUrl($cohortRules[$selected]);
         <a href="<?= $h($matchingUrl) ?>">Received Thank You Email(s)</a>
         <span aria-hidden="true">•</span>
         <a href="<?= $h($connectionsUrl($cohortRules['needs_thanks'])) ?>"
-            target="_blank" rel="noopener" aria-description="Opens Connections in a new tab for donors with a posted gift and no recorded thank-you email sent during the selected period">Did <strong>NOT</strong> Receive Thank You Email</a>
+            target="_blank" rel="noopener" aria-description="Opens Connections in a new tab for donors who still have an unthanked posted gift"><?= $h($cohortNames['needs_thanks']) ?></a>
     </div>
 <?php else: ?>
     <a href="<?= $h($matchingUrl) ?>"><?= $w['scope']==='subsplash'?'Open Matching Audience Members in Connections':'Open in Connections to Save as a Segment' ?></a>

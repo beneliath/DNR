@@ -43,7 +43,7 @@ try{
         $expect($dailyGifts['status']===$report['status'],'Gift details require dashboard access for '.$role);
         if ($role!=='reviewer') {
             $expect((bool)preg_match('/<a class="analytics-card giving-segment" href="([^"]+)" target="_blank" rel="noopener"/',$report['body'],$donations),
-                'Donations opens a separate donor list.');
+                'The Gifts card opens a separate donor list.');
             $connections=$clients[$role](html_entity_decode($donations[1],ENT_QUOTES));
             $expect($connections['status']===200 && str_contains($connections['body'],'All donors · ')
                 && str_contains($connections['body'],'Save as Segment'),'Dashboard filters open an editable Connections segment.');
@@ -63,8 +63,8 @@ try{
         if ($role!=='reviewer') $expect(str_contains($mail['body'],'id="giving-email-reader"')
             && str_contains($mail['body'],'name="thank_you_size"')
             && str_contains($mail['body'],'Received Thank You Email(s)')
-            && str_contains($mail['body'],'Did <strong>NOT</strong> Receive Thank You Email')
-            && str_contains(urldecode($mail['body']),'not_between')
+            && str_contains($mail['body'],'Needing Thank-You')
+            && str_contains(urldecode($mail['body']),'giving:unthanked')
             && str_contains(urldecode($mail['body']),'giving:thank_you'),'Thank-you list has pagination, matching connections and a reader.');
         $letter=$clients[$role]($dashboard.'&api=thank_you_email&id=invalid');
         $expect($letter['status']===($role==='reviewer'?403:400),'Check reader permissions before validating the message for '.$role);

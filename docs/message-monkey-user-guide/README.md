@@ -5,9 +5,10 @@
 Chapter 12 shows how to compare the last seven days with the preceding
 week, find the monthly and annual net goals below the period controls,
 and read the green and red arrows. The donor example follows five
-thank-you emails to four of the 38 donors in the selected period.
-It explains which donors appear under **Needs a Thank-You** and why
-unmatched or pending gifts can account for the rest.
+thank-you emails to four of the 37 donors in the selected period.
+Each of those four still has an outstanding gift. Chapters 4 and 12
+explain how each letter covers the newest eligible gift and how to use
+**Gifts Needing a Thank-You** to track the remaining gifts.
 
 Chapter 4 covers the **Manually Recurring Donors** filter. Chapter 12
 shows how **Annually** includes the monthly and quarterly groups, how
@@ -286,7 +287,7 @@ For the October screenshot captures, the project is `dnr-mm-guide-20261031`, the
    hourly API measurements without connecting to Subsplash. For the goals
    and donor examples, run `--giving-follow-up` once after `--giving-dashboard`.
    If also refreshing Inbox, capture it before adding the five simulated
-   thank-you messages. The fixture gives four donors a thank-you, sets both
+   thank-you messages. The fixture records letters for four donors, sets both
    targets and adds an older gift for one reactivated donor. It extends the
    history of three one-time donors and marks another connection as having
    no email address. No email is sent.
@@ -302,7 +303,7 @@ For the October screenshot captures, the project is `dnr-mm-guide-20261031`, the
    the steps in `screenshots.json`. Confirm the percentage on **Thank You
    Emails** uses all donors in the selected period.
 
-   Check the outlines on Donations and Manually Recurring Donors. In
+   Check the outlines on Gifts and Manually Recurring Donors. In
    `giving-recurring`, verify the period, eight donors with posted payments
    and five active schedules at the last sync. Check that **Annually** and
    **Include in Projections** start selected. The example shows three
@@ -320,11 +321,14 @@ For the October screenshot captures, the project is `dnr-mm-guide-20261031`, the
    Connections route. Check both the count and the percentage against the
    walkthrough before building.
 
+   Use the preview user's Chicago display time zone for these examples
+   so the reporting date matches the seed even after midnight UTC.
    For `giving-trend-gifts`, the capture opens the bar 20 days before the
    end of the default 90-day period and highlights the monthly donor.
    The eight gifts share a date in both UTC and Chicago. Check the
    two-row legend, all four recurring badges, both email icons and the
-   bottom-right **Segment Unthanked** button. The seed uses relative
+   bottom-right **Segment Unthanked** button. The example letter dated
+   the next day covers Drew Kim's gift. The seed uses relative
    dates. Match the date, names and amounts in the walkthrough to the
    new screenshot before rebuilding.
 

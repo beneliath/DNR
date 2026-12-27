@@ -759,7 +759,7 @@ Green arrows point up for increases and red arrows point down for decreases.
 Donor retention changes use percentage points (pp). Check **Posted net**,
 **Pending ACH** and the last successful sync before interpreting the totals.
 
-In **Giving Over Time**, the bars count donations. The solid line shows
+In **Giving Over Selected Time**, the bars count donations. The solid line shows
 giving, and the dashed line compares the earlier period. **Show Comparison**
 affects only this chart. **Net** and **Gross** switch both charts together.
 
@@ -777,17 +777,16 @@ bar marks the most common gift range. Each percentage uses all gifts.
 
 ### Reviewing individual gifts
 
-On **Analytics → Giving Dashboard**, select a bar in **Giving Over Time**
+On **Analytics → Giving Dashboard**, select a bar in **Giving Over Selected Time**
 to see the gifts for that day or month. A filled **r** marks an automatic
 recurring gift. An outlined **m**, **q** or **a** shows the donor’s most
 frequent manual giving pattern (monthly, quarterly or annual). These
 badges stay the same when you change the projection settings.
 
-An envelope marks a donor thanked by email during the full reporting
-period. An amber crossed-out envelope means **No Email Address**. A donor
-can have a linked profile and giving history without an email address.
-Select **Segment Unthanked** at the bottom right to open connections
-from this bar who received no thank-you email during the reporting period.
+An envelope means [this gift has a matching thank-you](#how-messagemonkey-matches-a-thank-you-to-a-gift).
+An amber crossed-out envelope means **No Email Address**. This takes
+precedence if an address has since been removed. Select **Segment Unthanked**
+to open the connections with at least one outstanding posted gift in this bar.
 Opening the list sends no email.
 
 Select a linked row to open the donor’s **Giving** tab in a new browser
@@ -832,8 +831,8 @@ alone. The switch leaves the donor list and net goal estimates unchanged.
 Cards with a diagonal arrow open **Connections** in a new tab. For example,
 **Donor Retention** opens the list of donors who gave in both periods.
 
-- Select **Donations** to see the donors for the selected period. A person
-  who gave three times adds three donations and one row to the list.
+- Select **Gifts** to see the donors for the selected period. A person
+  who gave three times adds three gifts to the card and one row to the list.
 - In **Gifts by Payment Method**, hover over a label or slice to highlight
   both. Select either one to see donors who used that method during the
   period. With a keyboard, tab to the label and press Enter. **Gross**
@@ -857,17 +856,86 @@ consent, archive status and delivery checks still apply.
 ### Following up with donors
 
 Expand **Donor Statistics and Appreciation** or choose **View All Donors**.
-Compare **New**, **Retained**, **Reactivated** and **Lapsed** donors.
-Reactivated donors gave before the comparison period, skipped it and gave
+Compare **New Donors**, **Retained Donors**, **Reactivated Donors** and
+**Lapsed Donors**. Reactivated donors gave before the comparison period, skipped it and gave
 again. Lapsed donors gave in the comparison period only. Their share uses
 the prior donor count.
 
-**Thank You Emails** counts sent messages, including repeats. The card also
-shows how many unique donors gave and were thanked during the selected period
-and what percentage they represent of all donors in that period.
-**Needs a Thank-You** opens matching connections with a posted gift and no
-recorded thank-you email in the period. The **unmatched/pending** percentage
-covers the remaining donors whose gifts are all unmatched or pending ACH.
+#### How MessageMonkey matches a thank-you to a gift
+
+**Each posted gift needs its own later thank-you.** MessageMonkey reads the
+gift and correspondence history for each connection in the same audience.
+It works through that history in time order.
+
+1. A gift becomes eligible when it appears in the posted donation ledger
+   with a linked connection. Automatic, manually recurring and one-time
+   gifts follow the same rule. Pending ACH payments and unmatched gifts do
+   not use up thank-yous. Once a gift posts or is linked, its original
+   gift timestamp determines where it belongs in the history.
+2. A qualifying email is a sent letter imported through
+   [donor thank-you correspondence](#donor-thank-you-correspondence).
+   The import checks the configured sender alias and matches the single
+   recipient to one active connection. Copies with the same Message-ID
+   count once. Incoming replies, regular Inbox mail, campaign sends and
+   queued messages do not qualify.
+3. For each letter, MessageMonkey finds that connection’s **most recent
+   unthanked gift strictly before the send time**. It compares the stored
+   UTC timestamps, including any fractional seconds. The mail importer
+   uses the message’s sent time. If that time is missing, invalid or later
+   than the mailbox receipt time, it uses the receipt time. The displayed
+   time zone and the time the records were imported do not change the order.
+   An email sent at exactly the gift time can cover an older outstanding
+   gift, but it cannot cover the simultaneous gift.
+4. The letter covers one gift. A second letter can cover the next most
+   recent outstanding gift. If none is eligible, the letter stays in the
+   email list and cannot cover a future gift. When gifts have identical
+   timestamps, the higher donation record ID gets priority.
+
+For example, suppose one donor has no previous outstanding gifts.
+
+| Event | Result |
+| --- | --- |
+| Dec 26, 9:00 AM · $25 gift | The $25 gift needs a thank-you. |
+| Dec 26, 9:00 AM · Email at exactly the same instant | The $25 gift still needs a thank-you. |
+| Dec 26, 3:00 PM · $50 gift | Both gifts need a thank-you. |
+| Dec 27, 10:00 AM · Email | Only the $50 gift gets an envelope. The donor remains on the follow-up list. |
+| Dec 28, 8:00 AM · Another email | The $25 gift also gets an envelope. The donor leaves the follow-up list. |
+
+**Earlier reports show current status.** Reopening December 26 after both
+letters arrive shows two thanked gifts. The selected dates determine which
+gifts you see. Matching considers later gifts and letters through the
+present, including gifts hidden by the Gross filter. Changing the date
+range or switching between Net and Gross cannot give the same letter to
+another gift.
+
+**What the dashboard counts**
+
+- **Thank You Emails** counts qualifying letters sent within the selected
+  dates, including repeats. **Received Thank You Email(s)** lists those
+  recipients. In the example, the December 26 report counts one email
+  even after both gifts have been thanked.
+- The **unique donors thanked** count and percentage include a donor once
+  all their posted gifts in the selected period have a match. The percentage
+  uses all donors in the period. Each donor group uses its own total.
+  The **Lapsed Donors** card uses gifts from the comparison period.
+- **Needing Thank-You** counts each donor once if any posted gift
+  in the period still needs a letter. **Segment Unthanked** narrows this to the
+  displayed day or month and the selected Net or Gross view. In Connections,
+  use **Gifts Needing a Thank-You** to save a filter that updates as new
+  letters arrive. **Thank You Email Sent Date** answers a different question
+  about when messages were sent.
+- **Unmatched/pending** covers donors whose gifts in the period are all
+  unmatched or pending ACH. A linked connection with **No Email Address**
+  can still need a thank-you. Personal calls and handwritten notes are
+  outside this email-based calculation.
+
+The match is inferred from the connection and timestamps. MessageMonkey
+does not read the subject or body to decide which gift the writer meant.
+Even a letter mentioning two donations covers only one. If the result
+looks unexpected, compare **Giving** and **Correspondence** on the donor’s
+profile and check that the latest gift and sent letter have both arrived.
+
+#### Tagging a group of donors
 
 To tag a group from **Connections**, select the rows and choose **Actions → Add Tag**. Pick an
 existing tag or choose **+ New Tag**, enter a name and select **Create & Apply

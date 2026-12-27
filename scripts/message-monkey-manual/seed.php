@@ -185,13 +185,16 @@ if (($argv[1] ?? '') === '--giving-follow-up') {
             WHERE audience_id=1 AND id=?", [$people[17]['id']]);
         foreach ([0,1,32,31,0] as $i=>$index) {
             $person = $people[$index];
+            // Send the letter for the eight-gift walkthrough before the donor's next gift.
+            $sent = $index === 32 ? (new DateTimeImmutable('19 days ago noon', $month->getTimezone()))->setTimezone($utc)->format('Y-m-d H:i:s')
+                : gmdate('Y-m-d H:i:s',time()-(9-$i)*86400);
             $s->recordDonorCorrespondence(
                 ['contact'=>$person['id'],'email'=>$person['email'],'verified'=>true,
                     'id'=>"<guide-thanks-$i@example.test>",'key'=>random_bytes(32)],
                 ['subject'=>$i===4?'Thank you for giving again':'Thank you for your gift',
                     'sender_name'=>'Community Team','sender_address'=>'team@example.test'],
                 false,'Your gift helps us stock the community pantry. Thank you for your support.',
-                gmdate('Y-m-d H:i:s',time()-(9-$i)*86400));
+                $sent);
         }
     });
     echo "Fictional giving goals and correspondence ready. No messages sent.\n";
