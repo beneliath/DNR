@@ -26,7 +26,7 @@ export const javascriptAssets = [
     {name: 'theme'},
     {name: 'audience-notifications'},
     {name: 'app-shell'},
-    {name: 'workspace'},
+    {name: 'workspace', bundle: true},
     {name: 'landscape'},
     {name: 'deployment-notice'},
     {name: 'passkey'},

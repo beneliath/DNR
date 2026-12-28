@@ -38,6 +38,6 @@ if (($argv[1] ?? '') === 'giving') {
 
 echo '<!doctype html><html lang="en">';
 renderPageHead('Home paint fixture',['styles'=>['assets/css/pages/audience.min.css','assets/css/pages/audience-analytics.min.css'],
-    'scripts'=>['assets/js/'.(($argv[1]??'')==='legacy'?'audience':'audience-home').'.min.js','assets/js/audience-analytics.min.js']]);
+    'scripts'=>['assets/js/'.(($argv[1]??'')==='legacy'||($argv[2]??'')==='workspace'?'audience':'audience-home').'.min.js','assets/js/audience-analytics.min.js']]);
 require __DIR__.'/../../src/templates/audience/workspace.php';
 echo '</html>';

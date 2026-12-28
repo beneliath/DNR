@@ -170,7 +170,8 @@ if(isset($_GET['download'])){
     do{$items=$store->all('SELECT * FROM marketing_job_items WHERE job_id=? AND id>? AND state=? ORDER BY id LIMIT 500',[$id,$last,$errors?'error':'exported']);foreach($items as$item){$row=$errors?['Row'=>$item['source_row'],'Error'=>$item['error_message'],'Original values'=>json_encode(audienceJson($item['payload_json']),JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)]:audienceJson($item['result_json']);if(!$written){fputcsv($output,array_map('audienceCsvCell',array_keys($row)),',','"','');$written=true;}fputcsv($output,array_map(fn($v)=>audienceCsvCell((string)$v),array_values($row)),',','"','');$last=(int)$item['id'];}}while(count($items)===500);if(!$written)fputcsv($output,[$errors?'No errors':'No exported connections'],',','"','');fclose($output);exit;
 }
 if(($_GET['export']??'')==='person'){
-    if(!$canExport){http_response_code(403);exit;}$person=$store->person($id);$data=['person'=>$store->exportPerson($person,['fields'=>$store->fields(),'tag_names'=>array_column($store->tags(),'name','id'),'group_names'=>$store->catalog()['groups']['options']]),'donations'=>$store->all('SELECT donated_at,amount,source,created_at,updated_at FROM marketing_donations WHERE contact_id=? ORDER BY donated_at,id',[$id]),'donation_currency'=>'USD','donation_timezone'=>'UTC','notes'=>$store->all('SELECT body,actor_label,created_at,updated_at FROM marketing_notes WHERE contact_id=? ORDER BY id',[$id]),'activity'=>$store->all('SELECT event_type,details_json,actor_label,created_at FROM marketing_contact_events WHERE contact_id=? ORDER BY id',[$id])];releaseApplicationSessionLock();header('Content-Type: application/json; charset=UTF-8');header('Content-Disposition: attachment; filename="audience-person-'.$id.'.json"');header('Cache-Control: no-store');echo json_encode($data,JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);exit;
+    if(!$canExport){http_response_code(403);exit;}$person=$store->person($id);$data=['person'=>$store->exportPerson($person,['fields'=>$store->fields(),'tag_names'=>array_column($store->tags(),'name','id'),'group_names'=>$store->catalog()['groups']['options']]),'donations'=>$store->all('SELECT donated_at,amount,source,created_at,updated_at FROM marketing_donations WHERE contact_id=? ORDER BY donated_at,id',[$id]),'donation_currency'=>'USD','donation_timezone'=>'UTC','notes'=>$store->all('SELECT body,actor_label,created_at,updated_at FROM marketing_notes WHERE contact_id=? ORDER BY id',[$id]),'activity'=>$store->all("SELECT event_type,details_json,actor_label,created_at FROM marketing_contact_events
+        WHERE contact_id=? AND event_type NOT IN ('donor_link_approved','donor_link_revoked') ORDER BY id",[$id])];releaseApplicationSessionLock();header('Content-Type: application/json; charset=UTF-8');header('Content-Disposition: attachment; filename="audience-person-'.$id.'.json"');header('Cache-Control: no-store');echo json_encode($data,JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);exit;
 }
 if ($isPost) {
     // A submitted operation may have changed the choices or membership counts.
@@ -185,6 +186,7 @@ $segments=$store->all('SELECT * FROM marketing_segments WHERE audience_id=? ORDE
 $pageSize=audiencePageSize($_GET);
 $sortColumns=['email','first_name','last_name','all_time_giving','email_status','source','created_at','updated_at'];foreach($fields as$field)if($field['field_type']==='date')$sortColumns[]='custom:'.(int)$field['id'];
 ['sort'=>$sort,'direction'=>$direction]=audienceConnectionSortPreference($_GET,$sortColumns,$view==='contacts'?$actor:0);
+$pageIds = $view==='contact' && $id ? [$id] : [];
 if ($view === 'contacts') {
     $sources=$store->all('SELECT DISTINCT c.source,'.audienceSignupSourceExpression().' source_type FROM marketing_contacts c WHERE c.audience_id=? AND c.deleted_at IS NULL ORDER BY c.source',[$audienceId]);
     $counts = $store->connectionCounts();
@@ -197,7 +199,13 @@ if ($view === 'contacts') {
     $page = max(1,min(max(1,(int)ceil($total/$pageSize)),\Dnr\Http\RequestInput::positiveInt($_GET,'page')??1));
     $connectionOrder=audienceConnectionOrder($sort,$direction,$fields);
     $rows=$store->all("SELECT c.*,(SELECT COALESCE(SUM(d.amount),0.00) FROM marketing_donations d WHERE d.contact_id=c.id) AS all_time_giving FROM marketing_contacts c WHERE $where ORDER BY $connectionOrder LIMIT ? OFFSET ?",[...$params,$pageSize,($page-1)*$pageSize]);
-    ['tags'=>$rowTags,'groups'=>$rowGroups]=$store->contactListRelations(array_column($rows,'id'));
+    $pageIds = array_column($rows,'id');
+    ['tags'=>$rowTags,'groups'=>$rowGroups]=$store->contactListRelations($pageIds);
+}
+$extendedGiving = $canManage && $pageIds && audienceGivingAnalyticsInstalled($db);
+if ($extendedGiving) {
+    require_once __DIR__.'/../../audience_giving_dashboard.php';
+    $connectionBadges = givingConnectionBadges($store,$pageIds,new DateTimeImmutable('today',userDisplayTimezone()));
 }
 $query=$filters+['rules'=>json_encode($rules,JSON_THROW_ON_ERROR),'sort'=>$sort,'direction'=>$direction,'per_page'=>$pageSize];if($segment)$query['segment']=(int)$segment['id'];
 $contact=['id'=>0,'version'=>0,'email'=>'','first_name'=>'','last_name'=>'','email_status'=>'non-subscribed','source'=>'Manual Entry','custom'=>[],'tag_ids'=>[],'group_ids'=>[],'language'=>'','timezone'=>'','is_archived'=>0,'consent_note'=>''];
@@ -206,6 +214,7 @@ $tab=\Dnr\Http\RequestInput::enum($_GET,'tab',array_keys(audienceProfileTabs($ca
 if($view==='contact'&&$id){
     try {
         $contact=array_replace($contact,$store->person($id));
+        $linkedDonor=$store->linkedDonorProfile($id);
         $cleanedReview = $canManage && $contact['email_status']==='cleaned'
             ? ($store->cleanedAddressReviews($id, pendingOnly:false)[$id] ?? null) : null;
         if ($cleanedReview && !$cleanedReview['reviewed']) {
@@ -245,8 +254,6 @@ if($view==='contact'&&$id){
     $givingManaged = subsplashGivingManaged($store);
     $givingRows = [];
     if ($tab === 'giving') {
-        require_once __DIR__.'/../../audience_giving_dashboard.php';
-        $extendedGiving=$canManage && audienceGivingAnalyticsInstalled($store->db);
         $givingFunds=$extendedGiving ? givingFundNames($store) : [];
         $schedules=$extendedGiving ? givingSchedules($store,$id) : ['rows'=>[]];
         $givingSize = audiencePageSize($_GET, 'giving_size');

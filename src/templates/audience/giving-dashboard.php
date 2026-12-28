@@ -1,4 +1,8 @@
 <?php
+if (isset($donorLinks)) {
+    require __DIR__.'/giving-donor-links.php';
+    return;
+}
 if (isset($unmatchedReview)) {
     require __DIR__.'/giving-unmatched.php';
     return;
@@ -135,7 +139,8 @@ $cards = [
     <p class="audience-help" role="alert" data-giving-error hidden>Couldn’t update giving totals. Your previous results are still shown. Try again.</p>
     <?php require __DIR__.'/giving-goals.php'; ?>
 </section>
-<div class="giving-results" data-giving-scope="<?= $w['scope'] ?>">
+<div class="giving-results" data-giving-scope="<?= $w['scope'] ?>" data-hide-no-email="<?= $w['hideNoEmail']?'1':'0' ?>"
+    data-hide-cleaned="<?= $w['hideCleaned']?'1':'0' ?>">
 <div class="giving-cards giving-summary"<?php if (empty($error)): ?> id="giving-summary"<?php endif; ?>>
     <?php foreach ($cards as $card): [$label,$value,$note]=$card; ?>
     <div class="giving-summary-item">
@@ -164,8 +169,10 @@ $cards = [
         <h2 id="giving-info-title"></h2>
         <button type="submit" aria-label="Close" autofocus>×</button>
     </form>
-    <p id="giving-info-description"></p>
-    <p id="giving-info-dates"></p>
+    <div class="giving-info-body">
+        <div id="giving-info-description"></div>
+        <p id="giving-info-dates"></p>
+    </div>
 </dialog>
 <div class="giving-freshness">
     <span>Posted net <b><?= givingUsd($g['net']-($g['pendingNet']??0)) ?></b></span>

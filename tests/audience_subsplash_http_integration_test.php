@@ -216,12 +216,22 @@ try{
     $expect(str_contains($page['body'],'from the last completed sync.'),'Issue records are labelled as results from a completed sync.');
     $expect(str_contains($page['body'],'No action is required in MessageMonkey.') && !str_contains($page['body'],'Needing Attention'),'Skipped donations are informational, not a required action queue.');
     $live=json_decode($admin($statusPath)['body'],true,32,JSON_THROW_ON_ERROR);
-    $db->query("UPDATE marketing_subsplash_state SET stats_json=JSON_OBJECT('added',37,'profiles',43,'funds',false,'schedules',false) WHERE audience_id=1");
+    $reviewStore=new AudienceStore($db,1,0,'Subsplash HTTP fixture');
+    $reviewId=$reviewStore->savePerson(['first_name'=>'Review <Sample>','email'=>"review-$suffix@example.invalid",'email_status'=>'non-subscribed']);
+    $db->execute_query('UPDATE marketing_subsplash_state SET stats_json=? WHERE audience_id=1',
+        [json_encode(['added'=>37,'profiles'=>43,'funds'=>false,'schedules'=>false,'contact_review'=>[$reviewId=>'email']],JSON_THROW_ON_ERROR)]);
+    $reviewHtml=$admin($path)['body'];
+    $reviewLive=json_decode($admin($statusPath)['body'],true,32,JSON_THROW_ON_ERROR)['monitor'];
+    foreach ([$reviewHtml,$reviewLive] as $html) {
+        $expect(str_contains($html,'Review Connection Details (1)') && str_contains($html,'Review &lt;Sample&gt;')
+            && str_contains($html,'view=contact&amp;id='.$reviewId) && !str_contains($html,"review-$suffix@example.invalid"),
+            'Admins can open flagged profiles from both the last sync and its live refresh without exposing email addresses.');
+    }
     $overview=$editor($path);
     $expect(str_contains($overview['body'],'API Activity') && str_contains($overview['body'],'Last Completed Sync')
         && str_contains($overview['body'],'New Donations</dt><dd>37</dd>')
         && str_contains($overview['body'],'Profiles Refreshed</dt><dd>43</dd>'),'Editors can read aggregate request and sync results.');
-    foreach(['data-subsplash-status-url','Connect Subsplash Giving','Connection &amp; Sync Status','client_secret','TEST0001',
+    foreach(['Review Connection Details','Review &lt;Sample&gt;','data-subsplash-status-url','Connect Subsplash Giving','Connection &amp; Sync Status','client_secret','TEST0001',
         'subsplash_save','subsplash_test','subsplash_sync','subsplash-issues','Check Subsplash read permissions','The donor has no valid email address.','Export CSV',$giftId] as $private) {
         $expect(!str_contains($overview['body'],$private),'The editor response omits sync details and controls.');
     }
@@ -250,6 +260,7 @@ try{
     }
     echo "$checks Subsplash HTTP authorization, settings, CSRF and credential checks passed.\n";
 }finally{
+    if (isset($reviewId)) $reviewStore->mutatePerson($reviewId,(int)$reviewStore->person($reviewId)['version'],'delete');
     $db->query('DELETE FROM marketing_subsplash_gifts WHERE audience_id=1');$db->query('DELETE FROM marketing_subsplash_profiles WHERE audience_id=1');
     $db->query('DELETE FROM marketing_subsplash_settings WHERE audience_id=1');$db->query('DELETE FROM marketing_subsplash_state WHERE audience_id=1');
     foreach($cookies as $cookie)@unlink($cookie);

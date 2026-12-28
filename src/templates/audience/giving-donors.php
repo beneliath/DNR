@@ -18,8 +18,11 @@ $uniqueThanked = $g['thankYouEmails']['uniqueDonors'];
 <section class="analytics-card giving-disclosure" id="giving-donors">
 <header class="giving-growth-heading">
     <h2><button type="button" aria-controls="giving-donor-list" aria-expanded="<?= $donorsOpen?'true':'false' ?>">Donor Statistics and Appreciation</button></h2>
-    <span><?= number_format($donorCount) ?> donors · <?= number_format($g['priorDonors']) ?> prior</span>
-    <strong class="<?= audienceAnalyticsTrendClass($netChange) ?>">Net <?= $netChange>0 ? '+' : '' ?><?= number_format($netChange) ?></strong>
+    <span class="giving-donor-summary">
+        <span><?= number_format($donorCount) ?> donors</span> <span aria-hidden="true">•</span>
+        <span><?= number_format($g['priorDonors']) ?> prior</span> <span aria-hidden="true">•</span>
+        <strong class="<?= audienceAnalyticsTrendClass($netChange) ?>">Net <?= $netChange>0 ? '+' : '' ?><?= number_format($netChange) ?></strong>
+    </span>
 </header>
 <div class="giving-cards giving-donor-cards">
     <?php foreach ($growthDescriptions as $key=>$description): ?>
@@ -49,27 +52,38 @@ $uniqueThanked = $g['thankYouEmails']['uniqueDonors'];
                 <?php endif; ?>
             </small>
         </a>
-        <?php $givingInfoButton('Thank You Emails','The total counts thank-you emails sent during the selected period. The donor count and percentage include donors thanked for every posted gift in that period. Each email covers the donor’s most recent unthanked gift before it was sent and any earlier gifts on that same day.'); ?>
+        <?php $givingInfoButton('Thank You Emails','The total counts qualifying thank-you emails sent during the selected period. The donor count and percentage include donors whose posted gifts in that period are all covered. One email covers every earlier gift, including gifts on other dates. An approved donor link shares coverage across both connections without adding to the email count.'); ?>
     </div>
     <div class="giving-summary-item giving-communication giving-follow-up">
         <a class="giving-segment" href="<?= $h($connectionsUrl($cohortRules['needs_thanks'])) ?>" target="_blank" rel="noopener"
             aria-labelledby="giving-follow-up-label giving-follow-up-count" aria-description="View matching connections in a new tab">
             <span aria-hidden="true">↗</span><span id="giving-follow-up-label" class="giving-growth-label"><?= $h($cohortNames['needs_thanks']) ?></span>
             <small class="giving-donor-shares">
-                <span><b><?= $percent($g['donorShares']['unmatched_pending']??null) ?></b> unmatched/<wbr>pending</span>
-                <span><b><?= $percent($g['donorShares']['needs_thanks']??null) ?></b> posted and not thanked</span>
+                <span><b><?= $percent($g['donorShares']['unmatched_pending']??null) ?></b> <span>unmatched/<wbr>pending</span></span>
+                <span><b><?= $percent($g['donorShares']['needs_thanks']??null) ?></b> <span>posted and not thanked</span></span>
             </small>
         </a>
-        <?php $givingInfoButton($cohortNames['needs_thanks'],'Each donor counts once if any posted gift in the selected period still needs a thank-you email. Later emails count even after the period ends. Hide No Email Address excludes connections with that status from follow-up. Unmatched/pending covers donors whose gifts are all unmatched or pending ACH. Both percentages use all donors in the selected period.'); ?>
+        <?php $givingInfoButton($cohortNames['needs_thanks'],'Each connection counts once if any posted gift in the selected period still needs a thank-you.'); ?>
+        <template data-giving-info-details>
+            <p><strong>Hide No Email Address</strong> and <strong>Hide Cleaned</strong> start on each time you load the dashboard. Each switch hides that status from this count and the follow-up lists. Turn either off to include those donors.</p>
+            <p><strong>What does Cleaned mean?</strong> MessageMonkey excludes the address from campaign email, usually after a hard bounce. That means the receiving mail server reported a permanent delivery failure, such as a mailbox that no longer exists. Showing these donors here doesn’t change their status or allow email to be sent.</p>
+            <p><strong>Which gifts count?</strong> One thank-you covers every gift made before it was sent. A Tuesday email clears Sunday’s and Monday’s gifts, even if your report ends Monday. Gifts made at or after the send time still need another email.</p>
+            <p><strong>What does the envelope mean?</strong> MessageMonkey recorded a sent donor thank-you email. It cannot confirm delivery. Replies, campaigns, queued mail and ordinary Inbox messages don’t count.</p>
+            <p><strong>Two connections for one donor?</strong> Administrators can select <strong>Review Duplicate Connections</strong> at the bottom left of this section. In the new tab, compare the evidence and preview affected gifts before approving. A shared name alone is insufficient. Nothing links automatically.</p>
+            <p>After approval, either connection’s thank-yous cover earlier gifts on both. Each connection can have one link. Removing it restores separate matching. Both decisions are logged. No email is sent. Gifts, messages and subscriptions stay on their original profiles.</p>
+            <p><strong>Unmatched/pending</strong> counts donors with only unmatched gifts or pending ACH payments. Both percentages use all donors in the period.</p>
+        </template>
         <div class="giving-card-total">
             <strong id="giving-follow-up-count"><?= number_format(count($cohorts['needs_thanks'])) ?></strong>
-            <button type="button" class="giving-no-email-switch" role="switch" aria-checked="<?= $w['hideNoEmail']?'true':'false' ?>"
-                aria-description="Exclude connections with No Email Address from this count and its follow-up list.">Hide No Email Address</button>
+            <div class="giving-follow-up-filters">
+                <?php foreach (['hideNoEmail'=>'no_email_address','hideCleaned'=>'cleaned'] as $key=>$status): ?>
+                <button type="button" class="giving-follow-up-switch" role="switch" data-follow-up-filter="<?= $key ?>"
+                    aria-checked="<?= $w[$key]?'true':'false' ?>" aria-description="Exclude this status from the count and follow-up list">Hide <span class="audience-status <?= $status ?>"><?= $h(audienceStatusLabel($status)) ?></span></button>
+                <?php endforeach; ?>
+            </div>
         </div>
-        <?php if ($w['hideNoEmail']): ?><input type="hidden" form="giving-filters" name="hide_no_email" value="1"><?php endif; ?>
     </div>
 </div>
-<a class="giving-all-donors" href="<?= $h($donorListUrl('all')) ?>" data-giving-cohort="all">View All Donors</a>
 <?php if (!empty($g['anonymousCount'])): ?><p class="audience-help">Gifts without a donor profile count toward giving totals only.</p><?php endif; ?>
 <div id="giving-donor-list"<?= $donorsOpen?'':' hidden' ?>>
 <nav class="giving-list-filters" aria-label="Donor and Email Lists">
@@ -117,5 +131,12 @@ $page = max(1,min((int)($_GET['giving_page'] ?? 1),(int)ceil(count($ids)/$size))
 <?php audiencePagination(['total'=>count($ids),'size'=>$size,'page'=>$page,'page_key'=>'giving_page','size_key'=>'giving_size','label'=>'Donor Pages',
     'params'=>$givingParams,'url'=>$url,'anchor'=>'giving-donor-list']); ?>
 <?php endif; ?>
+</div>
+<div class="giving-donor-actions">
+    <?php if (!empty($canDelete)): ?>
+    <a class="audience-button" href="<?= $h($url(['review'=>'duplicates']+$givingParams)) ?>" target="_blank" rel="noopener"
+        aria-description="Opens in a new tab">Review Duplicate Connections</a>
+    <?php endif; ?>
+    <a class="giving-all-donors" href="<?= $h($donorListUrl('all')) ?>" data-giving-cohort="all">View All Donors</a>
 </div>
 </section>

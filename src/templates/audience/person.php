@@ -4,10 +4,34 @@
 <?php else: ?><a class="audience-back" href="<?= $h($url()) ?>">← Back to All Connections</a><?php endif; ?>
 <?php if(!$id): include __DIR__.'/person-form.php'; else: ?>
 <?php $profileName=trim(trim($contact['first_name']??'').' '.trim($contact['last_name']??'')); if($profileName==='' && $contact['email']===null) $profileName='Subsplash Donor #'.$id; $canBrief=$canManage&&aiCoachEnabled(); ?>
+<?php if(!empty($linkedDonor)):
+    $peerId=(int)$linkedDonor['id'];
+    $peerName=trim($linkedDonor['first_name'].' '.$linkedDonor['last_name']) ?: 'Connection #'.$peerId;
+?>
+<section class="person-donor-link" aria-labelledby="linked-connection-title">
+    <div class="person-link-icon"><?php audienceNavIcon('link'); ?></div>
+    <div class="person-link-details">
+        <h2 id="linked-connection-title">Linked Connection</h2>
+        <div class="person-link-identity">
+            <a href="<?= $h($url(['view'=>'contact','id'=>$peerId])) ?>" target="_blank" rel="noopener"
+                aria-description="Open connection #<?= $peerId ?> in a new tab"><?= $h($peerName) ?> <?php audienceNavIcon('external'); ?></a>
+            <span class="audience-record-state<?= $linkedDonor['is_archived']?' is-archived':'' ?>"><?= $linkedDonor['is_archived']?'Archived':'Active' ?></span>
+            <span><?= $h($linkedDonor['email'] ?? 'No Email Address') ?></span>
+        </div>
+        <p>Thank-yous sent to either connection cover earlier gifts on both. Giving totals and email preferences stay separate.</p>
+    </div>
+    <?php if($canManage && $canDelete):
+        $reviewUrl=$url(['view'=>'analytics','section'=>'giving','review'=>'duplicates','left'=>min($id,$peerId),'right'=>max($id,$peerId)]); ?>
+        <a class="audience-button" href="<?= $h($reviewUrl) ?>" target="_blank" rel="noopener"
+            aria-description="Review the approved donor link in a new tab">Review Link <?php audienceNavIcon('external'); ?></a>
+    <?php endif; ?>
+</section>
+<?php endif; ?>
 <div class="audience-person-layout">
     <aside class="audience-person-summary">
         <section class="audience-panel subtle person-marketing-card">
             <div class="person-heading">
+                <?php if(isset($connectionBadges[$id])) audienceRecurringBadge($connectionBadges[$id]); ?>
                 <?php if($profileName!==''): ?>
                     <h2 class="person-identity"><?= $h($profileName) ?></h2>
                 <?php else: ?>

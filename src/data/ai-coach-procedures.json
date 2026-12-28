@@ -946,7 +946,7 @@
       ],
       "source_files": {
         "two_factor_settings.php": "54ec0001d1b7aa8cea6d44423d0853e4a38e9fe8ec4ca18f0eb33a9b78735c1c",
-        "templates/header.php": "a28d0afe963b1a00aa8af84ce1c8caaa5701c643be62e473a8e62d591d49d340",
+        "templates/header.php": "241a3b13e9061aff35755dbcea26a528fe1f4f0d5800ad758bd6e19293729913",
         "profile.php": "29d5047f563e07dec0b3542a99d0dcee08dd7ce899aa7d6e1bb930357e30da01",
         "templates/deployment-notice.php": "7f2eec049587f84726965c64098e7ecebf40d9d6f70b988199b288206a016880"
       },

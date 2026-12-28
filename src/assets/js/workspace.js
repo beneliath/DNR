@@ -1,3 +1,5 @@
+import {wirePhoneNavigation} from './phone-navigation.mjs';
+
 (() => {
     'use strict';
 
@@ -203,6 +205,8 @@
         addShortcut('audience.php?view=analytics&section=giving', 'Meta+Shift+Z', '⌘ ⇧ Z', true);
         addShortcut('audience.php?view=subsplash', 'Control+Meta+S', '⌃ ⌘ S', true);
     }
+
+    wirePhoneNavigation();
 
     const dialog = document.createElement('dialog');
     dialog.className = 'jump-dialog';

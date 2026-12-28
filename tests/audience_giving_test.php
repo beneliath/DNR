@@ -108,6 +108,8 @@ $schedules = [
 ];
 $asOf = new DateTimeImmutable('2026-01-18',new DateTimeZone('America/Chicago'));
 $totals = givingManualRecurringTotals($payments,$schedules,$asOf);
+givingExpect(givingManualBadgeFrequencies($totals)===[3=>'monthly','profile:steady'=>'monthly',5=>'quarterly'],
+    'The most frequent badge stays visible for donors without recorded gross amounts.');
 givingExpect($totals['monthly']===[3=>null,'profile:steady'=>12501],
     'Use identifiable, exclusively one-time donors in all 12 months. Preserve incomplete donors without estimating gross.');
 givingExpect(givingManualRecurringTotals(array_reverse($payments),$schedules,$asOf)==$totals,

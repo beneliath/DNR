@@ -25,6 +25,7 @@ unset($tag);
 if($view==='contact'){
     $pageTitle='Connection Profile';
     $id=7;$tab=($_GET['tab']??'')==='giving'?'giving':'overview';$events=$notes=$activityYears=[];$eventTotal=$activityYear=0;$eventFilter=[];
+    if($canManage && isset($_GET['fixture_badge'])) $connectionBadges=[$id=>$_GET['fixture_badge']];
     $days=(int)($_GET['activity_range']??90);
     $activityDirection=($_GET['activity_direction']??'')==='asc'?'asc':'desc';
     if(isset($_GET['fixture_activity'])){

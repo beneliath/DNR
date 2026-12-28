@@ -162,6 +162,17 @@ function audienceTooltip(string $label, bool $canConfigureSubsplash = false):str
     ];
     return ' data-audience-tooltip="'.htmlspecialchars($help[$label] ?? $label,ENT_QUOTES,'UTF-8').'"';
 }
+/** The Gifts legend labels its own icons. In Connections each badge stands alone. */
+function audienceRecurringBadge(string $frequency, bool $legend = false): void
+{
+    $automatic = $frequency === 'recurring';
+    if (!$automatic && !in_array($frequency,GIVING_MANUAL_FREQUENCIES,true)) return;
+    $label = $automatic ? 'Recurring Donor · Active Schedule' : 'Manually Recurring Donor · '.ucfirst($frequency);
+    $attributes = $legend ? 'aria-hidden="true"' : 'role="img" aria-label="'.$label.'" title="'.$label.'"';
+    if ($automatic) echo '<span class="giving-recurring-badge" '.$attributes.'></span>';
+    else echo '<span class="giving-manual-badge" data-frequency="'.$frequency.'" '.$attributes.'>'.$frequency[0].'</span>';
+}
+
 /** Sidebar icons use the reference normal/active pairs; action icons stay independent. */
 function audienceSidebarIcon(string $name): void
 {
@@ -184,6 +195,7 @@ function audienceNavIcon(string $name): void
         'undo' => '<path d="M3 10h11a7 7 0 0 1 7 7M3 10l6-6m-6 6 6 6"/>',
         'redo' => '<path d="M21 10H10a7 7 0 0 0-7 7m18-7-6-6m6 6-6 6"/>',
         'external' => '<path d="M14 3h7v7M21 3l-9 9M10 5H4v16h16v-6"/>',
+        'link' => '<path d="m10 6 2.5-2.5a5.66 5.66 0 0 1 8 8L18 14M14 18l-2.5 2.5a5.66 5.66 0 0 1-8-8L6 10m2.5 5.5 7-7"/>',
         'plus-circle' => '<circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/>',
         'info' => '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="7.5" r="1.35" fill="currentColor" stroke="none"/><path d="M10.5 11.5H12V17m-1.5 0h3"/>',
         'filters' => '<path d="M3 7h10m4 0h4M3 17h4m4 0h10"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',

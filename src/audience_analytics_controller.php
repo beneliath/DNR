@@ -8,17 +8,47 @@ function renderAudienceAnalytics(AudienceStore $store,array $audience,string $vi
     $url=static fn(array $p=[]):string=>'audience.php'.($p?'?'.http_build_query($p):'');
     if ($view==='analytics' && ($_GET['section'] ?? '')==='giving') {
         if (!$canManage) { http_response_code(403); exit('Forbidden.'); }
+        $reviewLinks=($_GET['review']??'')==='duplicates';
+        if ($reviewLinks && !$canDelete) { http_response_code(403); exit('Only administrators can review donor links.'); }
         $reviewUnmatched=($_GET['review']??'')==='unmatched' && !isset($_GET['api']);
         $readOnly=$reviewUnmatched || isset($_GET['api']);
-        $saveGoals=$_SERVER['REQUEST_METHOD']==='POST' && !$readOnly && ($_POST['action']??'')==='save_giving_goals';
-        if (!$saveGoals && !in_array($_SERVER['REQUEST_METHOD'],['GET','HEAD'],true)) { http_response_code(405); header('Allow: '.($readOnly?'GET, HEAD':'GET, HEAD, POST')); return; }
+        $post=$_SERVER['REQUEST_METHOD']==='POST' && !$readOnly;
+        $decideLink=$post && $reviewLinks && in_array($_POST['action']??'', ['approve_donor_link','revoke_donor_link'],true);
+        $saveGoals=$post && !$reviewLinks && ($_POST['action']??'')==='save_giving_goals';
+        if (!$saveGoals && !$decideLink && !in_array($_SERVER['REQUEST_METHOD'],['GET','HEAD'],true)) { http_response_code(405); header('Allow: '.($readOnly?'GET, HEAD':'GET, HEAD, POST')); return; }
         require_once __DIR__.'/audience_giving_dashboard.php';
         header('Cache-Control: no-store');
-        if ($saveGoals) requireValidCsrfToken();
+        if ($saveGoals || $decideLink) requireValidCsrfToken();
         $csrf=csrfInput();
         $now=new DateTimeImmutable('now',userDisplayTimezone());
         try { $givingWindow=givingWindow($_GET,$now); }
         catch (InvalidArgumentException $e) { http_response_code(400); $error=$e->getMessage(); $givingWindow=givingWindow([],$now); }
+        if ($reviewLinks) {
+            require_once __DIR__.'/audience_donor_links.php';
+            $left=\Dnr\Http\RequestInput::positiveInt($_GET,'left')??0;
+            $right=\Dnr\Http\RequestInput::positiveInt($_GET,'right')??0;
+            $linkParams=givingDashboardParams($givingWindow)+['review'=>'duplicates'];
+            if (($_GET['trend_basis']??'')==='gross') $linkParams['trend_basis']=$linkParams['payment_basis']='gross';
+            $back=$linkParams;
+            unset($back['review']);
+            foreach (['suggested','linked','decision'] as $key) {
+                $page=\Dnr\Http\RequestInput::positiveInt($_GET,$key.'_page');
+                if ($page>1) $linkParams[$key.'_page']=$page;
+                if (isset($_GET[$key.'_size'])) $linkParams[$key.'_size']=audiencePageSize($_GET,$key.'_size');
+            }
+            if ($decideLink && $error==='') {
+                try {
+                    donorLinkDecide($store,$left,$right,$_POST);
+                    $_SESSION['audience_message']=$_POST['action']==='approve_donor_link'
+                        ? 'Donor link approved for thank-you matching.' : 'Donor link removed. Each connection now uses its own thank-yous.';
+                    header('Location: '.$url($linkParams),true,303);
+                    return;
+                } catch (InvalidArgumentException $e) {
+                    http_response_code(400);
+                    $error=$e->getMessage();
+                }
+            }
+        }
         if ($saveGoals && $error==='') {
             try {
                 saveGivingGoals($store,$_POST);
@@ -57,7 +87,20 @@ function renderAudienceAnalytics(AudienceStore $store,array $audience,string $vi
         }
         // Keep the checkpoint, its gifts and the published contact links consistent across a sync.
         $section='giving';
-        if ($reviewUnmatched) {
+        if ($reviewLinks) {
+            $pageTitle='Review Duplicate Connections';
+            $donorLinks=[];
+            try {
+                if (isset($_GET['left']) || isset($_GET['right'])) {
+                    $donorLinks['preview']=$store->transaction(static fn()=>donorLinkPreview($store,$left,$right));
+                } else {
+                    $donorLinks=$store->transaction(static fn()=>donorLinkReview($store));
+                }
+            } catch (InvalidArgumentException $e) {
+                http_response_code(400);
+                $error=$e->getMessage();
+            }
+        } elseif ($reviewUnmatched) {
             require_once __DIR__.'/audience_giving_review.php';
             $pageTitle='Unmatched Donors';
             try {

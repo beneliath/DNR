@@ -156,7 +156,8 @@ export function wireAudienceMobile() {
                             primary.prepend(title); cleanups.push(() => title.remove());
                         }
                     }
-                    const title = primary.textContent.trim().replace(/\s+/g, ' ').slice(0, 100);
+                    const identity = $('[data-connection-link]', primary) ?? primary;
+                    const title = identity.textContent.trim().replace(/\s+/g, ' ').slice(0, 100);
                     const button = makeButton('Details', 'mm-mobile-details-toggle');
                     button.setAttribute('aria-label', `Details for ${title}`);
                     disclosure(button, row, 'Hide Details', 'Details');

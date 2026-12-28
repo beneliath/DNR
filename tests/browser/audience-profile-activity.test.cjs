@@ -5,10 +5,21 @@ const path = require('node:path');
 const {chromium} = require(process.env.DNR_PLAYWRIGHT_MODULE || 'playwright');
 const root = path.resolve(__dirname, '../..');
 
+async function checkProfileBadge(badge, identity) {
+    const icon = await badge.boundingBox();
+    const name = await identity.boundingBox();
+    assert.equal(icon.width, 24);
+    assert.equal(icon.height, 24);
+    assert.ok(icon.x + icon.width < name.x);
+    assert.ok(Math.abs((icon.y + icon.height / 2) - (name.y + name.height / 2)) < 1,
+        'Recurrence badge centers on the profile name or fallback email');
+}
+
 (async () => {
     const fixture = query => execFileSync('php', ['tests/browser/audience-tag-actions-fixture.php',
-        'editor', 'active', 'locked', '2', query, '', 'contact'], {cwd: root});
-    let scenario = 'fixture_activity=1&fixture_timezone=America%2FChicago';
+        'editor', 'active', 'locked', '2', query, '', 'contact'],
+        {cwd: root, env: {...process.env, DNR_AI_COACH_ENABLED: '1'}});
+    let scenario = 'fixture_activity=1&fixture_timezone=America%2FChicago&fixture_badge=quarterly';
     const browser = await chromium.launch();
     try {
         const page = await browser.newPage({viewport: {width: 1880, height: 1050}});
@@ -21,6 +32,10 @@ const root = path.resolve(__dirname, '../..');
         });
         await page.goto('https://profile.test/audience.php?view=contact&id=7');
         assert.equal(await page.locator('.person-identity').textContent(), 'Example Subscriber');
+        assert.ok(await page.locator('.person-heading .person-briefing-trigger').isVisible());
+        const badge = page.locator('.person-heading').getByRole('img',{name:'Manually Recurring Donor · Quarterly'});
+        assert.equal(await badge.innerText(),'q');
+        await checkProfileBadge(badge, page.locator('.person-identity'));
         assert.equal(await page.locator('.person-email').textContent(), 'subscribed@example.test');
         const info = page.getByRole('button', {name: 'What Do These Statuses Mean?'});
         assert.ok(await info.locator('svg[aria-hidden=true]').isVisible());
@@ -168,10 +183,11 @@ const root = path.resolve(__dirname, '../..');
         await Promise.all([page.waitForNavigation(), forward.press('ArrowRight')]);
         assert.ok(await reverse.isChecked());
         assert.deepEqual(await cards.locator('time').allTextContents(), newestFirst);
-        scenario = 'fixture_no_name=1';
+        scenario = 'fixture_no_name=1&fixture_badge=recurring';
         await page.setViewportSize({width: 390, height: 844});
         await page.reload();
         const fallback = page.locator('.person-identity.person-email');
+        await checkProfileBadge(page.locator('.person-heading .giving-recurring-badge'), fallback);
         assert.equal(await fallback.textContent(), 'long-address-for-a-connection-without-a-name@example.test');
         assert.ok(await fallback.evaluate(el => el.clientHeight <= Math.ceil(parseFloat(getComputedStyle(el).lineHeight))
             && document.documentElement.scrollWidth <= innerWidth));

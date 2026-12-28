@@ -71,6 +71,7 @@ const targets={
  await page.goto(base+'/dashboard.php',{waitUntil:'domcontentloaded',timeout:30000});if(page.url().includes('login.php')){await page.locator('[name=username]').fill(credentials.username);await page.locator('[name=password]').fill(credentials.password);await page.getByRole('button',{name:'Sign In',exact:true}).click();if(page.url().includes('verify_2fa.php')){usedCounter=Math.floor(Date.now()/30000);await page.locator('[name=authentication_code]').fill(code(usedCounter));await page.getByRole('button',{name:'Verify',exact:true}).click();}}
  await page.locator('#app-sidebar').waitFor({state:'attached',timeout:10000});
  await context.storageState({path:session});
+ const touch=await context.newCDPSession(regularPage);
  async function adminUnlockStatus(){
   const response=await context.request.get(base+'/admin_unlock_status.php');
   if(!response.ok()||response.url()!==base+'/admin_unlock_status.php')throw Error('Could not read preview Admin Unlock status.');
@@ -108,6 +109,7 @@ const targets={
     result.push({id:s.id,route:'download_reimbursement.php?id='+x.request+'&format=pdf',file:'screenshots/'+s.id+'.png',captured_at:capturedAt,capture});console.log('Captured '+s.id);continue;
    }
    const mobile=s.id==='mobile'||s.id==='calendar-agenda';
+   await touch.send('Emulation.setTouchEmulationEnabled',{enabled:mobile});
    const width=process.env.DNR_MANUAL_VIEWPORT_WIDTH?desktopWidth:s.capture?.viewport?.width??desktopWidth;
    const mapFigure=s.id==='map'||s.id==='map-pin';
    const mapVisible=mapFigure||s.id==='map-pending-filters';
@@ -140,7 +142,7 @@ const targets={
     await theme.hover();
     await page.locator('#'+await theme.getAttribute('aria-describedby')).waitFor({state:'visible'});
    }
-   if(s.id==='mobile')await page.locator('[data-nav-toggle]').click();
+   if(s.id==='mobile'){await page.locator('.phone-bar [data-nav-toggle]').tap();await page.locator('.phone-lookup input').waitFor();}
    if(s.id==='ai-coach'){
     await page.keyboard.press('Control+Meta+a');
     await page.locator('[data-coach] [data-coach-workflow]').first().waitFor({state:'visible'});
