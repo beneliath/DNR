@@ -54,6 +54,12 @@ function panel(count) {
         const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
+        // End scrolls in frames. The penultimate frame can still be one pixel
+        // short of the boundary checked by the last-row assertions.
+        const waitForEnd = id => page.waitForFunction(id => {
+            const list = document.querySelector(`#${id} ul`);
+            return list.scrollTop === list.scrollHeight - list.clientHeight;
+        }, id);
         await page.addInitScript(() => {
             if (!location.search.includes('slow')) return;
             window.layouts = new Set();
@@ -141,10 +147,7 @@ function panel(count) {
                 const headingBefore = await page.locator('#my-work .dashboard-panel-heading').boundingBox();
                 await list.focus();
                 await page.keyboard.press('End');
-                await page.waitForFunction(() => {
-                    const item = document.querySelector('#my-work ul');
-                    return item.scrollTop >= item.scrollHeight - item.clientHeight - 1;
-                });
+                await waitForEnd('my-work');
                 const last = await rows.last().boundingBox();
                 assert.ok(last.y + last.height <= bounds.y + bounds.height + 1.5, 'keyboard scrolling reaches the final task');
                 assert.deepEqual(await page.locator('#my-work .dashboard-panel-heading').boundingBox(), headingBefore, 'heading stays outside the scrolling list');
@@ -194,10 +197,7 @@ function panel(count) {
             await list.focus();
             const headingOffset = await list.evaluate(item => item.closest('.dashboard-panel').querySelector('.dashboard-panel-heading').getBoundingClientRect().top - item.getBoundingClientRect().top);
             await page.keyboard.press('End');
-            await page.waitForFunction(id => {
-                const item = document.querySelector(`#${id} ul`);
-                return item.scrollTop >= item.scrollHeight - item.clientHeight - 1;
-            }, id);
+            await waitForEnd(id);
             assert.equal(await list.evaluate(ul => ul.getBoundingClientRect().bottom -
                 ul.lastElementChild.getBoundingClientRect().bottom), 0, `${id} ends flush with the last row`);
             const afterOffset = await list.evaluate(item => item.closest('.dashboard-panel').querySelector('.dashboard-panel-heading').getBoundingClientRect().top - item.getBoundingClientRect().top);
