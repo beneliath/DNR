@@ -45,6 +45,29 @@ export function initializeGivingTrend(showComparison = true) {
         return badge;
     }
 
+    const explanation = document.getElementById('giving-thank-you-match');
+    function thanksButton(gift) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = thanked.className;
+        button.setAttribute('aria-label', 'Why is this gift marked thanked?');
+        button.setAttribute('aria-haspopup', 'dialog');
+        button.setAttribute('aria-controls', explanation.id);
+        button.title = 'Why is this gift marked thanked?';
+        button.append(thanked.querySelector('svg').cloneNode(true));
+        button.addEventListener('click', () => {
+            const match = gift.thank_you;
+            explanation.querySelector('[data-thanks-gift]').textContent = gift.name + ' · ' + match.gift;
+            explanation.querySelector('[data-thanks-sent]').textContent = match.sent;
+            explanation.querySelector('[data-thanks-source]').textContent = match.linked
+                ? 'The email went to an approved linked connection.'
+                : 'The email went to this connection.';
+            explanation.querySelector('a').href = 'audience.php?view=contact&id=' + match.recipient_id + '&tab=correspondence';
+            explanation.showModal();
+        });
+        return button;
+    }
+
     function clearGifts() {
         request?.abort();
         sizes.disconnect();
@@ -129,8 +152,8 @@ export function initializeGivingTrend(showComparison = true) {
                 } else {
                     name.textContent = gift.name;
                 }
-                if (gift.no_email) name.prepend(giftBadge(noEmail, 'No Email Address'));
-                else if (gift.thanked) name.prepend(giftBadge(thanked, 'Thank-you email sent after this gift'));
+                if (gift.thanked && gift.thank_you) name.prepend(thanksButton(gift));
+                else if (gift.no_email) name.prepend(giftBadge(noEmail, 'No Email Address'));
                 if (gift.recurring) name.prepend(giftBadge(recurring, 'Recurring gift'));
                 else if (manual.has(gift.manual_frequency)) {
                     const icon = manual.get(gift.manual_frequency);

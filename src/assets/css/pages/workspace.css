@@ -31,15 +31,12 @@ body :is(.dashboard-summary-card strong, .summary-card strong, .qr-giving-metric
          .analytics-metrics dd, .giving-cards strong, .giving-bars strong, .data-table tfoot) { font-weight: 700; }
 
 .app-footer .footer-dedication {
-  margin-top: 1lh;
-  font-size: 0.875rem;
   line-height: 1.55;
   color: var(--quiet);
 }
 .app-footer .footer-dedication p {
   max-width: 80ch;
-  margin: 0;
-  font-size: inherit;
+  margin: 1lh 0 0;
   text-wrap: balance;
 }
 .app-footer .footer-dedication p + p { margin-top: 0.5rem; }
@@ -648,7 +645,8 @@ html body .sign-in-art + .login-container .auth-assurance { margin-top: 32px; pa
   .dashboard-record-list .event-date-tile b { font-size: 1.16rem; letter-spacing: -.02em; }
   #upcoming-engagements .dashboard-record-main { flex: 1; }
   #upcoming-engagements .dashboard-record-list > li { gap: 12px; }
-  .task-focus:not([hidden]) { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; padding: 0 0 14px; }
+  html:not(.has-js) .task-focus { display: none; }
+  html.has-js .task-focus { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; padding: 0 0 14px; }
   html body #my-work .task-focus button {
     min-height: 36px;
     padding: 6px 10px;
@@ -788,7 +786,7 @@ html body.fullscreen-center .auth-theme-toggle {
   border: 1px solid var(--line);
   box-shadow: var(--lift);
 }
-html body :is([data-show-password],[data-jump-open],.task-focus)[hidden] { display: none !important; }
+html body :is([data-show-password],[data-jump-open])[hidden] { display: none !important; }
 html body :is(.task-focus button, .jump-header button, button.quick-jump, button[data-show-password]) { font-family: inherit; cursor: pointer; }
 html body .jump-header button { padding: 0 !important; font-size: 1.5rem !important; }
 html body #my-work .task-focus button { padding: 6px 11px !important; }

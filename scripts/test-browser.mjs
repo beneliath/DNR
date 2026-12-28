@@ -8,7 +8,7 @@ const standard = [
     'passkey',
     'audience-campaign-checklist', 'audience-campaign-review', 'audience-campaign-send-preview', 'audience-recipient-preview',
     'audience-collection-focus', 'audience-survey-preview', 'audience-collection-embedded', 'calendar-day-popover', 'date-picker',
-    'initial-layout', 'mobile-shell', 'sticky-banners', 'form-ux', 'dropdown-scroll', 'tooltip-dismissal', 'edit-engagement', 'new-engagement-location', 'inquiry-draft', 'directory-draft',
+    'initial-layout', 'dashboard-task-window', 'mobile-shell', 'sticky-banners', 'form-ux', 'dropdown-scroll', 'tooltip-dismissal', 'edit-engagement', 'new-engagement-location', 'inquiry-draft', 'directory-draft',
     'audience-mobile-workspace', 'audience-foldable-inbox', 'audience-form-reminders', 'audience-ai-visibility', 'audience-home-paint', 'audience-segments-paint', 'audience-page-paint', 'audience-campaign-rename', 'audience-notification-scroll', 'audience-notes',
 ];
 const root = fileURLToPath(new URL('../', import.meta.url));

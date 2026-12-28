@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../src/record_workspace_helpers.php';
+require_once __DIR__ . '/../src/user_time_helpers.php';
+require_once __DIR__ . '/../src/moed/relationships/briefing.php';
 
 function expectRecordWorkspace(bool $condition, string $message): void
 {
@@ -38,4 +40,18 @@ $contactInput = ['contact_first_name' => 'Avery', 'contact_last_name' => 'Morgan
 expectRecordWorkspace(\Dnr\Domain\ContactInput::normalize($contactInput)['errors'] === [], 'A contact needs only one valid email entry');
 expectRecordWorkspace(\Dnr\Domain\ContactInput::normalize(array_merge($contactInput, ['contact_email' => 'invalid']))['errors'] !== [], 'A single email entry must still be validated');
 expectRecordWorkspace(\Dnr\Domain\ContactInput::normalize($contactInput + ['contact_email_confirm' => 'someone@example.org'])['errors'] !== [], 'Legacy callers submitting a confirmation must still match');
+$_SESSION['display_timezone'] = 'America/Chicago';
+$messages = relationshipChronEntries([
+    ['created_at' => '2026-01-01 03:00:00', 'id' => 17, 'outbound_email_message_id' => 5,
+     'entry_text' => "OUTBOUND EMAIL\nBcc: private@example.test\nSubject: Workshop guide\n\nPrivate body"],
+    ['created_at' => '2025-12-31 03:00:00', 'id' => 16, 'inbound_email_message_id' => 4,
+     'entry_text' => "Email captured by MOED\nFrom: private@example.test\nSubject: Return visit\n\nPrivate body"],
+], 'view_contact.php?id=4');
+expectRecordWorkspace(array_column($messages, 'title') === ['Workshop guide', 'Return visit']
+    && $messages[0]['url'] === 'view_contact.php?id=4#chron-log-entry-17', 'Mail summaries expose only the subject and link to the Chron source');
+expectRecordWorkspace($messages[0]['date'] === '2025-12-31'
+    && relationshipEntry('2026-01-01', 'Past Engagement', 'Service', 'view_engagement.php?id=2')['date'] === '2026-01-01',
+    'Display mail in the user timezone without shifting the scheduled event day');
+expectRecordWorkspace(relationshipElapsed('2025-10-28', '2026-12-28') === '14 months ago'
+    && relationshipElapsed('2026-12-27', '2026-12-28') === 'Yesterday', 'Use calendar months and singular day labels');
 echo "Record workspace tests passed.\n";

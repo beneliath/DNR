@@ -115,6 +115,9 @@ COPY --chmod=0644 deployments/moed/application.yaml /opt/dnr/config/application.
 
 # Copy the PHP source code into Apache’s document root
 COPY src/ /var/www/html/
+# Local checkouts can contain owner-only files. Normalize only differing modes
+# so Apache can read the code without duplicating the whole asset tree.
+RUN find /var/www/html -type f ! -perm 0644 -exec chmod 0644 {} +
 # Verify and freeze walkthroughs in the same immutable layer as the manual.
 # Development's source bind mount replaces this file along with its inputs.
 RUN php -r 'require "/var/www/html/ai_coach_helpers.php"; echo "<?php return ",var_export(aiCoachWalkthroughPayload(),true),";";' \

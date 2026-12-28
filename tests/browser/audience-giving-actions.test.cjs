@@ -1206,7 +1206,7 @@ function dashboard(query) {
             await page.goto('https://giving.test/audience.php?view=analytics&section=giving&review=unmatched');
             const review=page.locator('.giving-review');
             await review.waitFor();
-            assert.match(await review.innerText(),/Merged profile/);
+            assert.match(await review.innerText(),/Merged Subsplash Profile/);
             assert.ok(await review.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
             await review.getByRole('link',{name:'Show All Dates'}).click();
             await page.waitForURL(/history=all/);

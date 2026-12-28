@@ -6,6 +6,69 @@ const path = require('node:path');
 const {chromium} = require(process.env.DNR_PLAYWRIGHT_MODULE || 'playwright');
 const root = path.resolve(__dirname, '../..');
 
+async function checkManualSync(page, progress) {
+    const start = page.getByRole('button', {name:'Sync Now'});
+    const activity = page.locator('[data-subsplash-activity]');
+    const bar = page.locator('.subsplash-progress progress');
+    const version = page.locator('#subsplash-settings-form input[name=version]');
+    const requests = [];
+    const queued = {...progress, active:true, phase:'queued', activity:'Sync queued', donations:null, poll_ms:350};
+    const profiles = {...queued, phase:'profiles', activity:'Downloading donor profiles',
+        step:'Step 2 of 3 · Donor profiles', downloading:true, done:300, total:1393};
+    const updates = [profiles, {...profiles, done:600},
+        {...queued, phase:'publish', activity:'Validating and publishing', step:'Step 3 of 3 · Validating and publishing'},
+        {...progress, completed_at:'2026-12-14 21:31:00', last_success:'Dec 14, 2026, 3:31 PM CST', poll_ms:30000}];
+    // Hold each response until the preceding UI state has been checked, even on a busy CI host.
+    const releases = [];
+    const gates = [queued, ...updates].map(() => new Promise(resolve => releases.push(resolve)));
+    await page.route('**/audience.php?status=1*', async route => {
+        const request = route.request();
+        requests.push(request.method());
+        if (request.method() === 'POST') {
+            if (requests.length > 1) return route.fulfill({status:400, json:{error:'Enable scheduled sync before choosing Sync Now.'}});
+            await gates[0];
+            return route.fulfill({json:{queued_version:2, progress:queued}});
+        }
+        await gates[requests.length - 1];
+        return route.fulfill({json:{progress:updates.shift()}});
+    });
+    await page.locator('#subsplash-secret').fill('unsaved-secret');
+    const posted = page.waitForRequest(request => request.method() === 'POST', {timeout:3000});
+    await start.click();
+    const body = (await posted).postData();
+    assert.match(body, /fixture-token/);
+    assert.match(body, /subsplash_sync/);
+    assert.doesNotMatch(body, /client_secret|client_id|unsaved/);
+    assert.equal(await activity.innerText(), 'Starting sync');
+    assert.ok(await start.isDisabled());
+    assert.ok(await page.locator('.subsplash-download-spinner').isVisible());
+    await start.evaluate(button => button.click());
+    releases.shift()();
+    await activity.getByText('Sync queued').waitFor({timeout:3000});
+    assert.equal(await bar.getAttribute('value'), null);
+    for (const count of ['300 of 1,393 · 21%', '600 of 1,393 · 43%']) {
+        releases.shift()();
+        await page.locator('[data-subsplash-count]').getByText(count).waitFor({timeout:3000});
+        assert.equal(await bar.getAttribute('max'), '1393');
+        assert.ok(await start.isDisabled());
+    }
+    for (const phase of ['Validating and publishing', 'Sync complete']) {
+        releases.shift()();
+        await activity.getByText(phase).waitFor({timeout:3000});
+    }
+    assert.deepEqual(requests, ['POST','GET','GET','GET','GET']);
+    assert.ok(await start.isEnabled());
+    assert.ok(await bar.isHidden());
+    assert.equal(await page.locator('[data-subsplash-success]').innerText(), 'Dec 14, 2026, 3:31 PM CST');
+    assert.equal(await page.locator('#subsplash-client').inputValue(), 'unsaved');
+    assert.equal(await page.locator('#subsplash-secret').inputValue(), 'unsaved-secret');
+    assert.equal(await version.inputValue(), '2');
+    await start.click();
+    await page.locator('[data-subsplash-error]').getByText('Enable scheduled sync').waitFor({timeout:3000});
+    assert.ok(await start.isEnabled());
+    assert.equal(await version.inputValue(), '2');
+}
+
 (async () => {
     const html = execFileSync('php', ['tests/browser/audience-subsplash-fixture.php'], {cwd:root, encoding:'utf8'});
     assert.match(html, /data-audience-tooltip="Set up Subsplash API access,[^"]*donation totals[^"]*"/);
@@ -62,6 +125,7 @@ const root = path.resolve(__dirname, '../..');
             assert.equal(await chart.locator('.amount-line').count(), 0);
             assert.equal(await chart.locator('.subsplash-donation-legend').isVisible(), false);
             progress = await page.locator('[data-subsplash-initial]').evaluate(node => JSON.parse(node.dataset.subsplashInitial));
+            Object.assign(progress, {enabled:true, schedule:'Schedule enabled', poll_ms:30000});
             const bins = progress.donations.bins;
             bins[0] = 1; bins[8] = 3; bins[45] = 7; bins[89] = 4;
             const cents = progress.donations.cents;
@@ -112,6 +176,7 @@ const root = path.resolve(__dirname, '../..');
             await adminApi.getByRole('slider').press('End');
             assert.match(await adminApi.locator('.subsplash-api-tip').innerText(), /7 requests · 250 ms avg/);
             await adminApi.getByRole('slider').press('Escape');
+            await checkManualSync(page, progress);
             await page.goto('http://subsplash.test/audience.php?view=subsplash&editor=1');
             if (width > 860) await checkSyncHelp(false);
             const overview = page.locator('.subsplash-overview');
@@ -165,6 +230,6 @@ const root = path.resolve(__dirname, '../..');
             assert.deepEqual(errors, []);
             await page.close();
         }
-        console.log('Subsplash donation and API charts passed for empty data, refresh, counts, time zone, keyboard and narrow layouts.');
+        console.log('Subsplash live sync, error handling, donation and API charts passed on desktop and mobile.');
     } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

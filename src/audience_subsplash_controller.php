@@ -34,9 +34,11 @@ function renderAudienceSubsplash(AudienceStore $store, array $audience, string $
         require __DIR__ . '/templates/audience/page.php';
         return;
     }
+    $queuedVersion = null;
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             if (!validateCsrfToken($_POST['csrf_token'] ?? null)) throw new InvalidArgumentException('Invalid or expired request token. Reload the page.');
+            if ($live && ($_POST['action'] ?? '') !== 'subsplash_sync') throw new InvalidArgumentException('Choose Sync Now to start a sync.');
             switch ($_POST['action'] ?? '') {
                 case 'subsplash_save':
                     $before = subsplashSettings($store); $backup = null;
@@ -50,13 +52,20 @@ function renderAudienceSubsplash(AudienceStore $store, array $audience, string $
                     }
                     subsplashSaveSettings($store,$_POST,$backup); $message = 'Subsplash settings saved.'; break;
                 case 'subsplash_test': subsplashQueue($store,true); $message = 'Connection test queued. The result will update automatically.'; break;
-                case 'subsplash_sync': subsplashQueue($store,false); $message = 'Sync queued. Progress will update automatically.'; break;
+                case 'subsplash_sync': $queuedVersion = subsplashQueue($store,false); $message = 'Sync queued. Progress will update automatically.'; break;
                 default: throw new InvalidArgumentException('Choose a valid Subsplash action.');
             }
-            $_SESSION['audience_message'] = $message;
-            header('Location: '.$url(['view'=>'subsplash']),true,303); return;
+            if (!$live) {
+                $_SESSION['audience_message'] = $message;
+                header('Location: '.$url(['view'=>'subsplash']),true,303); return;
+            }
         } catch (InvalidArgumentException $exception) { $error = $exception->getMessage(); http_response_code(400); }
-        catch (Throwable) { $error = 'The settings could not be saved. Check the backup service and account configuration, then retry.'; http_response_code(503); }
+        catch (Throwable) { $error = $live ? 'The sync could not be queued. Check the connection and try again.' : 'The settings could not be saved. Check the backup service and account configuration, then retry.'; http_response_code(503); }
+        if ($live && $error !== '') {
+            header('Content-Type: application/json; charset=UTF-8');
+            echo json_encode(['error'=>$error], JSON_THROW_ON_ERROR);
+            return;
+        }
     } elseif ($_SERVER['REQUEST_METHOD'] !== 'GET' && $_SERVER['REQUEST_METHOD'] !== 'HEAD') { http_response_code(405); header('Allow: GET, HEAD, POST'); return; }
     $settings = subsplashSettings($store);
     // Neither saved nor submitted secrets are passed to a template.
@@ -82,7 +91,7 @@ function renderAudienceSubsplash(AudienceStore $store, array $audience, string $
         audiencePagination($pagination);
         $monitor = ob_get_clean();
         header('Content-Type: application/json; charset=UTF-8');
-        if ($_SERVER['REQUEST_METHOD'] !== 'HEAD') echo json_encode(['progress'=>$progress,'connection'=>$connectionResult,'issues'=>$issues,'monitor'=>$monitor,'show_issues'=>$issues || $issuePage['search']!==''], JSON_THROW_ON_ERROR);
+        if ($_SERVER['REQUEST_METHOD'] !== 'HEAD') echo json_encode(['progress'=>$progress,'queued_version'=>$queuedVersion,'connection'=>$connectionResult,'issues'=>$issues,'monitor'=>$monitor,'show_issues'=>$issues || $issuePage['search']!==''], JSON_THROW_ON_ERROR);
         return;
     }
     $secretMask = subsplashSecretMask($settings['credential_ciphertext']);

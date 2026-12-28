@@ -2504,3 +2504,15 @@ html .audience-app .audience-actions:has(>.action-icon-button,>form>.action-icon
 .subsplash-api dt{color:var(--audience-muted);font-size:14px}
 .subsplash-api dd{margin:5px 0;font-size:21px;font-weight:600}
 .subsplash-issues form{margin-bottom:16px}
+
+.person-marketing-card button.record-favorite:disabled { visibility: hidden; }
+.person-marketing-card button.record-favorite {
+    color: var(--audience-link);
+    background: transparent;
+    font-size: .875rem;
+    border: 1px solid currentColor;
+    border-radius: 8px;
+    padding: 6px 10px;
+    margin-block: 6px;
+    cursor: pointer;
+}

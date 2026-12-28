@@ -22,5 +22,6 @@ COPY src/assets/js/maintenance-timer.js /var/www/html/assets/js/maintenance-time
 # container must not supply executable code under the shared browser origin.
 COPY src/assets/ /opt/dnr/account-assets/
 
-RUN a2enconf zz-dnr-security \
+RUN find /var/www/html /opt/dnr/account-assets -type f ! -perm 0644 -exec chmod 0644 {} + \
+    && a2enconf zz-dnr-security \
     && apachectl configtest

@@ -63,6 +63,15 @@ foreach([...$noteHits,...$mailHits] as $hit)audienceHttpExpect(str_contains($hit
 audienceHttpExpect(count($searchItems($searchRead('Question '.$suffix,'correspondence'),'correspondence'))===1
     &&count($searchItems($searchRead('Followup '.$suffix,'correspondence',$admin),'correspondence'))===1,
     'Thread and individual message subjects are searchable without duplicate conversations');
+$allRecords='search.php?'.http_build_query(['q'=>$searchPhrase]);
+$combined=$editor($allRecords);
+audienceHttpExpect($combined['status']===200 && str_contains($combined['body'],'&amp;letter='.$searchLetter)
+    && str_contains($combined['body'],'#note-'.$archivedNoteId) && str_contains($combined['body'],'Archived Connection')
+    && !str_contains($combined['body'],'<b>literal</b>'),'Global search retains permitted excerpts and archive labels');
+$limited=$reviewer($allRecords.'&type=correspondence');
+audienceHttpExpect($limited['status']===200 && str_contains($limited['body'],'#note-'.$searchNoteId)
+    && !str_contains($limited['body'],'&amp;letter=') && !str_contains($limited['body'],'&amp;reply_email='),
+    'A forged filter cannot reveal MessageMonkey correspondence to reviewers');
 $reviewHistory=$searchRead($searchPhrase,'',$reviewer);
 audienceHttpExpect(count($searchItems($reviewHistory,'notes'))===2&&$searchItems($reviewHistory,'correspondence')===[]
     &&$searchRead($searchPhrase,'correspondence',$reviewer)['status']===400

@@ -58,5 +58,6 @@ if ($file === 'dashboard.php') {
     }
     $my_tasks[0]['inbox_message_id'] = 731;
 }
-$source = file_get_contents($file);
+// Resolve template includes from the page's directory when evaluating the markup here.
+$source = str_replace('__DIR__', var_export(getcwd(), true), file_get_contents($file));
 eval('?>' . substr($source, strpos($source, '<!DOCTYPE html>')));

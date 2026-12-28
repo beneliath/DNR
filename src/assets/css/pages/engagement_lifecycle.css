@@ -3,6 +3,22 @@
     container-type: inline-size;
 }
 
+:is(.edit-engagement-page, .view-engagement-page) .readiness-highlight:not(select:focus) {
+    outline: 3px solid #3e61a8;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 8px color-mix(in srgb, cornflowerblue 22%, transparent);
+}
+
+html.dark-mode .readiness-highlight:not(select:focus) {
+    outline-color: #a5c3fa;
+}
+
+/* The tab container clips anything drawn outside the selected panel. */
+.view-engagement-page .engagement-workspace .engagement-tab-panel.readiness-highlight {
+    outline-offset: -5px;
+    box-shadow: inset 0 0 0 8px color-mix(in srgb, cornflowerblue 22%, transparent);
+}
+
 .engagement-lifecycle-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 12rem)) minmax(max-content, 1fr);

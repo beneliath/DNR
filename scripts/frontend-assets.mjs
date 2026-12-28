@@ -63,6 +63,7 @@ export const javascriptAssets = [
     {name: 'form-reminders'},
     {name: 'inquiry-workflow'},
     {name: 'record-workspace'},
+    {name: 'record-shortcuts'},
     {name: 'map-list'},
     {name: 'financial-draft'},
     {name: 'reimbursements'},

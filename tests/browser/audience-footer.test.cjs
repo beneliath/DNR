@@ -21,22 +21,29 @@ for (const section of ['email','audience','conversions','reports','custom','acti
 
 async function readDedication(page) {
     await page.evaluate(() => document.fonts.ready);
-    return page.locator('.footer-dedication').evaluate(block => {
+    const themes = await page.locator('.footer-dedication').evaluate(block => {
         const first = block.querySelector('p');
         const close = block.querySelector('strong');
-        const gap = block.getBoundingClientRect().top - block.previousElementSibling.getBoundingClientRect().bottom;
+        const copyright = block.closest('.app-footer').querySelector(':scope > p');
+        const gap = first.getBoundingClientRect().top - block.previousElementSibling.getBoundingClientRect().bottom;
         return [false, true].map(dark => {
             document.documentElement.classList.toggle('dark-mode', dark);
             const text = getComputedStyle(first);
             const bold = getComputedStyle(close);
             return {
                 html: block.innerHTML, color: text.color, size: text.fontSize, lineHeight: text.lineHeight,
+                copyrightSize: getComputedStyle(copyright).fontSize, closingSize: bold.fontSize,
                 closingColor: bold.color, weight: bold.fontWeight, gap: Math.round(gap),
                 lines: Math.round(first.getBoundingClientRect().height / parseFloat(text.lineHeight)),
                 spacing: getComputedStyle(close.parentElement).marginTop,
             };
         });
     });
+    for (const theme of themes) {
+        assert.equal(theme.size, theme.copyrightSize);
+        assert.equal(theme.closingSize, theme.copyrightSize);
+    }
+    return themes;
 }
 
 async function checkLayouts(browser) {
@@ -52,8 +59,10 @@ async function checkLayouts(browser) {
         return route.abort();
     });
     html = execFileSync('php', ['tests/browser/workspace-fixture.php'], {cwd:root, encoding:'utf8'});
-    await page.setViewportSize({width:1440, height:900});
+    await page.setViewportSize({width:390, height:900});
     await page.goto('http://footer.test/dashboard.php');
+    await readDedication(page);
+    await page.setViewportSize({width:1440, height:900});
     const dashboard = await readDedication(page);
     assert.equal(dashboard[0].lines, 2);
     assert.equal(dashboard[0].gap, Math.round(parseFloat(dashboard[0].lineHeight)));
@@ -66,6 +75,7 @@ async function checkLayouts(browser) {
         if (fixture === 'home') assert.deepEqual(await readDedication(page), dashboard);
         for (const width of [2560, 2000, 1440, 1200, 1150, 820, 390]) {
             await page.setViewportSize({width, height:900});
+            if (fixture === 'home' && width === 390) await readDedication(page);
             const positions = await page.evaluate(selector => {
                 const text = document.createRange();
                 text.selectNodeContents(document.querySelector('.app-footer p').firstChild);

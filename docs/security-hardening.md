@@ -91,6 +91,21 @@ The final build still scans all five immutable images. A fixable high or
 critical issue blocks publication, as does an unassigned finding at either
 severity. Never edit a deadline just to pass a build.
 
+#### 3.3.20 app and ingress review, December 28, 2026 UTC
+
+Both Dockerfiles now normalize file permissions on copied application files.
+I reviewed fresh local linux/amd64 builds of both recipes, including the
+updated Composer dependencies. The pinned scanner used the December 28
+13:15 UTC database. The scanned image configurations and layers matched the
+exported images. The app had 102 high and two critical package findings.
+Ingress had 83 high and one critical. All affected packages, versions,
+advisory IDs and severities matched the existing assignments, with no
+available fixes reported at either severity.
+
+The [review register](../operations/release-image-reviews.json) records
+the candidate digests and recipe hashes. The owner and January 3, 2027
+deadline remain unchanged. Final CI checks the exact merged images again.
+
 #### 3.3.19 app and ingress review, December 28, 2026 UTC
 
 The pinned scanner rechecked all five verified inventories from

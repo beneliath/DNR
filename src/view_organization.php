@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/record_workspace_helpers.php';
+require_once __DIR__ . '/moed/relationships/briefing.php';
 include 'follow_up_task_helpers.php';
 include 'chron_log_helpers.php';
 require_once __DIR__ . '/financial_report_helpers.php';
@@ -121,17 +122,19 @@ $record_pagination_url = recordUrlWithQuery($record_view_url, [
     'events_page' => $organization_event_page,
     'events_per_page' => $organization_event_size,
 ]);
-$next_event_stmt = $conn->prepare("SELECT id, event_title, event_start_date, event_end_date FROM engagements WHERE organization_id = ? AND is_deleted = 0 AND lifecycle_status = 'active' AND COALESCE(event_end_date, event_start_date) >= ? ORDER BY event_start_date, id LIMIT 1");
-$event_today = applicationBusinessDate();
-$next_event_stmt->bind_param('is', $org_id, $event_today);
-$next_event_stmt->execute();
-$next_organization_event = $next_event_stmt->get_result()->fetch_assoc();
-$next_event_stmt->close();
-
-
 // Close statements
 $stmt->close();
 $contact_stmt->close();
+
+$briefing = null;
+if (!$is_archived) {
+    try {
+        $briefing = fetchRelationshipBriefing($conn, 'organization', (int) $org_id,
+            $record_pagination_url, $chron_page, $chron_page_size, $chron_entries);
+    } catch (Throwable $exception) {
+        applicationLog('error', 'Unable to load the organization briefing', ['error' => $exception->getMessage()]);
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -151,7 +154,7 @@ $contact_stmt->close();
         <p class="success"><?php echo htmlspecialchars($success_message, ENT_QUOTES, 'UTF-8'); ?></p>
     <?php endif; ?>
     <?php if ($record_note_message !== ''): ?><p class="success" role="status"><?php echo htmlspecialchars($record_note_message, ENT_QUOTES, 'UTF-8'); ?></p><?php endif; ?>
-    <nav class="breadcrumb" aria-label="Breadcrumb"><a href="<?php echo htmlspecialchars($record_list_return, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars(recordReturnLabel($record_list_return), ENT_QUOTES, 'UTF-8'); ?></a><span aria-hidden="true">/</span><span>Organization Details</span></nav>
+    <nav class="breadcrumb" aria-label="Breadcrumb"><a href="<?php echo htmlspecialchars($record_list_return, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars(recordReturnLabel($record_list_return), ENT_QUOTES, 'UTF-8'); ?></a><span aria-hidden="true">/</span><span>Organization Details</span><?php $record_ref = $is_archived ? null : 'organizations:' . (int) $org_id; include __DIR__ . '/templates/record_favorite.php'; ?></nav>
     <div class="page-heading record-page-heading view-organization-heading">
         <div>
             <h1><?php echo htmlspecialchars($organization['organization_name']); ?><?php if ($is_archived): ?><span class="archive-status">Archived</span><?php endif; ?></h1>
@@ -165,11 +168,7 @@ $contact_stmt->close();
         <?php endif; ?>
     </div>
 
-    <div class="record-related-summary">
-        <div><span>Contacts</span><strong><a href="#organization-contacts"><?php echo count($organization_contacts); ?> People</a></strong><?php if ($organization_contacts !== []): ?><a href="view_contact.php?id=<?php echo (int) $organization_contacts[0]['id']; ?>&amp;return_to=<?php echo rawurlencode($record_view_url . '#organization-contacts'); ?>"><?php echo htmlspecialchars(trim($organization_contacts[0]['contact_first_name'] . ' ' . $organization_contacts[0]['contact_last_name'])); ?></a><?php endif; ?></div>
-        <div><span>Next engagement</span><?php if ($next_organization_event): ?><strong><a href="view_engagement.php?id=<?php echo (int) $next_organization_event['id']; ?>&amp;return_to=<?php echo rawurlencode($record_pagination_url . '#organization-events'); ?>"><?php echo htmlspecialchars($next_organization_event['event_title'] ?: 'Upcoming Engagement'); ?></a></strong><?php echo htmlspecialchars(engagementViewDateRange($next_organization_event['event_start_date'], $next_organization_event['event_end_date'])); ?><?php else: ?><strong>No upcoming engagement</strong><?php endif; ?></div>
-        <div><span>Follow-up</span><strong><a href="#organization-tasks">Open Tasks</a></strong><?php if ($record_can_add_note): ?><a href="#add-note">Record a Conversation</a><?php else: ?><a href="#chron-log">Read Activity</a><?php endif; ?></div>
-    </div>
+    <?php if ($briefing !== null) include __DIR__ . '/templates/relationship_briefing.php'; ?>
     <details class="record-form-section" open><summary>Profile, Addresses, and Notes</summary>
     <div class="organization-overview-grid">
         <div class="organization-details">

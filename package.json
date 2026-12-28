@@ -14,10 +14,10 @@
     "test": "npm run build:assets && npm run check:js && npm run test:js"
   },
   "devDependencies": {
-    "chart.js": "^4.6.3",
+    "chart.js": "^4.6.4",
     "d3-geo": "^3.1.2",
     "esbuild": "^0.28.2",
-    "maplibre-gl": "6.23.0",
+    "maplibre-gl": "6.23.1",
     "playwright": "1.66.1"
   },
   "dependencies": {

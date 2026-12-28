@@ -1,0 +1,243 @@
+{
+  "schema_version": 1,
+  "redacted": true,
+  "reviewed_date": "2026-12-26",
+  "investigation_environment": "LOCAL source comparison and checks; read-only PRODUCTION intake and source-checksum verification",
+  "source": {
+    "host": "192.168.1.150",
+    "container": "moed-web-1",
+    "environment": "production",
+    "application_version": "3.3.8"
+  },
+  "production_guidance_revision": "b9ac7f3e99f5d6fce9b75e8bdd72c24fd8d625d89104eaae5acdb3520b787e0f",
+  "local_builder_guidance_revision_at_intake": "48a050dbc138a59f6f72d0c79eab02d99bd2693e3a6c273a335bceb08ae9185a",
+  "local_guidance_revision_after_merge": "b9ac7f3e99f5d6fce9b75e8bdd72c24fd8d625d89104eaae5acdb3520b787e0f",
+  "starting_commit": "b5f412ff2fdd7752f8ff6b17c8f8de3ed04734b6",
+  "merged_main_commit": "3fe78dbe58cf71471de59cd380425c3b0361c37a",
+  "reconciliation_commit": "e1349c4a9a50bc68631a7ba42396ef3f52c094aa",
+  "pending_in_batch": 22,
+  "new_signal_versions": 0,
+  "unchanged_previously_reviewed_signals": 22,
+  "skipped_unchanged_requests": [
+    {
+      "id": 31,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 33,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 34,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 43,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 50,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 51,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 53,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 54,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 55,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 56,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 57,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 63,
+      "feedback_version": 0,
+      "review_version": 0,
+      "outcome": "unavailable"
+    },
+    {
+      "id": 1,
+      "feedback_version": 1,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 7,
+      "feedback_version": 2,
+      "review_version": 1,
+      "outcome": "complete"
+    },
+    {
+      "id": 9,
+      "feedback_version": 1,
+      "review_version": 1,
+      "outcome": "complete"
+    },
+    {
+      "id": 15,
+      "feedback_version": 2,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 18,
+      "feedback_version": 1,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 23,
+      "feedback_version": 1,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 25,
+      "feedback_version": 1,
+      "review_version": 1,
+      "outcome": "complete"
+    },
+    {
+      "id": 29,
+      "feedback_version": 0,
+      "review_version": 1,
+      "outcome": "complete"
+    },
+    {
+      "id": 14,
+      "feedback_version": 1,
+      "review_version": 0,
+      "outcome": "complete"
+    },
+    {
+      "id": 28,
+      "feedback_version": 1,
+      "review_version": 0,
+      "outcome": "complete"
+    }
+  ],
+  "production_briefing_fix_verification": {
+    "source_path": "/var/www/html/audience_ai_briefing.php",
+    "sha256": "deff7d8a1e6076d1cd1fe9bc5dfd43762b5c369d3e56a37c3e4158e72259bf2f",
+    "matches_local_source": true,
+    "matches_previously_qualified_fix_receipt": true,
+    "fix_receipt": "docs/ai-coach-production-receipt-2026-12-22-briefing-fix.json",
+    "first_observed_application_version_with_confirmed_source": "3.3.8",
+    "behavior": "Generation limits of 600 characters per summary and 300 for conversation, mirrored by server validation, are now confirmed present in the production source. Strict truncated-response rejection remains.",
+    "limits": "A source match confirms installed code, not original failure causality, live response accuracy or a sustained latency guarantee. No production replay was performed."
+  },
+  "investigation": {
+    "classification": "All 22 exact production request/feedback/review/outcome identities match local versioned redacted production receipts. Batch below 100; no pagination limitation.",
+    "reconciliation": "Current main merged cleanly and now includes the previously verified briefing patch via ca00332. Production and local application versions are 3.3.8 and post-merge guidance revisions match. No deployment or push by this run.",
+    "changed_guidance_review": "Reviewed upstream Email Report and Giving Dashboard guidance: delivery receipt denominators, overlapping observed events, donor cohorts, thank-you counts and follow-up segments. No coach analytics runtime or existing routing change. Source checksum independently confirms the retained briefing correction now present in production.",
+    "deferred_findings": "Manual/report additions do not diagnose historical inference-stage latency, DNS reliability or the calendar/event/task missing-control reports. No changed failure evidence makes those findings actionable. Original briefing raw-response diagnosis, fictional-answer semantic issues and the earlier SMTP-forward qualification failure remain unconfirmed; source deployment does not resolve them.",
+    "scope": "No new local application correction, PDF/index edit, model call, browser action, worker restart or full integration rerun. Relevant grounding and page-location tests passed for refreshed guidance; unchanged prior briefing tests were not repeated."
+  },
+  "verification": {
+    "citation_and_application_grounding_regressions": "passed",
+    "location_and_cross_page_regressions": "passed",
+    "production_briefing_source_match": true,
+    "fresh_model_calls": 0,
+    "full_integration_rerun": false
+  },
+  "tests": [
+    {
+      "command": "python3 scripts/ai_help/read_production_feedback.py",
+      "exit_code": 0
+    },
+    {
+      "command": "ssh -o BatchMode=yes -o ConnectTimeout=8 -o ConnectionAttempts=1 -o StrictHostKeyChecking=yes dgilmore@192.168.1.150 'docker exec -u www-data moed-web-1 sha256sum /var/www/html/audience_ai_briefing.php'",
+      "exit_code": 0
+    },
+    {
+      "command": "php tests/ai_coach_sources_test.php",
+      "exit_code": 0
+    },
+    {
+      "command": "php tests/ai_coach_location_test.php",
+      "exit_code": 0
+    },
+    {
+      "command": "git diff --check",
+      "exit_code": 0
+    }
+  ],
+  "sources": [
+    {
+      "path": "scripts/ai_help/read_production_feedback.py",
+      "sha256": "5dff2b563b39baadc706a2b49207efd823191c439b6023a3e0e27a5c4bc212ff"
+    },
+    {
+      "path": "src/ai_coach_helpers.php",
+      "sha256": "a1fc24a1913dc167939a9097d056ab0a251d81c3bfc897d3e63d0c0b7d987fc1"
+    },
+    {
+      "path": "src/ai_coach_guidance_helpers.php",
+      "sha256": "81dce02830ffa79ea191f71c270b0f2274eb8a3cbc35b6ecf6bcff454a8c313a"
+    },
+    {
+      "path": "src/data/ai-coach-procedures.json",
+      "sha256": "1b2f052d875e7c4b38cd74ae4d1f1a13b62f16113072ddce6ad91199a327bfd1"
+    },
+    {
+      "path": "src/data/ai-coach-comprehensive-manual.json",
+      "sha256": "98ce237c850d82b19a824adac650fca3e176e15e9209bfd493da365d07d32c0c"
+    },
+    {
+      "path": "src/audience_ai_briefing.php",
+      "sha256": "deff7d8a1e6076d1cd1fe9bc5dfd43762b5c369d3e56a37c3e4158e72259bf2f"
+    },
+    {
+      "path": "tests/ai_coach_sources_test.php",
+      "sha256": "4cabe44f0c47a8c1f4a5bd0c4bc41f26b3d946150f3a22fd20e11d905cc01ef4"
+    },
+    {
+      "path": "tests/ai_coach_location_test.php",
+      "sha256": "e2ebc43cfdce6da4e2e935821f367bf1c7dbf852ec1b30ce44239ced6f4dc1d8"
+    }
+  ],
+  "worktree": "/Users/dgilmore/.codex/worktrees/moed-feedback-review/DNR",
+  "shared_files_written_by_run": false,
+  "shared_checkout_switched": false,
+  "shared_services_restarted": false,
+  "production_feedback_writes": false,
+  "production_inference": false,
+  "deployment": false,
+  "pushed": false
+}

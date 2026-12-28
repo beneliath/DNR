@@ -34,13 +34,18 @@ declare(strict_types=1);
     };
     $send($old,$email('old'),'2024-05-03 12:00:00');
     $pair=$review.'&left='.$old.'&right='.$current;
-    $check=static function(bool $linked,bool $deleted=false) use ($s,$current,$old,$other): void {
+    $check=static function(bool $linked,bool $deleted=false,string $sendDay='May 3, 2024') use ($s,$current,$old,$other): void {
         $window=givingWindow(['range'=>'custom','start'=>'2024-04-01','end'=>'2024-05-03'],
             new DateTimeImmutable('2024-05-04 12:00:00 UTC'));
         $g=givingDashboard($s,$window);
         audienceHttpExpect(in_array($current,$g['cohorts']['needs_thanks'])!==$linked
             && in_array($other,$g['cohorts']['needs_thanks']),'Only the intended donor changes coverage');
-        $badges=array_column(givingTrendGifts($s,$window,'2024-04-01','net')['gifts'],'thanked','contact_id');
+        $gifts=givingTrendGifts($s,$window,'2024-04-01','net')['gifts'];
+        $badges=array_column($gifts,'thanked','contact_id');
+        $matches=array_column($gifts,'thank_you','contact_id');
+        audienceHttpExpect(!$linked ? !isset($matches[$current]) : ($matches[$current]['linked']
+            && $matches[$current]['recipient_id']===$old && str_contains($matches[$current]['sent'],$sendDay)),
+            'Gift explanations use the approved linked recipient only while the link is valid');
         audienceHttpExpect($badges[$current]===$linked && !$badges[$other],'Gift envelope agrees with donor count');
         foreach (['net','gross'] as $basis) {
             [$sql,$args]=$s->where(['archived'=>'all'],givingUnthankedRule($window,$basis));
@@ -135,7 +140,7 @@ declare(strict_types=1);
     audienceHttpExpect((int)$s->one("SELECT SUM(thanked) n FROM ($status) f WHERE contact_id=?",[...$args,$current])['n']===0,
         'A linked letter cannot thank simultaneous or later gifts');
     $send($old,$email('old'),'2024-05-04 10:00:00');
-    $check(true);
+    $check(true,false,'May 4, 2024');
     audienceHttpExpect(str_contains($admin($pair)['body'],'5 gifts would need a thank-you again'),'Preview removal including later mail');
     audienceHttpExpect($admin($pair,$form($pair,true))['status']===303,'Remove link');
     $check(false);

@@ -378,6 +378,10 @@ html.dark-mode .designer-style-toggle-group img{filter:invert(1)}
   .email-designer .designer-save-menu:first-child>div{left:0;right:auto}
   .email-designer .designer-save-menu:nth-child(2)>div{left:50%;right:auto;transform:translateX(-50%)}
 }
+@media(max-width:360px){
+  /* Keep Continue on the same row so the Template menu stays centered. */
+  .email-designer .designer-top-actions>details>summary{padding-inline:4px;gap:4px}
+}
 @media(max-width:1000px){
   .email-designer .designer-row>.designer-layout-tools{display:none;left:0;top:0;flex-direction:row;flex-wrap:wrap;max-width:100%;z-index:4}
   .email-designer .designer-row.selected{padding-top:44px!important}

@@ -1,13 +1,13 @@
 [
   {
     "repository": "ghcr.io/beneliath/dnr/app",
-    "reviewed_image": "ghcr.io/beneliath/dnr/app@sha256:eeb0c4572c6cc4e6b9531188fb222045d1cc03c81c0ceaa320fe421e5683cd49",
-    "version": "3.3.19",
+    "reviewed_image": "ghcr.io/beneliath/dnr/app@sha256:fb8bb5b31bdf2c58187c11d53ebd7ea29120c01585773085392854fc5a9fbf0d",
+    "version": "3.3.20",
     "os": "debian 13.8",
     "dockerfile": "Dockerfile",
     "owner": "d.gilmore",
     "review_by": "2027-01-03",
-    "dockerfile_sha256": "7a725bf1fa59c7410e9e2cd821727068e0ed275fb5c29da06a150c63497778a7",
+    "dockerfile_sha256": "1413fc08044fd70b88066d5ba510c7ab7526f0a89c298b7c67f1700253d7996b",
     "findings": [
       {"id": "CVE-2025-69720", "severity": "HIGH", "version": "6.5+20250216-2", "packages": ["libncursesw6", "libtinfo6", "ncurses-base", "ncurses-bin"]},
       {"id": "CVE-2026-106553", "severity": "HIGH", "version": "1:10.0p1-7+deb13u4", "packages": ["openssh-client"]},
@@ -66,13 +66,13 @@
   },
   {
     "repository": "ghcr.io/beneliath/dnr/ingress",
-    "reviewed_image": "ghcr.io/beneliath/dnr/ingress@sha256:15859a4cd6290fd87445e2e91b2842056b217f4ae881e6e1db507604f7f76a9a",
-    "version": "3.3.19",
+    "reviewed_image": "ghcr.io/beneliath/dnr/ingress@sha256:2dfcdb568f714e158eede76ec0167902da4330d251d924025b40770b2709bc7a",
+    "version": "3.3.20",
     "os": "debian 13.8",
     "dockerfile": "docker/ingress.Dockerfile",
     "owner": "d.gilmore",
     "review_by": "2027-01-03",
-    "dockerfile_sha256": "e419759da08d0d78cb5425966597ff1a2bb5a30b9fccb91a8e7d066cc8fa3b1d",
+    "dockerfile_sha256": "be99902ea571014ef967d93fbe07f88f50c29b7ec7fdaf0421ac76b8d633ca78",
     "findings": [
       {"id": "CVE-2025-69720", "severity": "HIGH", "version": "6.5+20250216-2", "packages": ["libncursesw6", "libtinfo6", "ncurses-base", "ncurses-bin"]},
       {"id": "CVE-2026-113351", "severity": "HIGH", "version": "2.9.0-1~deb13u1", "packages": ["libexpat1"]},

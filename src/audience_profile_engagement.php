@@ -31,7 +31,7 @@ trait AudienceProfileEngagement
     }
 
     /** Return the latest matching message per conversation, with a bounded plain-text excerpt. */
-    public function searchCorrespondence(string $query): array
+    public function searchCorrespondence(string $query, int $limit = 10, int $offset = 0): array
     {
         if (!$this->inboxAvailable() || $query === '') return [];
         $from = $this->profileCorrespondenceFrom(withContact: true);
@@ -47,8 +47,8 @@ trait AudienceProfileEngagement
                     AND (NOT ".self::DONOR_MAIL_SQL." OR (t.status='done' AND m.id=t.last_message_id AND t.contact_id=c.id))
                     AND (LOCATE(?,t.subject)>0 OR LOCATE(?,$subject)>0 OR LOCATE(?,m.body_text)>0)
             ) hits JOIN marketing_inbox_messages m ON m.id=hits.message_id
-            WHERE hits.latest=1 ORDER BY hits.sent_at DESC,hits.message_id DESC LIMIT 10",
-            [$query, $this->audienceId, $query, $query, $query]);
+            WHERE hits.latest=1 ORDER BY hits.sent_at DESC,hits.message_id DESC LIMIT ? OFFSET ?",
+            [$query, $this->audienceId, $query, $query, $query, $limit, $offset]);
     }
 
     /** Recent message excerpts only, with the same recipient rules as Correspondence. */
@@ -60,6 +60,18 @@ trait AudienceProfileEngagement
                 COALESCE(s.delivery_started_at,m.occurred_at) sent_at
             $from AND t.status<>'trash'
             ORDER BY sent_at DESC,m.id DESC LIMIT 12", [$this->audienceId, $person, $person]);
+    }
+
+    /** Subject-only links for an authorized MOED contact briefing. Keep donor letters in MessageMonkey. */
+    public function relationshipMessages(int $person, int $limit): array
+    {
+        if (!$this->inboxAvailable()) return [];
+        $from = $this->profileCorrespondenceFrom();
+        $subject = $this->inboxForwardingInstalled() ? "NULLIF(m.email_subject,'')" : 'NULL';
+        return $this->all("SELECT m.id, m.direction, COALESCE($subject, t.subject) subject,
+                COALESCE(s.delivery_started_at,m.occurred_at) sent_at
+            $from AND t.status<>'trash' AND NOT ".self::DONOR_MAIL_SQL."
+            ORDER BY sent_at DESC,m.id DESC LIMIT ?", [$this->audienceId, $person, $person, $limit]);
     }
 
     /** One link per Inbox conversation or independent donor letter. */

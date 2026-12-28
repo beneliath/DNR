@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {execFileSync} = require('node:child_process');
 const {chromium} = require(process.env.DNR_PLAYWRIGHT_MODULE || 'playwright');
+const {visualDifference} = require('./helpers/visual-difference.cjs');
 const root = path.resolve(__dirname, '../..');
 
 (async () => {
@@ -70,7 +71,9 @@ const root = path.resolve(__dirname, '../..');
             const paint = () => page.screenshot({clip, animations: 'disabled'});
             const normal = await paint();
             await list.evaluate(el => el.style.visibility = 'hidden');
-            assert.ok(normal.equals(await paint()), 'List text must not bleed through the toolbar edges');
+            // Repainting rounded corners can shift a channel by one level. Check every pixel.
+            assert.equal(await visualDifference(page, normal, await paint(), 1), 0,
+                'List text must not bleed through the toolbar edges');
             await list.evaluate(el => el.style.visibility = '');
             await page.evaluate(() => window.scrollTo(0, 0));
             await page.waitForSelector('.mm-search-row.is-pinned', {state: 'detached'});

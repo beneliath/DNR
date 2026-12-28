@@ -243,6 +243,11 @@ try{
     $csv=$admin($path.'&download=skipped&issue_search=valid');
     $expect(str_contains($csv['body'],$giftId) && str_contains($csv['headers'],'text/csv'),'Skipped CSV exports matching rows.');
     $expect(!str_contains($admin($path.'&issue_search=no-match-here')['body'],$giftId),'Skipped search is applied server-side.');
+    $db->execute_query('UPDATE marketing_subsplash_profiles SET reason=? WHERE audience_id=1 AND remote_id=?',
+        ['The donor deleted their Subsplash account.',$profileId]);
+    $legacyCsv=$admin($path.'&download=skipped&issue_search=Unavailable');
+    $expect(str_contains($legacyCsv['body'],$giftId) && str_contains($legacyCsv['body'],'Subsplash Profile Unavailable')
+        && !str_contains($legacyCsv['body'],'deleted their'), 'Search and exports relabel snapshots made before the upgrade.');
     $db->query("UPDATE marketing_subsplash_state SET last_error='The donation download will retry.' WHERE audience_id=1");
     $expect(!$issuesVisible($admin($path)),'Failed downloads do not present unfinished donor matching as final results.');
     $profileKey=(int)$db->execute_query('SELECT id FROM marketing_subsplash_profiles WHERE audience_id=1 AND remote_id=?',[$profileId])->fetch_row()[0];
@@ -251,13 +256,29 @@ try{
     foreach (['editor','admin'] as $role) {
         $list=$clients[$role]($reviewPath);
         $detail=$clients[$role]($reviewPath.'&profile='.$profileKey);
-        $expect($list['status']===200 && str_contains($list['body'],'Deleted in Subsplash')
-            && $detail['status']===200 && str_contains($detail['body'],'The donor deleted their account.')
+        $expect($list['status']===200 && str_contains($list['body'],'Subsplash Profile Unavailable')
+            && $detail['status']===200 && str_contains($detail['body'],'Subsplash did not provide enough consistent information to identify this donor.')
             && str_contains($detail['body'],'$10.00') && !preg_match('/(?:Warning|Deprecated|Fatal error):/',$list['body'].$detail['body']),
             'A failed download keeps the last completed donor review and gift details.');
         $expect(str_contains($list['body'],$profileId)===($role==='admin') && str_contains($detail['body'],$giftId)===($role==='admin')
             && !str_contains($list['body'].$detail['body'],$replacement),'Provider identifiers stay with authorized administrators.');
     }
+    $sync=['action'=>'subsplash_sync','csrf_token'=>$csrf($admin($path))];
+    $beforeVersion=(int)$db->query('SELECT version FROM marketing_subsplash_settings WHERE audience_id=1')->fetch_column();
+    $invalid=$admin($statusPath,['action'=>'subsplash_sync','csrf_token'=>'wrong']);
+    $expect($invalid['status']===400 && isset(json_decode($invalid['body'],true)['error']), 'Live sync validates CSRF and returns a readable error.');
+    $expect($editor($statusPath,$sync)['status']===403,'Live sync keeps the settings permission check.');
+    $response=$admin($statusPath,$sync);
+    $queued=json_decode($response['body'],true,32,JSON_THROW_ON_ERROR);
+    $expect($response['status']===200 && $queued['queued_version']===$beforeVersion+1
+        && $queued['progress']['phase']==='queued' && $queued['progress']['poll_ms']<=1000
+        && $queued['progress']['active'] && !$queued['progress']['downloading']
+        && !str_contains($response['body'],$replacement),'Live sync returns the first status immediately without a redirect or credentials.');
+    $expect(str_contains($admin($path)['body'],'Sync queued'),'The queue remains visible between the request and the first worker tick.');
+    $db->query("UPDATE marketing_subsplash_state SET phase='idle',next_run_at=UTC_TIMESTAMP()+INTERVAL 15 MINUTE WHERE audience_id=1");
+    $idle=json_decode($admin($statusPath)['body'],true,32,JSON_THROW_ON_ERROR)['progress'];
+    $expect(!$idle['active'] && $idle['phase']==='idle' && $idle['poll_ms']===30000,'A future schedule returns to the slower idle poll.');
+    $expect($admin($path,$sync)['status']===303,'Sync Now still works as a normal form without JavaScript.');
     echo "$checks Subsplash HTTP authorization, settings, CSRF and credential checks passed.\n";
 }finally{
     if (isset($reviewId)) $reviewStore->mutatePerson($reviewId,(int)$reviewStore->person($reviewId)['version'],'delete');

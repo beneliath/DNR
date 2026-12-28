@@ -57,9 +57,10 @@ function fixture(period) {
                     const empty = ['2026-11-03','2026-11'].includes(params.bin);
                     const gift = {name:'Avery <Guest>',contact_id:7,donation_id:1,recurring:true,timestamp:'Nov 1, 2026, 6:00:00 AM CST',
                         method:'Card',net:'$25.00',gross:'$26.25',lifetime:'$75.00'};
-                    const gifts = empty ? [] : [{...gift,thanked:true},
+                    const gifts = empty ? [] : [{...gift,thanked:true,thank_you:{gift:gift.timestamp,
+                        sent:'Nov 4, 2026, 9:00:00 AM CST',linked:true,recipient_id:17}},
                         {...gift,recurring:false,name:'Anonymous',contact_id:null,donation_id:null,lifetime:'—'},
-                        {...gift,unmatched:true,name:'Unmatched Subsplash donor',contact_id:null,donation_id:null}];
+                        {...gift,unmatched:true,name:'Subsplash Profile Unavailable',contact_id:null,donation_id:null}];
                     const unthanked = ['2026-11-02','2026-08'].includes(params.bin);
                     if (unthanked) {
                         for (const [i,manual_frequency] of ['monthly','quarterly','annually'].entries()) {
@@ -183,9 +184,18 @@ function fixture(period) {
             assert.equal(await missing.getAttribute('title'),'No Email Address');
             const missingBox = await missing.boundingBox();
             assert.ok(manualBox.x + manualBox.width < missingBox.x && missingBox.x + missingBox.width < manualLink.x);
-            const envelope = row.getByRole('img',{name:/Thank-you email sent after this gift/});
+            const envelope = row.getByRole('button',{name:'Why is this gift marked thanked?'});
             assert.equal(await dialog.locator('tbody .giving-thanked-badge').count(),1);
             assert.ok(await envelope.locator('svg').isVisible());
+            if (touch) await envelope.tap();
+            else await envelope.click();
+            const match = page.getByRole('dialog',{name:'Why This Gift Is Marked as Thanked'});
+            assert.match(await match.innerText(),/approved linked connection/);
+            assert.match(await match.innerText(),/Nov 4, 2026/);
+            assert.equal(await match.locator('a').getAttribute('href'),'audience.php?view=contact&id=17&tab=correspondence');
+            await page.keyboard.press('Escape');
+            assert.ok(await dialog.isVisible());
+            assert.ok(await envelope.evaluate(el => el === document.activeElement));
             assert.ok(await key.locator('.giving-thanked-badge svg').isVisible());
             const keyBox = await key.boundingBox();
             const closeBox = await dialog.getByRole('button',{name:'Close'}).boundingBox();
@@ -263,19 +273,12 @@ function fixture(period) {
             }
             await giftList.evaluate(el=>el.scrollTo({top:0,behavior:'instant'}));
             const unmatched = dialog.locator('.giving-unmatched-donor');
-            assert.equal(await unmatched.innerText(),'Unmatched Subsplash Donor');
-            assert.deepEqual(await unmatched.evaluate(label=>{
-                const [blink] = label.getAnimations();
-                blink.pause();
-                const opacity = time => {
-                    blink.currentTime = time;
-                    return getComputedStyle(label).opacity;
-                };
-                return [blink.effect.getTiming().duration,opacity(0),opacity(800),opacity(1000)];
-            }),[1000,'1','0','1']);
-            assert.deepEqual(await dialog.locator('tbody').evaluate(body=>
-                body.getAnimations({subtree:true}).map(animation=>animation.effect.target.className)
-            ),['giving-unmatched-donor'],'Only the unmatched name blinks, including on recurring gifts');
+            assert.equal(await unmatched.innerText(),'Subsplash Profile Unavailable');
+            assert.ok(await unmatched.evaluate(label => {
+                const style = getComputedStyle(label);
+                return !label.closest('a') && !label.getAnimations().length && style.opacity === '1'
+                    && style.color === getComputedStyle(label.closest('table').querySelector('th')).color;
+            }), 'Unmatched gifts use the muted text color and never blink');
             await page.emulateMedia({reducedMotion:'reduce'});
             assert.equal(await unmatched.evaluate(el=>getComputedStyle(el).animationName),'none');
             assert.equal(await unmatched.evaluate(el=>getComputedStyle(el).opacity),'1');

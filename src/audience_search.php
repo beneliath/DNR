@@ -21,7 +21,7 @@ function audienceSearchCategories(bool $canManage): array
 {
     $categories=['connections'=>'Connections','notes'=>'Notes'];
     if($canManage)$categories['correspondence']='Correspondence';
-    return $categories+['campaigns'=>'Campaigns','flows'=>'Flows','pages'=>'Pages','actions'=>'Quick Actions','help'=>'Help articles'];
+    return $categories+['moed'=>'MOED','campaigns'=>'Campaigns','flows'=>'Flows','pages'=>'Pages','actions'=>'Quick Actions','help'=>'Help articles'];
 }
 
 /** Keep the match in view even when it occurs deep in a note or message. */
@@ -37,7 +37,7 @@ function audienceSearchExcerpt(string $text,string $query,bool $clipped=false): 
 function audienceSearchContactName(array $row): string
 {
     $name=trim($row['first_name'].' '.$row['last_name']);
-    return $name!==''?$name:$row['email'];
+    return $name!==''?$name:($row['email'] ?: 'Connection #'.(int)($row['contact_id'] ?? $row['id']));
 }
 
 /** Only existing destinations are searchable; editor actions remain permission-scoped. */
@@ -78,45 +78,11 @@ function audienceWorkspaceSearch(AudienceStore $store,array $input,bool $canMana
     $query=audienceText($input,'q',200);$category=audienceText($input,'category',30);
     $labels=audienceSearchCategories($canManage);
     if($category!==''&&!isset($labels[$category]))throw new InvalidArgumentException('Choose an available search filter.');
-    $groups=[];$wanted=static fn(string $key):bool=>$category===''||$category===$key;
-    if($query!==''&&$wanted('connections')) {
-        $people=$store->all("SELECT id,email,first_name,last_name,email_status,is_archived FROM marketing_contacts
-            WHERE audience_id=? AND deleted_at IS NULL AND (LOCATE(?,email)>0 OR LOCATE(?,CONCAT(first_name,' ',last_name))>0)
-            ORDER BY email,id LIMIT 10",[$store->audienceId,$query,$query]);
-        $items=[];
-        foreach($people as $person) {
-            $name=trim($person['first_name'].' '.$person['last_name']);
-            $items[]=['title'=>$person['email'],'description'=>($name!==''?$name.' · ':'').\Dnr\Domain\ReferenceData::label($person['email_status']),
-                'archived'=>(bool)$person['is_archived'],'href'=>'audience.php?view=contact&id='.(int)$person['id'],'icon'=>'person'];
-        }
-        $more='audience.php?view=contacts&q='.rawurlencode($query);
-        $groups[]=['key'=>'connections','label'=>$labels['connections'],'items'=>$items,'more'=>$more,'more_archived'=>$more.'&archived=1'];
-    }
-    if($query!==''&&$wanted('notes')) {
-        $notes=$store->all("SELECT n.id,n.body,n.created_at,c.id contact_id,c.first_name,c.last_name,c.email,c.is_archived
-            FROM marketing_notes n JOIN marketing_contacts c ON c.id=n.contact_id
-            WHERE c.audience_id=? AND c.deleted_at IS NULL AND LOCATE(?,n.body)>0
-            ORDER BY n.created_at DESC,n.id DESC LIMIT 10",[$store->audienceId,$query]);
-        $items=[];
-        foreach($notes as $note) {
-            $items[]=['title'=>audienceSearchContactName($note).' · '.audienceProfileDate($note['created_at']),
-                'description'=>audienceSearchExcerpt($note['body'],$query),'icon'=>'page','archived'=>(bool)$note['is_archived'],
-                'href'=>'audience.php?view=contact&id='.(int)$note['contact_id'].'&tab=notes#note-'.(int)$note['id']];
-        }
-        $groups[]=['key'=>'notes','label'=>$labels['notes'],'items'=>$items,'more'=>'audience.php?view=notes&note_search='.rawurlencode($query)];
-    }
-    if($canManage&&$query!==''&&$wanted('correspondence')) {
-        $items=[];
-        foreach($store->searchCorrespondence($query) as $mail) {
-            $subject=mb_stripos($mail['subject'],$query)!==false?$mail['subject']:($mail['message_subject']?:$mail['subject']);
-            $href=audienceIsDonorMail($mail)
-                ?'audience.php?view=contact&id='.(int)$mail['contact_id'].'&tab=correspondence&letter='.(int)$mail['thread_id']
-                :'audience.php?view=inbox&reply_email='.(int)$mail['message_id'];
-            $items[]=['title'=>audienceSearchContactName($mail).' · '.audienceSearchExcerpt($subject?:'(No subject)',$query),
-                'description'=>audienceSearchExcerpt($mail['body'],$query,(int)$mail['body_at']>56),
-                'href'=>$href,'icon'=>'campaign','archived'=>(bool)$mail['is_archived']];
-        }
-        $groups[]=['key'=>'correspondence','label'=>$labels['correspondence'],'items'=>$items];
+    $wanted=static fn(string $key):bool=>$category===''||$category===$key;
+    $groups=audienceSearchRecords($store,$query,$category,$canManage);
+    if ($wanted('moed') && mb_strlen($query) >= 2 && mb_strlen($query) <= 100) {
+        require_once __DIR__ . '/global_search_helpers.php';
+        array_push($groups, ...moedWorkspaceSearchGroups($store->db, $query, $canManage));
     }
     if($wanted('flows')&&($query!==''||$category==='flows')&&$store->flowAvailable()){
         $rows=$store->all('SELECT id,name,state,updated_at,deleted_at FROM marketing_flows WHERE audience_id=?'
@@ -159,4 +125,52 @@ function audienceWorkspaceSearch(AudienceStore $store,array $input,bool $canMana
         }
     }
     return ['query'=>$query,'category'=>$category,'groups'=>$groups];
+}
+
+/** Shared by the quick search dialog and the paged MOED results. */
+function audienceSearchRecords(AudienceStore $store, string $query, string $category, bool $canManage, int $limit = 10, int $offset = 0): array
+{
+    $labels = audienceSearchCategories($canManage);
+    $groups = [];
+    $wanted = static fn(string $key): bool => $category === '' || $category === $key;
+    if($query!==''&&$wanted('connections')) {
+        $people=$store->all("SELECT id,email,first_name,last_name,email_status,is_archived FROM marketing_contacts
+            WHERE audience_id=? AND deleted_at IS NULL AND (LOCATE(?,email)>0 OR LOCATE(?,CONCAT(first_name,' ',last_name))>0)
+            ORDER BY email,id LIMIT ? OFFSET ?",[$store->audienceId,$query,$query,$limit,$offset]);
+        $items=[];
+        foreach($people as $person) {
+            $name=trim($person['first_name'].' '.$person['last_name']);
+            $items[]=['title'=>$person['email'] ?: audienceSearchContactName($person),'description'=>($name!=='' && $person['email']?$name.' · ':'').\Dnr\Domain\ReferenceData::label($person['email_status']),
+                'archived'=>(bool)$person['is_archived'],'href'=>'audience.php?view=contact&id='.(int)$person['id'],'icon'=>'person'];
+        }
+        $more='audience.php?view=contacts&q='.rawurlencode($query);
+        $groups[]=['key'=>'connections','label'=>$labels['connections'],'items'=>$items,'more'=>$more,'more_archived'=>$more.'&archived=1'];
+    }
+    if($query!==''&&$wanted('notes')) {
+        $notes=$store->all("SELECT n.id,n.body,n.created_at,c.id contact_id,c.first_name,c.last_name,c.email,c.is_archived
+            FROM marketing_notes n JOIN marketing_contacts c ON c.id=n.contact_id
+            WHERE c.audience_id=? AND c.deleted_at IS NULL AND LOCATE(?,n.body)>0
+            ORDER BY n.created_at DESC,n.id DESC LIMIT ? OFFSET ?",[$store->audienceId,$query,$limit,$offset]);
+        $items=[];
+        foreach($notes as $note) {
+            $items[]=['title'=>audienceSearchContactName($note).' · '.audienceProfileDate($note['created_at']),
+                'description'=>audienceSearchExcerpt($note['body'],$query),'icon'=>'page','archived'=>(bool)$note['is_archived'],
+                'href'=>'audience.php?view=contact&id='.(int)$note['contact_id'].'&tab=notes#note-'.(int)$note['id']];
+        }
+        $groups[]=['key'=>'notes','label'=>$labels['notes'],'items'=>$items,'more'=>'audience.php?view=notes&note_search='.rawurlencode($query)];
+    }
+    if($canManage&&$query!==''&&$wanted('correspondence')) {
+        $items=[];
+        foreach($store->searchCorrespondence($query,$limit,$offset) as $mail) {
+            $subject=mb_stripos($mail['subject'],$query)!==false?$mail['subject']:($mail['message_subject']?:$mail['subject']);
+            $href=audienceIsDonorMail($mail)
+                ?'audience.php?view=contact&id='.(int)$mail['contact_id'].'&tab=correspondence&letter='.(int)$mail['thread_id']
+                :'audience.php?view=inbox&reply_email='.(int)$mail['message_id'];
+            $items[]=['title'=>audienceSearchContactName($mail).' · '.audienceSearchExcerpt($subject?:'(No subject)',$query),
+                'description'=>audienceSearchExcerpt($mail['body'],$query,(int)$mail['body_at']>56),
+                'href'=>$href,'icon'=>'campaign','archived'=>(bool)$mail['is_archived']];
+        }
+        $groups[]=['key'=>'correspondence','label'=>$labels['correspondence'],'items'=>$items];
+    }
+    return $groups;
 }

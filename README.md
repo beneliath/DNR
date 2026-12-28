@@ -350,6 +350,17 @@ shortcut with the minus sign, choose its replacement and tap **Done**.
 The browser stores choices per user, account and workspace. The M and Menu
 stay in place. Desktop navigation and keyboard shortcuts are unchanged.
 
+### Search and saved records
+
+Use **Search All Records** to search MOED and MessageMonkey together. Enter at least
+two characters and choose a record type to narrow the results. MessageMonkey search
+also includes MOED results. Correspondence is available to editors and administrators.
+
+Select **Favorite** on a record to save it. Open **Favorites and Recently Viewed** on
+the dashboard or search page for up to 20 favorites and 10 recent records. This list
+is specific to your browser, account and sign-in. Only record identifiers are saved
+in the browser. You can remove individual favorites or clear recent records.
+
 ### Daily operations dashboard
 
 The application root and completed sign-ins open **Dashboard**, a role-aware daily operations
@@ -361,6 +372,19 @@ without adding a presentation and clear its presentation warning in the dashboar
 available. Administrators and editors also see inbound messages awaiting routing
 review and quick actions for creating engagements and tasks; reviewers receive the same operational
 context without write controls.
+
+In **Upcoming Engagements** and **Event Readiness**, **Confirmation** opens the top of
+the engagement page. **Venue Address**, **Presentations** and **Contacts** take you
+directly to their sections.
+
+### Event Day Mode
+
+Choose **Event Day** on the dashboard or **Event Day Mode** on the engagement.
+The schedule brings together presentation times, speakers, files and QR codes.
+Use the venue link for Google Maps directions or select a contact to call or email.
+Editors and administrators can open the attendance, expense, mileage and follow-up
+forms from this view. **Full Engagement** returns to the complete record, where
+you can expand **Email Routing Marker** to copy the marker.
 
 ### Inquiry and booking pipeline
 
@@ -822,11 +846,19 @@ Select a linked row to open the donor’s **Giving** tab in a new browser
 tab with the posted gift highlighted. **Lifetime Giving** includes posted
 net gifts across all dates and excludes pending ACH payments.
 
-**Unmatched Subsplash Donor** means the gift has no verified link to a
-Connection. For example, a donor can delete their Subsplash account while
-the gift stays on record. The amount still counts when **Hide Non-Attributable
-Gifts** is off. Leave these gifts unassigned unless Subsplash identifies
-the owner. After a profile merge, the sync checks each donation ID again.
+MessageMonkey checks the name and email on each processed gift alongside
+the corresponding Subsplash People profile. A profile marked `gdpr` can
+still supply a donor name and valid email. If those details later become
+unavailable, MessageMonkey keeps the established Connection, its saved
+contact details, email preferences and gift links. Refunds and other
+donation corrections still sync. A local deletion blocks automatic
+recreation. If the donor signs up again and confirms the same email
+address after deletion, sync can match processed gifts to that new
+Connection. The deletion record and email preferences stay intact.
+
+Gifts without a verified link show the reason in muted text, such as
+**Subsplash Profile Unavailable** or **Permanently Deleted Email**. The amount
+still counts when **Hide Non-Attributable Gifts** is off. After a profile merge, the sync checks each donation ID again.
 It reconnects only the gifts Subsplash assigns to a verified profile.
 
 Editors and administrators can review processed gifts at
@@ -957,6 +989,8 @@ gift's envelope. Switching between Net and Gross leaves matching unchanged.
   can still need a thank-you. Personal calls and handwritten notes are
   outside this email-based calculation.
 
+Select the envelope beside a matched gift to see when the thank-you was sent,
+whether it went to a linked connection and where to review the correspondence.
 The match is inferred from the connection and timestamps. MessageMonkey
 does not read the subject or body to decide which gift the writer meant.
 If the result looks unexpected, compare **Giving** and **Correspondence** on the donor’s
@@ -2239,7 +2273,7 @@ Install dependencies and the pinned browser runtimes, then run the local quality
 ```sh
 composer install
 npm ci
-npx playwright install chromium webkit
+npx playwright install chromium webkit firefox
 composer validate --strict --no-check-publish
 composer audit --no-interaction
 npm audit --audit-level=high

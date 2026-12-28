@@ -61,6 +61,42 @@
         window.addEventListener('pageshow', update);
     }
 
+    // Desktop scrolls the body below the account bar. On phones the document
+    // already reserves the bar via scroll-padding, and the toolbar can wrap.
+    function alignLinkedSection(event) {
+        const target = document.getElementById(location.hash.slice(1));
+        if (!target) return;
+        let section;
+        if (target.id === 'event_address_line_1') section = target.closest('.engagement-location-section');
+        if (target.matches('#engagement-contact-selector, #presentations-container')) section = target;
+        if (/^actual_attendance_\d+$/.test(target.id)) section = target.closest('.form-field');
+        if (!section) return;
+
+        const toolbar = document.querySelector('[data-sticky-toolbar]');
+        const style = getComputedStyle(toolbar);
+        const scrollPadding = parseFloat(getComputedStyle(document.scrollingElement).scrollPaddingTop) || 0;
+        const pinned = style.position === 'sticky'
+            ? toolbar.getBoundingClientRect().height + parseFloat(style.top) - scrollPadding : 0;
+        const heading = target.getBoundingClientRect().top - section.getBoundingClientRect().top;
+        target.style.scrollMarginTop = Math.ceil(pinned + heading + 18) + 'px';
+        target.scrollIntoView({block: 'start', behavior: 'instant'});
+
+        // A wrapping heading or toolbar can change the fragment offset after
+        // first paint. Remeasure once, unless the user has taken over.
+        if (event?.type !== 'DOMContentLoaded') return;
+        const pending = new AbortController();
+        const cancel = () => pending.abort();
+        for (const type of ['wheel', 'pointerdown', 'keydown', 'hashchange', 'pagehide']) {
+            window.addEventListener(type, cancel, {passive: true, signal: pending.signal});
+        }
+        window.addEventListener('load', async () => {
+            await document.fonts.ready;
+            if (pending.signal.aborted) return;
+            cancel();
+            alignLinkedSection();
+        }, {once: true, signal: pending.signal});
+    }
+
     function restoreScrollOnReload() {
         const storage = window.DnrAccountContext.session;
         const key = 'edit-engagement-scroll';
@@ -72,11 +108,21 @@
                 storage.setItem(key, JSON.stringify({url: location.href, top: scroller().scrollTop}));
             } catch (_) { /* Storage is optional. */ }
         });
-        if (performance.getEntriesByType('navigation')[0]?.type !== 'reload') return;
+        window.addEventListener('hashchange', alignLinkedSection);
+        const navigation = performance.getEntriesByType('navigation')[0]?.type;
+        if (navigation !== 'reload') {
+            if (location.hash && navigation !== 'back_forward') {
+                document.addEventListener('DOMContentLoaded', alignLinkedSection, {once: true});
+            }
+            return;
+        }
         let saved;
         try { saved = JSON.parse(storage.getItem(key)); } catch (_) { /* Use the fragment. */ }
         const top = saved?.url === location.href && Number.isFinite(saved.top) ? saved.top : null;
-        if (top === null && !location.hash) return;
+        if (top === null) {
+            if (location.hash) document.addEventListener('DOMContentLoaded', alignLinkedSection, {once: true});
+            return;
+        }
 
         // This page scrolls inside the account shell. Restore that element after
         // the form has its final height and before revealing the reloaded content.
@@ -85,8 +131,7 @@
         document.documentElement.setAttribute('data-engagement-restoring', '');
         document.addEventListener('DOMContentLoaded', function () {
             requestAnimationFrame(() => {
-                if (top !== null) scroller().scrollTo({top, behavior: 'instant'});
-                else document.getElementById(location.hash.slice(1))?.scrollIntoView({behavior: 'instant'});
+                scroller().scrollTo({top, behavior: 'instant'});
                 document.documentElement.removeAttribute('data-engagement-restoring');
             });
         }, {once: true});

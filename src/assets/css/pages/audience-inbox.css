@@ -117,15 +117,17 @@
     .inbox-list-heading .inbox-list-tools { grid-area: 2 / 2; gap: 16px; margin-top: 0; }
 }
 #inbox-conversations > .inbox-search + .inbox-thread-list { border-top: 1px solid var(--inbox-line); }
-.inbox-unread-form { margin: 0; }
+/* Align the switch with the heading while keeping the button inside its form. */
+.inbox-list-tools > .inbox-unread-form { margin-left: -8px; }
 .inbox-list-tools > .inbox-sort-form { margin-left: auto; }
 .inbox-sort-form select { width: auto; margin: 0; cursor: pointer; }
-.inbox-unread-filter { font: inherit; cursor: pointer; background: transparent; display: inline-flex; align-items: center; gap: 7px; padding: 5px 8px; margin-left: -8px; border: 1px solid transparent; border-radius: 5px; color: var(--inbox-muted); text-decoration: none; }
+.inbox-unread-filter { font: inherit; cursor: pointer; background: transparent; display: inline-flex; align-items: center; gap: 7px; padding: 5px 8px; border: 1px solid transparent; border-radius: 5px; color: var(--inbox-muted); text-decoration: none; }
 .inbox-unread-filter[aria-pressed="true"] { border-color: var(--inbox-line); background: var(--inbox-tint); color: var(--inbox-accent); }
 .inbox-layout .inbox-unread-filter:is(:hover, :focus-visible) .inbox-filter-state { color: inherit; }
 @container conversations (max-width: 21rem) {
     #inbox-conversations .inbox-list-heading { padding-inline: 12px; column-gap: 8px; }
-    .inbox-unread-filter { gap: 4px; padding-inline: 4px; margin-left: -4px; }
+    .inbox-list-tools > .inbox-unread-form { margin-left: -4px; }
+    .inbox-unread-filter { gap: 4px; padding-inline: 4px; }
     #inbox-sort { font-size: var(--inbox-font-caption); padding-left: 6px; }
 }
 .inbox-unread-dot { width: 7px; height: 7px; display: inline-block; border-radius: 50%; background: var(--inbox-accent); flex: 0 0 7px; }

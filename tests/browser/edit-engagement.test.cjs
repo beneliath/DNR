@@ -170,6 +170,42 @@ async function verifyDelayedDraftDependencies(page, url) {
     assert.equal(await role.isChecked(), true);
 }
 
+async function verifyLinkedSections(page, width, height) {
+    await page.setViewportSize({width, height});
+    await page.goto('https://engagement.test/edit_engagement.php?id=1&highlight=confirmation_status');
+    const confirmation = page.locator('#confirmation_status');
+    assert.ok(await confirmation.evaluate(field => {
+        const scroller = getComputedStyle(document.body).position === 'fixed' ? document.body : document.scrollingElement;
+        const style = getComputedStyle(field);
+        return scroller.scrollTop === 0 && style.outlineStyle === 'solid' && style.outlineWidth === '3px'
+            && field.getBoundingClientRect().bottom <= innerHeight && document.activeElement !== field;
+    }), 'Confirmation is highlighted without scrolling or moving focus at ' + width + 'px');
+    for (const [id, container] of [
+        ['event_address_line_1', '.engagement-location-section'],
+        ['engagement-contact-selector', '.form-section'],
+        ['presentations-container', '.form-section'],
+        ['actual_attendance_1', '.form-field'],
+    ]) {
+        await page.goto('https://engagement.test/edit_engagement.php?target=' + id + '#' + id);
+        assert.equal(await confirmation.evaluate(field => field.classList.contains('readiness-highlight')), false);
+        const position = await page.locator('#' + id).evaluate(async (field, selector) => {
+            await document.fonts.ready;
+            const toolbar = document.querySelector('[data-sticky-toolbar]');
+            const boundary = getComputedStyle(toolbar).position === 'sticky'
+                ? toolbar.getBoundingClientRect().bottom
+                : document.querySelector('.account-identity-banner').getBoundingClientRect().bottom;
+            return {
+                gap: field.closest(selector).getBoundingClientRect().top - boundary,
+                top: field.getBoundingClientRect().top,
+                ring: getComputedStyle(field.closest(selector)).outlineStyle,
+            };
+        }, container);
+        assert.equal(position.ring, id === 'actual_attendance_1' ? 'none' : 'solid', id + ' readiness outline');
+        assert.ok(position.gap >= 8 && position.gap < 48 && position.top < height,
+            id + ' should show the section heading below the toolbar at ' + width + 'px ' + JSON.stringify(position));
+    }
+}
+
 async function verifyForm(page, width) {
     await page.setViewportSize({width, height: 800});
     await page.goto('https://engagement.test/edit_engagement.php');
@@ -390,13 +426,21 @@ async function verifyForm(page, width) {
                 const asset = path.join(root, 'src', pathname);
                 return pathname.startsWith('/assets/') && fs.existsSync(asset) ? route.fulfill({path: asset}) : route.abort();
             });
+            await verifyLinkedSections(page, width, 844);
             await verifyForm(page, width);
             await verifyPresentationDraft(page);
             await verifyOrganizationAddress(page);
             await verifyDelayedDraftDependencies(page, 'https://engagement.test/edit_engagement.php?draft');
             await verifyDelayedDraftDependencies(page, 'https://engagement.test/index.php');
             if (width === 390) {
-                await page.setViewportSize({width: 320, height: 568});
+                // A late font swap can wrap the heading above the address input.
+                await page.addInitScript(() => {
+                    if (location.hash !== '#event_address_line_1') return;
+                    window.addEventListener('load', () => {
+                        document.querySelector('.engagement-location-section h2').style.maxWidth = '6em';
+                    }, {once: true});
+                });
+                await verifyLinkedSections(page, 320, 568);
                 for (const form of ['edit_engagement.php', 'index.php']) {
                     await page.goto('https://engagement.test/' + form);
                     await page.locator('#lifecycle_status').selectOption('canceled');

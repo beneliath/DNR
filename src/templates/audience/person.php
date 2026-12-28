@@ -42,7 +42,7 @@
                 <?php endif; ?>
             </div>
             <?php if($profileName!=='' && $contact['email']!==null): ?><p class="person-email" title="<?= $h($contact['email']) ?>"><?= $h($contact['email']) ?></p><?php endif; ?>
-            <p class="audience-help">Created on <?= $h(audienceProfileDate($contact['created_at'])) ?></p><hr>
+<?php $record_ref = !empty($contact['is_archived']) ? null : 'connections:' . (int) $id; include __DIR__ . '/../record_favorite.php'; ?>            <p class="audience-help">Created on <?= $h(audienceProfileDate($contact['created_at'])) ?></p><hr>
             <div class="section-title"><h3>Subscription Status <button type="button" class="marketing-info" popovertarget="marketing-status-help" aria-label="What Do These Statuses Mean?"><?php audienceNavIcon('info'); ?></button></h3><?php if($canManage): ?><button class="text-button" data-open-dialog="edit-marketing">Edit</button><?php endif; ?></div>
             <div class="person-marketing-actions">
                 <details class="person-marketing-details">

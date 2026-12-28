@@ -417,9 +417,9 @@ subsplashExpect(count(array_filter($dailyGifts,static fn($gift)=>$gift['recurrin
 subsplashExpect(count($dailyGifts)===103 && count(givingTrendGifts($s,$linkedWindow,'2026-11-01','gross')['gifts'])===89
     && count(array_filter($dailyGifts,static fn($gift)=>$gift['unmatched']))===13 && !$byName['Anonymous']['unmatched']
     && $byName['Anonymous']['lifetime']==='—' && $byName['Anonymous']['contact_id']===null
-    && !$byName['Anonymous']['no_email'] && !$byName['Unmatched Subsplash donor']['no_email']
-    && !$byName['Anonymous']['thanked'] && !$byName['Unmatched Subsplash donor']['thanked']
-    && $byName['Unmatched Subsplash donor']['lifetime']==='$1,560.00' && $byName['Unmatched Subsplash donor']['contact_id']===null
+    && !$byName['Anonymous']['no_email'] && !$byName['Restricted Subsplash Profile']['no_email']
+    && !$byName['Anonymous']['thanked'] && !$byName['Restricted Subsplash Profile']['thanked']
+    && $byName['Restricted Subsplash Profile']['lifetime']==='$1,560.00' && $byName['Restricted Subsplash Profile']['contact_id']===null
     && in_array('Card',array_column($dailyGifts,'method'),true),
     'The dialog follows the match switch and never exposes a profile link or combined lifetime for anonymous gifts.');
 subsplashExpect($dashboard['paymentMethods']==['card'=>12000,'check'=>12000,'cash'=>12000,'other'=>12000,'unknown'=>85*12000]
@@ -880,6 +880,17 @@ subsplashQueue($s,false);$finish();
 subsplashExpect(!$linkedId(11) && $s->connectionCounts()['no_email_address']===$beforeNoEmail['no_email_address'],
     'Deleting a donor without an email still prevents automatic recreation.');
 
+// A remote account deletion cannot wipe a previously matched local donor or detach their gifts.
+$localDonor = static fn() => $s->one('SELECT id, first_name, last_name, email, email_status, custom_json, is_archived, deleted_at
+    FROM marketing_contacts WHERE audience_id=? AND id=?', [$s->audienceId, $missingId]);
+$localGifts = static fn() => $s->all('SELECT id, subsplash_id, amount FROM marketing_donations WHERE contact_id=? ORDER BY id', [$missingId]);
+$beforeDonor = $localDonor();
+$beforeGifts = $localGifts();
+subsplashExpect(count($beforeGifts)===2, 'Retention fixture starts with two linked gifts.');
+$profiles[subsplashFixtureId(10)] = ['id'=>subsplashFixtureId(10),'org_key'=>'TEST0001','status'=>'gdpr',
+    'first_name'=>'Removed','email'=>$expected[$ids[0]]['email']];
+$profiles[subsplashFixtureId(11)]['status']='gdpr'; // Also deleted locally.
+
 // A People merge can happen without changing a gift's updated_at. The surviving
 // owner must be confirmed separately on each donation, including hidden gifts.
 $profiles[subsplashFixtureId(7)]['status']='gdpr';
@@ -890,7 +901,15 @@ foreach ([9130,9131] as $n) $gifts[]=subsplashFixtureGift($n,13)+['updated_at'=>
 subsplashQueue($s,false);$finish();
 $oldReview=givingUnmatchedReview($s,$allWindow,['search_id'=>subsplashFixtureId(13)],true);
 subsplashExpect(in_array('gdpr',array_column(givingUnmatchedReview($s,$allWindow,[],true)['rows'],'issue'),true)
-    && !$linkedId(7) && !$linkedId(13),'Deleted and restricted profiles stay unassigned even with a known email.');
+    && !$linkedId(7) && !$linkedId(13),'Unavailable and restricted profiles stay unassigned without a usable identity.');
+subsplashExpect($linkedId(10)===$missingId && $localDonor()===$beforeDonor && $localGifts()===$beforeGifts && !$linkedId(11)
+    && givingUnmatchedReview($s,$allWindow,['search_id'=>subsplashFixtureId(10)],true)['total']===0,
+    'Only the established live Connection retains its details, consent and original gift IDs after a remote deletion.');
+$afterDeletion = givingTrendGifts($s,$allWindow,'2026-11-01','net')['gifts'];
+subsplashExpect(count(array_filter($afterDeletion,static fn($gift)=>$gift['contact_id']===$missingId))===2
+    && in_array('Subsplash Profile Unavailable', array_column($afterDeletion,'name'),true)
+    && givingDashboard($s,$allWindow)['donors']['profile:'.subsplashFixtureId(7)]['name']==='Subsplash Profile Unavailable',
+    'The gift list and donor breakdown explain unavailable profiles while existing donors remain linked.');
 $eventCount=static fn()=>(int)$s->one("SELECT COUNT(*) n FROM marketing_contact_events e JOIN marketing_contacts c ON c.id=e.contact_id
     WHERE c.audience_id=? AND e.event_type='donation_added'",[$s->audienceId])['n'];
 $beforeReconnect=$eventCount();
@@ -902,6 +921,8 @@ for ($n=0;$n<16 && subsplashSettings($s)['phase']!=='publish';$n++) processSubsp
 subsplashExpect(subsplashSettings($s)['phase']==='publish'
     && givingUnmatchedReview($s,$allWindow,['search_id'=>subsplashFixtureId(13)],true)===$oldReview,
     'Staged profile changes do not alter a published review.');
+subsplashExpect(in_array('Restricted Subsplash Profile',array_column(givingTrendGifts($s,$allWindow,'2026-11-01','net')['gifts'],'name'),true),
+    'A staged merger cannot change the published reason in the gift list.');
 $finish();
 $stats=audienceJson(subsplashSettings($s)['stats_json']);
 $giftOwners=static fn()=>array_map('intval',array_column($s->all("SELECT d.contact_id FROM marketing_donations d JOIN marketing_contacts c ON c.id=d.contact_id
@@ -916,6 +937,14 @@ $stats=audienceJson(subsplashSettings($s)['stats_json']);
 subsplashExpect($stats['mode']==='incremental' && !$stats['reconnected'] && $giftOwners()===[$ids[0]]
     && $eventCount()===$beforeReconnect,'A known merge causes no repeated full downloads, duplicate gifts or donation events.');
 
+subsplashExpect($localDonor()===$beforeDonor && $localGifts()===$beforeGifts,
+    'Full and incremental refreshes preserve an established donor without duplicating gifts.');
+foreach ($gifts as $i=>$record) {
+    if ($record['id']===subsplashFixtureId(9120)) {
+        $gifts[$i]['status']='refunded';
+        $gifts[$i]['updated_at']=$newAt;
+    }
+}
 $sharedId=$ids[4];
 $sharedPerson=$s->person($sharedId);
 $profiles[subsplashFixtureId(5)]['first_name']='One';
@@ -932,6 +961,103 @@ subsplashExpect($linkedId(14)===$sharedId && $stats['contact_review'][$sharedId]
 subsplashExpect(!$linkedId(15) && in_array('conflict',$stats['unmatched_profiles'],true)
     && !$s->one('SELECT id FROM marketing_contacts WHERE email=?',[$profiles[subsplashFixtureId(15)]['email']]),
     'A new profile claiming another linked donor’s proposed address cannot create a duplicate Connection.');
+
+subsplashExpect(count($localGifts())===1 && $localDonor()===$beforeDonor && $linkedId(10)===$missingId,
+    'A refund still updates giving history independently of the donor account deletion.');
+
+// Reconcile previously skipped history on upgrade, including unchanged gifts
+// from both download partitions. No donor-specific mapping is installed.
+$address="returning-$suffix@example.invalid";
+$returning=$s->savePerson(['email'=>$address,'first_name'=>'Casey','last_name'=>'Example','email_status'=>'non-subscribed']);
+$s->write("UPDATE marketing_contacts SET email_status='unsubscribed' WHERE id=?",[$returning]);
+$returningProfile=['id'=>subsplashFixtureId(16),'org_key'=>'TEST0001','status'=>'gdpr'];
+$profiles[subsplashFixtureId(16)]=$returningProfile;
+$giftIds=[];
+$first=count($gifts);
+for ($n=0;$n<16;$n++) {
+    $giftIds[]=subsplashFixtureId(9400+$n);
+    $gifts[]=subsplashFixtureGift(9400+$n,16)+['updated_at'=>$newAt,'hidden'=>$n%2===1];
+}
+$postedGifts=static fn()=> $s->all("SELECT id,subsplash_id,amount FROM marketing_donations WHERE contact_id=? ORDER BY subsplash_id",[$returning]);
+subsplashQueue($s,false);$finish();
+subsplashExpect(!$linkedId(16) && !$postedGifts(),'An unknown donor without a name or address stays unassigned.');
+$identity=['email'=>strtoupper($address),'first_name'=>'Casey','last_name'=>'Example'];
+$profiles[subsplashFixtureId(16)]+=$identity;
+for ($n=$first;$n<$first+16;$n++) {
+    $gifts[$n]['updated_at']='2020-01-01T00:00:00Z';
+    $gifts[$n]['_embedded']['profile']=$returningProfile+$identity;
+}
+// A second donor has usable identity only on Giving, plus a recurring schedule.
+$profiles[subsplashFixtureId(17)]=['id'=>subsplashFixtureId(17)]+$returningProfile;
+$extraSchedule=['id'=>subsplashFixtureId(989),'created_at'=>$newAt,'status'=>'active','_embedded'=>['profile'=>['id'=>subsplashFixtureId(17)]]];
+$giftOnly=['email'=>"gift-only-$suffix@example.invalid",'first_name'=>'Sam','last_name'=>'Example'];
+$gifts[]=['_embedded'=>['profile'=>$profiles[subsplashFixtureId(17)]+$giftOnly],'updated_at'=>'2020-01-01T00:00:00Z']+subsplashFixtureGift(9420,17);
+// Conflicting gift addresses must not be resolved by whichever page arrives last.
+$profiles[subsplashFixtureId(18)]=['id'=>subsplashFixtureId(18)]+$returningProfile;
+foreach ([0,1] as $i) {
+    $candidate=['email'=>"ambiguous-$i-$suffix@example.invalid"]+$giftOnly;
+    $gifts[]=['_embedded'=>['profile'=>$profiles[subsplashFixtureId(18)]+$candidate],'updated_at'=>'2020-01-01T00:00:00Z',
+        'hidden'=>(bool)$i]+subsplashFixtureGift(9430+$i,18);
+}
+$profiles[subsplashFixtureId(19)]=['id'=>subsplashFixtureId(19),'email'=>$expected[$ids[1]]['email']]+$returningProfile+$identity;
+$gifts[]=['updated_at'=>'2020-01-01T00:00:00Z']+subsplashFixtureGift(9440,19);
+// Existing signup Connections with retained deletion markers. Only one has a
+// fresh confirmation for its own address. The gifts predate the upgrade.
+$renewals=[];
+foreach ([20,21] as $number) {
+    $mail="renewed-$number-$suffix@example.invalid";
+    $hash=audienceDispatchEmailHash($mail);
+    $cid=$s->savePerson(['email'=>$mail,'email_status'=>'non-subscribed']);
+    $renewals[$number]=$cid;
+    $s->write("UPDATE marketing_contacts SET email_status='subscribed' WHERE id=?",[$cid]);
+    $s->write('INSERT INTO marketing_deleted_emails (audience_id,email_hash,deleted_at) VALUES (?,?,UTC_TIMESTAMP()-INTERVAL 1 DAY)',[$s->audienceId,$hash]);
+    $s->write("INSERT INTO marketing_contact_events(contact_id,actor_type,event_type,details_json,created_at)
+        VALUES (?,'recipient','subscription-confirmed',JSON_OBJECT('resubscribed_email_hash',?),UTC_TIMESTAMP()-INTERVAL 2 DAY),
+               (?,'recipient','subscription-confirmed',JSON_OBJECT('resubscribed_email_hash',?),UTC_TIMESTAMP())",
+        [$cid,$hash,$cid,$number===20 ? $hash : audienceDispatchEmailHash('different@example.invalid')]);
+    $profiles[subsplashFixtureId($number)]=['id'=>subsplashFixtureId($number),'org_key'=>'TEST0001',
+        'status'=>'active','first_name'=>'Test','last_name'=>'Donor','email'=>strtoupper($mail)];
+    $gifts[]=['updated_at'=>'2020-01-01T00:00:00Z','total_amount'=>['currency'=>'USD','value'=>1054],
+        'total_fee'=>['currency'=>'USD','value'=>54]]+subsplashFixtureGift(9450+$number,$number);
+}
+$renewedGift=static fn()=> $s->all('SELECT id,contact_id,amount FROM marketing_donations WHERE subsplash_id=?',[subsplashFixtureId(9470)]);
+$oldCheckpoint=audienceJson(subsplashSettings($s)['stats_json']);
+$oldCheckpoint['checkpoint']['version']=SUBSPLASH_SNAPSHOT_VERSION-1;
+$s->write('UPDATE marketing_subsplash_state SET stats_json=? WHERE audience_id=?',[json_encode($oldCheckpoint,JSON_THROW_ON_ERROR),$s->audienceId]);
+subsplashQueue($s,false);$finish();
+$published=$postedGifts();
+$renewedRows=$renewedGift();
+subsplashExpect($linkedId(20)===$renewals[20] && count($renewedRows)===1 && (int)$renewedRows[0]['contact_id']===$renewals[20]
+    && $renewedRows[0]['amount']==='10.00' && $s->person($renewals[20])['email_status']==='subscribed'
+    && $s->one('SELECT 1 FROM marketing_deleted_emails WHERE audience_id=? AND email_hash=?',
+        [$s->audienceId,audienceDispatchEmailHash($profiles[subsplashFixtureId(20)]['email'])]),
+    'Upgrade links the historical gift to the confirmed signup and retains the deletion marker and email status.');
+subsplashExpect(!$linkedId(21) && !$s->one('SELECT id FROM marketing_donations WHERE contact_id=?',[$renewals[21]]),
+    'A subscribed status, an old confirmation and a confirmation for another email cannot lift the deletion block.');
+$giftOnlyPerson=$s->person($linkedId(17));
+subsplashExpect(audienceJson(subsplashSettings($s)['stats_json'])['mode']==='full'
+    && $linkedId(16)===$returning && array_column($published,'subsplash_id')===$giftIds
+    && array_sum(array_column($published,'amount'))==1920 && $s->person($returning)['email_status']==='unsubscribed',
+    'The upgrade matches all 16 unchanged gifts once to the existing donor without granting email permission.');
+subsplashExpect($giftOnlyPerson['email']===$giftOnly['email'] && $giftOnlyPerson['first_name']==='Sam'
+    && $giftOnlyPerson['last_name']==='Example' && $giftOnlyPerson['email_status']==='non-subscribed',
+    'A name and email embedded only in a gift survive schedule and People lookups.');
+$issues=audienceJson(subsplashSettings($s)['stats_json'])['unmatched_profiles'];
+subsplashExpect(!$linkedId(18) && !$linkedId(19) && in_array('erased',$issues,true)
+    && !$s->one('SELECT id FROM marketing_contacts WHERE audience_id=? AND email LIKE ?',[$s->audienceId,"ambiguous-%-$suffix@example.invalid"]),
+    'Conflicting gift identities and locally erased addresses cannot create Connections.');
+$profiles[subsplashFixtureId(16)]=$returningProfile;
+$extraSchedule=null;
+subsplashQueue($s,false);$finish();
+subsplashExpect($renewedGift()===$renewedRows && $linkedId(20)===$renewals[20] && !$linkedId(21),
+    'Another sync keeps one copy of the verified gift and leaves the unverified signup blocked.');
+subsplashExpect(audienceJson(subsplashSettings($s)['stats_json'])['mode']==='incremental'
+    && $linkedId(16)===$returning && $postedGifts()===$published && $linkedId(17)===(int)$giftOnlyPerson['id']
+    && $s->person($returning)['email_status']==='unsubscribed',
+    'A later sync without donor details preserves every posted gift ID, donor and email preference.');
+$s->mutatePerson($renewals[20],(int)$s->person($renewals[20])['version'],'delete');
+subsplashQueue($s,false);$finish();
+subsplashExpect(!$linkedId(20) && !$renewedGift(),'Deleting the new Connection blocks the gift again.');
 
 $before=$s->givingSummary($ids[0]);$pauseDuringRequest=true;subsplashQueue($s,false);processSubsplashSync($db,$transport);
 subsplashExpect(!subsplashSettings($s)['enabled'] && $s->givingSummary($ids[0])===$before,'In-flight responses cannot override a settings change.');

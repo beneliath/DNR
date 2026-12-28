@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the local quality gate, including disposable database and browser workflows.
 
-Install Composer/npm dependencies and Playwright Chromium/WebKit first. This
+Install Composer/npm dependencies and Playwright Chromium, WebKit and Firefox first. This
 command never targets an existing database. Use --quick to omit Docker checks.
 """
 import argparse

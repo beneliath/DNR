@@ -100,7 +100,9 @@ function renderPageHead($title, array $options = []) {
             . htmlspecialchars(assetUrl('assets/css/pages/audience.min.css'), ENT_QUOTES, 'UTF-8') . '">' . PHP_EOL;
     }
     if (($audienceWorkspace && in_array('assets/js/audience.min.js', $scripts, true))
-        || in_array('assets/css/pages/tasks.min.css', $styles, true)) {
+        || in_array('assets/css/pages/tasks.min.css', $styles, true)
+        || in_array('assets/css/pages/dashboard.min.css', $styles, true)
+        || in_array('assets/css/pages/edit_engagement.min.css', $styles, true)) {
         // Match the versioned URL in workspace.css so the first layout uses the same font.
         echo '<link rel="preload" as="font" type="font/woff2" crossorigin href="assets/fonts/inter-variable-4.1.woff2">' . PHP_EOL;
     }
@@ -134,6 +136,10 @@ function renderPageHead($title, array $options = []) {
             . htmlspecialchars(assetUrl((string) $style), ENT_QUOTES, 'UTF-8') . '">' . PHP_EOL;
     }
     $layoutScripts = ['assets/js/audience.min.js','assets/js/audience-inbox.min.js','assets/js/audience-collection.min.js','assets/js/audience-ai.min.js'];
+    if (in_array('assets/css/pages/dashboard.min.css', $styles, true)) {
+        // Measure the four-row windows before the browser paints the full lists.
+        $layoutScripts[] = 'assets/js/task-attention.min.js';
+    }
     if (in_array('assets/css/pages/audience-designer.min.css', $styles, true)) {
         $layoutScripts[] = 'assets/js/audience-designer.min.js';
     }

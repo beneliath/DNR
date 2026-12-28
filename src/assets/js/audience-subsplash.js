@@ -11,6 +11,7 @@
       }
       if (!progress.downloading || progress.total === null) {
         samples = []; lastDone = null;
+        if (progress.phase === 'queued') return 'Waiting for the download to start.';
         return progress.phase === 'publish' ? 'Finishing validation and saving.' : 'Waiting for the download total…';
       }
       if (progress.done !== lastDone) changedAt = now;
@@ -200,15 +201,22 @@
     return;
   }
 
+  const syncButton = find('.subsplash-actions [value="subsplash_sync"]');
+  const settingsVersion = find('#subsplash-settings-form [name="version"]');
+  let submitting = false;
+
   function render(progress, connection, issues) {
+    const completed = progress.phase === 'idle' && !progress.error && progress.completed_at
+      && progress.completed_at !== state.completed_at;
     state = progress;
     renderDonations(progress.donations, progress.managed);
-    text('[data-subsplash-activity]', progress.activity);
-    find('.subsplash-download-spinner').hidden = !progress.downloading;
+    syncButton.disabled = !progress.enabled || progress.active;
+    text('[data-subsplash-activity]', completed ? 'Sync complete' : progress.activity);
+    find('.subsplash-download-spinner').hidden = !progress.active;
     find('.subsplash-progress').hidden = !progress.active || progress.phase === 'test';
     text('[data-subsplash-step]', progress.step);
     const bar = find('.subsplash-progress progress');
-    bar.hidden = !progress.downloading;
+    bar.hidden = !progress.downloading && progress.phase !== 'queued';
     if (progress.total === null) bar.removeAttribute('value');
     else { bar.max = Math.max(1, progress.total); bar.value = Math.min(progress.done, progress.total); }
     const count = progress.done.toLocaleString('en-US');
@@ -251,19 +259,45 @@
     clearTimeout(timer);
     if (!stopped && !document.hidden && delay > 0) timer = setTimeout(poll, delay);
   }
-  async function poll(force = false) {
-    if (request || document.hidden || stopped) return;
+  async function poll(force = false, submission = null) {
+    if (submitting || document.hidden || stopped || (request && !submission)) return;
     clearTimeout(timer);
+    if (submission) {
+      // Supersede an idle poll so it cannot overwrite the new job's progress.
+      request?.abort();
+      submitting = true;
+      syncButton.disabled = true;
+      text('[data-subsplash-activity]', 'Starting sync');
+      find('.subsplash-download-spinner').hidden = false;
+      find('[data-subsplash-live-note]').hidden = true;
+      find('[data-subsplash-error]').hidden = true;
+    }
     const controller = new AbortController(); request = controller;
     const timeout = setTimeout(() => controller.abort(), 15000);
     let delay = state.poll_ms;
     try {
       const url = new URL(root.dataset.subsplashStatusUrl, location.href);
       if (!force && chartRevision) url.searchParams.set('chart', chartRevision);
-      const response = await fetch(url, {credentials:'same-origin', cache:'no-store', signal:controller.signal, headers:{Accept:'application/json'}});
+      const response = await fetch(url, {
+        method:submission ? 'POST' : 'GET', body:submission,
+        credentials:'same-origin', cache:'no-store', signal:controller.signal, headers:{Accept:'application/json'}
+      });
+      if (request !== controller) return;
       if (response.status === 401 || response.status === 403 || response.redirected) stopped = true;
-      if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) throw new Error('Status unavailable');
+      if (stopped || !response.headers.get('content-type')?.includes('application/json')) throw new Error('Status unavailable');
       const data = await response.json();
+      if (request !== controller) return;
+      if (!response.ok) {
+        if (!submission || !data.error) throw new Error('Status unavailable');
+        render(state);
+        text('[data-subsplash-error]', data.error);
+        find('[data-subsplash-error]').hidden = false;
+        return;
+      }
+      // Advance only our own queue write. A concurrent settings edit must still fail the version check.
+      if (submission && data.queued_version === Number(settingsVersion.value) + 1) {
+        settingsVersion.value = data.queued_version;
+      }
       render(data.progress, data.connection, data.issues);
       if (data.monitor) {
         const fragment = new DOMParser().parseFromString(data.monitor, 'text/html');
@@ -283,22 +317,42 @@
       find('[data-subsplash-live-note]').hidden = true;
       delay = state.poll_ms;
     } catch {
+      if (request !== controller) return;
+      if (submission) render(state);
       if (!document.hidden) {
-        text('[data-subsplash-live-note]', stopped ? 'Live updates stopped. Refresh the page to sign in again.' : 'Live status is temporarily unavailable. Retrying shortly; the background sync is unaffected.');
+        text('[data-subsplash-live-note]', stopped ? 'Live updates stopped. Refresh the page to sign in again.'
+          : submission ? 'Could not confirm the sync request. Checking its status automatically.'
+          : 'Live status is temporarily unavailable. Retrying shortly. The background sync is unaffected.');
         find('[data-subsplash-live-note]').hidden = false;
         text('[data-subsplash-eta]', 'Time estimate unavailable until live updates resume.');
       }
       estimate = createEstimator();
-      delay = 30000;
+      // Retry status reads only. A lost POST response may already have queued the job.
+      delay = submission || state.active ? 3000 : 30000;
     } finally {
-      clearTimeout(timeout); request = null; schedule(delay);
+      clearTimeout(timeout);
+      if (request === controller) {
+        submitting = false;
+        request = null;
+        schedule(delay);
+      }
     }
   }
   render(state);
   schedule(state.poll_ms);
+  syncButton.form.addEventListener('submit', event => {
+    if (event.submitter !== syncButton || event.defaultPrevented || stopped || document.hidden) return;
+    event.preventDefault();
+    if (syncButton.disabled || submitting) return;
+    const body = new FormData(syncButton.form);
+    body.set('action', syncButton.value);
+    poll(false, body);
+  });
   document.addEventListener('visibilitychange', () => {
     clearTimeout(timer); estimate = createEstimator();
-    if (document.hidden) request?.abort(); else schedule(state.poll_ms ? 1 : 0);
+    if (document.hidden) {
+      if (!submitting) request?.abort();
+    } else schedule(state.poll_ms ? 1 : 0);
   });
   window.addEventListener('pagehide', () => { stopped = true; clearTimeout(timer); request?.abort(); });
   window.addEventListener('pageshow', event => { if (event.persisted) { stopped = false; schedule(1); } });
