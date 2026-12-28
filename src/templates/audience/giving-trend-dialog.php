@@ -19,6 +19,7 @@ $giftPeriod = $monthly ? 'Month' : 'Day';
                 <span><?php audienceRecurringBadge('recurring',legend:true); ?>Recurring</span>
                 <span><span class="giving-mail-badge giving-thanked-badge" aria-hidden="true"><?php audienceNavIcon('mail'); ?></span>Thanked</span>
                 <span><span class="giving-mail-badge giving-no-email-badge" aria-hidden="true"><?php audienceNavIcon('mail-off'); ?></span>No Email Address</span>
+                <span><span class="giving-mail-badge giving-cleaned-badge" aria-hidden="true"><?php audienceNavIcon('mail-alert'); ?></span>Cleaned</span>
             </span>
             <span role="group" aria-label="Manually Recurring">
                 <span class="giving-manual-prefix">Manually Recurring:</span>
@@ -47,7 +48,9 @@ $giftPeriod = $monthly ? 'Month' : 'Day';
         <div class="giving-gift-footer">
             <p class="audience-help">Lifetime giving includes all posted net gifts for each donor. Pending ACH payments are excluded.</p>
             <a class="audience-button giving-segment-unthanked" target="_blank" rel="noopener" hidden
-                aria-description="Open Connections in a new tab for donors with a posted gift shown here that still needs a thank-you">Segment Unthanked <span aria-hidden="true">↗</span></a>
+                aria-description="Open Connections in a new tab for donors with an unthanked posted gift shown here, excluding Cleaned and No Email Address">
+                <span>Segment Unthanked (<span data-unthanked-count></span>)</span> <span aria-hidden="true">↗</span>
+            </a>
         </div>
     </div>
 </dialog>

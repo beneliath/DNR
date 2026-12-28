@@ -592,7 +592,7 @@ html.dark-mode .giving-method-cash{--method-color:#ff5072}
 #giving-trend-gifts .giving-segment-unthanked:is(:hover,:focus-visible){background:#d5d1ff}
 .dark-mode #giving-trend-gifts .giving-segment-unthanked:is(:hover,:focus-visible){background:#ebe9ff}
 .giving-segment-unthanked[hidden]{display:none}
-.giving-segment-unthanked span{font-size:17px;line-height:1}
+.giving-segment-unthanked [aria-hidden=true]{font-size:17px;line-height:1}
 #giving-trend-gifts [role=status]{color:var(--audience-muted);margin:0;font-variant-numeric:tabular-nums}
 #giving-trend-gifts .audience-table-scroll{overflow:auto;min-height:min(96px,25dvh);max-height:60dvh;overscroll-behavior:contain;margin-top:18px}
 .giving-gift-legend{display:grid;gap:9px;justify-self:end;max-width:100%;font-size:13px;font-weight:600}
@@ -613,6 +613,9 @@ html.dark-mode .giving-method-cash{--method-color:#ff5072}
   .giving-gift-legend>span>span{gap:4px;white-space:normal}
   .giving-gift-legend>span>span>span{flex:none}
 }
+@media(max-width:440px){
+  .giving-gift-legend>span:first-child{display:grid;grid-template-columns:auto auto}
+}
 @media(max-width:420px){
   .giving-gift-legend .giving-manual-prefix{display:none}
 }
@@ -630,7 +633,11 @@ html.dark-mode .giving-method-cash{--method-color:#ff5072}
 .analytics-workspace .giving-unmatched-donor,.giving-gift-table .giving-unmatched-donor{color:var(--audience-muted)}
 .giving-mail-badge{display:inline-flex;color:var(--gift-name-color,var(--audience-link))}
 .giving-mail-badge.giving-no-email-badge{color:var(--amount-color)}
+.giving-mail-badge.giving-cleaned-badge{color:#ba2c43}
+.dark-mode .giving-mail-badge.giving-cleaned-badge{color:#ff858a}
 .giving-mail-badge svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+/* A thanked gift keeps its clickable purple envelope alongside the red alert. */
+.giving-gift-table button.giving-cleaned-badge svg{stroke:var(--gift-name-color)}
 .giving-gift-table :is(.giving-recurring-badge,.giving-manual-badge,.giving-mail-badge){position:absolute;inset-inline-start:9px;top:50%;transform:translateY(-50%)}
 .giving-gift-table .giving-mail-badge{inset-inline-start:41px}
 #giving-trend-gifts [data-mm-card-table]>tbody{grid-auto-rows:1fr}

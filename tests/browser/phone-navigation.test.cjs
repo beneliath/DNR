@@ -59,7 +59,41 @@ const pages = {
                 await Promise.all([page.waitForURL(url),target.tap()]);
                 await bar.waitFor();
             };
+            const checkAlignment = async()=>{
+                const positions = await bar.evaluate(async nav=>{
+                    await document.fonts.ready;
+                    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+                    const center = el=>{
+                        const box = el.getBoundingClientRect();
+                        return box.y + box.height/2;
+                    };
+                    return Array.from(nav.children,control=>{
+                        const item = control.querySelector('.phone-menu-icon') || control;
+                        return [center(item.querySelector('img,svg')),center(item.querySelector('span'))];
+                    });
+                });
+                for (const [icon,label] of positions) {
+                    assert.ok(Math.abs(icon-positions[0][0])<1 && Math.abs(label-positions[0][1])<1,
+                        name+' phone icons and labels align: '+JSON.stringify(positions));
+                }
+            };
             await page.goto(base+'dashboard.php');
+            for (const theme of ['light','dark','light']) {
+                if (await page.locator('html.dark-mode').count() !== Number(theme==='dark')) {
+                    await page.locator('.mobile-theme-button').tap();
+                }
+                const header = page.locator('.mobile-brand-logo');
+                const expected = await header.getAttribute('data-'+theme+'-src');
+                await page.waitForFunction(src=>document.querySelector('.mobile-brand-logo').getAttribute('src')===src,expected);
+                for (const mark of [bar.locator('.phone-home img'),sheet.locator('.phone-home img')]) {
+                    assert.equal(await mark.getAttribute('src'),expected,'The phone mark follows the header theme');
+                    await mark.evaluate(img=>img.decode());
+                }
+                await checkAlignment();
+            }
+            await page.setViewportSize({width:844,height:390});
+            await checkAlignment();
+            await page.setViewportSize(phone);
             assert.equal(await sheet.isVisible(),false);
             await open();
             await search.fill('giving');
@@ -105,6 +139,7 @@ const pages = {
                     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),view+' fits '+size.width);
                     const bounds = await bar.locator('.phone-home').boundingBox();
                     assert.ok(bounds.width>=44 && bounds.height>=44 && bounds.y+bounds.height<=size.height, JSON.stringify({view,size,bounds}));
+                    await checkAlignment();
                 }
                 await open();
                 await page.setViewportSize({width:1280,height:900});

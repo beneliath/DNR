@@ -14,6 +14,7 @@ export function initializeGivingTrend(showComparison = true) {
         icon => [icon.dataset.frequency, icon]));
     const thanked = dialog.querySelector('.giving-gift-legend .giving-thanked-badge');
     const noEmail = dialog.querySelector('.giving-gift-legend .giving-no-email-badge');
+    const cleaned = dialog.querySelector('.giving-gift-legend .giving-cleaned-badge');
     let activeChart, request;
 
     // Gift rows can wrap, so use their actual edges before enabling the shared
@@ -50,11 +51,12 @@ export function initializeGivingTrend(showComparison = true) {
         const button = document.createElement('button');
         button.type = 'button';
         button.className = thanked.className;
-        button.setAttribute('aria-label', 'Why is this gift marked thanked?');
+        if (gift.cleaned) button.classList.add('giving-cleaned-badge');
+        button.title = (gift.cleaned ? 'Cleaned email address · ' : '') + 'Why is this gift marked thanked?';
+        button.setAttribute('aria-label', button.title);
         button.setAttribute('aria-haspopup', 'dialog');
         button.setAttribute('aria-controls', explanation.id);
-        button.title = 'Why is this gift marked thanked?';
-        button.append(thanked.querySelector('svg').cloneNode(true));
+        button.append((gift.cleaned ? cleaned : thanked).querySelector('svg').cloneNode(true));
         button.addEventListener('click', () => {
             const match = gift.thank_you;
             explanation.querySelector('[data-thanks-gift]').textContent = gift.name + ' · ' + match.gift;
@@ -122,7 +124,7 @@ export function initializeGivingTrend(showComparison = true) {
         try {
             const response = await fetch(url, {signal, cache:'no-store', headers:{Accept:'application/json'}});
             if (!response.ok || response.redirected) throw new Error('Gifts unavailable');
-            const {gifts, net, gross, known, unthanked_url} = await response.json();
+            const {gifts, net, gross, known, unthanked_url, unthanked_count} = await response.json();
             if (signal.aborted || !dialog.open) return;
             if (!Array.isArray(gifts)) throw new Error('Missing gifts');
             if (!gifts.length) {
@@ -153,6 +155,7 @@ export function initializeGivingTrend(showComparison = true) {
                     name.textContent = gift.name;
                 }
                 if (gift.thanked && gift.thank_you) name.prepend(thanksButton(gift));
+                else if (gift.cleaned) name.prepend(giftBadge(cleaned, 'Cleaned email address'));
                 else if (gift.no_email) name.prepend(giftBadge(noEmail, 'No Email Address'));
                 if (gift.recurring) name.prepend(giftBadge(recurring, 'Recurring gift'));
                 else if (manual.has(gift.manual_frequency)) {
@@ -169,7 +172,8 @@ export function initializeGivingTrend(showComparison = true) {
             const coverage = known < gifts.length ? ` (${known} of ${gifts.length})` : '';
             const grossTotal = known ? gross + ' gross' + coverage : 'Gross unavailable';
             status.textContent = count + ' · ' + net + ' net · ' + grossTotal;
-            if (unthanked_url) {
+            if (unthanked_url && unthanked_count > 0) {
+                segment.querySelector('[data-unthanked-count]').textContent = unthanked_count.toLocaleString('en-US');
                 segment.href = unthanked_url;
                 segment.hidden = false;
             }

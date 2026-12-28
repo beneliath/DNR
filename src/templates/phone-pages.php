@@ -31,6 +31,8 @@ return static function (bool $manage, bool $admin): void {
         $pages['Audience'] += ['subsplash' => 'Subsplash Sync', 'import' => 'Import Connections'];
     }
     if ($admin) $pages['Create & send']['delivery'] = 'Email Delivery';
-    echo '<script type="application/json" data-phone-pages data-user="', (int)($_SESSION['user_id'] ?? 0), '">',
+    echo '<script type="application/json" data-phone-pages data-user="', (int)($_SESSION['user_id'] ?? 0), '"',
+        ' data-light-src="', htmlspecialchars(assetUrl(applicationBrandLogo('light') . '?rev=mobile-crop-1'), ENT_QUOTES, 'UTF-8'), '"',
+        ' data-dark-src="', htmlspecialchars(assetUrl(applicationBrandLogo('dark') . '?rev=mobile-dark-1'), ENT_QUOTES, 'UTF-8'), '">',
         json_encode($pages, JSON_HEX_TAG | JSON_THROW_ON_ERROR), '</script>';
 };

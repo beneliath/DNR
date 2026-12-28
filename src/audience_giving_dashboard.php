@@ -78,6 +78,15 @@ function givingHiddenFollowUpStatuses(array $w): array
     return $statuses;
 }
 
+function givingFollowUpRules(array $w, string $basis, array $hiddenStatuses): array
+{
+    $rules = [givingUnthankedRule($w, $basis)];
+    foreach ($hiddenStatuses as $status) {
+        $rules[] = ['field'=>'email_status','operator'=>'is_not','value'=>$status];
+    }
+    return $rules;
+}
+
 /** Connection filters use the same calendar and pending ACH eligibility as the dashboard. */
 function givingCohortRules(array $w): array
 {
@@ -87,10 +96,6 @@ function givingCohortRules(array $w): array
     $prior = ['field'=>'giving:activity']+$dates('from','to');
     $before = static fn(array $range, string $op='before')=>['field'=>'giving:activity','operator'=>$op,
         'value'=>$range['value'],'timezone'=>$range['timezone']];
-    $followUp = [givingUnthankedRule($w)];
-    foreach (givingHiddenFollowUpStatuses($w) as $status) {
-        $followUp[] = ['field'=>'email_status','operator'=>'is_not','value'=>$status];
-    }
     return [
         'all'=>[$current],
         'first'=>[$current,$before($current,'not_before')],
@@ -100,7 +105,7 @@ function givingCohortRules(array $w): array
         'reactivated'=>[$current,['operator'=>'not_between']+$prior,$before($prior)],
         'other'=>[$current,$before($current),['operator'=>'not_between']+$prior,$before($prior,'not_before')],
         'thank_you'=>[givingThankYouRule($w,'between')],
-        'needs_thanks'=>$followUp,
+        'needs_thanks'=>givingFollowUpRules($w, 'net', givingHiddenFollowUpStatuses($w)),
     ];
 }
 
@@ -407,7 +412,7 @@ function givingTrendGifts(AudienceStore $store, array $w, string $bin, string $b
         WHERE sp.audience_id=? AND sp.remote_id=$profile AND sp.contact_id IS NULL
             AND sp.reason='The donor has no valid primary email in Subsplash.')" : '0';
     $rowParams = $legacyMissing ? [$store->audienceId,...$params] : $params;
-    $rows = $store->all("SELECT c.id,c.first_name,c.last_name,c.email,$profile AS unmatched_profile,$profileKey AS profile_key,d.id AS donation_id,
+    $rows = $store->all("SELECT c.id,c.first_name,c.last_name,c.email,c.email_status,$profile AS unmatched_profile,$profileKey AS profile_key,d.id AS donation_id,
         IF(c.id IS NULL,$missing,c.email IS NULL) no_email,
         d.donated_at,CAST(d.amount*100 AS UNSIGNED) cents,$pending AS pending_ach $columns
         $source AND d.donated_at>=? AND d.donated_at<? $grossOnly
@@ -445,7 +450,9 @@ function givingTrendGifts(AudienceStore $store, array $w, string $bin, string $b
     $utc = new DateTimeZone('UTC');
     $net = $gross = $known = 0;
     $gifts = [];
-    $hasUnthanked = false;
+    // Segment Unthanked always excludes both statuses, independent of the dashboard switches.
+    $hiddenFollowUp = givingHiddenFollowUpStatuses(['hideNoEmail'=>true, 'hideCleaned'=>true]);
+    $followUpDonors = [];
     foreach ($rows as $row) {
         $net += (int)$row['cents'];
         $amount = isset($row['gross_cents'],$row['fee_cents']) ? (int)$row['gross_cents'] : null;
@@ -470,7 +477,9 @@ function givingTrendGifts(AudienceStore $store, array $w, string $bin, string $b
                 'recipient_id' => (int) ($linked ? $match['peer_id'] : $row['id']),
             ];
         }
-        if ($row['donation_id']!==null && !$wasThanked) $hasUnthanked = true;
+        if ($row['donation_id']!==null && $row['id']!==null && !$wasThanked && !in_array($row['email_status'], $hiddenFollowUp, true)) {
+            $followUpDonors[$row['id']] = true;
+        }
         $gifts[] = [
             'contact_id'=>$row['id']===null ? null : (int)$row['id'],
             'donation_id'=>$row['donation_id']===null ? null : (int)$row['donation_id'],
@@ -478,6 +487,7 @@ function givingTrendGifts(AudienceStore $store, array $w, string $bin, string $b
             'manually_recurring'=>$manualFrequency!==null, 'manual_frequency'=>$manualFrequency,
             'thanked'=>$wasThanked, ...$explanation,
             'no_email'=>(bool)$row['no_email'],
+            'cleaned'=>$row['email_status']==='cleaned',
             'unmatched'=>$row['id']===null && $row['unmatched_profile']!==null,
             'name'=>givingDonorName($row,$issues),
             'timestamp'=>(new DateTimeImmutable($row['donated_at'],$utc))->setTimezone($zone)->format('M j, Y, g:i:s A T'),
@@ -486,9 +496,9 @@ function givingTrendGifts(AudienceStore $store, array $w, string $bin, string $b
             'lifetime'=>givingUsd($donor===null ? null : ($lifetime[$donor] ?? 0)),
         ];
     }
-    $unthankedUrl = $hasUnthanked ? givingConnectionsUrl([givingUnthankedRule($giftWindow,$basis)]) : null;
+    $unthankedUrl = $followUpDonors ? givingConnectionsUrl(givingFollowUpRules($giftWindow, $basis, $hiddenFollowUp)) : null;
     return ['gifts'=>$gifts,'net'=>givingUsd($net),'gross'=>givingUsd($known ? $gross : null),'known'=>$known,
-        'unthanked_url'=>$unthankedUrl];
+        'unthanked_url'=>$unthankedUrl,'unthanked_count'=>count($followUpDonors)];
 }
 
 /** Align prior calendar days to the chart, keeping each gift in exactly one bucket. */

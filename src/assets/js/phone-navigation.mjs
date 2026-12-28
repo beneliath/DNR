@@ -41,13 +41,17 @@ function icon(name) {
     svg.append(path);
     return svg;
 }
-function home() {
+function home(config) {
     const link = make('a','phone-home');
     link.href = 'dashboard.php';
     link.setAttribute('aria-label','MOED Dashboard');
     const logo = make('img','');
     logo.alt = '';
-    logo.src = 'assets/favicon.svg';
+    // The bar can mount after theme.js has initialized or on a later resize.
+    logo.dataset.themeLogo = '';
+    logo.dataset.lightSrc = config.dataset.lightSrc;
+    logo.dataset.darkSrc = config.dataset.darkSrc;
+    logo.src = document.documentElement.classList.contains('dark-mode') ? logo.dataset.darkSrc : logo.dataset.lightSrc;
     link.append(logo, make('span','','MOED'));
     if (location.pathname.endsWith('/dashboard.php')) link.setAttribute('aria-current','page');
     return link;
@@ -194,13 +198,13 @@ function mount(shell, toggle, config) {
     const menuIcon = make('span','phone-menu-icon');
     menuIcon.append(icon('menu'), make('span','','Menu'));
     toggle.append(menuIcon);
-    bar.append(home(),toggle);
+    bar.append(home(config),toggle);
     document.body.append(bar);
 
     const panel = make('div','phone-panel');
     const head = make('div','phone-panel-head');
     const title = make('div','phone-title','All pages');
-    title.prepend(home());
+    title.prepend(home(config));
     const field = make('div','phone-lookup');
     const input = make('input','');
     input.type = 'search';

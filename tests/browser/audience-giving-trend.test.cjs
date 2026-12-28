@@ -57,7 +57,7 @@ function fixture(period) {
                     const empty = ['2026-11-03','2026-11'].includes(params.bin);
                     const gift = {name:'Avery <Guest>',contact_id:7,donation_id:1,recurring:true,timestamp:'Nov 1, 2026, 6:00:00 AM CST',
                         method:'Card',net:'$25.00',gross:'$26.25',lifetime:'$75.00'};
-                    const gifts = empty ? [] : [{...gift,thanked:true,thank_you:{gift:gift.timestamp,
+                    const gifts = empty ? [] : [{...gift,thanked:true,cleaned:period==='Month',thank_you:{gift:gift.timestamp,
                         sent:'Nov 4, 2026, 9:00:00 AM CST',linked:true,recipient_id:17}},
                         {...gift,recurring:false,name:'Anonymous',contact_id:null,donation_id:null,lifetime:'—'},
                         {...gift,unmatched:true,name:'Subsplash Profile Unavailable',contact_id:null,donation_id:null}];
@@ -65,12 +65,13 @@ function fixture(period) {
                     if (unthanked) {
                         for (const [i,manual_frequency] of ['monthly','quarterly','annually'].entries()) {
                             gifts.push({...gift,contact_id:8+i,donation_id:2+i,recurring:false,manually_recurring:true,
-                                manual_frequency,no_email:i===0,name:['Taylor','Blake','Drew'][i]});
+                                manual_frequency,no_email:i===0,cleaned:i===1,name:['Taylor','Blake','Drew'][i]});
                         }
-                        gifts.push(...Array(18).fill(gifts[1]));
+                        gifts.push({...gift,contact_id:11,donation_id:5,recurring:false,name:'Casey'},...Array(17).fill(gifts[1]));
                     }
                     return route.fulfill({json:{gifts,net:unthanked?'$600.00':'$75.00',gross:unthanked?'$630.00':'$78.75',
-                        known:gifts.length,unthanked_url:unthanked?'audience.php?view=contacts&archived=all&rules=fixture':null}});
+                        known:gifts.length,unthanked_count:unthanked?2:0,
+                        unthanked_url:unthanked?'audience.php?view=contacts&archived=all&rules=fixture':null}});
                 }
                 if (url.searchParams.get('view') === 'contacts') return route.fulfill({contentType:'text/html',body:'Connections'});
                 if (url.searchParams.get('view') === 'contact') {
@@ -151,8 +152,8 @@ function fixture(period) {
             assert.equal(requests.at(-1).scope,'subsplash');
             assert.equal(requests.at(-1).end,'2026-11-03');
             assert.deepEqual(await row.locator('td').allTextContents(),['Avery <Guest>','Nov 1, 2026, 6:00:00 AM CST','Card','$25.00','$26.25','$75.00']);
-            assert.equal(await dialog.locator('tr a').count(),4);
-            assert.ok(await dialog.getByRole('link',{name:'Segment Unthanked',exact:true}).isVisible());
+            assert.equal(await dialog.locator('tr a').count(),5);
+            assert.ok(await dialog.getByRole('link',{name:'Segment Unthanked (2)',exact:true}).isVisible());
             assert.equal(await segment.locator('[aria-hidden=true]').textContent(),'↗');
             assert.equal(await segment.getAttribute('target'),'_blank');
             assert.equal(await segment.getAttribute('rel'),'noopener');
@@ -163,7 +164,7 @@ function fixture(period) {
             assert.ok(await key.isVisible());
             const legendRows = key.locator(':scope > span');
             assert.deepEqual(await legendRows.evaluateAll(rows=>rows.map(row=>Array.from(row.children,item=>item.lastChild.textContent))),
-                [['Recurring','Thanked','No Email Address'],['Manually Recurring:','Monthly','Quarterly','Annual']]);
+                [['Recurring','Thanked','No Email Address','Cleaned'],['Manually Recurring:','Monthly','Quarterly','Annual']]);
             assert.equal(await key.locator('[title],svg title,[data-tooltip]').count(),0,'Legend icons have no hover tooltips');
             const manualBadge = frequency=>dialog.getByRole('img',{name:'Manually recurring donor · '+frequency,exact:true});
             for (const frequency of ['monthly','quarterly','annually']) {
@@ -184,8 +185,16 @@ function fixture(period) {
             assert.equal(await missing.getAttribute('title'),'No Email Address');
             const missingBox = await missing.boundingBox();
             assert.ok(manualBox.x + manualBox.width < missingBox.x && missingBox.x + missingBox.width < manualLink.x);
+            const cleaned = dialog.getByRole('img',{name:'Cleaned email address'});
+            assert.equal(await cleaned.count(),1);
+            assert.equal(await cleaned.getAttribute('title'),'Cleaned email address');
+            const cleanedBox = await cleaned.boundingBox();
+            assert.equal(cleanedBox.x,missingBox.x);
+            assert.equal(cleanedBox.width,missingBox.width);
             const envelope = row.getByRole('button',{name:'Why is this gift marked thanked?'});
             assert.equal(await dialog.locator('tbody .giving-thanked-badge').count(),1);
+            assert.equal(await row.locator('.giving-mail-badge').count(),1,'Thanked and Cleaned share one icon slot');
+            assert.equal((await envelope.getAttribute('aria-label')).includes('Cleaned email address'),period==='Month');
             assert.ok(await envelope.locator('svg').isVisible());
             if (touch) await envelope.tap();
             else await envelope.click();
@@ -257,6 +266,14 @@ function fixture(period) {
                 for (const icon of [missing,key.locator('.giving-no-email-badge')]) {
                     assert.equal(await icon.locator('svg').evaluate(el=>getComputedStyle(el).stroke),
                         dark?'rgb(255, 193, 109)':'rgb(173, 75, 8)','No Email uses the amber accent');
+                }
+                const red = dark ? 'rgb(255, 133, 138)' : 'rgb(186, 44, 67)';
+                for (const icon of [cleaned,key.locator('.giving-cleaned-badge')]) {
+                    assert.equal(await icon.locator('svg').evaluate(el=>getComputedStyle(el).stroke),red);
+                }
+                if (period==='Month') {
+                    assert.equal(await envelope.locator('circle').first().evaluate(el=>getComputedStyle(el).fill),red,
+                        'The clickable Thanked envelope retains a red alert for a cleaned address');
                 }
                 assert.notEqual(colors[0],colors[2], 'The letter contrasts with the circle');
             }
