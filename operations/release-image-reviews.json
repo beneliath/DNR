@@ -1,12 +1,12 @@
 [
   {
     "repository": "ghcr.io/beneliath/dnr/app",
-    "reviewed_image": "ghcr.io/beneliath/dnr/app@sha256:1fb4fb9fdba258716572802a020b7e1fcd679f974e499dc58f3ae698cb6b3291",
-    "version": "3.3.18",
+    "reviewed_image": "ghcr.io/beneliath/dnr/app@sha256:eeb0c4572c6cc4e6b9531188fb222045d1cc03c81c0ceaa320fe421e5683cd49",
+    "version": "3.3.19",
     "os": "debian 13.8",
     "dockerfile": "Dockerfile",
     "owner": "d.gilmore",
-    "review_by": "2026-12-27",
+    "review_by": "2027-01-03",
     "dockerfile_sha256": "7a725bf1fa59c7410e9e2cd821727068e0ed275fb5c29da06a150c63497778a7",
     "findings": [
       {"id": "CVE-2025-69720", "severity": "HIGH", "version": "6.5+20250216-2", "packages": ["libncursesw6", "libtinfo6", "ncurses-base", "ncurses-bin"]},
@@ -66,12 +66,12 @@
   },
   {
     "repository": "ghcr.io/beneliath/dnr/ingress",
-    "reviewed_image": "ghcr.io/beneliath/dnr/ingress@sha256:1d16c2033963733968fac61ba95c4c4d527aaaeeac8f6b85995fc8fd880539cc",
-    "version": "3.3.18",
+    "reviewed_image": "ghcr.io/beneliath/dnr/ingress@sha256:15859a4cd6290fd87445e2e91b2842056b217f4ae881e6e1db507604f7f76a9a",
+    "version": "3.3.19",
     "os": "debian 13.8",
     "dockerfile": "docker/ingress.Dockerfile",
     "owner": "d.gilmore",
-    "review_by": "2026-12-27",
+    "review_by": "2027-01-03",
     "dockerfile_sha256": "e419759da08d0d78cb5425966597ff1a2bb5a30b9fccb91a8e7d066cc8fa3b1d",
     "findings": [
       {"id": "CVE-2025-69720", "severity": "HIGH", "version": "6.5+20250216-2", "packages": ["libncursesw6", "libtinfo6", "ncurses-base", "ncurses-bin"]},
