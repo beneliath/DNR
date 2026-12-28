@@ -48,12 +48,12 @@
     <div id="subsplash-connection-result" class="audience-notice subsplash-connection-result <?= $h($connectionResult[0]) ?>" role="status"><strong><?= $h($connectionResult[1]) ?></strong><p><?= $h($connectionResult[2]) ?></p></div>
     <dl class="subsplash-status-list">
         <div><dt>Sync Activity</dt><dd>
-            <span class="subsplash-activity" role="status"><span class="subsplash-download-spinner" aria-hidden="true"<?= $progress['downloading']?'':' hidden' ?>></span><span data-subsplash-activity><?= $h($progress['activity']) ?></span></span>
+            <span class="subsplash-activity" role="status"><span class="subsplash-download-spinner" aria-hidden="true"<?= $progress['active']?'':' hidden' ?>></span><span data-subsplash-activity><?= $h($progress['activity']) ?></span></span>
             <div class="subsplash-progress"<?= $progress['active'] && $progress['phase']!=='test'?'':' hidden' ?>>
                 <p data-subsplash-step><?= $h($progress['step']) ?></p>
-                <progress aria-label="Current Download Progress" max="<?= max(1,(int)$progress['total']) ?>"<?= $progress['total']!==null?' value="'.min($progress['done'],(int)$progress['total']).'"':'' ?><?= $progress['downloading']?'':' hidden' ?>></progress>
+                <progress aria-label="Current Download Progress" max="<?= max(1,(int)$progress['total']) ?>"<?= $progress['total']!==null?' value="'.min($progress['done'],(int)$progress['total']).'"':'' ?><?= $progress['downloading'] || $progress['phase']==='queued'?'':' hidden' ?>></progress>
                 <p data-subsplash-count><?= $progress['downloading']?number_format($progress['done']).($progress['total']!==null?' of '.number_format($progress['total']):' downloaded'):'' ?></p>
-                <p class="audience-help" data-subsplash-eta><?= $progress['phase']==='publish'?'Finishing validation and saving.':'Estimating time remaining…' ?></p>
+                <p class="audience-help" data-subsplash-eta><?= match ($progress['phase']) {'queued'=>'Waiting for the download to start.', 'publish'=>'Finishing validation and saving.', default=>'Estimating time remaining…'} ?></p>
             </div>
         </dd></div>
         <div><dt>Connection Verified At</dt><dd data-subsplash-verified><?= $h($progress['verified_at']) ?></dd></div>

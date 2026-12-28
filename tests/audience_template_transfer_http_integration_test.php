@@ -22,7 +22,7 @@ try{
         transferExpect($login['status']===302,'Fixture login '.$role);$clients[$role]=$client;
     }
     $path='audience.php?view=templates';$store=new AudienceStore($conn,1,1,'Isolated template transfer');
-    $images=[];foreach([0x007c89,0xc10304]as$color){$image=imagecreatetruecolor(4,4);imagefill($image,0,0,$color);ob_start();imagepng($image);$images[]='data:image/png;base64,'.base64_encode(ob_get_clean());imagedestroy($image);}
+    $images=[];foreach([0x007c89,0xc10304]as$color){$image=imagecreatetruecolor(4,4);imagefill($image,0,0,$color);ob_start();imagepng($image);$images[]='data:image/png;base64,'.base64_encode(ob_get_clean());unset($image);}
     $design=audienceDesign(['schema'=>1,'rows'=>[['id'=>'transfer-row','columns'=>[[
         ['id'=>'transfer-heading','type'=>'text','text'=>'<h1>Portable template</h1>'],
         ['id'=>'transfer-image','type'=>'image','image'=>$images[0],'originalImage'=>$images[1],'alt'=>'Portable image'],

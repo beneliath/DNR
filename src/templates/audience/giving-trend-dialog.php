@@ -51,3 +51,16 @@ $giftPeriod = $monthly ? 'Month' : 'Day';
         </div>
     </div>
 </dialog>
+<dialog id="giving-thank-you-match" aria-labelledby="thanks-match-title">
+    <form method="dialog" class="dialog-heading">
+        <h2 id="thanks-match-title">Why This Gift Is Marked as Thanked</h2>
+        <button type="submit" aria-label="Close Explanation" autofocus>×</button>
+    </form>
+    <dl>
+        <dt>Gift</dt><dd data-thanks-gift></dd>
+        <dt>Latest Thank-You Sent</dt><dd data-thanks-sent></dd>
+    </dl>
+    <p data-thanks-source></p>
+    <p>A sent thank-you covers every earlier posted gift. The envelope confirms sending only. It cannot confirm delivery or which gifts the writer meant.</p>
+    <a class="audience-button" target="_blank" rel="noopener" href="audience.php">View Correspondence ↗</a>
+</dialog>

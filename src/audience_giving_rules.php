@@ -139,6 +139,7 @@ function audienceGiftThanksSql(string|int $since, ?int $audienceId = null, ?Date
     }
     $sql = "WITH sent AS (".audienceLatestThanksSql().")
         SELECT d.id,d.contact_id,d.donated_at,
+            own.sent_at own_sent_at,peer.sent_at peer_sent_at,verified.peer_id,
             COALESCE(own.sent_at>d.donated_at OR peer.sent_at>d.donated_at,0) thanked
         FROM marketing_donations d JOIN marketing_contacts owner ON owner.id=d.contact_id
         LEFT JOIN (".audienceDonorLinksSql().") verified ON verified.contact_id=d.contact_id

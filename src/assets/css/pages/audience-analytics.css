@@ -627,11 +627,7 @@ html.dark-mode .giving-method-cash{--method-color:#ff5072}
 .giving-gift-table:not([data-mm-card-table]) :is(th,td):first-child{padding-inline-start:71px}
 .giving-gift-table td:first-child{position:relative;--gift-name-color:var(--audience-text);color:var(--gift-name-color)}
 .giving-gift-table td:first-child:has(a){--gift-name-color:var(--audience-link)}
-.giving-gift-table .giving-unmatched-donor{text-transform:capitalize}
-@keyframes giving-unmatched-blink{0%,100%{opacity:1}70%{opacity:0}}
-@media(prefers-reduced-motion:no-preference){
-  .giving-gift-table .giving-unmatched-donor{animation:giving-unmatched-blink 1s step-end infinite}
-}
+.analytics-workspace .giving-unmatched-donor,.giving-gift-table .giving-unmatched-donor{color:var(--audience-muted)}
 .giving-mail-badge{display:inline-flex;color:var(--gift-name-color,var(--audience-link))}
 .giving-mail-badge.giving-no-email-badge{color:var(--amount-color)}
 .giving-mail-badge svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
@@ -767,3 +763,18 @@ html.dark-mode .giving-method-cash{--method-color:#ff5072}
 .giving-results>.giving-cards{grid-template-columns:repeat(4,minmax(0,1fr))}
 @container(max-width:950px){.giving-results>.giving-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container(max-width:325px){.giving-results>.giving-cards{grid-template-columns:minmax(0,1fr)}}
+
+.giving-gift-table button.giving-thanked-badge {
+    background: transparent;
+    border: 0;
+    padding: 0;
+    min-height: 0;
+    min-width: 0;
+    cursor: pointer;
+    overflow: visible;
+}
+.giving-gift-table button.giving-thanked-badge::before { content: ''; position: absolute; inset: -6px; }
+.giving-gift-table button.giving-thanked-badge:is(:hover, :focus-visible) { outline: 2px solid currentColor; outline-offset: 3px; }
+#giving-thank-you-match { width: min(460px, calc(100vw - 32px)); overflow-wrap: anywhere; }
+#giving-thank-you-match dt { font-weight: 650; }
+#giving-thank-you-match dd { margin: 4px 0 16px; }

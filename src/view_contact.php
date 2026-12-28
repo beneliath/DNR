@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/record_workspace_helpers.php';
+require_once __DIR__ . '/moed/relationships/briefing.php';
 require_once __DIR__ . '/contact_organization_helpers.php';
 include 'follow_up_task_helpers.php';
 include 'chron_log_helpers.php';
@@ -103,6 +104,16 @@ try {
         'error' => $exception->getMessage(),
     ]);
 }
+
+$briefing = null;
+if (!$is_archived && empty($contact['organization_is_archived'])) {
+    try {
+        $briefing = fetchRelationshipBriefing($conn, 'contact', (int) $contact_id,
+            $record_view_url, $chron_page, $chron_page_size, $chron_entries, (string) $contact['contact_email']);
+    } catch (Throwable $exception) {
+        applicationLog('error', 'Unable to load the contact briefing', ['error' => $exception->getMessage()]);
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -123,7 +134,7 @@ try {
     <?php endif; ?>
 
     <?php if ($record_note_message !== ''): ?><p class="success" role="status"><?php echo htmlspecialchars($record_note_message, ENT_QUOTES, 'UTF-8'); ?></p><?php endif; ?>
-    <nav class="breadcrumb" aria-label="Breadcrumb"><a href="<?php echo htmlspecialchars($record_list_return, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars(recordReturnLabel($record_list_return), ENT_QUOTES, 'UTF-8'); ?></a><span aria-hidden="true">/</span><span>Contact Details</span></nav>
+    <nav class="breadcrumb" aria-label="Breadcrumb"><a href="<?php echo htmlspecialchars($record_list_return, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars(recordReturnLabel($record_list_return), ENT_QUOTES, 'UTF-8'); ?></a><span aria-hidden="true">/</span><span>Contact Details</span><?php $record_ref = $is_archived ? null : 'contacts:' . (int) $contact_id; include __DIR__ . '/templates/record_favorite.php'; ?></nav>
     <div class="page-heading record-page-heading view-contact-heading">
         <div>
             <h1><?php echo htmlspecialchars(
@@ -141,6 +152,7 @@ try {
         <?php endif; ?>
     </div>
 
+    <?php if ($briefing !== null) include __DIR__ . '/templates/relationship_briefing.php'; ?>
     <div class="contact-overview-grid">
         <div class="contact-details contact-details-layout">
             <div class="contact-details-photo">

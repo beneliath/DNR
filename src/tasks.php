@@ -404,7 +404,7 @@ $active_task_statuses = followUpTaskActiveStatuses();
             <p class="page-intro">Make the next action, owner, and due date visible.</p>
         </div>
         <div class="page-heading-actions">
-            <a href="standard_tasks.php" class="button-secondary">Standard Event Tasks</a>
+<?php $record_ref = !$selected_task_id || !$tasks || $view === 'archived' ? null : 'tasks:' . (int) $selected_task_id; include __DIR__ . '/templates/record_favorite.php'; ?>            <a href="standard_tasks.php" class="button-secondary">Standard Event Tasks</a>
             <?php if ($can_manage_tasks): ?>
                 <a href="<?php echo htmlspecialchars($new_task_url, ENT_QUOTES, 'UTF-8'); ?>" class="button-add">+ New Task</a>
             <?php endif; ?>

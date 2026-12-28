@@ -112,6 +112,8 @@ parameters:
         - src/audience_rules.php
         - src/audience_giving_rules.php
         - src/audience_store.php
+        - src/audience_analytics.php
+        - src/audience_profile_engagement.php
         - src/audience_jobs.php
         - src/audience_export.php
         - src/worker_health_helpers.php

@@ -54,15 +54,17 @@ try {
     expectReimbursementAccountName(proc_close($process) === 0, 'Unable to read report text: ' . $diagnostics);
     expectReimbursementAccountName(str_contains($reportText, $accountName) && !str_contains($reportText, $legacyName),
         'The PDF report must print the Account name.');
-    $fingerprint = reimbursementReviewFingerprint(['setup' => $setup]);
+    $fingerprintFor = static fn(array $settings): string =>
+        reimbursementReviewFingerprint(array_replace($context, ['setup' => $settings]));
+    $fingerprint = $fingerprintFor($setup);
     $conn->execute_query('UPDATE reimbursement_setup SET organization_name=? WHERE id=1', ['Ignored legacy edit']);
-    expectReimbursementAccountName(reimbursementReviewFingerprint(['setup' => reimbursementSetup($conn)]) === $fingerprint,
+    expectReimbursementAccountName($fingerprintFor(reimbursementSetup($conn)) === $fingerprint,
         'The unused legacy name must not affect submission review.');
     if (accountsEnabled()) {
         $conn->execute_query('UPDATE account_profile SET name=? WHERE id=1', ['Renamed Account']);
         $updated = reimbursementSetup($conn, true);
         expectReimbursementAccountName($updated['account_name'] === 'Renamed Account'
-            && reimbursementReviewFingerprint(['setup' => $updated]) !== $fingerprint,
+            && $fingerprintFor($updated) !== $fingerprint,
             'An Account rename must invalidate the reviewed submission without waiting for the profile cache.');
         expectReimbursementAccountName($context['setup']['account_name'] === $accountName,
             'An existing submission snapshot must preserve the reviewed Account name.');

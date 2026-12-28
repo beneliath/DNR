@@ -55,7 +55,11 @@
     border-color: var(--line);
   }
   body.audience-app :is(.audience-topbar,.designer-topbar) { box-shadow: var(--lift); }
-  .audience-account-tools > :is(button,a), .inbox-top .inbox-back {
+  .audience-account-tools > :is(button,a) {
+    --audience-action-hover-bg: cornflowerblue;
+    --audience-action-hover-color: #101b36;
+  }
+  .inbox-top .inbox-back {
     --audience-action-hover-bg: var(--iris);
     --audience-action-hover-color: #21185f;
   }

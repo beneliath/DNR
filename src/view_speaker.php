@@ -24,7 +24,7 @@ unset($_SESSION['speaker_message']);
 <?php include 'templates/header.php'; ?>
 <div class="container view-contact-page" role="main">
     <?php if ($message !== ''): ?><p class="success" role="status"><?php echo htmlspecialchars($message, ENT_QUOTES, 'UTF-8'); ?></p><?php endif; ?>
-    <nav class="breadcrumb" aria-label="Breadcrumb"><a href="<?php echo htmlspecialchars($return_to, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars(recordReturnLabel($return_to), ENT_QUOTES, 'UTF-8'); ?></a><span aria-hidden="true">/</span><span>Speaker Details</span></nav>
+    <nav class="breadcrumb" aria-label="Breadcrumb"><a href="<?php echo htmlspecialchars($return_to, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars(recordReturnLabel($return_to), ENT_QUOTES, 'UTF-8'); ?></a><span aria-hidden="true">/</span><span>Speaker Details</span><?php $record_ref = 'speakers:' . (int) $speaker_id; include __DIR__ . '/templates/record_favorite.php'; ?></nav>
     <div class="page-heading record-page-heading view-contact-heading speaker-view-heading">
         <div><h1><?php echo htmlspecialchars($speaker['name'], ENT_QUOTES, 'UTF-8'); ?></h1><p class="page-intro">Speaker</p></div>
         <?php if (hasRole(['admin', 'editor'])): ?>

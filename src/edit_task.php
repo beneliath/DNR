@@ -196,7 +196,7 @@ $task_duplicate_url = 'add_task.php?' . http_build_query([
 <body>
 <?php include 'templates/header.php'; ?>
 <div class="container task-form-page" role="main">
-    <nav class="breadcrumb" aria-label="Breadcrumb"><a href="tasks.php">Tasks</a><span aria-hidden="true">/</span><span>Edit Task</span></nav>
+    <nav class="breadcrumb" aria-label="Breadcrumb"><a href="tasks.php">Tasks</a><span aria-hidden="true">/</span><span>Edit Task</span><?php $record_ref = 'tasks:' . (int) $task_id; include __DIR__ . '/templates/record_favorite.php'; ?></nav>
     <div class="page-heading form-page-heading">
         <div class="form-heading-content">
             <h1>Edit Task</h1>

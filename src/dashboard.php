@@ -96,10 +96,7 @@ try {
 $financial_closeout_count = $financial_closeouts === []
     ? 0
     : (int) $financial_closeouts[0]['dashboard_total'];
-foreach ($readiness_items as $key => $item) {
-    $readiness_items[$key]['readiness_issues'] = dashboardEngagementReadinessIssues($item);
-}
-
+$dashboard_return = 'dashboard.php' . ($readiness_page > 1 ? '?readiness_page=' . $readiness_page : '');
 $displayed_upcoming_engagements = array_slice($upcoming_engagements, 0, 8);
 $business_date_value = DateTimeImmutable::createFromFormat('!Y-m-d', $business_date);
 $business_date_label = $business_date_value instanceof DateTimeImmutable
@@ -135,6 +132,7 @@ $task_status_labels = followUpTaskStatuses();
             </div>
         <?php endif; ?>
     </div>
+    <?php include __DIR__ . '/templates/record_shortcuts.php'; ?>
     <section class="dashboard-heading" aria-label="Daily Operations Summary">
         <?php include 'templates/landscape.php'; ?>
         <div class="summary-grid dashboard-summary-grid">
@@ -186,7 +184,7 @@ $task_status_labels = followUpTaskStatuses();
             <?php if ($my_tasks === []): ?>
                 <div class="dashboard-empty-state"><strong>No active assigned work</strong><span>You are caught up.</span></div>
             <?php else: ?>
-                <div class="task-focus" role="group" aria-label="Filter Displayed Tasks" hidden>
+                <div class="task-focus" role="group" aria-label="Filter Displayed Tasks">
                     <button type="button" aria-pressed="true" data-focus-tasks="all">All</button>
                     <button type="button" aria-pressed="false" data-focus-tasks="today">Due Today</button>
                     <button type="button" aria-pressed="false" data-focus-tasks="overdue">Overdue</button>
@@ -251,6 +249,10 @@ $task_status_labels = followUpTaskStatuses();
                     <?php foreach ($displayed_upcoming_engagements as $engagement): ?>
                         <?php
                         $issues = dashboardEngagementReadinessIssues($engagement);
+                        $readiness_return = $dashboard_return . '#upcoming-engagements';
+                        $event_day_url = 'view_engagement.php?' . http_build_query([
+                            'id' => $engagement['id'], 'mode' => 'event-day', 'return_to' => $readiness_return,
+                        ]);
                         $status_class = str_replace('_', '-', (string) $engagement['confirmation_status']);
                         ?>
                         <li>
@@ -259,9 +261,10 @@ $task_status_labels = followUpTaskStatuses();
                             <div class="dashboard-record-main">
                                 <a class="record-link" href="view_engagement.php?id=<?php echo (int) $engagement['id']; ?>"><?php echo htmlspecialchars(dashboardEngagementLabel($engagement), ENT_QUOTES, 'UTF-8'); ?></a>
                                 <span><?php echo htmlspecialchars((string) $engagement['organization_name'], ENT_QUOTES, 'UTF-8'); ?> · <?php echo htmlspecialchars(dashboardDateRangeLabel($engagement['event_start_date'], $engagement['event_end_date']), ENT_QUOTES, 'UTF-8'); ?></span>
+                                <?php include __DIR__ . '/templates/dashboard_readiness.php'; ?>
                             </div>
                             <div class="dashboard-record-meta">
-                                <?php if ($issues !== []): ?><span class="dashboard-issue-count"><?php echo count($issues); ?> Detail<?php echo count($issues) === 1 ? '' : 's'; ?> Needed</span><?php endif; ?>
+                                <a class="dashboard-event-day<?= $engagement['event_start_date'] <= $business_date ? ' is-today' : '' ?>" href="<?= htmlspecialchars($event_day_url) ?>">Event Day<span class="visually-hidden"> for <?= htmlspecialchars(dashboardEngagementLabel($engagement)) ?></span></a>
                                 <span class="dashboard-status dashboard-status-<?php echo htmlspecialchars($status_class, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars(dashboardConfirmationStatusLabel($engagement['confirmation_status']), ENT_QUOTES, 'UTF-8'); ?></span>
                             </div>
                         </li>
@@ -298,9 +301,11 @@ $task_status_labels = followUpTaskStatuses();
                     <?php foreach ($readiness_items as $engagement): ?>
                         <li>
                             <a class="record-link" href="<?php echo $can_manage ? 'edit_engagement.php' : 'view_engagement.php'; ?>?id=<?php echo (int) $engagement['id']; ?>"><?php echo htmlspecialchars(dashboardEngagementLabel($engagement), ENT_QUOTES, 'UTF-8'); ?></a>
-                            <div class="dashboard-issue-tags">
-                                <?php foreach ($engagement['readiness_issues'] as $issue): ?><span><?php echo htmlspecialchars((string) $issue, ENT_QUOTES, 'UTF-8'); ?></span><?php endforeach; ?>
-                            </div>
+                            <?php
+                            $issues = dashboardEngagementReadinessIssues($engagement);
+                            $readiness_return = $dashboard_return . '#event-readiness';
+                            include __DIR__ . '/templates/dashboard_readiness.php';
+                            ?>
                         </li>
                     <?php endforeach; ?>
                 </ul>

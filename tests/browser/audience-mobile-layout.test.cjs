@@ -32,7 +32,7 @@ function measure(){
   const r=e.getBoundingClientRect(),s=getComputedStyle(e);
   if(e.closest('.audience-skip,[hidden],[inert],script,style'))continue;
   // These aria-hidden illustrations intentionally bleed into a clipped card.
-  if(e.closest('.collection-art[aria-hidden=true]'))continue;
+  if(e.closest('.collection-art[aria-hidden=true]')||e.matches('svg.landscape[aria-hidden=true] use'))continue;
   if(e.children.length&&!e.matches('svg,svg *,iframe,script,style')&&(r.left<-2||r.right>innerWidth+2)&&!scrollParent(e))containers.push({element:label(e),left:Math.round(r.left),right:Math.round(r.right)});
   if(e.matches('input,select,textarea,button,h1,h2,h3,p,a.audience-logo-wrap')&&e.parentElement){const p=e.parentElement,ps=getComputedStyle(p),pr=p.getBoundingClientRect();if(/flex|grid/.test(ps.display)&&!e.matches('input[type=checkbox],input[type=radio]')&&!/absolute|fixed/.test(s.position)&&!scrollParent(e)&&(r.left<pr.left-3||r.right>pr.right+3))escaped.push({element:label(e),parent:label(p),left:Math.round(r.left-pr.left),right:Math.round(r.right-pr.right)});}
   if((r.left<-2||r.right>innerWidth+2)&&!scrollParent(e)&&!['HTML','BODY','SVG','PATH'].includes(e.tagName)&&(!e.children.length||e.matches('input,select,textarea,button,h1,h2,h3'))){offscreen.push({element:label(e),text:(e.textContent||e.getAttribute('aria-label')||'').trim().slice(0,80),left:Math.round(r.left),right:Math.round(r.right)});}

@@ -1229,3 +1229,30 @@ html body #engagement-workspace .engagement-tab-list button:focus-visible {
     .engagement-planning-summary .engagement-readiness-card ul { grid-template-columns: minmax(0, 1fr); }
     .engagement-detail-sidebar { grid-template-columns: minmax(0, 1fr); }
 }
+
+.view-engagement-page .engagement-routing-card { width: fit-content; max-width: 100%; padding: 0 14px; }
+.engagement-routing-card[open] { padding-bottom: 14px; }
+.engagement-compact-overview .engagement-overview-facts { grid-template-columns: 1fr 1.45fr 1fr 1fr; overflow-wrap: anywhere; }
+.engagement-compact-overview dd + dd { margin-top: 6px; }
+.engagement-description summary { color: var(--primary); }
+.event-day-label { color: var(--accent); font-size: .95rem; }
+.event-day-layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); align-items: stretch; gap: 20px; margin-bottom: 20px; overflow-wrap: anywhere; }
+.event-day-side { display: grid; gap: 20px; min-width: 0; }
+.event-day-layout .engagement-card { margin: 0; }
+.event-day-slot { padding-top: 16px; }
+.event-day-slot + .event-day-slot { margin-top: 16px; border-top: 1px solid var(--border); }
+.event-day-slot h3, .event-day-slot p { margin: 6px 0; }
+.event-day-slot p { color: var(--text-muted); }
+.event-day-actions { display: flex; gap: 8px 12px; flex-wrap: wrap; margin-top: 12px; }
+.event-day-actions a { display: inline-flex; align-items: center; min-height: 44px; }
+.event-day-slot .presentation-resources { margin-bottom: 0; }
+.event-day-slot summary { color: var(--primary); }
+.event-day-layout .presentation-view-qr-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+@container engagement-record (max-width: 60rem) {
+    .engagement-compact-overview .engagement-overview-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .event-day-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@container engagement-record (max-width: 32rem) {
+    .engagement-compact-overview .engagement-overview-facts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .engagement-compact-overview .engagement-overview-facts > div { border: none; padding: 0; }
+}

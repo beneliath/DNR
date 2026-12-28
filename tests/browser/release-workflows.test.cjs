@@ -44,6 +44,141 @@ test('qualified browser workflows', {timeout: 120_000}, async t => {
         assert.equal((await reviewer.goto('add_inquiry.php')).status(), 403);
 
         const editor = await login('editor');
+        const planning = '#upcoming-engagements li:has(a.record-link[href="view_engagement.php?id=' + data.planning + '"])';
+        const venueLink = planning + ' .dashboard-readiness-links a[href$="#event_address_line_1"]';
+        await reviewer.goto('dashboard.php');
+        assert.match(await reviewer.locator(planning + ' .dashboard-readiness-links a').first().getAttribute('href'), /^view_engagement/);
+        for (const id of ['engagement-overview', 'engagement-contacts', 'engagement-presentations']) {
+            await reviewer.locator(planning + ' a[href$="#' + id + '"]').click();
+            await reviewer.locator('#' + id).waitFor();
+            await reviewer.waitForFunction(id => {
+                const shell = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--account-shell-height')) || 0;
+                const top = document.getElementById(id).getBoundingClientRect().top;
+                return top >= shell && top < innerHeight;
+            }, id);
+            assert.ok(await reviewer.locator('#' + id).evaluate(pane => {
+                const style = getComputedStyle(pane);
+                return style.outlineStyle === 'solid' && style.outlineWidth === '3px'
+                    && (pane.getAttribute('role') !== 'tabpanel' || parseFloat(style.outlineOffset) < 0);
+            }), id + ' should show a visible readiness outline');
+            await reviewer.goto('dashboard.php');
+        }
+        await reviewer.goto('view_engagement.php?id=' + data.event + '&mode=event-day');
+        assert.equal(await reviewer.getByRole('link', {name:'Record Attendance'}).count(), 0);
+        assert.equal(await reviewer.getByRole('link', {name:'Add Expense'}).count(), 0);
+        for (const width of [1440, 390]) {
+            await editor.setViewportSize({width, height:900});
+            await editor.goto('dashboard.php');
+            const issue = editor.locator(venueLink);
+            for (const panel of ['#upcoming-engagements', '#event-readiness']) {
+                assert.equal(await editor.locator(panel + ' .dashboard-readiness-links > span').first().textContent(), 'Still needed:');
+            }
+            for (const dark of [true, false]) {
+                await editor.mouse.move(0, 0);
+                await editor.evaluate(dark => document.documentElement.classList.toggle('dark-mode', dark), dark);
+                await issue.scrollIntoViewIfNeeded();
+                const resting = await issue.evaluate(el => getComputedStyle(el).color);
+                assert.equal(await issue.evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
+                const bounds = await issue.boundingBox();
+                await issue.hover();
+                await editor.waitForFunction(({selector, resting}) => {
+                    const style = getComputedStyle(document.querySelector(selector));
+                    return style.color !== resting && style.backgroundColor !== 'rgba(0, 0, 0, 0)';
+                }, {selector: venueLink, resting});
+                assert.deepEqual(await issue.boundingBox(), bounds);
+            }
+            for (const [id, section] of [
+                ['event_address_line_1', '.engagement-location-section'],
+                ['engagement-contact-selector', '#engagement-contact-selector'],
+                ['presentations-container', '#presentations-container'],
+            ]) {
+                await editor.locator(planning + ' .dashboard-readiness-links a[href$="#' + id + '"]').click();
+                await editor.waitForURL('**/edit_engagement.php?*#' + id);
+                const gap = await editor.locator(section).evaluate(async pane => {
+                    await document.fonts.ready;
+                    return pane.getBoundingClientRect().top - document.querySelector('[data-sticky-toolbar]').getBoundingClientRect().bottom;
+                });
+                assert.ok(gap > 0 && gap < 48, id + ' pane gap at ' + width + 'px was ' + gap);
+                await editor.goto('dashboard.php');
+            }
+            await editor.locator('#upcoming-engagements a.dashboard-event-day[href*="id='+data.event+'&"]').click();
+            await editor.getByRole('heading',{name:'Presentation Schedule'}).waitFor();
+            assert.equal(await editor.locator('#engagement-overview a[href^="tel:"]').getAttribute('href'), 'tel:+13125550117');
+            assert.match(await editor.getByRole('link',{name:'Get Directions'}).getAttribute('href'), /123%20Main%20Street/);
+            const checkEventDayColumns = async () => {
+                const [schedule, contacts, after] = await editor.locator('.event-day-layout .engagement-card')
+                    .evaluateAll(cards => cards.map(card => card.getBoundingClientRect().toJSON()));
+                if (width === 390) {
+                    assert.ok(schedule.bottom < contacts.top && contacts.bottom < after.top);
+                } else {
+                    assert.ok(schedule.right < contacts.left);
+                    // Nested grid tracks can round differently by a fraction of a CSS pixel.
+                    assert.ok(Math.abs(schedule.top - contacts.top) < 0.1);
+                    assert.ok(Math.abs(schedule.bottom - after.bottom) < 0.1);
+                }
+            };
+            await checkEventDayColumns();
+            await editor.locator('.presentation-resources summary').click();
+            await editor.locator('.presentation-view-qr-button img').first().waitFor();
+            await checkEventDayColumns();
+            assert.ok(await editor.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+            const fav = editor.getByRole('button', {name:'Favorite Record'});
+            if (width===1440) await fav.click();
+            assert.equal(await fav.getAttribute('aria-pressed'), 'true');
+            await editor.getByRole('link',{name:'Record Attendance'}).click();
+            await editor.waitForURL('**/edit_engagement.php?*#actual_attendance_1');
+            await editor.locator('#actual_attendance_1').waitFor();
+        }
+        await editor.goto('search.php');
+        await editor.locator('[data-record-list=favorites] a').filter({hasText:'Community Gathering'}).waitFor();
+        await editor.getByRole('button',{name:'Clear Recent Records'}).click();
+        await editor.getByText('No recently viewed records').waitFor();
+        await editor.locator('[data-record-list=favorites] button').click();
+        await editor.getByText(/Select ☆ Favorite/).waitFor();
+        await editor.goto('search.php?q='+suffix);
+        await editor.locator('#results-connections').waitFor();
+        await editor.locator('#results-organizations').waitFor();
+        await editor.setViewportSize({width:1440,height:900});
+        t.diagnostic('Event day, readiness, record shortcuts and cross-workspace search passed.');
+        const organizationURL = 'view_organization.php?id=' + data.church;
+        const contactURL = 'view_contact.php?id=' + data.contact;
+        await reviewer.goto(contactURL);
+        const readOnly = reviewer.locator('#relationship-briefing');
+        assert.match(await readOnly.innerText(), /Community Outreach Workshop/);
+        assert.doesNotMatch(await readOnly.textContent(), /MessageMonkey|resources for new volunteers|Workshop materials for our volunteer team/);
+        for (const [url, width, dark] of [[organizationURL, 1200, false], [contactURL, 1200, true], [contactURL, 390, false]]) {
+            await editor.setViewportSize({width, height: 950});
+            await editor.goto(url);
+            await editor.evaluate(dark => document.documentElement.classList.toggle('dark-mode', dark), dark);
+            const briefing = editor.locator('#relationship-briefing');
+            const history = briefing.locator('.briefing-history');
+            assert.equal(await history.locator('ol').isVisible(), false);
+            await history.locator('summary').click();
+            await editor.evaluate(() => document.fonts.ready);
+            assert.equal(await briefing.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth), true);
+            const datesTop = await briefing.locator('.briefing-facts dd span')
+                .evaluateAll(nodes => nodes.map(el => el.getBoundingClientRect().top));
+            assert.equal(new Set(datesTop).size, width === 390 ? 3 : 1, 'Align the dates in each row of briefing facts');
+            assert.equal(await briefing.locator('.briefing-facts a[href*="task_id=' + data.promise + '"]').count(), 1);
+            const dates = await history.locator('time').evaluateAll(nodes => nodes.map(el => el.dateTime));
+            assert.deepEqual(dates, [...dates].sort().reverse());
+            if (url === organizationURL) {
+                assert.match(await briefing.innerText(), /4 Past Engagements/);
+                assert.doesNotMatch(await briefing.textContent(), /MessageMonkey/);
+                await history.locator('a[href$="#chron-log-entry-' + data.note + '"]').click();
+                await editor.locator('#chron-log-entry-' + data.note + ':target').waitFor();
+            } else {
+                assert.match(await briefing.innerText(), /1 Past Engagement/);
+                assert.match(await history.innerText(), /Workshop materials for our volunteer team/);
+                assert.doesNotMatch(await briefing.textContent(), /Private message body/);
+                assert.equal(await history.locator('a[href*="tab=notes#note-"]').count(), 1);
+                await briefing.locator('.briefing-facts a[href*="task_id="]').click();
+                await editor.waitForURL('**/tasks.php?*task_id=' + data.promise);
+                assert.match(await editor.locator('body').innerText(), /Send the revised workshop guide/);
+            }
+        }
+        await editor.setViewportSize({width:1440,height:900});
+        t.diagnostic('Organization and contact briefings, history links, mobile layout and role limits passed.');
         await editor.goto('add_inquiry.php');
         const title = 'Browser Engagement ' + suffix;
         await editor.locator('#inquiry-title').fill(title);

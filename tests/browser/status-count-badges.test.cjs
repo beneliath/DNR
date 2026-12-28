@@ -5,6 +5,8 @@ const path = require('node:path');
 const {execFileSync} = require('node:child_process');
 const {chromium} = require(process.env.DNR_PLAYWRIGHT_MODULE || 'playwright');
 const root = path.resolve(__dirname, '../..');
+// The fixture has 22 active connections with email, one without email and two archived.
+const unfilteredCounts = ['23', '2'];
 
 (async () => {
     const browser = await chromium.launch({headless: true});
@@ -26,13 +28,13 @@ const root = path.resolve(__dirname, '../..');
             });
             const badges = page.locator('[aria-label="Connection Status"] .list-count-badge');
             await page.goto('https://status-counts.test/audience.php');
-            assert.deepEqual(await badges.allTextContents(), ['22','2']);
+            assert.deepEqual(await badges.allTextContents(), unfilteredCounts);
             assert(await badges.evaluateAll(nodes => nodes.every(node => {
                 const badge = node.getBoundingClientRect(), tab = node.parentElement.getBoundingClientRect();
                 return badge.x > tab.x && badge.right <= tab.right + 1 && badge.bottom <= tab.bottom;
             })), 'Both badges remain visible beside their labels');
             checks += 2;
-            for (const [status, count] of [['unsubscribed','1'], ['non-subscribed','2'], ['pending','2']]) {
+            for (const [status, count] of [['unsubscribed','1'], ['non-subscribed','2'], ['pending','2'], ['no_email_address','1']]) {
                 if (!await page.locator(`[data-audience-count="${status}"]`).isVisible()) await page.getByRole('button', {name: 'Audience Breakdown'}).click();
                 await page.locator(`[data-audience-count="${status}"]`).click();
                 await page.waitForURL(url => url.searchParams.get('status[0]') === status);
@@ -51,7 +53,7 @@ const root = path.resolve(__dirname, '../..');
             await page.waitForURL(url => url.searchParams.get('q') === 'absent');
             assert.deepEqual(await badges.allTextContents(), ['0','0']);
             await page.goto('https://status-counts.test/audience.php?archived=1');
-            assert.deepEqual(await badges.allTextContents(), ['22','2']);
+            assert.deepEqual(await badges.allTextContents(), unfilteredCounts);
             assert.match(await page.locator('[aria-label="Connection Status"] [aria-current=page]').textContent(), /Archived\s+2/);
             assert.equal(await page.evaluate(() => document.scrollingElement.scrollWidth > innerWidth), false);
             assert.deepEqual(errors, []);

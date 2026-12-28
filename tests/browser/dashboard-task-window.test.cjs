@@ -27,17 +27,24 @@ function panel(count) {
             $booking_inquiries[]=['id'=>$i+1,'title'=>'Sample inquiry '.($i+1),'next_action'=>'Review the proposed dates and confirm venue details with the host coordinator',
                 'next_action_due_date'=>'2026-10-13','priority'=>'normal','stage'=>'new'];
         }
-        $readiness_page=1;$readiness_total=${count}===8?10:${count};
+        $dashboard_return='dashboard.php';$readiness_page=1;$readiness_total=${count}===8?10:${count};
         $page=file_get_contents('src/dashboard.php');
+        $_SESSION=['user_id'=>7];
+        $head=strpos($page,'<!DOCTYPE html>');
+        eval('?>'.substr($page,$head,strpos($page,'<body',$head)-$head));
+        echo '<body class="dashboard-body"><main class="container dashboard-page">';
+        include 'src/templates/record_shortcuts.php';
+        echo '<div class="dashboard-primary-grid">';
         foreach(['my-work','upcoming-engagements','event-readiness','financial-closeouts','booking-inquiries'] as $id) {
             $start=strpos($page,'<section class="dashboard-panel" id="'.$id.'"');
             $end=strpos($page,'</section>',$start)+strlen('</section>');
-            if($id==='event-readiness')echo '<div class="dashboard-attention-grid">';
-            if($id==='booking-inquiries')echo '<details><summary>Booking Pipeline</summary>';
-            eval('?>'.substr($page,$start,$end-$start));
+            if($id==='event-readiness')echo '</div><div class="dashboard-attention-grid">';
+            if($id==='booking-inquiries')echo '<details class="dashboard-pipeline-disclosure"><summary>Booking Pipeline</summary>';
+            eval('?>'.str_replace('__DIR__',var_export(realpath('src'),true),substr($page,$start,$end-$start)));
             if($id==='financial-closeouts')echo '</div>';
             if($id==='booking-inquiries')echo '</details>';
         }
+        echo '</main></body></html>';
     `], { cwd: root, encoding: 'utf8' });
 }
 (async () => {
@@ -47,20 +54,69 @@ function panel(count) {
         const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
-        await page.route('http://dashboard.test/**', route => {
-            const url = new URL(route.request().url());
-            if (url.pathname.startsWith('/assets/')) return route.fulfill({ path: path.join(root, 'src', url.pathname) });
-            return route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!doctype html><html><head>'
-                + '<meta name="viewport" content="width=device-width,initial-scale=1">'
-                + '<link rel="stylesheet" href="assets/css/style.min.css"><link rel="stylesheet" href="assets/css/modern.min.css">'
-                + '<link rel="stylesheet" href="assets/css/pages/dashboard.min.css">'
-                + '<link rel="stylesheet" href="assets/css/pages/native-selects.min.css">'
-                + '<link rel="stylesheet" href="assets/css/pages/workspace.min.css"></head><body class="dashboard-body">'
-                + '<main class="container dashboard-page">' + panel(Number(url.searchParams.get('count')))
-                + '</main><script src="assets/js/task-attention.min.js"></script></body></html>' });
+        // End scrolls in frames. The penultimate frame can still be one pixel
+        // short of the boundary checked by the last-row assertions.
+        const waitForEnd = id => page.waitForFunction(id => {
+            const list = document.querySelector(`#${id} ul`);
+            return list.scrollTop === list.scrollHeight - list.clientHeight;
+        }, id);
+        await page.addInitScript(() => {
+            if (!location.search.includes('slow')) return;
+            window.layouts = new Set();
+            const capture = () => {
+                const panels = document.querySelectorAll('#my-work, #upcoming-engagements li:nth-child(3), #event-readiness');
+                if (panels.length === 3) {
+                    window.layouts.add(Array.from(panels, el => [el.offsetTop, el.offsetHeight]).join('/'));
+                }
+                if (!window.done) requestAnimationFrame(capture);
+            };
+            requestAnimationFrame(capture);
         });
+        await page.route('http://dashboard.test/**', async route => {
+            const url = new URL(route.request().url());
+            if (url.pathname.startsWith('/assets/')) {
+                if (page.url().includes('slow') && /(task-attention|record-shortcuts|workspace)\.min\.js$/.test(url.pathname)) {
+                    await new Promise(resolve => setTimeout(resolve, 180));
+                }
+                return route.fulfill({ path: path.join(root, 'src', url.pathname) });
+            }
+            return route.fulfill({contentType: 'text/html; charset=utf-8', body: panel(Number(url.searchParams.get('count')))});
+        });
+        for (const width of [390, 1440]) {
+            await page.setViewportSize({width, height: 1000});
+            await page.goto('http://dashboard.test/dashboard.php?count=8&slow=' + width);
+            for (const navigation of ['load', 'reload']) {
+                if (navigation === 'reload') await page.reload();
+                const layouts = await page.evaluate(async () => {
+                    await document.fonts.ready;
+                    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+                    window.done = true;
+                    return Array.from(window.layouts);
+                });
+                assert.equal(layouts.length, 1, width + 'px dashboard moved on ' + navigation + ' ' + layouts);
+            }
+        }
         for (const count of [0, 4, 5, 8]) {
             await page.goto(`http://dashboard.test/dashboard.php?count=${count}`);
+            if (count) {
+                const first = page.locator('#upcoming-engagements li').first();
+                for (const panel of ['upcoming-engagements', 'event-readiness']) {
+                    const confirmation = page.locator('#' + panel + ' li').first().getByRole('link', {name: /^Confirmation /});
+                    const url = new URL(await confirmation.getAttribute('href'), page.url());
+                    assert.equal(url.pathname, '/edit_engagement.php');
+                    assert.equal(url.hash, '', 'Confirmation opens at the top of the page');
+                    assert.equal(url.searchParams.get('highlight'), 'confirmation_status');
+                    assert.equal(url.searchParams.get('return_to'), 'dashboard.php#' + panel);
+                    await confirmation.click({trial: true});
+                }
+                for (const target of ['event_address_line_1','presentations-container','engagement-contact-selector']) {
+                    const link = first.locator('a[href$="#' + target + '"]');
+                    assert.ok(await link.isVisible());
+                    assert.ok((await link.getAttribute('href')).includes('edit_engagement.php?id=1&return_to='));
+                    await link.click({trial:true});
+                }
+                assert.match(await first.locator('.dashboard-event-day').getAttribute('href'), /mode=event-day/);
+            }
             const checkAttentionPanels = async () => {
                 const [readiness, closeouts] = await page.locator('.dashboard-attention-grid > section').evaluateAll(panels =>
                     panels.map(panel => [panel.offsetTop, panel.offsetHeight, panel.querySelector('.dashboard-panel-heading').offsetHeight]));
@@ -91,10 +147,7 @@ function panel(count) {
                 const headingBefore = await page.locator('#my-work .dashboard-panel-heading').boundingBox();
                 await list.focus();
                 await page.keyboard.press('End');
-                await page.waitForFunction(() => {
-                    const item = document.querySelector('#my-work ul');
-                    return item.scrollTop >= item.scrollHeight - item.clientHeight - 1;
-                });
+                await waitForEnd('my-work');
                 const last = await rows.last().boundingBox();
                 assert.ok(last.y + last.height <= bounds.y + bounds.height + 1.5, 'keyboard scrolling reaches the final task');
                 assert.deepEqual(await page.locator('#my-work .dashboard-panel-heading').boundingBox(), headingBefore, 'heading stays outside the scrolling list');
@@ -122,7 +175,7 @@ function panel(count) {
                 }
             }
         }
-        await page.locator('summary').click();
+        await page.locator('.dashboard-pipeline-disclosure summary').click();
         for (const id of ['my-work', 'upcoming-engagements', 'event-readiness', 'financial-closeouts', 'booking-inquiries']) {
             const list = page.locator(`#${id} ul`);
             await list.evaluate(item => { item.scrollTop = 0; });
@@ -144,18 +197,15 @@ function panel(count) {
             await list.focus();
             const headingOffset = await list.evaluate(item => item.closest('.dashboard-panel').querySelector('.dashboard-panel-heading').getBoundingClientRect().top - item.getBoundingClientRect().top);
             await page.keyboard.press('End');
-            await page.waitForFunction(id => {
-                const item = document.querySelector(`#${id} ul`);
-                return item.scrollTop >= item.scrollHeight - item.clientHeight - 1;
-            }, id);
+            await waitForEnd(id);
             assert.equal(await list.evaluate(ul => ul.getBoundingClientRect().bottom -
                 ul.lastElementChild.getBoundingClientRect().bottom), 0, `${id} ends flush with the last row`);
             const afterOffset = await list.evaluate(item => item.closest('.dashboard-panel').querySelector('.dashboard-panel-heading').getBoundingClientRect().top - item.getBoundingClientRect().top);
             assert.ok(Math.abs(afterOffset - headingOffset) < 1.5, `${id} header stays outside the scrolling list`);
         }
-        await page.locator('summary').click();
+        await page.locator('.dashboard-pipeline-disclosure summary').click();
         await page.setViewportSize({ width: 390, height: 1000 });
-        await page.locator('summary').click();
+        await page.locator('.dashboard-pipeline-disclosure summary').click();
         await page.locator('#booking-inquiries ul').evaluate(item => { item.scrollTop = 0; });
         await page.waitForFunction(() => {
             const item = document.querySelector('#booking-inquiries ul');

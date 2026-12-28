@@ -24,7 +24,7 @@
             $entry_author = $chron_entry['created_by_username'] ?: 'System';
             $was_edited = (string) $chron_entry['updated_at'] !== (string) $chron_entry['created_at'];
             ?>
-            <article class="chron-entry-card">
+            <article class="chron-entry-card" id="chron-log-entry-<?= (int) $chron_entry['id'] ?>">
                 <div class="chron-entry-meta">
                     <div>
                         <time datetime="<?php echo htmlspecialchars($created_timestamp['iso'], ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($created_timestamp['display'], ENT_QUOTES, 'UTF-8'); ?></time>

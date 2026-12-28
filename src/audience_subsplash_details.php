@@ -108,7 +108,9 @@ function subsplashReadDetails(AudienceStore $store, array $settings, SubsplashCl
                 $store->write("INSERT INTO marketing_subsplash_profiles (audience_id,remote_id,run_key)
                     SELECT DISTINCT audience_id,profile_id,run_key FROM marketing_giving_schedules
                     WHERE audience_id=? AND run_key=? AND profile_id IS NOT NULL
-                    ON DUPLICATE KEY UPDATE profile_ciphertext=NULL,reason='',run_key=VALUES(run_key)",[$aid,$run]);
+                    ON DUPLICATE KEY UPDATE
+                        profile_ciphertext=IF(marketing_subsplash_profiles.run_key=?,profile_ciphertext,NULL),
+                        reason=IF(marketing_subsplash_profiles.run_key=?,reason,''),run_key=?",[$aid,$run,$run,$run,$run]);
             }
         }
         $store->write('UPDATE marketing_subsplash_state SET phase=?,page_number=?,stats_json=? WHERE audience_id=?',

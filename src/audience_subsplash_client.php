@@ -98,7 +98,7 @@ function subsplashCollection(array $response, string $kind): array
 }
 
 /** Ignore unusable optional fields independently. Never turn a malformed name into "Array" or truncate it over a good one. */
-function subsplashProfileData(array $row): array
+function subsplashDonorIdentity(array $row): array
 {
     $email = is_string($row['email'] ?? null) ? strtolower(trim($row['email'])) : '';
     $data = ['email'=>strlen($email) <= 254 && filter_var($email,FILTER_VALIDATE_EMAIL) ? $email : ''];
@@ -107,7 +107,12 @@ function subsplashProfileData(array $row): array
         $data[$key] = is_string($name) && mb_check_encoding($name,'UTF-8') && !preg_match('/[\x00-\x1f\x7f]/',$name)
             && mb_strlen(trim($name)) <= 100 ? trim($name) : '';
     }
-    return $data + subsplashProfileDetails($row);
+    return $data;
+}
+
+function subsplashProfileData(array $row): array
+{
+    return subsplashDonorIdentity($row) + subsplashProfileDetails($row);
 }
 
 /** Optional contact details never turn a valid gift into a failed download. */

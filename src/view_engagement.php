@@ -10,6 +10,7 @@ require_once __DIR__ . '/presentation_helpers.php';
 require_once __DIR__ . '/follow_up_task_helpers.php';
 require_once __DIR__ . '/engagement_email_helpers.php';
 require_once __DIR__ . '/engagement_view_helpers.php';
+require_once __DIR__ . '/engagement_location_helpers.php';
 require_once __DIR__ . '/two_factor_helpers.php';
 startSecureSession();
 requireLogin();
@@ -290,6 +291,14 @@ $event_type_label = $engagement['event_type'] === 'other' && !empty($engagement[
 $confirmation_label = \Dnr\Domain\ReferenceData::label((string) $engagement['confirmation_status']);
 $engagement_title = (string) ($engagement['event_title'] ?: $engagement['organization_name']);
 
+$event_day_available = !$is_archived && $financial_closeout_applicable;
+$event_day = $event_day_available && ($_GET['mode'] ?? '') === 'event-day' && $_SERVER['REQUEST_METHOD'] === 'GET';
+$event_day_url = recordUrlWithQuery($record_view_url, ['mode' => 'event-day']);
+$active_contacts = array_values(array_filter($contacts, static fn(array $person): bool => empty($person['historical_affiliation'])));
+$lead_contact = $active_contacts[0] ?? null;
+$has_location = engagementHasVenueLocation($engagement);
+$venue = $has_location ? implode(', ', $event_address_parts) : 'Location not recorded';
+
 // Render the existing task controls once and reuse their loaded tasks in the sidebar.
 $context_task_subject_type = 'engagement';
 $context_task_subject_id = $engagement_id;
@@ -297,7 +306,7 @@ $context_task_subject_active = !$is_archived
     && (string) ($engagement['lifecycle_status'] ?? 'active') !== 'canceled';
 $context_task_allow_checklist = !$is_archived
     && (string) ($engagement['lifecycle_status'] ?? 'active') === 'active';
-$context_task_return_to = $record_view_url . '#follow-up-work';
+$context_task_return_to = ($event_day ? $event_day_url : $record_view_url) . '#follow-up-work';
 
 ob_start();
 try {
@@ -314,7 +323,7 @@ $next_task_edit_url = $next_task === null ? '' : 'edit_task.php?' . http_build_q
 ?>
 <!DOCTYPE html>
 <html lang="en">
-<?php renderPageHead(applicationPageTitle('View Engagement'), ['styles' => [
+<?php renderPageHead(applicationPageTitle($event_day ? 'Event Day Mode' : 'View Engagement'), ['styles' => [
     'assets/css/style.min.css',
     'assets/css/modern.min.css',
     'assets/css/pages/record_workspace.min.css',
@@ -328,9 +337,10 @@ $next_task_edit_url = $next_task === null ? '' : 'edit_task.php?' . http_build_q
 <?php include 'templates/header.php'; ?>
 <main class="view-container view-engagement-page">
     <?php if ($record_note_message !== ''): ?><p class="success" role="status"><?php echo htmlspecialchars($record_note_message, ENT_QUOTES, 'UTF-8'); ?></p><?php endif; ?>
-    <nav class="breadcrumb" aria-label="Breadcrumb"><a href="<?php echo htmlspecialchars($record_list_return, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars(recordReturnLabel($record_list_return), ENT_QUOTES, 'UTF-8'); ?></a><span aria-hidden="true">/</span><span><?php echo htmlspecialchars($engagement_title); ?></span></nav>
+    <nav class="breadcrumb" aria-label="Breadcrumb"><a href="<?php echo htmlspecialchars($record_list_return, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars(recordReturnLabel($record_list_return), ENT_QUOTES, 'UTF-8'); ?></a><span aria-hidden="true">/</span><span><?php echo htmlspecialchars($engagement_title); ?></span><?php $record_ref = $is_archived ? null : 'engagements:' . (int) $engagement_id; include __DIR__ . '/templates/record_favorite.php'; ?></nav>
     <header class="page-heading record-page-heading view-engagement-heading">
         <div>
+            <?php if ($event_day): ?><strong class="event-day-label">Event Day Mode</strong><?php endif; ?>
             <h1><?php echo htmlspecialchars($engagement_title); ?></h1>
             <p class="engagement-title-meta">
                 <a href="view_organization.php?id=<?php echo (int) $engagement['org_id']; ?>"><?php echo htmlspecialchars($engagement['organization_name']); ?></a>
@@ -339,21 +349,30 @@ $next_task_edit_url = $next_task === null ? '' : 'edit_task.php?' . http_build_q
                 <?php if ($is_archived): ?><span class="archive-status">Archived</span><?php endif; ?>
             </p>
         </div>
-        <?php if ($can_manage_engagement): ?>
-            <div class="page-heading-actions">
+        <div class="page-heading-actions">
+            <?php if ($event_day): ?>
+                <a class="button-secondary" href="<?= htmlspecialchars($record_view_url) ?>">Full Engagement</a>
+            <?php elseif ($event_day_available): ?>
+                <a class="button-add" href="<?= htmlspecialchars($event_day_url) ?>">Event Day Mode</a>
+            <?php endif; ?>
+            <?php if (!$event_day && $can_manage_engagement): ?>
                 <a href="#add-note" class="button-add">Add Chron Log Entry</a>
                 <a href="compose_engagement_email.php?id=<?php echo $engagement_id; ?>" class="button-secondary">Send Email</a>
                 <a href="<?php echo htmlspecialchars(recordUrlWithQuery('edit_engagement.php?id=' . $engagement_id, ['return_to' => $record_view_url]), ENT_QUOTES, 'UTF-8'); ?>" class="button-secondary">Edit Engagement</a>
-            </div>
-        <?php endif; ?>
+            <?php endif; ?>
+        </div>
     </header>
+    <?php include __DIR__ . '/templates/engagement_overview.php'; ?>
+    <?php if ($event_day): ?>
+        <?php include __DIR__ . '/templates/event_day.php'; ?>
+    <?php else: ?>
     <?php if ($financial_report_message !== ''): ?><p class="success" role="status"><?php echo htmlspecialchars($financial_report_message, ENT_QUOTES, 'UTF-8'); ?></p><?php endif; ?>
     <?php if ($engagement_action_message !== ''): ?><p class="success" role="status"><?php echo htmlspecialchars($engagement_action_message, ENT_QUOTES, 'UTF-8'); ?></p><?php endif; ?>
     <?php if ($chron_action_error !== ''): ?><p class="error" role="alert"><?php echo htmlspecialchars($chron_action_error, ENT_QUOTES, 'UTF-8'); ?></p><?php endif; ?>
     <?php if ($source_inquiry): ?><div class="inquiry-terminal-banner inquiry-booked-banner"><div><strong>Booked from Inquiry #<?php echo (int) $source_inquiry['id']; ?></strong><span>The pre-booking history remains on the read-only source record.</span></div><a href="view_inquiry.php?id=<?php echo (int) $source_inquiry['id']; ?>" class="button-secondary">Open Source Inquiry</a></div><?php endif; ?>
 
-    <section class="engagement-routing-card" aria-labelledby="engagement-routing-heading">
-        <h2 id="engagement-routing-heading">Email Routing Marker</h2>
+    <details class="engagement-routing-card">
+        <summary>Email Routing Marker</summary>
         <div class="detail-value engagement-email-marker">
             <span class="engagement-email-marker-control">
                 <code><?php echo htmlspecialchars($engagement_marker, ENT_QUOTES, 'UTF-8'); ?></code>
@@ -373,7 +392,7 @@ $next_task_edit_url = $next_task === null ? '' : 'edit_task.php?' . http_build_q
             <span class="engagement-email-marker-help">Keep this marker in the email subject or plain-text body to route the message to this Engagement’s Chron log.</span>
             <span id="engagement-marker-copy-status" class="visually-hidden" role="status" aria-live="polite"></span>
         </div>
-    </section>
+    </details>
 
     <div class="engagement-planning-summary">
             <section class="engagement-card engagement-workflow-card" id="workflow-controls">
@@ -429,19 +448,6 @@ $next_task_edit_url = $next_task === null ? '' : 'edit_task.php?' . http_build_q
                 <?php else: ?><a href="#follow-up-work" class="button-secondary engagement-card-action">View Tasks</a><?php endif; ?>
             </section>
     </div>
-
-    <section class="engagement-card engagement-compact-overview" id="engagement-overview" aria-label="Engagement Overview">
-        <dl class="engagement-overview-facts">
-            <div><dt>Event Dates</dt><dd><?php echo htmlspecialchars(engagementViewDateRange($engagement['event_start_date'], $engagement['event_end_date'])); ?></dd></div>
-            <div><dt>Event Type</dt><dd><?php echo htmlspecialchars(\Dnr\Domain\ReferenceData::label($event_type_label)); ?></dd></div>
-            <div><dt>Event Contacts</dt><dd><a href="#engagement-contacts"><?php echo count($contacts); ?> Assigned</a></dd></div>
-            <div><dt>Presentations</dt><dd><a href="#engagement-presentations"><?php echo !$presentations && !empty($engagement['presentation_not_required']) ? 'Not required' : count($presentations) . ' added'; ?></a></dd></div>
-        </dl>
-        <?php if (!empty($engagement['event_description'])): ?>
-        <div class="engagement-description"><p><?php echo nl2br(htmlspecialchars($engagement['event_description'])); ?></p></div>
-        <?php endif; ?>
-        <p class="engagement-overview-meta"><?php echo $event_address_parts ? implode(', ', array_map('htmlspecialchars', $event_address_parts)) : 'Location not recorded'; ?> · Caller: <?php echo htmlspecialchars($engagement['caller_name'] ?: 'Not assigned'); ?> · Updated <?php echo htmlspecialchars(formatUserTimestamp($engagement['updated_at'], 'M j, Y, g:i A')); ?></p>
-    </section>
 
     <div class="engagement-detail-layout">
         <div class="engagement-detail-main">
@@ -786,6 +792,7 @@ $next_task_edit_url = $next_task === null ? '' : 'edit_task.php?' . http_build_q
             </section>
         </div>
     </div>
+    <?php endif; ?>
     <div class="action-buttons"><a href="<?php echo htmlspecialchars($record_list_return, ENT_QUOTES, 'UTF-8'); ?>" class="button-secondary">Back to <?php echo htmlspecialchars(recordReturnLabel($record_list_return), ENT_QUOTES, 'UTF-8'); ?></a></div>
 </main>
 <?php renderScript('assets/js/record-workspace.min.js'); ?>

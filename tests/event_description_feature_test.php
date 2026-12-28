@@ -1,5 +1,8 @@
 <?php
 
+require_once __DIR__ . '/../vendor/autoload.php';
+require_once __DIR__ . '/../src/engagement_view_helpers.php';
+
 function expectEventDescriptionFeature($condition, $message) {
     if (!$condition) {
         fwrite(STDERR, "FAIL: {$message}\n");
@@ -29,8 +32,22 @@ expectEventDescriptionFeature(
         && str_contains($engagement_update_plan, "'event_description'"),
     'existing engagements must display and save an event description.'
 );
+$engagement = [
+    'event_start_date' => '2026-12-29',
+    'event_end_date' => '2026-12-29',
+    'event_description' => "Setup & welcome\n<em>Opening</em>",
+];
+$venue = 'Hall';
+$has_location = $event_day = false;
+$lead_contact = null;
+$contacts = $presentations = [];
+$event_type_label = 'Event';
+ob_start();
+require __DIR__ . '/../src/templates/engagement_overview.php';
+$overview = ob_get_clean();
 expectEventDescriptionFeature(
-    str_contains($view_engagement, "nl2br(htmlspecialchars(\$engagement['event_description']))"),
+    str_contains($view_engagement, '/templates/engagement_overview.php')
+        && str_contains($overview, "Setup &amp; welcome<br />\n&lt;em&gt;Opening&lt;/em&gt;"),
     'engagement details must safely preserve description line breaks.'
 );
 

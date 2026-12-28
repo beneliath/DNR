@@ -79,7 +79,7 @@ asset fingerprint manifest. Commit generated assets with their source changes.
   fixture checks. Set
   `DNR_PLAYWRIGHT_MODULE` and `PLAYWRIGHT_BROWSERS_PATH` when using an existing
   Playwright installation outside this repository.
-- `npx playwright install chromium webkit` installs the pinned browser runtimes.
+- `npx playwright install chromium webkit firefox` installs the pinned browser runtimes.
   Run `python3 scripts/integration_environment.py release-browser` for
   the inquiry, recoverable engagement draft, and campaign journeys against a
   packaged application in disposable Docker. Integration CI runs the same suite.

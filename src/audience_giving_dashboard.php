@@ -310,8 +310,9 @@ function givingDashboardSource(AudienceStore $store, bool $includeUnmatched, boo
     if ($methods) $columns .= ',d.payment_method';
     $state = ($includeUnmatched || $methods) && subsplashInstalled($store->db) ? $store->one(
         'SELECT stats_json FROM marketing_subsplash_state WHERE audience_id=? AND managed=1',$params) : null;
-    $run = audienceJson($state['stats_json'] ?? '{}')['checkpoint']['run'] ?? null;
-    if (!$run) return [$linked,$params,'NULL',$columns,'0'];
+    $stats = audienceJson($state['stats_json'] ?? '{}');
+    $run = $stats['checkpoint']['run'] ?? null;
+    if (!$run) return [$linked,$params,'NULL',$columns,'0','NULL',[]];
 
     // A pending ACH payment has no ledger amount. Use the exact cents only here.
     // Both views count matched payments, grouping them with the same contact's
@@ -324,21 +325,22 @@ function givingDashboardSource(AudienceStore $store, bool $includeUnmatched, boo
         $eligible .= " OR (d.source_status IN ($statuses) AND d.amount>0)";
         array_push($params,...AUDIENCE_PROCESSED_DONATION_STATUSES);
     } else $eligible .= ' AND matched.id IS NOT NULL';
-    // A posted ID wins even if a snapshot still shows that gift as pending.
+    // Use the stable profile key to read reasons from this published checkpoint.
+    // Only pending ACH can use the profile directly for attribution. A posted ID always wins.
     $source = "FROM (
-        SELECT d.id,d.contact_id,NULL AS profile_id,d.donated_at,d.amount,0 AS pending_ach $columns $linked
+        SELECT d.id,d.contact_id,NULL AS profile_id,NULL AS profile_key,d.donated_at,d.amount,0 AS pending_ach $columns $linked
         UNION ALL
-        SELECT NULL,matched.id,IF(matched.id IS NULL,d.profile_id,NULL),d.donated_at,$amount,d.source_status='pending' $columns
+        SELECT NULL,matched.id,IF(matched.id IS NULL,d.profile_id,NULL),p.id,d.donated_at,$amount,d.source_status='pending' $columns
         FROM marketing_subsplash_gifts d
-        LEFT JOIN marketing_subsplash_profiles p ON d.source_status='pending'
-            AND p.audience_id=d.audience_id AND p.remote_id=d.profile_id
-        LEFT JOIN marketing_contacts matched ON matched.id=p.contact_id AND matched.audience_id=d.audience_id AND matched.deleted_at IS NULL
+        LEFT JOIN marketing_subsplash_profiles p ON p.audience_id=d.audience_id AND p.remote_id=d.profile_id
+        LEFT JOIN marketing_contacts matched ON d.source_status='pending' AND matched.id=p.contact_id
+            AND matched.audience_id=d.audience_id AND matched.deleted_at IS NULL
         LEFT JOIN (SELECT DISTINCT d.subsplash_id $linked AND d.subsplash_id IS NOT NULL) posted
             ON posted.subsplash_id=d.remote_id
         WHERE d.audience_id=? AND d.run_key=? AND ($eligible)
             AND d.reason='' AND d.donated_at IS NOT NULL AND posted.subsplash_id IS NULL
     ) d LEFT JOIN marketing_contacts c ON c.id=d.contact_id WHERE 1=1";
-    return [$source,$params,'d.profile_id',$columns,'d.pending_ach'];
+    return [$source,$params,'d.profile_id',$columns,'d.pending_ach','d.profile_key',$stats['unmatched_profiles'] ?? []];
 }
 
 /** The same half-open UTC interval applies to gifts, the email list and individual letters. */
@@ -348,9 +350,29 @@ function givingPeriodBounds(array $w): array
         audienceGivingRuleInstant(min($w['end']->modify('+1 day'), $w['now']->modify('+1 second')))];
 }
 
-function givingDonorName(array $row): string
+/** Keep the gift list, donor breakdowns and unmatched review consistent. */
+function givingUnmatchedLabel(string $issue): string
 {
-    if ($row['id'] === null) return $row['unmatched_profile'] === null ? 'Anonymous' : 'Unmatched Subsplash donor';
+    return match ($issue) {
+        'gdpr' => SUBSPLASH_PROFILE_ISSUES['gdpr'],
+        'merged' => 'Merged Subsplash Profile',
+        'restricted' => 'Restricted Subsplash Profile',
+        'deleted' => 'Deleted MessageMonkey Connection',
+        'erased' => 'Permanently Deleted Email',
+        'conflict' => 'Shared Email Address',
+        'incomplete' => 'Connection Unavailable',
+        'missing' => 'No Donor Profile',
+        default => 'Unconfirmed Donor',
+    };
+}
+
+function givingDonorName(array $row, array $issues): string
+{
+    if ($row['id'] === null) {
+        if ($row['unmatched_profile'] === null) return 'Anonymous';
+        $key = $row['profile_key'];
+        return givingUnmatchedLabel($key === null ? 'missing' : ($issues[$key] ?? 'unknown'));
+    }
     return trim($row['first_name'].' '.$row['last_name']) ?: ($row['email'] ?? 'Subsplash Donor #'.$row['id']);
 }
 
@@ -377,7 +399,7 @@ function givingTrendGifts(AudienceStore $store, array $w, string $bin, string $b
     $giftWindow = givingTrendWindow($w, $bin);
     [$start,$end] = givingPeriodBounds($giftWindow);
     $details = audienceGivingAnalyticsInstalled($store->db);
-    [$source,$params,$profile,$columns,$pending] = givingDashboardSource($store, $w['scope']==='subsplash', $details);
+    [$source,$params,$profile,$columns,$pending,$profileKey,$issues] = givingDashboardSource($store, $w['scope']==='subsplash', $details);
     $grossOnly = $basis === 'gross' ? ($details ? ' AND d.gross_cents IS NOT NULL AND d.fee_cents IS NOT NULL' : ' AND FALSE') : '';
     // Older snapshots skipped donors without an address. Never infer this from an unmatched gift alone.
     $legacyMissing = $w['scope']==='subsplash' && $profile!=='NULL';
@@ -385,7 +407,7 @@ function givingTrendGifts(AudienceStore $store, array $w, string $bin, string $b
         WHERE sp.audience_id=? AND sp.remote_id=$profile AND sp.contact_id IS NULL
             AND sp.reason='The donor has no valid primary email in Subsplash.')" : '0';
     $rowParams = $legacyMissing ? [$store->audienceId,...$params] : $params;
-    $rows = $store->all("SELECT c.id,c.first_name,c.last_name,c.email,$profile AS unmatched_profile,d.id AS donation_id,
+    $rows = $store->all("SELECT c.id,c.first_name,c.last_name,c.email,$profile AS unmatched_profile,$profileKey AS profile_key,d.id AS donation_id,
         IF(c.id IS NULL,$missing,c.email IS NULL) no_email,
         d.donated_at,CAST(d.amount*100 AS UNSIGNED) cents,$pending AS pending_ach $columns
         $source AND d.donated_at>=? AND d.donated_at<? $grossOnly
@@ -394,8 +416,8 @@ function givingTrendGifts(AudienceStore $store, array $w, string $bin, string $b
     $thanked = [];
     if ($rows && $store->inboxAvailable()) {
         [$status,$args] = audienceGiftThanksSql($start, $store->audienceId, $w['now']);
-        $thanked = array_column($store->all("SELECT id FROM ($status) gifts WHERE thanked=1 AND donated_at<?",
-            [...$args,$end]), 'id', 'id');
+        $thanked = array_column($store->all("SELECT id,own_sent_at,peer_sent_at,peer_id FROM ($status) gifts
+            WHERE thanked=1 AND donated_at<?", [...$args,$end]), null, 'id');
     }
 
     // Lifetime is posted net giving across the full history, even on the gross chart.
@@ -431,17 +453,33 @@ function givingTrendGifts(AudienceStore $store, array $w, string $bin, string $b
         $donor = givingDonorKey($row);
         $recurring = ($row['frequency'] ?? null)==='recurring';
         $manualFrequency = !$recurring && $donor!==null ? ($manual[$donor] ?? null) : null;
-        $wasThanked = $row['donation_id']!==null && isset($thanked[$row['donation_id']]);
+        $match = $row['donation_id'] === null ? null : ($thanked[$row['donation_id']] ?? null);
+        $wasThanked = $match !== null;
+        $explanation = [];
+        if ($match) {
+            // The matching query compares UTC timestamps at full precision. Prefer the
+            // gift owner's correspondence when both profiles have the same latest send.
+            $linked = $match['peer_sent_at'] > $match['own_sent_at'];
+            $sent = new DateTimeImmutable($linked ? $match['peer_sent_at'] : $match['own_sent_at'], $utc);
+            $giftTime = new DateTimeImmutable($row['donated_at'], $utc);
+            $format = $giftTime->getTimestamp() === $sent->getTimestamp() ? 'M j, Y, g:i:s.u A T' : 'M j, Y, g:i:s A T';
+            $explanation['thank_you'] = [
+                'gift' => $giftTime->setTimezone($zone)->format($format),
+                'sent' => $sent->setTimezone($zone)->format($format),
+                'linked' => $linked,
+                'recipient_id' => (int) ($linked ? $match['peer_id'] : $row['id']),
+            ];
+        }
         if ($row['donation_id']!==null && !$wasThanked) $hasUnthanked = true;
         $gifts[] = [
             'contact_id'=>$row['id']===null ? null : (int)$row['id'],
             'donation_id'=>$row['donation_id']===null ? null : (int)$row['donation_id'],
             'recurring'=>$recurring,
             'manually_recurring'=>$manualFrequency!==null, 'manual_frequency'=>$manualFrequency,
-            'thanked'=>$wasThanked,
+            'thanked'=>$wasThanked, ...$explanation,
             'no_email'=>(bool)$row['no_email'],
             'unmatched'=>$row['id']===null && $row['unmatched_profile']!==null,
-            'name'=>givingDonorName($row),
+            'name'=>givingDonorName($row,$issues),
             'timestamp'=>(new DateTimeImmutable($row['donated_at'],$utc))->setTimezone($zone)->format('M j, Y, g:i:s A T'),
             'method'=>$row['pending_ach'] ? 'ACH (pending)' : (GIVING_PAYMENT_METHODS[$row['payment_method'] ?? 'unknown'] ?? 'Unknown'),
             'net'=>givingUsd((int)$row['cents']), 'gross'=>givingUsd($amount),
@@ -477,7 +515,7 @@ function givingDashboard(AudienceStore $store, array $w, ?array $thankYouList = 
 {
     $includeUnmatched = $w['scope']==='subsplash';
     $details = audienceGivingAnalyticsInstalled($store->db);
-    [$source,$params,$profile,$columns,$pending] = givingDashboardSource($store,$includeUnmatched,$details);
+    [$source,$params,$profile,$columns,$pending,$profileKey,$issues] = givingDashboardSource($store,$includeUnmatched,$details);
     $funds = $details ? givingFundNames($store) : [];
     $schedules = $details ? givingSchedules($store,includeUnmatched:$includeUnmatched,now:$w['now']) : ['available'=>false,'rows'=>[]];
     $zone = $w['today']->getTimezone();
@@ -549,7 +587,7 @@ function givingDashboard(AudienceStore $store, array $w, ?array $thankYouList = 
     $increase = static function (array &$map,string $label,int $value=1): void { $map[$label] = ($map[$label] ?? 0)+$value; };
     $hiddenFollowUp = givingHiddenFollowUpStatuses($w);
     // First-ever gift uses all history. Retention uses only the two selected windows.
-    $result = $store->db->execute_query("SELECT c.id,c.first_name,c.last_name,c.email,c.email_status,c.custom_json,c.is_archived,$profile AS unmatched_profile,
+    $result = $store->db->execute_query("SELECT c.id,c.first_name,c.last_name,c.email,c.email_status,c.custom_json,c.is_archived,$profile AS unmatched_profile,MAX($profileKey) AS profile_key,
         MIN(d.donated_at) first_at, SUM(d.donated_at>=?) gifts, SUM(IF(d.donated_at>=?,d.amount,0))*100 net,
         MAX(d.donated_at>=? AND d.id IS NOT NULL) has_posted,
         MAX(d.donated_at>=? AND d.donated_at<?) gave_before_prior,
@@ -600,7 +638,7 @@ function givingDashboard(AudienceStore $store, array $w, ?array $thankYouList = 
             }
             $increase($groups['Donor Region'],$region ?: 'Unknown');
         } else $cohorts['lapsed'][] = $id;
-        $donors[$id] = ['name'=>givingDonorName($row),
+        $donors[$id] = ['name'=>givingDonorName($row,$issues),
             'archived'=>$row['is_archived'],'gifts'=>$current,'net'=>(int)$row['net'],'prior'=>(int)$row['prior_net']];
     }
     $result->free();

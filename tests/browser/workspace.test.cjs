@@ -28,6 +28,7 @@ const walkthroughs = fixture('-r', 'require "src/ai_coach_helpers.php"; echo jso
 async function exercise(engine, width, theme) {
     const browser = await engine.launch();
     const mobile = width <= 800;
+    const phone = width <= 600; // Portrait touch phones get Find a page instead of the sidebar drawer.
     try {
         const page = await browser.newPage({viewport: {width, height: 830}, hasTouch: mobile, reducedMotion: 'no-preference'});
         const errors = [];
@@ -265,14 +266,15 @@ async function exercise(engine, width, theme) {
             assert.deepEqual(await feedback(metrics.nth(1)), highlighted, 'Keyboard focus highlights the next count');
         }
         const sidebar = page.locator('#app-sidebar');
-        const missingHelp = await sidebar.locator('a, summary, button:not([data-nav-close])').evaluateAll(controls =>
+        // The touch panel shares the sidebar container but renders separate, labeled controls.
+        const missingHelp = await sidebar.locator(':is(a, summary, button:not([data-nav-close])):not(.phone-panel *)').evaluateAll(controls =>
             controls.filter(control => {
                 const help = document.getElementById(control.getAttribute('aria-describedby'));
                 return !help?.textContent.trim() || help.textContent === control.textContent.trim()
                     || help.getAttribute('role') !== 'tooltip' || control.hasAttribute('title');
             }).map(control => control.outerHTML.slice(0, 100))
         );
-        assert.deepEqual(missingHelp, [], 'Every MOED menu control has descriptive help, including closed groups');
+        assert.deepEqual(missingHelp, [], 'Every MOED sidebar control has descriptive help, including closed groups');
         if (!mobile) {
             const dashboard = sidebar.locator('a[href="dashboard.php"].nav-link');
             const help = page.getByRole('tooltip');
@@ -332,56 +334,76 @@ async function exercise(engine, width, theme) {
         }
         const jump = page.locator('.jump-dialog');
         const search = jump.getByRole('combobox');
-        if (mobile) await page.locator('[data-nav-toggle]').click();
-        const recordSearch = page.locator('#shell-query');
-        await recordSearch.click();
-        await page.keyboard.type('test');
-        assert.equal(await recordSearch.inputValue(), 'test');
-        assert.deepEqual(await recordSearch.evaluate(input => [
-            getComputedStyle(input).outlineStyle, getComputedStyle(input).boxShadow, getComputedStyle(input.form).outlineStyle
-        ]), ['none', 'none', 'solid'], 'Search Records shows one focus ring around the entire search control');
-        await recordSearch.fill('');
-        await recordSearch.blur();
-        // The offline fixture has no inbox database. Reuse the count markup from Tasks.
-        const inboxLink = page.locator('#app-sidebar [href="inbound_mail.php"]');
-        const counts = await inboxLink.evaluate(inbox => {
-            const tasks = document.querySelector('#app-sidebar [href^="tasks.php"] .nav-notification-badge');
-            const count = tasks.cloneNode(true);
-            count.setAttribute('aria-label', '2 Emails Awaiting Review');
-            inbox.append(count);
-            return [...document.querySelectorAll('#app-sidebar .nav-notification-badge')].map(badge => {
-                const link = badge.closest('a');
-                const style = getComputedStyle(badge);
-                const colors = () => [style.color, style.borderTopColor, style.backgroundColor];
-                const normal = colors();
-                const selected = link.classList.contains('active');
-                link.classList.add('active');
-                const active = colors();
-                link.classList.toggle('active', selected);
-                return {href: link.getAttribute('href'), normal, active};
+        if (phone) {
+            const recordSearch = page.getByRole('link', {name: 'Search All Records'});
+            assert.equal(await recordSearch.getAttribute('href'), 'search.php');
+            const menu = page.locator('.phone-bar [data-nav-toggle]');
+            await menu.tap();
+            const panel = sidebar.locator('.phone-panel');
+            const find = panel.getByRole('searchbox', {name: 'Find a page'});
+            await find.waitFor();
+            assert.deepEqual(await panel.locator('a, button').evaluateAll(controls =>
+                controls.filter(el => !(el.getAttribute('aria-label') || el.textContent).trim()).map(el => el.outerHTML)
+            ), [], 'Phone navigation controls have labels without relying on hover');
+            assert.ok(await panel.getByRole('link', {name: 'MessageMonkey Home'}).isVisible());
+            await find.fill('Tasks');
+            const tasks = panel.getByRole('link', {name: /^Tasks/});
+            assert.equal(await tasks.getAttribute('href'), 'tasks.php?owner=me');
+            assert.equal(await tasks.locator('.nav-notification-badge').innerText(), '2');
+            await sidebar.locator('[data-nav-close]').tap();
+            assert.equal(await menu.getAttribute('aria-expanded'), 'false');
+        } else {
+            if (mobile) await page.locator('[data-nav-toggle]').click();
+            const recordSearch = page.locator('#shell-query');
+            await recordSearch.click();
+            await page.keyboard.type('test');
+            assert.equal(await recordSearch.inputValue(), 'test');
+            assert.deepEqual(await recordSearch.evaluate(input => [
+                getComputedStyle(input).outlineStyle, getComputedStyle(input).boxShadow, getComputedStyle(input.form).outlineStyle
+            ]), ['none', 'none', 'solid'], 'Search Records shows one focus ring around the entire search control');
+            await recordSearch.fill('');
+            await recordSearch.blur();
+            // The offline fixture has no inbox database. Reuse the count markup from Tasks.
+            const inboxLink = page.locator('#app-sidebar [href="inbound_mail.php"]');
+            const counts = await inboxLink.evaluate(inbox => {
+                const tasks = document.querySelector('#app-sidebar [href^="tasks.php"] .nav-notification-badge');
+                const count = tasks.cloneNode(true);
+                count.setAttribute('aria-label', '2 Emails Awaiting Review');
+                inbox.append(count);
+                return [...document.querySelectorAll('#app-sidebar .nav-notification-badge')].map(badge => {
+                    const link = badge.closest('a');
+                    const style = getComputedStyle(badge);
+                    const colors = () => [style.color, style.borderTopColor, style.backgroundColor];
+                    const normal = colors();
+                    const selected = link.classList.contains('active');
+                    link.classList.add('active');
+                    const active = colors();
+                    link.classList.toggle('active', selected);
+                    return {href: link.getAttribute('href'), normal, active};
+                });
             });
-        });
-        const teal = 'rgb(108, 252, 232)';
-        assert.ok(counts.length >= 2);
-        for (const {href, normal, active} of counts) {
-            assert.deepEqual(normal, [teal, teal, 'rgba(0, 0, 0, 0)'], href + ' has a teal outlined count');
-            assert.deepEqual(active, normal, href + ' keeps its outlined count when selected');
+            const teal = 'rgb(108, 252, 232)';
+            assert.ok(counts.length >= 2);
+            for (const {href, normal, active} of counts) {
+                assert.deepEqual(normal, [teal, teal, 'rgba(0, 0, 0, 0)'], href + ' has a teal outlined count');
+                assert.deepEqual(active, normal, href + ' keeps its outlined count when selected');
+            }
+            assert.ok((await page.locator('.app-brand-logo').getAttribute('src')).includes(
+                theme === 'light' ? 'dnr-logo-sidebar.svg' : 'dnr-logo-dark.svg'
+            ));
+            const offset = await page.locator('.app-brand-logo').evaluate(img => {
+                const rail = img.closest('.app-sidebar').getBoundingClientRect();
+                const logo = img.getBoundingClientRect();
+                return Math.abs((logo.left + logo.right - rail.left - rail.right) / 2);
+            });
+            assert.ok(offset <= 1, 'MOED should be centered in the navigation sidebar');
+            const monkey = page.locator('.app-sidebar a[href="audience.php?view=home"]');
+            assert.equal(await monkey.locator('img, svg').count(), 1);
+            assert.equal(await monkey.locator('svg.message-monkey-nav-icon').isVisible(), true);
+            assert.equal(await monkey.evaluate(link =>
+                getComputedStyle(link.querySelector('svg g')).fill === getComputedStyle(link).color
+            ), true);
         }
-        assert.ok((await page.locator('.app-brand-logo').getAttribute('src')).includes(
-            theme === 'light' ? 'dnr-logo-sidebar.svg' : 'dnr-logo-dark.svg'
-        ));
-        const offset = await page.locator('.app-brand-logo').evaluate(img => {
-            const rail = img.closest('.app-sidebar').getBoundingClientRect();
-            const logo = img.getBoundingClientRect();
-            return Math.abs((logo.left + logo.right - rail.left - rail.right) / 2);
-        });
-        assert.ok(offset <= 1, 'MOED should be centered in the navigation sidebar');
-        const monkey = page.locator('.app-sidebar a[href="audience.php?view=home"]');
-        assert.equal(await monkey.locator('img, svg').count(), 1);
-        assert.equal(await monkey.locator('svg.message-monkey-nav-icon').isVisible(), true);
-        assert.equal(await monkey.evaluate(link =>
-            getComputedStyle(link.querySelector('svg g')).fill === getComputedStyle(link).color
-        ), true);
         const launcher = page.locator(mobile ? '.coach-navigation-entry' : '.coach-launcher');
         const coach = page.locator('#moed-coach');
         assert.equal(await page.locator('#app-sidebar .nav-link.active').first().evaluate(link =>
@@ -404,7 +426,8 @@ async function exercise(engine, width, theme) {
         await page.keyboard.press('Control+Meta+a');
         await coach.waitFor({state: 'hidden'});
         if (mobile) await page.locator('[data-nav-toggle]').click();
-        await launcher.click();
+        if (phone) await sidebar.getByRole('button', {name: 'AI Coach'}).tap();
+        else await launcher.click();
         await coach.waitFor({state: 'visible'});
         assert.equal(await question.inputValue(), 'Unsent question');
         assert.equal(await launcher.getAttribute('aria-expanded'), 'true');
@@ -417,12 +440,14 @@ async function exercise(engine, width, theme) {
         });
         assert.match(colors[0], /linear-gradient/);
         if (theme === 'dark') {
-            assert.equal(colors[0], await page.locator('.app-sidebar').evaluate(nav => getComputedStyle(nav).backgroundImage));
+            // The phone menu keeps the navigation gradient on its account footer.
+            const rail = phone ? sidebar.locator('.sidebar-account') : sidebar;
+            assert.equal(colors[0], await rail.evaluate(nav => getComputedStyle(nav).backgroundImage));
         }
         await coach.getByRole('button', {name: 'Minimize AI Coach'}).click();
         await coach.waitFor({state: 'hidden'});
         assert.equal(await launcher.getAttribute('aria-expanded'), 'false');
-        if (mobile) {
+        if (mobile && !phone) {
             await page.locator('[data-nav-toggle]').click();
             await page.locator('[data-jump-open]').click();
         } else {
@@ -446,17 +471,25 @@ async function exercise(engine, width, theme) {
         assert.equal(await background('.analytics-card:not(.audience-overview)'), dashboardPanelColor);
         assert.equal(await background('.analytics-metrics > div'), listColor);
         if (!mobile) {
-            for (const selector of ['.audience-theme-trigger', '.audience-notification-trigger']) {
+            for (const selector of ['.audience-admin-unlock-trigger', '.audience-theme-trigger', '.audience-notification-trigger', '.audience-account']) {
                 const trigger = page.locator(selector);
                 await trigger.hover();
-                await expectPeriwinkle(trigger);
+                assert.deepEqual(await trigger.evaluate(el => {
+                    const tooltip = '[title], [data-tooltip], [data-audience-tooltip], svg title';
+                    return [getComputedStyle(el).backgroundColor, getComputedStyle(el).color,
+                        !!el.getAttribute('aria-label'), !!(el.closest(tooltip) || el.querySelector(tooltip))];
+                }), ['rgb(100, 149, 237)', 'rgb(16, 27, 54)', true, false], `${selector} uses cornflower and retains an accessible name without a tooltip`);
             }
         }
         assert.equal(await page.locator('.audience-overview .ridge-flock').isVisible(), theme === 'light');
         assert.equal(await page.locator('.audience-overview .analytics-audience dd').first().innerText(), '10,000');
         assert.equal(await page.locator('.analytics-metrics meter').first().getAttribute('value'), '98');
-        if (mobile) await page.locator('[data-audience-nav-toggle]').click();
-        await page.locator('[data-jump-open]').click();
+        if (phone) {
+            await page.keyboard.press('Control+k');
+        } else {
+            if (mobile) await page.locator('[data-audience-nav-toggle]').click();
+            await page.locator('[data-jump-open]').click();
+        }
         assert.ok(await jump.getByRole('listbox').evaluate(list => {
             const panel = getComputedStyle(list), dialog = getComputedStyle(list.closest('dialog'));
             return panel.borderTop === dialog.borderTop && panel.borderBottom === dialog.borderBottom

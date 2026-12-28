@@ -37,5 +37,5 @@ try {
     $end=microtime(true)+5;
     do { $status=$http('ai_coach.php?request_id='.$uuid);$data=json_decode($status['body'],true);if(($data['state']??'')==='complete')break;usleep(100000); }while(microtime(true)<$end);
     if(($data['state']??'')!=='complete'||$data['response']['failure']['code']!=='connection')throw new RuntimeException('Worker failure must resolve as a diagnostic response');
-    echo "Real coach workers passed four-job execution and authenticated asynchronous HTTP recovery/navigation.\n";
 } finally {if($session!==''){session_id($session);session_start();$_SESSION=[];session_destroy();}$conn->execute_query('DELETE FROM ai_coach_requests WHERE user_id=?',[$uid]);$conn->execute_query('DELETE FROM users WHERE id=?',[$uid]);}
+echo "Real coach workers passed four-job execution and authenticated asynchronous HTTP recovery/navigation.\n";

@@ -49,9 +49,7 @@ try {
             $raw = curl_exec($curl);
             if (!is_string($raw)) throw new RuntimeException(curl_error($curl));
             $split = (int) curl_getinfo($curl, CURLINFO_HEADER_SIZE);
-            $result = ['status' => (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE), 'headers' => substr($raw, 0, $split), 'body' => substr($raw, $split)];
-            curl_close($curl);
-            return $result;
+            return ['status' => (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE), 'headers' => substr($raw, 0, $split), 'body' => substr($raw, $split)];
         };
         $login = $client('login.php');
         $login = finishIntegrationTestEnrollment($client, $client('login.php', ['csrf_token' => reimbursementCsrf($login), 'username' => $username, 'password' => $password]));

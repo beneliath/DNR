@@ -44,6 +44,27 @@ $conn->execute_query("UPDATE users SET is_superadmin=1 WHERE username=?", ["http
 
 $conn->execute_query('INSERT INTO organizations (organization_name) VALUES (?)', ["Browser Organization $suffix"]);
 $organization = (int) $conn->insert_id;
+require_once '/var/www/html/short_link_helpers.php';
+$day = applicationBusinessDate();
+$conn->execute_query("INSERT INTO engagements (organization_id,event_title,event_start_date,event_end_date,
+    event_type,confirmation_status,event_address_line_1,event_city,event_state)
+    VALUES (?,'Community Gathering',?,?,'conference','under_review','123 Main Street','Chicago','IL')",
+    [$organization,$day,$day]);
+$event = (int) $conn->insert_id;
+$conn->execute_query("INSERT INTO contacts (organization_id,contact_first_name,contact_last_name,contact_role,contact_email,contact_phone)
+    VALUES (?,'Morgan','Bennett','pastor',?,'+13125550117')", [$organization,"host-$suffix@example.test"]);
+$host = (int) $conn->insert_id;
+$conn->execute_query("INSERT INTO engagement_contacts(engagement_id,contact_id,contact_role,created_by)
+    SELECT ?,?,'primary_host',id FROM users WHERE username=?", [$event,$host,"http-editor-$suffix"]);
+$conn->execute_query("INSERT INTO speakers (name,email,phone,website_url)
+    VALUES ('Avery Fisher',?,'+13125550118','https://speaker.example.test')", ["speaker-$suffix@example.test"]);
+$speaker = (int) $conn->insert_id;
+$conn->execute_query("INSERT INTO presentations(engagement_id,topic_title,presentation_date,presentation_time,speaker_id,duration_minutes)
+    VALUES (?,'Welcome and Opening Remarks',?,'09:30:00',?,45)", [$event,$day,$speaker]);
+ensurePresentationShortLinks($conn, (int) $conn->insert_id);
+$conn->execute_query("INSERT INTO engagements (organization_id,event_title,event_start_date,event_end_date,event_type,confirmation_status)
+    VALUES (?,'Planning Session',?,?,'conference','work_in_progress')", [$organization,$day,$day]);
+$planning = (int) $conn->insert_id;
 $conn->execute_query("UPDATE marketing_audiences SET settings_json=JSON_SET(settings_json,
     '$.brand', JSON_OBJECT('mailing_address', '12 Fictional Browser Test Road')) WHERE id=1");
 $conn->query("UPDATE marketing_ses_settings SET enabled=1, from_email='sender@example.test',
@@ -72,4 +93,41 @@ foreach ([
 
 $store->reviewCampaignDispatch($campaign, $store->one('SELECT * FROM marketing_audiences WHERE id=1'), currentAccountPublicUrl());
 
-echo json_encode(['organization' => $organization, 'campaign' => $campaign, 'recipient' => $email], JSON_THROW_ON_ERROR);
+// A separate relationship keeps the event-day dashboard fixtures and campaign recipients independent.
+$conn->query("INSERT INTO organizations (organization_name) VALUES ('Grace Community Church')");
+$church = (int) $conn->insert_id;
+$address = "grace-$suffix@example.test";
+$conn->execute_query("INSERT INTO contacts (organization_id, contact_first_name, contact_last_name, contact_role, contact_email)
+    VALUES (?, 'Morgan', 'Bennett', 'pastor', ?)", [$church, $address]);
+$contact = (int) $conn->insert_id;
+foreach ([-48 => 'Community Supper', -36 => 'Volunteer Workshop', -24 => 'Family Service Day',
+          -14 => 'Fall Leadership Retreat', 2 => 'Community Outreach Workshop'] as $months => $title) {
+    $date = (new DateTimeImmutable($day))->modify("$months months")->format('Y-m-d');
+    $conn->execute_query("INSERT INTO engagements (organization_id,event_title,event_start_date,event_end_date,
+        event_type,confirmation_status,lifecycle_status) VALUES (?,?,?,?,'conference','confirmed',?)",
+        [$church,$title,$date,$date,$months < 0 ? 'completed' : 'active']);
+    $session = (int) $conn->insert_id;
+    if ($months >= -14) {
+        $conn->execute_query("INSERT INTO engagement_contacts (engagement_id,contact_id,contact_role)
+            VALUES (?,?,'primary_host'),(?,?,'on_site_contact')", [$session,$contact,$session,$contact]);
+    }
+}
+$conn->execute_query("INSERT INTO booking_inquiries(organization_id, primary_contact_id, title, stage, converted_at, converted_engagement_id, created_at)
+    VALUES (?,?,'Return visit for the outreach team','booked',UTC_TIMESTAMP() - INTERVAL 7 DAY,?,UTC_TIMESTAMP() - INTERVAL 21 DAY)", [$church,$contact,$session]);
+$conn->execute_query("INSERT INTO follow_up_tasks (engagement_id,subject_type,title,due_date,created_at)
+    VALUES (?,'engagement','Send the revised workshop guide',DATE_ADD(?, INTERVAL 1 DAY),UTC_TIMESTAMP() - INTERVAL 2 DAY)", [$session,$day]);
+$promise = (int) $conn->insert_id;
+$conn->execute_query("INSERT INTO organization_chron_entries (organization_id,entry_text,created_at)
+    VALUES (?, 'Morgan asked for a shorter workshop and a printable guide for the volunteer team.',UTC_TIMESTAMP() - INTERVAL 1 DAY)", [$church]);
+$note = (int) $conn->insert_id;
+$conn->execute_query("INSERT INTO contact_chron_entries (contact_id,entry_text,created_at)
+    VALUES (?, 'Morgan prefers a phone call on Thursday mornings.',UTC_TIMESTAMP() - INTERVAL 5 DAY)", [$contact]);
+$conn->execute_query("INSERT INTO marketing_contacts(audience_id,email,first_name,last_name,email_status,notes)
+    VALUES (1,?,'Morgan','Bennett','non-subscribed','')", [$address]);
+$connection = (int) $conn->insert_id;
+$conn->execute_query("INSERT INTO marketing_notes(contact_id,actor_label,body,created_at)
+    VALUES (?,'Staff','Asked about resources for new volunteers.',UTC_TIMESTAMP() - INTERVAL 12 DAY)", [$connection]);
+$store->inboxReceive('direct',0,$address,'Morgan Bennett','Workshop materials for our volunteer team',
+    'Private message body',hash('sha256',$suffix.'briefing'),true);
+
+echo json_encode(compact('church', 'contact', 'note', 'promise') + ['event'=>$event, 'planning'=>$planning, 'organization' => $organization, 'campaign' => $campaign, 'recipient' => $email], JSON_THROW_ON_ERROR);

@@ -29,6 +29,26 @@ function dashboardEngagementReadinessIssues(array $engagement): array
     return $issues;
 }
 
+/** @return array{label: string, href: string} */
+function dashboardReadinessAction(int $id, string $issue, bool $canManage, string $return): array
+{
+    [$label, $fragment] = match ($issue) {
+        'Not Confirmed' => ['Confirmation', ''],
+        'Venue Address Missing' => ['Venue Address', $canManage ? '#event_address_line_1' : '#engagement-overview'],
+        'No Presentations' => ['Presentations', $canManage ? '#presentations-container' : '#engagement-presentations'],
+        'No Event Contacts Assigned' => ['Contacts', $canManage ? '#engagement-contact-selector' : '#engagement-contacts'],
+        default => throw new InvalidArgumentException('Unknown event readiness item'),
+    };
+    $params = ['id' => $id, 'return_to' => $return];
+    if ($canManage && $issue === 'Not Confirmed') {
+        // A fragment would scroll the sticky toolbar to the top and hide the page heading.
+        $params['highlight'] = 'confirmation_status';
+    }
+    $href = ($canManage ? 'edit_engagement.php?' : 'view_engagement.php?')
+        . http_build_query($params) . $fragment;
+    return ['label' => $label, 'href' => $href];
+}
+
 /** @param array<string, mixed> $session */
 function dashboardGreetingName(array $session): string
 {

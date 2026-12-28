@@ -4,6 +4,61 @@ require_once __DIR__.'/audience_store.php';
 require_once __DIR__.'/audience_subsplash.php';
 use Dnr\Security\ApplicationKey;
 
+/** Never choose between conflicting donors by gift order, including across pages. */
+function subsplashCombineIdentities(array $a, array $b): array
+{
+    if (!$a || !$b) return $a ?: $b;
+    if (isset($a['conflict']) || isset($b['conflict']) || $a['email'] !== $b['email']) return ['conflict'=>true];
+    foreach (['first_name','last_name'] as $key) {
+        if ($a[$key]==='') $a[$key]=$b[$key];
+        elseif ($b[$key]!=='' && mb_strtolower($a[$key])!==mb_strtolower($b[$key])) return ['conflict'=>true];
+    }
+    return $a;
+}
+
+/** Keep only the encrypted identity needed to complete this run's People lookup. */
+function subsplashStageGiftProfiles(AudienceStore $store, string $run, array $donors): void
+{
+    if (!$donors) return;
+    $ids = array_keys($donors);
+    $marks = implode(',',array_fill(0,count($ids),'?'));
+    $previous = $store->all("SELECT remote_id,profile_ciphertext FROM marketing_subsplash_profiles
+        WHERE audience_id=? AND run_key=? AND reason=? AND remote_id IN ($marks) FOR UPDATE",
+        [$store->audienceId,$run,SUBSPLASH_AWAITING_PEOPLE,...$ids]);
+    foreach ($previous as $row) {
+        $id = $row['remote_id'];
+        $prior = json_decode(ApplicationKey::open($row['profile_ciphertext']),true,16,JSON_THROW_ON_ERROR);
+        $donors[$id] = subsplashCombineIdentities($prior,$donors[$id]);
+    }
+    foreach ($donors as $id=>$data) {
+        $ciphertext = $data ? ApplicationKey::seal(json_encode($data,JSON_THROW_ON_ERROR)) : null;
+        $store->write('INSERT INTO marketing_subsplash_profiles (audience_id,remote_id,run_key,profile_ciphertext,reason)
+            VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE profile_ciphertext=VALUES(profile_ciphertext),reason=VALUES(reason),run_key=VALUES(run_key)',
+            [$store->audienceId,$id,$run,$ciphertext,$data ? SUBSPLASH_AWAITING_PEOPLE : '']);
+    }
+}
+
+/** Giving can identify a donor even when the People status is gdpr. */
+function subsplashResolveIdentity(array $row, array $gift): array
+{
+    $status = $row['status'];
+    if ($status==='merged') return [[],SUBSPLASH_PROFILE_ISSUES['merged']];
+    if (!in_array($status,['active','archived','gdpr'],true)) return [[],SUBSPLASH_PROFILE_ISSUES['restricted']];
+    $data = $status==='gdpr' ? subsplashDonorIdentity($row) : subsplashProfileData($row);
+    if ($gift && !isset($gift['conflict']) && ($data['email']==='' || $data['email']===$gift['email'])) {
+        foreach ($gift as $key=>$value) if ($data[$key]==='') $data[$key]=$value;
+    }
+    if ($status==='gdpr') {
+        // Only donor identity is relevant here. Never replace saved details with redacted data.
+        if ($data['email']==='' || ($data['first_name']==='' && $data['last_name']==='')
+            || isset(subsplashCombineIdentities($data,$gift)['conflict'])) {
+            return [[],SUBSPLASH_PROFILE_ISSUES['gdpr']];
+        }
+        return [$data+['fill_only'=>true],''];
+    }
+    return [$data,''];
+}
+
 /** One bounded request per tick; no transaction spans an HTTP request. */
 function processSubsplashSync(mysqli $db, mixed $transport = null): int
 {
@@ -68,7 +123,9 @@ function processSubsplashSync(mysqli $db, mixed $transport = null): int
             return 1;
         }
         if ($settings['phase'] === 'profiles') {
-            $profiles = $store->all("SELECT p.* FROM marketing_subsplash_profiles p WHERE p.audience_id=? AND p.run_key=? AND p.profile_ciphertext IS NULL AND p.reason='' ORDER BY p.id LIMIT 100", [$store->audienceId,$settings['run_key']]);
+            $profiles = $store->all("SELECT p.* FROM marketing_subsplash_profiles p WHERE p.audience_id=? AND p.run_key=?
+                AND ((p.profile_ciphertext IS NULL AND p.reason='') OR p.reason=?) ORDER BY p.id LIMIT 100",
+                [$store->audienceId,$settings['run_key'],SUBSPLASH_AWAITING_PEOPLE]);
             if (!$profiles) {
                 $store->transaction(function () use ($store,$settings): void {
                     if (subsplashCurrentRun($store,$settings)) $store->write("UPDATE marketing_subsplash_state SET phase='publish' WHERE audience_id=?", [$store->audienceId]);
@@ -124,27 +181,30 @@ function processSubsplashSync(mysqli $db, mixed $transport = null): int
                 }
                 foreach ($profiles as $profile) {
                     $row = $byId[$profile['remote_id']];
-                    $reason = match ($row['status']) {
-                        'active','archived' => '',
-                        'merged','gdpr' => SUBSPLASH_PROFILE_ISSUES[$row['status']],
-                        default => SUBSPLASH_PROFILE_ISSUES['restricted'],
-                    };
-                    $data = $reason === '' ? subsplashProfileData($row) : [];
+                    $identity = $profile['reason'] === SUBSPLASH_AWAITING_PEOPLE
+                        ? json_decode(ApplicationKey::open($profile['profile_ciphertext']),true,16,JSON_THROW_ON_ERROR) : [];
+                    [$data,$reason] = subsplashResolveIdentity($row,$identity);
                     $store->write('UPDATE marketing_subsplash_profiles SET profile_ciphertext=?,reason=? WHERE id=?', [ApplicationKey::seal(json_encode($data,JSON_THROW_ON_ERROR)),$reason,$profile['id']]);
                 }
             } else {
                 if ($total + (int)$settings['first_total'] > 100000) throw new SubsplashException('The Subsplash download exceeds the 100,000-record sync limit. Existing history is unchanged.');
                 if ($settings['expected_total'] !== null && $total !== (int)$settings['expected_total']) throw new SubsplashException('Subsplash changed during the download. A fresh download will retry; existing history is unchanged.');
+                $donors = [];
                 foreach ($rows as $row) {
                     $gift = subsplashGift($row,$settings['org_key']);
                     if ($store->one('SELECT id FROM marketing_subsplash_gifts WHERE audience_id=? AND run_key=? AND remote_id=?', [$store->audienceId,$settings['run_key'],$gift['id']])) throw new SubsplashException('Subsplash returned a repeated page. Existing history is unchanged.');
                     $store->write('INSERT INTO marketing_subsplash_gifts (audience_id,run_key,remote_id,profile_id,donated_at,amount,source_status,reason,gross_cents,fee_cents,frequency,designations,recurring_id,payment_method) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                         [$store->audienceId,$settings['run_key'],$gift['id'],$gift['profile_id'],$gift['donated_at'],$gift['amount'],$gift['status'],$gift['reason'],$gift['gross_cents']??null,$gift['fee_cents']??null,$gift['frequency']??null,$gift['designations']??null,$gift['recurring_id']??null,$gift['payment_method']??null]);
                     if ($gift['profile_id'] !== null) {
-                        $store->write('INSERT INTO marketing_subsplash_profiles (audience_id,remote_id,run_key) VALUES (?,?,?) ON DUPLICATE KEY UPDATE
-                            profile_ciphertext=IF(run_key=VALUES(run_key),profile_ciphertext,NULL),reason=IF(run_key=VALUES(run_key),reason,\'\'),run_key=VALUES(run_key)', [$store->audienceId,$gift['profile_id'],$settings['run_key']]);
+                        $id = $gift['profile_id'];
+                        $donors[$id] ??= [];
+                        $owner = $row['_embedded']['profile'];
+                        if ($gift['amount']===null || !in_array($owner['status']??'active',['active','archived','gdpr'],true)) continue;
+                        $identity = subsplashDonorIdentity($owner);
+                        if ($identity['email']!=='') $donors[$id] = subsplashCombineIdentities($donors[$id],$identity);
                     }
                 }
+                subsplashStageGiftProfiles($store,$settings['run_key'],$donors);
                 $seen = (int)$store->one('SELECT COUNT(*) n FROM marketing_subsplash_gifts WHERE audience_id=? AND run_key=?', [$store->audienceId,$settings['run_key']])['n'] - (int)$settings['first_total'];
                 if ($seen > $total || (!$rows && $seen < $total) || (count($rows)<100 && $seen<$total)) throw new SubsplashException('Subsplash returned an incomplete page. Existing history is unchanged.');
                 if ($seen===$total && $settings['phase']==='donations') {

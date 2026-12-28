@@ -4,16 +4,16 @@ $dashboardParams = givingDashboardParams($givingWindow);
 if (($_GET['trend_basis'] ?? '') === 'gross') $dashboardParams['trend_basis'] = $dashboardParams['payment_basis'] = 'gross';
 $reviewParams = $dashboardParams + ['review'=>'unmatched'];
 $period = $givingWindow['start']->format('M j, Y').' – '.$givingWindow['end']->format('M j, Y');
-$issues = [
-    'merged'=>['Merged profile','Subsplash still lists the old profile on these gifts. They will reconnect automatically when Subsplash confirms the new owner.'],
-    'gdpr'=>['Deleted in Subsplash','The donor deleted their account. These gifts stay unlinked to protect their privacy.'],
-    'restricted'=>['Restricted profile','Subsplash has not made this profile available for matching. Check its status in Subsplash.'],
-    'deleted'=>['Deleted Connection','MessageMonkey respects deleted Connections and will not recreate them automatically.'],
-    'erased'=>['Deleted email address','MessageMonkey blocks automatic recreation after permanent deletion.'],
-    'conflict'=>['Shared email address','Another linked donor supplied the same new address. Verify the profiles in Subsplash and sync again.'],
-    'incomplete'=>['Connection unavailable','Check required audience fields and any restrictions on deleted email addresses.'],
-    'missing'=>['No donor profile','Subsplash supplied no usable donor profile for these gifts. Check the original donations in Subsplash.'],
-    'unknown'=>['Unconfirmed owner','The last sync could not link these gifts to a Connection. Check the original donations in Subsplash after the next sync.'],
+$explanations = [
+    'merged'=>'Subsplash still lists the old profile on these gifts. They will reconnect automatically when Subsplash confirms the new owner.',
+    'gdpr'=>'Subsplash did not provide enough consistent information to identify this donor. Check the gift and donor details in Subsplash.',
+    'restricted'=>'Subsplash has not made this profile available for matching. Check its status in Subsplash.',
+    'deleted'=>'MessageMonkey respects deleted Connections and will not recreate them automatically.',
+    'erased'=>'Sync cannot recreate a deleted Connection. Gifts can match a new Connection after the donor signs up again and confirms the same email address.',
+    'conflict'=>'Another linked donor supplied the same new address. Verify the profiles in Subsplash and sync again.',
+    'incomplete'=>'Check required audience fields and any restrictions on deleted email addresses.',
+    'missing'=>'Subsplash supplied no usable donor profile for these gifts. Check the original donations in Subsplash.',
+    'unknown'=>'The last sync could not link these gifts to a Connection. Check the original donations in Subsplash after the next sync.',
 ];
 ?>
 <div class="analytics-workspace giving-review">
@@ -61,7 +61,8 @@ $issues = [
         </dl>
         <?php if ($r['profile']):
             $first = $r['rows'][0];
-            [$label,$detail] = $issues[$first['issue']] ?? $issues['unknown']; ?>
+            $label = givingUnmatchedLabel($first['issue']);
+            $detail = $explanations[$first['issue']] ?? $explanations['unknown']; ?>
             <h3><?= $h($label) ?><?= $first['id']?' · Profile '.$h($first['profile_id'] ?? '#'.$first['id']):'' ?></h3>
             <p><?= $h($detail) ?></p>
         <?php endif; ?>
@@ -88,10 +89,10 @@ $issues = [
             <tbody>
             <?php foreach ($r['rows'] as $row):
                 $profileLabel = $row['id'] ? ($row['profile_id'] ?? '#'.$row['id']) : 'No profile';
-                $label = ($issues[$row['issue']] ?? $issues['unknown'])[0]; ?>
+                $label = givingUnmatchedLabel($row['issue']); ?>
                 <tr>
                     <td class="giving-text"><?= $h($profileLabel) ?></td>
-                    <td><?= $h($label) ?></td>
+                    <td class="giving-unmatched-donor"><?= $h($label) ?></td>
                     <td><?= $h(audienceProfileDate($row['donated_at'])) ?></td>
                     <td class="currency-cell"><?= number_format($row['gifts']) ?></td>
                     <td class="currency-cell"><?= givingUsd((int)$row['net']) ?></td>

@@ -1140,7 +1140,7 @@
       ]
     },
     "dashboard.php": {
-      "sha256": "84cce63e22338107a09526598cb567158eb8a4b4b156d37fd8245d1b3f382c9a",
+      "sha256": "962d5e97555cd1029143032f8a0aaab27df4c6a48e177f08dd6b8f78bc74a4f0",
       "controls": [
         {
           "kind": "a",
@@ -1209,6 +1209,11 @@
         {
           "kind": "a",
           "label": "View List",
+          "href": ""
+        },
+        {
+          "kind": "a",
+          "label": "Event Day for",
           "href": ""
         },
         {
@@ -1843,7 +1848,7 @@
       ]
     },
     "edit_task.php": {
-      "sha256": "656f4eea432f1e600957692e92cdd98009954bfc6a265b3c7fa7aa31f86b5e86",
+      "sha256": "86253dbb2345a6dfa3a0cc012282078afe9c64aed2338989fdf2b2e3890ea656",
       "controls": [
         {
           "kind": "a",
@@ -2865,7 +2870,7 @@
       ]
     },
     "outbound_mail.php": {
-      "sha256": "ad7c58973b0db3cf55aaa94c8c99de4e590c3aa24a5335d6db2e1c493b5f5fe4",
+      "sha256": "d28c4a7b08d2c01e36fdc9052cfb0b0d155da8ea91cdf806144983f5df60ab42",
       "controls": [
         {
           "kind": "h2",
@@ -4027,7 +4032,7 @@
       ]
     },
     "search.php": {
-      "sha256": "b2bcf0ef47bc06a246c1c23f1a9f076b47b9560c7da7dff1f8f6b30372d13077",
+      "sha256": "535e51af3d644469e9ad2548b8e677b79c7235a998e25e731f2fe829df0cbd9b",
       "controls": [
         {
           "kind": "h1",
@@ -4388,7 +4393,7 @@
       ]
     },
     "tasks.php": {
-      "sha256": "f30569904254b341a98318abcdc0eb583cda40ee37f9cc22050cd481f4123607",
+      "sha256": "1f5a4ba604c766d887cda9293cab4b6d0e474c12eb76c57d0854a0b86983f722",
       "controls": [
         {
           "kind": "h1",
@@ -4705,7 +4710,7 @@
       ]
     },
     "view_contact.php": {
-      "sha256": "e3cc41cda57cd431da0794ae52db8672734910f32323d1395b78ae390cbe1990",
+      "sha256": "5d94748be399bcbf676f7754f2d13c0eedf0bfe2f20c11b170f0248df31960dd",
       "controls": [
         {
           "kind": "h1",
@@ -4733,8 +4738,18 @@
       ]
     },
     "view_engagement.php": {
-      "sha256": "61ffb8ba67ac7cfda7b032152c260623308259ca189a98cb7067162682d807de",
+      "sha256": "880651f2e1478e645047b9c5f24cb45132a9b6a49794f99afa758d99621ccb44",
       "controls": [
+        {
+          "kind": "a",
+          "label": "Full Engagement",
+          "href": ""
+        },
+        {
+          "kind": "a",
+          "label": "Event Day Mode",
+          "href": ""
+        },
         {
           "kind": "a",
           "label": "Add Chron Log Entry"
@@ -4751,11 +4766,6 @@
         {
           "kind": "a",
           "label": "Open Source Inquiry"
-        },
-        {
-          "kind": "h2",
-          "label": "Email Routing Marker",
-          "id": "engagement-routing-heading"
         },
         {
           "kind": "h2",
@@ -4795,10 +4805,6 @@
         {
           "kind": "a",
           "label": "View Tasks"
-        },
-        {
-          "kind": "a",
-          "label": "Assigned"
         },
         {
           "kind": "button",
@@ -4942,7 +4948,7 @@
       ]
     },
     "view_inquiry.php": {
-      "sha256": "b896041853a126669d35fe1b9d273568c85819264417ad32c7ca3c523aca9e72",
+      "sha256": "53468c7ffa417753fa07ebe6fcaad1c1e4550b30bf2ee2404f43deba665a2ca3",
       "controls": [
         {
           "kind": "a",
@@ -5072,7 +5078,7 @@
       ]
     },
     "view_organization.php": {
-      "sha256": "e3ab6cf86d8fe4ee89f91444bf74d927cd65f3fca86e0e3555700de6d431a0b2",
+      "sha256": "82fc38a86e5807978583ef4b9013d8036feedbed99325667d936c98f95d8192d",
       "controls": [
         {
           "kind": "h1",
@@ -5086,22 +5092,6 @@
         {
           "kind": "a",
           "label": "Add Chron Log Entry"
-        },
-        {
-          "kind": "a",
-          "label": "People"
-        },
-        {
-          "kind": "a",
-          "label": "Open Tasks"
-        },
-        {
-          "kind": "a",
-          "label": "Record a Conversation"
-        },
-        {
-          "kind": "a",
-          "label": "Read Activity"
         },
         {
           "kind": "h2",
@@ -5158,7 +5148,7 @@
       ]
     },
     "view_speaker.php": {
-      "sha256": "ce90766c9b04f0c3b46ffe11ecfc9274ecf1a947ab4f3cee92e718a2ed79f60c",
+      "sha256": "2f16b82614c67da2794380eef5728dd80ae1102be4850c044f97277204d5c711",
       "controls": [
         {
           "kind": "a",

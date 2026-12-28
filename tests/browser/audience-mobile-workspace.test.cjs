@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {execFileSync} = require('node:child_process');
 const engines = require(process.env.DNR_PLAYWRIGHT_MODULE || 'playwright');
+const {visualDifference} = require('./helpers/visual-difference.cjs');
 const root = path.resolve(__dirname, '../..');
 const work = path.join(root, 'tmp/mm-mobile-workspace');
 fs.mkdirSync(work, {recursive:true});
@@ -38,18 +39,6 @@ const settle = async page => {
 const desktopGeometry = page => page.locator('.audience-topbar,.audience-page-heading,.audience-page-body,.template-gallery,.campaign-list-table,[data-people-table]').evaluateAll(nodes => nodes.map(node => {
     const r=node.getBoundingClientRect();return [node.className,...[r.x,r.y,r.width,r.height].map(value=>Math.round(value*100)/100)];
 }));
-// Resizing can change a few antialiased border pixels. Compare decoded pixels
-// with a 0.01% allowance, plus the exact desktop geometry and cleanup checks.
-const visualDifference = (page, a, b) => page.evaluate(async ({a,b}) => {
-    const decode = async data => {
-        const image=new Image();image.src='data:image/png;base64,'+data;await image.decode();
-        const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;
-        const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);return ctx.getImageData(0,0,image.width,image.height).data;
-    };
-    const left=await decode(a),right=await decode(b);let changed=0;
-    for(let i=0;i<left.length;i+=4)if(left[i]!==right[i]||left[i+1]!==right[i+1]||left[i+2]!==right[i+2])changed++;
-    return changed/(left.length/4);
-},{a:a.toString('base64'),b:b.toString('base64')});
 
 (async () => {
     let layouts = 0;
@@ -269,6 +258,7 @@ const visualDifference = (page, a, b) => page.evaluate(async ({a,b}) => {
                 const original=await page.screenshot({animations:'disabled'});baseline=false;
                 assert.deepEqual(await desktopGeometry(page),geometry,`${current} desktop geometry matches the existing UI`);
                 if(!actual.equals(original)){fs.writeFileSync(path.join(work,`${engine}-desktop-${current}.png`),actual);fs.writeFileSync(path.join(work,`${engine}-baseline-${current}.png`),original);}
+                // Resizing can change a few antialiased border pixels. Allow 0.01% with exact geometry.
                 assert.ok(await visualDifference(page,actual,original)<=0.0001,`${current} desktop appearance matches the existing UI`);
             }
             console.log(`${engine}: mobile interactions and desktop comparisons completed`);

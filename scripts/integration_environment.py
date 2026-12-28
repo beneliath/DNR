@@ -495,10 +495,12 @@ def main():
                 subprocess.run(['bash', '-E', '-c', 'trap \'echo "HTTP assertion failed at line $LINENO" >&2\' ERR; source tests/http_authenticated_test.sh'], cwd=ROOT, env=env, check=True)
                 return
             if reimbursements_only:
-                subprocess.run(compose + ['exec', '-T', '-u', 'www-data',
-                    '-e', 'DNR_INTEGRATION_TEST=1', '-e', 'DNR_INTEGRATION_TARGET=disposable',
-                    '-e', 'DNR_TEST_SOURCE_DIR=/var/www/html',
-                    'web', 'php', '-d', 'disable_functions=passthru,shell_exec,system,popen', '/opt/dnr/tests/reimbursement_workflow_http_integration_test.php'], cwd=ROOT, env=env, check=True)
+                for suite in ('reimbursement_account_name_integration_test.php', 'reimbursement_workflow_http_integration_test.php'):
+                    subprocess.run(compose + ['exec', '-T', '-u', 'www-data',
+                        '-e', 'DNR_INTEGRATION_TEST=1', '-e', 'DNR_INTEGRATION_TARGET=disposable',
+                        '-e', 'DNR_TEST_SOURCE_DIR=/var/www/html',
+                        'web', 'php', '-d', 'disable_functions=passthru,shell_exec,system,popen',
+                        '/opt/dnr/tests/' + suite], cwd=ROOT, env=env, check=True)
                 return
             if scanning_only:
                 subprocess.run(compose + ['up', '-d', '--no-build', '--wait', '--wait-timeout', '600', 'document-scanner'], cwd=ROOT, env=env, check=True)

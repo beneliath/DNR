@@ -71,12 +71,34 @@ import {wirePhoneNavigation} from './phone-navigation.mjs';
         measure();
     }
 
+    // Readiness links can land in the editor or the read-only engagement view.
+    if (document.querySelector('.edit-engagement-page, .view-engagement-page')) {
+        let timer;
+        const highlightReadiness = () => {
+            clearTimeout(timer);
+            document.querySelector('.readiness-highlight')?.classList.remove('readiness-highlight');
+            let target = document.getElementById(location.hash.slice(1));
+            if (!location.hash && new URLSearchParams(location.search).get('highlight') === 'confirmation_status') {
+                target = document.getElementById('confirmation_status');
+                if (!target?.getClientRects().length) return;
+            } else if (target?.id === 'event_address_line_1') {
+                target = target.closest('.engagement-location-section');
+            } else if (!target?.matches('#presentations-container, #engagement-contact-selector, #engagement-overview, #engagement-presentations, #engagement-contacts')) {
+                return;
+            }
+            if (!target) return;
+            target.classList.add('readiness-highlight');
+            timer = setTimeout(() => target.classList.remove('readiness-highlight'), 4000);
+        };
+        if (performance.getEntriesByType('navigation')[0]?.type === 'navigate') highlightReadiness();
+        window.addEventListener('hashchange', highlightReadiness);
+    }
+
     const filters = document.querySelector('.task-focus');
     if (filters) {
         const tasks = document.querySelectorAll('#my-work .dashboard-task-list > li');
         const buttons = filters.querySelectorAll('[data-focus-tasks]');
         const status = filters.querySelector('[role="status"]');
-        filters.hidden = false;
         buttons.forEach(button => button.addEventListener('click', () => {
             const filter = button.dataset.focusTasks;
             buttons.forEach(other => other.setAttribute('aria-pressed', String(button === other)));

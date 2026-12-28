@@ -4877,13 +4877,11 @@ html body .register-button[disabled] {
   .email-status,
   .inquiry-stage-badge,
   .dashboard-status,
-  .dashboard-issue-count,
   .map-popup-status,
   .manual-role-badge,
   .manual-status-pill,
   .inquiry-priority,
   .task-priority-legend-item,
-  .dashboard-issue-tags span,
   .engagement-contact-count,
   .event-contact-roles > span,
   .recipient-role-list > span,
@@ -7595,3 +7593,27 @@ html body .action-icon-button[aria-busy="true"] :is(svg, .action-icon, img) { vi
 @media (prefers-reduced-motion: reduce) {
   html body :is(button, a, [role="button"])[aria-busy="true"]::before { animation: none; }
 }
+
+.record-shortcuts { margin: 12px 0 20px; }
+.record-shortcuts summary { cursor: pointer; color: var(--primary); font-weight: 650; padding-block: 8px; }
+.record-shortcuts .search-result-group li { grid-template-columns: minmax(0, 1fr) auto; }
+.record-shortcuts .search-result-group li span { grid-column: 1; }
+.record-shortcuts .record-favorite { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+html:not(.has-js) :is(.record-shortcuts, .record-favorite), .record-shortcuts [hidden] { display: none !important; }
+button.record-favorite:disabled { visibility: hidden; }
+button.record-favorite {
+    padding: 6px 10px;
+    min-height: 34px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    color: var(--primary);
+    font-size: .875rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+button.record-favorite:is(:hover, [aria-pressed=true]) { background: var(--primary-subtle); border-color: var(--primary); }
+.breadcrumb .record-favorite { margin-inline-start: auto; }
+.global-search-form select { max-width: 100%; }
+.global-search-form label { min-width: 0; }
+.search-pagination { flex-wrap: wrap; }

@@ -124,7 +124,7 @@ $templateLabel = $isInquiryMessage
         <a href="<?php echo $isInquiryMessage ? 'inquiries.php' : 'engagements.php'; ?>"><?php echo $isInquiryMessage ? 'Booking Pipeline' : 'Engagements'; ?></a><span aria-hidden="true">/</span>
         <a href="<?php echo htmlspecialchars($parentUrl, ENT_QUOTES, 'UTF-8'); ?>"><?php echo $parentLabel; ?> Details</a><span aria-hidden="true">/</span>
         <span>Outbound Message</span>
-    </nav>
+    <?php $record_ref = $parentUnavailable ? null : 'mail:' . (int) $messageId; include __DIR__ . '/templates/record_favorite.php'; ?></nav>
     <header class="page-heading">
         <div>
             <p class="eyebrow">Outbound Correspondence</p>
