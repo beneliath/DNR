@@ -22,6 +22,13 @@ const snapshot=page=>page.evaluate(()=>{
   baseline=true;await page.goto('http://shell.test/audience.php?view=home');await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));const original=await snapshot(page);
   baseline=false;await page.reload();await page.waitForFunction(()=>document.documentElement.dataset.mmUiStandards==='1');await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   assert.deepEqual(await snapshot(page),original,'Shared content standards must preserve every shell control and logo');checks++;
+  const avatar=await page.locator('.audience-account img').first().evaluate(img=>{
+   const s=getComputedStyle(img),rect=img.getBoundingClientRect();
+   return [rect.width,rect.height,s.borderRadius,s.borderWidth,s.borderStyle,s.borderColor];
+  });
+  const size=width<=860?30:40;
+  assert.deepEqual(avatar.slice(0,5),[size,size,'50%','1px','solid'],'The profile ring fits inside the circular picture');checks++;
+  assert(avatar[5].match(/\d+/g).every(channel=>Number(channel)>=210),'The profile ring stays light in both themes');checks++;
   const logo=page.locator('.audience-brand img[data-theme-logo]');
   assert.equal(await page.locator('#audience-sidebar a[href="dashboard.php"]').count(),0,'The sidebar does not duplicate the dashboard link');checks++;
   assert.equal(await logo.isVisible(),width>860,'The MOED logo takes the place of the desktop label');checks++;
