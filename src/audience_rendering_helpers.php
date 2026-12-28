@@ -209,6 +209,10 @@ function audienceNavIcon(string $name): void
         'grip' => '<g fill="currentColor" stroke="none"><circle cx="9" cy="5" r="2"/><circle cx="15" cy="5" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="19" r="2"/><circle cx="15" cy="19" r="2"/></g>',
         'home' => '<path d="m3 10 9-7 9 7v11h-6v-7H9v7H3Z"/>',
         'mail' => '<rect x="3" y="5" width="18" height="14" rx="1"/><path d="m3 6 9 7 9-7"/>',
+        'mail-alert' => '<rect x="3" y="5" width="18" height="14" rx="1"/><path d="m3 6 9 7 9-7"/>'
+            . '<circle cx="18.5" cy="17" r="5.5" fill="currentColor" stroke="var(--audience-surface)" stroke-width="1"/>'
+            . '<path d="M18.5 14.4v3.2" stroke="var(--audience-surface)" stroke-linecap="round" stroke-width="1.8"/>'
+            . '<circle cx="18.5" cy="20" r="1" fill="var(--audience-surface)" stroke="none"/>',
         'mail-off' => '<path stroke-linecap="round" d="M2 2l20 20M9 5h11a1 1 0 0 1 1 1v10M17 19H4a1 1 0 0 1-1-1V6m0 0 9 7m3-2 6-5"/>',
         'mail-check' => '<path d="M21 11V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h6M4 6l8 6 8-6m-6 11 3 3 5-6"/>',
         'send' => '<path d="M21.5 2.5 3 10a.6.6 0 0 0 0 1.1l7 2.9 2.9 7a.6.6 0 0 0 1.1 0zM10 14 21.5 2.5"/>',

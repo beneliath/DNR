@@ -83,7 +83,7 @@ try {
     subsplashExpect(count($dayGifts['gifts'])===3 && $dayGifts['net']==='$1,019.50' && $dayGifts['known']===1
         && count(array_unique(array_column($dayGifts['gifts'],'donation_id')))===3
         && count($grossGifts['gifts'])===1 && $grossGifts['gross']==='$11.00'
-        && $grossGifts['gifts'][0]===['contact_id'=>$ids[0],'donation_id'=>$syncedGiftId,'recurring'=>false,'manually_recurring'=>false,'manual_frequency'=>null,'thanked'=>false,'no_email'=>false,'unmatched'=>false,'name'=>'Preserved','timestamp'=>'Jan 1, 2026, 10:00:00 AM UTC',
+        && $grossGifts['gifts'][0]===['contact_id'=>$ids[0],'donation_id'=>$syncedGiftId,'recurring'=>false,'manually_recurring'=>false,'manual_frequency'=>null,'thanked'=>false,'no_email'=>false,'cleaned'=>false,'unmatched'=>false,'name'=>'Preserved','timestamp'=>'Jan 1, 2026, 10:00:00 AM UTC',
             'method'=>'Unknown','net'=>'$10.25','gross'=>'$11.00','lifetime'=>'$1,019.50'],
         'The daily and monthly gift lists preserve duplicates, contact links, gross coverage and lifetime net giving.');
     $priorGift=givingTrendGifts($s,givingWindow([],$now),'2025-12-01','net')['gifts'][0];
@@ -154,6 +154,9 @@ try {
     $badges = array_column($marchGifts['gifts'],'thanked','contact_id');
     subsplashExpect($badges[$ids[0]] && !$badges[$ids[1]] && $badges[$ids[3]],
         'Gift badges use verified outbound donor mail, including repeat recipients and excluding incoming replies.');
+    $cleaned = array_column($marchGifts['gifts'],'cleaned','contact_id');
+    subsplashExpect(!$cleaned[$ids[0]] && !$cleaned[$ids[1]] && $cleaned[$ids[3]],
+        'A cleaned address is flagged even on thanked gifts, while an unsubscribed address is not.');
     $twoDays = givingWindow(['range'=>'custom','start'=>'2026-03-07','end'=>'2026-03-08'],$march);
     $earlierGifts = givingTrendGifts($s,$twoDays,'2026-03-07','net');
     $earlier = array_column($earlierGifts['gifts'],'thanked','contact_id');
@@ -193,9 +196,17 @@ try {
     }
     $previousStatus=$s->person($ids[1])['email_status'];
     $s->write("UPDATE marketing_contacts SET email_status='cleaned' WHERE id=?",[$ids[1]]);
+    $updatedGifts = array_column(givingTrendGifts($s,$day,'2026-03-08','net')['gifts'],null,'contact_id');
+    subsplashExpect($updatedGifts[$ids[1]]['cleaned'] && !$updatedGifts[$ids[1]]['no_email'] && !$updatedGifts[$ids[1]]['thanked'],
+        'Existing gifts reflect the current cleaned address separately from a missing address or a thank-you.');
     $hiddenCleaned=givingDashboard($s,$day);
     $showCleaned=givingWindow(['hide_cleaned'=>'0','range'=>'custom','start'=>'2026-03-08','end'=>'2026-03-08'],$march);
     $visibleCleaned=givingDashboard($s,$showCleaned);
+    $assertUnthanked($marchGifts,[]); // A previously opened segment also follows the new status.
+    $cleanedOnly = givingTrendGifts($s,$showCleaned,'2026-03-08','net');
+    subsplashExpect($cleanedOnly['unthanked_url']===null && $cleanedOnly['unthanked_count']===0 && $cleanedOnly['net']===$marchGifts['net']
+        && count($cleanedOnly['gifts'])===count($marchGifts['gifts']),
+        'Only cleaned donors need thanks. Keep all gifts and hide Segment Unthanked even when the dashboard includes cleaned donors.');
     subsplashExpect($day['hideCleaned'] && !$showCleaned['hideCleaned'] && $showCleaned['hideNoEmail']
         && !isset(givingDashboardParams($showCleaned)['hide_cleaned'])
         && $hiddenCleaned['cohorts']['needs_thanks']===[] && $hiddenCleaned['donorShares']['needs_thanks']===0.0
@@ -233,9 +244,10 @@ try {
     $sendThanks('2026-04-10 11:59:59');
     $sendThanks('2026-04-10 12:00:00');
     $detail = givingTrendGifts($s,$april,'2026-04-10','net');
-    subsplashExpect(array_column($detail['gifts'],'thanked')===[false,false],
-        'Thank-you mail must be strictly later than the posted gift.');
-    $assertUnthanked($detail,[$donor]);
+    subsplashExpect(array_column($detail['gifts'],'thanked')===[false,false] && $detail['unthanked_url']===null,
+        'The cleaned donor remains unthanked until a later email, but is excluded from the segment.');
+    $s->write("UPDATE marketing_contacts SET email_status='non-subscribed' WHERE id=?",[$donor]);
+    $assertUnthanked(givingTrendGifts($s,$april,'2026-04-10','net'),[$donor]);
     $sendThanks('2026-04-11 14:00:00');
     $detail = givingTrendGifts($s,$april,'2026-04-10','net');
     $complete = givingDashboard($s,$april);
@@ -281,6 +293,7 @@ try {
     $detail = givingTrendGifts($s,$later,'2026-04-12','net');
     subsplashExpect(array_column($detail['gifts'],'thanked')===[false,false,true,true],
         'Gifts at and after the send time still need thanks even on the same day.');
+    subsplashExpect($detail['unthanked_count']===1, 'Two unthanked gifts from the same donor count once on the button.');
     $assertUnthanked($detail,[$donor]);
     $sendThanks('2026-04-13 12:00:00');
     subsplashExpect(array_column(givingTrendGifts($s,$later,'2026-04-12','net')['gifts'],'thanked')===[true,true,true,true],
@@ -817,10 +830,20 @@ subsplashQueue($s,false);$finish();
 $linkedId=static fn(int $number)=>(int)$s->one('SELECT contact_id FROM marketing_subsplash_profiles WHERE audience_id=? AND remote_id=?',
     [$s->audienceId,subsplashFixtureId($number)])['contact_id'];
 $missingId=$linkedId(10);
-$withoutEmail=array_filter(givingTrendGifts($s,$allWindow,'2026-11-01','net')['gifts'],static fn($gift)=>$gift['no_email']);
-subsplashExpect(count($withoutEmail)===4 && count(array_unique(array_column($withoutEmail,'contact_id')))===3
-    && count(array_filter($withoutEmail,static fn($gift)=>$gift['contact_id']===$missingId))===2,
-    'The gift list marks every gift from a known donor without email, including repeated gifts.');
+$showAll = givingWindow(['hide_no_email'=>'0','hide_cleaned'=>'0'],$allWindow['now']);
+foreach (['net','gross'] as $basis) {
+    $mixedGifts = givingTrendGifts($s,$showAll,'2026-11-01',$basis);
+    $eligible = array_filter($mixedGifts['gifts'],static fn($gift)=>$gift['donation_id']!==null
+        && !$gift['thanked'] && !$gift['no_email'] && !$gift['cleaned']);
+    $eligibleIds = array_values(array_unique(array_column($eligible,'contact_id')));
+    $assertUnthanked($mixedGifts,$eligibleIds);
+    subsplashExpect($mixedGifts['unthanked_count']===count($eligibleIds),
+        "The $basis button count matches the distinct donors in the filtered Connections list.");
+    $withoutEmail=array_filter($mixedGifts['gifts'],static fn($gift)=>$gift['no_email']);
+    subsplashExpect(count($withoutEmail)===4 && count(array_unique(array_column($withoutEmail,'contact_id')))===3
+        && count(array_filter($withoutEmail,static fn($gift)=>$gift['contact_id']===$missingId))===2,
+        'The gift list marks every gift from a known donor without email, including repeated gifts.');
+}
 $missingPerson=$s->person($missingId);
 subsplashExpect(count(array_unique(array_map($linkedId,[10,11,12])))===3 && $missingPerson['email']===null
     && $missingPerson['email_status']==='no_email_address' && $missingPerson['first_name']==='Example' && $missingPerson['last_name']==='Donor'
