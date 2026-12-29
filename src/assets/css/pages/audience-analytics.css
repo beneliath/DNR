@@ -417,7 +417,12 @@ html.dark-mode .giving-method-cash{--method-color:#ff5072}
 .giving-method-unknown{--method-color:#9296a5}
 .giving-method-chart svg{grid-column:1/-1;width:min(56%,210px);margin:0 auto 10px;overflow:visible}
 .giving-method-chart svg a{stroke:var(--method-color);cursor:pointer}
-.giving-method-chart a:not(.is-highlighted) g{transform:none}
+/* WebKit falls back to the SVG translate attribute for transform:none.
+   Give both ends of the transition explicit positions in SVG units. */
+.giving-method-chart g{transform:translate(0,0)}
+.giving-method-chart .is-highlighted g{
+  transform:translate(calc(var(--method-dx) * 1px),calc(var(--method-dy) * 1px))
+}
 .giving-method-chart:has(.is-highlighted) svg a:not(.is-highlighted){opacity:.6}
 .giving-method-chart .is-highlighted path{stroke-width:2.5}
 @media(prefers-reduced-motion:no-preference){
