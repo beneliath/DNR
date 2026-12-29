@@ -80,7 +80,7 @@ function reimbursementCenterH(mixed $value): string { return htmlspecialchars((s
 <?php if ($editingCenter): ?><input type="hidden" name="id" value="<?= (int) $editingCenter['id'] ?>"><input type="hidden" name="version" value="<?= reimbursementCenterH($formValues['version']) ?>"><?php endif; ?>
 <label>COA Number <input type="text" name="coa_number" maxlength="20" required value="<?= reimbursementCenterH($formValues['coa_number']) ?>"></label>
 <label>Description <input type="text" name="description" maxlength="120" required value="<?= reimbursementCenterH($formValues['description']) ?>"></label>
-<div class="reimbursement-actions"><button class="save-button" type="submit" data-pending-reminder="cost-center"><?= $editingCenter ? 'Save Account' : 'Add Account' ?></button><?php if ($editingCenter): ?><a class="button-secondary" href="<?= reimbursementCenterH($listUrl) ?>">Cancel</a><?php endif; ?></div>
+<div class="reimbursement-actions"><?php if ($editingCenter): ?><a data-button="tertiary" class="button-secondary" href="<?= reimbursementCenterH($listUrl) ?>">Cancel</a><?php endif; ?><button class="save-button" type="submit" data-pending-reminder="cost-center"><?= $editingCenter ? 'Save Account' : 'Add Account' ?></button></div>
 </form></section>
 <section class="reimbursement-account-section reimbursement-account-list">
 <div class="list-controls reimbursement-account-search directory-list-controls">
@@ -100,7 +100,7 @@ function reimbursementCenterH(mixed $value): string { return htmlspecialchars((s
             <?php if ($search !== ''): ?><a class="clear-search" href="<?= reimbursementCenterH($listLink(['q' => null])) ?>">Clear</a><?php endif; ?>
             <button type="submit" class="button-secondary" data-pending-reminder="list-search">Search</button>
         </form>
-        <a class="button-secondary" href="reimbursement_cost_centers.php">Clear Filters</a>
+        <a data-button="tertiary" class="button-secondary" href="reimbursement_cost_centers.php">Clear Filters</a>
     </div>
 </div>
 <?php if ($search !== ''): ?><p class="result-context">Showing accounts matching “<?= reimbursementCenterH($search) ?>”.</p><?php endif; ?>

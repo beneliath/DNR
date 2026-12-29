@@ -334,7 +334,7 @@ $exportQuery = http_build_query(array_filter([
             <label><span class="visually-hidden">Next Action Due</span><select name="timing" aria-label="Next Action Due"><option value="">Next Action Due</option><option value="overdue"<?php echo $timing === 'overdue' ? ' selected' : ''; ?>>Overdue</option><option value="today"<?php echo $timing === 'today' ? ' selected' : ''; ?>>Due Today</option><option value="next_7_days"<?php echo $timing === 'next_7_days' ? ' selected' : ''; ?>>Next 7 Days</option><option value="unscheduled"<?php echo $timing === 'unscheduled' ? ' selected' : ''; ?>>No Action Due Date</option><option value="missing_action"<?php echo $timing === 'missing_action' ? ' selected' : ''; ?>>Missing Next Action</option></select></label>
             <label><span class="visually-hidden">Stage</span><select name="view" aria-label="Stage"><option value="active"<?php echo $view === 'active' ? ' selected' : ''; ?>>Stage</option><option value="booked"<?php echo $view === 'booked' ? ' selected' : ''; ?>>Booked</option><option value="declined"<?php echo $view === 'declined' ? ' selected' : ''; ?>>Declined</option><option value="all"<?php echo $view === 'all' ? ' selected' : ''; ?>>All Stages</option><option value="archived"<?php echo $view === 'archived' ? ' selected' : ''; ?>>Archived</option></select></label>
             <button type="submit" class="visually-hidden inquiry-filter-submit">Apply Filters</button>
-            <a href="inquiries.php" class="button-secondary">Clear Filters</a>
+            <a data-button="tertiary" href="inquiries.php" class="button-secondary">Clear Filters</a>
         </div>
     </form>
 
@@ -384,8 +384,8 @@ $exportQuery = http_build_query(array_filter([
                                             <input name="stage_reason" maxlength="1000" placeholder="Add a reason">
                                         </label>
                                         <div class="app-popover-actions">
-                                            <button type="button" class="button-secondary" data-disclosure-popover-close>Cancel</button>
-                                            <button type="submit" class="save-button">Update Stage</button>
+                                            <button data-button="tertiary" type="button" class="button-secondary" data-disclosure-popover-close>Cancel</button>
+                                            <button data-pending-reminder="inquiry-stage-<?= (int) $inquiry['id'] ?>" type="submit" class="save-button">Update Stage</button>
                                         </div>
                                     </form>
                                 </details>

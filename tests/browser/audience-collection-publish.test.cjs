@@ -25,7 +25,7 @@ try{for(const dark of [false,true])for(const width of [390,1600]){
     });
     const go=()=>page.goto('https://collection.test/audience.php?view=form&id=7');
     const publish=page.locator('[data-open-dialog="collection-publish"]'),dialog=page.locator('#collection-publish');
-    await go();assert.equal(await publish.evaluate(button=>getComputedStyle(button).animationName),'brand-save-blink');checks++;
+    await go();assert.equal(await publish.evaluate(button=>getComputedStyle(button).getPropertyValue('--btn-kind')), 'pending');checks++;
     const back=page.getByRole('link',{name:'Back to Forms',exact:true});assert.equal(await back.getAttribute('href'),'audience.php?view=forms');
     assert(await back.evaluate(button=>button.getBoundingClientRect().right<=document.querySelector('.collection-editor-logo').getBoundingClientRect().left));checks+=2;
     await publish.click();await dialog.waitFor({state:'visible'});

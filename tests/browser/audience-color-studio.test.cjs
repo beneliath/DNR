@@ -34,7 +34,7 @@ const html=execFileSync('php',['tests/browser/audience-tag-actions-fixture.php',
    assert.equal(geometry.cancel.height,geometry.apply.height,'Cancel and Apply have equal heights');
    assert(geometry.scroll<=geometry.width+1,'Studio fits the viewport');
    const apply=dialog.locator('.color-studio-apply');await dialog.locator('.color-studio-hex').fill('#123456');
-   assert.equal(await apply.evaluate(n=>getComputedStyle(n).animationName),'color-studio-apply-blink');
+   assert.equal(await apply.evaluate(n=>getComputedStyle(n).getPropertyValue('--btn-kind')), 'pending');
    assert.equal(await field.inputValue(),original,'Previewing does not save a color');
    await page.emulateMedia({reducedMotion:'reduce'});
    assert.equal(await apply.evaluate(n=>getComputedStyle(n).animationName),'none');
@@ -72,6 +72,6 @@ const html=execFileSync('php',['tests/browser/audience-tag-actions-fixture.php',
    assert.equal(await picker.locator('.color-studio-brand').count(),5,'Real designer exposes the shared account palette');
    await picker.getByRole('button',{name:'Cancel',exact:true}).click();assert.deepEqual(errors,[]);await page.close();
   }
-  console.log('Color studio passed full-app desktop/mobile and light/dark checks: aligned swatch/hex, compact field, equal footer buttons, staged Apply blink, reduced motion, and no writes. Real designer toolbar, Strikethrough, font preview, and Brand Kit palette also passed.');
+  console.log('Color studio passed full-app desktop/mobile and light/dark checks: aligned swatch/hex, compact field, equal footer buttons, steady Apply reminder, reduced motion, and no writes. Real designer toolbar, Strikethrough, font preview, and Brand Kit palette also passed.');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

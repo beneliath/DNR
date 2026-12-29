@@ -12,8 +12,13 @@
                 : control.multiple ? Array.from(control.selectedOptions, option => option.value) : control.value]));
         const saved = values();
         let previous = null;
+        let recovered;
+        profileForm.addEventListener('pending-recovery', event => {
+            recovered = event.detail;
+            updateProfileDirty();
+        });
         updateProfileDirty = function () {
-            const dirty = profileForm.dataset.profileUnsaved === '1' || values() !== saved;
+            const dirty = recovered ?? (profileForm.dataset.profileUnsaved === '1' || values() !== saved);
             saveButtons.forEach(button => button.classList.toggle('profile-save-unsaved', dirty));
             if (dirtyStatus && dirty !== previous) dirtyStatus.textContent = dirty ? 'Unsaved profile changes.' : 'All profile changes saved.';
             previous = dirty;

@@ -226,17 +226,6 @@
         .audit-page-size {
             margin-left: auto;
         }
-        .filter-button {
-            display: inline-block;
-            padding: 8px 14px;
-            border-radius: 4px;
-            background: var(--button-neutral-color);
-            color: #fff;
-            text-decoration: none;
-        }
-        .filter-button.active {
-            background-color: var(--button-edit-color) !important;
-        }
         .audit-table-wrapper {
             overflow-x: auto;
         }

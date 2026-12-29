@@ -19,9 +19,9 @@ document.querySelector('#run').onclick=async()=>{
   expect(!!dialog.querySelector('.color-studio-dropper'),'Custom dropper is always available');
   expect(!apply.classList.contains('color-studio-unsaved'),'Opening the picker does not mark a color as unsaved');
   hex.value='#123456';hex.dispatchEvent(new Event('input'));
-  expect(input.value==='#3261b5'&&apply.classList.contains('color-studio-unsaved'),'New color previews without changing the saved input and blinks Apply');
-  expect(getComputedStyle(apply).animationName==='color-studio-apply-blink'||matchMedia('(prefers-reduced-motion:reduce)').matches,'Unsaved Apply has the requested outline animation');
-  dialog.querySelector('[aria-label="Brand Kit Link: #3261B5"]').click();expect(!apply.classList.contains('color-studio-unsaved'),'Returning to the original color clears the blinking outline');
+  expect(input.value==='#3261b5'&&apply.classList.contains('color-studio-unsaved'),'New color previews without changing the saved input and marks Apply as pending');
+  expect(getComputedStyle(apply).getPropertyValue('--btn-kind')==='pending','Unsaved Apply has the shared pending indicator');
+  dialog.querySelector('[aria-label="Brand Kit Link: #3261B5"]').click();expect(!apply.classList.contains('color-studio-unsaved'),'Returning to the original color clears the pending indicator');
   hex.value='#123456';hex.dispatchEvent(new Event('input'));apply.click();await tick();
   expect(input.value==='#123456'&&new FormData(form).get('link')==='#123456','Apply updates the existing form field');
   dialog=open();hex=dialog.querySelector('.color-studio-hex');hex.value='bad!';hex.dispatchEvent(new Event('input'));dialog.querySelector('.color-studio-apply').click();

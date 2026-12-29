@@ -14,9 +14,9 @@
         <input type="hidden" name="body" value="">
         <p class="audience-help" data-briefing-disclosure hidden>Review the AI summary before saving. Anyone with access to this connection’s notes can read the saved briefing.</p>
         <div class="dialog-actions">
-            <button type="button" data-close-dialog>Close</button>
-            <button type="button" data-briefing-retry hidden>Try Again</button>
-            <button type="button" data-briefing-copy disabled><?php audienceNavIcon('copy'); ?> Copy to Clipboard</button>
+            <button data-button="tertiary" type="button" data-close-dialog>Close</button>
+            <button data-button="secondary" type="button" data-briefing-retry hidden>Try Again</button>
+            <button data-button="secondary" type="button" data-briefing-copy disabled><?php audienceNavIcon('copy'); ?> Copy to Clipboard</button>
             <button type="submit" class="primary" disabled>Save as Note</button>
         </div>
     </form>

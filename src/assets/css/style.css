@@ -292,24 +292,6 @@ header, footer {
   user-select: none;
 }
 
-.login-button {
-  background-color: var(--button-primary-color) !important;
-}
-
-.security-button {
-  background-color: var(--button-security-color) !important;
-}
-
-.danger-button {
-  background-color: var(--button-danger-color) !important;
-}
-
-/* Meaning-specific actions take precedence over their contextual button style. */
-.save-button,
-.button-save {
-  background-color: var(--button-save-color) !important;
-}
-
 .view-button,
 .button-view {
   background-color: var(--button-view-color) !important;
@@ -329,43 +311,11 @@ header, footer {
   background-color: var(--button-archive-color) !important;
 }
 
-.export-button {
-  background-color: var(--button-export-color) !important;
-}
-
-.sort-button.active,
-.filter-button.active {
-  background-color: var(--button-edit-color) !important;
-}
-
 .delete-button,
 .button-delete,
 .remove-contact-btn,
 .remove-presentation-btn {
   background-color: var(--button-delete-color) !important;
-}
-
-.cancel-button,
-.button-cancel,
-.login-cancel-button,
-.setup-2fa-cancel-button {
-  background-color: var(--button-cancel-color) !important;
-}
-
-.register-button,
-.button-add,
-.add-org-button,
-.add-contact-btn,
-.add-presentation-btn {
-  background-color: var(--button-add-color) !important;
-}
-
-.reset-password-button {
-  background-color: var(--button-reset-password-color) !important;
-}
-
-.reset-two-factor-button {
-  background-color: var(--button-reset-two-factor-color) !important;
 }
 
 .archive-status {

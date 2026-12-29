@@ -514,7 +514,7 @@ $task_digest_day_options = [
         <div class="action-buttons profile-actions">
             <div class="profile-save-actions">
                 <a href="engagements.php" class="cancel-button">Cancel</a>
-                <button type="submit" class="save-button" data-profile-save aria-describedby="profile-unsaved-status">Save Changes</button>
+                <button type="submit" class="save-button" data-profile-save data-pending-reminder="user-profile" aria-describedby="profile-unsaved-status">Save Changes</button>
                 <span class="sr-only" id="profile-unsaved-status" data-profile-unsaved-status aria-live="polite"></span>
             </div>
             <?php if ($account_security_access && (!empty($user['pending_email']) || (!empty($user['email']) && empty($user['email_verified_at'])))): ?>
@@ -538,7 +538,7 @@ $task_digest_day_options = [
             <form method="post" action="profile.php">
                 <?php echo csrfInput(); ?>
                 <input type="hidden" name="action" value="cancel_email_change">
-                <button type="submit" class="button-secondary">Cancel Pending Email Change</button>
+                <button data-button="destructive" type="submit" class="button-secondary">Cancel Pending Email Change</button>
             </form>
         <?php endif; ?>
         <form method="post" action="profile.php">

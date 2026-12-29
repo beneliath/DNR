@@ -197,20 +197,6 @@ html body .action-icon-button.cancel-engagement-button:hover:not(:disabled):not(
         .engagement-date-window .button-secondary {
             margin: 0;
             white-space: nowrap;
-            font-family: inherit;
-            font-size: 0.84rem;
-            font-weight: 620;
-            color: var(--text) !important;
-        }
-        @keyframes engagement-apply-blink {
-            0%, 49% { opacity: 1; box-shadow: 0 0 0 3px var(--primary); }
-            50%, 100% { opacity: .45; box-shadow: none; }
-        }
-        html body .engagement-date-window .engagement-apply-reminder {
-            background: var(--primary) !important;
-            border-color: var(--primary) !important;
-            color: #fff !important;
-            animation: engagement-apply-blink 1.2s steps(1, end) infinite;
         }
         @keyframes engagement-date-filter-blink {
             0%, 100% { outline-offset: 5px; }
@@ -223,7 +209,6 @@ html body .action-icon-button.cancel-engagement-button:hover:not(:disabled):not(
             animation: engagement-date-filter-blink 900ms ease-in-out 3;
         }
         @media (prefers-reduced-motion: reduce) {
-            html body .engagement-date-window .engagement-apply-reminder { animation: none; }
             .engagement-date-window.has-active-date-filter .date-picker-box { animation: none; }
         }
         @media (forced-colors: active) {
@@ -263,18 +248,6 @@ html body .action-icon-button.cancel-engagement-button:hover:not(:disabled):not(
         }
         .engagement-table tr:hover {
             background-color: var(--surface-hover);
-        }
-        .sort-button {
-            padding: 8px 15px;
-            background-color: var(--button-neutral-color);
-            color: white;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
-            display: inline-block;
-        }
-        .sort-button.active {
-            background-color: var(--button-edit-color) !important;
         }
         .action-buttons {
             display: inline-flex;
@@ -326,21 +299,23 @@ html body .action-icon-button.cancel-engagement-button:hover:not(:disabled):not(
 
 
 .engagement-controls .engagement-filter-group {
-    flex: 1 1 22rem;
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: center !important;
     min-width: 0;
 }
 .engagement-filter-options {
-    display: flex;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: max-content;
     align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
+    gap: 6px;
     min-width: 0;
-}
-.engagement-controls .sort-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    white-space: nowrap;
+    /* Keep the choices together on phones and leave room for keyboard focus. */
+    overflow-x: auto;
+    padding: 5px;
+    margin: -5px;
+    scroll-padding-inline: 5px;
 }
 .engagement-date-window :is(input[data-date-picker], .date-picker-box input) {
     height: 44px;
@@ -368,11 +343,10 @@ html body .action-icon-button.cancel-engagement-button:hover:not(:disabled):not(
     grid-area: lifecycle;
     justify-self: center;
     justify-content: center;
-    width: fit-content;
+    width: max-content;
     max-width: 100%;
     gap: 12px !important;
 }
-.engagements-page .engagement-filter-options { justify-content: center; gap: 6px; }
 .engagements-page .directory-search-control {
     grid-area: search;
     justify-self: end;
@@ -425,16 +399,6 @@ html body .action-icon-button.cancel-engagement-button:hover:not(:disabled):not(
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .engagements-page .engagement-date-window { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .engagement-controls .engagement-filter-group {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        gap: 8px !important;
-    }
-    .engagement-controls .engagement-filter-options {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        width: 100%;
-    }
     .engagements-page .engagement-controls { padding: 14px; }
 }
 @container engagement-list (max-width: 24rem) {

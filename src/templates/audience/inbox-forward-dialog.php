@@ -25,7 +25,7 @@ $forwardKey = $forwardFailed && is_string($_POST['forward_key'] ?? null) && preg
         <textarea id="inbox-forward-note" name="forward_note" rows="3" maxlength="<?= AUDIENCE_INBOX_INTERNAL_NOTE_MAX ?>"><?= $h($forwardNote) ?></textarea>
         <?php if($forwardRequirement!==null): ?><p class="inbox-error"><?= $h($forwardRequirement) ?></p><?php endif; ?>
         <?php if($forwardFailed): ?><p class="inbox-error" role="alert"><?= $h($error) ?></p><?php endif; ?>
-        <div class="form-actions"><button type="button" data-close-dialog>Cancel</button>
+        <div class="form-actions"><button data-button="tertiary" type="button" data-close-dialog>Cancel</button>
             <button type="submit" class="primary"<?= !$forwardUsers||$forwardRequirement!==null?' disabled':' data-forward-submit' ?>><?php $icon('forward'); ?>Forward Email</button>
         </div>
     </form>

@@ -14,7 +14,7 @@ function nav(file,match,archived,occurrence=0){
  return rendered;
 }
 const styles=['audience','audience-flows','audience-inbox','audience-designer','audience-campaign-list','audience-ui-standards','audience-mobile'];
-function html(body,dark){return '<!doctype html><html'+(dark?' class="dark-mode"':'')+'><head>'+styles.map(name=>`<link rel="stylesheet" href="/assets/css/pages/${name}.min.css">`).join('')+'</head><body class="audience-app" data-mm-workspace="workspace">'+body+'</body></html>';}
+function html(body,dark){return '<!doctype html><html'+(dark?' class="dark-mode"':'')+'><head>'+styles.map(name=>`<link rel="stylesheet" href="/assets/css/pages/${name}.min.css">`).join('')+'<link rel="stylesheet" href="/assets/css/buttons.min.css"></head><body class="audience-app" data-mm-workspace="workspace">'+body+'</body></html>';}
 const profile=execFileSync('php',['tests/browser/audience-tag-actions-fixture.php','admin','active','locked','2','','','contact'],{cwd:root,encoding:'utf8'});
 const profileControls=['<dialog id="person-action"','<dialog id="admin-unlock-dialog"','<details class="audience-menu primary"'].map(start=>{
  const tag=start.startsWith('<dialog')?'dialog':'details';
@@ -24,7 +24,7 @@ const profileControls=['<dialog id="person-action"','<dialog id="admin-unlock-di
 }).join('');
 (async()=>{const browser=await chromium.launch({headless:true});let checks=0;
 try{for(const dark of [false,true]){
- const page=await browser.newPage({viewport:{width:1500,height:1000}});let markup='';
+ const page=await browser.newPage({reducedMotion:'reduce',viewport:{width:1500,height:1000}});let markup='';
  await page.route('http://standards.test/**',route=>{const u=new URL(route.request().url());if(u.pathname.startsWith('/assets/')){const file=path.join(root,'src',u.pathname);return route.fulfill({body:fs.readFileSync(file),contentType:'text/css'});}return route.fulfill({contentType:'text/html',body:html(markup,dark)});});
  for(const archived of [false,true])for(const [file,match,occurrence]of[
   ['campaign-list-toolbar.php','campaign-archive-tabs',0],['flow-overview.php','flow-archive-tabs',0],['inbox.php','inbox-template-tabs',0],['list-status.php','Preference Center Views',0],['campaign-manager.php','campaign-plan-lifecycle-tabs',0],['campaign-manager.php','campaign-plan-lifecycle-tabs',1]
@@ -59,16 +59,16 @@ try{for(const dark of [false,true]){
   const titleSize=await font(dialog.locator('h2'));
   const controlSize=await font(confirm);
   assert.equal(await font(cancel),controlSize);
-  assert.equal(controlSize,width===320?'16px':'14.8px');
-  const left=await confirm.boundingBox(),right=await cancel.boundingBox();
-  assert.equal(right.x-left.x-left.width,width===320?8:16);
-  const hoverColor=dark?'rgb(19, 78, 74)':'rgb(204, 251, 241)';
+  assert.equal(controlSize,await menuItem.evaluate(el=>getComputedStyle(el).fontSize));
+  const left=await cancel.boundingBox(),right=await confirm.boundingBox();
+  assert.equal(right.x-left.x-left.width,10);
+  const hoverColor=dark?'rgb(57, 53, 96)':'rgb(238, 237, 255)';
   const background=locator=>locator.evaluate(el=>getComputedStyle(el).backgroundColor);
   await cancel.hover();
   assert.equal(await background(cancel),hoverColor);
   await page.mouse.move(0,0);
   await confirm.focus();
-  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
   assert(await cancel.evaluate(el=>el.matches(':focus-visible')));
   assert.equal(await background(cancel),hoverColor);
   await dialog.evaluate(el=>el.close());

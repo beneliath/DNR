@@ -122,9 +122,6 @@ html:has(.analytics-report-layout){scrollbar-gutter:stable}
 @media(max-width:540px){.analytics-dashboard .analytics-range-summary{padding-right:16px}}
 .analytics-dashboard .analytics-reference-filters{padding-bottom:0;margin-bottom:-14px}
 
-.analytics-range-actions>button.analytics-range-pending{animation:brand-save-blink 1.2s ease-in-out infinite;outline-offset:3px}
-.analytics-range-actions>button.analytics-range-pending:focus-visible{animation:none;outline:3px solid var(--audience-primary)}
-@media(prefers-reduced-motion:reduce){.analytics-range-actions>button.analytics-range-pending{animation:none;outline:3px solid var(--audience-primary)}}
 
 .analytics-interaction-locations{display:grid;gap:16px}
 .analytics-interaction-map-heading{margin-bottom:0!important;justify-content:space-between}

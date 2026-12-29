@@ -447,8 +447,8 @@ $closed_timestamp = $is_correction
         <?php endif; ?>
 
         <div class="form-actions">
-            <a href="view_engagement.php?id=<?php echo $engagement_id; ?>#financial-closeout" class="action-button back-button">Cancel</a>
-            <?php if (!$is_correction): ?><button type="submit" name="action" value="save_draft" formnovalidate class="button-secondary">Save Draft</button><?php endif; ?>
+            <a data-button="tertiary" href="view_engagement.php?id=<?php echo $engagement_id; ?>#financial-closeout" class="action-button back-button">Cancel</a>
+            <?php if (!$is_correction): ?><button data-pending-reminder="close_engagement-edit" type="submit" name="action" value="save_draft" formnovalidate class="button-secondary">Save Draft</button><?php endif; ?>
             <button type="submit" name="action" value="finalize" class="action-button save-button"<?php echo ($closeout_is_held || $stale_report) ? ' disabled' : ''; ?>><?php echo $is_correction ? 'Save Correction' : 'Finalize and Close Event'; ?></button>
         </div>
     </form>

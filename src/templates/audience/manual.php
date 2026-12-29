@@ -55,7 +55,7 @@ $manualWideTopics = [
         <aside class="manual-role" aria-label="Your Current Access"><span>Your Access</span><strong><?= $h($manualRole) ?></strong><p><?= $h($manualRoleSummary) ?></p><a href="#manual-roles">Understand Roles and Access →</a></aside>
         <form class="manual-search" role="search" aria-label="Search the User Manual" data-manual-search-form>
             <label for="manual-search-input">Search the Manual</label>
-            <div class="manual-search-row"><div class="manual-search-input"><?php audienceNavIcon('search'); ?><input id="manual-search-input" type="search" placeholder="Try “Import” or “Tags”" autocomplete="off" aria-describedby="manual-search-help manual-search-status" data-manual-search></div><button type="button" data-manual-clear hidden>Clear</button></div>
+            <div class="manual-search-row"><div class="manual-search-input"><?php audienceNavIcon('search'); ?><input id="manual-search-input" type="search" placeholder="Try “Import” or “Tags”" autocomplete="off" aria-describedby="manual-search-help manual-search-status" data-manual-search></div><button data-button="tertiary" type="button" data-manual-clear hidden>Clear</button></div>
             <div class="manual-search-meta"><span id="manual-search-status" role="status" aria-live="polite" data-manual-status>Showing all <?= count($manualChapters) ?> chapters.</span><span id="manual-search-help">Press <kbd>/</kbd> to search · <kbd>Enter</kbd> for the first match</span></div>
             <section class="manual-results" data-manual-results hidden aria-labelledby="manual-results-title"><h2 id="manual-results-title">Matching Topics</h2><ol data-manual-result-list></ol></section>
         </form>
@@ -65,7 +65,7 @@ $manualWideTopics = [
     <div class="manual-shell">
         <nav class="manual-toc" aria-label="Manual Chapters"><h2>On This Page</h2><ol><?php foreach($manualChapters as $index=>$chapter): ?><li><a href="#manual-<?= $h($chapter['id']) ?>" data-manual-toc><span class="manual-chapter-number" aria-hidden="true"><?= str_pad((string)($index+1),2,'0',STR_PAD_LEFT) ?></span><span><?= $h($chapter['title']) ?></span></a></li><?php endforeach; ?></ol><a class="manual-toc-top" href="#manual-top">Back to Search ↑</a></nav>
         <div class="manual-chapters">
-            <section class="manual-empty" data-manual-empty hidden><h2>No Matching Topics</h2><p>Try a shorter phrase, a page name, or one task such as “send” or “tags”.</p><button type="button" data-manual-empty-clear>Show All Chapters</button></section>
+            <section class="manual-empty" data-manual-empty hidden><h2>No Matching Topics</h2><p>Try a shorter phrase, a page name, or one task such as “send” or “tags”.</p><button data-button="secondary" type="button" data-manual-empty-clear>Show All Chapters</button></section>
             <?php foreach($manualChapters as $index=>$chapter): ?>
             <section class="manual-chapter" id="manual-<?= $h($chapter['id']) ?>" data-manual-section aria-labelledby="manual-<?= $h($chapter['id']) ?>-title">
                 <header><p class="manual-eyebrow" aria-hidden="true">Chapter <?= str_pad((string)($index+1),2,'0',STR_PAD_LEFT) ?></p><h2 id="manual-<?= $h($chapter['id']) ?>-title"><?= $h($chapter['title']) ?></h2><p class="manual-chapter-summary"><?= $h($chapter['summary']) ?></p></header>

@@ -3452,7 +3452,6 @@ html body .task-record-search-dialog .task-subject-result:is(:hover, :focus-visi
 }
 
 /* Buttons */
-.profile-picture-controls input[type="file"]::file-selector-button,
 html body :is(
   button:not(.nav-link):not(.sidebar-logout-button):not(.mobile-menu-button):not(.mobile-theme-button):not(.sidebar-backdrop):not(.action-icon-button):not(.sort-button):not(.filter-button):not(.address-region-trigger):not(.address-region-option, .calendar-day-toggle, .calendar-day-popover-close, .account-identity-switch, .date-picker-trigger, .date-picker-calendar button),
   input[type="button"], input[type="submit"], input[type="reset"], [role="button"],
@@ -3473,125 +3472,17 @@ html body :is(
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
 }
 
-/* Primary actions share one filled treatment across pages and dialogs. */
-html body :is(.button-primary, .action-primary, .button-add, .save-button, .save-event-button, .button-save, .register-button, .login-button, .add-org-button, button.security-button):not(.button-secondary):not(.action-icon-button) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 8px 14px;
-  border: 1px solid var(--primary) !important;
-  border-radius: var(--radius-sm);
-  background: var(--primary) !important;
-  color: var(--primary-button-fg) !important;
-  font: inherit;
-  font-weight: 650;
-  text-decoration: none;
-}
-html body :is(.button-primary, .action-primary, .button-add, .save-button, .save-event-button, .button-save, .register-button, .login-button, .add-org-button, button.security-button):not(.button-secondary):not(.action-icon-button):is(:hover, :focus-visible):not(:disabled):not([aria-disabled="true"]) {
-  border-color: var(--primary-hover) !important;
-  background: var(--primary-hover) !important;
-  color: var(--primary-button-fg) !important;
-}
-.profile-picture-controls input[type="file"]::file-selector-button,
 html body :is(.sort-button, .filter-button, .action-button, .button-secondary, .cancel-button, .button-cancel, .back-button, .add-contact-btn, .add-presentation-btn, .archive-button, .restore-button) {
   border: 1px solid var(--border-strong) !important;
   background: var(--surface) !important;
   color: var(--text) !important;
 }
 
-.profile-picture-controls input[type="file"]:enabled:is(:hover, :focus-visible)::file-selector-button,
 html body :is(.sort-button, .filter-button, .action-button, .button-secondary, .cancel-button, .button-cancel, .back-button, .add-contact-btn, .add-presentation-btn, .archive-button, .restore-button):hover:not(:disabled):not([aria-disabled="true"]),
 html body :is(.sort-button, .filter-button, .action-button, .button-secondary, .cancel-button, .button-cancel, .back-button, .add-contact-btn, .add-presentation-btn, .archive-button, .restore-button):focus-visible:not(:disabled):not([aria-disabled="true"]) {
   border-color: var(--control-hover-border) !important;
   background: var(--control-hover-bg) !important;
   color: var(--control-hover-fg) !important;
-}
-
-html body :is(.sort-button, .filter-button):hover:not(:disabled):not([aria-disabled="true"]),
-html body :is(.sort-button, .filter-button):focus-visible:not(:disabled):not([aria-disabled="true"]) {
-  border-color: var(--control-hover-border) !important;
-  background: var(--control-hover-bg) !important;
-  color: var(--control-hover-fg) !important;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--control-hover-border) 18%, transparent);
-  transform: translateY(-1px);
-}
-
-html body :is(.cancel-button, .button-cancel, .back-button):hover:not(:disabled):not([aria-disabled="true"]),
-html body :is(.cancel-button, .button-cancel, .back-button):focus-visible:not(:disabled):not([aria-disabled="true"]) {
-  border-color: var(--control-hover-border) !important;
-  background: var(--control-hover-bg) !important;
-  color: var(--control-hover-fg) !important;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--control-hover-border) 18%, transparent);
-  transform: translateY(-1px);
-}
-
-html body .export-button {
-  border-color: color-mix(in srgb, var(--accent) 40%, var(--border)) !important;
-  background: var(--accent-subtle) !important;
-  color: var(--accent) !important;
-}
-
-html body .export-button:hover:not(:disabled):not([aria-disabled="true"]),
-html body .export-button:focus-visible:not(:disabled):not([aria-disabled="true"]) {
-  border-color: var(--accent) !important;
-  background: var(--accent) !important;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent) !important;
-  color: #ffffff !important;
-  transform: translateY(-1px);
-}
-
-html.dark-mode body .export-button:hover:not(:disabled):not([aria-disabled="true"]),
-html.dark-mode body .export-button:focus-visible:not(:disabled):not([aria-disabled="true"]) {
-  color: #071126 !important;
-}
-
-html body .reset-password-button {
-  border-color: color-mix(in srgb, var(--action-archive) 42%, var(--border)) !important;
-  background: var(--action-archive-bg) !important;
-  color: var(--action-archive) !important;
-}
-
-html body .reset-password-button:hover:not(:disabled):not([aria-disabled="true"]),
-html body .reset-password-button:focus-visible:not(:disabled):not([aria-disabled="true"]) {
-  border-color: var(--action-archive) !important;
-  background: var(--action-archive) !important;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--action-archive) 22%, transparent) !important;
-  color: #ffffff !important;
-  transform: translateY(-1px);
-}
-
-html.dark-mode body .reset-password-button:hover:not(:disabled):not([aria-disabled="true"]),
-html.dark-mode body .reset-password-button:focus-visible:not(:disabled):not([aria-disabled="true"]) {
-  color: #071126 !important;
-}
-
-html body .reset-two-factor-button {
-  border-color: color-mix(in srgb, var(--action-reset-2fa) 42%, var(--border)) !important;
-  background: var(--action-reset-2fa-bg) !important;
-  color: var(--action-reset-2fa) !important;
-}
-
-html body .reset-two-factor-button:hover:not(:disabled):not([aria-disabled="true"]),
-html body .reset-two-factor-button:focus-visible:not(:disabled):not([aria-disabled="true"]) {
-  border-color: var(--action-reset-2fa) !important;
-  background: var(--action-reset-2fa) !important;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--action-reset-2fa) 22%, transparent) !important;
-  color: #ffffff !important;
-  transform: translateY(-1px);
-}
-
-html.dark-mode body .reset-two-factor-button:hover:not(:disabled):not([aria-disabled="true"]),
-html.dark-mode body .reset-two-factor-button:focus-visible:not(:disabled):not([aria-disabled="true"]) {
-  color: #071126 !important;
-}
-
-html body :is(.sort-button.active, .filter-button.active, .sort-selection.active, .page-size-button.active) {
-  border-color: var(--primary) !important;
-  background: var(--primary-subtle) !important;
-  color: var(--primary) !important;
-  box-shadow: inset 0 0 0 1px var(--primary);
 }
 
 html body .view-button {
@@ -4227,30 +4118,6 @@ html body button.presentation-file-drop-button:focus-visible {
 .presentation-pdf-link,
 .presentation-view-pdf {
   font-weight: 700;
-}
-
-.presentation-file-picker,
-html body .presentation-paste-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 38px !important;
-  padding: 8px 12px !important;
-  border: 1px solid var(--border-strong) !important;
-  border-radius: var(--radius-sm) !important;
-  background: var(--surface) !important;
-  color: var(--text) !important;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.presentation-file-picker:hover,
-html body .presentation-paste-button:hover,
-html body .presentation-paste-button:focus-visible {
-  border-color: var(--control-hover-border) !important;
-  background: var(--control-hover-bg) !important;
-  color: var(--control-hover-fg) !important;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--control-hover-border) 18%, transparent);
 }
 
 .presentation-native-file {
@@ -6783,12 +6650,6 @@ html body :is(.control-group, .sort-buttons, .inbound-status-filters, .map-list-
   align-items: center;
   flex-wrap: wrap;
   gap: 12px !important;
-}
-html body :is(.control-group, .sort-buttons, .inbound-status-filters, .map-list-filters) :is(.sort-button, .filter-button, button[data-location-filter]) {
-  border-radius: var(--radius-md) !important;
-  margin: 0 !important;
-  padding-inline: 18px;
-  min-height: 44px;
 }
 html body :is(.inbound-status-filters, .map-list-filters) {
   margin-block: 18px 24px;

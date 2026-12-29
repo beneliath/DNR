@@ -59,8 +59,15 @@ import {bindPopoverPosition} from './message-monkey/dom.mjs';
     const applied = [preset.value, ...inputs.map(input => input.value)];
     const updatePending = () => apply.classList.toggle('analytics-range-pending',
       [preset.value, ...inputs.map(input => input.value)].some((value, index) => value !== applied[index]));
-    inputs.forEach(input => input.addEventListener('input', () => { preset.value = 'custom'; updatePending(); }));
+    let selectedPeriod = preset.value;
+    inputs.forEach(input => input.addEventListener('input', () => {
+      const option = Array.from(preset.options).find(item => item.value === selectedPeriod);
+      const dates = [option?.dataset.start ?? applied[1], option?.dataset.end ?? applied[2]];
+      preset.value = inputs.every((field, index) => field.value === dates[index]) ? selectedPeriod : 'custom';
+      updatePending();
+    }));
     preset.addEventListener('change', () => {
+      selectedPeriod = preset.value;
       const option = preset.selectedOptions[0];
       if (option.dataset.start) {
         inputs[0].value = option.dataset.start; inputs[1].value = option.dataset.end;
@@ -68,7 +75,7 @@ import {bindPopoverPosition} from './message-monkey/dom.mjs';
       }
       updatePending();
     });
-    dateForm.addEventListener('reset', () => queueMicrotask(updatePending));
+    dateForm.addEventListener('reset', () => queueMicrotask(() => { selectedPeriod = preset.value; updatePending(); }));
     dateForm.querySelector('[data-analytics-range-cancel]').addEventListener('click', () => {
       dateForm.reset(); document.getElementById('analytics-range').hidePopover();
       document.getElementById('analytics-range-trigger').focus();
@@ -121,6 +128,7 @@ import {bindPopoverPosition} from './message-monkey/dom.mjs';
     });
     const update = async () => {
       request?.abort(); request = new AbortController(); const activeRequest = request;
+      const submitted = window.DnrFormReminders?.snapshot(messageForm);
       const params = new URLSearchParams(new FormData(messageForm));
       const href = `${location.pathname}?${params}`;
       const results = document.querySelector('[data-analytics-results]');
@@ -137,7 +145,8 @@ import {bindPopoverPosition} from './message-monkey/dom.mjs';
         const aiTools = document.querySelector('.analytics-ai-tools');
         const updatedAiTools = parsed.querySelector('.analytics-ai-tools');
         if (aiTools && updatedAiTools) aiTools.replaceChildren(...updatedAiTools.childNodes);
-        document.getElementById('analytics-message-trigger').firstChild.textContent = all.checked ? 'All Messages ' : `${choices.filter(input => input.checked).length} Messages Selected `;
+        document.getElementById('analytics-message-trigger').firstChild.textContent = params.get('messages_mode') === 'all'
+          ? 'All Messages ' : `${params.getAll('messages[]').length} Messages Selected `;
         document.querySelectorAll('.analytics-reference-filters form').forEach(form => {
           if (form === messageForm) return;
           form.querySelectorAll('input[type="hidden"]').forEach(input => { if (['messages[]', 'messages_mode'].includes(input.name)) input.remove(); });
@@ -146,6 +155,7 @@ import {bindPopoverPosition} from './message-monkey/dom.mjs';
           }
         });
         history.replaceState(null, '', href); status.textContent = 'Report updated.';
+        window.DnrFormReminders?.reset(messageForm, submitted);
       } catch (error) {
         if (error.name !== 'AbortError') status.textContent = 'Unable to update. Use Apply to retry.';
       } finally {

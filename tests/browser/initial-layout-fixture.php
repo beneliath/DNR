@@ -17,6 +17,7 @@ if (str_starts_with($case, 'list:') && $page !== 'audit_log') {
     $visibilityKey = in_array($page, ['tasks', 'inquiries'], true) ? 'view'
         : (str_starts_with($page, 'reimbursement') ? 'show' : 'status');
     $query = $draftState === 'archived' ? $visibilityKey . '=archived' : '';
+    if ($page === 'engagements' && $draftState === 'archived') $query .= '&lifecycle=completed';
     if ($page === 'reimbursements' && str_starts_with($draftState, 'saved')) $query = 'fixture_selection=' . $draftState;
     $argv = [$argv[0], $page, $query];
     require __DIR__ . '/list-layout-fixture.php';

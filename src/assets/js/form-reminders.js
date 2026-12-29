@@ -41,7 +41,7 @@
     }
 
     function writeMetadata(state) {
-        if (state.form.method !== 'post') return;
+        if (state.form.method !== 'post' || state.local) return;
         let input = state.form.querySelector('input[name="_form_reminder"]');
         if (!input) {
             input = document.createElement('input');
@@ -66,6 +66,9 @@
             }
         });
         writeMetadata(state);
+        // Dedicated live regions for settings and profile editors also need the
+        // result of the asynchronous comparison after a failed POST.
+        if (state.recovered) state.form.dispatchEvent(new CustomEvent('pending-recovery', {detail: pending}));
     }
 
     function update(form) {
@@ -87,17 +90,19 @@
         return JSON.stringify(['id', 'link_id', 'chron_entry_id', 'section'].map(name => form.elements.namedItem(name)?.value || ''));
     }
 
-    function reset(form) {
+    // Async owners advance the baseline only when their response has succeeded.
+    // Pass the submitted snapshot to keep newer edits pending during a request.
+    function reset(form, submitted) {
         const state = states.get(form);
         if (!state) return;
         const identity = recordIdentity(form);
-        if (state.recovered && identity === state.identity) return;
+        if (submitted === undefined && state.recovered && identity === state.identity) return;
         state.recovered = false;
         state.identity = identity;
-        state.baseline = snapshot(form);
+        state.baseline = submitted ?? snapshot(form);
         state.baselineHash = '';
         const baseline = state.baseline;
-        fingerprint(baseline).then(hash => {
+        if (!state.local && form.method === 'post') fingerprint(baseline).then(hash => {
             if (baseline !== state.baseline) return;
             state.baselineHash = hash;
             writeMetadata(state);
@@ -112,12 +117,13 @@
             let state = states.get(form);
             if (!state) {
                 const key = window.location.pathname + ':' + button.dataset.pendingReminder;
-                const recovered = form.method === 'post' && recovery?.key === key;
-                state = {form, key, recovered, baselineHash: recovered ? recovery.baseline : '',
+                const local = button.hasAttribute('data-pending-local');
+                const recovered = !local && form.method === 'post' && recovery?.key === key;
+                state = {form, key, recovered, local, baselineHash: recovered ? recovery.baseline : '',
                     baseline: snapshot(form, form.method === 'get'), identity: recordIdentity(form),
                     pending: false, revision: 0, buttons: new Map()};
                 states.set(form, state);
-                if (!recovered && form.method === 'post') {
+                if (!local && !recovered && form.method === 'post') {
                     const baseline = state.baseline;
                     fingerprint(baseline).then(hash => {
                         if (baseline !== state.baseline) return;
@@ -134,8 +140,8 @@
 
     function initialize() {
         initializeButtons();
-        document.addEventListener('input', event => update(event.target.form));
-        document.addEventListener('change', event => update(event.target.form));
+        document.addEventListener('input', event => update(event.target.form || event.target.closest?.('form')));
+        document.addEventListener('change', event => update(event.target.form || event.target.closest?.('form')));
         window.addEventListener('pageshow', initializeButtons);
         new MutationObserver(records => {
             const forms = new Set();
@@ -152,7 +158,7 @@
         }).observe(document.body, {childList: true, subtree: true});
     }
 
-    window.DnrFormReminders = {reset, update};
+    window.DnrFormReminders = {reset, update, snapshot};
     if (document.readyState !== 'complete') document.addEventListener('DOMContentLoaded', initialize, {once: true});
     else initialize();
 })();

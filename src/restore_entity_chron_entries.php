@@ -179,7 +179,7 @@ $restore_query = http_build_query([
             <?php echo csrfInput(); ?>
             <div class="chron-restore-toolbar">
                 <button type="button" class="button-secondary" id="select-all-chron-entries">Select All Available</button>
-                <button type="button" class="button-secondary" id="select-all-chron-entries-clear" hidden>Clear Selection</button>
+                <button data-button="tertiary" type="button" class="button-secondary" id="select-all-chron-entries-clear" hidden>Clear Selection</button>
                 <button type="submit" name="restore_selected" value="1" class="restore-button">Restore Selected</button>
             </div>
 

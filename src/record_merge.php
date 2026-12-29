@@ -33,7 +33,7 @@ $h=static fn(mixed $value):string=>htmlspecialchars((string)$value,ENT_QUOTES,'U
 <p>Review both records and every relationship before merging. The source is archived and its relationships move to the surviving record. An encrypted undo snapshot is kept for 90 days. Undo is available only while the records and affected relationships remain unchanged.</p>
 <?php if($source): ?><h2>Source: <?= $h(mergeRecordLabel($kind,$source)) ?> (#<?= $sourceId ?>)</h2><?php endif; ?>
 <form method="get"><input type="hidden" name="kind" value="<?= $h($kind) ?>"><input type="hidden" name="source" value="<?= $sourceId ?>">
-<label for="merge-target">Surviving Record ID</label><input id="merge-target" name="target" type="number" min="1" required value="<?= $targetId?:'' ?>"><button type="submit" class="button-primary">Review</button></form>
+<label for="merge-target">Surviving Record ID</label><input id="merge-target" name="target" type="number" min="1" required value="<?= $targetId?:'' ?>"><button data-pending-reminder="record_merge-edit" type="submit" class="button-primary">Review</button></form>
 <?php if($candidates): ?><ul><?php foreach($candidates as $candidate): ?><li><a href="record_merge.php?<?= $h(http_build_query(['kind'=>$kind,'source'=>$sourceId,'target'=>$candidate['id']])) ?>"><?= $h($candidate['label']) ?> (#<?= (int)$candidate['id'] ?>)</a></li><?php endforeach; ?></ul><?php endif; ?>
 <?php if($source && $target && $sourceId!==$targetId && !$source['merged_into_id'] && !$target['merged_into_id'] && !$target['is_deleted']): ?>
 <h2>Survivor: <?= $h(mergeRecordLabel($kind,$target)) ?> (#<?= $targetId ?>)</h2>

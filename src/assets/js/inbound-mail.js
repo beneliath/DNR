@@ -35,7 +35,7 @@
         }
         queueForm.addEventListener('input', updateSearchReminder);
         queueForm.addEventListener('change', updateSearchReminder);
-        queueForm.addEventListener('submit', () => searchButton.classList.remove('inbound-search-pending'));
+        queueForm.addEventListener('reset', () => queueMicrotask(updateSearchReminder));
         window.addEventListener('pageshow', updateSearchReminder);
         updateSearchReminder();
     }

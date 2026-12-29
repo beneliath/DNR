@@ -281,7 +281,7 @@ $intro = match (true) {
         <?php endif; ?>
         <div><label for="from_filter">From (<?php echo $h(applicationTimezoneName()); ?>)</label><input type="text" data-date-picker="date" placeholder="YYYY-MM-DD" id="from_filter" name="from" value="<?php echo $h($from); ?>" required></div>
         <div><label for="to_filter">Through (<?php echo $h(applicationTimezoneName()); ?>)</label><input type="text" data-date-picker="date" placeholder="YYYY-MM-DD" id="to_filter" name="to" value="<?php echo $h($to); ?>" required></div>
-        <div class="short-link-filter-actions"><button type="submit" class="button-primary" data-pending-reminder="link-filters">Apply Filters</button><a class="button-secondary" href="<?php echo $h($clearFiltersUrl); ?>">Clear Filters</a></div>
+        <div class="short-link-filter-actions"><button data-button="secondary" type="submit" class="button-primary" data-pending-reminder="link-filters">Apply Filters</button><a data-button="tertiary" class="button-secondary" href="<?php echo $h($clearFiltersUrl); ?>">Clear Filters</a></div>
     </form>
     <?php if (!$mediaOnly): ?><p class="field-help">Speaker Notes counts link visits before the PDF opens, including cached delivery. Direct PDF links do not add visits. Earlier totals retain their original counting method.</p><?php endif; ?>
     <?php if ($presentationContext !== null): ?><p class="field-help">Totals combine visits to all matching QR codes for this presentation, including disabled codes and codes for previous speakers. A person opening multiple codes contributes multiple visits.</p><?php endif; ?>

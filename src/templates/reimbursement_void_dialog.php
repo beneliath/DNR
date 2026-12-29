@@ -7,6 +7,6 @@
     <label for="reimbursement-void-reason">Reason for Voiding</label>
     <textarea id="reimbursement-void-reason" name="reason" rows="4" maxlength="1000" required><?= reimbursementRequestH(($_POST['action'] ?? '') === 'void' && is_string($_POST['reason'] ?? null) ? $_POST['reason'] : '') ?></textarea>
     <label class="reimbursement-void-confirm"><input type="checkbox" name="confirm_void" value="1" required> I Confirm This Request Should Be Voided and Its Expenses Made Available for a Future Request</label>
-    <div class="reimbursement-actions"><button type="button" class="button-secondary" data-reimbursement-void-close>Cancel</button><button type="submit" class="delete-button">VOID REQUEST</button></div>
+    <div class="reimbursement-actions"><button data-button="tertiary" type="button" class="button-secondary" data-reimbursement-void-close>Cancel</button><button type="submit" class="delete-button">VOID REQUEST</button></div>
 </form>
 </dialog>

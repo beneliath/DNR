@@ -1,0 +1,415 @@
+/* Text actions. The layer isolates the component from legacy, unlayered
+   !important rules without specificity contests between pages. Only the
+   component properties are locked. Layout, visibility and width stay local. */
+@layer buttons {
+  /* Resolve the page palette outside the always-dark editor and workspace
+     headers. Their menus open on the page surface in both themes. */
+  :root {
+    --btn-page-face: var(--paper, #fff);
+    --btn-page-ink: var(--ink, #1c203b);
+    --btn-page-accent: var(--iris, #5146ce);
+    --btn-page-tint: var(--iris-tint, #eeedff);
+    --btn-page-fill: var(--action, #5146ce);
+    --btn-page-deep: var(--action-hover, #3e34b4);
+  }
+  :root, html:not(.dark-mode) :is(.audience-menu, .designer-save-menu) > div {
+    --btn-face: var(--btn-page-face);
+    --btn-ink: var(--btn-page-ink);
+    --btn-accent: var(--btn-page-accent);
+    --btn-tint: var(--btn-page-tint);
+    --btn-fill: var(--btn-page-fill);
+    --btn-deep: var(--btn-page-deep);
+    --btn-edge: #878ba4;
+    --btn-negative: #ac253b;
+    --btn-alert: #884400;
+    --btn-notice: #fff0cc;
+    --btn-gap: 10px;
+  }
+  html.dark-mode, .coach-panel, .designer-topbar, .audience-topbar, .inbox-top, .app-sidebar {
+    --btn-face: #1c2034;
+    --btn-ink: #f2f3ff;
+    --btn-edge: #828aa9;
+    --btn-accent: #c1baff;
+    --btn-tint: #393560;
+    --btn-fill: #6458dc;
+    --btn-deep: #5548cb;
+    --btn-negative: #ffa5af;
+    --btn-alert: #ffd58e;
+    --btn-notice: #47351f;
+  }
+
+  /* A file selector is a pseudo-element and cannot carry data-button. */
+  input[type="file"]::file-selector-button {
+    box-sizing: border-box;
+    min-height: 40px;
+    padding: 6px 14px;
+    font: 600 .875rem/1.3 var(--workspace-font, system-ui, sans-serif);
+    background: var(--btn-face);
+    border: 1px solid var(--btn-edge);
+    border-radius: 9px;
+    color: var(--btn-ink);
+    cursor: pointer;
+    @media (max-width: 700px), (pointer: coarse) { min-height: 44px; }
+    @media (prefers-reduced-motion: no-preference) { transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease; }
+  }
+  input[type="file"]:enabled:is(:hover, :focus-visible)::file-selector-button {
+    background: var(--btn-tint);
+    border-color: var(--btn-accent);
+    color: var(--btn-accent);
+  }
+  input[type="file"]:disabled::file-selector-button { cursor: not-allowed; opacity: .65; }
+
+  /* Keep old entry points for PHP helpers, links, and client-built actions.
+     No universal button reset. Icon tools, canvases and pickers own their UI. */
+  :is(button, a, input, summary, label, span.page-control, [role="button"]):is(
+    [data-button], [data-pending-reminder], .button, .button-primary, .action-primary, .button-secondary,
+    .button-save, .save-button, .save-event-button, .button-add, .add-org-button,
+    .login-button, .login-cancel-button, .register-button, .security-button,
+    .action-button, .cancel-button, .back-button, .button-cancel, .button-delete,
+    .archive-button, .restore-button, .delete-button, .danger-button,
+    .export-button, .add-contact-btn, .remove-contact-btn, .add-presentation-btn,
+    .remove-presentation-btn, .filter-button, .sort-button, .page-control, .reset-password-button, .reset-two-factor-button,
+    .rule-add-actions > button, .rule-group-heading > button,
+    [data-ai-starter], [data-flow-add], .designer-block-grid button, .designer-back,
+    .template-card-info button:not([aria-label]), .flow-trigger-footer button, [data-location-filter],
+    .analytics-range-trigger, #analytics-message-trigger, [data-brand-logo], .task-action-button,
+    .record-favorite, .calendar-view-filter, .calendar-month-today, [role="menuitemradio"],
+    .clear-filters, .inbound-clear-search, .inline-action-link, .mail-review-filter,
+    .presentation-file-picker, .presentation-paste-button, .calendar-day-popover-close,
+    .inbox-resolve-form button, .analytics-interaction-sort, [data-segment-current], [data-open-dialog="campaign-resend"], .dashboard-panel-button, .section-index button,
+    input[type="submit"], input[type="reset"], input[type="button"],
+    .primary, .danger, .danger-text, .audience-button, .text-button, .mm-filter-choice,
+    .audience-filter-trigger, .audience-advanced-filters, .campaign-filter,
+    .audience-menu > summary:not([aria-label]), .designer-save-menu > summary,
+    :is(.audience-menu > div, .designer-save-menu > div, .audience-action-menu) a:not([aria-label]),
+    .mm-clear-all, .mm-apply-button, [data-mm-search-text], [data-file-browse],
+    .inquiry-add-note > summary, .inbox-reply-composer > summary, .mm-mobile-details-toggle, .mm-mobile-heading-toggle, .mm-mobile-filter-toggle,
+    .mm-mobile-calendar-toggle, .mm-mobile-counts-toggle, .mm-mobile-history-toggle,
+    .mm-mobile-preview-button, .mm-mobile-explanation-toggle, .mm-mobile-action-toggle,
+    .color-studio-footer button, .color-studio-sampled button, .color-studio-sample-actions button, .designer-style-cancel,
+    .designer-rich-dialog-actions button, .designer-subtabs button
+  ):not(
+    .action-icon-button, .inbox-icon-button, [data-pending-reminder="shell-search"], .mm-close-button, .mm-search-submit, .admin-unlock-lock-button,
+    .coach-close, .qr-pdf-drag-handle, .presentation-copy-link, .campaign-period-arrow,
+    .visually-hidden, .sr-only, .shell-search *, #audience-search button[aria-label="Search"],
+    .designer-rich-toolbar *, #email-canvas :not(.designer-empty-delete, [data-button]), [contenteditable="true"] *
+  ) {
+    --btn-kind: secondary;
+    --btn-height: 40px;
+    --btn-inset: 14px;
+    --btn-size: .875rem;
+    --btn-bg: var(--btn-face);
+    --btn-fg: var(--btn-ink);
+    --btn-stroke: var(--btn-edge);
+    --btn-hover: var(--btn-tint);
+    --btn-hover-ink: var(--btn-accent);
+    --btn-hover-edge: var(--btn-accent);
+    --btn-elevation: none;
+
+    box-sizing: border-box !important;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
+    gap: 7px;
+    min-height: var(--btn-height) !important;
+    min-width: min(3rem, 100%) !important;
+    max-width: 100%;
+    padding: 6px var(--btn-inset) !important;
+    border: 1px solid var(--btn-stroke) !important;
+    border-radius: 9px !important;
+    font: 600 calc(var(--btn-size) * var(--audience-font-scale, 1))/1.3 var(--workspace-font, system-ui, sans-serif) !important;
+    text-align: center;
+    text-decoration: none !important;
+    text-transform: none;
+    letter-spacing: normal;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+    background: var(--btn-bg) !important;
+    color: var(--btn-fg) !important;
+    box-shadow: var(--btn-elevation) !important;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, box-shadow 140ms ease !important;
+
+    &:where(a, summary, label, button):not([hidden]) { display: inline-flex; }
+    & > :is(svg, .action-icon, img:not([data-preview])) {
+      flex: none;
+      width: 1.2em;
+      height: 1.2em;
+      margin: 0;
+      vertical-align: middle;
+    }
+
+    &:where(.button-primary, .action-primary, .save-button, .button-save, .save-event-button,
+      .button-add, .add-org-button, .register-button, .login-button, button.security-button,
+      .primary, .primary > summary, [data-button="primary"]):where(:not(.button-secondary, [data-button="secondary"])) {
+      --btn-kind: primary;
+      --btn-bg: var(--btn-fill);
+      --btn-fg: white;
+      --btn-stroke: var(--btn-fill);
+      --btn-hover: var(--btn-deep);
+      --btn-hover-edge: var(--btn-deep);
+      --btn-hover-ink: white;
+      --btn-elevation: 0 1px 2px #15134721;
+    }
+    &:where(.calendar-day-popover-close, .analytics-interaction-sort, .cancel-button, .button-cancel, .login-cancel-button, .back-button, .text-button,
+      .inline-action-link, .clear-filters, .inbound-clear-search, .mm-clear-all, .designer-style-cancel,
+      [type="reset"], [data-button="tertiary"]) {
+      --btn-kind: tertiary;
+      --btn-hover: var(--btn-tint);
+      --btn-hover-ink: var(--btn-accent);
+      --btn-bg: transparent;
+      --btn-stroke: transparent;
+      --btn-fg: var(--btn-accent);
+      --btn-hover-edge: transparent;
+      --btn-inset: 10px;
+      --btn-elevation: none;
+    }
+    /* The underlying disclosure can still be changing theme when opened. */
+    &:where(.app-popover-actions [data-button="tertiary"]) { --btn-bg: var(--btn-face); }
+    &:where(.filter-button, .sort-button, .mm-filter-choice, .calendar-view-filter, .mail-review-filter,
+      [aria-pressed], [role="tab"], [data-button="toggle"]):where(:not([data-button="secondary"])) {
+      --btn-kind: toggle;
+      --btn-bg: transparent;
+      --btn-stroke: transparent;
+      --btn-fg: var(--btn-ink);
+      --btn-inset: 9px;
+      --btn-hover-edge: transparent;
+    }
+    &:where(.rule-group-heading > button, .delete-button, .danger-button, .button-delete, .danger, .danger-text, .remove-contact-btn,
+      .remove-presentation-btn, .engagement-contact-remove, .mail-review-reject, .statistics-reset-button,
+      .presentation-stats-reset, .deactivate-button, [data-button="destructive"]) {
+      --btn-kind: destructive;
+      --btn-fg: var(--btn-negative);
+      --btn-bg: var(--btn-face);
+      --btn-stroke: color-mix(in srgb, var(--btn-negative) 75%, var(--btn-face));
+      --btn-hover: color-mix(in srgb, var(--btn-negative) 11%, var(--btn-face));
+      --btn-hover-edge: var(--btn-negative);
+      --btn-hover-ink: var(--btn-negative);
+      --btn-elevation: none;
+    }
+
+    /* Final destructive confirmations use a solid fill. */
+    &:where(.inbox-note-delete-confirmation .save-button, .inbox-trash-purge-confirmation .save-button,
+      .confirmation-dialog-actions .danger-button, dialog [data-button="destructive"][value="continue"],
+      dialog :is(.dialog-actions, .form-actions) > :is(.danger, .danger-text):last-child) {
+      --btn-kind: destructive;
+      --btn-bg: #b22e42;
+      --btn-stroke: #b22e42;
+      --btn-fg: white;
+      --btn-hover: #99182f;
+      --btn-hover-edge: #99182f;
+      --btn-hover-ink: white;
+    }
+    /* Keep the editor's draggable tile footprint and column layout. */
+    &:where([data-flow-add], .designer-block-grid button) {
+      --btn-size: .8125rem;
+      --btn-inset: 6px;
+      --btn-height: 52px;
+    }
+    &:where(.page-control, .page-size-button) {
+      min-width: 34px !important;
+      white-space: nowrap;
+    }
+    &:where(.page-control:not([aria-current])) {
+      --btn-stroke: transparent;
+      --btn-bg: transparent;
+    }
+    &:where(.coach-launcher) {
+      --btn-bg: #29254a;
+      --btn-fg: #fff;
+      --btn-inset: 10px;
+      border-radius: 9px 0 0 9px !important;
+    }
+
+    /* Dense lists and toolbars. Controls beside search inputs keep the field height. */
+    &:where(.calendar-day-popover-close, .analytics-interaction-sort, td *, .task-focus *, .page-size-button, .page-control, .section-index *,
+      .email-template-field, .mm-filter-choice, .record-favorite, .designer-subtabs *, .engagement-filter-options .sort-button,
+      .designer-rail *, [data-button-size="compact"]) {
+      --btn-height: 34px;
+      --btn-size: .8125rem;
+      --btn-inset: 10px;
+    }
+    &:where(.mm-search-row > *, .directory-filter-row form > *, .list-search-form > *,
+      .unified-list-filter > *, .inbound-queue-search > *, .engagement-date-filter-row *) { --btn-height: 44px; }
+    &:where(.login-container .login-button) { --btn-height: 48px; --btn-size: 1rem; }
+
+    &:where(.audience-menu > div *, .designer-save-menu > div *, .audience-action-menu *, [data-button="menu"], [role="menuitemradio"]) {
+      &:where(:not(.danger, .danger-text, .danger-button, .delete-button, [data-button="destructive"])) {
+        --btn-fg: var(--btn-ink);
+        --btn-hover: var(--btn-tint);
+        --btn-hover-ink: var(--btn-accent);
+        --btn-elevation: none;
+      }
+      --btn-height: 36px;
+      --btn-inset: 10px;
+      --btn-bg: transparent;
+      --btn-stroke: transparent;
+      --btn-hover-edge: transparent;
+      justify-content: flex-start;
+      text-align: start;
+      width: 100%;
+    }
+
+    &:where(:disabled, [aria-disabled="true"]):where(:not([aria-busy="true"])) {
+      --btn-elevation: none;
+      cursor: not-allowed;
+      opacity: .65;
+    }
+    /* The existing 1px border plus a centered 1px inset gives every selected
+       action a 2px stroke without changing its size or moving its label. */
+    &:where(.active, .is-active, .selected, .is-selected, [aria-selected="true"], [aria-pressed="true"],
+      [aria-current]:not([aria-current="false"]), [aria-checked="true"]) {
+      --btn-bg: var(--btn-tint);
+      --btn-fg: var(--btn-accent);
+      --btn-stroke: var(--btn-accent);
+      --btn-elevation: inset 0 0 0 1px var(--btn-accent);
+      --btn-hover: color-mix(in srgb, var(--btn-tint) 91%, var(--btn-accent));
+      --btn-hover-edge: var(--btn-accent);
+      --btn-hover-ink: var(--btn-accent);
+      @media (forced-colors: active) { text-decoration: underline !important; }
+    }
+
+    /* A steady leading bar and outer ring survive reflow, reduced motion
+       and input[type=submit], which cannot render generated content. */
+    &:where(.form-submit-pending, [data-unsaved-changes], .profile-save-unsaved,
+      .brand-save-unsaved, .content-save-unsaved, .collection-save-unsaved, .collection-publish-pending,
+      .audience-defaults-save-unsaved, .designer-style-unsaved, .color-studio-unsaved,
+      .content-filter-apply-reminder, .mm-search-pending, .analytics-range-pending,
+      .reimbursement-apply-reminder, .map-apply-reminder, .engagement-apply-reminder, .inbound-search-pending) {
+      --btn-kind: pending;
+      --btn-fg: var(--btn-alert);
+      --btn-bg: var(--btn-notice);
+      --btn-stroke: var(--btn-alert);
+      --btn-hover-edge: var(--btn-alert);
+      --btn-hover-ink: var(--btn-alert);
+      --btn-hover: color-mix(in srgb, var(--btn-alert) 8%, var(--btn-notice));
+      --btn-elevation: inset 4px 0 var(--btn-alert);
+      @media (forced-colors: active) { border-inline-start: 4px double ButtonText !important; }
+      outline: 3px solid color-mix(in srgb, var(--btn-alert) 42%, transparent);
+      outline-offset: 1px;
+    }
+    &:where(:not(:disabled, [aria-disabled="true"], [aria-busy="true"])) {
+      &:is(:hover, :focus-visible) {
+        background: var(--btn-hover) !important;
+        border-color: var(--btn-hover-edge) !important;
+        color: var(--btn-hover-ink) !important;
+      }
+      &:active { background: color-mix(in srgb, var(--btn-hover) 96%, var(--btn-hover-ink)) !important; }
+    }
+    &:focus-visible {
+      outline: 3px solid var(--btn-accent) !important;
+      outline-offset: 2px !important;
+    }
+    &[aria-busy="true"] {
+      cursor: progress !important;
+      opacity: 1;
+      background-image: linear-gradient(currentColor, currentColor) !important;
+      background-repeat: no-repeat !important;
+      background-size: 40% 2px !important;
+      background-position: 50% 100% !important;
+      &::before { display: none !important; }
+    }
+    &:where(.inbox-note-actions .inbox-quiet-button) {
+      --btn-inset: 8px;
+      --btn-size: .8125rem;
+      min-height: 34px !important;
+    }
+    &:where(.page-number) { --btn-inset: 6px; }
+    &:where(.color-studio-footer button, .designer-style-actions button) { margin: 0 !important; }
+    &:where(.inbox-reply-composer > summary) { list-style: none; }
+    @media (prefers-reduced-motion: reduce) { transition: none !important; }
+    @media (max-width: 700px), (pointer: coarse) { &:where(:not(.inbox-note-actions .inbox-quiet-button)) { min-height: max(44px, var(--btn-height)) !important; } }
+    /* Match the height of the two native selects in this toolbar. */
+    &:where(.analytics-reference-filters .analytics-range-trigger, .analytics-reference-filters #analytics-message-trigger) {
+      min-height: 42px !important;
+    }
+    @media (forced-colors: active) {
+      border-color: ButtonText !important;
+      &:focus-visible { outline-color: Highlight !important; }
+      &:is(:disabled, [aria-disabled=true]) { color: GrayText !important; }
+    }
+  }
+
+  /* Preserve the geometry of labeled formatting tools alongside icon tools.
+     Disclosure headings, switches, drag targets and count links likewise
+     keep their content layout and native state affordances. */
+  :is(.designer-rich-label-tool, .inbox-format [data-format="createLink"],
+      .calendar-day-toggle, .designer-rename, .presentation-file-drop-button,
+      .audience-count-pill, .ai-history-open, .campaign-touchpoint-chip,
+      .inbox-unread-filter, button[role="switch"],
+      button[aria-controls="giving-donor-list"], button[aria-controls="giving-email-reader"]
+  ):not(.action-icon-button, .inbox-icon-button) {
+    &:focus-visible {
+      outline: 3px solid var(--btn-accent) !important;
+      outline-offset: 2px !important;
+    }
+    &:is(.designer-rich-label-tool, [data-format="createLink"]) {
+      color: var(--btn-ink) !important;
+      background: var(--btn-face) !important;
+      border-color: var(--btn-edge) !important;
+    }
+    &:not(:disabled, [aria-disabled="true"], [role="switch"]):is(:hover, :focus-visible) {
+      background: var(--btn-tint) !important;
+      color: var(--btn-accent) !important;
+    }
+    @media (prefers-reduced-motion: reduce) { transition: none !important; }
+  }
+  /* These controls retain their own geometry. Draw the entire stroke inside
+     borderless controls and account for the existing border on the others. */
+  .audience-app :is(.audience-count-pill.is-selected, .audience-matching-count.is-aggregate,
+    .mm-mobile-editor-switch button[aria-pressed="true"], .mm-mobile-select-page[aria-pressed="true"],
+    .inbox-unread-filter[aria-pressed="true"]):not(.action-icon-button, .inbox-icon-button) {
+    box-shadow: inset 0 0 0 2px var(--btn-accent) !important;
+    &:is(.inbox-unread-filter, .mm-mobile-select-page) {
+      border-color: var(--btn-accent) !important;
+      box-shadow: inset 0 0 0 1px var(--btn-accent) !important;
+    }
+    @media (forced-colors: active) { text-decoration: underline !important; }
+  }
+}
+
+@media screen {
+  /* Preserve source and keyboard order. Never rearrange a row of icon actions. */
+  :is(.form-actions, .create-form-actions, .dialog-actions, .confirmation-dialog-actions,
+    .engagement-lifecycle-actions, .profile-save-actions, .chron-view-editor-actions,
+    .analytics-range-actions, .designer-rich-dialog-actions, .bulk-delete-review-actions,
+    .short-link-filter-actions, .reimbursement-actions, .task-bulk-actions, .page-heading-actions, .audience-actions, .filter-actions,
+    .form-draft-panel, .task-bulk-submit-actions):not(:has(.action-icon-button, .inbox-icon-button, .mm-close-button)) {
+    gap: var(--btn-gap) !important;
+    align-items: center;
+    flex-wrap: wrap;
+    & > :is(button, a, input[type="submit"]) { margin-block: 0; }
+  }
+  :is(.form-actions, .dialog-actions, .confirmation-dialog-actions, .create-form-actions,
+    .profile-save-actions, .reimbursement-actions, .task-bulk-actions, .chron-view-editor-actions, .analytics-range-actions,
+    .designer-rich-dialog-actions):not(:has(.action-icon-button, .inbox-icon-button)) {
+    display: flex;
+    justify-content: flex-end;
+    & > :is(.delete-button, .danger-button, .danger-text, [data-button="destructive"]):first-child:not(:only-child) {
+      margin-inline-end: auto;
+    }
+  }
+  .audience-menu:has(> summary:not([aria-label])) {
+    border: 0;
+    border-radius: 9px;
+    background: none;
+    & > div { top: calc(100% + 4px); }
+  }
+}
+
+/* Retain the independent sidebar search icon feedback. */
+html body .shell-search .form-submit-pending {
+  outline: 3px solid var(--primary, var(--audience-primary, #2457d6));
+  outline-offset: 3px;
+}
+
+@keyframes form-submit-outline-blink {
+  0%, 100% { outline-color: transparent; }
+  50% { outline-color: var(--primary, var(--audience-primary, #2457d6)); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html body .shell-search .form-submit-pending:not(:focus-visible):not(:disabled):not([aria-busy="true"]) {
+    animation: form-submit-outline-blink 1.2s ease-in-out infinite;
+  }
+}

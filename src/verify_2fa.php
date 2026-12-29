@@ -122,7 +122,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <form method="post" data-passkey="<?= htmlspecialchars($key['options'], ENT_QUOTES, 'UTF-8') ?>">
                 <?= csrfInput() ?>
                 <input type="hidden" name="passkey">
-                <button type="submit" data-passkey-start hidden>Use a Passkey or Security Key</button>
+                <button data-button="secondary" type="submit" data-passkey-start hidden>Use a Passkey or Security Key</button>
                 <p role="status"></p>
             </form>
         <?php endif; ?>

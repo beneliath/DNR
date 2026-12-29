@@ -185,9 +185,9 @@ $task_status_labels = followUpTaskStatuses();
                 <div class="dashboard-empty-state"><strong>No active assigned work</strong><span>You are caught up.</span></div>
             <?php else: ?>
                 <div class="task-focus" role="group" aria-label="Filter Displayed Tasks">
-                    <button type="button" aria-pressed="true" data-focus-tasks="all">All</button>
-                    <button type="button" aria-pressed="false" data-focus-tasks="today">Due Today</button>
-                    <button type="button" aria-pressed="false" data-focus-tasks="overdue">Overdue</button>
+                    <button data-button="toggle" type="button" aria-pressed="true" data-focus-tasks="all">All</button>
+                    <button data-button="toggle" type="button" aria-pressed="false" data-focus-tasks="today">Due Today</button>
+                    <button data-button="toggle" type="button" aria-pressed="false" data-focus-tasks="overdue">Overdue</button>
                     <span role="status"></span>
                 </div>
                 <ul class="dashboard-record-list dashboard-task-list">

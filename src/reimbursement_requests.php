@@ -92,8 +92,8 @@ function reimbursementRequestsH(mixed $value): string { return htmlspecialchars(
 <label>Status<select name="status"><option value="">All Statuses</option><option value="draft"<?= $status==='draft'?' selected':'' ?>>Draft</option><option value="submitted"<?= $status==='submitted'?' selected':'' ?>>Submitted</option><option value="voided"<?= $status==='voided'?' selected':'' ?>>VOID</option></select></label>
 <label>Expense Dates From<input type="text" data-date-picker="date" placeholder="YYYY-MM-DD" name="start_date" value="<?= reimbursementRequestsH($start) ?>"></label><label>Through<input type="text" data-date-picker="date" placeholder="YYYY-MM-DD" name="end_date" value="<?= reimbursementRequestsH($end) ?>"></label>
 <input type="hidden" name="sort_by" value="<?= reimbursementRequestsH($sort) ?>"><input type="hidden" name="sort_dir" value="<?= reimbursementRequestsH($direction) ?>"><input type="hidden" name="per_page" value="<?= $pageSize ?>">
-<div class="reimbursement-filter-actions"><button class="button-secondary" type="submit" data-reimbursement-apply>Apply</button>
-<a class="button-secondary" href="reimbursement_requests.php">Clear Filters</a>
+<div class="reimbursement-filter-actions"><button class="button-secondary" type="submit" data-reimbursement-apply data-pending-reminder="request-filters">Apply</button>
+<a data-button="tertiary" class="button-secondary" href="reimbursement_requests.php">Clear Filters</a>
 </div>
 </form></section>
     <section class="reimbursement-card reimbursement-request-list"><div class="reimbursement-list-heading"><h2>Reimbursement Requests</h2></div>

@@ -1,7 +1,7 @@
 <div data-bulk-tag>
     <div class="bulk-tag-heading">
         <label for="<?= $tagPickerId ?>">Tag</label>
-        <button type="button" data-switch-tag hidden aria-controls="<?= $tagPickerId ?> <?= $tagPickerId ?>-new">
+        <button data-button="secondary" type="button" data-switch-tag hidden aria-controls="<?= $tagPickerId ?> <?= $tagPickerId ?>-new">
             <span aria-hidden="true">+</span><span>New Tag</span>
         </button>
     </div>

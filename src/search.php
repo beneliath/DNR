@@ -57,8 +57,8 @@ $searchUrl = static fn(array $changes): string => 'search.php?' . http_build_que
     <form method="get" action="search.php" class="global-search-form" role="search">
         <label for="global-query">Search Records<input type="search" id="global-query" name="q" value="<?= searchH($query) ?>" placeholder="Name, email, subject, or task" minlength="2" maxlength="100" required></label>
         <label for="search-type">Record Type<select id="search-type" name="type"><option value="">All Records</option><?php foreach ($types as $key => $label): ?><option value="<?= searchH($key) ?>" <?= $type === $key ? 'selected' : '' ?>><?= searchH($label) ?></option><?php endforeach; ?></select></label>
-        <button type="submit" class="button-add" data-pending-reminder="global-search">Search</button>
-        <?php if ($query !== '' || $type !== ''): ?><a href="search.php" class="button-secondary">Clear Filters</a><?php endif; ?>
+        <button data-button="secondary" type="submit" class="button-add" data-pending-reminder="global-search">Search</button>
+        <?php if ($query !== '' || $type !== ''): ?><a data-button="tertiary" href="search.php" class="button-secondary">Clear Filters</a><?php endif; ?>
     </form>
     <p class="field-help">MOED results exclude archived records. MessageMonkey labels archived connections.</p>
     <?php if ($error === '' && mb_strlen($query) < 2): ?><p>Enter at least two characters to find a record.</p><?php endif; ?>

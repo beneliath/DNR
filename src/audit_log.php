@@ -396,7 +396,7 @@ function auditLogTimestamps($created_at, DateTimeZone $display_timezone) {
             <p class="page-intro">Login, logout, and database activity. Newest entries appear first.</p>
         </div>
         <div class="page-heading-actions">
-            <a href="users.php" class="button-add">Back to Users</a>
+            <a href="users.php" data-button="tertiary" class="button-add">Back to Users</a>
         </div>
     </div>
     <?php if ($prune_message !== ''): ?>
@@ -496,7 +496,7 @@ function auditLogTimestamps($created_at, DateTimeZone $display_timezone) {
             <input type="text" data-date-picker="date" placeholder="YYYY-MM-DD" id="audit-to" name="to" value="<?php echo htmlspecialchars($to_date, ENT_QUOTES, 'UTF-8'); ?>">
             <label class="visually-hidden" for="audit-ip">Exact IP Address</label>
             <input type="text" id="audit-ip" name="ip" value="<?php echo htmlspecialchars($ip_filter, ENT_QUOTES, 'UTF-8'); ?>" placeholder="Exact IP">
-            <button type="submit" data-pending-reminder="list-search" class="filter-button">Apply</button>
+            <button data-button="secondary" type="submit" data-pending-reminder="list-search" class="filter-button">Apply</button>
         </form>
         <nav class="audit-filters" aria-label="Audit Log Filters">
             <a href="<?php echo htmlspecialchars(auditLogPageUrl(null, '', $page_size, $search, $from_date, $to_date, $ip_filter), ENT_QUOTES, 'UTF-8'); ?>"

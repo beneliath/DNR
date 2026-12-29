@@ -47,7 +47,7 @@ $explanations = [
     <form method="get" action="audience.php" class="audience-actions">
         <?php audienceInputs(array_diff_key($params,['search_id'=>true])); ?>
         <input type="search" name="search_id" maxlength="36" placeholder="Subsplash Profile or Gift ID" aria-label="Subsplash Profile or Gift ID" value="<?= $h($r['search']) ?>">
-        <button type="submit">Search</button>
+        <button data-button="secondary" data-pending-reminder="giving-unmatched-filter" type="submit">Search</button>
         <?php if ($r['search']!==''): ?><a href="<?= $h($url(array_diff_key($params,['search_id'=>true]))) ?>">Clear Search</a><?php endif; ?>
     </form>
     <?php endif; ?>

@@ -191,7 +191,7 @@ $remaining_codes = !empty($user['two_factor_enabled'])
                 <input id="key-code" name="current_code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" required>
                 <button class="security-button" type="submit" name="action" value="save_passkey" data-passkey-start hidden>Register Key</button>
                 <?php if ($key['registered']): ?>
-                    <button class="security-button" type="submit" name="action" value="remove_passkey">Remove Key</button>
+                    <button data-button="destructive" class="security-button" type="submit" name="action" value="remove_passkey">Remove Key</button>
                 <?php endif; ?>
                 <p role="status"></p>
             </form>

@@ -28,6 +28,7 @@ $view_engagement = file_get_contents($root . '/src/view_engagement.php');
 $presentation_script = file_get_contents($root . '/src/assets/js/presentation-form.js');
 $page_actions = readModuleSource($root . '/src/assets/js/page-actions.js');
 $modern_css = file_get_contents($root . '/src/assets/css/modern.css');
+$button_css = file_get_contents($root . '/src/assets/css/buttons.css');
 $view_engagement_css = file_get_contents($root . '/src/assets/css/pages/view_engagement.css');
 $production_ini = file_get_contents($root . '/docker/php-production.ini');
 $development_ini = file_get_contents($root . '/docker/php-development.ini');
@@ -139,8 +140,8 @@ expectPresentationAssetFeature(
         && str_contains($modern_css, 'width: 160px !important;')
         && str_contains($modern_css, 'height: 160px !important;')
         && str_contains($modern_css, 'align-self: center;')
-        && str_contains($modern_css, 'html body .presentation-paste-button:hover')
-        && str_contains($modern_css, 'background: var(--control-hover-bg) !important;')
+        && str_contains($button_css, '.presentation-paste-button')
+        && str_contains($button_css, 'background: var(--btn-hover) !important;')
         && str_contains($modern_css, 'overflow-wrap: anywhere;')
         && !str_contains($modern_css, '.presentation-paste-zone'),
     'QR previews should reserve centered layout space and paste buttons should use the project hover treatment.'

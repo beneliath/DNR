@@ -13,7 +13,7 @@ foreach($groups as$group)foreach($group['options']as$option)if(in_array((int)$op
             <p class="import-choice-description">Choose the labels to apply to this import.</p>
             <div class="import-tag-tools">
                 <label class="import-tag-search" data-import-tag-search-wrap hidden><span class="sr-only">Find a Tag</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" placeholder="Find a Tag" autocomplete="off" data-import-tag-search></label>
-                <button type="button" data-import-create-tag aria-haspopup="dialog" aria-controls="import-create-tag" hidden>Create Tag</button>
+                <button data-button="secondary" type="button" data-import-create-tag aria-haspopup="dialog" aria-controls="import-create-tag" hidden>Create Tag</button>
             </div>
             <div class="import-selected-tags" aria-label="Selected Tags" data-import-selected-tags><?php foreach($importSelectedTags as$tag): ?><span class="import-selected-tag"><?= $h($tag['name']) ?></span><?php endforeach; ?><?php if(!$importSelectedTags): ?><span class="import-selection-empty">No tags selected</span><?php endif; ?></div>
             <div class="import-tag-options" data-import-tag-options>

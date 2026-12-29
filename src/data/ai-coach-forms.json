@@ -64,7 +64,7 @@
       "entry": "Engagements → event → Presentations tab → Edit Presentations",
       "condition": "Edit Presentations is visible only on the Presentations tab. Select the intended presentation; files attach to it, not to the whole event. When private document scanning is enabled, the new file stays pending until its scan passes; the previous approved file remains available. Check the status in Edit Presentations. Duplicate Presentation is inside the intended presentation’s colored banner. It adds an editable copy below that presentation within the same engagement; review its details and Save Changes to generate its own unique QR codes. Clear No presentation required to show the presentation fields.",
       "source_files": {
-        "view_engagement.php": "880651f2e1478e645047b9c5f24cb45132a9b6a49794f99afa758d99621ccb44",
+        "view_engagement.php": "040e9dd4bc1968fbaecc49205d12440cfadd04bd69e1f7636c1022314b1d3ffb",
         "templates/presentation_form.php": "00cf4f3a8a4270da20bd5efa0f149b672e3b2d17620a1876fc38f0cc859f63d8",
         "edit_engagement.php": "e2258d696bb413c0f719adef6aac277969c2c627a82b835d21f2e14a5a40f40c",
         "presentation_helpers.php": "1bb33a515379eee4c105f5a7721e9919c5393b3d5706c36749b7853a08c88592",
@@ -111,7 +111,7 @@
       "entry": "Tasks → + New Task, or event → Tasks → Add Task. For an existing task use Edit Task.",
       "condition": "Use Change Record to open the Find a Related Record dialog. Type at least three characters, then choose a result. Searching alone does not change the selection. Cancel, Escape, or clicking outside the dialog keeps the selected record. Waiting On appears when Status is Waiting. Assigned To changes ownership; the check-mark completes work.",
       "source_files": {
-        "templates/follow_up_task_form.php": "f6c44d12ced533dbdea3f6daef592e23969dd8d76b95ceaf15fc6632e78a9b27",
+        "templates/follow_up_task_form.php": "621b6d22fcd665b7da8c34941041fc74764c489c1ab1eaa63f3facb5daaf72a5",
         "add_task.php": "3fd6b9b12aca4de14a52e24392fb3634f16b9ee4cf0052a903baba386744d7cf",
         "edit_task.php": "86253dbb2345a6dfa3a0cc012282078afe9c64aed2338989fdf2b2e3890ea656",
         "assets/js/task-form.js": "b7ece3b8d1e70806f1b2e3dd2b14fd96480ce5f9fd1e4dad02489ccdbf265299",
@@ -232,7 +232,7 @@
       "entry": "Engagements → existing event → Edit Engagement",
       "condition": "Edit the event Start and End, keeping presentations within the date range. Do not create another event to change its dates.",
       "source_files": {
-        "view_engagement.php": "880651f2e1478e645047b9c5f24cb45132a9b6a49794f99afa758d99621ccb44",
+        "view_engagement.php": "040e9dd4bc1968fbaecc49205d12440cfadd04bd69e1f7636c1022314b1d3ffb",
         "edit_engagement.php": "e2258d696bb413c0f719adef6aac277969c2c627a82b835d21f2e14a5a40f40c",
         "assets/js/date-picker.mjs": "f2eb49279a81ba810499b12deea80c3ddfe15d342dc8bd651c76275636a0f4c2",
         "app/Service/EngagementWrite.php": "2936e68d516f8813ffc748fe4e2d1cc59628595615887989640facdca4d0b8c3",
@@ -315,8 +315,8 @@
       "entry": "Tasks → + New Task, or event → Tasks → Add Task.",
       "condition": "Select Tasks before using the Add Task link inside its panel.",
       "source_files": {
-        "tasks.php": "1f5a4ba604c766d887cda9293cab4b6d0e474c12eb76c57d0854a0b86983f722",
-        "view_engagement.php": "880651f2e1478e645047b9c5f24cb45132a9b6a49794f99afa758d99621ccb44",
+        "tasks.php": "35e3d24c885db1b06f7ef5bb2c41f312041a277c946d13a437cb6821effb9983",
+        "view_engagement.php": "040e9dd4bc1968fbaecc49205d12440cfadd04bd69e1f7636c1022314b1d3ffb",
         "templates/task_completion_action.php": "e84cb69d8295619fbf16870e3a6dac85ca5b48b7eba660e0de9e92e878578196"
       },
       "controls": {
@@ -425,9 +425,9 @@
       "entry": "Reimbursements → select eligible expenses → Create Draft Request from Selected Expenses",
       "condition": "Only the signed-in owner can select unclaimed Available expenses or edit an active draft. Mileage must have an Ending Odometer Reading before selection or addition to a request; incomplete mileage is excluded.",
       "source_files": {
-        "reimbursements.php": "ae6ec6934271adc82bb5e02c36beee0cd757b4584f2379d02c83729656617f7d",
-        "reimbursement_request.php": "c67ac9cb615c982392fba325b3664716a24cdd90d5143dbdf8a78e8dc7cd88db",
-        "reimbursement_requests.php": "264334eedc0e3daac15d2ab93718b53cd742074dc86099002d47b9bbdf7372c6",
+        "reimbursements.php": "95ca53938d96be4b97e31f55c830779c2515db7bf2d5e57fd77707f07879cce2",
+        "reimbursement_request.php": "5e24cebe71a2696d23ff5fd8d618a0ff97360b12c33923d323c43efb96b98dc8",
+        "reimbursement_requests.php": "444bfa761457b1196e1e31aa3ab48ba12edd4cf0b7b8bb3c64c746518351df0a",
         "assets/js/date-picker.mjs": "f2eb49279a81ba810499b12deea80c3ddfe15d342dc8bd651c76275636a0f4c2"
       },
       "controls": {
@@ -476,9 +476,9 @@
       "entry": "Requests → Submit icon on your active draft, or request → Review and Submit",
       "condition": "Review recipients, expense descriptions below each Merchant / Payee in the email preview, report PDF, expense CSV, and receipts before confirming. Reduce Photo Sizes creates smaller email copies without changing original uploads; download the package and check receipt readability. Submission queues email and locks content.",
       "source_files": {
-        "reimbursement_submit.php": "7e06bd017aca13aeaa37885bf489317a2ff6eb66d0453ec2a910d60003fd06a8",
+        "reimbursement_submit.php": "a720cfb4aa02807ae03e7506fd241c132517b88af5e9128186eb434913caa4c9",
         "reimbursement_submission_helpers.php": "4a94ad143b9c2308c32159b7d1555779d9e6a4bd7155bc19cae6574735451896",
-        "reimbursement_request.php": "c67ac9cb615c982392fba325b3664716a24cdd90d5143dbdf8a78e8dc7cd88db",
+        "reimbursement_request.php": "5e24cebe71a2696d23ff5fd8d618a0ff97360b12c33923d323c43efb96b98dc8",
         "reimbursement_photo_helpers.php": "ac4c993d867110a05f8183b01fb6391209a9d34a652a24899cb4f5f063cec499",
         "reimbursement_workflow_helpers.php": "2cbe107d07727b9767ec39969d45786e765d91eb8488252ef2970a698e32883c"
       },
@@ -546,12 +546,12 @@
       "entry": "Engagements → event → Presentations → Edit Presentations → bottom of the intended saved presentation block",
       "condition": "Only administrators can permanently delete a saved presentation, after fresh administrator confirmation. Editors may archive instead. Archive/Delete do not save unrelated edits. Remove on an unsaved block and file-removal checkboxes are separate actions. Confirm only the intended presentation; the coach must not select a Delete button among multiple blocks.",
       "source_files": {
-        "view_engagement.php": "880651f2e1478e645047b9c5f24cb45132a9b6a49794f99afa758d99621ccb44",
+        "view_engagement.php": "040e9dd4bc1968fbaecc49205d12440cfadd04bd69e1f7636c1022314b1d3ffb",
         "edit_engagement.php": "e2258d696bb413c0f719adef6aac277969c2c627a82b835d21f2e14a5a40f40c",
         "templates/presentation_form.php": "00cf4f3a8a4270da20bd5efa0f149b672e3b2d17620a1876fc38f0cc859f63d8",
-        "templates/footer.php": "1d217a244076e5ab635b2c4e87e417dc7a0cf202068c063b7302b7117a8df706",
+        "templates/footer.php": "365d34ca56c769f513afa9f6cd4452921f6e215ceea37b627a5d902358711474",
         "assets/js/footer.js": "54ecc19b9767f221be009cfc8daeb6a88c2f93712942c7b882357f34369dc5ad",
-        "admin_elevation.php": "0472c00887e3a2d55a241e3711e1d4b436f7c9be4d0c8fbf192677c8af54251c",
+        "admin_elevation.php": "bbb8ae31f08d19390b89659982f09d3cb3009f6c38025cdb436f8b30d496c9e1",
         "app/Service/EngagementWrite.php": "2936e68d516f8813ffc748fe4e2d1cc59628595615887989640facdca4d0b8c3",
         "templates/engagement_schedule_form.php": "f0a208d62467235885eff933b86493bf33ba5bd9c123cefa33eba3644ca37520"
       },

@@ -13,8 +13,13 @@ export function initializeContentWorkspace(show) {
         const saved = new Map(controls.map(input => [input, value(input)]));
         const buttons = $$('[data-brand-save]').filter(button => button.form === form);
         const status = $('[data-brand-unsaved-status]', form); let previous = false;
+        let recovered;
+        form.addEventListener('pending-recovery', event => {
+            recovered = event.detail;
+            update();
+        });
         const update = () => {
-            const dirty = form.dataset.brandRecovery === '1' || controls.some(input => value(input) !== saved.get(input));
+            const dirty = recovered ?? (form.dataset.brandRecovery === '1' || controls.some(input => value(input) !== saved.get(input)));
             buttons.forEach(button => button.classList.toggle('brand-save-unsaved', dirty));
             if (status && dirty !== previous) status.textContent = dirty ? 'Unsaved brand settings.' : 'No unsaved brand settings.';
             previous = dirty;
@@ -31,6 +36,8 @@ export function initializeContentWorkspace(show) {
         preview.addEventListener('load',update);update();
         const stage=preview.closest('.content-brand-logo-stage');if(stage&&typeof ResizeObserver!=='undefined')new ResizeObserver(()=>fitBrandLogoPreview(preview)).observe(stage);
     });
+    const cropValues = form => JSON.stringify($$('[data-content-crop]', form).map(input => input.value));
+    let appliedCrop;
     const setContentImage = (form, key, value, stored = false) => {
         // A private preview URL is for display only. Submit image bytes only for a replacement.
         form.elements[key].value = stored ? '' : value;
@@ -39,7 +46,10 @@ export function initializeContentWorkspace(show) {
         if(!value)brandLogoDimensions(form,key);
         brandDirtyStates.get(form)?.();
         fileDirtyStates.get(form)?.update();
-        if (key !== 'image' || !value) return;
+        if (key !== 'image') return;
+        appliedCrop = null;
+        $('[data-content-crop-apply]', form)?.removeAttribute('data-unsaved-changes');
+        if (!value) return;
         const image = new Image(); image.onload = () => {
             if (preview?.getAttribute('src') !== value) return;
             const dimensions = $('[data-content-dimensions]', form);
@@ -47,6 +57,7 @@ export function initializeContentWorkspace(show) {
             for (const [field, number] of Object.entries({x:0,y:0,width:image.naturalWidth,height:image.naturalHeight,output_width:image.naturalWidth,output_height:image.naturalHeight})) {
                 const input = $(`[data-content-crop="${field}"]`, form); if (input) input.value = number;
             }
+            appliedCrop = cropValues(form);
         }; image.src = value;
     };
     const contentUploads = new WeakMap();
@@ -173,6 +184,12 @@ export function initializeContentWorkspace(show) {
             fileDirtyStates.get(contentEditor).reset();
             $('#content-edit-title').textContent = 'Upload File'; contentStatus(contentEditor, ''); show('content-edit');
         });
+        contentEditor.addEventListener('input', event => {
+            if (event.target.matches('[data-content-crop]')) {
+                $('[data-content-crop-apply]', contentEditor)?.toggleAttribute('data-unsaved-changes',
+                    appliedCrop != null && cropValues(contentEditor) !== appliedCrop);
+            }
+        });
         const editImage = rotate => {
             const image = new Image(); image.onerror = () => contentStatus(contentEditor, 'Upload an image first.');
             image.onload = () => {
@@ -205,6 +222,7 @@ export function initializeContentWorkspace(show) {
             if (form) {
                 form.action = link.href;
                 for (const key of ['id', 'version', 'name']) form.elements[key].value = card.dataset[`content${key[0].toUpperCase()}${key.slice(1)}`];
+                window.DnrFormReminders?.reset(form);
             }
             show('content-section');
             return;
@@ -258,7 +276,7 @@ export function initializeContentWorkspace(show) {
         };
         contentFilters.addEventListener('input', syncFilters);
         contentFilters.addEventListener('change', syncFilters);
-        contentFilters.addEventListener('submit', () => apply?.classList.remove('content-filter-apply-reminder'));
+        contentFilters.addEventListener('reset', () => queueMicrotask(syncFilters));
         window.addEventListener('pageshow', syncFilters);
         syncFilters();
     }

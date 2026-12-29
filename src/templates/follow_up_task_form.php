@@ -163,7 +163,7 @@ $task_selected_label = $task_selected_subject === 'general'
     <p id="task-subject-status" class="dialog-supporting-text" role="status"><?php if ($task_require_engagement_subject): ?>Type at least three characters, then choose an event different from the source task.<?php else: ?>Type at least three characters, then choose a result.<?php endif; ?></p>
     <div id="task-subject-results" class="task-subject-results" aria-label="Matching Records"></div>
     <div class="confirmation-dialog-actions">
-        <button type="button" class="button-secondary" id="task-record-search-cancel">Cancel</button>
+        <button data-button="tertiary" type="button" class="button-secondary" id="task-record-search-cancel">Cancel</button>
     </div>
 </dialog>
 <?php renderScript('assets/js/task-form.min.js'); ?>

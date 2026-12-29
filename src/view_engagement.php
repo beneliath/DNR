@@ -353,7 +353,7 @@ $next_task_edit_url = $next_task === null ? '' : 'edit_task.php?' . http_build_q
             <?php if ($event_day): ?>
                 <a class="button-secondary" href="<?= htmlspecialchars($record_view_url) ?>">Full Engagement</a>
             <?php elseif ($event_day_available): ?>
-                <a class="button-add" href="<?= htmlspecialchars($event_day_url) ?>">Event Day Mode</a>
+                <a data-button="secondary" class="button-add" href="<?= htmlspecialchars($event_day_url) ?>">Event Day Mode</a>
             <?php endif; ?>
             <?php if (!$event_day && $can_manage_engagement): ?>
                 <a href="#add-note" class="button-add">Add Chron Log Entry</a>
@@ -453,13 +453,13 @@ $next_task_edit_url = $next_task === null ? '' : 'edit_task.php?' . http_build_q
         <div class="engagement-detail-main">
             <section class="engagement-card engagement-workspace" id="engagement-workspace" data-record-tabs>
                 <div class="engagement-tab-list" role="tablist" aria-label="Engagement Work">
-                    <button type="button" role="tab" id="engagement-activity-tab" aria-controls="chron-log" aria-selected="true">Activity <span><?php echo $chron_entry_count; ?></span></button>
-                    <button type="button" role="tab" id="engagement-correspondence-tab" aria-controls="correspondence" aria-selected="false">Correspondence <span><?php echo count($engagement_email_messages) === 10 ? '10+' : count($engagement_email_messages); ?></span></button>
-                    <button type="button" role="tab" id="engagement-tasks-tab" aria-controls="engagement-tasks" aria-selected="false">Tasks <span><?php echo count($context_tasks); ?></span></button>
-                    <button type="button" role="tab" id="engagement-presentations-tab" aria-controls="engagement-presentations" aria-selected="false">Presentations <span><?php echo count($presentations); ?></span></button>
-                    <button type="button" role="tab" id="engagement-contacts-tab" aria-controls="engagement-contacts" aria-selected="false">Contacts <span><?php echo count($contacts); ?></span></button>
-                    <button type="button" role="tab" id="engagement-logistics-tab" aria-controls="engagement-logistics" aria-selected="false">Logistics</button>
-                    <button type="button" role="tab" id="engagement-financials-tab" aria-controls="financial-closeout" aria-selected="false">Financials</button>
+                    <button data-button="toggle" type="button" role="tab" id="engagement-activity-tab" aria-controls="chron-log" aria-selected="true">Activity <span><?php echo $chron_entry_count; ?></span></button>
+                    <button data-button="toggle" type="button" role="tab" id="engagement-correspondence-tab" aria-controls="correspondence" aria-selected="false">Correspondence <span><?php echo count($engagement_email_messages) === 10 ? '10+' : count($engagement_email_messages); ?></span></button>
+                    <button data-button="toggle" type="button" role="tab" id="engagement-tasks-tab" aria-controls="engagement-tasks" aria-selected="false">Tasks <span><?php echo count($context_tasks); ?></span></button>
+                    <button data-button="toggle" type="button" role="tab" id="engagement-presentations-tab" aria-controls="engagement-presentations" aria-selected="false">Presentations <span><?php echo count($presentations); ?></span></button>
+                    <button data-button="toggle" type="button" role="tab" id="engagement-contacts-tab" aria-controls="engagement-contacts" aria-selected="false">Contacts <span><?php echo count($contacts); ?></span></button>
+                    <button data-button="toggle" type="button" role="tab" id="engagement-logistics-tab" aria-controls="engagement-logistics" aria-selected="false">Logistics</button>
+                    <button data-button="toggle" type="button" role="tab" id="engagement-financials-tab" aria-controls="financial-closeout" aria-selected="false">Financials</button>
                 </div>
     <section class="chron-log-section engagement-tab-panel" id="chron-log" role="tabpanel" aria-labelledby="engagement-activity-tab" tabindex="0">
         <div class="chron-log-heading">
@@ -513,7 +513,7 @@ $next_task_edit_url = $next_task === null ? '' : 'edit_task.php?' . http_build_q
                             <label for="chron-entry-edit-<?php echo (int) $chron_entry['id']; ?>">Edit Chron Log Entry</label>
                             <textarea id="chron-entry-edit-<?php echo (int) $chron_entry['id']; ?>" name="chron_entry" rows="5" maxlength="100000" required><?php echo htmlspecialchars($chron_edit_draft['text'] ?? (string) $chron_entry['entry_text'], ENT_QUOTES, 'UTF-8'); ?></textarea>
                             <div class="chron-view-editor-actions">
-                                <a href="<?php echo htmlspecialchars($chron_view_url . '#chron-log-entry-' . (int) $chron_entry['id'], ENT_QUOTES, 'UTF-8'); ?>" class="button-secondary">Cancel</a>
+                                <a data-button="tertiary" href="<?php echo htmlspecialchars($chron_view_url . '#chron-log-entry-' . (int) $chron_entry['id'], ENT_QUOTES, 'UTF-8'); ?>" class="button-secondary">Cancel</a>
                                 <button type="submit" class="save-button" data-pending-reminder="chron-note">Save Chron Log Entry</button>
                             </div>
                         </form>

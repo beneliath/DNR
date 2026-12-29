@@ -30,26 +30,21 @@ expectHoverStyle(
     strpos($stylesheet, '.filter-button,') !== false,
     'Audit filters and pagination controls should use the shared button styles.'
 );
-$shared_button_start = strpos($stylesheet, "/* Buttons */\n:where(");
-$shared_button_end = $shared_button_start === false
-    ? false
-    : strpos($stylesheet, "\n}\n\n.login-button", $shared_button_start);
-$shared_button_styles = $shared_button_start === false || $shared_button_end === false
-    ? ''
-    : substr($stylesheet, $shared_button_start, $shared_button_end - $shared_button_start);
+$buttons = file_get_contents(__DIR__ . '/../src/assets/css/buttons.css');
 expectHoverStyle(
-    str_contains($shared_button_styles, '.button-secondary')
-        && str_contains($shared_button_styles, 'text-decoration: none;'),
+    str_contains($buttons, '.button-secondary')
+        && str_contains($buttons, 'text-decoration: none !important;'),
     'Secondary links styled as buttons should never retain browser link underlines.'
 );
 expectHoverStyle(
-    strpos($modern_stylesheet, '--control-hover-bg: #dbeafe;') !== false
-        && strpos($modern_stylesheet, '--control-hover-bg: #243f73;') !== false,
+    str_contains($buttons, '--btn-page-tint: var(--iris-tint') && str_contains($buttons, '--btn-tint: #393560'),
     'List controls should define distinct, visible hover surfaces for both themes.'
 );
 expectHoverStyle(
-    strpos($audit_log_styles, "background-color: var(--button-edit-color) !important;") !== false,
-    'The Audit Log should apply its active selector color without relying on a cached stylesheet.'
+    !str_contains($audit_log_styles, '.filter-button.active')
+        && str_contains($buttons, '--btn-elevation: inset 0 0 0 1px var(--btn-accent)')
+        && !str_contains($buttons, 'inset 0 -2px var(--btn-accent)'),
+    'Audit filters should share the even selected stroke.'
 );
 expectHoverStyle(
     strpos($stylesheet, 'Consistent button hover feedback') === false,
@@ -94,53 +89,20 @@ foreach ($source_paths as $source_path) {
         );
     }
 }
+foreach (['button-primary', 'action-primary', 'button-add', 'save-button', 'login-button', 'register-button',
+    'security-button', 'sort-button', 'filter-button', 'cancel-button', 'back-button', 'archive-button',
+    'restore-button', 'export-button', 'reset-password-button', 'reset-two-factor-button'] as $alias) {
+    expectHoverStyle(str_contains($buttons, '.' . $alias), $alias . ' should use the shared button system.');
+}
 expectHoverStyle(
-    strpos($modern_stylesheet, '/* Primary actions share one filled treatment across pages and dialogs. */') !== false
-        && strpos($modern_stylesheet, 'border: 1px solid var(--border-strong) !important;') !== false
-        && strpos($modern_stylesheet, 'background: var(--surface) !important;') !== false
-        && strpos($modern_stylesheet, 'color: var(--primary-button-fg) !important;') !== false
-        && strpos($modern_stylesheet, 'background: var(--primary) !important;') !== false,
-    'Primary actions should use the shared filled treatment while secondary actions remain outlined.'
-);
-expectHoverStyle(
-    strpos($modern_stylesheet, '.button-primary, .action-primary, .button-add, .save-button, .save-event-button, .button-save, .register-button, .login-button, .add-org-button, button.security-button') !== false,
-    'Creation, authentication, and security controls should use the same safe-action treatment.'
-);
-expectHoverStyle(
-    strpos($modern_stylesheet, 'background: var(--control-hover-bg) !important;') !== false
-        && strpos($modern_stylesheet, 'border-color: var(--control-hover-border) !important;') !== false
-        && strpos($modern_stylesheet, 'color: var(--control-hover-fg) !important;') !== false,
-    'Secondary-action hover and keyboard-focus states should use the pale blue control treatment.'
-);
-expectHoverStyle(
-    strpos($modern_stylesheet, 'html body :is(.sort-button, .filter-button):hover') !== false,
-    'Search-row and pagination controls should use the modern themed hover rule.'
-);
-expectHoverStyle(
-    strpos($modern_stylesheet, 'html body :is(.cancel-button, .button-cancel, .back-button):hover') !== false
-        && strpos($modern_stylesheet, 'background: var(--control-hover-bg) !important;') !== false,
-    'Cancel and Back controls should use the modern theme-aware hover treatment.'
-);
-expectHoverStyle(
-    strpos($modern_stylesheet, '.button-secondary, .cancel-button, .button-cancel, .back-button, .add-contact-btn, .add-presentation-btn, .archive-button, .restore-button):hover') !== false
-        && strpos($footer_template, 'class="button-secondary"') !== false
-        && strpos($footer_template, 'class="archive-button"') !== false,
-    'Dialog and archive/restore workflow controls should use the same pale blue interaction treatment.'
-);
-expectHoverStyle(
-    strpos($modern_stylesheet, 'html body .export-button:hover') !== false
-        && strpos($modern_stylesheet, 'background: var(--accent) !important;') !== false,
-    'Copy and Download controls should use the modern theme-aware export treatment.'
-);
-expectHoverStyle(
-    strpos($modern_stylesheet, 'html body .reset-password-button:hover') !== false
-        && strpos($modern_stylesheet, 'background: var(--action-archive) !important;') !== false,
-    'Reset Password should use the modern theme-aware purple hover treatment.'
-);
-expectHoverStyle(
-    strpos($modern_stylesheet, 'html body .reset-two-factor-button:hover') !== false
-        && strpos($modern_stylesheet, 'background: var(--action-reset-2fa) !important;') !== false,
-    'Reset 2FA should use the modern theme-aware teal hover treatment.'
+    str_contains($buttons, '--btn-bg: var(--btn-fill)')
+        && str_contains($buttons, '--btn-stroke: var(--btn-edge)')
+        && str_contains($buttons, 'background: var(--btn-hover)')
+        && str_contains($buttons, 'outline: 3px solid var(--btn-accent)')
+        && str_contains($buttons, '.action-icon-button, .inbox-icon-button')
+        && str_contains($footer_template, 'class="button-secondary"')
+        && str_contains($footer_template, 'class="archive-button"'),
+    'Shared text buttons should have coherent fill, hover and keyboard tokens while preserving icon controls.'
 );
 expectHoverStyle(
     strpos($modern_stylesheet, '.mobile-theme-button:hover') !== false

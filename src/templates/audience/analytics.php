@@ -4,7 +4,7 @@ $reportQuery=['view'=>'analytics','range'=>$rangeKey,'start'=>$window['start'],'
 $rate=static fn($value):string=>$value===null?'—':rtrim(rtrim(number_format((float)$value,2),'0'),'.').'%';
 $metrics=['accepted'=>['Total Sends',false],'delivery_rate'=>['Delivery Rate',true],'open_rate'=>['Open Rate',true],'click_rate'=>['Click Rate',true],'clicks_per_open'=>['Clicks Per Unique Opens',true],'unsubscribe_rate'=>['Unsubscribed Rate',true]];
 $renderHomeExplanation=static function(string $id,string $text)use($h):void{ ?>
-<button type="button" class="mm-mobile-only mm-mobile-explanation-toggle" data-home-explanation-toggle aria-controls="<?= $h($id) ?>" aria-expanded="false">About These Metrics</button>
+<button data-button="secondary" type="button" class="mm-mobile-only mm-mobile-explanation-toggle" data-home-explanation-toggle aria-controls="<?= $h($id) ?>" aria-expanded="false">About These Metrics</button>
 <p class="analytics-explanation" id="<?= $h($id) ?>" data-mm-explanation><?= $h($text) ?></p>
 <?php };
 ?>

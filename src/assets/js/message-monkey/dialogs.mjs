@@ -57,7 +57,7 @@ export function createFormConfirmations() {
     const confirmation = el('dialog', {'aria-labelledby': 'audience-confirm-title', 'aria-describedby': 'audience-confirm-message'});
     const confirmationForm = el('form', {method: 'dialog'}), confirmationMessage = el('p', {id: 'audience-confirm-message'});
     const confirmationActions = el('div', {class: 'form-actions'});
-    confirmationActions.append(el('button', {value: 'cancel', autofocus: true}, 'Cancel'), el('button', {value: 'continue', class: 'primary'}, 'Continue'));
+    confirmationActions.append(el('button', {value: 'cancel', 'data-button': 'tertiary', autofocus: true}, 'Cancel'), el('button', {value: 'continue', class: 'primary'}, 'Continue'));
     confirmationForm.append(el('h2', {id: 'audience-confirm-title'}, 'Confirm Action'), confirmationMessage, confirmationActions);
     confirmation.append(confirmationForm); document.body.append(confirmation);
     let pendingConfirmation = null;
@@ -80,6 +80,9 @@ export function createFormConfirmations() {
             if (!unlocked) return;
             if (confirmed) { approvedDefinitionDeletes.add(form); form.requestSubmit(event.submitter || undefined); return; }
         }
+        confirmationActions.lastElementChild.dataset.button = protectedDelete ||
+            event.submitter?.matches('[data-button="destructive"], .danger-text, .delete-button, .mm-delete-action')
+            ? 'destructive' : 'primary';
         pendingConfirmation = {form, submitter: event.submitter};
         confirmationMessage.textContent = event.submitter?.dataset.confirmMessage || form.dataset.confirm; confirmation.returnValue = ''; confirmation.showModal();
     }));

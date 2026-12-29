@@ -39,7 +39,7 @@
             <label class="audience-check subsplash-enable"><input type="checkbox" name="enabled" value="1"<?= $settings['enabled']?' checked':'' ?>> Enable Scheduled Sync</label>
             <p class="audience-help"><?= $settings['managed']?'Pause the schedule at any time. The last successful giving history remains available.':'Save your credentials first, then test the connection and complete the first-sync safeguards.' ?></p>
         </div>
-        <div class="subsplash-save"><button class="primary" type="submit">Save Settings</button><span class="audience-help">Changes take effect after saving.</span></div>
+        <div class="subsplash-save"><button data-pending-reminder="subsplash-save-settings" class="primary" type="submit">Save Settings</button><span class="audience-help">Changes take effect after saving.</span></div>
     </form>
     <div class="subsplash-permissions"><strong>Email permissions stay unchanged.</strong><p>Each sync updates names, primary phone numbers and mailing addresses from Subsplash. Blank fields leave saved details intact. Existing email addresses and archive status stay unchanged. New addresses start as Non-Subscribed. Check Last Completed Sync for conflicts.</p></div>
 </section>
@@ -64,8 +64,8 @@
     <p class="subsplash-counts"<?= $progress['counts']?'':' hidden' ?>><?= $h($progress['counts']) ?></p>
     <p class="audience-help" data-subsplash-live-note role="status" hidden></p>
     <form method="post" class="subsplash-actions" action="<?= $h($url(['view'=>'subsplash'])) ?>"><?= $csrf ?>
-        <button name="action" value="subsplash_test"<?= $secretSaved?'':' disabled' ?>>Test Connection</button>
-        <button name="action" value="subsplash_sync"<?= $settings['enabled']?'':' disabled' ?>>Sync Now</button>
+        <button data-button="secondary" name="action" value="subsplash_test"<?= $secretSaved?'':' disabled' ?>>Test Connection</button>
+        <button data-button="secondary" name="action" value="subsplash_sync"<?= $settings['enabled']?'':' disabled' ?>>Sync Now</button>
         <a href="<?= $h($url(['view'=>'subsplash'])) ?>">Refresh Status</a>
     </form>
     <?php if (!$settings['managed']): ?>
@@ -88,7 +88,7 @@
     <form method="get" class="audience-actions" action="audience.php#skipped">
         <input type="hidden" name="view" value="subsplash">
         <input type="search" name="issue_search" placeholder="Search ID or reason" aria-label="Search Skipped Donations" value="<?= $h($issuePage['search']??'') ?>">
-        <button>Search</button><a href="<?= $h($url(['view'=>'subsplash','download'=>'skipped','issue_search'=>$issuePage['search']??''])) ?>">Export CSV</a>
+        <button data-button="secondary" data-pending-reminder="subsplash-filter">Search</button><a href="<?= $h($url(['view'=>'subsplash','download'=>'skipped','issue_search'=>$issuePage['search']??''])) ?>">Export CSV</a>
     </form>
     <div class="audience-table-scroll"><table class="data-table audience-table" data-mm-paginated-table><thead><tr><th>Subsplash Donation ID</th><th>Reason</th></tr></thead><tbody>
     <?php foreach ($issues as $issue): ?><tr><td><?= $h($issue['remote_id']) ?></td><td><?= $h($issue['reason']) ?></td></tr><?php endforeach; ?>

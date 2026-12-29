@@ -11,8 +11,13 @@ export function initializeAudienceDefaults() {
     const status = $('[data-audience-defaults-status]', form);
     let previous = null;
 
+    let recovered;
+    form.addEventListener('pending-recovery', event => {
+        recovered = event.detail;
+        update();
+    });
     const update = () => {
-        const dirty = form.dataset.audienceDefaultsRecovery === '1' || controls.some(input => value(input) !== saved.get(input));
+        const dirty = recovered ?? (form.dataset.audienceDefaultsRecovery === '1' || controls.some(input => value(input) !== saved.get(input)));
         buttons.forEach(button => button.classList.toggle('audience-defaults-save-unsaved', dirty));
         if (status && dirty !== previous) status.textContent = dirty ? 'Unsaved audience defaults.' : 'All audience defaults saved.';
         previous = dirty;

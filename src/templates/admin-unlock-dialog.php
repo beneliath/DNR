@@ -14,7 +14,7 @@
             <input type="hidden" name="admin_code" value="">
         <?php endif; ?>
         <div class="confirmation-dialog-actions">
-            <button type="button" class="button-secondary" data-unlock-cancel>Cancel</button>
+            <button data-button="tertiary" type="button" class="button-secondary" data-unlock-cancel>Cancel</button>
             <button type="submit" class="button-primary" data-unlock-submit>Unlock Sensitive Actions</button>
         </div>
     </form>

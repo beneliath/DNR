@@ -75,7 +75,7 @@ if ($json_request) {
                 <input type="text" name="admin_code" id="admin_code" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" required>
             <?php endif; ?>
             <div class="action-buttons create-form-actions">
-                <a href="<?php echo htmlspecialchars($return_url, ENT_QUOTES, 'UTF-8'); ?>" class="button-secondary">Cancel</a>
+                <a data-button="tertiary" href="<?php echo htmlspecialchars($return_url, ENT_QUOTES, 'UTF-8'); ?>" class="button-secondary">Cancel</a>
                 <button type="submit" class="security-button">Unlock Sensitive Actions</button>
             </div>
         </form>

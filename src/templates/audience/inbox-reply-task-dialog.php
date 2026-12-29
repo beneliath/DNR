@@ -35,7 +35,7 @@ $priority = \Dnr\Http\RequestInput::string($assignment, 'priority', 'normal');
         <?php elseif($forwardRequirement!==null): ?><p class="inbox-error"><?= $h($forwardRequirement) ?></p>
         <?php else: ?><p class="audience-help">MOED emails the assignee the task link, due date, urgency, and any note you add. Your team can see the assignment and note in this conversation. The note also fills in the task’s editable Notes field.</p><?php endif; ?>
         <?php if($assignmentFailed): ?><p class="inbox-error" role="alert"><?= $h($error) ?></p><?php endif; ?>
-        <div class="form-actions"><button type="button" data-close-dialog>Cancel</button>
+        <div class="form-actions"><button data-button="tertiary" type="button" data-close-dialog>Cancel</button>
             <button type="submit" class="primary"<?= !$replyTaskUsers||$forwardRequirement!==null?' disabled':'' ?>><?php $icon('task'); ?>Assign Task</button>
         </div>
     </form>

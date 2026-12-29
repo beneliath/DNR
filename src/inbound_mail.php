@@ -226,13 +226,13 @@ $statusLabels = [
         <div class="inbound-search-field">
             <div class="inbound-search-label">
                 <label for="mailroom-search">Search Messages</label>
-                <?php if ($queueSearch !== ''): ?><a class="inbound-clear-search" href="<?php echo htmlspecialchars('inbound_mail.php?' . http_build_query(array_merge($queueContext, ['q' => '', 'page' => 1])), ENT_QUOTES, 'UTF-8'); ?>">Clear Search</a><?php endif; ?>
+                <?php if ($queueSearch !== ''): ?><a data-button="tertiary" class="inbound-clear-search" href="<?php echo htmlspecialchars('inbound_mail.php?' . http_build_query(array_merge($queueContext, ['q' => '', 'page' => 1])), ENT_QUOTES, 'UTF-8'); ?>">Clear Search</a><?php endif; ?>
             </div>
             <input type="search" name="q" id="mailroom-search" value="<?php echo htmlspecialchars($queueSearch, ENT_QUOTES, 'UTF-8'); ?>" placeholder="Search Subject, Sender, or Message Content">
         </div>
         <div><label for="mailroom-sort">Order</label><select name="sort" id="mailroom-sort"><option value="oldest"<?php echo $queueSort === 'oldest' ? ' selected' : ''; ?>>Oldest First</option><option value="newest"<?php echo $queueSort === 'newest' ? ' selected' : ''; ?>>Newest First</option></select></div>
-        <button type="submit" class="button-secondary">Search</button>
-        <a class="button-secondary" href="inbound_mail.php">Clear Filters</a>
+        <button type="submit" class="button-secondary" data-pending-reminder="inbound-search">Search</button>
+        <a data-button="tertiary" class="button-secondary" href="inbound_mail.php">Clear Filters</a>
     </form>
 
     <?php renderBulkDeleteToolbar('inbound_mail', 'inbound_mail.php?' . http_build_query($queueContext) . '#inbound-queue-search'); ?>
@@ -368,7 +368,7 @@ $statusLabels = [
                         <input type="hidden" name="per_page" value="<?php echo $queuePageSize; ?>">
                         <div class="inbound-review-actions">
                             <p id="inbound-selection-summary" class="field-help" role="status" aria-live="polite">Choose at least one destination to save this message</p>
-                            <button type="submit" name="action" value="approve" class="save-button" aria-describedby="inbound-selection-summary">Save to Chron Logs</button>
+                            <button data-pending-reminder="inbound_mail-edit" type="submit" name="action" value="approve" class="save-button" aria-describedby="inbound-selection-summary">Save to Chron Logs</button>
                         </div>
                         <?php if ($selectedRouting['contacts']): ?>
                         <fieldset>

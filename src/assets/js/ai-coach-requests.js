@@ -62,6 +62,7 @@
             const cancel = document.createElement('button');
             cancel.type = 'button';
             cancel.className = 'button-secondary';
+            cancel.setAttribute('data-button', 'tertiary');
             cancel.textContent = 'Cancel';
             cancel.addEventListener('click', () => dialog.close('cancel'));
             confirmation.querySelector('a').replaceWith(cancel);

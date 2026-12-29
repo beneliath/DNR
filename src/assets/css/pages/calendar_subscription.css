@@ -313,19 +313,7 @@ html body button.calendar-day-toggle:is(:hover, :focus-visible) {
     font-size: .8rem;
 }
 
-html body button.calendar-day-popover-close {
-    flex: 0 0 auto;
-    min-height: 32px !important;
-    margin: 0;
-    padding: 4px 8px !important;
-    background: var(--surface-hover) !important;
-    color: var(--text) !important;
-}
-
-.calendar-day-popover-close:focus-visible {
-    outline: 0;
-    box-shadow: var(--focus-ring);
-}
+.calendar-day-popover-close { flex: 0 0 auto; margin: 0; }
 
 .calendar-day-popover-items {
     display: grid;

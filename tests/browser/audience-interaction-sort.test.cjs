@@ -47,16 +47,11 @@ const rows = page => page.locator('#interaction-location-table tbody tr[data-int
             const interactions = page.locator('[data-interaction-sort="interactions"]');
             const styles = await location.evaluate(button => {
                 const style = getComputedStyle(button);
-                const link = document.createElement('a');
-                link.textContent = 'Audience sort reference';
-                button.parentElement.append(link);
-                const expectedColor = getComputedStyle(link).color;
-                link.remove();
-                return {color:style.color, expectedColor, weight:style.fontWeight, border:style.borderWidth};
+                return {color:style.color, weight:style.fontWeight, border:style.borderColor};
             });
-            assert.equal(styles.color,styles.expectedColor,'Sort labels use the Audience page link color');
-            assert.equal(styles.weight,'400','Sort labels use normal font weight');
-            assert.equal(styles.border,'0px','Sort labels have no button border');
+            assert.equal(styles.color, dark ? 'rgb(193, 186, 255)' : 'rgb(81, 70, 206)', 'Sort labels use the tertiary foreground');
+            assert.equal(styles.weight,'600','Sort labels use the shared action weight');
+            assert.equal(styles.border,'rgba(0, 0, 0, 0)','Sort labels have no visible button border');
             const choose = async key => {
                 if (width > 860) return page.locator(`[data-interaction-sort="${key}"]`).click();
                 const sort = page.locator('.mm-mobile-list-tools select');

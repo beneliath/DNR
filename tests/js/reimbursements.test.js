@@ -218,13 +218,13 @@ test('Select All Available leaves selection intact when more than 500 expenses m
   assert.equal(ui.error.hidden, true);
 });
 
-test('Update Dates blinks only while the request dates differ from their loaded values', () => {
+test('Update Dates is highlighted only while the request dates differ from their loaded values', () => {
   const fields = [{value: '2026-07-01'}, {value: '2026-09-29'}];
   const events = {};
-  let blinking = false;
+  let pending = false;
   const button = {classList: {toggle(name, active) {
     assert.equal(name, 'reimbursement-apply-reminder');
-    blinking = active;
+    pending = active;
   }}};
   const form = {
     querySelectorAll: () => fields,
@@ -235,21 +235,21 @@ test('Update Dates blinks only while the request dates differ from their loaded 
     return selector === '[data-reimbursement-filters], [data-reimbursement-date-range], [data-reimbursement-note]' ? [form] : [];
   }}});
   fields[0].value = '2026-07-02'; events.input();
-  assert.equal(blinking, true);
+  assert.equal(pending, true);
   fields[1].value = '2026-09-30'; events.change();
   fields[0].value = '2026-07-01'; events.input();
-  assert.equal(blinking, true);
+  assert.equal(pending, true);
   fields[1].value = '2026-09-29'; events.change();
-  assert.equal(blinking, false);
+  assert.equal(pending, false);
 });
 
-test('Save Note blinks only while the note differs from its loaded value', () => {
+test('Save Note is highlighted only while the note differs from its loaded value', () => {
   const note = {value: 'Please review this receipt.'};
   const events = {};
-  let blinking = false;
+  let pending = false;
   const button = {classList: {toggle(name, active) {
     assert.equal(name, 'reimbursement-apply-reminder');
-    blinking = active;
+    pending = active;
   }}};
   const form = {
     querySelectorAll: () => [note],
@@ -260,9 +260,9 @@ test('Save Note blinks only while the note differs from its loaded value', () =>
     return selector === '[data-reimbursement-filters], [data-reimbursement-date-range], [data-reimbursement-note]' ? [form] : [];
   }}});
   note.value = 'Please review this receipt and call me.'; events.input();
-  assert.equal(blinking, true);
+  assert.equal(pending, true);
   note.value = 'Please review this receipt.'; events.input();
-  assert.equal(blinking, false);
+  assert.equal(pending, false);
 });
 
 function receiptUpload(clipboard = null) {

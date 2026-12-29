@@ -204,6 +204,7 @@ document.querySelectorAll('[data-reimbursement-filters], [data-reimbursement-dat
   }
   form.addEventListener('input', updateApplyReminder);
   form.addEventListener('change', updateApplyReminder);
+  form.addEventListener('reset', () => queueMicrotask(updateApplyReminder));
 });
 
 document.querySelectorAll('[data-receipt-upload]').forEach(function (upload) {
@@ -260,7 +261,7 @@ document.querySelectorAll('[data-receipt-upload]').forEach(function (upload) {
           preview.alt = ''; preview.width = 64; preview.height = 64; row.appendChild(preview);
         }
         const label = document.createElement('span'); label.textContent = file.name + ' · ' + (file.size / 1048576).toFixed(2) + ' MB'; row.appendChild(label);
-        const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'button-secondary'; remove.textContent = 'Remove';
+        const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'button-secondary'; remove.dataset.button = 'destructive'; remove.textContent = 'Remove';
         remove.setAttribute('aria-label', 'Remove ' + file.name);
         remove.addEventListener('click', function () { stagedFiles.splice(index, 1); setFiles(stagedFiles); updateSelection(); });
         row.appendChild(remove); staging.appendChild(row);

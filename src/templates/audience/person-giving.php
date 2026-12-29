@@ -71,13 +71,13 @@ $donationZone = userDisplayTimezoneName();
         <label for="donation-date">Donation Date and Time</label>
         <div class="donation-date-control">
             <input id="donation-date" type="text" name="donation_date" required maxlength="100" placeholder="YYYY-MM-DD HH:MM:SS" value="<?= $h($donationValues['donation_date'] ?? '') ?>" aria-describedby="donation-date-help">
-            <button type="button" data-donation-now data-timezone="<?= $h($donationZone) ?>">Use Current Time</button>
+            <button data-button="secondary" type="button" data-donation-now data-timezone="<?= $h($donationZone) ?>">Use Current Time</button>
         </div>
         <p class="audience-help" id="donation-date-help">Enter a date and optional time or UTC offset. Dates without an offset use <?= $h($donationZone) ?>.</p>
         <label for="donation-amount">Donation Amount (USD)</label>
         <input id="donation-amount" type="text" inputmode="decimal" name="donation_amount" required maxlength="50" value="<?= $h($donationValues['donation_amount'] ?? '') ?>">
         <p class="audience-help">Record completed donations. A matching date, time, and amount can appear once for this connection.</p>
-        <div class="dialog-actions"><button type="button" data-close-dialog>Cancel</button><button class="primary" type="submit">Save Donation</button></div>
+        <div class="dialog-actions"><button data-button="tertiary" type="button" data-close-dialog>Cancel</button><button data-pending-reminder="person-giving-save-donation" class="primary" type="submit">Save Donation</button></div>
     </form>
 </dialog>
 <?php endif; ?>
@@ -89,7 +89,7 @@ $donationZone = userDisplayTimezoneName();
         <div class="dialog-heading"><h2 id="donation-delete-title">Delete Donation</h2><button type="button" data-close-dialog aria-label="Close Delete Donation Dialog">×</button></div>
         <?php if ($donationRecovery && $_POST['action'] === 'delete_donation'): ?><p class="audience-notice error" role="alert"><?= $h($error) ?></p><?php endif; ?>
         <p>Delete <span data-donation-delete-description>this donation</span>? This permanently removes it from giving history and All-Time Giving.</p>
-        <div class="dialog-actions"><button type="button" data-close-dialog>Cancel</button><button class="danger" type="submit" data-admin-unlock-required>Delete Donation</button></div>
+        <div class="dialog-actions"><button data-button="tertiary" type="button" data-close-dialog>Cancel</button><button data-button="secondary" class="danger" type="submit" data-admin-unlock-required>Delete Donation</button></div>
     </form>
 </dialog>
 <?php endif; ?>

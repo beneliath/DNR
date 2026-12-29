@@ -40,10 +40,6 @@ for (const givingFilters of document.querySelectorAll('[data-giving-filters]')) 
         selectedPeriod = period?.value;
         updateReminder();
     }));
-    givingFilters.addEventListener('submit', () => {
-        apply.classList.remove('content-filter-apply-reminder');
-        apply.removeAttribute('aria-description');
-    });
     window.addEventListener('pageshow', updateReminder);
 }
 

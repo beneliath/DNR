@@ -88,8 +88,8 @@ $evidenceText=static function(array $e): string {
             <?= $remove?'I understand that each profile will use only its own thank-yous':'I verified that both connections represent the same donor' ?>
         </label>
         <div class="audience-actions">
+            <a data-button="tertiary" href="<?= $h($url($linkParams)) ?>">Cancel</a>
             <button type="submit" class="<?= $remove?'danger':'primary' ?>"><?= $remove?'Remove Donor Link':'Approve Donor Link' ?></button>
-            <a href="<?= $h($url($linkParams)) ?>">Cancel</a>
         </div>
     </form>
 <?php elseif ($donorLinks): ?>

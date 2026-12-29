@@ -68,7 +68,9 @@ test('campaign rename controls allow drafts and exclude sent campaigns', async (
                         assert.equal(await page.evaluate(() => window.submissions.length), 0);
                         await name.fill('Renamed & revised campaign');
                         await dialog.getByRole('button', {name: 'Save', exact: true}).click();
-                        assert.deepEqual(await page.evaluate(() => window.submissions.at(-1)), {
+                        const {_form_reminder, ...fields} = await page.evaluate(() => window.submissions.at(-1));
+                        assert.equal(JSON.parse(_form_reminder).pending, true);
+                        assert.deepEqual(fields, {
                             csrf_token: 'fixture-token', action: 'campaign_operation', operation: 'rename',
                             'selected[]': '7', 'versions[7]': '3', name: 'Renamed & revised campaign',
                         });

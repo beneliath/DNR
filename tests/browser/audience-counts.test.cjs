@@ -14,8 +14,8 @@ const root=path.resolve(__dirname,'../..');
   });
   const pill=key=>page.locator(`[data-audience-count="${key}"]`);
   const selected=()=>page.locator('.audience-count-pill.is-selected').evaluateAll(nodes=>nodes.map(n=>n.dataset.audienceCount));
+  const checkSelectedStroke=async control=>assert.match(await control.evaluate(n=>getComputedStyle(n).boxShadow),/0px 0px 0px 2px inset/);
   const animation=key=>pill(key).evaluate(node=>getComputedStyle(node).animationName);
-  const selectedAnimation=width===390?'none':'mm-control-outline-blink';
   const revealCounts=async()=>{if(width===390)await page.getByRole('button',{name:'Audience Breakdown',exact:true}).click();};
   await page.goto('https://counts.test/audience.php');
   await revealCounts();
@@ -26,7 +26,7 @@ const root=path.resolve(__dirname,'../..');
   assert.deepEqual(await page.locator('.audience-count-equation [data-audience-count]').evaluateAll(nodes=>nodes.map(n=>n.dataset.audienceCount)),['total','subscribed','unsubscribed','non-subscribed']);
   const numbers=await page.locator('.audience-count-equation strong').allTextContents();assert.equal(Number(numbers[0]),numbers.slice(1).reduce((sum,value)=>sum+Number(value),0));checks+=3;
   const aggregate=page.locator('.audience-matching-count');
-  assert.equal(await aggregate.evaluate(n=>getComputedStyle(n).animationName),selectedAnimation);checks++;
+  assert.equal(await aggregate.evaluate(n=>getComputedStyle(n).animationName),'none');checks++;
   const spacing=await page.locator('[data-audience-count]').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom};}));
   for(let i=1;i<spacing.length;i++){const a=spacing[i-1],b=spacing[i];const gap=width===390?8:12;assert(b.y>=a.bottom+gap||b.x>=a.right+gap,'Pills retain clearance in the responsive layout');checks++;}
   const secondary=await page.locator('.audience-count-other [data-audience-count]').evaluateAll(items=>items.map(e=>e.getBoundingClientRect().toJSON()));
@@ -35,15 +35,15 @@ const root=path.resolve(__dirname,'../..');
    assert(b.y>=a.bottom||b.x>=a.right+(width===390?14:24),'Leave room for both highlighted status outlines');checks++;
   }
   for(const [key,count]of [['pending','2'],['unsubscribed','1'],['non-subscribed','2']]){assert.equal(await pill(key).locator('strong').textContent(),count);checks++;}
-  assert.equal(await animation('pending'),selectedAnimation);
+  assert.equal(await animation('pending'),'none');
   assert.equal(await animation('unsubscribed'),'none');assert.equal(await animation('non-subscribed'),'none');checks+=3;
-  await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await animation('pending'),'none');assert.equal(await pill('pending').evaluate(n=>getComputedStyle(n).outlineWidth),'3px');checks+=2;
-  assert.equal(await aggregate.evaluate(n=>getComputedStyle(n).animationName),'none');assert.equal(await aggregate.evaluate(n=>getComputedStyle(n).outlineWidth),'3px');checks+=2;
+  await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await animation('pending'),'none');await checkSelectedStroke(pill('pending'));checks+=2;
+  assert.equal(await aggregate.evaluate(n=>getComputedStyle(n).animationName),'none');await checkSelectedStroke(aggregate);checks+=2;
   await page.emulateMedia({reducedMotion:'no-preference'});
   for(const [key,count]of [['unsubscribed',1],['non-subscribed',2],['pending',2],['no_email_address',1]]){
    await pill(key).click();await page.waitForURL(url=>url.searchParams.get('status[0]')===key);
    await revealCounts();
-   assert.deepEqual(await selected(),[key]);assert.equal(await pill(key).getAttribute('aria-current'),'page');assert.equal(await animation(key),selectedAnimation);checks+=3;
+   assert.deepEqual(await selected(),[key]);assert.equal(await pill(key).getAttribute('aria-current'),'page');assert.equal(await animation(key),'none');await checkSelectedStroke(pill(key));checks+=4;
    assert.equal(await aggregate.evaluate(n=>getComputedStyle(n).animationName),'none');checks++;
    assert.equal(await page.locator('[data-people-table] tbody .audience-status').count(),count);assert.deepEqual(await page.locator('[data-people-table] tbody .audience-status').allTextContents(),Array(count).fill(key==='no_email_address'?'No Email Address':key==='non-subscribed'?'Non-Subscribed':key[0].toUpperCase()+key.slice(1)));checks+=2;
   }

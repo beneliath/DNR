@@ -18,7 +18,7 @@ $listTotal=count($items);$listPage=min($listPage,max(1,(int)ceil($listTotal/$lis
     <form method="post" class="audience-edit-form audience-defaults-form" data-audience-defaults-form data-audience-defaults-recovery="<?= $defaultsRecovery?'1':'0' ?>">
     <?= $csrf ?><?php audienceInputs($baseForm+['action'=>'save_audience','version'=>$audience['version']]); ?>
     <fieldset<?= !$canDelete?' disabled':'' ?>><legend class="sr-only">Audience Defaults</legend>
-    <div class="section-title"><h2>Audience Defaults</h2><?php if($canDelete): ?><button type="submit" class="primary" data-audience-defaults-save aria-describedby="audience-defaults-unsaved-status">Save Audience Defaults</button><?php endif; ?></div>
+    <div class="section-title"><h2>Audience Defaults</h2><?php if($canDelete): ?><button type="submit" class="primary" data-audience-defaults-save data-pending-reminder="audience-defaults" aria-describedby="audience-defaults-unsaved-status">Save Audience Defaults</button><?php endif; ?></div>
     <span id="audience-defaults-unsaved-status" class="sr-only" role="status" data-audience-defaults-status></span>
     <div class="audience-defaults-columns">
     <section class="audience-panel audience-defaults-panel" aria-labelledby="audience-sender-defaults-heading">
@@ -52,7 +52,7 @@ $listTotal=count($items);$listPage=min($listPage,max(1,(int)ceil($listTotal/$lis
     </section>
     <?php endif; ?>
     </div>
-    <?php if($canDelete): ?><div class="audience-defaults-actions"><button type="submit" class="primary" data-audience-defaults-save aria-describedby="audience-defaults-unsaved-status">Save Audience Defaults</button></div><?php endif; ?>
+    <?php if($canDelete): ?><div class="audience-defaults-actions"><button type="submit" class="primary" data-audience-defaults-save data-pending-reminder="audience-defaults" aria-describedby="audience-defaults-unsaved-status">Save Audience Defaults</button></div><?php endif; ?>
     </fieldset></form>
     <div class="audience-settings-links"><a href="<?= $h($url(['view'=>'fields'])) ?>">Fields and Merge Tags →</a><a href="<?= $h($url(['view'=>'groups'])) ?>">Groups →</a><a href="<?= $h($url(['view'=>'forms'])) ?>">Signup Forms and Opt-in Settings →</a><a href="<?= $h($url(['view'=>'preferences'])) ?>">Subscriber Preferences →</a><?php if($canManage): ?><a href="<?= $h($url(['view'=>'jobs','kind'=>'import'])) ?>">Import History →</a><a href="<?= $h($url(['view'=>'jobs','kind'=>'export'])) ?>">Export History →</a><?php endif; ?></div>
 <?php elseif($view==='tags'): ?>

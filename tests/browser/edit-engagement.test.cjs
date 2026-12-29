@@ -321,13 +321,13 @@ async function verifyForm(page, width) {
         assert.equal(box.x + box.width - drop.x - drop.width, 16);
     }
     const outline = await save.evaluate(el => {
-        const ring = getComputedStyle(el, '::after');
+        const ring = getComputedStyle(el);
         return [ring.animationName, ring.outlineColor, getComputedStyle(el).backgroundColor];
     });
-    assert.equal(outline[0], 'engagement-save-outline');
-    assert.equal(outline[1], outline[2]);
+    assert.equal(outline[0], 'none');
+    assert.notEqual(outline[1], outline[2]);
     await page.emulateMedia({reducedMotion: 'reduce'});
-    assert.equal(await save.evaluate(el => getComputedStyle(el, '::after').animationName), 'none');
+    assert.equal(await save.evaluate(el => getComputedStyle(el).animationName), 'none');
     await pdf.setInputFiles([]);
     await expectDirty(false);
     assert.equal(await notice.isVisible(), false);

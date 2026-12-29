@@ -50,7 +50,7 @@
                     <option value="newest"<?= $sort==='newest'?' selected':'' ?>>Newest First</option>
                     <option value="oldest"<?= $sort==='oldest'?' selected':'' ?>>Oldest First</option>
                 </select>
-                <noscript><button type="submit">Sort</button></noscript>
+                <noscript><button data-button="secondary" type="submit">Sort</button></noscript>
             </form>
         </div>
         <a class="inbox-icon-button" href="<?= $h($filterUrl()) ?>" aria-label="Refresh Messages" title="Refresh"><?php $icon('refresh'); ?></a>
@@ -71,9 +71,9 @@
         <span data-inbox-selected-count aria-live="polite">0 Selected</span>
         <div class="inbox-bulk-actions">
             <?php if($list['status']==='done'): ?>
-                <button type="submit" name="action" value="inbox_thread_bulk_reopen" disabled>Reopen Selected</button>
+                <button data-button="secondary" type="submit" name="action" value="inbox_thread_bulk_reopen" disabled>Reopen Selected</button>
             <?php else: ?>
-                <button type="submit" name="action" value="inbox_thread_bulk_restore" disabled>Restore Selected</button>
+                <button data-button="secondary" type="submit" name="action" value="inbox_thread_bulk_restore" disabled>Restore Selected</button>
                 <?php if($canDelete): ?>
                 <button type="submit" name="action" value="inbox_thread_bulk_purge" class="danger-text" data-admin-unlock-required data-confirm="Permanently delete the selected conversations and all their messages, drafts, and attachments from Inbox? This cannot be undone. Delivery receipts are kept." disabled>Delete Selected Permanently</button>
                 <?php endif; ?>

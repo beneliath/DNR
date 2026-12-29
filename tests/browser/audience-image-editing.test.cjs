@@ -12,6 +12,10 @@ try{for(const width of [390,1500]){
  await page.goto('https://image.test/audience.php?view=designer');await page.locator('[data-block-id=image-block]').click();await page.getByRole('button',{name:'Edit Image',exact:true}).click();const dialog=page.locator('#design-crop-dialog'),canvas=page.locator('#design-crop-canvas');await dialog.waitFor({state:'visible'});
  assert.equal(await page.locator('#crop-zoom').inputValue(),'0');assert.equal(await page.locator('#crop-zoom').getAttribute('aria-valuetext'),'100%');assert.equal(await page.locator('#crop-x').isDisabled(),true);assert.equal(await page.locator('#crop-y').isDisabled(),true);const original=await pixels(canvas);assert.equal(original.left,0);checks+=5;
  const set=async(id,value)=>page.locator(id).evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}));},String(value));
+ const staged=()=>page.locator('#crop-apply').evaluate(el=>el.hasAttribute('data-unsaved-changes'));
+ assert.equal(await staged(),false);
+ await set('#crop-zoom',-50);assert.equal(await staged(),true);
+ await set('#crop-zoom',0);assert.equal(await staged(),false);checks+=3;
  await set('#crop-zoom',-50);const small=await pixels(canvas);assert.deepEqual([small.left,small.top,small.right,small.bottom],[150,100,449,299]);assert.equal(await page.locator('#crop-x').isEnabled(),true);assert.equal(await page.locator('#crop-y').isEnabled(),true);checks+=3;
  await set('#crop-x',0);await set('#crop-y',100);const moved=await pixels(canvas);assert.deepEqual([moved.left,moved.top],[0,200]);checks++;
  await set('#crop-x',50);await set('#crop-y',50);await set('#crop-zoom',50);const large=await pixels(canvas);assert(large.blue>original.blue*3.8,'Right side of zoom slider enlarges image features');checks++;
