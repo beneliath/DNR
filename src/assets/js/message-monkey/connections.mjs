@@ -109,7 +109,10 @@ export function initializeConnectionsWorkspace(config, show) {
         const types = $$('input[type=checkbox]', activityPicker);
         const apply = $('button[type=submit]', activityPicker);
         const search = $('[data-filter-search]', activityPicker);
-        const refresh = () => { apply.disabled = !types.some(input => input.checked); };
+        const refresh = () => {
+            apply.disabled = !types.some(input => input.checked);
+            window.DnrFormReminders?.update(apply.form);
+        };
         const selectAll = checked => {
             types.forEach(input => { input.checked = checked; });
             refresh();
@@ -336,6 +339,22 @@ export function initializeConnectionsWorkspace(config, show) {
             const row = choices.find(row => row.dataset.columnChoice === key); columnList.append(row);
             $('[data-column-toggle]', row).checked = committed.visible.includes(key);
         });
+        const applyColumns = $('[data-apply-columns]');
+        const columnDraft = () => {
+            const rows = $$('[data-column-choice]', columnList);
+            return {order: rows.map(row => row.dataset.columnChoice),
+                visible: rows.filter(row => $('[data-column-toggle]', row).checked).map(row => row.dataset.columnChoice)};
+        };
+        const updateColumnReminder = () => {
+            const draft = columnDraft();
+            const changed = draft.order.some((key, index) => committed.order[index] !== key
+                || draft.visible.includes(key) !== committed.visible.includes(key));
+            applyColumns.classList.toggle('form-submit-pending', changed);
+            if (changed) applyColumns.setAttribute('aria-description', 'Changed columns are ready to apply.');
+            else applyColumns.removeAttribute('aria-description');
+        };
+        columnList.addEventListener('change', updateColumnReminder);
+        new MutationObserver(updateColumnReminder).observe(columnList, {childList:true});
         const renderColumns = () => {
             for (const row of $$('[data-people-table] tr')) {
                 const cells = $$('[data-column]', row);
@@ -399,10 +418,9 @@ export function initializeConnectionsWorkspace(config, show) {
                 stopColumnDrag = finish; frame = requestAnimationFrame(scroll);
             });
         });
-        $('[data-apply-columns]').addEventListener('click', () => {
-            const order = $$('[data-column-choice]', columnList);
-            committed = {order: order.map(row => row.dataset.columnChoice), visible: order.filter(row => $('[data-column-toggle]', row).checked).map(row => row.dataset.columnChoice)};
-            renderColumns(); try { localStorage.setItem(key, JSON.stringify(committed)); } catch (_) { /* Optional preference. */ }
+        applyColumns.addEventListener('click', () => {
+            committed = columnDraft();
+            renderColumns(); updateColumnReminder(); try { localStorage.setItem(key, JSON.stringify(committed)); } catch (_) { /* Optional preference. */ }
             panel.hidePopover(); $('[popovertarget="columns"]').focus();
         });
         restoreDraft(); renderColumns();

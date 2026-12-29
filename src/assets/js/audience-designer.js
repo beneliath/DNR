@@ -17,7 +17,14 @@ import { createReorderHandle, wireReorderHandle } from './reorder-handle.mjs';
   const $ = (s, root = document) => root.querySelector(s);
   const $$ = (s, root = document) => [...root.querySelectorAll(s)];
   const el = (tag, text, cls) => { const n = document.createElement(tag); if (['form', 'input', 'textarea'].includes(tag)) n.setAttribute('autocomplete', 'off'); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; };
-  const button = (text, action, cls) => { const b = el('button', text, cls); b.type = 'button'; b.addEventListener('click', action); return b; };
+  const button = (text, action, cls, variant = 'secondary') => {
+    const b = el('button', text, cls);
+    b.type = 'button';
+    if (text && (!cls || variant === 'destructive')) b.dataset.button = variant;
+    b.addEventListener('click', action);
+    return b;
+  };
+  const destructive = (text, action, cls) => button(text, action, cls, 'destructive');
   $$('[data-design-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
   const frameHtml = (frame, html) => { frame.srcdoc = html; };
   function initializeEmailPreview(frame, html){
@@ -121,8 +128,16 @@ import { createReorderHandle, wireReorderHandle } from './reorder-handle.mjs';
     };
     $$('[data-template-category]').forEach(b => b.onclick = () => { category = b.dataset.templateCategory;galleryPage=1; $$('[data-template-category]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); filter(); });
     $$('[data-template-layout]').forEach(b => b.onclick = () => { gallery.classList.toggle('template-list', b.dataset.templateLayout === 'list'); $$('[data-template-layout]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
-    $('[data-template-all-filters]')?.addEventListener('click',()=>{$('[data-template-category-filter]').value=category;$('#template-filters-dialog').showModal();});
-    $('[data-template-apply-filters]')?.addEventListener('click',()=>{category=$('[data-template-category-filter]').value;$$('[data-template-category]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.templateCategory===category)));$('#template-filters-dialog').close();resetFilter();});
+    const categoryFilter=$('[data-template-category-filter]');
+    const compareCategory=()=>{
+      const apply=$('[data-template-apply-filters]'), changed=categoryFilter.value!==category;
+      apply.classList.toggle('form-submit-pending',changed);
+      if(changed) apply.setAttribute('aria-description','Changed filters are ready to apply.');
+      else apply.removeAttribute('aria-description');
+    };
+    categoryFilter?.addEventListener('change',compareCategory);
+    $('[data-template-all-filters]')?.addEventListener('click',()=>{categoryFilter.value=category;compareCategory();$('#template-filters-dialog').showModal();});
+    $('[data-template-apply-filters]')?.addEventListener('click',()=>{category=$('[data-template-category-filter]').value;$$('[data-template-category]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.templateCategory===category)));$('#template-filters-dialog').close();resetFilter();compareCategory();});
     $('[data-template-clear-filters]')?.addEventListener('click',event=>{
       event.preventDefault();$('[data-template-search]').value='';
       const folder=$('[data-template-folder]');if(folder)folder.value='';
@@ -278,19 +293,35 @@ import { createReorderHandle, wireReorderHandle } from './reorder-handle.mjs';
   const recoveryKey='moed-email-recovery:'+config.recoveryKey;
   const recover=()=>{try{localStorage.setItem(recoveryKey,JSON.stringify({design,version,time:Date.now()}));}catch{error('Browser recovery storage is full. Keep this tab open until your design is saved.');}};
   const history=()=>{const snapshot=JSON.stringify(design);if(undo.at(-1)!==snapshot)undo.push(snapshot);if(undo.length>60)undo.shift();redo.length=0;};
-  const changed=()=>{dirty=true;status.textContent='Unsaved Changes';recover();clearTimeout(timer);timer=setTimeout(()=>save(false),1800);updateHistory();};
+  let savedDesign=JSON.stringify(design);
+  const markDesign=()=> {
+    const changed=JSON.stringify(design)!==savedDesign;
+    for(const action of [$('#design-save-only'), $('#design-save')]) action?.toggleAttribute('data-unsaved-changes',changed);
+  };
+  const changed=()=>{dirty=true;markDesign();status.textContent='Unsaved Changes';recover();clearTimeout(timer);timer=setTimeout(()=>save(false),1800);updateHistory();};
   const mutate=fn=>{history();fn();normalize();changed();render();};
   function updateHistory(){$('#design-undo').disabled=!undo.length;$('#design-redo').disabled=!redo.length;}
   async function save(exit){
     clearTimeout(timer);if(savePromise){const ok=await savePromise;if(!ok)return false;if(dirty)return save(exit);if(exit)location.href=config.exit;return true;}
     if(!dirty&&!exit)return true;
     const snapshot=JSON.stringify(design);status.textContent='Saving…';error('');
-    savePromise=(async()=>{try{const result=await request('design_save',{design:snapshot});version=result.version;dirty=snapshot!==JSON.stringify(design);status.textContent=dirty?'Unsaved Changes':'Saved';if(dirty)recover();else try{localStorage.removeItem(recoveryKey);}catch{}return true;}catch(e){error(e.message);status.textContent='Not Saved';return false;}})();
+    savePromise=(async()=>{try{const result=await request('design_save',{design:snapshot});version=result.version;savedDesign=snapshot;markDesign();dirty=snapshot!==JSON.stringify(design);status.textContent=dirty?'Unsaved Changes':'Saved';if(dirty)recover();else try{localStorage.removeItem(recoveryKey);}catch{}return true;}catch(e){error(e.message);status.textContent='Not Saved';return false;}})();
     const ok=await savePromise;savePromise=null;if(!ok)return false;if(dirty){if(exit)return save(true);timer=setTimeout(()=>save(false),1800);}else if(exit)location.href=config.exit;return !dirty;
   }
   function travel(from,to){if(!from.length)return;to.push(JSON.stringify(design));design=JSON.parse(from.pop());selected=null;selectedRow=null;normalize();changed();render();}
   function confirmDesignAction(title,text,action){$('#design-confirm-title').textContent=title;$('#design-confirm-text').textContent=text;confirmAction=action;$('#design-confirm-dialog').showModal();}
-  function nameDialog(title,value,action){$('#design-name-title').textContent=title;$('#design-name-dialog input').value=value;nameAction=action;$('#design-name-dialog').showModal();}
+  // These editors stage values outside the main email. Capture each opening
+  // separately, including programmatic changes made by Reset and image loading.
+  function openEditor(dialog, submit, read) {
+    const initial = read();
+    const update = () => submit.toggleAttribute('data-unsaved-changes', read() !== initial);
+    const listeners = new AbortController();
+    for (const type of ['input','change']) dialog.addEventListener(type, update, {signal:listeners.signal});
+    dialog.addEventListener('close', () => listeners.abort(), {once:true});
+    update();
+    dialog.showModal();
+  }
+  function nameDialog(title,value,action){$('#design-name-title').textContent=title;$('#design-name-dialog input').value=value;nameAction=action;openEditor($('#design-name-dialog'),$('#design-name-dialog button.primary'),()=>$('#design-name-dialog input').value);}
   $('#design-confirm').onclick=run(async()=>{$('#design-confirm-dialog').close();await confirmAction?.();});
   $('#design-name-dialog form').onsubmit=run(async e=>{
     e.preventDefault();const submit=$('button.primary',e.target);if(submit.disabled)return;submit.disabled=true;
@@ -349,7 +380,7 @@ import { createReorderHandle, wireReorderHandle } from './reorder-handle.mjs';
   function conditionEditor(target){
     target.condition ||= {match:'all',rules:[]};const box=details('Dynamic Content',target.condition.rules.length>0);box.append(el('p','Show this content only to connections who match these conditions.','designer-panel-help'));
     box.append(fieldGrid(field('Match',target.condition.match,v=>target.condition.match=v,'select',{all:'All Conditions',any:'Any Condition'})));
-    target.condition.rules.forEach((rule,index)=>{const row=el('div',undefined,'designer-condition designer-field-grid');row.append(field('Field',rule.field,v=>{rule.field=v;if(/^(tag|group):/.test(v)){rule.operator='is';rule.value='1';}renderTools();},'select',config.dynamicFields||config.mergeTags),field('Condition',rule.operator,v=>{rule.operator=v;},'select',{is:'is',is_not:'is not',contains:'contains',not_contains:'does not contain',empty:'is empty',not_empty:'is not empty'}),field('Value',rule.value,v=>{rule.value=v;},/^(tag|group):/.test(rule.field)?'select':'text',/^(tag|group):/.test(rule.field)?{'1':'Assigned','':'Not assigned'}:undefined),button('Remove Condition',()=>mutate(()=>target.condition.rules.splice(index,1))));box.append(row);});
+    target.condition.rules.forEach((rule,index)=>{const row=el('div',undefined,'designer-condition designer-field-grid');row.append(field('Field',rule.field,v=>{rule.field=v;if(/^(tag|group):/.test(v)){rule.operator='is';rule.value='1';}renderTools();},'select',config.dynamicFields||config.mergeTags),field('Condition',rule.operator,v=>{rule.operator=v;},'select',{is:'is',is_not:'is not',contains:'contains',not_contains:'does not contain',empty:'is empty',not_empty:'is not empty'}),field('Value',rule.value,v=>{rule.value=v;},/^(tag|group):/.test(rule.field)?'select':'text',/^(tag|group):/.test(rule.field)?{'1':'Assigned','':'Not assigned'}:undefined),destructive('Remove Condition',()=>mutate(()=>target.condition.rules.splice(index,1))));box.append(row);});
     box.append(button('+ Add Condition',()=>mutate(()=>{if(target.condition.rules.length<10)target.condition.rules.push({field:'FNAME',operator:'not_empty',value:''});})));return box;
   }
   function addImageTools(parent,item){
@@ -423,7 +454,7 @@ import { createReorderHandle, wireReorderHandle } from './reorder-handle.mjs';
       }
       if(['image','image-card','image-text','video'].includes(b.type))addImageTools(tools,b);
       if(b.type==='image-group'){
-        b.images.forEach((image,i)=>{const group=details('Image '+(i+1));addImageTools(group,image);group.append(button('Remove Image',()=>mutate(()=>b.images.splice(i,1))));tools.append(group);});if(b.images.length<4)tools.append(button('Add Image',()=>mutate(()=>b.images.push({image:'',alt:'',url:''}))));
+        b.images.forEach((image,i)=>{const group=details('Image '+(i+1));addImageTools(group,image);group.append(destructive('Remove Image',()=>mutate(()=>b.images.splice(i,1))));tools.append(group);});if(b.images.length<4)tools.append(button('Add Image',()=>mutate(()=>b.images.push({image:'',alt:'',url:''}))));
       }
       if(b.donate) {
         tools.append(field('Subsplash Giving Link',b.url,v=>{b.url=v.trim();},'url'));
@@ -447,7 +478,7 @@ import { createReorderHandle, wireReorderHandle } from './reorder-handle.mjs';
         tools.append(group, el('p','Add a thumbnail and link. The video opens from the email.','designer-panel-help'));
       }
       if(b.type==='social'){
-        b.social.forEach((link,i)=>{const group=details('Link '+(i+1));group.append(fieldGrid(field('Label',link.label,v=>link.label=v),field('URL',link.url,v=>link.url=v)),button('Remove Link',()=>mutate(()=>b.social.splice(i,1))));tools.append(group);});if(b.social.length<10)tools.append(button('Add Social Link',()=>mutate(()=>b.social.push({label:'Website',url:'https://example.com'}))));
+        b.social.forEach((link,i)=>{const group=details('Link '+(i+1));group.append(fieldGrid(field('Label',link.label,v=>link.label=v),field('URL',link.url,v=>link.url=v)),destructive('Remove Link',()=>mutate(()=>b.social.splice(i,1))));tools.append(group);});if(b.social.length<10)tools.append(button('Add Social Link',()=>mutate(()=>b.social.push({label:'Website',url:'https://example.com'}))));
       }
       if(b.type==='code')tools.append(field('HTML Code',b.code,v=>b.code=v,'textarea'),el('p','HTML is validated and rendered in a protected preview.','designer-panel-help'));
       if(b.type==='toc')tools.append(el('p','Headings marked “Include in table of contents” appear here with anchor links.','designer-panel-help'));
@@ -472,7 +503,7 @@ import { createReorderHandle, wireReorderHandle } from './reorder-handle.mjs';
       tools.append(button('Comment on This Block',()=>{panel='comments';renderTools();}));
     }
     tools.append(button('Save & Close',async()=>{if(await save(false)){selected=null;panel='add';render();}},'primary designer-close-block'));
-    const actions=el('div',undefined,'designer-block-actions');actions.append(blockReorderHandle(selected,'Reorder Block'),button('Duplicate',duplicate),button('Delete',remove));tools.append(actions);
+    const actions=el('div',undefined,'designer-block-actions');actions.append(blockReorderHandle(selected,'Reorder Block'),button('Duplicate',duplicate),destructive('Delete',remove));tools.append(actions);
   }
   function renderSections(){
     tools.append(el('h2','Email Sections'),el('p','Create and edit your email structure, or insert pre-built sections.','designer-panel-help'),tabs({manage:'Manage',prebuilt:'Pre-built',saved:'Saved'},sectionTab,v=>{sectionTab=v;renderTools();}));
@@ -481,7 +512,7 @@ import { createReorderHandle, wireReorderHandle } from './reorder-handle.mjs';
       design.rows.forEach((row,r)=>{const item=el('div',undefined,'designer-section-row');item.draggable=true;item.ondragstart=e=>{drag={section:r};e.dataTransfer.setData('text/plain','section');};item.ondragover=e=>e.preventDefault();item.ondrop=e=>{e.preventDefault();if(drag?.section!==undefined){const from=drag.section;drag=null;mutate(()=>{const moved=design.rows.splice(from,1)[0];design.rows.splice(r,0,moved);selected=null;selectedRow=null;});}};
         item.dataset.sectionId=row.id;const handle=createReorderHandle('Reorder '+row.name);
         wireReorderHandle({handle,item,list:sectionList,onMove:(from,to)=>moveSection(from,to,'.designer-section-list')});
-        item.append(button(row.name,()=>{selectedRow=r;selected=null;panel='section';render();}),handle);const menu=el('details',undefined,'designer-section-menu');menu.append(el('summary','•••'));const list=el('div');list.append(button('Rename',()=>nameDialog('Rename Section',row.name,name=>mutate(()=>row.name=name))),button('Duplicate',()=>mutate(()=>design.rows.splice(r+1,0,freshCopy(row)))),button('Save',()=>saveSection(row)),button('Delete',()=>confirmDesignAction('Delete section?','This removes the section and its content. You can undo the change.',()=>mutate(()=>{design.rows.splice(r,1);selected=null;selectedRow=null;}))));menu.append(list);item.append(menu);sectionList.append(item);});
+        item.append(button(row.name,()=>{selectedRow=r;selected=null;panel='section';render();}),handle);const menu=el('details',undefined,'designer-section-menu');menu.append(el('summary','•••'));const list=el('div');list.append(button('Rename',()=>nameDialog('Rename Section',row.name,name=>mutate(()=>row.name=name))),button('Duplicate',()=>mutate(()=>design.rows.splice(r+1,0,freshCopy(row)))),button('Save',()=>saveSection(row)),destructive('Delete',()=>confirmDesignAction('Delete section?','This removes the section and its content. You can undo the change.',()=>mutate(()=>{design.rows.splice(r,1);selected=null;selectedRow=null;}))));menu.append(list);item.append(menu);sectionList.append(item);});
       tools.append(button('+ Add Blank Section',()=>mutate(()=>design.rows.push(freshRow(1,'Blank section')))));
     }else if(sectionTab==='prebuilt'){
       const presets={Header:['heading','text','boxed-text','image-text'],Hero:['image','heading','button'],Features:['heading','text','boxed-text','image-text'],Footer:['social','text']},actions=el('div',undefined,'designer-more-actions');Object.entries(presets).forEach(([name,types])=>actions.append(button(name,()=>mutate(()=>{const row=freshRow(name==='Features'?2:1,name);row.region=name==='Header'?'header':name==='Footer'?'footer':'body';row.columns.forEach(col=>types.forEach(type=>col.push(defaultBlock(type))));design.rows.push(row);}))));tools.append(actions,el('p','Pre-built sections adapt to your email styles.','designer-panel-help'));
@@ -631,7 +662,7 @@ import { createReorderHandle, wireReorderHandle } from './reorder-handle.mjs';
           const actions=el('div',undefined,'designer-block-hover-actions');for(const [icon,label,fn]of [['edit','Edit Block',()=>{selected=[r,c,i];selectedRow=null;panel='block';render();}],['duplicate','Duplicate Block',()=>{selected=[r,c,i];duplicate();}],['delete','Delete Block',()=>{selected=[r,c,i];remove();}]]){const control=button('',event=>{event.stopPropagation();fn();});control.setAttribute('aria-label',label);const image=el('img');image.src='assets/editor-icons/block-'+icon+'.svg';image.alt='';const tip=el('span',label,'designer-block-tooltip');tip.setAttribute('role','tooltip');control.append(image,tip);actions.append(control);}bar.append(actions);bn.append(bar);cn.append(bn);
         });if(!col.length){
           const empty=el('div',undefined,'designer-drop-empty'),label=row.columns.length===1?'empty section':'empty column';
-          empty.append(el('span','Drop Content Here'),button('Delete '+label,()=>confirmDesignAction('Delete '+label+'?','This removes only this '+label+'. Other content is kept. You can undo the change.',()=>mutate(()=>{removeEmptyEmailColumn(design,r,c);selected=null;selectedRow=null;panel='add';})),'designer-empty-delete'));
+          empty.append(el('span','Drop Content Here'),destructive('Delete '+label,()=>confirmDesignAction('Delete '+label+'?','This removes only this '+label+'. Other content is kept. You can undo the change.',()=>mutate(()=>{removeEmptyEmailColumn(design,r,c);selected=null;selectedRow=null;panel='add';})),'designer-empty-delete'));
           cn.append(empty);
         }rn.append(cn);
       });canvas.append(rn);
@@ -655,7 +686,7 @@ import { createReorderHandle, wireReorderHandle } from './reorder-handle.mjs';
         preview.title='Double-Click to Insert Image';
         preview.addEventListener('dblclick',()=>use.click());
       }
-      card.append(use,button('Rename',()=>nameDialog('Rename '+libraryType,item.name,async name=>{await request('design_library_operation',{item_id:String(item.id),item_version:String(item.version),operation:'rename',name});await loadLibrary();})),button('Delete',()=>confirmDesignAction('Delete '+libraryType+'?','Existing emails keep their own copy of this content.',async()=>{await request('design_library_operation',{item_id:String(item.id),item_version:String(item.version),operation:'delete'});await loadLibrary();})));host.append(card);
+      card.append(use,button('Rename',()=>nameDialog('Rename '+libraryType,item.name,async name=>{await request('design_library_operation',{item_id:String(item.id),item_version:String(item.version),operation:'rename',name});await loadLibrary();})),destructive('Delete',()=>confirmDesignAction('Delete '+libraryType+'?','Existing emails keep their own copy of this content.',async()=>{await request('design_library_operation',{item_id:String(item.id),item_version:String(item.version),operation:'delete'});await loadLibrary();})));host.append(card);
       run(async()=>{const response=await request('design_library_get',{item_id:String(item.id)});if(!card.isConnected)return;if(libraryType==='image')preview.append(imageNode(response.item.data));else preview.append(el('span','▤ '+response.item.data.rows[0].name));})();
     });if(!data.items.length)host.append(el('p','No saved '+(libraryType==='image'?'images':'sections')+' found.'));
     renderAudiencePagination($('#design-library-pages'),{total:data.total,page:libraryPage,pageSize:librarySize,label:'Content Library Pages',onChange:({page,pageSize})=>{libraryPage=page;librarySize=pageSize;run(loadLibrary)();}});
@@ -675,13 +706,13 @@ import { createReorderHandle, wireReorderHandle } from './reorder-handle.mjs';
   async function loadPeople(){const select=$('#preview-person'),previous=select.value;const data=await request('design_people',{search:$('#preview-search').value});select.replaceChildren();const blank=el('option','Choose a Connection');blank.value='';select.append(blank);data.people.forEach(person=>{const option=el('option',`${person.first_name} ${person.last_name} — ${person.email}`.trim());option.value=person.id;select.append(option);});if([...select.options].some(o=>o.value===previous))select.value=previous;}
   let peopleTimer;$('#preview-search').oninput=()=>{clearTimeout(peopleTimer);peopleTimer=setTimeout(()=>run(loadPeople)(),250);};$('#preview-refresh').onclick=refreshPreview;$('#preview-live').onchange=$('#preview-person').onchange=refreshPreview;
   $$('[data-preview-device]').forEach(b=>b.onclick=()=>{const frame=$('#design-preview-dialog iframe');if(b.dataset.previewDevice==='dark'){simulateDark=!simulateDark;b.setAttribute('aria-pressed',String(simulateDark));refreshPreview();}else frame.style.width=b.dataset.previewDevice==='mobile'?'375px':'100%';});
-  const openPlain=run(async()=>{closeMenus();const data=await request('design_preview',{design:JSON.stringify({...design,plainText:null})});$('#plain-auto').checked=design.plainText===null||design.plainText===undefined;$('#plain-content').value=design.plainText??data.text;$('#plain-content').disabled=$('#plain-auto').checked;$('#design-plain-dialog').showModal();});
+  const openPlain=run(async()=>{closeMenus();const data=await request('design_preview',{design:JSON.stringify({...design,plainText:null})});$('#plain-auto').checked=design.plainText===null||design.plainText===undefined;$('#plain-content').value=design.plainText??data.text;$('#plain-content').disabled=$('#plain-auto').checked;openEditor($('#design-plain-dialog'),$('#plain-apply'),()=>$('#plain-auto').checked?null:$('#plain-content').value);});
   $('#plain-auto').onchange=()=>$('#plain-content').disabled=$('#plain-auto').checked;
   $('#plain-regenerate').onclick=run(async()=>{const data=await request('design_preview',{design:JSON.stringify({...design,plainText:null})});$('#plain-content').value=data.text;});
   $('#plain-apply').onclick=()=>{mutate(()=>design.plainText=$('#plain-auto').checked?null:$('#plain-content').value);$('#design-plain-dialog').close();};
   const openHistory=run(async()=>{closeMenus();const data=await request('design_history');const host=$('#design-history-items');host.replaceChildren();data.revisions.forEach(revision=>{const row=el('article',undefined,'designer-history-row');row.append(el('strong','Version '+revision.version),el('span',window.DnrUserTime.format(revision.created_at,{dateStyle:'medium',timeStyle:'medium'})+' · '+revision.actor_label),button('Restore',()=>confirmDesignAction('Restore version '+revision.version+'?','Your current edits will be saved first, then this version will be restored as a new version.',async()=>{if(dirty&&!(await save(false)))return;const result=await request('design_restore',{revision_id:String(revision.id)});history();design=result.design;version=result.version;dirty=false;normalize();selected=null;selectedRow=null;status.textContent='Version restored';try{localStorage.removeItem(recoveryKey);}catch{}render();$('#design-history-dialog').close();})));host.append(row);});if(!data.revisions.length)host.append(el('p','Save this email to begin its version history.'));$('#design-history-dialog').showModal();});
   const openLinks=run(async()=>{closeMenus();const data=await request('design_links',previewParams());const host=$('#design-link-report');host.replaceChildren();data.report.warnings.forEach(w=>host.append(el('p',w,'designer-check-warning')));data.report.links.forEach(link=>{const row=el('article',undefined,'designer-link-row');const result=el('span',link.status);row.append(el('strong',link.label||'Link'),el('code',link.url),result);if(link.status==='Ready to check'){const check=button('Check Link',run(async()=>{check.disabled=true;try{const response=await request('design_probe_link',{url:link.url});result.textContent=response.status;}finally{check.disabled=false;}}));row.append(check);}host.append(row);});if(!data.report.links.length)host.append(el('p','No links found.'));host.append(el('p','Public HTTPS links are checked individually. Redirects and provider-resolved links need review.','designer-panel-help'));$('#design-links-dialog').showModal();});
-  const openCode=run(async()=>{closeMenus();const data=await request('design_source',{design:JSON.stringify(design)});$('#design-code-source').value=data.source;$('#design-code-warnings').replaceChildren();$('#design-code-dialog').showModal();});
+  const openCode=run(async()=>{closeMenus();const data=await request('design_source',{design:JSON.stringify(design)});$('#design-code-source').value=data.source;$('#design-code-warnings').replaceChildren();openEditor($('#design-code-dialog'),$('#design-code-apply'),()=>$('#design-code-source').value);});
   $('#design-code-check').onclick=run(async()=>{const data=await request('design_code_validate',{code:$('#design-code-source').value});const host=$('#design-code-warnings');host.replaceChildren();(data.warnings.length?data.warnings:['Validation complete. Scripts cannot run in the preview.']).forEach(w=>host.append(el('p',w)));Object.keys(data.regions).forEach(name=>host.append(el('p','Editable region: '+name)));});
   $('#design-code-apply').onclick=run(async()=>{const code=$('#design-code-source').value;await request('design_code_validate',{code});const apply=()=>{mutate(()=>{design.mode='code';design.code=code;design.areas={};selected=null;panel='add';});$('#design-code-dialog').close();};if(design.mode!=='code')confirmDesignAction('Switch to code?','This replaces the visual layout with custom HTML. The previous visual version remains available in Undo and saved history.',apply);else apply();});
   function loadCropImage(source,onReady){
@@ -689,7 +720,9 @@ import { createReorderHandle, wireReorderHandle } from './reorder-handle.mjs';
     image.onload=()=>{cropImage=image;cropSource=source;['crop-zoom','crop-x','crop-y'].forEach(id=>$('#'+id).value=id==='crop-zoom'?'0':'50');$('#crop-aspect').value='original';$('#crop-aspect').dispatchEvent(new Event('change',{bubbles:true}));drawCrop();$('#crop-apply').disabled=$('#crop-reset').disabled=false;onReady?.();};
     image.onerror=()=>{$('#crop-apply').disabled=$('#crop-reset').disabled=false;error('Unable to load this image.');};image.src=source;
   }
-  function openCrop(target){cropTarget=target;cropOriginal=target.originalImage||target.image;loadCropImage(target.image,()=>$('#design-crop-dialog').showModal());}
+  function openCrop(target){cropTarget=target;cropOriginal=target.originalImage||target.image;loadCropImage(target.image,()=>openEditor(
+      $('#design-crop-dialog'),$('#crop-apply'),()=>JSON.stringify([cropSource===target.image,
+        ...['crop-aspect','crop-zoom','crop-x','crop-y'].map(id=>$('#'+id).value)])));}
   function drawCrop(){
     if(!cropImage)return;
     const c=$('#design-crop-canvas'),aspect=$('#crop-aspect').value==='original'?cropImage.naturalWidth/cropImage.naturalHeight:Number($('#crop-aspect').value);
@@ -753,7 +786,7 @@ import { createReorderHandle, wireReorderHandle } from './reorder-handle.mjs';
       $('#design-test-result-dialog').showModal();
     }catch(err){notice.textContent=err.message;}finally{submit.disabled=false;}
   });
-  $('#design-save-template').onclick=run(async()=>{closeMenus();dirty=true;if(await save(false))$('#design-template-dialog').showModal();});
+  $('#design-save-template').onclick=run(async()=>{closeMenus();dirty=true;if(await save(false))openEditor($('#design-template-dialog'),$('#design-template-form button.primary'),()=>JSON.stringify([...new FormData($('#design-template-form'))]));});
   $('#design-template-form').onsubmit=run(async e=>{e.preventDefault();const submit=$('button.primary',e.target);submit.disabled=true;try{if(dirty&&!(await save(false)))return;await request('design_template',{name:e.target.elements.name.value,folder:e.target.elements.folder.value});$('#design-template-dialog').close();status.textContent='Template saved';}finally{submit.disabled=false;}});
   const changeDialog=$('#design-change-dialog'), templateRequests=new WeakMap();
   let templateSelection=0;

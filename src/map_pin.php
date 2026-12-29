@@ -113,7 +113,7 @@ $escape = static fn ($value) => htmlspecialchars((string) $value, ENT_QUOTES, 'U
         </div>
         <label class="map-pin-confirm"><input id="confirm-pin" type="checkbox" name="confirm_pin" value="yes" required> I Have Checked That This Pin Marks the Correct Venue</label>
         <p class="map-list-help">Changing the event address will require a new pin confirmation. Automatic lookups cannot move a confirmed pin.</p>
-        <div class="map-pin-actions"><a class="button-secondary" href="<?php echo $escape($return_to); ?>">Cancel</a><button type="submit" class="button-add">Save Confirmed Pin</button>
+        <div class="map-pin-actions"><a data-button="tertiary" class="button-secondary" href="<?php echo $escape($return_to); ?>">Cancel</a><button data-pending-reminder="map_pin-edit" type="submit" class="button-add">Save Confirmed Pin</button>
         <?php if (($location['provider'] ?? '') === 'manual'): ?><button class="button-secondary" type="submit" name="action" value="clear" formnovalidate>Use Automatic Lookup</button><?php endif; ?></div>
     </form>
 </main>

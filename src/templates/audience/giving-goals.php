@@ -37,7 +37,7 @@ $targets = ['monthly'=>['Monthly Net Goal','mtd'], 'annual'=>['Annual Net Goal',
             ?>
             <label><?= $label ?> (USD)<input type="text" name="<?= $key ?>" inputmode="decimal" maxlength="40" value="<?= $h($amount) ?>"></label>
             <?php endforeach; ?>
-            <button type="submit" class="primary">Save Goals</button>
+            <button data-pending-reminder="giving-goals-save-goals" type="submit" class="primary">Save Goals</button>
         </form>
     </details>
     <?php endif; ?>

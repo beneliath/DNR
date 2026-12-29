@@ -300,12 +300,21 @@
       focusComposer(compose);
     });
     if (resumeReply) focusComposer(compose);
+    const saveButton = compose.querySelector('[name="save"]');
+    const draftValues = () => JSON.stringify([compose.querySelector('[name="from_name"]')?.value,
+      compose.querySelector('[name="subject"]')?.value, compose.querySelector('[contenteditable]').innerHTML]);
+    let savedDraft = draftValues();
+    const updateDraft = () => saveButton?.toggleAttribute('data-unsaved-changes', draftValues() !== savedDraft);
+    compose.addEventListener('input', updateDraft);
     compose.addEventListener('input',event => { if (event.target.matches('[data-inbox-template]')) return; dirty = true; lastTyped = Date.now(); });
     const save = async () => {
       if (saving) throw new Error('Wait for the current save to finish.'); saving = true;
       try {
         compose.querySelector('[name="body_html"]').value = compose.querySelector('[contenteditable]').innerHTML;
+        const submitted = draftValues();
         const result = await post('inbox_draft_save',new FormData(compose));
+        savedDraft = submitted;
+        updateDraft();
         config.draft = Number(result.draft.id); config.draftVersion = Number(result.draft.version);
         compose.querySelector('[name="draft_id"]').value = config.draft; compose.querySelector('[name="version"]').value = config.draftVersion;
         document.querySelectorAll('form').forEach(form => { if (Number(form.querySelector('[name="draft_id"]')?.value) === config.draft) { const version = form.querySelector('[name="version"]'); if (version) version.value = config.draftVersion; } });
@@ -339,7 +348,7 @@
       compose.querySelector('[name="subject"]').value = template.subject;
       // Template HTML is sanitized by the same server allowlist on every save and read.
       compose.querySelector('[contenteditable]').innerHTML = template.body_html;
-      compose.querySelector('[name="body_html"]').value = template.body_html; dirty = true;
+      compose.querySelector('[name="body_html"]').value = template.body_html; dirty = true; updateDraft();
     });
     window.addEventListener('beforeunload',event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
   }
@@ -352,6 +361,8 @@
       const body = button.closest('.inbox-message-comment').querySelector('.inbox-message-html');
       form.elements.message_id.value = button.dataset.inboxCommentEdit;
       editor.replaceChildren(...body.cloneNode(true).childNodes);
+      form.elements.body_html.value = editor.innerHTML;
+      window.DnrFormReminders?.reset(form);
       error.hidden = true;
       editor.focus();
     }));

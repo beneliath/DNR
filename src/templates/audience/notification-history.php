@@ -6,7 +6,7 @@
         <label for="notification-retention-days">Keep the Last</label>
         <input type="number" id="notification-retention-days" name="retention_days" min="1" max="36500" step="1" inputmode="numeric" required value="<?= $h($retentionInput) ?>" aria-describedby="notification-retention-unit">
         <span id="notification-retention-unit">days</span>
-        <button type="submit">Preview Clearing</button>
+        <button data-button="secondary" type="submit">Preview Clearing</button>
     </form>
     <?php if($retentionPreview): ?>
         <div class="notification-retention-preview" role="status">
@@ -18,7 +18,7 @@
                 <?= $csrf ?>
                 <?php audienceInputs(['action'=>'clear_notification_history','retention_days'=>$retentionPreview['days'],'preview_token'=>$retentionPreview['token'],
                     '_admin_unlock_return'=>$url(['view'=>'notifications','per_page'=>$historySize,'retention_days'=>$retentionPreview['days']])]); ?>
-                <button type="submit" data-admin-unlock-required title="Admin Unlock Required">Clear <?= number_format($retentionPreview['count']) ?> Notification<?= $retentionPreview['count']===1?'':'s' ?></button>
+                <button data-button="destructive" type="submit" data-admin-unlock-required title="Admin Unlock Required">Clear <?= number_format($retentionPreview['count']) ?> Notification<?= $retentionPreview['count']===1?'':'s' ?></button>
             </form>
         <?php endif; ?>
     <?php endif; ?>

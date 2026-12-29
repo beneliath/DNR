@@ -466,7 +466,7 @@ if (isset($_SESSION['success_message'])) {
                             <input type="text" id="existing-contact-role-<?php echo $index; ?>" name="existing_contacts[<?php echo $index; ?>][role_title]"
                                 value="<?php echo htmlspecialchars($row['role_title'], ENT_QUOTES, 'UTF-8'); ?>" maxlength="255" placeholder="e.g., Board member" data-existing-contact-role>
                         </div>
-                        <button type="button" class="button-secondary" data-remove-existing-organization-contact aria-label="Remove Existing Contact">Remove</button>
+                        <button data-button="destructive" type="button" class="button-secondary" data-remove-existing-organization-contact aria-label="Remove Existing Contact">Remove</button>
                     </div>
                 <?php endforeach; ?>
             </div>

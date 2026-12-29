@@ -8,7 +8,7 @@
                     <option value="<?= $days ?>"<?= $givingDays===$days?' selected':'' ?>><?= $label ?></option>
                 <?php endforeach; ?></select>
             </label>
-            <button class="audience-button" type="submit">Apply</button>
+            <button data-pending-reminder="campaign-giving-filter" class="audience-button" type="submit">Apply</button>
         </form>
     </header>
     <p class="audience-help">Each window starts at a confirmed delivery or a tracked click. Each gift counts once per column. Columns can overlap, so don’t add them together. Timing alone cannot establish that this email caused a gift.</p>

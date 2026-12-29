@@ -15,5 +15,6 @@
 
     windowFields.addEventListener('input', updateApplyReminder);
     windowFields.addEventListener('change', updateApplyReminder);
+    apply.form?.addEventListener('reset', () => queueMicrotask(updateApplyReminder));
     window.addEventListener('pageshow', updateApplyReminder);
 })();

@@ -85,7 +85,10 @@ async function verifyGivingDashboard(page) {
       assert.equal(await field('range').inputValue(),'custom');
     }
     await pending(true);
-    assert.equal(await apply.evaluate(button=>getComputedStyle(button).animationName),'mm-control-outline-blink');
+    assert.deepEqual(await apply.evaluate(button=>{
+      const style=getComputedStyle(button);
+      return [style.getPropertyValue('--btn-kind'),style.animationName,style.outlineStyle];
+    }),['pending','none','solid']);
     if(name==='range'||name==='compare') await input.selectOption(original);
     else await editDate(input,original);
     await pending(false);

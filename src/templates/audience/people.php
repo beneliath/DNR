@@ -110,7 +110,7 @@ elseif($rules['rules']){
         <?php if ($reportScopeLink): ?><a class="text-link" href="<?= $h($reportScopeLink) ?>"><?= $reportDonors?'Show All Matches':'Donors Only' ?></a><?php endif; ?>
         <a class="text-link" href="<?= $h($url(['archived'=>$filters['archived'],'per_page'=>$pageSize,'sort'=>$sort,'direction'=>$direction])) ?>">Clear Filters</a>
     </div>
-    <?php if($canManage): ?><div class="audience-filter-actions"><button type="button" data-segment-current><?= $segment?'Edit Segment':'Edit Filters' ?></button><button type="button" data-open-dialog="filter-campaign">Send Campaign</button><button type="button" data-open-dialog="save-current-segment">Save as Segment</button></div><?php endif; ?>
+    <?php if($canManage): ?><div class="audience-filter-actions"><button type="button" data-segment-current><?= $segment?'Edit Segment':'Edit Filters' ?></button><button data-button="secondary" type="button" data-open-dialog="filter-campaign">Send Campaign</button><button data-button="secondary" type="button" data-open-dialog="save-current-segment">Save as Segment</button></div><?php endif; ?>
 </div>
 <?php endif; ?>
 <div class="audience-counts"><p>
@@ -139,9 +139,9 @@ elseif($rules['rules']){
 </div>
 <section class="audience-table-card" aria-label="Connections" data-audience-results>
     <div class="audience-table-tools"><span class="audience-matching-count<?= $filters['archived']==='0'&&!$hasFilters?' is-aggregate':'' ?>"><?= number_format($total) ?> matching <?= $filters['archived']==='1'?'archived ':'' ?><?= $total === 1 ? 'connection' : 'connections' ?></span><div><button type="button" class="text-button audience-columns-trigger" popovertarget="columns" aria-haspopup="dialog">Columns <?php audienceNavIcon('chevron'); ?></button>
-        <?php if($canExport): ?><form method="post" id="people-export"><?= $csrf ?><?php audienceInputs($baseForm+$query+['action'=>'queue_export','selection_scope'=>'all']); ?><span data-export-selection></span><button type="submit" data-export-label data-export-base-label="<?= $hasFilters?'Export Segment':'Export Connections' ?>"><?= $hasFilters?'Export Segment':'Export Connections' ?></button></form><?php endif; ?>
+        <?php if($canExport): ?><form method="post" id="people-export"><?= $csrf ?><?php audienceInputs($baseForm+$query+['action'=>'queue_export','selection_scope'=>'all']); ?><span data-export-selection></span><button data-button="secondary" type="submit" data-export-label data-export-base-label="<?= $hasFilters?'Export Segment':'Export Connections' ?>"><?= $hasFilters?'Export Segment':'Export Connections' ?></button></form><?php endif; ?>
     </div></div>
-    <?php if($canManage): ?><div class="audience-bulk-toolbar" hidden data-bulk-toolbar><span data-selection-count>0 connections selected</span><button data-select-matches type="button">Select All<?= $total > 1 ? ' ' . number_format($total) : '' ?></button><button type="button" data-open-dialog="bulk-people">Actions ⌄</button><button data-clear-selection type="button">Clear Selection</button></div><?php endif; ?>
+    <?php if($canManage): ?><div class="audience-bulk-toolbar" hidden data-bulk-toolbar><span data-selection-count>0 connections selected</span><button data-button="secondary" data-select-matches type="button">Select All<?= $total > 1 ? ' ' . number_format($total) : '' ?></button><button data-button="secondary" type="button" data-open-dialog="bulk-people">Actions ⌄</button><button data-button="tertiary" data-clear-selection type="button">Clear Selection</button></div><?php endif; ?>
     <div class="audience-table-scroll" tabindex="0" role="region" aria-label="Connections Table"><table data-mm-paginated-table class="data-table audience-table" data-people-table><thead><tr>
         <?php if($canManage): ?><th class="selection-cell"><input type="checkbox" data-select-page aria-label="Select This Page"></th><?php endif; ?>
         <?php foreach($columns as$key=>$label): ?><th scope="col" data-column="<?= $h($key) ?>"<?= !in_array($key,$defaultConnectionColumns,true)?' hidden':'' ?><?= in_array($key,$sortColumns,true)?' aria-sort="'.($sort===$key?($direction==='asc'?'ascending':'descending'):'none').'"':'' ?>><?php if(in_array($key,$sortColumns,true)): ?><a href="<?= $h($url(array_replace($query,['sort'=>$key,'direction'=>$sort===$key&&$direction==='asc'?'desc':'asc']))) ?>"><?= $h($label) ?><?= $sort===$key?($direction==='asc'?' ↑':' ↓'):'' ?></a><?php else: ?><?= $h($label) ?><?php endif; ?></th><?php endforeach; ?>
@@ -173,7 +173,7 @@ elseif($rules['rules']){
     <p class="sr-only" id="columns-reorder-help">Drag a handle to reorder a column, or focus its handle and press the Up or Down arrow key. Select Apply to save changes.</p>
     <div data-column-list><?php foreach($columns as$key=>$label): ?><div class="column-choice" data-column-choice="<?= $h($key) ?>"><label class="audience-check"><input type="checkbox" data-column-toggle="<?= $h($key) ?>"<?= in_array($key,$defaultConnectionColumns,true)?' checked':'' ?><?= $key==='email'?' disabled':'' ?>><span><?= $h($label) ?></span></label><?php if($key!=='email'): ?><button type="button" class="column-drag-handle" data-column-drag aria-label="Reorder <?= $h($label) ?>" aria-describedby="columns-reorder-help"><?php audienceNavIcon('grip'); ?></button><?php endif; ?></div><?php endforeach; ?></div>
     <p class="sr-only" role="status" data-column-announcement></p>
-    <div class="columns-footer"><button type="button" class="primary" data-apply-columns>Apply</button></div>
+    <div class="columns-footer"><button data-button="secondary" type="button" class="primary" data-apply-columns>Apply</button></div>
 </div>
 
 <datalist id="connection-search-options"><?= audienceSearchOptions(array_merge(array_column($rows,'email'),array_map(static fn($row)=>trim($row['first_name'].' '.$row['last_name']),$rows))) ?></datalist>

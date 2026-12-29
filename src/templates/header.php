@@ -371,8 +371,8 @@ if (!empty($_SESSION['user_id'])) {
         </select>
         <p>Navigation and permissions reflect the selected role. Actions still affect live data.</p>
         <div class="confirmation-dialog-actions">
-            <button type="button" class="button-secondary" data-cancel-preview>Cancel</button>
-            <button type="submit" class="button-primary">Apply</button>
+            <button data-button="tertiary" type="button" class="button-secondary" data-cancel-preview>Cancel</button>
+            <button data-button="secondary" data-pending-reminder="header-filter" type="submit" class="button-primary">Apply</button>
         </div>
     </form>
 </dialog>

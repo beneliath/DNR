@@ -24,7 +24,6 @@
 }
 body, html.dark-mode body { font-family: var(--workspace-font); font-weight: 400; }
 body :where(button, input, select, textarea) { font-family: inherit; }
-body :is(.button-primary, .button-secondary, .button-add, .login-button, .audience-button, button.primary) { font-weight: 600; }
 body :is(.data-table, .analytics-workspace, .qr-giving, .short-link-report, .dashboard-summary-card, .presentation-qr-giving),
 body:not(.audience-app) main table { font-variant-numeric: tabular-nums; }
 body :is(.dashboard-summary-card strong, .summary-card strong, .qr-giving-metrics dd, .presentation-qr-giving strong,
@@ -75,39 +74,12 @@ body :is(.dashboard-summary-card strong, .summary-card strong, .qr-giving-metric
     letter-spacing: -.03em;
   }
   body.has-app-shell main .page-intro { font-size: .875rem; }
-  body.has-app-shell main :is(.button-add, .button-primary, .action-primary, .save-button, .save-event-button, .button-save,
-      .add-org-button, .register-button, button.security-button):not(.button-secondary, .action-icon-button) {
-    --primary: var(--action);
-    --primary-hover: color-mix(in srgb, var(--iris) 55%, var(--ink));
-    --primary-button-fg: white;
-  }
-  body.has-app-shell main :is(.button-add, .button-primary, .action-primary, .save-button, .save-event-button, .button-save,
-      .add-org-button, .register-button, button.security-button):not(.button-secondary, .action-icon-button, :disabled, [aria-disabled="true"]):is(:hover, :focus-visible) {
-    --primary-button-fg: var(--paper);
-  }
-  body.has-app-shell main :is(.list-controls,.reimbursement-filter-block) .sort-button { font-weight: 590; }
   body:not(.audience-app) :is(main, [role="main"]) :is(.page-intro, .form-description, .form-help, .empty-state) { color: var(--quiet); }
   body:not(.audience-app) :is(main, [role="main"]) :is(.summary-card, .dashboard-panel, .form-section, .detail-card, .table-container, .card, .panel, .calendar-container, .settings-card) {
     border-color: var(--line);
     border-radius: 16px;
     box-shadow: var(--lift);
     background-color: var(--paper);
-  }
-  body:not(.audience-app) :is(main, [role="main"]) :is(.page-heading-actions, .form-actions, .filter-actions) { gap: 10px; }
-  html body:not(.audience-app) :is(.button-add, .button-primary, .login-button, button[type="submit"]:not([class])):not(:disabled) {
-    background: var(--action);
-    border-color: var(--action);
-    color: #fff;
-    box-shadow: 0 2px 4px #211f6714;
-    border-radius: 10px;
-  }
-  html body:not(.audience-app) :is(.button-add, .button-primary, .login-button, button[type="submit"]:not([class])):not(:disabled):hover {
-    background: var(--action-hover);
-    border-color: var(--action-hover);
-    color: #fff;
-  }
-  html body:not(.audience-app) :is(.button-secondary, .button-cancel, .button-delete, .button-edit) {
-    border-radius: 10px;
   }
   html body:not(.audience-app) :is(main,[role="main"],.login-container,dialog) :is(input:not([type="checkbox"],[type="radio"],[type="color"],[type="range"],[type="submit"]), select, textarea):not(:disabled) {
     border-radius: 10px;
@@ -405,18 +377,10 @@ html body.fullscreen-center .sign-in-art + .login-container input[name] {
   border-radius: 11px;
   font-size: 1rem;
 }
-/* The shared legacy button rule sets a 40px minimum on every submit. */
 html body.fullscreen-center .login-container form:has(#password) .login-button {
   margin-top: 6px;
   width: 100%;
-  min-height: 48px !important;
-  font-size: 1rem !important;
-  background: var(--action) !important;
-  border-color: var(--action) !important;
-  color: white !important;
-  box-shadow: 0 4px 12px #5044b82e;
 }
-html body.fullscreen-center .login-container form:has(#password) .login-button:hover { background: var(--action-hover) !important; }
 .sign-in-password { position: relative; }
 .sign-in-password input#password { padding-right: 52px; }
 html body .sign-in-password button[data-show-password] {
@@ -647,19 +611,6 @@ html body .sign-in-art + .login-container .auth-assurance { margin-top: 32px; pa
   #upcoming-engagements .dashboard-record-list > li { gap: 12px; }
   html:not(.has-js) .task-focus { display: none; }
   html.has-js .task-focus { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; padding: 0 0 14px; }
-  html body #my-work .task-focus button {
-    min-height: 36px;
-    padding: 6px 10px;
-    border: 1px solid transparent;
-    border-radius: 8px;
-    color: var(--quiet);
-    font: inherit;
-    font-weight: 590;
-    font-size: .81rem;
-    margin: 0;
-    background: transparent;
-  }
-  html body #my-work .task-focus button:is(:hover,[aria-pressed="true"]) { background: var(--iris-tint); color: var(--iris); }
   .task-focus [role="status"] { margin-left: auto; font-size: .76rem; color: var(--quiet); }
   .dashboard-page .dashboard-task-list > li[hidden] { display: none !important; }
   @container dashboard (max-width: 1020px) {
@@ -735,18 +686,6 @@ html body .sign-in-art + .login-container .auth-assurance { margin-top: 32px; pa
     background-color: var(--wash);
     border-radius: 10px;
   }
-  html body :is(.engagements-page,.tasks-page) .list-controls .sort-button {
-    background: transparent !important;
-    color: var(--quiet) !important;
-    border-color: transparent !important;
-    border-radius: 8px;
-    font-weight: 590;
-    box-shadow: none;
-  }
-  html body :is(.engagements-page,.tasks-page) .list-controls .sort-button:is([aria-current],.active,:hover,:focus-visible) {
-    background: var(--iris-tint) !important;
-    color: var(--iris) !important;
-  }
   .engagements-page .engagement-table-pane > .data-table-scroll {
     border-bottom-left-radius: var(--radius-lg);
     border-bottom-right-radius: var(--radius-lg);
@@ -789,7 +728,6 @@ html body.fullscreen-center .auth-theme-toggle {
 html body :is([data-show-password],[data-jump-open])[hidden] { display: none !important; }
 html body :is(.task-focus button, .jump-header button, button.quick-jump, button[data-show-password]) { font-family: inherit; cursor: pointer; }
 html body .jump-header button { padding: 0 !important; font-size: 1.5rem !important; }
-html body #my-work .task-focus button { padding: 6px 11px !important; }
 @media (max-width: 680px) {
   html body .dashboard-page .dashboard-panel-heading { gap: 10px; }
   html body .dashboard-page .dashboard-panel-heading > a.dashboard-panel-button { width: auto; }
@@ -833,20 +771,6 @@ html body #my-work .task-focus button { padding: 6px 11px !important; }
     background: none;
     box-shadow: none;
   }
-  html body.has-app-shell .section-index button {
-    display: inline-flex;
-    align-items: center;
-    margin: 0;
-    min-height: 38px !important;
-    padding: 8px 12px !important;
-    border-radius: 10px;
-    background: var(--paper);
-    color: var(--iris);
-    border: 1px solid var(--line);
-    font: 600 .84rem/1.3 var(--workspace-font);
-    cursor: pointer;
-  }
-  html body.has-app-shell .section-index button:is(:focus-visible,:hover) { background: var(--iris-tint); border-color: var(--iris); }
   .section-index button::before { content: "↓"; margin-right: 7px; }
   body.has-app-shell .list-context-tabs { --inactive-tab-color: var(--quiet); }
   .has-app-shell .list-context-tabs a[aria-current="page"] .list-count-badge {

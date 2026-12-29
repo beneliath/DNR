@@ -244,11 +244,11 @@ if (!$is_archived) {
     </details>
     <div class="relationship-workspace" data-record-tabs>
         <div class="record-section-links" role="tablist" aria-label="Organization Work">
-            <button type="button" role="tab" id="organization-activity-tab" aria-controls="chron-log" aria-selected="true">Activity</button>
-            <button type="button" role="tab" id="organization-contacts-tab" aria-controls="organization-contacts" aria-selected="false">Contacts</button>
-            <button type="button" role="tab" id="organization-events-tab" aria-controls="organization-events" aria-selected="false">Engagements</button>
-            <button type="button" role="tab" id="organization-tasks-tab" aria-controls="organization-tasks" aria-selected="false">Tasks</button>
-            <button type="button" role="tab" id="organization-financials-tab" aria-controls="organization-financials" aria-selected="false">Financials</button>
+            <button data-button="toggle" type="button" role="tab" id="organization-activity-tab" aria-controls="chron-log" aria-selected="true">Activity</button>
+            <button data-button="toggle" type="button" role="tab" id="organization-contacts-tab" aria-controls="organization-contacts" aria-selected="false">Contacts</button>
+            <button data-button="toggle" type="button" role="tab" id="organization-events-tab" aria-controls="organization-events" aria-selected="false">Engagements</button>
+            <button data-button="toggle" type="button" role="tab" id="organization-tasks-tab" aria-controls="organization-tasks" aria-selected="false">Tasks</button>
+            <button data-button="toggle" type="button" role="tab" id="organization-financials-tab" aria-controls="organization-financials" aria-selected="false">Financials</button>
         </div>
     <?php
     $chron_tab_id = 'organization-activity-tab';

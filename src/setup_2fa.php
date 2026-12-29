@@ -255,7 +255,7 @@ if ($enrollment) {
                     <input type="text" name="current_code" id="current_code" autocomplete="one-time-code" inputmode="numeric" required>
                 <?php endif; ?>
                 <div class="security-form-actions">
-                    <button type="submit" form="cancel-setup-form" class="button-secondary">Cancel</button>
+                    <button data-button="tertiary" type="submit" form="cancel-setup-form" class="button-secondary">Cancel</button>
                     <button type="submit" class="security-button">Continue</button>
                 </div>
             </form>
@@ -282,7 +282,7 @@ if ($enrollment) {
             <label for="authentication_code">Six-Digit Authentication Code</label>
             <input type="text" name="authentication_code" id="authentication_code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required>
             <div class="security-form-actions">
-                <button type="submit" form="cancel-setup-form" class="button-secondary">Cancel</button>
+                <button data-button="tertiary" type="submit" form="cancel-setup-form" class="button-secondary">Cancel</button>
                 <button type="submit" class="security-button setup-2fa-enable-button">Enable 2FA</button>
             </div>
         </form>
@@ -291,7 +291,7 @@ if ($enrollment) {
     <form id="cancel-setup-form" method="post" action="setup_2fa.php" class="security-cancel-form"<?php if ($enrollment || !$is_pending_login): ?> hidden<?php endif; ?>>
         <?php echo csrfInput(); ?>
         <input type="hidden" name="action" value="cancel">
-        <button type="submit" class="button-secondary">Cancel</button>
+        <button data-button="tertiary" type="submit" class="button-secondary">Cancel</button>
     </form>
 </main>
 <?php if (!$is_pending_login) include 'templates/footer.php'; ?>

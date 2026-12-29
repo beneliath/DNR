@@ -33,7 +33,7 @@ try{for(const dark of [false,true])for(const width of [390,1600]){
  const documentState=async()=>JSON.parse(await page.locator('[data-collection-document]').inputValue());
  const saves=page.locator('[data-collection-save]');assert.equal(await saves.count(),2);assert.equal(await page.locator('.collection-save-unsaved').count(),0);checks+=2;
  await page.locator('[data-collection-rail="design"]').click();const heading=page.locator('[data-doc="title"]'),originalHeading=await heading.inputValue();
- await heading.fill('Edited preferences');assert.equal(await page.locator('.collection-save-unsaved').count(),2);assert.equal(await saves.last().evaluate(el=>getComputedStyle(el).animationName),'brand-save-blink');checks+=2;
+ await heading.fill('Edited preferences');assert.equal(await page.locator('.collection-save-unsaved').count(),2);assert.equal(await saves.last().evaluate(el=>getComputedStyle(el).getPropertyValue('--btn-kind')), 'pending');checks+=2;
  await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await saves.last().evaluate(el=>getComputedStyle(el).animationName),'none');checks++;
  await page.emulateMedia({reducedMotion:'no-preference'});await heading.fill(originalHeading);assert.equal(await page.locator('.collection-save-unsaved').count(),0);checks++;
  const formName=page.locator('#collection-editor [name="name"]'),originalName=await formName.inputValue();await formName.fill('Renamed preferences');assert.equal(await page.locator('.collection-save-unsaved').count(),2);await formName.fill(originalName);assert.equal(await page.locator('.collection-save-unsaved').count(),0);checks+=2;

@@ -69,7 +69,7 @@ $h = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 
                 <label>Provider Reference or Review Note<textarea name="note" required maxlength="500" rows="3"></textarea></label>
                 <label>Provider Acceptance Time (UTC, Optional)<input type="datetime-local" name="provider_time" step="1"></label>
                 <label><input type="checkbox" name="confirmed" value="1" required> I Checked the Provider Evidence</label>
-                <button type="submit" class="button-primary">Save Reconciliation</button>
+                <button data-pending-reminder="task_notification_review-edit" type="submit" class="button-primary">Save Reconciliation</button>
             </form>
         </details>
         <?php endif; ?>

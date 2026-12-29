@@ -266,7 +266,6 @@
   body[data-mm-workspace] :is(.dialog-actions,.confirmation-dialog-actions)>button{flex:1;min-width:100px}
   body[data-mm-workspace] [popover]{max-width:calc(100vw - 24px);max-height:calc(100dvh - 32px);overflow:auto}
   body[data-mm-workspace] :is(.audience-menu,.designer-save-menu)>div{left:0;right:auto;max-width:calc(100vw - 32px)}
-  body[data-mm-workspace] :is(.audience-count-pill.is-selected,.audience-matching-count.is-aggregate){animation:none}
 }
 
 @media screen and (max-width:600px){

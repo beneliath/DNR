@@ -93,6 +93,27 @@ const fixtures = [
                         checks++;
                     }
                     if (name.startsWith('list:') && name !== 'list:audit_log') {
+                        if (name === 'list:engagements') {
+                            const group = page.locator('.engagement-filter-group');
+                            const selected = group.locator('[aria-current="true"]');
+                            assert.equal(await selected.innerText(), draftState === 'archived' ? 'Completed' : 'Scheduled');
+                            const layout = await group.evaluate(el => {
+                                const strip = el.querySelector('.engagement-filter-options');
+                                const current = strip.querySelector('[aria-current="true"]');
+                                const view = strip.getBoundingClientRect(), choice = current.getBoundingClientRect();
+                                const centers = [...el.querySelectorAll('.control-label, .sort-button')].map(item => {
+                                    const box = item.getBoundingClientRect();
+                                    return box.top + box.height / 2;
+                                });
+                                return {centers, visible: choice.left >= view.left - 1 && choice.right <= view.right + 1,
+                                    overflow: strip.scrollWidth - strip.clientWidth, shadow: getComputedStyle(current).boxShadow};
+                            });
+                            assert.equal(layout.centers.length, 6);
+                            assert.ok(Math.max(...layout.centers) - Math.min(...layout.centers) <= 1, 'Lifecycle stays on one row');
+                            assert.ok(layout.visible, 'The selected lifecycle is in view');
+                            if (width === 1440) assert.equal(layout.overflow, 0, 'All lifecycle choices fit on desktop');
+                            assert.match(layout.shadow, /0px 0px 0px 1px inset/, 'Selected lifecycle has an even inset stroke');
+                        }
                         const filters = name === 'list:tasks' ? ['all', 'overdue', 'today', 'upcoming', 'waiting', 'completed']
                             : name === 'list:engagements' ? ['active', 'postponed', 'canceled', 'completed'] : [];
                         assert.equal(await page.locator('main .landscape').count(), filters.length ? 1 : 0, name + ' scenery');

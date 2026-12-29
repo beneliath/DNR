@@ -4,7 +4,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {chromium}=require(process.env.DNR_PLAYWRIGHT_MODULE||'playwright');
 const root=path.resolve(__dirname,'../..');
 const escape=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-const html=(saved,recovered)=>`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="user-timezone" content="${escape(saved.timezone||'UTC')}"><link rel="stylesheet" href="/assets/css/style.min.css"><link rel="stylesheet" href="/assets/css/modern.min.css"><link rel="stylesheet" href="/assets/css/pages/profile.min.css"><link rel="stylesheet" href="/assets/css/pages/workspace.min.css"><script src="/assets/js/user-time.min.js"></script><script defer src="/assets/js/profile.min.js"></script></head><body class="profile-page"><main class="container profile-container"><h1>My Profile</h1><form class="profile-form" action="profile.php" method="post" enctype="multipart/form-data" data-profile-unsaved="${recovered?'1':'0'}"><input type="hidden" name="csrf_token" value="fixture">
+const html=(saved,recovered)=>`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="user-timezone" content="${escape(saved.timezone||'UTC')}"><link rel="stylesheet" href="/assets/css/style.min.css"><link rel="stylesheet" href="/assets/css/modern.min.css"><link rel="stylesheet" href="/assets/css/pages/profile.min.css"><link rel="stylesheet" href="/assets/css/pages/workspace.min.css"><link rel="stylesheet" href="/assets/css/buttons.min.css"><script src="/assets/js/user-time.min.js"></script><script defer src="/assets/js/profile.min.js"></script></head><body class="profile-page"><main class="container profile-container"><h1>My Profile</h1><form class="profile-form" action="profile.php" method="post" enctype="multipart/form-data" data-profile-unsaved="${recovered?'1':'0'}"><input type="hidden" name="csrf_token" value="fixture">
 <section class="profile-card profile-picture-card">
   <div class="profile-picture-preview"></div>
   <div class="profile-picture-controls">
@@ -17,7 +17,7 @@ const html=(saved,recovered)=>`<!doctype html><html><head><meta name="viewport" 
 <section class="profile-card"><h2>Personal Details</h2><label>First Name<input name="first_name" value="${escape(saved.name)}" required></label><label>Display Timezone<select name="display_timezone">${['','UTC','America/Chicago','Asia/Kolkata'].map(zone=>`<option value="${zone}"${zone===saved.timezone?' selected':''}>${zone||'Not selected — UTC'}</option>`).join('')}</select></label></section><section class="profile-card"><h2>Notifications</h2><label><input type="checkbox" name="task_digest_enabled" data-task-digest-enabled>Daily Work Digest</label><p data-task-digest-paused>Digest paused</p><div data-task-digest-schedule><input type="time" name="task_digest_time" value="08:00"><fieldset>${[1,2,4,8,16,32,64].map(value=>`<label><input type="checkbox" name="task_digest_days[]" value="${value}"${value<32?' checked':''}>Day ${value}</label>`).join('')}</fieldset><button type="button" data-task-digest-days="96">Weekends</button><button type="button" data-task-digest-days="31">Weekdays</button></div></section><div class="profile-actions"><button type="submit" class="save-button" data-profile-save aria-describedby="profile-unsaved-status">Save Changes</button><span class="sr-only" id="profile-unsaved-status" data-profile-unsaved-status aria-live="polite"></span></div></form></main></body></html>`;
 (async()=>{const browser=await chromium.launch({headless:true});let checks=0;
 try{for(const dark of [false,true])for(const width of [390,1600]){
-    const context=await browser.newContext({viewport:{width,height:1000},timezoneId:'Asia/Tokyo'}),page=await context.newPage();
+    const context=await browser.newContext({reducedMotion:'reduce',viewport:{width,height:1000},timezoneId:'Asia/Tokyo'}),page=await context.newPage();
     page.setDefaultTimeout(7000);let saved={name:'Original',timezone:''};const errors=[];page.on('pageerror',error=>errors.push(error.message));
     await page.addInitScript(dark=>document.addEventListener('DOMContentLoaded',()=>document.documentElement.classList.toggle('dark-mode',dark)),dark);
     await page.route('**/*',route=>{
@@ -33,7 +33,6 @@ try{for(const dark of [false,true])for(const width of [390,1600]){
     });
     await page.goto('https://profile.test/profile.php');
     const picker=page.locator('[data-profile-picture-input]'),paste=page.getByRole('button',{name:'Paste Image'});
-    await page.addStyleTag({content:'.profile-picture-controls button, .profile-picture-controls input::file-selector-button { transition:none !important }'});
     const buttonStyle=(el,pseudo)=>{
         const css=getComputedStyle(el,pseudo);
         return [css.backgroundColor,css.borderColor,css.color,css.borderRadius,css.minHeight];
@@ -50,7 +49,7 @@ try{for(const dark of [false,true])for(const width of [390,1600]){
     const save=page.locator('[data-profile-save]'),name=page.locator('[name=first_name]'),zone=page.locator('[name=display_timezone]');
     const dirty=async expected=>{assert.equal(await save.evaluate(button=>button.classList.contains('profile-save-unsaved')),expected);checks++;};
     await dirty(false);assert.match(await page.evaluate(()=>DnrUserTime.format('2026-10-26 12:00:00')),/12:00 PM UTC$/);checks++;
-    await name.fill('Changed');await dirty(true);assert.equal(await save.evaluate(button=>getComputedStyle(button).animationName),'profile-save-blink');checks++;
+    await name.fill('Changed');await dirty(true);assert.equal(await save.evaluate(button=>getComputedStyle(button).getPropertyValue('--btn-kind')), 'pending');checks++;
     await name.fill('Original');await dirty(false);
     await zone.selectOption('America/Chicago');await dirty(true);await zone.selectOption('');await dirty(false);
     await page.locator('[data-task-digest-enabled]').check();await page.getByRole('button',{name:'Weekends',exact:true}).click();await dirty(true);

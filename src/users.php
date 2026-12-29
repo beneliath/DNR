@@ -136,7 +136,7 @@ $task_digest_day_options = [
             </div>
         </section>
         <div class="users-admin-actions" aria-label="User Administration Actions">
-            <a href="audit_log.php" class="button-add audit-log-link">Audit Log</a>
+            <a href="audit_log.php" data-button="secondary" class="button-add audit-log-link">Audit Log</a>
             <?php if (!$demo_self_only): ?><a href="register.php" class="button-add"<?php echo !$admin_actions_unlocked ? ' title="Preview the invitation form; administrator confirmation is required before sending"' : ''; ?>>+ Invite User</a><?php endif; ?>
         </div>
     </div>

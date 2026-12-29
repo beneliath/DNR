@@ -81,7 +81,7 @@ export const stylesheetAssets = [
     {name: 'page-loading'},
     {name: 'style'},
     {name: 'modern'},
-    {name: 'form-reminders'},
+    {name: 'buttons'},
     {name: 'record-actions'},
     {name: 'map', bundle: true, loader: {'.png': 'dataurl'}},
 ];

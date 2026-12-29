@@ -247,7 +247,7 @@ async function checkPaymentHover(engine,serveFixture) {
         const animation=()=>apply.evaluate(button=>getComputedStyle(button).animationName);
         assert.equal(await animation(),'none');
         await windowField.selectOption('3');
-        assert.equal(await animation(),'mm-control-outline-blink');
+        assert.equal(await apply.evaluate(button=>getComputedStyle(button).getPropertyValue('--btn-kind')),'pending');
         await windowField.selectOption('7');
         assert.equal(await animation(),'none');
         await page.setViewportSize({width:390,height:844});

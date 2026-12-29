@@ -70,8 +70,8 @@ if(!isset($rangeOptions[$selectedRange])) $rangeOptions[$selectedRange]=$activit
                     </div>
                     <div class="activity-filter-actions">
                         <button type="button" class="text-button" data-activity-select-all>Select All</button>
-                        <button type="button" class="text-button" data-activity-clear-all>Clear All</button>
-                        <button type="submit" class="primary">Apply</button>
+                        <button data-button="tertiary" type="button" class="text-button" data-activity-clear-all>Clear All</button>
+                        <button data-button="secondary" type="submit" class="primary" data-pending-reminder="person-activity-apply">Apply</button>
                     </div>
                 </div>
             </div>

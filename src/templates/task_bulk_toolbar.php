@@ -3,7 +3,7 @@
 <?php echo csrfInput(); ?><input type="hidden" name="action" value="review"><input type="hidden" name="entity" value="task"><input type="hidden" name="return_to" value="<?php echo htmlspecialchars($task_return_to,ENT_QUOTES,'UTF-8'); ?>">
 <span data-task-selection-count role="status">0 tasks selected</span>
 <button type="button" class="button-secondary" data-task-select-all>Select All Available</button>
-<button type="button" class="button-secondary" data-task-clear hidden>Clear Selection</button>
+<button data-button="tertiary" type="button" class="button-secondary" data-task-clear hidden>Clear Selection</button>
 <label>Update: <select name="operation" data-task-operation><option value="complete">Complete</option><option value="assign">Reassign</option><option value="due">Change Due Date</option></select></label>
 <label data-task-owner hidden>Owner <select name="assignee"><option value="0">Unassigned</option><?php foreach ($conn->query("SELECT id,username FROM users WHERE account_status='active' ORDER BY username") as $owner): ?><option value="<?php echo (int)$owner['id']; ?>"><?php echo htmlspecialchars($owner['username'],ENT_QUOTES,'UTF-8'); ?></option><?php endforeach; ?></select></label>
 <label data-task-date hidden>Due Date <input type="text" data-date-picker="date" placeholder="YYYY-MM-DD" name="due_date"><small>Leave blank to clear</small></label>

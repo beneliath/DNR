@@ -100,7 +100,7 @@ import {initializeGivingRule, givingRuleControls} from './message-monkey/giving-
     $('[data-flow-person-find]')?.addEventListener('click', async event => {
         const trigger=event.currentTarget, query=$('[data-flow-person-search]').value.trim(), select=$('[data-flow-person-choice]'), status=$('[data-flow-person-status]');
         if(!query){status.textContent='Enter a name or email address';return;}const sequence=++personSearchSequence;trigger.disabled=true;status.textContent='Searching…';select.replaceChildren(new Option('Choose a Connection',''));
-        try{const response=await fetch('audience.php?api=workspace_search&category=connections&q='+encodeURIComponent(query),{headers:{Accept:'application/json'},cache:'no-store'});if(!response.ok||!response.headers.get('Content-Type')?.includes('application/json'))throw new Error('Search is unavailable');const data=await response.json();if(sequence!==personSearchSequence)return;const people=data.groups.find(group=>group.key==='connections')?.items||[];people.forEach(person=>{const id=new URL(person.href,location.href).searchParams.get('id');if(/^[1-9][0-9]*$/.test(id||''))select.append(new Option(person.title+' · '+person.description,id));});status.textContent=people.length?`${people.length} matching connections`:'No connections match this search';}
+        try{const response=await fetch('audience.php?api=workspace_search&category=connections&q='+encodeURIComponent(query),{headers:{Accept:'application/json'},cache:'no-store'});if(!response.ok||!response.headers.get('Content-Type')?.includes('application/json'))throw new Error('Search is unavailable');const data=await response.json();if(sequence!==personSearchSequence)return;const people=data.groups.find(group=>group.key==='connections')?.items||[];people.forEach(person=>{const id=new URL(person.href,location.href).searchParams.get('id');if(/^[1-9][0-9]*$/.test(id||''))select.append(new Option(person.title+' · '+person.description,id));});trigger.dispatchEvent(new CustomEvent('search-applied',{detail:query}));status.textContent=people.length?`${people.length} matching connections`:'No connections match this search';}
         catch(_){if(sequence===personSearchSequence)status.textContent='Search is unavailable. Try again.';}finally{if(sequence===personSearchSequence)trigger.disabled=false;}
     });
     $('[data-flow-person-clear]')?.addEventListener('click',event=>{event.preventDefault();personSearchSequence++;$('[data-flow-person-find]').disabled=false;$('[data-flow-person-choice]').replaceChildren(new Option('Choose a Connection',''));$('[data-flow-person-status]').textContent='';});
@@ -125,7 +125,9 @@ import {initializeGivingRule, givingRuleControls} from './message-monkey/giving-
         if (text != null) element.textContent = text;
         return element;
     };
-    const button = (text, action, attrs = {}) => el('button', {type:'button', onclick:action, ...attrs}, text);
+    const button = (text, action, attrs = {}) => el('button', {type:'button', onclick:action,
+        'data-button': text && !['×','+'].includes(text) && !attrs.class ? 'secondary' : null, ...attrs}, text);
+    const destructive = (text, action, attrs) => button(text, action, {...attrs, 'data-button':'destructive'});
     const icon = kind => {
         const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'), path=document.createElementNS('http://www.w3.org/2000/svg','path');
         svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.classList.add('flow-symbol');
@@ -141,7 +143,9 @@ import {initializeGivingRule, givingRuleControls} from './message-monkey/giving-
     const showError = message => { error.textContent = message; error.hidden = !message; };
     const checkpoint = () => { undo.push(clone({doc,name})); if (undo.length > 30) undo.shift(); redo.length = 0; };
     const remember = () => { try { localStorage.setItem(storageKey, JSON.stringify({version,doc,name})); } catch (_) { /* Saving does not depend on browser storage. */ } };
-    const changed = (render = true) => { dirty = true; sequence++; status.textContent = 'Unsaved Changes'; if (!manualSaving) { clearTimeout(feedbackTimer); if (saveNotice) saveNotice.hidden = true; if (saveButton) saveButton.textContent = 'Save'; } remember(); clearTimeout(timer); timer = setTimeout(() => save(), 1200); if (render) renderMap(); };
+    let savedFlow = JSON.stringify({doc,name});
+    const markFlow = () => saveButton?.toggleAttribute('data-unsaved-changes', JSON.stringify({doc,name}) !== savedFlow);
+    const changed = (render = true) => { dirty = true; markFlow(); sequence++; status.textContent = 'Unsaved Changes'; if (!manualSaving) { clearTimeout(feedbackTimer); if (saveNotice) saveNotice.hidden = true; if (saveButton) saveButton.textContent = 'Save'; } remember(); clearTimeout(timer); timer = setTimeout(() => save(), 1200); if (render) renderMap(); };
     const edit = (target, key, value, redraw = true) => { if (!config.editable) return; checkpoint(); target[key] = value; changed(redraw); };
     const post = async values => {
         const response = await fetch('audience.php?view=flow', {method:'POST',headers:{Accept:'application/json','Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({csrf_token:config.csrf,id:config.id,format:'json',...values}),cache:'no-store'});
@@ -150,10 +154,11 @@ import {initializeGivingRule, givingRuleControls} from './message-monkey/giving-
     };
     async function save() {
         clearTimeout(timer); if (!config.editable) return true; if (saving) { const result = await saving; return result && dirty ? save() : result; } if (!dirty) return true;
-        const turn = sequence; status.textContent = 'Saving…'; showError('');
+        const turn = sequence, submitted = JSON.stringify({doc,name}); status.textContent = 'Saving…'; showError('');
         saving = (async () => {
             try {
                 const data = await post({action:'flow_save',version,name,document:JSON.stringify(doc)}); version = data.version;
+                savedFlow = submitted; markFlow();
                 const heading = $('#audience-content h1'); if (heading) heading.textContent = name;
                 document.title = `${name} - MOED`;
                 $$('form input[name=version]').forEach(control => { control.value = version; });
@@ -334,7 +339,7 @@ import {initializeGivingRule, givingRuleControls} from './message-monkey/giving-
             [doc.trigger,...(doc.additional_triggers || [])].forEach((trigger,index) => {
                 const headingId = `flow-trigger-heading-${index+1}`, group = el('div', {class:'flow-trigger-card',role:'group','aria-labelledby':headingId}), heading = el('div', {class:'flow-trigger-heading'}), fields = el('div', {class:'flow-trigger-fields'});
                 heading.append(el('strong', {id:headingId}, `Trigger ${index+1}`));
-                if(index)heading.append(button('Remove Trigger',()=>{checkpoint();doc.additional_triggers.splice(index-1,1);changed();renderInspector();},{disabled:!config.editable}));
+                if(index)heading.append(destructive('Remove Trigger',()=>{checkpoint();doc.additional_triggers.splice(index-1,1);changed();renderInspector();},{disabled:!config.editable}));
                 triggerFields(fields,trigger); group.append(heading,fields); triggers.append(group);
             });
             form.append(triggers,el('p',{class:'audience-help'},'Any starting trigger can add a connection. Entry filters and repeat settings apply to every trigger.'));
@@ -370,7 +375,7 @@ import {initializeGivingRule, givingRuleControls} from './message-monkey/giving-
         const edges = ['condition','split','wait'].includes(node.type) ? ['yes','no'] : node.type === 'exit' ? [] : ['next'];
         edges.forEach(edge => field(form,edge==='next'?'Next Step':edge==='yes'?'Yes Path':'No Path',options(edgeChoices(node.id),node[edge],value => edit(node,edge,value))));
         const actions = el('div',{class:'audience-actions'});
-        actions.append(button('Duplicate',() => { if(doc.nodes.length>=200){showError('Use at most 200 steps in a flow.');return;} checkpoint(); const copy=clone(node); copy.id=newId(); copy.label+= ' (copy)'; copy.next=''; copy.yes=''; copy.no=''; doc.nodes.push(copy); selected=copy.id; changed(); renderInspector(); },{disabled:!config.editable}),button('Delete Step',() => { if (!config.editable) return; checkpoint(); const replacement=['condition','split','wait'].includes(node.type)?'':node.next; doc.nodes.forEach(n => ['next','yes','no'].forEach(edge => { if(n[edge]===node.id)n[edge]=replacement; })); if(doc.start===node.id)doc.start=replacement; doc.nodes=doc.nodes.filter(n=>n.id!==node.id); selected='trigger'; changed(); renderInspector(); },{disabled:!config.editable})); form.append(actions);
+        actions.append(button('Duplicate',() => { if(doc.nodes.length>=200){showError('Use at most 200 steps in a flow.');return;} checkpoint(); const copy=clone(node); copy.id=newId(); copy.label+= ' (copy)'; copy.next=''; copy.yes=''; copy.no=''; doc.nodes.push(copy); selected=copy.id; changed(); renderInspector(); },{disabled:!config.editable}),destructive('Delete Step',() => { if (!config.editable) return; checkpoint(); const replacement=['condition','split','wait'].includes(node.type)?'':node.next; doc.nodes.forEach(n => ['next','yes','no'].forEach(edge => { if(n[edge]===node.id)n[edge]=replacement; })); if(doc.start===node.id)doc.start=replacement; doc.nodes=doc.nodes.filter(n=>n.id!==node.id); selected='trigger'; changed(); renderInspector(); },{disabled:!config.editable})); form.append(actions);
         if(config.canManage){const paused=config.pausedNodes.includes(node.id);inspector.append(button(paused?'Resume step':'Pause Step',async()=>{if(!await save())return;try{const data=await post({action:'flow_operation',version,operation:paused?'resume_node':'pause_node',node:node.id});window.location.assign(data.redirect);}catch(e){showError(e.message);}}));}
     }
     const newId = () => 'step' + crypto.randomUUID().replaceAll('-','').slice(0,20);
@@ -442,7 +447,7 @@ import {initializeGivingRule, givingRuleControls} from './message-monkey/giving-
         }
     });
     window.addEventListener('beforeunload',event=>{if(dirty||saving){remember();event.preventDefault();event.returnValue='';}});
-    try{const recovered=JSON.parse(localStorage.getItem(storageKey)||'null');if(recovered&&config.editable){const banner=el('div',{class:'audience-notice flow-recovery'},'A recovered flow draft is available ');banner.append(button('Recover Draft',()=>{checkpoint();doc=recovered.doc;name=recovered.name;changed();renderInspector();renderSettings();banner.remove();}),button('Discard',()=>{localStorage.removeItem(storageKey);banner.remove();}));if(recovered.version!==version)banner.prepend(el('strong',{},'The saved flow changed since this draft was kept. Review differences before saving. '));$('.flow-editor').prepend(banner);}}catch(_){/* Storage is optional. */}
+    try{const recovered=JSON.parse(localStorage.getItem(storageKey)||'null');if(recovered&&config.editable){const banner=el('div',{class:'audience-notice flow-recovery'},'A recovered flow draft is available ');banner.append(button('Recover Draft',()=>{checkpoint();doc=recovered.doc;name=recovered.name;changed();renderInspector();renderSettings();banner.remove();}),destructive('Discard',()=>{localStorage.removeItem(storageKey);banner.remove();}));if(recovered.version!==version)banner.prepend(el('strong',{},'The saved flow changed since this draft was kept. Review differences before saving. '));$('.flow-editor').prepend(banner);}}catch(_){/* Storage is optional. */}
     const scroll = $('.flow-map-scroll'), plane = el('div', {class:'flow-map-plane'});
     map.before(plane); plane.append(map);
     let pan = null, paddingX = 0, paddingY = 0;

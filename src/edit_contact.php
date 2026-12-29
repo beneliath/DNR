@@ -493,7 +493,7 @@ try {
         <?php renderFormDraftPanel(); ?>
         <?php renderRequiredFieldsNote(); ?>
         <!-- Enter in a contact field saves the contact, not the later Chron action. -->
-        <button type="submit" name="save_contact" value="1" hidden>Save Changes</button>
+        <button data-button="primary" type="submit" name="save_contact" value="1" hidden>Save Changes</button>
 
         <div class="form-section directory-form-fields contact-layout-form">
         <div class="contact-form-overview">

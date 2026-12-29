@@ -94,7 +94,7 @@ $paginationUrl = $listUrl . '&' . http_build_query(['q' => $search, 'per_page' =
             </div>
             <div class="email-template-search-actions">
                 <button type="submit" class="button-secondary" data-pending-reminder="list-search">Search</button>
-                <a href="email_templates.php<?php echo $engagementId !== null ? '?engagement_id=' . $engagementId : ''; ?>" class="button-secondary">Clear Filters</a>
+                <a data-button="tertiary" href="email_templates.php<?php echo $engagementId !== null ? '?engagement_id=' . $engagementId : ''; ?>" class="button-secondary">Clear Filters</a>
             </div>
         </form>
     </div>

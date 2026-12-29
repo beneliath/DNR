@@ -415,8 +415,10 @@ import { enhanceAudienceFileInput } from './audience-file-drop.mjs';
         const current = ++imageLoad;
         const feedback = imageDialog.querySelector('[data-collection-image-status]'); feedback.textContent = 'Loading…';
         try {
-            const result = await api('collection_library', {search:imageDialog.querySelector('[data-collection-image-search]').value, page:imagePage, per_page:imageSize});
+            const search = imageDialog.querySelector('[data-collection-image-search]').value;
+            const result = await api('collection_library', {search, page:imagePage, per_page:imageSize});
             if (current !== imageLoad) return;
+            imageDialog.querySelector('[data-collection-image-find]').dispatchEvent(new CustomEvent('search-applied', {detail:search.trim()}));
             imagePage = result.page;
             const list = imageDialog.querySelector('[data-collection-image-list]'); list.replaceChildren();
             const previews = result.items.map(item => {
@@ -451,7 +453,7 @@ import { enhanceAudienceFileInput } from './audience-file-drop.mjs';
     imageDialog.querySelector('[data-collection-image-find]').addEventListener('click', () => { imagePage = 1; loadImages(); });
     imageDialog.querySelector('[data-collection-image-clear]').addEventListener('click', event => { event.preventDefault();imagePage = 1;loadImages(); });
     const imageButtons = (card, apply) => {
-        const row = el('div', '', 'collection-image-buttons'); const browse = el('button', 'Browse Images'); browse.type = 'button';
+        const row = el('div', '', 'collection-image-buttons'); const browse = el('button', 'Browse Images'); browse.dataset.button = 'secondary'; browse.type = 'button';
         browse.addEventListener('click', () => { chooseImage = apply; imagePage = 1; imageDialog.showModal(); loadImages(); });
         const uploadLabel = el('label', 'Upload Image'); const upload = el('input'); upload.type = 'file'; upload.accept = 'image/png,image/jpeg,image/webp';upload.dataset.fileMaxBytes='1000000';
         upload.addEventListener('change', async () => {
@@ -497,7 +499,7 @@ import { enhanceAudienceFileInput } from './audience-file-drop.mjs';
                     main.append(el('p','Tip: Add or remove options using Enter and Backspace.','audience-help'));
                     if(config.tags?.length){const tagging=el('details');tagging.append(el('summary','Manage Tagging'));inspector.append(tagging);item.options.forEach(option=>{const label=el('label',option), select=el('select');select.multiple=true;select.setAttribute('aria-label',`Tags for ${option}`);config.tags.forEach(tag=>{const choice=el('option',tag.name);choice.value=String(tag.id);choice.selected=(item.answer_tags?.[option]||[]).includes(Number(tag.id));select.append(choice);});select.addEventListener('change',()=>{item.answer_tags||={};item.answer_tags[option]=[...select.selectedOptions].map(o=>Number(o.value));changed();});label.append(select);tagging.append(label);});tagging.append(el('p','Tags apply only to verified recipients using their private email link.','audience-help'));}
                 }
-                const duplicate=el('button','Duplicate Question');duplicate.type='button';duplicate.addEventListener('click',()=>{if(model.questions.length>=30)return;const copy=structuredClone(item);copy.id='q'+crypto.randomUUID().replaceAll('-','').slice(0,20);model.questions.splice(index+1,0,copy);renderList(key);changed();});inspector.append(duplicate);
+                const duplicate=el('button','Duplicate Question');duplicate.dataset.button='secondary';duplicate.type='button';duplicate.addEventListener('click',()=>{if(model.questions.length>=30)return;const copy=structuredClone(item);copy.id='q'+crypto.randomUUID().replaceAll('-','').slice(0,20);model.questions.splice(index+1,0,copy);renderList(key);changed();});inspector.append(duplicate);
                 const remove=el('button','Delete Question','danger-text');remove.type='button';remove.addEventListener('click',()=>{model.questions.splice(index,1);renderList(key);changed();});inspector.append(remove);
             } else if (key === 'sections') {
                 control(card, 'Section Type', item.type, value => { item.type = value; renderList(key); }, 'select', [['heading','Heading'],['text','Text'],['image','Image'],['button','Button'],['divider','Divider']]);
@@ -527,7 +529,7 @@ import { enhanceAudienceFileInput } from './audience-file-drop.mjs';
     const setLogo = value => { logoInput.value = value; model.logo = value; changed(); };
     if (logoInput) {
         const style = logoInput.closest('details'); imageButtons(style, setLogo);
-        removeLogoButton = el('button', '× Remove logo'); removeLogoButton.type = 'button'; removeLogoButton.hidden = !model.logo;
+        removeLogoButton = el('button', '× Remove logo'); removeLogoButton.type = 'button'; removeLogoButton.dataset.button = 'destructive'; removeLogoButton.hidden = !model.logo;
         removeLogoButton.addEventListener('click', () => setLogo('')); style.querySelector('.collection-image-buttons').append(removeLogoButton);
         form.querySelectorAll('[data-collection-insert-logo]').forEach(button => button.addEventListener('click', () => setLogo(config.brandLogos[button.dataset.collectionInsertLogo].image)));
     }

@@ -58,7 +58,7 @@ if ($isMedia) {
                             <option value="<?= $hour ?>"<?= $hour === $givingHours ? ' selected' : '' ?>><?= $hour ?> <?= $hour === 1 ? 'Hour' : 'Hours' ?></option>
                         <?php endfor; ?>
                     </select>
-                    <button type="submit" class="button-primary" data-pending-reminder="qr-giving">Apply</button>
+                    <button data-button="secondary" type="submit" class="button-primary" data-pending-reminder="qr-giving">Apply</button>
                 </div>
             </form>
         </div>

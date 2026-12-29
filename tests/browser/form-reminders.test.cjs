@@ -107,7 +107,7 @@ function fixture(post, savedName, filters) {
         await pending('save', true);
         await page.locator('#extra').evaluate(input => input.remove()); await pending('save', false);
         await name.fill('Changed');
-        assert.equal(await page.locator('#save').evaluate(button => getComputedStyle(button).animationName), 'form-submit-outline-blink');
+        assert.equal(await page.locator('#save').evaluate(button => getComputedStyle(button).getPropertyValue('--btn-kind')), 'pending');
         await page.emulateMedia({reducedMotion: 'reduce'});
         assert.equal(await page.locator('#save').evaluate(button => getComputedStyle(button).animationName), 'none');
         assert.equal(await page.locator('#save').evaluate(button => getComputedStyle(button).outlineWidth), '3px');

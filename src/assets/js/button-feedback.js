@@ -38,8 +38,11 @@
             const attributes = ['aria-busy', 'aria-disabled', 'aria-label'].map(name => [name, control.getAttribute(name)]);
             const children = Array.from(control.childNodes);
             const iconOnly = control.classList.contains('action-icon-button') || control.classList.contains('inbox-icon-button');
+            // Styled text actions keep their label, icon and intrinsic width.
+            // aria-busy supplies progress feedback without moving adjacent controls.
+            const stable = win.getComputedStyle?.(control).getPropertyValue('--btn-kind');
             // Keep input values and submitter names intact: they can determine the server action.
-            if (label && control.tagName !== 'INPUT' && !iconOnly) {
+            if (label && control.tagName !== 'INPUT' && !iconOnly && !stable) {
                 control.textContent = label;
             }
             control.setAttribute('aria-busy', 'true');
@@ -52,7 +55,7 @@
                 if (finished) return;
                 finished = true;
                 controls.delete(control);
-                if (label && control.tagName !== 'INPUT' && !iconOnly) {
+                if (label && control.tagName !== 'INPUT' && !iconOnly && !stable) {
                     control.replaceChildren(...children);
                 }
                 attributes.forEach(function ([name, value]) {

@@ -173,7 +173,7 @@ if ($editing) {
                 </div>
             <?php endif; ?>
             <div class="media-wide media-actions">
-                <a class="button-secondary" href="media.php<?= $id ? '?id=' . $id : '' ?>">Cancel</a>
+                <a data-button="tertiary" class="button-secondary" href="media.php<?= $id ? '?id=' . $id : '' ?>">Cancel</a>
                 <button class="button-primary" type="submit" data-pending-reminder="media-save"><?= $post ? 'Save Post' : 'Create Post and Generate Links' ?></button>
             </div>
         </form>

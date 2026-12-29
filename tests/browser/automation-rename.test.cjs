@@ -52,10 +52,13 @@ const list = 'http://automations.test/audience.php?view=automations&tab=flows&so
                 await name.fill('Updated outreach');
                 await dialog.getByRole('button', {name:'Save name'}).click();
                 await page.getByText('Saved', {exact:true}).waitFor();
-                assert.deepEqual(posts, [{url:list, values:{
+                const {_form_reminder, ...submitted} = posts[0].values;
+                assert.equal(JSON.parse(_form_reminder).pending, true);
+                assert.equal(posts.length, 1);
+                assert.deepEqual({url:posts[0].url, values:submitted}, {url:list, values:{
                     csrf_token:'fixture-token', action:'flow_operation', operation:'rename',
                     id:'2', version:'1', name:'Updated outreach',
-                }}]);
+                }});
                 assert.deepEqual(errors, []);
                 await page.close();
             }

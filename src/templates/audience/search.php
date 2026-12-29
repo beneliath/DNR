@@ -10,7 +10,7 @@
         </div>
         <p class="audience-search-filter-label">Filter by · <a href="search.php">Favorites and Recently Viewed</a></p>
         <div class="audience-search-filters" role="group" aria-label="Filter Search Results">
-            <?php foreach(audienceSearchCategories($canManage) as $key=>$label): ?><button type="button" data-search-category="<?= $key ?>" aria-pressed="false"><?= $label ?></button><?php endforeach; ?>
+            <?php foreach(audienceSearchCategories($canManage) as $key=>$label): ?><button data-button="toggle" type="button" data-search-category="<?= $key ?>" aria-pressed="false"><?= $label ?></button><?php endforeach; ?>
         </div>
     </div>
     <p class="sr-only" data-workspace-search-status role="status" aria-live="polite"></p>

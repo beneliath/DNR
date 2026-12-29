@@ -94,7 +94,7 @@
         if (collapsible) heading.append(status);
         const save = document.createElement('button'); save.type='button'; save.className='button-secondary'; save.textContent='Save Draft';
         const restore = document.createElement('button'); restore.type='button'; restore.className='button-secondary'; restore.textContent='Restore Draft';
-        const discard = document.createElement('button'); discard.type='button'; discard.className='button-secondary'; discard.textContent='Discard Draft';
+        const discard = document.createElement('button'); discard.type='button'; discard.className='button-secondary'; discard.dataset.button='destructive'; discard.textContent='Discard Draft';
         const restoredHighlights = new Set();
         const highlightTarget = el => (el.dataset.errorTarget && document.getElementById(el.dataset.errorTarget))
             || el.closest('[data-address-country-picker]')?.querySelector('[data-address-country-toggle]')

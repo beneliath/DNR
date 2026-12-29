@@ -10,6 +10,7 @@
         }
         filterForm.addEventListener('input', updateApplyReminder);
         filterForm.addEventListener('change', updateApplyReminder);
+        filterForm.addEventListener('reset', () => queueMicrotask(updateApplyReminder));
     }
     const rows = Array.from(document.querySelectorAll('[data-location-id]'));
     const buttons = Array.from(document.querySelectorAll('[data-location-filter]'));

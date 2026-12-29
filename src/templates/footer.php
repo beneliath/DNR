@@ -8,7 +8,7 @@
         <input type="hidden" name="return_to" value="<?php echo htmlspecialchars($_SESSION['task_completion_undo']['return_to'], ENT_QUOTES, 'UTF-8'); ?>">
         <button type="submit" class="button-secondary">Undo</button>
     </form>
-    <button type="button" class="button-secondary" data-dismiss-undo aria-label="Dismiss Completion Notice">Dismiss</button>
+    <button data-button="tertiary" type="button" class="button-secondary" data-dismiss-undo aria-label="Dismiss Completion Notice">Dismiss</button>
 </aside>
 <?php endif; ?>
 <?php if (empty($hide_app_footer)) include __DIR__ . '/app-footer.php'; ?>
@@ -17,7 +17,7 @@
     <h2 id="logout-confirmation-title">Log Out?</h2>
     <p id="logout-confirmation-message">You’ll need to sign in again to manage <?php echo htmlspecialchars(applicationBrandName(), ENT_QUOTES, 'UTF-8'); ?> records.</p>
     <div class="confirmation-dialog-actions">
-        <button type="button" id="cancel-logout" class="button-secondary">Cancel</button>
+        <button data-button="tertiary" type="button" id="cancel-logout" class="button-secondary">Cancel</button>
         <button type="button" id="confirm-logout" class="danger-button">Log Out</button>
     </div>
 </dialog>
@@ -27,7 +27,7 @@
     <p id="delete-confirmation-message">Are you sure you want to delete this item?</p>
     <p class="dialog-supporting-text">Archive it instead to keep the record available for later restoration.</p>
     <div class="confirmation-dialog-actions">
-        <button type="button" id="cancel-delete" class="button-secondary" autofocus>Cancel</button>
+        <button data-button="tertiary" type="button" id="cancel-delete" class="button-secondary" autofocus>Cancel</button>
         <button type="button" id="archive-instead" class="archive-button">Archive Instead</button>
         <button type="button" id="confirm-delete" class="danger-button">Delete Permanently</button>
     </div>
@@ -37,7 +37,7 @@
     <h2 id="action-confirmation-title">Confirm Action</h2>
     <p id="action-confirmation-message">Continue with this action?</p>
     <div class="confirmation-dialog-actions">
-        <button type="button" id="cancel-action-confirmation" class="button-secondary" autofocus>Cancel</button>
+        <button data-button="tertiary" type="button" id="cancel-action-confirmation" class="button-secondary" autofocus>Cancel</button>
         <button type="button" id="confirm-action" class="save-button">Continue</button>
     </div>
 </dialog>
@@ -52,7 +52,7 @@
     <p id="sensitive-action-confirmation-help" class="dialog-supporting-text">The phrase must match exactly.</p>
     <p id="sensitive-action-confirmation-error" class="dialog-inline-error" role="alert" hidden></p>
     <div class="confirmation-dialog-actions">
-        <button type="button" id="cancel-sensitive-action" class="button-secondary">Cancel</button>
+        <button data-button="tertiary" type="button" id="cancel-sensitive-action" class="button-secondary">Cancel</button>
         <button type="button" id="confirm-sensitive-action" class="danger-button">Confirm</button>
     </div>
 </dialog>
@@ -64,7 +64,7 @@
         <img id="qr-code-preview-image" alt="QR Code Preview">
     </div>
     <div class="confirmation-dialog-actions">
-        <button type="button" id="close-qr-code-preview" class="button-secondary" autofocus>Close</button>
+        <button data-button="tertiary" type="button" id="close-qr-code-preview" class="button-secondary" autofocus>Close</button>
     </div>
 </dialog>
 
@@ -78,7 +78,7 @@
         <input type="hidden" name="qr_selection" value="1">
         <div class="qr-pdf-selection-bar">
             <button type="button" class="button-secondary" id="qr-pdf-select-all">Select All Available</button>
-            <button type="button" class="button-secondary" id="qr-pdf-clear-selection" hidden>Clear Selection</button>
+            <button data-button="tertiary" type="button" class="button-secondary" id="qr-pdf-clear-selection" hidden>Clear Selection</button>
             <span id="qr-pdf-selection-count" class="dialog-supporting-text" role="status" aria-live="polite"></span>
         </div>
         <div id="qr-pdf-options" class="qr-pdf-options" role="group" aria-label="QR Codes to Include"></div>
@@ -86,7 +86,7 @@
         <p id="qr-pdf-empty" class="dialog-supporting-text" hidden>No QR codes are ready for this presentation yet.</p>
         <p id="qr-pdf-error" class="dialog-inline-error" role="alert" hidden>Select at least one QR code to prepare the PDF.</p>
         <div class="confirmation-dialog-actions">
-            <button type="button" id="cancel-qr-pdf" class="button-secondary">Cancel</button>
+            <button data-button="tertiary" type="button" id="cancel-qr-pdf" class="button-secondary">Cancel</button>
             <button type="submit" id="prepare-qr-pdf" class="action-button export-button" disabled>Prepare PDF</button>
         </div>
     </form>

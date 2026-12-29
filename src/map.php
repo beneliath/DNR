@@ -265,8 +265,8 @@ $map_payload = [
             <select name="location" id="map-location"><option value="all"<?php echo $location_filter === 'all' ? ' selected' : ''; ?>>All Locations</option><option value="needs_address"<?php echo $location_filter === 'needs_address' ? ' selected' : ''; ?>>Needs Address</option><option value="with_address"<?php echo $location_filter === 'with_address' ? ' selected' : ''; ?>>Has an Address</option></select>
         </div>
         <div class="map-filter-actions">
-            <button type="submit" class="button-add">Apply Filters</button>
-            <a href="map.php" class="button-secondary map-clear-button">Clear Filters</a>
+            <button data-button="secondary" data-pending-reminder="map-filters" type="submit" class="button-add">Apply Filters</button>
+            <a data-button="tertiary" href="map.php" class="button-secondary map-clear-button">Clear Filters</a>
         </div>
     </form>
 
@@ -287,7 +287,7 @@ $map_payload = [
         <div id="map-empty-state" class="map-empty-state"<?php echo $cached_pin_count > 0 ? ' hidden' : ''; ?>>
             <h3 id="map-empty-title"><?php echo htmlspecialchars($empty_title, ENT_QUOTES, 'UTF-8'); ?></h3>
             <p id="map-empty-description"><?php echo htmlspecialchars($empty_description, ENT_QUOTES, 'UTF-8'); ?></p>
-            <?php if ($location_filter !== 'all'): ?><a class="button-secondary" href="<?php echo htmlspecialchars($all_locations_url, ENT_QUOTES, 'UTF-8'); ?>">Show All Locations</a><?php elseif ($map_events === []): ?><a class="button-secondary" href="map.php">Reset Filters</a><?php endif; ?>
+            <?php if ($location_filter !== 'all'): ?><a class="button-secondary" href="<?php echo htmlspecialchars($all_locations_url, ENT_QUOTES, 'UTF-8'); ?>">Show All Locations</a><?php elseif ($map_events === []): ?><a data-button="tertiary" class="button-secondary" href="map.php">Reset Filters</a><?php endif; ?>
         </div>
         <div id="engagement-map" class="engagement-map" aria-label="Interactive Engagement Map. Use the Controls to Zoom and Drag the Map to Pan"></div>
         <noscript><p class="map-unavailable">JavaScript is required to display and navigate the engagement map.</p></noscript>
@@ -303,7 +303,7 @@ $map_payload = [
         <?php endif; ?></div>
         <p class="map-list-help">Missing addresses need address details entered. Unresolved lookups already have an address; use Retry lookup to ask the mapping service again.</p>
         <nav class="map-list-filters" aria-label="Locations on This Page">
-            <button type="button" data-location-filter="all" aria-pressed="true">All on This Page <span data-location-count="all"><?php echo count($map_events); ?></span></button>
+            <button data-button="toggle" type="button" data-location-filter="all" aria-pressed="true">All on This Page <span data-location-count="all"><?php echo count($map_events); ?></span></button>
             <?php foreach (['found' => 'On Map', 'needs_address' => 'Needs Address', 'pending' => 'Awaiting Lookup', 'not_found' => 'Not Located'] as $key => $label): ?>
             <button type="button" data-location-filter="<?php echo $key; ?>" aria-pressed="false"><?php echo $label; ?> <span data-location-count="<?php echo $key; ?>"><?php echo count(array_filter($map_events, static fn ($event) => $event['locationState'] === $key || ($key === 'not_found' && $event['locationState'] === 'failed'))); ?></span></button>
             <?php endforeach; ?>

@@ -41,7 +41,7 @@ $directions=$sort==='oldest'?[-1=>'Older',1=>'Newer']:[-1=>'Newer',1=>'Older'];
                             <p>Add <?= $h($thread['sender_email']) ?> without subscribing them to email. <?= $donorReview ? 'This files the letter on the new profile.' : 'This links the conversation and moves it to To Do.' ?></p>
                             <form method="post">
                                 <?php $form('inbox_add_sender',['thread_id'=>$threadId,'version'=>$thread['version']]); ?>
-                                <button type="submit">Add to Audience as Non-Subscribed</button>
+                                <button data-button="secondary" type="submit">Add to Audience as Non-Subscribed</button>
                             </form>
                         <?php elseif (($senderReview['state'] ?? '') === 'archived'): ?>
                             <p>This connection is archived. Restore it in Audience before linking this conversation.</p>
@@ -49,7 +49,7 @@ $directions=$sort==='oldest'?[-1=>'Older',1=>'Newer']:[-1=>'Newer',1=>'Older'];
                             <p>This address was permanently deleted. The sender must sign up and confirm their email before you can link this conversation.</p>
                         <?php else: ?>
                             <p><?= $thread['sender_verified']?'This sender is not linked to a connection.':($donorReview ? 'This sender’s identity is unverified. Review the address before linking.' : 'This sender’s identity is unverified. Review the address before linking or replying.') ?></p>
-                            <form method="post"><?php $form('inbox_link',['thread_id'=>$threadId,'version'=>$thread['version']]); ?><button>Link Matching Connection</button></form>
+                            <form method="post"><?php $form('inbox_link',['thread_id'=>$threadId,'version'=>$thread['version']]); ?><button data-button="secondary">Link Matching Connection</button></form>
                         <?php endif; ?>
                     </div>
                 </details>
@@ -59,7 +59,7 @@ $directions=$sort==='oldest'?[-1=>'Older',1=>'Newer']:[-1=>'Newer',1=>'Older'];
                 <?php foreach (['notes'=>$noteTotal, 'email'=>$messageTotal - $noteTotal] as $kind=>$count):
                     $label = ($kind === 'notes' ? 'Hide Internal Note' : 'Hide Email').($count === 1 ? '' : 's');
                 ?>
-                    <button type="button" role="switch" aria-checked="false" data-inbox-hide="<?= $kind ?>" aria-controls="inbox-history" aria-label="<?= $label ?>" aria-describedby="inbox-<?= $kind ?>-count">
+                    <button data-button="secondary" type="button" role="switch" aria-checked="false" data-inbox-hide="<?= $kind ?>" aria-controls="inbox-history" aria-label="<?= $label ?>" aria-describedby="inbox-<?= $kind ?>-count">
                         <span class="inbox-switch-track" aria-hidden="true"><span></span></span>
                         <?= $label ?>
                         <span class="inbox-history-badge" id="inbox-<?= $kind ?>-count"><?= number_format($count) ?></span>
@@ -87,13 +87,13 @@ $directions=$sort==='oldest'?[-1=>'Older',1=>'Newer']:[-1=>'Newer',1=>'Older'];
     <?php endif; ?>
     <div class="inbox-conversation-toolbar">
         <?php if (!$donorReview): ?>
-        <details class="inbox-labels-picker"><summary><?php $icon('label'); ?>Labels<?php foreach($labels as$l)if(in_array((int)$l['id'],$thread['labels'],true)): ?><span class="inbox-label-tag"><?= $h($l['name']) ?></span><?php endif; ?></summary><div class="inbox-toolbar-popover"><form method="post"><?php $form('inbox_thread',['thread_id'=>$threadId,'version'=>$thread['version'],'operation'=>'labels']); ?><?php if(!$labels): ?><p>No labels yet. <a href="<?= $h($url(['panel'=>'labels','new'=>1])) ?>">Create a Label</a></p><?php else: ?><?php foreach($labels as$l): ?><label class="inbox-check"><input type="checkbox" name="labels[]" value="<?= (int)$l['id'] ?>"<?= in_array((int)$l['id'],$thread['labels'],true)?' checked':'' ?>><?= $h($l['name']) ?></label><?php endforeach; ?><button class="primary">Apply Labels</button><?php endif; ?></form></div></details>
-        <form method="post"><?php $form('inbox_read',['thread_id'=>$threadId,'read'=>0]); ?><button type="submit" class="inbox-mark-unread"><?php $icon('email'); ?>Mark as Unread</button></form>
-        <button type="button" class="inbox-email-action" data-inbox-add-note aria-controls="inbox-internal-note"><?php $icon('note'); ?>Add an Internal Note</button>
+        <details class="inbox-labels-picker"><summary data-button="secondary"><?php $icon('label'); ?>Labels<?php foreach($labels as$l)if(in_array((int)$l['id'],$thread['labels'],true)): ?><span class="inbox-label-tag"><?= $h($l['name']) ?></span><?php endif; ?></summary><div class="inbox-toolbar-popover"><form method="post"><?php $form('inbox_thread',['thread_id'=>$threadId,'version'=>$thread['version'],'operation'=>'labels']); ?><?php if(!$labels): ?><p>No labels yet. <a href="<?= $h($url(['panel'=>'labels','new'=>1])) ?>">Create a Label</a></p><?php else: ?><?php foreach($labels as$l): ?><label class="inbox-check"><input type="checkbox" name="labels[]" value="<?= (int)$l['id'] ?>"<?= in_array((int)$l['id'],$thread['labels'],true)?' checked':'' ?>><?= $h($l['name']) ?></label><?php endforeach; ?><button class="primary" data-button="secondary" data-pending-reminder="thread-labels">Apply Labels</button><?php endif; ?></form></div></details>
+        <form method="post"><?php $form('inbox_read',['thread_id'=>$threadId,'read'=>0]); ?><button data-button="secondary" type="submit" class="inbox-mark-unread"><?php $icon('email'); ?>Mark as Unread</button></form>
+        <button data-button="secondary" type="button" class="inbox-email-action" data-inbox-add-note aria-controls="inbox-internal-note"><?php $icon('note'); ?>Add an Internal Note</button>
         <?php if($thread['status']!=='trash'): ?><a class="button inbox-email-action inbox-jump-reply" href="<?= $h($replyUrl) ?>"><?php $icon('reply-message'); ?>Reply</a><?php endif; ?>
         <?php if($forwardMessages): ?>
-            <button type="button" class="inbox-email-action" data-open-dialog="inbox-forward-dialog" aria-haspopup="dialog"><?php $icon('forward'); ?>Forward Email</button>
-            <button type="button" class="inbox-email-action" data-open-dialog="inbox-reply-task-dialog" aria-haspopup="dialog"><?php $icon('task'); ?>Assign Reply Task</button>
+            <button data-button="secondary" type="button" class="inbox-email-action" data-open-dialog="inbox-forward-dialog" aria-haspopup="dialog"><?php $icon('forward'); ?>Forward Email</button>
+            <button data-button="secondary" type="button" class="inbox-email-action" data-open-dialog="inbox-reply-task-dialog" aria-haspopup="dialog"><?php $icon('task'); ?>Assign Reply Task</button>
         <?php endif; ?>
         <?php endif; ?>
         <div class="inbox-thread-controls">
@@ -171,9 +171,9 @@ $directions=$sort==='oldest'?[-1=>'Older',1=>'Newer']:[-1=>'Newer',1=>'Older'];
             <?php if($m['attachments']): ?><ul class="inbox-message-files"><?php foreach($m['attachments']as$a): ?><li><a href="<?= $h($url(['attachment'=>(int)$a['id']])) ?>"><?php $icon('draft'); ?><span><?= $h($a['filename']) ?><small><?= (int)ceil($a['byte_size']/1024) ?> KB · Download</small></span></a></li><?php endforeach; ?></ul><?php endif; ?>
             <?php if($m['direction']==='comment'): ?>
             <div class="inbox-note-actions">
-                <button class="inbox-quiet-button" type="button" data-inbox-comment-reply="<?= (int)$m['id'] ?>"><?php $icon('reply'); ?>Reply to Note</button>
+                <button data-button="tertiary" class="inbox-quiet-button" type="button" data-inbox-comment-reply="<?= (int)$m['id'] ?>"><?php $icon('reply'); ?>Reply to Note</button>
                 <?php if (audienceInboxCanManageNote($m, $actor, $canDelete)): $hasEditableNotes = true; ?>
-                <button class="inbox-quiet-button" type="button" data-open-dialog="inbox-note-editor" data-inbox-comment-edit="<?= (int)$m['id'] ?>" aria-haspopup="dialog"><?php $icon('compose'); ?>Edit Note</button>
+                <button data-button="tertiary" class="inbox-quiet-button" type="button" data-open-dialog="inbox-note-editor" data-inbox-comment-edit="<?= (int)$m['id'] ?>" aria-haspopup="dialog"><?php $icon('compose'); ?>Edit Note</button>
                 <form method="post" action="<?= $h($noteUrl) ?>" data-confirm="Delete this internal note? Replies will stay in the conversation. This cannot be undone.">
                     <?php $form('inbox_comment_delete',['thread_id'=>$threadId,'message_id'=>$m['id'],'version'=>$thread['version']]); ?>
                     <button type="submit" class="inbox-quiet-button danger-text"><?php $icon('trash'); ?>Delete Note</button>
@@ -194,13 +194,13 @@ $directions=$sort==='oldest'?[-1=>'Older',1=>'Newer']:[-1=>'Newer',1=>'Older'];
             <?php $form('inbox_draft_save',['draft_id'=>0,'version'=>0,'thread_id'=>$threadId,'contact_id'=>$thread['contact']['id']??0,'from_name'=>$displayName,'subject'=>mb_substr('Re: '.$thread['subject'],0,250)]); ?>
             <div class="inbox-reply-recipient"><span>To: <?= $h($thread['sender_email']) ?></span><label class="sr-only" for="inbox-reply-template">Message Template</label><select id="inbox-reply-template" data-inbox-template><option value="">Insert a Template</option><?php foreach($templates as$t): ?><option value="<?= (int)$t['id'] ?>"><?= $h($t['name']) ?></option><?php endforeach; ?></select></div>
             <?php $rich('','Reply message'); ?>
-            <div class="inbox-reply-footer"><span class="inbox-muted">Save a draft to add attachments.</span><div class="inbox-actions"><button name="save">Save Draft</button><button class="primary" type="button" data-inbox-send<?= $sendBlocked?' disabled':'' ?>>Send Reply <?php $icon('arrow'); ?></button><span data-inbox-save-status role="status"></span></div></div>
+            <div class="inbox-reply-footer"><span class="inbox-muted">Save a draft to add attachments.</span><div class="inbox-actions"><button data-button="secondary" name="save">Save Draft</button><button class="primary" type="button" data-inbox-send<?= $sendBlocked?' disabled':'' ?>>Send Reply <?php $icon('arrow'); ?></button><span data-inbox-save-status role="status"></span></div></div>
         </form>
         <?php endif; ?>
         <?php if($sendBlocked): ?><details class="inbox-send-explainer"><summary>Sending Unavailable · View Requirements</summary><ul><?php foreach(array_unique(array_merge($replyReasons,$readiness['reasons'],!$canSend?['Sending is unavailable in this access mode.']:[]))as$reason): ?><li><?= $h($reason) ?></li><?php endforeach; ?></ul></details><?php endif; ?>
     </details>
     <?php else: ?><div class="inbox-trash-notice"><?php $icon('trash'); ?><p>This conversation is in Trash. Restore it to reply.</p></div><?php endif; ?>
-    <details class="inbox-internal-composer" id="inbox-internal-note"><summary><?php $icon('note'); ?>Add an Internal Note <span>Visible Only to Your Team</span></summary><form method="post" class="inbox-comment-form"><?php $form('inbox_comment',['thread_id'=>$threadId,'parent_id'=>0]); ?><p class="inbox-muted">Notes stay with your team and are never emailed to the sender.</p><p data-inbox-comment-parent hidden></p><?php $rich('','Internal comment'); ?><div class="inbox-actions"><button class="primary">Add Note</button><button type="button" data-inbox-comment-cancel hidden>Cancel Note Reply</button></div></form></details>
+    <details class="inbox-internal-composer" id="inbox-internal-note"><summary><?php $icon('note'); ?>Add an Internal Note <span>Visible Only to Your Team</span></summary><form method="post" class="inbox-comment-form"><?php $form('inbox_comment',['thread_id'=>$threadId,'parent_id'=>0]); ?><p class="inbox-muted">Notes stay with your team and are never emailed to the sender.</p><p data-inbox-comment-parent hidden></p><?php $rich('','Internal comment'); ?><div class="inbox-actions"><button class="primary">Add Note</button><button data-button="secondary" type="button" data-inbox-comment-cancel hidden>Cancel Note Reply</button></div></form></details>
     <?php endif; ?>
     <?php if ($hasEditableNotes): ?>
     <dialog id="inbox-note-editor" class="inbox-email-dialog" aria-labelledby="inbox-note-editor-title">
@@ -209,7 +209,7 @@ $directions=$sort==='oldest'?[-1=>'Older',1=>'Newer']:[-1=>'Newer',1=>'Older'];
             <div class="dialog-heading"><h2 id="inbox-note-editor-title">Edit Internal Note</h2><button type="button" data-close-dialog aria-label="Close">×</button></div>
             <?php $rich('', 'Note'); ?>
             <p class="inbox-error" role="alert" hidden></p>
-            <div class="form-actions"><button type="button" data-close-dialog>Cancel</button><button type="submit" class="primary">Save Changes</button></div>
+            <div class="form-actions"><button data-button="tertiary" type="button" data-close-dialog>Cancel</button><button data-pending-reminder="inbox-conversation-save-changes" type="submit" class="primary">Save Changes</button></div>
         </form>
     </dialog>
     <?php endif; ?>

@@ -24,6 +24,6 @@
             <?php audienceInputs($baseForm+['action'=>'keep_address_cleaned','id'=>$id,'version'=>$contact['version'],'cleaning_id'=>$cleanedReview['cleaning_id']]); ?>
             <button class="primary" type="submit">Keep Cleaned</button>
         </form>
-        <button type="button" data-open-dialog="edit-marketing">Review Subscription</button>
+        <button data-button="secondary" type="button" data-open-dialog="edit-marketing">Review Subscription</button>
     </div>
 </section>

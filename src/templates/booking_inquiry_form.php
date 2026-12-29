@@ -139,7 +139,7 @@ $value = static fn(string $key, string $fallback = ''): string => (string) ($inq
     </section>
 
     <div class="engagement-page-actions inquiry-form-actions">
-        <a href="<?php echo !empty($inquiry_id) ? 'view_inquiry.php?id=' . (int) $inquiry_id : 'inquiries.php'; ?>" class="button-secondary">Cancel</a>
+        <a data-button="tertiary" href="<?php echo !empty($inquiry_id) ? 'view_inquiry.php?id=' . (int) $inquiry_id : 'inquiries.php'; ?>" class="button-secondary">Cancel</a>
         <button type="submit" name="save_inquiry" value="1" class="save-button inquiry-primary-action" data-pending-reminder="inquiry"><?php echo htmlspecialchars($inquiry_form_submit_label, ENT_QUOTES, 'UTF-8'); ?></button>
     </div>
 </form>

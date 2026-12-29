@@ -75,8 +75,9 @@ export function wireMessageMonkeyUiStandards(){
                 const pending=()=>textSubmit.classList.toggle('mm-search-pending',input.value.trim()!==applied);
                 const engaged=()=>{applied=input.value.trim();pending();};
                 input.addEventListener('input',pending);input.addEventListener('search',pending);
-                input.form?.addEventListener('submit',engaged);
-                if(textSubmit.type==='button'||!input.form){textSubmit.addEventListener('click',engaged);input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();textSubmit.click();}});}
+                input.form?.addEventListener('reset',()=>queueMicrotask(pending));
+                textSubmit.addEventListener('search-applied',event=>{applied=event.detail;pending();});
+                if(textSubmit.type==='button'||!input.form){input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();textSubmit.click();}});}
                 for(const clear of searchScope.querySelectorAll('[data-mm-search-clear]'))if(clear.dataset.mmSearchClear===input.id)clear.addEventListener('click',event=>{event.preventDefault();input.value='';engaged();input.focus();});
                 window.addEventListener('pageshow',pending);
             }

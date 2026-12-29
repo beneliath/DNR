@@ -114,7 +114,7 @@ async function fits(page, selector) {
             await settle(page);
             const highlight = await colors();
             assert.notEqual(highlight[0], resting, `${theme} Send Message highlights Continue`);
-            assert.equal(highlight[1], resting, `${theme} Continue inverts its text against a solid fill`);
+            assert.equal(highlight[1], 'rgb(255, 255, 255)', `${theme} Continue maintains readable primary text`);
             await page.mouse.move(0,0);
             // WebKit can skip buttons on Tab. Focus Continue with a non-activating key.
             await proceed.press('ArrowRight');
@@ -124,7 +124,7 @@ async function fits(page, selector) {
             await page.locator('#inbox-reply button[data-format="createLink"]').tap();
             assert.ok(await redSaturation() < 0.2, 'Add a Link reuses the dialog without the delete color');
             await proceed.hover();
-            assert.notDeepEqual(await colors(), highlight, 'The send highlight stays out of the link dialog');
+            assert.deepEqual(await colors(), highlight, 'Link and send confirmations use the shared primary state');
             await cancelAction.tap();
             const editor = page.locator('.inbox-editor').first();
             await page.locator('.inbox-reply-composer > summary').tap();

@@ -20,7 +20,7 @@ $families=['welcome'=>'Find & Welcome New Connections','nurture'=>'Nurture Relat
             <path class="flow-hero-check" d="m173 198 5 5 10-11"/>
         </svg>
     </div>
-    <div><h2>Turn Audience Activity into a Personal Next Step</h2><p>Welcome subscribers, follow up on real engagement, and keep your connections organized with ready-to-build flows.</p><div class="audience-actions"><a class="audience-button primary" href="<?= $h($url(['view'=>'forms'])) ?>">Explore Signup Forms</a><button type="button" data-flow-dismiss-hero>Dismiss</button></div></div>
+    <div><h2>Turn Audience Activity into a Personal Next Step</h2><p>Welcome subscribers, follow up on real engagement, and keep your connections organized with ready-to-build flows.</p><div class="audience-actions"><a class="audience-button primary" href="<?= $h($url(['view'=>'forms'])) ?>">Explore Signup Forms</a><button data-button="tertiary" type="button" data-flow-dismiss-hero>Dismiss</button></div></div>
 </section>
 <div class="flow-catalog-controls mm-search-row" data-flow-catalog-controls>
     <label class="flow-catalog-search"><span class="sr-only">Search Templates</span><input type="search" data-flow-template-search maxlength="100" placeholder="Search Templates by Name, Topic, or Integration" autocomplete="off" value="<?= $h($q) ?>"></label>

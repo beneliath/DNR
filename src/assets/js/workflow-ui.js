@@ -70,6 +70,20 @@
     });
 
     const route = window.location.pathname.split('/').pop();
+    const lifecycle = document.querySelector('.engagement-filter-options');
+    if (lifecycle) {
+        // Reveal the current filter on narrow screens without scrolling the page.
+        new ResizeObserver(() => {
+            if (lifecycle.scrollWidth <= lifecycle.clientWidth) return;
+            const current = lifecycle.querySelector(':focus') || lifecycle.querySelector('[aria-current="true"]');
+            if (!current) return;
+            const strip = lifecycle.getBoundingClientRect();
+            const choice = current.getBoundingClientRect();
+            if (choice.left < strip.left || choice.right > strip.right) {
+                lifecycle.scrollLeft += choice.left - strip.left + (choice.width - strip.width) / 2;
+            }
+        }).observe(lifecycle);
+    }
     const recordLists = ['tasks.php', 'contacts.php', 'organizations.php', 'speakers.php', 'engagements.php', 'media.php'];
     if (recordLists.includes(route)) {
         document.querySelectorAll('main table').forEach(function (table) {

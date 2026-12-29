@@ -77,7 +77,6 @@ function renderPageHead($title, array $options = []) {
     $styles[] = 'assets/css/pages/native-selects.min.css';
     // Reserve common record-action columns after each page's own layout rules.
     $styles[] = 'assets/css/record-actions.min.css';
-    $styles[] = 'assets/css/form-reminders.min.css';
     $audienceWorkspace = in_array('assets/css/pages/audience.min.css', $styles, true);
     if ($audienceWorkspace) {
         $styles[] = 'assets/css/pages/audience-ui-standards.min.css';
@@ -131,6 +130,7 @@ function renderPageHead($title, array $options = []) {
         require_once __DIR__ . '/christmas.php';
         if (christmasDecorationsActive()) $styles[] = 'assets/css/pages/christmas.min.css';
     }
+    $styles[] = 'assets/css/buttons.min.css';
     foreach ($styles as $style) {
         echo '    <link rel="stylesheet" href="'
             . htmlspecialchars(assetUrl((string) $style), ENT_QUOTES, 'UTF-8') . '">' . PHP_EOL;

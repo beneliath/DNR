@@ -78,5 +78,5 @@ function renderListFilterSummary(array $filters, string $resetUrl): void
             . htmlspecialchars((string) $label, ENT_QUOTES, 'UTF-8') . ': '
             . htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8') . '</span></span>';
     }
-    echo '<a class="clear-filters" href="' . htmlspecialchars($resetUrl, ENT_QUOTES, 'UTF-8') . '">Clear Filters</a></div>';
+    echo '<a data-button="tertiary" class="clear-filters" href="' . htmlspecialchars($resetUrl, ENT_QUOTES, 'UTF-8') . '">Clear Filters</a></div>';
 }

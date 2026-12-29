@@ -21,7 +21,7 @@ $search=$action_message=$action_error=$message=$error=$date_error=$date_from=$da
 $page_size=$pageSize=20; $current_page=1; $list_current_url=$listUrl=$returnUrl=$page.'.php';
 $total_contacts=$total_speakers=1; // One sample row is rendered below, including pagination.
 $sort_column=$sortBy='name'; $name_sort=$last_name_sort=$organization_sort=$last_giving_sort=$lifetime_giving_sort=$date_sort=$status_sort=$lifecycle_sort=$org_sort=$title_sort=$sortDir=$direction='asc';
-$sort='created'; $state='all'; $lifecycle_filter='active';
+$sort='created'; $state='all'; $lifecycle_filter=engagementLifecycleFilter($_GET['lifecycle'] ?? null);
 $date_from=$_GET['date_from'] ?? ''; $date_to=$_GET['date_to'] ?? '';
 $date_filter_active=$date_from!=='' || $date_to!=='';
 $start='2026-01-01'; $end='2026-11-16'; $ownerFilterId=$filterOwner=0;

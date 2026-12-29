@@ -184,7 +184,7 @@ try {
                     <p id="database-backup-factor-description" class="dialog-supporting-text">Enter a fresh code from your authenticator app or an unused recovery code to create your encrypted backup.</p>
                     <form method="dialog" id="database-backup-factor-form" autocomplete="off">
                         <div class="confirmation-dialog-actions">
-                            <button type="button" class="button-secondary" id="database-backup-factor-cancel">Cancel</button>
+                            <button data-button="tertiary" type="button" class="button-secondary" id="database-backup-factor-cancel">Cancel</button>
                             <button type="submit" class="button-primary">Verify and Create Backup</button>
                         </div>
                     </form>

@@ -246,7 +246,7 @@ async function exercise(engine, width, theme) {
             await engagement.hover();
             const hovered = await buttonColors();
             assert.notEqual(hovered[0], initial[0]);
-            assert.equal(hovered[1], theme === 'dark' ? 'rgb(28, 32, 52)' : 'rgb(255, 255, 255)');
+            assert.equal(hovered[1], 'rgb(255, 255, 255)');
             const disabled = overview.locator('.dashboard-summary-card-disabled');
             const feedback = metric => metric.evaluate(async el => {
                 await Promise.all(el.getAnimations().map(animation => animation.finished));

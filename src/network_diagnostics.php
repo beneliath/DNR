@@ -60,7 +60,7 @@ unset($_SESSION['_network_statistics_reset']);
             <p class="page-intro">Compare signed-in browser page loads and document responses from public IPv4 and IPv6 clients during the last <?php echo $windowDays; ?> day<?php echo $windowDays === 1 ? '' : 's'; ?>.</p>
         </div>
         <div class="network-diagnostics-actions">
-            <button type="button" class="button-add" data-network-refresh>Refresh</button>
+            <button data-button="secondary" type="button" class="button-add" data-network-refresh>Refresh</button>
                 <form method="post" action="<?php echo htmlspecialchars($pageUrl, ENT_QUOTES, 'UTF-8'); ?>" class="network-statistics-reset-form" data-admin-unlock-required data-confirm="Clear all recorded IPv4 and IPv6 traffic statistics, including page, image, and document timings? This cannot be undone. New traffic will start counting from zero.">
                     <?php echo csrfInput(); ?>
                     <input type="hidden" name="action" value="reset_statistics">

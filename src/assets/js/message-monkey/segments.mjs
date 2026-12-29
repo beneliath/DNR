@@ -13,12 +13,15 @@ export function initializeSegmentBuilder(config, show, currentFiltersReady, filt
         return {match:'all',rules:[{field:'email_status',operator:'is',value:scope},...conditions]};
     };
     const defaultRule = () => ({field: 'email_status', operator: 'is', value: 'subscribed'});
+    let openedRules;
     const clearPreview = () => {
         if ($('[data-segment-results]')) $('[data-segment-results]').hidden = true;
         if ($('[data-segment-error]')) $('[data-segment-error]').hidden = true;
         const form = $('#segment-form');
         if (form) {
-            setValue(form, 'rules', JSON.stringify(segmentTree()));
+            const rules = JSON.stringify(segmentTree());
+            setValue(form, 'rules', rules);
+            $('[data-segment-apply]', form)?.toggleAttribute('data-unsaved-changes', rules !== openedRules);
             window.DnrFormReminders?.update(form);
         }
     };
@@ -204,6 +207,7 @@ export function initializeSegmentBuilder(config, show, currentFiltersReady, filt
         ['id', 'version', 'name'].forEach(key => setValue(form, key, model[key] || (key === 'name' ? '' : 0)));
         if ($('[data-segment-status]')) $('[data-segment-status]').value = '';
         tree = clone(model.rules || {match: 'all', rules: [defaultRule()]});
+        openedRules = JSON.stringify(segmentTree());
         renderRules(); show('segment-builder');
     };
     $$('[data-segment-new]').forEach(b => b.addEventListener('click', () => openSegment()));

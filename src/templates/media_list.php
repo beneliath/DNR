@@ -30,7 +30,7 @@
             <?php endforeach; ?>
         </select>
     </div>
-    <div class="media-actions"><button type="submit" class="button-primary">Filter</button><a class="button-secondary" href="media.php?status=<?= $status ?>">Clear</a></div>
+    <div class="media-actions"><button data-button="secondary" data-pending-reminder="media_list-filter" type="submit" class="button-primary">Filter</button><a data-button="tertiary" class="button-secondary" href="media.php?status=<?= $status ?>">Clear</a></div>
 </form>
 <?php if (!$list['posts']): ?>
 <section class="media-empty">

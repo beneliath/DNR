@@ -1603,9 +1603,6 @@ html:not(.has-js) .content-brand-upload .audience-file-drop>input[type=file]{gri
 html.has-js .content-brand-logo-stage img:not([data-artwork-fitted]){visibility:hidden}
 .content-brand-settings .content-logo-preview{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;margin:0}
 .content-brand-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px}.content-brand-heading h2{margin:0}
-[data-brand-save].brand-save-unsaved,[data-content-save].content-save-unsaved,:is([data-collection-save],[data-collection-rename-save]).collection-save-unsaved,[data-audience-defaults-save].audience-defaults-save-unsaved,.collection-publish-pending{animation:brand-save-blink 1.2s ease-in-out infinite;outline-offset:3px}
-@keyframes brand-save-blink{0%,100%{outline:3px solid transparent}50%{outline:3px solid var(--audience-primary)}}
-@media(prefers-reduced-motion:reduce){[data-brand-save].brand-save-unsaved,[data-content-save].content-save-unsaved,:is([data-collection-save],[data-collection-rename-save]).collection-save-unsaved,[data-audience-defaults-save].audience-defaults-save-unsaved,.collection-publish-pending{animation:none;outline:3px solid var(--audience-primary)}}
 .content-brand-font-upload{margin-top:14px}
 .content-brand-settings .audience-check{gap:9px;align-items:flex-start;margin:12px 0 0;font-size:inherit}
 .content-brand-settings .content-color-grid{gap:12px 10px;align-items:end;align-self:end}

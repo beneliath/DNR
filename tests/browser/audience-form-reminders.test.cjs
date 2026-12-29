@@ -65,8 +65,13 @@ function fixture(view) {
                     }
                     if (view === 'segments') {
                         const match = dialog.locator('[data-rule-focus="root-match"]');
+                        const apply = dialog.locator('[data-segment-apply]');
+                        const staged = () => apply.evaluate(el => el.hasAttribute('data-unsaved-changes'));
+                        assert.equal(await staged(), false);
                         await match.selectOption('any'); await pending(true);
+                        assert.equal(await staged(), true);
                         await match.selectOption('all'); await pending(false);
+                        assert.equal(await staged(), false);
                     }
                     await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
                 }

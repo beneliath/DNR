@@ -88,7 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             </p>
             <div class="action-buttons create-form-actions invite-user-actions">
                 <a href="users.php" class="cancel-button">Cancel</a>
-                <button type="submit" class="register-button" data-invitation-submit data-admin-unlock-enable<?php echo !$admin_actions_unlocked ? ' disabled aria-describedby="invite-user-access-notice"' : ''; ?>>Send Invitation</button>
+                <button data-pending-reminder="register-edit" type="submit" class="register-button" data-invitation-submit data-admin-unlock-enable<?php echo !$admin_actions_unlocked ? ' disabled aria-describedby="invite-user-access-notice"' : ''; ?>>Send Invitation</button>
             </div>
         </form>
 

@@ -58,6 +58,6 @@ $status_labels=followUpTaskStatuses();
 </td><td><?php echo $h($task['assignee_username']?:'Unassigned'); ?></td><td><?php echo $h($task['due_date']?:'None'); ?></td><td><span class="task-status task-status-<?php echo $h($task['status']); ?>"><?php echo $h($status_labels[$task['status']] ?? $task['status']); ?></span></td></tr><?php endforeach; ?></tbody></table></div>
 <?php endif; ?>
 <div class="task-bulk-actions">
-<?php if (!$error && !$results && $preview): ?><form class="task-bulk-apply" method="post" action="task_bulk.php"><?php echo csrfInput(); ?><input type="hidden" name="action" value="apply"><input type="hidden" name="token" value="<?php echo $h($token); ?>"><button type="submit" class="button-primary">Apply Updates</button></form><?php endif; ?>
-<a class="button-secondary" href="<?php echo $h($return); ?>">Back to Tasks</a>
+<a data-button="tertiary" class="button-secondary" href="<?php echo $h($return); ?>">Back to Tasks</a>
+<?php if (!$error && !$results && $preview): ?><form class="task-bulk-apply" method="post" action="task_bulk.php"><?php echo csrfInput(); ?><input type="hidden" name="action" value="apply"><input type="hidden" name="token" value="<?php echo $h($token); ?>"><button data-pending-reminder="task_bulk-edit" type="submit" class="button-primary">Apply Updates</button></form><?php endif; ?>
 </div></main><?php include 'templates/footer.php'; ?></body></html>

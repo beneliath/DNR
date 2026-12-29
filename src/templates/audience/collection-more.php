@@ -3,11 +3,11 @@
     <div class="collection-more-body">
         <section class="collection-more-action" aria-labelledby="collection-pause-title">
             <div><h3 id="collection-pause-title">Pause Public Collection</h3><p>Temporarily stop new submissions without removing the form.</p></div>
-            <form method="post"><?= $csrf ?><?php audienceInputs(['action'=>'collection_operation','id'=>$id,'version'=>$resource['version'],'operation'=>'pause']); ?><button type="submit">Pause Collection</button></form>
+            <form method="post"><?= $csrf ?><?php audienceInputs(['action'=>'collection_operation','id'=>$id,'version'=>$resource['version'],'operation'=>'pause']); ?><button data-button="secondary" type="submit">Pause Collection</button></form>
         </section>
         <section class="collection-more-action" aria-labelledby="collection-duplicate-title">
             <div><h3 id="collection-duplicate-title">Duplicate Form</h3><p>Create a new draft with this form’s content and settings.</p></div>
-            <form method="post"><?= $csrf ?><?php audienceInputs(['action'=>'collection_operation','id'=>$id,'version'=>$resource['version'],'operation'=>'replicate']); ?><button type="submit">Duplicate Form</button></form>
+            <form method="post"><?= $csrf ?><?php audienceInputs(['action'=>'collection_operation','id'=>$id,'version'=>$resource['version'],'operation'=>'replicate']); ?><button data-button="secondary" type="submit">Duplicate Form</button></form>
         </section>
         <section class="collection-more-action" aria-labelledby="collection-archive-heading">
             <div><h3 id="collection-archive-heading">Archive Form</h3><p>Stop public collection and move this form to Archived. Existing results are kept.</p></div>

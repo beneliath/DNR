@@ -29,7 +29,7 @@ $render_affiliation_row = static function (array $row, string $index) use ($cont
         </div>
         <div class="contact-affiliation-actions">
             <button type="button" class="button-secondary" data-make-primary-affiliation>Make Primary</button>
-            <button type="button" class="button-secondary" data-remove-affiliation>Remove</button>
+            <button data-button="destructive" type="button" class="button-secondary" data-remove-affiliation>Remove</button>
         </div>
     </div>
     <?php

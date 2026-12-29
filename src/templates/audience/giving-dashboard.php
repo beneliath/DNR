@@ -115,7 +115,7 @@ $cards = [
         <label><?= $caption ?><input type="date" name="<?= $field ?>" value="<?= $givingParams[$field] ?>" max="<?= $w['today']->format('Y-m-d') ?>"></label>
         <?php endforeach; ?>
         <label>Compare With<select name="compare"><option value="previous">Previous Period</option><option value="year"<?= $w['compare']==='year'?' selected':'' ?>>Same Dates Last Year</option></select></label>
-        <button class="primary" type="submit" name="scope" value="<?= $w['scope'] ?>">Apply</button>
+        <button data-button="secondary" class="primary" type="submit" name="scope" value="<?= $w['scope'] ?>">Apply</button>
         <button class="giving-scope" role="switch" type="submit"
             name="scope" value="<?= $hideUnmatched?'subsplash':'audience' ?>" aria-checked="<?= $hideUnmatched?'true':'false' ?>"
             aria-description="Both views include linked gifts, including pending ACH payments. Turn off to include Subsplash gifts without a matching Connection.">

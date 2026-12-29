@@ -214,7 +214,7 @@ $safeBrief = engagementEmailSafeEventBrief($engagement, $presentations);
             <h1>Send an Engagement Email</h1>
             <p class="page-intro"><?php echo htmlspecialchars(engagementEmailEventLabel($engagement), ENT_QUOTES, 'UTF-8'); ?> · <?php echo htmlspecialchars((string) $engagement['organization_name'], ENT_QUOTES, 'UTF-8'); ?></p>
         </div>
-        <a href="view_engagement.php?id=<?php echo $engagementId; ?>#correspondence" class="button-secondary">Cancel</a>
+        <a data-button="tertiary" href="view_engagement.php?id=<?php echo $engagementId; ?>#correspondence" class="button-secondary">Cancel</a>
     </header>
 
     <?php if ($error !== ''): ?><p class="error" role="alert"><?php echo htmlspecialchars($error, ENT_QUOTES, 'UTF-8'); ?></p><?php endif; ?>
@@ -268,7 +268,7 @@ $safeBrief = engagementEmailSafeEventBrief($engagement, $presentations);
                 <?php endforeach; ?>
                 <?php if ($speakers !== []): ?><button type="button" class="button-secondary" data-select-recipient-role="speaker">Speaker</button><?php endif; ?>
                 <button type="button" class="button-secondary" data-select-all-recipients>All</button>
-                <button type="button" class="button-secondary" data-clear-recipients>Clear</button>
+                <button data-button="tertiary" type="button" class="button-secondary" data-clear-recipients>Clear</button>
             </div>
             <fieldset class="recipient-list">
                 <legend class="visually-hidden">Event Contacts and Speakers</legend>
@@ -373,8 +373,8 @@ $safeBrief = engagementEmailSafeEventBrief($engagement, $presentations);
         </section>
 
         <div class="email-compose-actions">
-            <a href="view_engagement.php?id=<?php echo $engagementId; ?>#correspondence" class="button-secondary">Cancel</a>
-            <button type="submit" class="save-button"<?php echo !$deliveryAvailable || !$hasRecipientsWithEmail ? ' disabled' : ''; ?> data-confirm="Queue this message for delivery to the selected recipients?">Queue Email</button>
+            <a data-button="tertiary" href="view_engagement.php?id=<?php echo $engagementId; ?>#correspondence" class="button-secondary">Cancel</a>
+            <button data-pending-reminder="compose_engagement_email-edit" type="submit" class="save-button"<?php echo !$deliveryAvailable || !$hasRecipientsWithEmail ? ' disabled' : ''; ?> data-confirm="Queue this message for delivery to the selected recipients?">Queue Email</button>
         </div>
     </form>
 </main>

@@ -70,7 +70,7 @@ test('Inbox Search highlights only while either filter differs from the applied 
     form.dispatchEvent(new Event('change'));
     assert.equal(pending(), true);
     form.dispatchEvent(new Event('submit'));
-    assert.equal(pending(), false);
+    assert.equal(pending(), true, 'Submission alone does not confirm a successful search');
     window.dispatchEvent(new Event('pageshow'));
     assert.equal(pending(), true);
 });
