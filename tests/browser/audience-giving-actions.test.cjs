@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const {execFileSync} = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
-const {chromium} = require(process.env.DNR_PLAYWRIGHT_MODULE || 'playwright');
+const {chromium,webkit,firefox} = require(process.env.DNR_PLAYWRIGHT_MODULE || 'playwright');
 const root = path.resolve(__dirname, '../..');
 const render = (source, ...args) => execFileSync('php', ['-r',source,...args], {cwd:root, encoding:'utf8', maxBuffer:16*1024*1024});
 const editor = render('$argv[1]="editor";$taskOwners=[["id"=>1,"username"=>"TestEditor"]];$givingFunds=["sample"=>"Education"];require "tests/browser/audience-mobile-flow-fixture.php";');
@@ -144,6 +144,41 @@ function dashboard(query) {
     `, query);
 }
 
+async function checkPaymentHover(engine,serveFixture) {
+    const browser=await engine.launch();
+    try {
+        const page=await browser.newPage({viewport:{width:2100,height:900},reducedMotion:'no-preference'});
+        await page.route('**/*',serveFixture);
+        await page.goto('https://giving.test/audience.php?view=analytics&section=giving&range=ytd');
+        const chart=page.locator('.giving-method-chart:visible');
+        await chart.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+        const checkSlices=async selected=>{
+            // WebKit can report transform:none while still applying an SVG transform attribute.
+            const offsets=await chart.evaluate(async el=>{
+                await Promise.all(el.getAnimations({subtree:true}).map(a=>a.finished));
+                const center=el.querySelector('svg').getScreenCTM();
+                return [...el.querySelectorAll('svg a')].map(link=>{
+                    const slice=link.querySelector('g').getScreenCTM();
+                    return [link.dataset.givingMethod,Math.hypot(slice.e-center.e,slice.f-center.f)/center.a];
+                });
+            });
+            assert.equal(offsets.length,5);
+            for (const [method,distance] of offsets) {
+                assert.ok(Math.abs(distance-(method===selected?6:0))<.1,
+                    `${engine.name()} moved ${method} by ${distance} units with ${selected||'nothing'} hovered`);
+            }
+        };
+        await checkSlices();
+        const ring=await chart.locator('svg').boundingBox();
+        await page.mouse.move(ring.x+ring.width*.875,ring.y+ring.height/2);
+        await checkSlices('card');
+        await chart.locator('.giving-method-label.giving-method-check').hover();
+        await checkSlices('check');
+        await page.mouse.move(0,0);
+        await checkSlices();
+    } finally { await browser.close(); }
+}
+
 (async () => {
     const browser = await chromium.launch();
     try {
@@ -152,7 +187,7 @@ function dashboard(query) {
         const errors = [], saves = [];
         let waitForGiving, failGiving = false;
         page.on('pageerror', error => errors.push(error.message));
-        await page.route('**/*',async route=>{
+        const serveFixture=async route=>{
             const req=route.request(),url=new URL(req.url());
             if (url.hostname!=='giving.test') return route.abort();
             if (url.pathname==='/audience.php') {
@@ -181,7 +216,9 @@ function dashboard(query) {
             const file=path.join(root,'src',url.pathname);
             if (url.pathname.startsWith('/assets/')&&fs.existsSync(file)) return route.fulfill({path:file});
             return route.fulfill({status:404});
-        });
+        };
+        for (const engine of [webkit,firefox]) await checkPaymentHover(engine,serveFixture);
+        await page.route('**/*',serveFixture);
         await page.goto('https://giving.test/audience.php?view=flow');
         const trigger=page.locator('.flow-trigger-list select').first();
         await trigger.selectOption('gift_fund');
