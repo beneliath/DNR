@@ -38,6 +38,28 @@ try{for(const dark of [false,true])for(const width of [390,1600]){
    await page.locator('[data-template-all-filters]').click();await page.locator('#template-filters-dialog').waitFor({state:'visible'});assert.equal(await page.locator('[data-template-type-filter]').count(),0);await page.locator('[data-template-apply-filters]').click();assert.equal(await page.locator('#template-filters-dialog').isVisible(),false);checks+=2;
   }
   if(view==='campaigns'){
+   const choices=page.locator('.campaign-filter-choices');
+   assert.deepEqual(await choices.locator('.mm-filter-label').allTextContents(),['Type:','Status:']);checks++;
+   const layout=await choices.evaluate(row=>{
+    const items=[...row.querySelectorAll('.mm-filter-label,.mm-filter-choice')];
+    const centers=items.map(item=>{const box=item.getBoundingClientRect();return box.top+box.height/2;});
+    return {count:items.length,offset:Math.max(...centers)-Math.min(...centers),scrolls:row.scrollWidth>row.clientWidth};
+   });
+   assert.equal(layout.count,10);
+   assert.ok(layout.offset<1,'Type, Status and all eight choices share a single row');
+   assert.equal(layout.scrolls,width===390,'Only the filter row scrolls on phones');
+   assert.equal(await page.evaluate(()=>document.scrollingElement.scrollWidth>innerWidth),false);checks+=4;
+   if(width===1600){
+    await page.setViewportSize({width:2560,height:1100});
+    const wide=await page.locator('.campaign-list-toolbar').evaluate(bar=>{
+     const box=selector=>bar.querySelector(selector).getBoundingClientRect();
+     const search=box('#campaign-list-search'),actions=box('.campaign-toolbar-actions');
+     return {search:search.width,offset:Math.abs(search.top-actions.top),gap:actions.left-box('.mm-clear-all').right};
+    });
+    assert.ok(wide.search>220 && wide.offset<1,'Wide screens expand the search field and keep actions on the same row');
+    assert.ok(wide.gap>16 && wide.gap<100,'Filters use spare space while keeping analytics visually separate');checks+=2;
+    await page.setViewportSize({width,height:1100});
+   }
    const group=page.locator('.mm-campaign-filter-group[aria-label=Status]');assert.equal(await group.isVisible(),true);await group.getByRole('button',{name:'Draft',exact:true}).click();await page.waitForURL(/status=draft/);checks+=2;
   }
   if(view==='agenda'){

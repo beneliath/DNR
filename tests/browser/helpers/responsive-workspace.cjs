@@ -42,6 +42,22 @@ async function assertActionGeometry(page, icons, mobile) {
     }
 }
 
+async function assertFilterChevronAlignment(buttons, expected) {
+    const layout = await buttons.evaluateAll(nodes => nodes.map(button => {
+        const arrow = button.querySelector('svg').getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(button.querySelector('span') || button.firstChild);
+        const text = range.getBoundingClientRect();
+        const box = button.getBoundingClientRect();
+        return {label:button.textContent.trim(), gap:arrow.left - text.right, inset:box.right - arrow.right,
+            offset:Math.abs(arrow.top + arrow.height / 2 - box.top - box.height / 2)};
+    }));
+    assert.equal(layout.length, expected);
+    for (const {label, gap, inset, offset} of layout) {
+        assert.ok(gap >= 6 && inset > 0 && offset < 1, label + ' has a centered arrow beside its text');
+    }
+}
+
 async function openDesignerTools(page) {
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     const workspace = page.getByRole('navigation', {name: 'Editor Workspace', exact: true});
@@ -62,4 +78,4 @@ async function openCollectionPreview(page) {
     if (await preview.isVisible() && await preview.getAttribute('aria-pressed') !== 'true') await preview.click();
 }
 
-module.exports = {expandRowActions, assertActionGeometry, openDesignerTools, expandHeadingActions, openCollectionPreview};
+module.exports = {expandRowActions, assertActionGeometry, assertFilterChevronAlignment, openDesignerTools, expandHeadingActions, openCollectionPreview};

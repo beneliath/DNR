@@ -6,13 +6,15 @@
 <?php audienceInputs(['view'=>'campaigns','trash'=>$campaignFilters['trash'],'layout'=>$campaignFilters['layout'],'month'=>$campaignFilters['month'],'direction'=>$campaignFilters['direction'],'date_field'=>$campaignFilters['date_field'],'start'=>$campaignFilters['start'],'end'=>$campaignFilters['end'],'date_preset'=>$campaignFilters['date_preset']??'','holidays'=>$campaignFilters['holidays']??'0','sort'=>$campaignFilters['sort']]); ?>
 <label class="campaign-search"><?php audienceNavIcon('search'); ?><span class="sr-only">Search Campaigns</span><input id="campaign-list-search" type="search" autocomplete="off" list="campaign-search-options" name="search" value="<?= $h($campaignFilters['search']) ?>" placeholder="Search..."></label><button type="submit" data-mm-search-text="campaign-list-search">Search</button>
 <div class="campaign-filter-row">
+<div class="campaign-filter-choices">
 <?php foreach(['type'=>['Type',[''=>'All']+$campaignTypes],'status'=>['Status',[''=>'All','draft'=>'Draft','ongoing'=>'Ongoing','scheduled'=>'Scheduled','completed'=>'Completed']]]as$key=>[$label,$options]): ?>
 <input type="hidden" name="<?= $key ?>" value="<?= $h($campaignFilters[$key]) ?>">
 <div class="mm-filter-group mm-campaign-filter-group" role="group" aria-label="<?= $h($label) ?>">
-    <span class="mm-filter-label"><?= $h($label) ?></span>
+    <span class="mm-filter-label"><?= $h($label) ?>:</span>
     <?php foreach($options as$value=>$text): ?><button type="button" class="mm-filter-choice" data-campaign-filter="<?= $key ?>" data-value="<?= $h($value) ?>" aria-pressed="<?= $campaignFilters[$key]===(string)$value?'true':'false' ?>"><?= $h($text) ?></button><?php endforeach; ?>
 </div>
 <?php endforeach; ?>
+</div>
 <input type="hidden" name="folder" value="<?= $h($campaignFilters['folder']) ?>">
 <button type="button" class="campaign-filter" popovertarget="campaign-folders">Folder: <strong><?= $h($campaignFilters['folder']==='unfiled'?'Unfiled Items':(array_column($folders,'name','id')[$campaignFilters['folder']]??'All')) ?></strong><?php audienceNavIcon('chevron'); ?></button>
 <div popover id="campaign-folders" class="audience-action-menu campaign-folder-menu" role="dialog" aria-label="Folders">
