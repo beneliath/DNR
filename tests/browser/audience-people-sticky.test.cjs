@@ -2,6 +2,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{execFileSync}=require('node:child_process');
 const {chromium}=require(process.env.DNR_PLAYWRIGHT_MODULE||'playwright');
 const checkListReload=require('./helpers/list-reload.cjs');
+const {assertFilterChevronAlignment}=require('./helpers/responsive-workspace.cjs');
 const root=path.resolve(__dirname,'../..');
 (async()=>{const browser=await chromium.launch({headless:true});let checks=0;try{
  for(const viewport of [{width:1600,height:1000},{width:1600,height:600},{width:390,height:844}])for(const dark of [false,true]){
@@ -17,6 +18,10 @@ const root=path.resolve(__dirname,'../..');
    const file=path.join(root,'src',url.pathname);return fs.existsSync(file)&&fs.statSync(file).isFile()?route.fulfill({path:file}):route.fulfill({status:404,body:''});
   });
   await page.goto('https://sticky.test/audience.php?fixture_role=admin&fixture_badges=1');
+  const filterToggle=page.locator('.mm-mobile-filter-toggle');
+  if(viewport.width===390)await filterToggle.click();
+  await assertFilterChevronAlignment(page.locator('.audience-filter-trigger'),4);checks+=4;
+  if(viewport.width===390)await filterToggle.click();
   const scroll=page.getByRole('region',{name:'Connections Table',exact:true}),table=page.locator('[data-people-table]');
   const identities=table.locator('td[data-column="email"]');
   for (const [index,frequency] of [[0,'recurring'],[1,'monthly'],[2,'quarterly'],[3,'annually'],[22,'monthly']]) {

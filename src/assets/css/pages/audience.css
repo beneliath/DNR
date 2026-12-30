@@ -907,8 +907,9 @@ html.dark-mode .audience-brand>.audience-logo-wrap{background:transparent}
 .audience-create{border-radius:7px;border-color:var(--audience-control-border);padding:5px 12px;min-height:36px;gap:12px;font-size:calc(17px * var(--audience-font-scale, 1));font-weight:400}
 .audience-create svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .audience-create:is(:hover,:focus){text-decoration:none;background:var(--audience-hover);color:var(--audience-text);border-color:var(--audience-control-border)}
-.audience-filters .audience-filter-trigger{position:relative;min-height:34px;min-width:120px;padding:4px 36px 4px 8px;text-align:left;justify-content:flex-start;border:1px solid var(--audience-control-border);border-radius:6px;font-size:calc(16px * var(--audience-font-scale, 1));line-height:24px;background:transparent;font-weight:400}
-.audience-filter-trigger svg{position:absolute;right:9px;top:8px;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.audience-filters .audience-filter-trigger{min-height:34px;min-width:120px;text-align:left;border:1px solid var(--audience-control-border);border-radius:6px;font-size:calc(16px * var(--audience-font-scale, 1));line-height:24px;background:transparent;font-weight:400}
+.audience-filter-trigger{justify-content:space-between;gap:10px}
+.audience-filter-trigger svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .audience-filter-trigger.active{border-color:var(--audience-text)}
 .audience-filter-trigger[aria-expanded=true]{border-color:var(--audience-primary);outline:1px solid var(--audience-primary);outline-offset:0}
 .audience-filter-trigger[popovertarget=filter-status]{min-width:172px}
@@ -1080,7 +1081,7 @@ button.marketing-info>svg{width:17px;height:17px;fill:none;stroke:currentColor;s
 .activity-picker>label{white-space:nowrap}
 .activity-picker .audience-filter-trigger{
   --mm-control-font-size:var(--activity-trigger-size);
-  position:relative;width:204px;justify-content:flex-start;padding:6px 33px 6px 10px;font-weight:400;
+  width:204px;font-weight:400;
   min-width:0;max-width:100%;min-height:38px;color:var(--audience-text);font-size:var(--activity-trigger-size);
 }
 @media(max-width:860px),(max-width:1024px) and (hover:none) and (pointer:coarse){
@@ -1088,7 +1089,6 @@ button.marketing-info>svg{width:17px;height:17px;fill:none;stroke:currentColor;s
   .activity-picker .audience-filter-trigger{min-height:44px}
 }
 .activity-picker .audience-filter-trigger span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.activity-picker .audience-filter-trigger svg{top:calc(50% - 8px)}
 .activity-picker .audience-filter-panel:popover-open{display:flex;flex-direction:column}
 .activity-picker .filter-choice-scroll{max-height:min(360px,48dvh);min-height:38px;overflow-y:auto;overscroll-behavior:contain}
 .activity-picker .filter-option{padding-block:7px;font-size:var(--activity-option-size);font-weight:400}

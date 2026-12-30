@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const {execFileSync} = require('node:child_process');
 const path = require('node:path');
 const {chromium} = require(process.env.DNR_PLAYWRIGHT_MODULE || 'playwright');
+const {assertFilterChevronAlignment} = require('./helpers/responsive-workspace.cjs');
 const root = path.resolve(__dirname, '../..');
 
 async function checkProfileBadge(badge, identity) {
@@ -71,6 +72,7 @@ async function checkProfileBadge(badge, identity) {
             }
             for (const [width, columns] of [[2556, 6], [2160, 5], [1880, 4], [1640, 3], [1366, 2], [390, 1]]) {
                 await page.setViewportSize({width, height: 1050});
+                await assertFilterChevronAlignment(activity.locator('.audience-filter-trigger'), 2);
                 const layout = await cards.evaluateAll((items, chronological) => {
                     const rects = items.map(item => item.getBoundingClientRect());
                     return items.map((item, i) => {
