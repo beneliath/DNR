@@ -161,7 +161,7 @@ if (!empty($_SESSION['user_id'])) {
             <noscript><img src="<?= $shell_mobile_light_url ?>" alt="" width="160" height="37"></noscript>
         </a>
         <a href="search.php" class="mobile-search-link" aria-label="Search All Records">Search</a>
-        <button type="button" class="mobile-theme-button" data-theme-toggle aria-label="Switch to Dark Theme">
+        <button type="button" class="mobile-theme-button" data-theme-toggle aria-label="Switch to Dark Theme" title="<?= htmlspecialchars(THEME_TOGGLE_TOOLTIP, ENT_QUOTES, 'UTF-8') ?>">
             <svg class="theme-icon-light" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"/></svg>
             <svg class="theme-icon-dark" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"/></svg>
         </button>
@@ -328,7 +328,7 @@ if (!empty($_SESSION['user_id'])) {
                     <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 15a3 3 0 0 1-3 3H8l-5 4V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3zM7 8h10M7 12h7"/></svg><span>AI Coach</span>
                 </button>
                 <?php endif; ?>
-                <button type="button" class="nav-link theme-toggle-button" data-theme-toggle data-tooltip="Switch the theme on this screen. Press Shift + Control + Command + L to switch all MOED and MessageMonkey screens." aria-label="Switch to Dark Theme">
+                <button type="button" class="nav-link theme-toggle-button" data-theme-toggle data-tooltip="<?= htmlspecialchars(THEME_TOGGLE_TOOLTIP, ENT_QUOTES, 'UTF-8') ?>" aria-label="Switch to Dark Theme">
                     <svg class="theme-icon-light" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"/></svg>
                     <svg class="theme-icon-dark" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"/></svg><span class="theme-label">Dark Theme</span>
                 </button>

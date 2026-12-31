@@ -1,35 +1,35 @@
 {
-  "pages": 235,
+  "pages": 236,
   "screenshots": 141,
-  "internal_links": 1994,
-  "bookmarks": 455,
+  "internal_links": 1999,
+  "bookmarks": 457,
   "chapter_targets": "14/14 valid",
   "walkthrough_layout": "all screenshots, captions, and steps remain on one page",
   "external_pdf_actions": 0,
   "readme_appendix": {
-    "sections": 80,
-    "text_fragments_verified": 1964,
-    "attachment_bytes": 164580,
+    "sections": 82,
+    "text_fragments_verified": 1997,
+    "attachment_bytes": 166805,
     "attachment_matches_current_source": true,
-    "sha256": "1f9d7ddb8f762cf8bbc4003fe96df3e6bc1027ec17f8e59cccaee8e8e0f75927"
+    "sha256": "f0b94f1f3a9afd088d4d793b817e76669310b2accc59802845657daaa9c54bda"
   },
   "format": {
     "reference_text": "two columns",
     "walkthrough_instructions": "two columns below spanning screenshots",
-    "readme_reverse_pages": 38,
+    "readme_reverse_pages": 39,
     "readme_colors": "white text on black",
     "cover_logo": "native SVG paths; no raster image or white backdrop",
     "column_gutters": "clear",
     "full_width_reference_blocks": 14,
     "automatic_word_breaks": 0,
-    "sparse_reference_pages_checked": 91,
+    "sparse_reference_pages_checked": 92,
     "stray_continuation_pages": 0,
     "paragraph_widows_and_orphans": "disabled",
     "screenshot_footer_policy": "Copyright line only; decorative footer artwork and text omitted"
   },
   "release": {
-    "version": "3.3.17",
-    "edition_date": "December 27, 2026",
+    "version": "3.3.25",
+    "edition_date": "December 31, 2026",
     "cover_and_metadata": "verified"
   },
   "screenshot_quality": {

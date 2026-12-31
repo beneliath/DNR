@@ -40,7 +40,8 @@
     }
     syncTheme();
 
-    window.toggleTheme = function ({allScreens = false} = {}) {
+    // Theme buttons and Control+Command+L change the account default in this browser.
+    window.toggleTheme = function ({allScreens = true} = {}) {
         const dark = !root.classList.contains('dark-mode');
         applyTheme(dark);
         const value = dark ? 'dark' : 'light';

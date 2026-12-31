@@ -235,7 +235,7 @@
     "title": "Work in dark mode",
     "route": "audience.php?view=contacts",
     "steps": [
-      "Use the sun or moon, or press Control + Command + L to change this screen. Press Shift + Control + Command + L to switch all MOED and MessageMonkey screens for your account in this browser.",
+      "Use the sun or moon, or press Control + Command + L to switch all MOED and MessageMonkey screens for your account in this browser. Press Shift + Control + Command + L to change only this screen.",
       "Collapse the sidebar and hover over the active Audience icon. Select the Audience heading to return to Connections, or select Inbox for audience conversations.",
       "For event or contact mail, select the MOED logo and open Mailroom under Work."
     ],
@@ -311,7 +311,7 @@
     "route": "audience.php?view=manual",
     "theme": "dark",
     "steps": [
-      "Switch the User Manual to dark mode. Other screens keep their own settings.",
+      "Press Shift + Control + Command + L to switch only the User Manual to dark mode. Other screens keep their own settings.",
       "Use the same chapter links and search controls; the current role remains visible.",
       "Open View Comprehensive User Guide to read or save the illustrated PDF."
     ],

@@ -91,6 +91,73 @@ The final build still scans all five immutable images. A fixable high or
 critical issue blocks publication, as does an unassigned finding at either
 severity. Never edit a deadline just to pass a build.
 
+#### 3.3.25 app and ingress review, December 31, 2026 UTC
+
+The [review register](../operations/release-image-reviews.json) covers the
+exact package versions and severities below through **January 7, 2027 UTC**.
+The owner is unchanged. This is a seven-day risk review for the next patch.
+The packages remain affected. Upgrade when a fix becomes available and
+reassess earlier if the inputs, services or isolation controls change.
+
+I checked the Debian Trixie tracker for all 45 advisory IDs and rescanned
+the five verified inventories from [3.3.24 CI run 52776179730](https://github.com/beneliath/DNR/actions/runs/52776179730)
+with the pinned Trivy scanner. The database was updated December 31 at
+07:08 UTC. The archive checksum matched GitHub. The previous 188 package
+records matched the existing reviews. The only additions were two records
+for [CVE-2026-159452](https://security-tracker.debian.org/tracker/CVE-2026-159452).
+
+| Image | High package records | Critical package records | Distinct advisories |
+| --- | ---: | ---: | ---: |
+| Application | 103 | 2 | 45 |
+| Ingress | 84 | 1 | 34 |
+| Database, bridge and document scanner | 0 | 0 | 0 |
+
+The totals overlap across images. There were 43 distinct High and two
+distinct Critical advisories, with no fixed versions reported at those
+severities. Fresh scans of both complete linux/amd64 images matched the
+inventories exactly. All 70 application layers and 22 ingress layers
+matched the CI records. The reviewed digests refer to these 3.3.24 images.
+Both recipes are unchanged. The five-inventory release check passed with
+the new decisions. CI must still qualify the exact 3.3.25 builds.
+
+**SQLite.** The new finding concerns FTS5 in `libsqlite3-0`
+`3.46.1-7+deb13u2`. Debian classifies it as minor on Trixie. Both images
+have SQLite support in PHP and an Apache SQLite driver package. In
+read-only containers with networking disabled, neither image enabled
+Apache DBD or configured a SQLite database. MOED uses [MySQL](../src/config.php#L23).
+The packaged PHP application and ingress had no SQLite or FTS5 references.
+The only Composer matches were two file extensions in a MIME type table.
+Neither image provided the SQLite shell. No application path was identified
+for opening SQLite databases, using FTS5 or applying SQLite changesets.
+Review again before adding any of these features. The six related
+advisories remain in scope for the same reasons.
+
+**Existing decisions.** The table groups all 44 prior advisories by the
+runtime capability reviewed. The Debian links record vendor status.
+Libraries used for uploads and network access retain residual risk.
+
+| Component and advisories | Basis for the short review period |
+| --- | --- |
+| SQLite · [CVE-2026-119373](https://security-tracker.debian.org/tracker/CVE-2026-119373), [CVE-2026-119374](https://security-tracker.debian.org/tracker/CVE-2026-119374), [CVE-2026-119379](https://security-tracker.debian.org/tracker/CVE-2026-119379), [CVE-2026-119586](https://security-tracker.debian.org/tracker/CVE-2026-119586), [CVE-2026-154739](https://security-tracker.debian.org/tracker/CVE-2026-154739), [CVE-2026-154740](https://security-tracker.debian.org/tracker/CVE-2026-154740) | The database, FTS5, changeset and shell checks above apply to both images. |
+| libxml2 · [CVE-2026-6653](https://security-tracker.debian.org/tracker/CVE-2026-6653), [CVE-2026-74860](https://security-tracker.debian.org/tracker/CVE-2026-74860), [CVE-2026-86138](https://security-tracker.debian.org/tracker/CVE-2026-86138), [CVE-2026-86140](https://security-tracker.debian.org/tracker/CVE-2026-86140), [CVE-2026-86142](https://security-tracker.debian.org/tracker/CVE-2026-86142), [CVE-2026-86143](https://security-tracker.debian.org/tracker/CVE-2026-86143), [CVE-2026-86144](https://security-tracker.debian.org/tracker/CVE-2026-86144) | Uploaded XML is in scope. [XLSX](../src/audience_xlsx.php#L9) limits size, depth and node count and disables DTD loading, validation and entity substitution. [SVG](../src/audience_svg.php#L6) rejects declarations before parsing. [Slides](../src/presentation_slidedeck_helpers.php#L51) use non-network parsing and check document types after parsing. Those checks cannot rule out parser faults, including the Critical finding. No Python libxml2 package or application XInclude use was found. |
+| Expat · [CVE-2026-113351](https://security-tracker.debian.org/tracker/CVE-2026-113351), [CVE-2026-115506](https://security-tracker.debian.org/tracker/CVE-2026-115506), [CVE-2026-117610](https://security-tracker.debian.org/tracker/CVE-2026-117610), [CVE-2026-118370](https://security-tracker.debian.org/tracker/CVE-2026-118370), [CVE-2026-137992](https://security-tracker.debian.org/tracker/CVE-2026-137992) | The reviewed import code uses XMLReader and DOM. No direct Expat parser use was found in application PHP. Recheck on changes to parsing libraries or Apache XML handling. |
+| OpenSSH client · [CVE-2026-60002](https://security-tracker.debian.org/tracker/CVE-2026-60002), [CVE-2026-106583](https://security-tracker.debian.org/tracker/CVE-2026-106583) | The app uses SSH for the [AI Coach tunnel](../docker/ai-coach-tunnel.sh#L10). It runs unprivileged with a configured destination, pinned known hosts and strict checking. The Critical client issue remains relevant to trusted peer behavior. Reassess before changing that peer or allowing user-selected destinations. |
+| OpenSSH server · [CVE-2026-59999](https://security-tracker.debian.org/tracker/CVE-2026-59999), [CVE-2026-60000](https://security-tracker.debian.org/tracker/CVE-2026-60000), [CVE-2026-106553](https://security-tracker.debian.org/tracker/CVE-2026-106553), [CVE-2026-106555](https://security-tracker.debian.org/tracker/CVE-2026-106555) | The application package is the client. Neither image runs or supplies sshd. |
+| Kerberos · [CVE-2026-137717](https://security-tracker.debian.org/tracker/CVE-2026-137717), [CVE-2026-144713](https://security-tracker.debian.org/tracker/CVE-2026-144713), [CVE-2026-144715](https://security-tracker.debian.org/tracker/CVE-2026-144715) | The images contain client libraries. Neither provides the KDC or administration daemon. No Apache Kerberos module or application realm mapping was found. |
+| curl · [CVE-2026-8458](https://security-tracker.debian.org/tracker/CVE-2026-8458), [CVE-2026-12064](https://security-tracker.debian.org/tracker/CVE-2026-12064) | Reviewed integrations use HTTP or HTTPS. No application use of Negotiate authentication or curl default SSH transfer protocols was found. |
+| NSS and TIFF · [CVE-2026-149235](https://security-tracker.debian.org/tracker/CVE-2026-149235), [CVE-2026-52490](https://security-tracker.debian.org/tracker/CVE-2026-52490) | PHP curl uses OpenSSL. Poppler links NSS and libtiff. The [receipt renderer](../src/reimbursement_receipt_helpers.php#L45) runs in a subprocess bounded to 12 seconds, 10 CPU seconds and 256 MiB. A failed render may leave a missing preview. The app lacks tiffcrop. |
+| X11 · [CVE-2026-88806](https://security-tracker.debian.org/tracker/CVE-2026-88806), [CVE-2026-88807](https://security-tracker.debian.org/tracker/CVE-2026-88807) | The application processes documents without an X server or configured display. Recheck before enabling graphical clients or display forwarding. |
+| glibc · [CVE-2026-146838](https://security-tracker.debian.org/tracker/CVE-2026-146838) | Both images exposed only C, C.utf8 and POSIX locales. PHP used C.UTF-8. Recheck if adding locales or character conversion settings. |
+| File access · [CVE-2026-54369](https://security-tracker.debian.org/tracker/CVE-2026-54369) | The repository's ACL provisioning runs on the host. No application workflow was found that applies privileged ACL changes to user-selected paths. |
+| util-linux and systemd · [CVE-2026-76642](https://security-tracker.debian.org/tracker/CVE-2026-76642), [CVE-2026-78408](https://security-tracker.debian.org/tracker/CVE-2026-78408), [CVE-2026-78409](https://security-tracker.debian.org/tracker/CVE-2026-78409), [CVE-2026-78410](https://security-tracker.debian.org/tracker/CVE-2026-78410), [CVE-2026-16742](https://security-tracker.debian.org/tracker/CVE-2026-16742) | The images contain mount and namespace utilities. Reviewed application workflows do not perform mounts or join namespaces. Neither image supplies systemd-homed. Retain restricted capabilities. |
+| Packaging and utilities · [CVE-2026-91094](https://security-tracker.debian.org/tracker/CVE-2026-91094), [CVE-2026-24882](https://security-tracker.debian.org/tracker/CVE-2026-24882), [CVE-2026-9538](https://security-tracker.debian.org/tracker/CVE-2026-9538), [CVE-2025-69720](https://security-tracker.debian.org/tracker/CVE-2025-69720) | No application workflow unpacks Debian source packages, uses TPM decryption, invokes Perl Archive::Tar or runs infocmp on user input. The application image lacks dpkg-source and tpm2daemon. |
+
+The release policy still blocks unreviewed High or Critical findings and
+requires upgrades when fixes are available. The compressed receipt test
+passed on native ARM64 with the worker's configured limits. Rosetta could
+not run the amd64 conversion under the same memory limit. The amd64 images
+were scanned in full. Live production overrides were outside this review.
+
 #### 3.3.20 app and ingress review, December 28, 2026 UTC
 
 Both Dockerfiles now normalize file permissions on copied application files.

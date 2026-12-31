@@ -32,6 +32,11 @@ foreach(['reviewer','editor','admin'] as $role){
     foreach (['Command + Shift + Period', 'Command + Shift + I', 'Command + Shift + Z', 'Command + Shift + Comma', 'Control + Command + R', 'Control + Command + S', 'Control + Command + L', 'Shift + Control + Command + L'] as $shortcut) {
         manualExpect(str_contains($html, "<kbd>$shortcut</kbd>"), "Missing keyboard shortcut for $shortcut");
     }
+    manualExpect(
+        str_contains($html, 'press <kbd>Control + Command + L</kbd> on a Mac. This switches all MessageMonkey and MOED screens')
+            && str_contains($html, '<kbd>Shift + Control + Command + L</kbd> to change only the current screen'),
+        'The guide distinguishes the global theme shortcut from the current-screen shortcut'
+    );
     manualExpect($xpath->query('//figure[contains(@class,"manual-visual")]')->length===9,'Nine workflows have visual summaries');
     manualExpect($xpath->query('//figure[contains(@class,"manual-action-legend")]//li')->length===6,'The guide illustrates the six common actions');
     manualExpect($xpath->query('//figure[contains(@class,"manual-action-legend")]//svg')->length===6,'Every illustrated action has its real icon');

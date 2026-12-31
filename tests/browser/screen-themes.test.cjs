@@ -40,6 +40,8 @@ function render(user, account, audience) {
         });
         const page = await context.newPage();
         const sibling = await context.newPage();
+        const allScreens = 'Control+Meta+l';
+        const thisScreen = 'Shift+Control+Meta+l';
         const giving = '/a/example/audience.php?view=analytics&section=giving';
         const visit = async (tab, url, dark) => {
             await tab.goto(origin + url);
@@ -48,23 +50,22 @@ function render(user, account, audience) {
         };
         await visit(page,giving,false);
         await visit(sibling,giving+'&range=30',false);
-        await page.locator('[data-theme-toggle]').click();
+        await page.keyboard.press(thisScreen);
         await sibling.locator('html.dark-mode').waitFor({timeout:3000});
         await visit(sibling,'/a/example/audience.php?view=analytics&section=email',false);
         await visit(sibling,'/a/example/dashboard.php',false);
         await visit(sibling,'/a/other/audience.php?view=analytics&section=giving',false);
         user = 12;
         await visit(sibling,giving,false);
-        await sibling.locator('[data-theme-toggle]').click();
+        await sibling.keyboard.press(thisScreen);
         user = 11;
         await visit(page,giving+'&range=today',true);
-        await page.locator('[data-theme-toggle]').click();
+        await page.keyboard.press(thisScreen);
         await page.emulateMedia({colorScheme:'dark'});
         await visit(page,giving,false);
         await visit(page,'/a/example/tasks.php',true);
 
         // The active screen decides the new theme, even if other screens disagree.
-        const allScreens = 'Shift+Control+Meta+l';
         await visit(sibling,giving,false);
         await page.keyboard.press(allScreens);
         await visit(page,'/a/example/dashboard.php',false);
@@ -74,10 +75,11 @@ function render(user, account, audience) {
         assert.equal(await page.evaluate(() => localStorage.getItem('theme')),null,'Keep the signed-out preference independent');
 
         // Reapply dark from a light exception while the account default is already dark.
-        await page.keyboard.press('Control+Meta+l');
-        await sibling.locator('[data-theme-toggle]').click();
+        await page.keyboard.press(thisScreen);
+        await sibling.keyboard.press(thisScreen);
         await visit(sibling,'/a/example/audience.php?view=inbox&panel=labels',false);
-        await sibling.keyboard.press(allScreens);
+        // Clicking a theme icon resets other screens even if the account default is already dark.
+        await sibling.locator('[data-theme-toggle]').click();
         await page.locator('[data-theme-toggle][aria-pressed="true"]').waitFor({timeout:3000});
         await visit(sibling,giving,true);
         await visit(sibling,'/a/other/audience.php?view=analytics&section=giving',false);
@@ -90,6 +92,11 @@ function render(user, account, audience) {
         await page.locator('[data-theme-toggle][aria-pressed="false"]').waitFor({timeout:3000});
         await visit(page,'/a/example/tasks.php',false);
         await visit(sibling,'/a/example/audience.php?view=inbox&panel=labels',false);
+        await page.locator('[data-theme-toggle]').click();
+        await sibling.locator('[data-theme-toggle][aria-pressed="true"]').waitFor({timeout:3000});
+        await visit(sibling,giving,true);
+        // The sibling tab still prefers light, so a leaked dark default would be visible here.
+        await visit(sibling,'/a/other/dashboard.php',false);
     } finally {
         await browser.close();
     }

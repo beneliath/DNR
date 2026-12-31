@@ -94,7 +94,9 @@ cannot be relaxed by an application-supplied CSP. Primary common pages also allo
 the trusted root assets. The ingress rejects application attempts to clear
 shared-origin browser data or widen service-worker scope. Account browser state
 (drafts, navigation, Coach and reimbursement selections) uses namespaces derived
-from the browser's actual URL; theme preference remains shared. Old unscoped
+from the browser's actual URL. Signed-in theme choices are scoped to the user
+and Account in this browser. MOED and MessageMonkey share a default theme,
+with optional overrides for individual screens. Old unscoped
 browser drafts/preferences are left intact but are not automatically imported
 into any Account. This changes browser-local restoration only, not saved records.
 

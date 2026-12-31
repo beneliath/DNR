@@ -1,5 +1,11 @@
 # MessageMonkey Comprehensive User Guide
 
+## Theme shortcuts
+
+The sun and moon buttons, the sidebar theme control and **Control + Command + L**
+switch all MOED and MessageMonkey screens for this account in this browser.
+**Shift + Control + Command + L** changes only the current screen.
+
 ## December 27, 2026 · Phone navigation
 
 Chapter 1 shows the phone navigation bar, how to replace a shortcut and how

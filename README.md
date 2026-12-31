@@ -652,10 +652,13 @@ MessageMonkey Inbox alerts and reply task notifications use daylight before 6 p.
 midnight in the recipient’s **Display Timezone**. The worker checks the preference at delivery.
 With no selection, the scenery follows the application time zone (Chicago for MOED).
 
-The theme control saves a separate light or dark preference for each signed-in user,
-account and screen in the current browser. Inbox panels and Analytics sections each
-have their own preference. Filters, page numbers and record IDs share the screen’s
-setting. Unset screens use the browser’s earlier choice or the system preference.
+The sun and moon buttons, the sidebar theme control and **Control + Command + L**
+switch all MOED and MessageMonkey screens to the opposite of the current theme.
+This replaces individual screen choices for the signed-in user in this account
+and browser, including open tabs. **Shift + Control + Command + L** changes only
+the current screen. Inbox panels and Analytics sections can each have their own
+theme. Filters, page numbers and record IDs share the screen’s setting.
+Without a saved choice, the app uses the browser’s earlier choice or system preference.
 The app theme does not change email artwork.
 
 The MOED mountain forms the M. Keep the lighter OED lettering beside it and use the mountain

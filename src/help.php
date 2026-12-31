@@ -138,8 +138,8 @@ $manual_access_summary = match ($manual_role) {
                         <span class="manual-card-number">2</span>
                         <h3>Sign In and Switch the Theme</h3>
                         <p>On the sign-in screen, use the theme button in the top corner. To check a password in private, select the eye in the password field. Select it again to hide the text before signing in. Complete the usual verification step.</p>
-                        <p>Select <strong>Dark Theme</strong> or <strong>Light Theme</strong> near the bottom of the sidebar to change the current screen. This browser remembers your choice for each screen in your account. You can keep the Dashboard light and Tasks dark. Changing records or filters keeps that screen’s theme.<?php if ($manual_brand === 'MOED'): ?> Look at the mountain M in the logo for an orange sun in light mode or a white moon in dark mode.<?php endif; ?></p>
-                        <p>Press <kbd>Shift + Control + Command + L</kbd> to switch every screen in this account to the opposite of the current theme. This replaces individual screen choices in this browser, including open MessageMonkey tabs. You can still customize individual screens afterward.</p>
+                        <p>Select <strong>Dark Theme</strong> or <strong>Light Theme</strong> in the sidebar, use the sun or moon button, or press <kbd>Control + Command + L</kbd> on a Mac. This switches all MOED and MessageMonkey screens in this account to the opposite of the current theme. It replaces individual screen choices in this browser, including in open tabs.<?php if ($manual_brand === 'MOED'): ?> Look at the mountain M in the logo for an orange sun in light mode or a white moon in dark mode.<?php endif; ?></p>
+                        <p>Press <kbd>Shift + Control + Command + L</kbd> to change only the current screen. For example, you can keep the Dashboard light and Tasks dark. This browser remembers the choice when you change records or filters.</p>
                         <p>On the sign-in and verification screens, select <strong>Pause Animation</strong> or <strong>Play Animation</strong> in the scenery. To keep the Dashboard still too, turn on reduced motion in your device settings.</p>
                     </article>
                     <article class="manual-card">
@@ -164,8 +164,8 @@ $manual_access_summary = match ($manual_role) {
                                 <tr><td>Audience → Subsplash Sync</td><td><kbd>Control + Command + S</kbd></td></tr>
                                 <tr><td>Campaigns</td><td><kbd>Command + C</kbd></td></tr>
                                 <tr><td>Giving Dashboard</td><td><kbd>Command + Shift + Z</kbd></td></tr>
-                                <tr><td>Switch the theme on this screen</td><td><kbd>Control + Command + L</kbd></td></tr>
-                                <tr><td>Switch the theme on all MOED and MessageMonkey screens</td><td><kbd>Shift + Control + Command + L</kbd></td></tr>
+                                <tr><td>Switch the theme on all MOED and MessageMonkey screens</td><td><kbd>Control + Command + L</kbd></td></tr>
+                                <tr><td>Switch the theme on this screen only</td><td><kbd>Shift + Control + Command + L</kbd></td></tr>
                                 <tr><td>Open or minimize AI Coach in MOED</td><td><kbd>Control + Command + A</kbd></td></tr>
                             </tbody>
                         </table>
