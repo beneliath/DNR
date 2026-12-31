@@ -1,12 +1,12 @@
 [
   {
     "repository": "ghcr.io/beneliath/dnr/app",
-    "reviewed_image": "ghcr.io/beneliath/dnr/app@sha256:1ef8213f030b7fe1ba63f9418f38ded8e690bd5d7958a27119484b5b072b4002",
-    "version": "3.3.24",
+    "reviewed_image": "ghcr.io/beneliath/dnr/app@sha256:73253c880bcb9d0e5788302b777e7983ff4b4d6a5cfa84d6fd67ea06fdfa10fe",
+    "version": "3.3.25",
     "os": "debian 13.8",
     "dockerfile": "Dockerfile",
     "owner": "d.gilmore",
-    "review_by": "2027-01-03",
+    "review_by": "2027-01-07",
     "dockerfile_sha256": "1413fc08044fd70b88066d5ba510c7ab7526f0a89c298b7c67f1700253d7996b",
     "findings": [
       {"id": "CVE-2025-69720", "severity": "HIGH", "version": "6.5+20250216-2", "packages": ["libncursesw6", "libtinfo6", "ncurses-base", "ncurses-bin"]},
@@ -30,6 +30,7 @@
       {"id": "CVE-2026-149235", "severity": "HIGH", "version": "2:3.110-1+deb13u5", "packages": ["libnss3"]},
       {"id": "CVE-2026-154739", "severity": "HIGH", "version": "3.46.1-7+deb13u2", "packages": ["libsqlite3-0"]},
       {"id": "CVE-2026-154740", "severity": "HIGH", "version": "3.46.1-7+deb13u2", "packages": ["libsqlite3-0"]},
+      {"id": "CVE-2026-159452", "severity": "HIGH", "version": "3.46.1-7+deb13u2", "packages": ["libsqlite3-0"]},
       {"id": "CVE-2026-16742", "severity": "HIGH", "version": "257.13-1~deb13u1", "packages": ["libsystemd0", "libudev1"]},
       {"id": "CVE-2026-24882", "severity": "HIGH", "version": "2.4.7-21+deb13u1", "packages": ["gnupg", "gnupg-l10n"]},
       {"id": "CVE-2026-24882", "severity": "HIGH", "version": "2.4.7-21+deb13u1+b5", "packages": ["dirmngr", "gpg", "gpg-agent", "gpgconf", "gpgsm"]},
@@ -66,12 +67,12 @@
   },
   {
     "repository": "ghcr.io/beneliath/dnr/ingress",
-    "reviewed_image": "ghcr.io/beneliath/dnr/ingress@sha256:818800494715e69430e259f1255c88e07b5591bff0f74c3295aa2f3acdd7bc34",
-    "version": "3.3.24",
+    "reviewed_image": "ghcr.io/beneliath/dnr/ingress@sha256:c7fa1a960ab55e13fa8d82beda052725a57a291c8f79c0e084c6b2360dd29323",
+    "version": "3.3.25",
     "os": "debian 13.8",
     "dockerfile": "docker/ingress.Dockerfile",
     "owner": "d.gilmore",
-    "review_by": "2027-01-03",
+    "review_by": "2027-01-07",
     "dockerfile_sha256": "be99902ea571014ef967d93fbe07f88f50c29b7ec7fdaf0421ac76b8d633ca78",
     "findings": [
       {"id": "CVE-2025-69720", "severity": "HIGH", "version": "6.5+20250216-2", "packages": ["libncursesw6", "libtinfo6", "ncurses-base", "ncurses-bin"]},
@@ -91,6 +92,7 @@
       {"id": "CVE-2026-146838", "severity": "HIGH", "version": "2.41-12+deb13u6", "packages": ["libc-bin", "libc6"]},
       {"id": "CVE-2026-154739", "severity": "HIGH", "version": "3.46.1-7+deb13u2", "packages": ["libsqlite3-0"]},
       {"id": "CVE-2026-154740", "severity": "HIGH", "version": "3.46.1-7+deb13u2", "packages": ["libsqlite3-0"]},
+      {"id": "CVE-2026-159452", "severity": "HIGH", "version": "3.46.1-7+deb13u2", "packages": ["libsqlite3-0"]},
       {"id": "CVE-2026-16742", "severity": "HIGH", "version": "257.13-1~deb13u1", "packages": ["libsystemd0", "libudev1"]},
       {"id": "CVE-2026-54369", "severity": "HIGH", "version": "2.3.2-2+b1", "packages": ["libacl1"]},
       {"id": "CVE-2026-6653", "severity": "CRITICAL", "version": "2.12.7+dfsg+really2.9.14-2.1+deb13u3", "packages": ["libxml2"]},

@@ -96,9 +96,15 @@ async function exercise(engine, width, theme) {
             await page.mouse.move(width / 2, 12);
             assert.equal(await badge.isVisible(), false);
         };
+        const checkThemeHelp = async control => {
+            const text = await control.evaluate(el => document.getElementById(el.getAttribute('aria-describedby'))?.textContent);
+            assert.match(text, /all MOED and MessageMonkey screens \(Control \+ Command \+ L\)/);
+            assert.match(text, /Shift \+ Control \+ Command \+ L for this screen only/);
+        };
         const checkThemeShortcut = async (sidebar, reload = false) => {
             const button = page.locator(sidebar + ' [data-theme-toggle][aria-keyshortcuts="Control+Meta+L"]');
             const badge = button.locator('kbd');
+            await checkThemeHelp(button);
             assert.equal(await badge.textContent(), '⌃ ⌘ L');
             if (mobile) {
                 assert.equal(await badge.isVisible(), false);
@@ -112,7 +118,7 @@ async function exercise(engine, width, theme) {
             ), 'All sidebar shortcuts, including Quick Jump, use 75% opacity');
             const other = theme === 'dark' ? 'light' : 'dark';
             await page.keyboard.press('Control+Meta+l');
-            assert.equal(await page.evaluate(() => localStorage.getItem('theme')), theme, 'Changing one screen preserves the browser default');
+            assert.equal(await page.evaluate(() => localStorage.getItem('theme')), theme, 'An account-wide change preserves the signed-out theme');
             if (reload) await page.reload();
             assert.equal(await page.locator('html.dark-mode').count(), other === 'dark' ? 1 : 0);
             assert.equal(await button.locator('.theme-label').textContent(), theme === 'light' ? 'Light Theme' : 'Dark Theme');
@@ -463,7 +469,7 @@ async function exercise(engine, width, theme) {
         await page.keyboard.press('Control+Meta+l');
         assert.equal(await page.locator('html.dark-mode').count(), theme === 'dark' ? 1 : 0, 'Quick Jump keeps keyboard focus');
         await page.keyboard.press('Shift+Control+Meta+l');
-        assert.equal(await page.locator('html.dark-mode').count(), theme === 'dark' ? 1 : 0, 'Quick Jump blocks the all-screen theme shortcut');
+        assert.equal(await page.locator('html.dark-mode').count(), theme === 'dark' ? 1 : 0, 'Quick Jump blocks the current-screen theme shortcut');
         assert.equal(await jump.getByRole('option').count(), 1);
         await page.keyboard.press('Enter');
         await page.waitForURL('**/audience.php?view=home');
@@ -478,7 +484,8 @@ async function exercise(engine, width, theme) {
                     const tooltip = '[title], [data-tooltip], [data-audience-tooltip], svg title';
                     return [getComputedStyle(el).backgroundColor, getComputedStyle(el).color,
                         !!el.getAttribute('aria-label'), !!(el.closest(tooltip) || el.querySelector(tooltip))];
-                }), ['rgb(100, 149, 237)', 'rgb(16, 27, 54)', true, false], `${selector} uses cornflower and retains an accessible name without a tooltip`);
+                }), ['rgb(100, 149, 237)', 'rgb(16, 27, 54)', true, selector === '.audience-theme-trigger'], `${selector} keeps its accessible name and expected tooltip`);
+                if (selector === '.audience-theme-trigger') await checkThemeHelp(trigger);
             }
         }
         assert.equal(await page.locator('.audience-overview .ridge-flock').isVisible(), theme === 'light');
@@ -674,7 +681,7 @@ async function exercise(engine, width, theme) {
         const before = await inboxColors();
         const panel = page.locator('.inbox-list');
         const panelColor = await panel.evaluate(el => getComputedStyle(el).backgroundColor);
-        await page.keyboard.press('Control+Meta+l');
+        await page.keyboard.press('Shift+Control+Meta+l');
         assert.equal(await page.locator('html.dark-mode').count(), theme === 'light' ? 1 : 0);
         assert.deepEqual(await inboxColors(), before, 'Inbox header colors stay fixed when the theme changes');
         assert.notEqual(await panel.evaluate(el => getComputedStyle(el).backgroundColor), panelColor);
@@ -682,10 +689,10 @@ async function exercise(engine, width, theme) {
         await page.goto('https://workspace.test/audience.php?view=inbox&thread=1');
         assert.equal(await page.locator('html.dark-mode').count(), theme === 'light' ? 1 : 0,
             'Opening a conversation restores the Inbox theme independently of Giving');
+        await page.keyboard.press('Shift+Control+Meta+l');
         await page.keyboard.press('Control+Meta+l');
-        await page.keyboard.press('Shift+Control+Meta+l');
         assert.equal(await page.locator('html.dark-mode').count(), theme === 'light' ? 1 : 0, 'Inbox supports switching every screen');
-        await page.keyboard.press('Shift+Control+Meta+l');
+        await page.keyboard.press('Control+Meta+l');
         await page.keyboard.press('Control+k');
         await search.fill('Connections');
         await page.keyboard.press('Enter');
@@ -707,7 +714,11 @@ async function exercise(engine, width, theme) {
         await visit('/help.php');
         await assertReadable('.manual-current-role > strong');
         assert.deepEqual(await shortcutStyles(), dashboardShortcuts, 'Manual key styling stays out of the sidebar');
-        assert.equal(await page.locator('.manual-container table').getByText('Shift + Control + Command + L', {exact: true}).count(), 1);
+        const themeRows = page.locator('.manual-container table tr').filter({hasText:'Switch the theme'});
+        assert.deepEqual(await themeRows.locator('td').allTextContents(), [
+            'Switch the theme on all MOED and MessageMonkey screens', 'Control + Command + L',
+            'Switch the theme on this screen only', 'Shift + Control + Command + L'
+        ]);
         const example = page.locator('#manual-topic-orientation-quick-jump ~ .manual-screenshot');
         assert.equal(await example.locator('a').count(), 0, 'Quick Jump is an inline illustration');
         assert.equal(await example.locator('figcaption').innerText(), 'Quick Jump with Matching Destinations');

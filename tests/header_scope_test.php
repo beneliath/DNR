@@ -1,5 +1,7 @@
 <?php
 
+const THEME_TOGGLE_TOOLTIP = 'Theme shortcut help';
+
 function expectHeaderScope($condition, $message)
 {
     if (!$condition) {

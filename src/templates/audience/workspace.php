@@ -49,7 +49,7 @@ if(in_array($view,['home','analytics'],true)&&($section??'')!=='giving'){
         <a class="audience-nav-item<?= $isAiAnalytics?' selected':'' ?>" href="<?= $h($url($analyticsAiQuery)) ?>" aria-label="Ask Analytics AI"<?= $isAiAnalytics?' aria-current="page"':'' ?><?= audienceTooltip('Ask Analytics AI') ?>><?php audienceSidebarIcon('analytics-ai'); ?><span>Ask Analytics AI</span></a>
         <?php if($canManage): ?><a class="audience-nav-item<?= $isAiWriting?' selected':'' ?>" href="<?= $h($url(['view'=>'assistant','mode'=>'content'])) ?>" aria-label="Write with AI"<?= $isAiWriting?' aria-current="page"':'' ?><?= audienceTooltip('Write with AI') ?>><?php audienceSidebarIcon('writing-ai'); ?><span>Write with AI</span></a><?php endif; ?>
         <a class="audience-nav-item audience-manual-link<?= $view==='manual'?' selected':'' ?>" href="<?= $h($url(['view'=>'manual'])) ?>" aria-label="User Manual"<?= $view==='manual'?' aria-current="page"':'' ?><?= audienceTooltip('User Manual') ?>><?php audienceSidebarIcon('manual'); ?><span>User Manual</span></a>
-        <button type="button" class="audience-nav-item" data-theme-toggle aria-label="Switch to Dark Theme" data-audience-tooltip="Switch the theme on this screen. Press Shift + Control + Command + L to switch all MOED and MessageMonkey screens.">
+        <button type="button" class="audience-nav-item" data-theme-toggle aria-label="Switch to Dark Theme" data-audience-tooltip="<?= $h(THEME_TOGGLE_TOOLTIP) ?>">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 0 0 18Z"/></svg>
             <span class="theme-label">Dark Theme</span>
         </button>

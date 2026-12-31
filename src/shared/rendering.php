@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+const THEME_TOGGLE_TOOLTIP = 'Switch the theme on all MOED and MessageMonkey screens (Control + Command + L). Press Shift + Control + Command + L for this screen only.';
+
 function assetUrl($path) {
     $path = ltrim((string) $path, '/');
     $version = defined('APP_VERSION') ? APP_VERSION : 'dev';

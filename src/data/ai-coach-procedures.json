@@ -946,7 +946,7 @@
       ],
       "source_files": {
         "two_factor_settings.php": "ffc0f92b28a956a2dbe568903ce794991225a96b42bdcc897b5ff424c5363c57",
-        "templates/header.php": "2168ba47190a08866c44de1ce26138ab2c0fe60d13ef762d305e689a63581440",
+        "templates/header.php": "a213e3d4cb3505e735faa2b279c7de1accfec530f224ef0147fea285f3840a9f",
         "profile.php": "1dfe807b231bc9a921265ed16f2e706ad730b6a7eaacbfcc14db20fb78346efa",
         "templates/deployment-notice.php": "7f2eec049587f84726965c64098e7ecebf40d9d6f70b988199b288206a016880"
       },
@@ -1352,7 +1352,7 @@
         "shared/http-security.php": "30f910e9e7114ec9751842e16a99752f1329b89db5bee1e2463381bcf3c0d702",
         "shared/phones.php": "1b1368312feec968715b994fef9994949c626e4f8205e8701519a3aa61978c93",
         "shared/records.php": "feeca9aaac38cfd803a987ea7f1f8e58c4546fd4e0a649b11f24f8a12d31df8d",
-        "shared/rendering.php": "e8079f37eda5a84e145f4364655e66b5230137607b1907f89ea7d4d46eb809c8",
+        "shared/rendering.php": "99b521e44592bcb42142d27019a656c6e8d16fff36c1c3d54f958feade41d82a",
         "shared/sessions.php": "6489e871ea5ad7368cc347b808afc3953da55adc7b9c86b71158c02fa7f73bb8",
         "shared/validation.php": "e963190190c2037a0f4f0b9b13c518adf8eeef9f67960b75f0ef3a86a559b1aa",
         "restore_security_helpers.php": "3237f9df32d0f624922bbb6332993b240bb3fa68b4f1855c815665070067dcc6",
@@ -1398,7 +1398,7 @@
         "shared/http-security.php": "30f910e9e7114ec9751842e16a99752f1329b89db5bee1e2463381bcf3c0d702",
         "shared/phones.php": "1b1368312feec968715b994fef9994949c626e4f8205e8701519a3aa61978c93",
         "shared/records.php": "feeca9aaac38cfd803a987ea7f1f8e58c4546fd4e0a649b11f24f8a12d31df8d",
-        "shared/rendering.php": "e8079f37eda5a84e145f4364655e66b5230137607b1907f89ea7d4d46eb809c8",
+        "shared/rendering.php": "99b521e44592bcb42142d27019a656c6e8d16fff36c1c3d54f958feade41d82a",
         "shared/sessions.php": "6489e871ea5ad7368cc347b808afc3953da55adc7b9c86b71158c02fa7f73bb8",
         "shared/validation.php": "e963190190c2037a0f4f0b9b13c518adf8eeef9f67960b75f0ef3a86a559b1aa",
         "restore_security_helpers.php": "3237f9df32d0f624922bbb6332993b240bb3fa68b4f1855c815665070067dcc6",

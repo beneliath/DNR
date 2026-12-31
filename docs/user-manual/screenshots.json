@@ -73,13 +73,13 @@
     "title": "Dark theme",
     "route": "dashboard.php",
     "steps": [
-      "Select Dark Theme or press Control + Command + L to change this screen. The control now offers Light Theme, and the sun in the MOED logo changes to a moon.",
-      "Press Shift + Control + Command + L to switch all MOED and MessageMonkey screens in this account, including open tabs in this browser. You can set individual screen preferences again afterward."
+      "Select Dark Theme, use the sun or moon button, or press Control + Command + L to switch all MOED and MessageMonkey screens in this account. This replaces individual screen choices in this browser.",
+      "Press Shift + Control + Command + L to change only this screen. In dark mode, the sun in the MOED logo changes to a moon."
     ],
     "action": "dark",
     "shell": true,
     "file": "screenshots/dark.png",
-    "captured_at": "2026-12-23",
+    "captured_at": "2026-12-31",
     "framing": "Native high-resolution capture from the actual application in an isolated fictional-data preview.",
     "capture": {
       "device_scale_factor": 4.791666666666667,
@@ -99,7 +99,7 @@
         6900,
         5127
       ],
-      "sha256": "dd64319587684714e69bb766b1ef5af9368106aa3b0e45494854a63eca7473dd"
+      "sha256": "958a3874becf8cddb548b786d66702467da801ca253c09c983bfb58e25b4aea5"
     }
   },
   {

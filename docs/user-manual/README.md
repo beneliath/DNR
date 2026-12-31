@@ -1,5 +1,11 @@
 # MOED comprehensive PDF manual
 
+## Theme shortcuts
+
+The sun and moon buttons, the sidebar theme control and **Control + Command + L**
+switch all MOED and MessageMonkey screens for this account in this browser.
+**Shift + Control + Command + L** changes only the current screen.
+
 ## December 27, 2026 · Phone navigation
 
 Chapter 1 explains how to find a page, change the three shortcuts and return
@@ -44,8 +50,7 @@ below it when checking the English and Hebrew text against the README.
 
 ## December 23, 2026 · MOED 3.2.18
 
-Chapter 1 explains how to change one screen with **Control + Command + L**
-or every screen in this account with **Shift + Control + Command + L**.
+Chapter 1 introduced separate theme shortcuts for one screen and all screens.
 Chapter 3 shows the Calendar link on the date, the creation buttons above
 the landscape, and the reply task that opens its MessageMonkey Inbox message.
 Chapters 5 and 7 show how the counts filter Engagements and Tasks.

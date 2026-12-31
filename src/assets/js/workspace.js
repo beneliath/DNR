@@ -203,7 +203,7 @@ import {wirePhoneNavigation} from './phone-navigation.mjs';
         trigger.closest('.app-sidebar, .audience-sidebar')?.querySelector('[data-theme-toggle]');
     if (themeButton) bindShortcut(themeButton, 'Control+Meta+L', '⌃ ⌘ L');
     else if (toolsMenu) shortcuts.set('Control+Meta+L', () => window.toggleTheme());
-    shortcuts.set('Control+Meta+Shift+L', () => window.toggleTheme({allScreens: true}));
+    shortcuts.set('Control+Meta+Shift+L', () => window.toggleTheme({allScreens: false}));
     const coach = document.querySelector('[data-coach]');
     const coachKeys = 'Control+Meta+A';
     if (coach) {

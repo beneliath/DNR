@@ -22,8 +22,8 @@ export function initializeWorkspaceTooltips(selector, prefix) {
     targets.forEach((target, index) => {
         const icon = target.matches('.action-icon-button, .audience-account-tools>[data-tooltip]');
         const text = () => {
-            if (target.matches('.audience-sidebar-collapsed #audience-sidebar [aria-label]') && !target.closest('.audience-subnav')) {
-                return target.querySelector('.theme-label')?.textContent || target.getAttribute('aria-label');
+            if (target.matches('.audience-sidebar-collapsed #audience-sidebar [aria-label]:not([data-theme-toggle])') && !target.closest('.audience-subnav')) {
+                return target.getAttribute('aria-label');
             }
             return target.dataset.audienceTooltip || target.dataset.tooltip;
         };
