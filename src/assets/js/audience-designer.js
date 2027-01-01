@@ -1,4 +1,4 @@
-import { createLinkDialog, wireLinkPreview } from './audience-richtext-links.mjs';
+import { createLinkDialog, linkHoverStyles, wireLinkPreview } from './audience-richtext-links.mjs';
 import { referenceLabel } from './message-monkey/dom.mjs';
 import { colorSampleSources } from './audience-color-sampler.mjs';
 import { renderAudiencePagination } from './audience-pagination.mjs';
@@ -269,10 +269,11 @@ import { createReorderHandle, wireReorderHandle } from './reorder-handle.mjs';
   $$('[data-import-tab]').forEach(button=>button.onclick=()=>{const type=button.dataset.importTab;$$('[data-import-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));$('[data-import-code]').hidden=type!=='paste';$('[data-import-file]').hidden=type==='paste';const input=$('[data-import-file] input');input.value='';input.accept=type==='zip'?'.zip':'.html,.htm';input.dataset.fileMaxBytes=type==='zip'?'5000000':'1000000';setFileDropStatus(input);const hint=input.closest('[data-file-drop]')?.querySelector(':scope>span');if(hint)hint.textContent=type==='zip'?'ZIP · up to 5 MB':'HTML · Up to 1 MB';$('[data-import-code] textarea').value='';$('[data-import-help]').textContent=type==='zip'?'Include one HTML file and local images. Maximum 5 MB, 100 files.':type==='html'?'Choose an HTML file up to 1 MB.':'Paste your HTML. Add named mc:edit regions to edit content visually.';});
   const configNode=$('#designer-config');if(!configNode)return;
   const config=JSON.parse(configNode.textContent), canvas=$('#email-canvas'), tools=$('#designer-tools'), status=$('#design-status');
-  const openLink=createLinkDialog($('#design-link-dialog'));
+  const syncLinkHover=linkHoverStyles(config.nonce);
   wireLinkPreview();
   let design=structuredClone(config.design),version=config.version,selected=null,selectedRow=null,panel='add',addTab='content',sectionTab='manage',blockTab='content',device='desktop',styleArea='',styleDraft=null,dirty=false,timer,savePromise=null,drag=null,confirmAction=null,nameAction=null,libraryType='image',libraryPage=1,librarySize=25,libraryChoose=null,richEditor=null,cropImage=null,cropTarget=null,cropOriginal='',cropSource='',codeSequence=0;
   const colorSources=()=>colorSampleSources(canvas,Object.values(config.brandLogos||{}));
+  const openLink=createLinkDialog($('#design-link-dialog'),{defaultColor:()=>design.styles.link,palette:config.brandColors||[],sampleSources:colorSources});
   const undo=[],redo=[];const uid=prefix=>prefix+'-'+crypto.randomUUID();
   const error=message=>{$('#design-error').textContent=message;$('#design-error').hidden=!message;$$('.designer-dialog-error').forEach(n=>n.remove());const dialog=$$('dialog[open]').at(-1);if(message&&dialog){const notice=el('p',message,'designer-dialog-error');notice.setAttribute('role','alert');dialog.prepend(notice);}};
   const run=fn=>async(...args)=>{try{return await fn(...args);}catch(e){error(e.message);}};
@@ -668,6 +669,7 @@ import { createReorderHandle, wireReorderHandle } from './reorder-handle.mjs';
       });canvas.append(rn);
     });
     const footer=el('div',undefined,'designer-email-footer');footer.tabIndex=0;footer.setAttribute('role','button');footer.setAttribute('aria-label','Edit Footer');const reminder=(config.permissionReminder||'').trim(),normalizeReminder=value=>String(value).replace(/\s+/g,' ').trim();if(reminder&&!normalizeReminder(canvas.textContent+' '+design.footer.text).includes(normalizeReminder(reminder)))footer.append(el('p',reminder,'email-permission-reminder'));footer.append(el('p',design.footer.text),el('p','*|LIST:COMPANY|*\n*|LIST:ADDRESS|*'),el('p','Update your preferences or unsubscribe.'));applyStyle(footer,{background:s.body,color:'#60676b',size:12,padding:32,align:'center',lineHeight:160,...design.regions.footer,...design.footer.styles});footer.onclick=()=>{panel='footer';renderTools();};footer.onkeydown=e=>{if(e.key==='Enter')footer.click();};canvas.append(footer);if(design.badge.enabled){const badge=el('div','Made with MessageMonkey','designer-email-badge');badge.style.textAlign=design.badge.align;canvas.append(badge);}
+    syncLinkHover(canvas);
     syncRichAppearance();
     positionBlockTools();
   }

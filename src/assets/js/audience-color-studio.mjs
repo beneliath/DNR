@@ -43,6 +43,8 @@ export function openColorStudio({label='Color',value,palette=[],scope,signal,onA
   brands.append(brandHeading,brandList,recent);columns.append(custom,brands);
   const preview=node('section','color-studio-preview'),previewLabel=node('span',null,'Preview'),sample=node('span','color-studio-preview-text',String(previewText).slice(0,200)||'Your prayers and support make a difference.'),contrast=node('small');preview.append(previewLabel,sample,contrast);main.append(columns,preview);
   const textStyle=typeof previewStyle==='function'?previewStyle():previewStyle;
+  const background=normalizeColor(textStyle?.previewBackground);
+  if(background)sample.style.padding='4px 10px';
   for(const property of ['fontFamily','fontWeight','fontStyle'])if(textStyle?.[property])sample.style[property]=textStyle[property];
   const footer=node('footer','color-studio-footer'),automatic=button(automaticLabel,()=>commit(automaticValue),'color-studio-automatic'),actions=node('div'),cancel=button('Cancel',close),apply=button('Apply Color',()=>{if(valid())commit(current);},'primary color-studio-apply');apply.dataset.colorApply='';cancel.dataset.button='tertiary';automatic.dataset.button='tertiary';automatic.hidden=automaticValue===null;actions.append(cancel,apply);footer.append(automatic,actions);
   const sampler=node('section','color-studio-sampler');sampler.hidden=true;
@@ -64,8 +66,8 @@ export function openColorStudio({label='Color',value,palette=[],scope,signal,onA
     hex.value=current.toUpperCase();
     const values=current.slice(1).match(/../g).map(v=>parseInt(v,16));channels.forEach((input,i)=>{if(document.activeElement!==input)input.value=String(values[i]);});
     chip.style.backgroundColor=newChip.style.backgroundColor=current;
-    sample.style.color=highlight?'#24292d':current;sample.style.backgroundColor=highlight?current:'transparent';
-    const ratio=colorContrast(current,highlight?'#24292d':'#ffffff');contrast.textContent=`Contrast ${highlight?'with dark text':'on white'}: ${ratio.toFixed(1)}:1${ratio<4.5?' · Low contrast for small text':''}`;
+    sample.style.color=highlight?'#24292d':current;sample.style.backgroundColor=highlight?current:background||'transparent';
+    const ratio=colorContrast(current,highlight?'#24292d':background||'#ffffff');contrast.textContent=`Contrast ${highlight?'with dark text':background?'on '+background.toUpperCase():'on white'}: ${ratio.toFixed(1)}:1${ratio<4.5?' · Low contrast for small text':''}`;
     for(const control of dialog.querySelectorAll('[data-color]'))control.setAttribute('aria-pressed',String(control.dataset.color===current));
     apply.classList.toggle('color-studio-unsaved',dirty);apply.setAttribute('aria-label',dirty?'Apply Color, Unsaved Changes':'Apply Color');
   }

@@ -8,8 +8,10 @@ import subprocess
 import tempfile
 import zipfile
 
+import grype_scan
 from release_manifest import DIGEST
-from security_scans import UPGRADE_REQUIRED, advisory_failures, fresh_database, image_assignments, scan_file
+from security_scans import (UPGRADE_REQUIRED, advisory_failures, fresh_database, image_assignments,
+                            inventory_matches, scan_file)
 
 ROOT = Path(__file__).resolve().parents[1]
 REGISTER = 'operations/release-image-reviews.json'
@@ -115,19 +117,28 @@ def verified_sbom(archive, manifest, kind, source):
     source.write_bytes(archive.read('scans/' + source.name))
     sbom = json.loads(source.read_text())
     meta = json.loads(archive.read(f'scans/{kind}.vulnerabilities.json'))['Metadata']
-    properties = sbom['metadata']['component']['properties']
-
-    def values(key):
-        return sorted(p['value'] for p in properties if p['name'] == 'aquasecurity:trivy:' + key)
-
-    if (not sbom.get('components') or not meta['DiffIDs']
-            or meta['ImageConfig']['architecture'] != 'amd64'
-            or values('ImageID') != [meta['ImageID']]
-            or values('DiffID') != sorted(meta['DiffIDs'])
-            or values('Labels:org.opencontainers.image.revision') != [manifest['commit']]
-            or values('Labels:org.opencontainers.image.version') != [manifest['version']]):
+    labels = {'org.opencontainers.image.revision': manifest['commit'],
+              'org.opencontainers.image.version': manifest['version']}
+    if meta['ImageConfig']['architecture'] != 'amd64' or not inventory_matches(sbom, meta, labels):
         raise ValueError('Package inventory does not match ' + kind)
     return meta
+
+
+def grype_rescan(database, digest, meta, directory):
+    # A CycloneDX import loses some source package mappings in Grype. Scan the
+    # complete immutable image and bind its config and layers to the verified SBOM.
+    local = subprocess.run(['docker', 'image', 'inspect', digest], stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, timeout=30)
+    if local.returncode:
+        subprocess.run(['docker', 'pull', '--quiet', '--platform', 'linux/amd64', digest],
+                       check=True, timeout=300)
+    with tempfile.TemporaryDirectory(dir=directory) as work:
+        image = Path(work) / 'image.tar'
+        subprocess.run(['docker', 'image', 'save', '-o', str(image), digest], check=True, timeout=240)
+        report = grype_scan.scan(database, image, Path(work) / 'grype.json')
+    if any(report['Metadata'][key] != meta[key] for key in ('ImageID', 'DiffIDs')):
+        raise ValueError('Grype scan does not match the verified deployment')
+    return report
 
 
 def screen_deployed_images(root, evidence, archive):
@@ -153,10 +164,14 @@ def screen_deployed_images(root, evidence, archive):
                 raise ValueError('Unexpected image identity for ' + kind)
             source = Path(directory) / (kind + '.sbom.json')
             meta = verified_sbom(archive, manifest, kind, source)
-            with tempfile.TemporaryFile() as result:
-                scan_file(database, 'sbom', source, 'json', result)
-                result.seek(0)
-                report = json.load(result)
+            if isinstance(database, grype_scan.Database):
+                report = grype_rescan(database, digest, meta, directory)
+                meta = report['Metadata']
+            else:
+                with tempfile.TemporaryFile() as result:
+                    scan_file(database, 'sbom', source, 'json', result)
+                    result.seek(0)
+                    report = json.load(result)
             if not report.get('Results'):
                 raise ValueError('No package scan results for ' + kind)
             for entry in reviews:

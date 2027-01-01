@@ -32,7 +32,15 @@ function audienceDesignRichText(string $html):string
         $children='';foreach($node->childNodes as$child)$children.=$walk($child);
         if(!in_array($tag,['p','div','span','font','br','hr','h1','h2','h3','h4','blockquote','strong','b','em','i','u','s','ul','ol','li','a'],true))return $children;
         if($tag==='br'||$tag==='hr')return '<'.$tag.'>';
-        $attrs='';$id=$node->getAttribute('id');if(preg_match('/^[a-zA-Z][a-zA-Z0-9_-]{0,79}$/D',$id))$attrs=' id="'.$id.'"';if($tag==='a'){$href=audienceDesignNormalizeLink($node->getAttribute('href'));if($href!==''&&audienceDesignUrl($href))$attrs.=' href="'.htmlspecialchars($href,ENT_QUOTES,'UTF-8').'"';}
+        $attrs='';$id=$node->getAttribute('id');if(preg_match('/^[a-zA-Z][a-zA-Z0-9_-]{0,79}$/D',$id))$attrs=' id="'.$id.'"';
+        if($tag==='a'){
+            $href=audienceDesignNormalizeLink($node->getAttribute('href'));
+            if($href!==''&&audienceDesignUrl($href)){
+                $attrs.=' href="'.htmlspecialchars($href,ENT_QUOTES,'UTF-8').'"';
+                $hover=$node->getAttribute('data-link-hover');
+                if(preg_match('/^#[a-f0-9]{6}$/iD',$hover))$attrs.=' data-link-hover="'.strtolower($hover).'"';
+            }
+        }
         $style=$node->getAttribute('style');$declarations=[];foreach(explode(';',audienceDesignSafeCss($style,false))as$declaration){if(preg_match('/^(?:color|background-color|font-family|font-size|font-weight|font-style|text-decoration|text-align|direction|line-height|letter-spacing):/',$declaration))$declarations[]=$declaration;}
         if($tag==='font'){$tag='span';$color=$node->getAttribute('color');if(preg_match('/^#[a-f0-9]{6}$/iD',$color))$declarations[]='color:'.$color;$face=$node->getAttribute('face');if(preg_match('/^(?:MOEDBrandFont,\s*)?(?:Arial|Georgia|Verdana|Tahoma|Times New Roman)$/D',$face))$declarations[]='font-family:'.$face;$sizes=['1'=>10,'2'=>13,'3'=>16,'4'=>18,'5'=>24,'6'=>32,'7'=>48];if(isset($sizes[$node->getAttribute('size')]))$declarations[]='font-size:'.$sizes[$node->getAttribute('size')].'px';}
         if($declarations)$attrs.=' style="'.htmlspecialchars(implode(';',$declarations),ENT_QUOTES,'UTF-8').'"';
@@ -40,9 +48,18 @@ function audienceDesignRichText(string $html):string
     };
     $out='';$body=$doc->getElementsByTagName('body')->item(0);if($body)foreach($body->childNodes as$child)$out.=$walk($child);return $out;
 }
-/** Keep wrapping on the media container when a mail client rewrites the image itself. */
-function audienceDesignEmailRichText(string $html,int $paragraphSpacing=16):string
+/** Prepare sanitized rich text for mail, keeping normal link colors inline. */
+function audienceDesignEmailRichText(string $html,int $paragraphSpacing=16,array &$hoverRules=[]):string
 {
+    // One rule per color, independent of destination URLs and click tracking.
+    if(str_contains($html,' data-link-hover="')){
+        $html=preg_replace_callback('/ data-link-hover="#([a-f0-9]{6})"/i',static function(array $match)use(&$hoverRules):string{
+            $class='email-hover-'.$match[1];
+            $hoverRules[$class]='a.'.$class.':hover,a.'.$class.':hover *{color:#'.$match[1].'!important}';
+            return ' class="'.$class.'"';
+        },$html);
+    }
+    // Keep wrapping on the media container when a mail client rewrites the image itself.
     if(!str_contains($html,'<img')||!preg_match('/\balign="(?:left|right)"/',$html))return $html;
     $doc=new DOMDocument();$previous=libxml_use_internal_errors(true);
     try{$doc->loadHTML('<?xml encoding="UTF-8"><html><body><div id="email-rich-content">'.$html.'</div></body></html>',LIBXML_NONET|LIBXML_NOERROR|LIBXML_NOWARNING);}finally{libxml_clear_errors();libxml_use_internal_errors($previous);}

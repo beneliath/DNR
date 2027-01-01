@@ -44,11 +44,14 @@ RUN test "$PROTON_BRIDGE_VERSION" = '3.25.0-1' \
         pass \
         tini \
     && package="protonmail-bridge_${PROTON_BRIDGE_VERSION}_amd64.deb" \
-    && curl --fail --location --show-error --silent \
+    && curl --fail --location --show-error --silent --connect-timeout 20 --max-time 180 --retry 2 \
         "https://github.com/ProtonMail/proton-bridge/releases/download/v${PROTON_BRIDGE_VERSION%-1}/${package}" \
         --output "/tmp/${package}" \
     && echo "${PROTON_BRIDGE_SHA256}  /tmp/${package}" | sha256sum --check --strict \
     && apt-get install -y --no-install-recommends "/tmp/${package}" \
+    # The desktop launcher embeds an older Go runtime. Point the package's
+    # CLI alias at the same patched engine used by our headless entrypoint.
+    && ln -sfn bridge /usr/lib/protonmail/bridge/proton-bridge \
     && rm -f "/tmp/${package}" \
     && rm -rf /var/lib/apt/lists/*
 

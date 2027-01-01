@@ -29,6 +29,7 @@ expectProtonBridgeDeployment(
         && str_contains($dockerfile, 'sha256sum --check --strict')
         && str_contains($dockerfile, 'a73fea9d1868f59c36852f438e3f8a2d96a3c4e26822382f0be466edc7021bd5')
         && str_contains($dockerfile, 'go test ./pkg/message')
+        && str_contains($dockerfile, 'ln -sfn bridge /usr/lib/protonmail/bridge/proton-bridge')
         && str_contains($dockerfile, 'COPY --from=bridge-builder /build/dnr-bridge')
         && str_contains($dockerfile, 'USER proton-bridge'),
     'the Bridge image should pin and verify the official package and run without root.'

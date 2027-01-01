@@ -12,7 +12,8 @@ import sys
 import tarfile
 import tempfile
 
-from ci_fetch import fetch
+from ci_fetch import fetch, transient
+import grype_scan
 
 ROOT = Path(__file__).resolve().parents[1]
 SCANNER = 'aquasec/trivy@sha256:62b1e65e8869bc4b4c6aa4fa2b21595256c7c2f6018a9d9ad61caf87187c1969'
@@ -135,28 +136,38 @@ def verify_scanned_image(archive, metadata, report):
         raise ValueError('Scanned content does not match the selected image')
 
 
+def trivy_expired(database):
+    meta = json.loads((database / 'metadata.json').read_text())
+    deadline = datetime.datetime.fromisoformat(meta['NextUpdate'].replace('Z', '+00:00'))
+    if not deadline.tzinfo:
+        raise ValueError('Trivy database deadline has no timezone')
+    return deadline <= datetime.datetime.now(datetime.timezone.utc)
+
+
 def fresh_database(folder):
-    """Fetch once into a new private directory, never a previous run's cache."""
+    """Choose once, before scanning. Never retry a scan or finding with another engine."""
     cache = Path(folder) / 'trivy'
     cache.mkdir(mode=0o700)
     result = fetch(['docker', 'run', '--rm', '--user', f'{os.getuid()}:{os.getgid()}',
                     '-v', f'{cache}:/cache', '-e', 'TRIVY_CACHE_DIR=/cache', SCANNER,
                     'image', '--download-db-only'])
     if result.returncode:
+        if transient(result):
+            return grype_scan.download(folder, 'database download unavailable after retries')
         sys.stderr.buffer.write(result.stderr)
         result.check_returncode()
     database = cache / 'db'
     if not (database / 'trivy.db').stat().st_size:
         raise ValueError('Empty vulnerability database')
+    if trivy_expired(database):
+        return grype_scan.download(folder, 'database is overdue')
     return database
 
 
 def scan_file(database, kind, source, fmt, stream):
     # The vulnerability DB is read-only. Scanner state and scan results are
     # private to each invocation. Never mount a Docker socket or prior reports.
-    meta = json.loads((database / 'metadata.json').read_text())
-    deadline = datetime.datetime.fromisoformat(meta['NextUpdate'].replace('Z', '+00:00'))
-    if not deadline.tzinfo or deadline <= datetime.datetime.now(datetime.timezone.utc):
+    if trivy_expired(database):
         raise ValueError('Vulnerability database is due for refresh')
     args = ['docker', 'run', '--rm', '-v', f'{database}:/root/.cache/trivy/db:ro',
             '-v', f'{source}:/scan/{source.name}:ro']
@@ -169,6 +180,32 @@ def scan_file(database, kind, source, fmt, stream):
     else:
         raise ValueError('Unknown vulnerability scan type')
     subprocess.run(args, stdout=stream, check=True)
+
+
+def inventory_matches(inventory, metadata, labels=None):
+    props = inventory['metadata']['component']['properties']
+
+    def values(key):
+        return sorted(p['value'] for p in props if p['name'] == 'aquasecurity:trivy:' + key)
+
+    return (bool(inventory.get('components')) and bool(metadata['DiffIDs'])
+            and values('ImageID') == [metadata['ImageID']]
+            and values('DiffID') == sorted(metadata['DiffIDs'])
+            and all(values('Labels:' + key) == [value] for key, value in (labels or {}).items()))
+
+
+def grype_inventory(archive, path, metadata):
+    # Trivy can still inventory packages offline without consulting its vulnerability DB.
+    with path.open('wb') as out:
+        subprocess.run(['docker', 'run', '--rm', '--network', 'none', '-v', f'{archive}:/scan/image.tar:ro',
+                        SCANNER, 'image', '--offline-scan', '--skip-db-update', '--skip-java-db-update',
+                        '--skip-version-check', '--input', '/scan/image.tar', '--format', 'cyclonedx'],
+                       stdout=out, check=True, timeout=300)
+    labels = metadata['ImageConfig']['config'].get('Labels') or {}
+    release_labels = {key: labels[key] for key in ('org.opencontainers.image.revision',
+                                                   'org.opencontainers.image.version') if key in labels}
+    if not inventory_matches(json.loads(path.read_bytes()), metadata, release_labels):
+        raise ValueError('Grype and Trivy inventory identities differ')
 
 
 def scan_images(inventory, directory):
@@ -190,11 +227,17 @@ def scan_images(inventory, directory):
             name = names[0] if '/' not in names[0] else image.split(':')[-1]
             # Mount only the exported image, never the Docker socket or the reports.
             subprocess.run(['docker', 'image', 'save', '-o', str(archive), image], check=True)
-            for kind, fmt in [('vulnerabilities', 'json'), ('sbom', 'cyclonedx')]:
-                path = directory / (name + '.' + kind + '.json')
-                with path.open('wb') as stream:
-                    scan_file(database, 'image', archive, fmt, stream)
-            report = json.loads((directory / (name + '.vulnerabilities.json')).read_text())
+            report_path = directory / (name + '.vulnerabilities.json')
+            sbom_path = directory / (name + '.sbom.json')
+            if isinstance(database, grype_scan.Database):
+                report = grype_scan.scan(database, archive, directory / (name + '.grype.json'))
+                grype_inventory(archive, sbom_path, report['Metadata'])
+                report_path.write_text(json.dumps(report) + '\n')
+            else:
+                for path, fmt in [(report_path, 'json'), (sbom_path, 'cyclonedx')]:
+                    with path.open('wb') as stream:
+                        scan_file(database, 'image', archive, fmt, stream)
+                report = json.loads(report_path.read_text())
             metadata = json.loads(output('docker', 'image', 'inspect', image))[0]
             verify_scanned_image(archive, metadata, report)
             for entry in bind_release_reviews(reviews, image, metadata, report['Metadata'].get('OS') or {}, commit, version):

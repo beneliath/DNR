@@ -182,6 +182,22 @@ class ReleaseReviews(unittest.TestCase):
             reviews.screen_deployed_images(self.root, self.evidence, archive)
         scan.assert_not_called()
 
+    def test_fallback_screens_every_verified_digest_without_waiving_new_findings(self):
+        db = reviews.grype_scan.Database(self.root, {})
+        def scan(database, digest, meta, directory):
+            self.assertIs(database, db)
+            self.assertEqual(self.manifest['images'][meta['ImageID']], digest)
+            findings = [self.finding] if digest == self.image else []
+            return dict(Metadata=meta, Results=[dict(Vulnerabilities=findings)])
+        with self.inventory() as archive, patch.object(reviews, 'fresh_database', return_value=db), \
+                patch.object(reviews, 'scan_file') as trivy, patch.object(reviews, 'grype_rescan', side_effect=scan) as grype:
+            reviews.screen_deployed_images(self.root, self.evidence, archive)
+            self.assertEqual(grype.call_count, 5)
+            with patch.dict(self.finding, Severity='CRITICAL'), self.assertRaisesRegex(ValueError, 'newly reported'):
+                reviews.screen_deployed_images(self.root, self.evidence, archive)
+            trivy.assert_not_called()
+        self.assertEqual(self.path.read_text(), self.signed)
+
     def test_failed_advisory_screen_precedes_notice_and_version_changes(self):
         with patch.object(release_s1, 'ROOT', self.root), patch.object(release_s1, 'require_tools'), \
                 patch.object(release_s1, 'validate_checkout'), \

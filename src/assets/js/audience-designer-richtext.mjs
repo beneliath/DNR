@@ -1,4 +1,4 @@
-import { mountRichLinks, normalizeRichLink, validRichLink } from './audience-richtext-links.mjs';
+import { mountRichLinks, normalizeRichLink, validRichLink, validLinkHover } from './audience-richtext-links.mjs';
 import { mountTextColor } from './audience-richtext-colors.mjs';
 import { colorSampleSources } from './audience-color-sampler.mjs';
 import { mountRichImageTools, normalizeRichImage } from './audience-richtext-images.mjs';
@@ -19,6 +19,7 @@ export function cleanRichHtml(html, doc = document) {
       if (name === 'style'&&tag!=='img') node.setAttribute(name,value.split(';').filter(part=>css.test(part.trim())&&!/(?:url|expression|javascript|behavior|binding|var\()/i.test(part)).join(';'));
       else if(tag==='img'&&['style','width','align'].includes(name))continue;
       else if(name==='href'&&tag==='a'&&validRichLink(value))continue;
+      else if(name==='data-link-hover'&&tag==='a'&&validLinkHover(value)&&validRichLink(node.getAttribute('href')))continue;
       else if(name==='src'&&tag==='img'&&/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(value))continue;
       else if(name==='alt'&&tag==='img')continue;
       else if(name==='id'&&/^[a-z][\w-]{0,79}$/i.test(value))continue;
