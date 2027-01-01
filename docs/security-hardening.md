@@ -70,11 +70,30 @@ inconsistent evidence and unreviewed high or critical findings without a
 fix stop preparation. A fix available for an older installed package is
 reported for upgrade. The exact rebuilt image must pass the final scan.
 
-The early check and final scan each download a fresh Trivy database to a
-new temporary directory. Within one run, scans share a read-only database
-until its next update is due. An overdue database stops the run. The final
-job still produces separate vulnerability reports and SBOMs from all five
-exported images and checks the image configuration and layers.
+The early check, final scan and scheduled deployed-image check each try
+Trivy first, using a new private database directory. If the downloaded
+database is already due for refresh, or the download exhausts retries for
+a transient network failure, the check selects Grype for the entire run.
+Authentication, integrity and metadata errors stop the check. Once scanning
+starts, a failure, expired database or finding cannot switch scanners.
+The next run tries Trivy first again. Secret scanning still uses Trivy.
+
+The [Grype fallback](../scripts/grype_scan.py) pins the scanner by digest
+and requires a checksum-verified Anchore database less than 24 hours old.
+The database updates inside a disposable container. Each scan runs offline
+with the same read-only database and a private directory for expanded layers.
+The early check also needs read access to the exact deployed GHCR image
+digests if they are missing locally. Grype scans full Docker exports because
+importing the Trivy CycloneDX files alone can miss source package mappings.
+The image configuration and ordered layers must match the verified inventory.
+
+Grype reports preserve native advisory IDs, severities, installed versions
+and fixes. The same upgrade and review rules apply. Check each native
+`*.grype.json` report alongside its `*.vulnerabilities.json` policy report
+in the scan directory. Trivy still generates each CycloneDX inventory
+offline from the same archive. A scan warning, missing coverage or an
+unusable second database stops qualification. Never change review dates
+or exempt findings to compensate for differences between scanners.
 
 When preparing the target version, only records that still
 match the deployed register, Dockerfile, repository, operating system,
@@ -90,6 +109,66 @@ deadline. Retrying a prepared version preserves existing target records.
 The final build still scans all five immutable images. A fixable high or
 critical issue blocks publication, as does an unassigned finding at either
 severity. Never edit a deadline just to pass a build.
+
+#### 3.3.26 image review, January 1, 2027 UTC
+
+The [register](../operations/release-image-reviews.json) identifies the
+verified 3.3.25 source digests and the 3.3.26 recipes. I compared each
+remaining High or Critical ID, severity, package and version with the
+rebuilt AMD64 images using Grype 0.124.0 and Anchore data built at
+06:21:09 UTC. All 470 remaining matches were present on those source
+digests. The review expires January 7 UTC with the existing owner.
+The exact merged builds still require qualification. Resume review
+immediately on any new fix, altered exposure or scanner discrepancy.
+A return to fresh Trivy data can require a new assessment where its
+package list or severity differs.
+
+[PHP 8.6.1](https://www.php.net/releases/8_6_1.php) removed 16 findings
+each in app and ingress. Pointing the unused Bridge launcher at the
+patched engine removed 21. The Bridge CLI reported 3.25.0+dnr.1. Its
+GNU coreutils implementation was already updated to 9.7-3ubuntu2.1
+despite two lower-severity matches on the Ubuntu wrapper package.
+[gosu 1.20](https://github.com/tianon/gosu/releases/tag/1.20) removed the
+moby/sys/user finding. A disposable MySQL 8.4.13 instance started as
+mysql with table encryption enabled and restored a synthetic campaign
+row from a logical dump with byte-for-byte equality.
+
+**Oracle Linux 9.9.** Grype reports seven High matches against epoch 10
+RPMs in the security-validation channel. The database uses standard
+x86_64 packages. The following standard advisories cover the same CVEs,
+including the separate March GnuTLS fix. The installed OpenSSL and
+openssl-libs release is `1:3.5.10-1.0.1.el9_9` and GnuTLS is
+`3.8.10-10.el9_9`.
+
+| Security-validation erratum | Installed standard fixes |
+| --- | --- |
+| [50075](https://linux.oracle.com/errata/ELSA-2026-50075.html) | [1473](https://linux.oracle.com/errata/ELSA-2026-1473.html) for 12 OpenSSL CVEs |
+| [500448](https://linux.oracle.com/errata/ELSA-2026-500448.html) | [77396](https://linux.oracle.com/errata/ELSA-2026-77396.html) for one OpenSSL CVE |
+| [500743](https://linux.oracle.com/errata/ELSA-2026-500743.html) | [111466](https://linux.oracle.com/errata/ELSA-2026-111466.html) for 13 OpenSSL CVEs |
+| [50346](https://linux.oracle.com/errata/ELSA-2026-50346.html) | [20612](https://linux.oracle.com/errata/ELSA-2026-20612.html) for 14 GnuTLS CVEs and [4188](https://linux.oracle.com/errata/ELSA-2026-4188.html) for CVE-2025-14831 |
+
+For these exact matches the policy report retains the incompatible RPM as
+`OtherChannelFixedVersion` with `InstalledBaseOSErrata`. The native report
+retains every original fix. The findings still require a current owner
+and digest binding. A change to the matched RPM, channel, advisory,
+severity, OS, architecture or sole fix invalidates this assessment.
+
+**Open findings.** The [Debian tracker](https://security-tracker.debian.org/tracker/)
+showed all 98 Debian IDs open on Trixie. The register includes 261 package
+matches in app and 197 in ingress. The [Alpine 3.25 database](https://secdb.alpinelinux.org/v3.25/main.json)
+listed no fixes for the scanner's two IDs across five packages. Retain the
+following short-term decisions and recheck for distribution updates.
+
+| Component | Exposure reviewed and remaining risk |
+| --- | --- |
+| curl (38 IDs) | Debian marks these minor. Integrations use individual HTTP(S) handles with bounded timeouts. No application use of FTP, SCP, TFTP, curl mail protocols, SSH defaults, multi callbacks, HTTP server push, Digest, persistent cookie jars or HSTS files was identified. HTTP response and TLS handling remain exposed to remote peers. Revisit before enabling proxies or shared handles. |
+| OpenSSL, SASL and Kerberos | Neither custom CCM setup nor certificate callbacks accepting verification errors were identified. The PHP curl backend is OpenSSL. The DIGEST-MD5 plugin, Kerberos servers and Apache Kerberos authentication were absent. Recheck before changing authentication or trust settings. |
+| OpenSSH | Only app supplies the client. The AI Coach tunnel uses configured credentials, pinned hosts and strict verification. The trusted peer and configured username remain relevant. Neither image supplies sshd. |
+| Poppler, TIFF, qpdf and C++ runtime | Receipt PDFs reach native parsers. Thumbnail rendering has 12 seconds wall time, 10 CPU seconds and 256 MiB. Compatibility conversion has 20 seconds, 15 CPU seconds, 256 MiB and a 32 MiB output limit. These limits bound resource use but cannot prevent memory faults. Keep parser updates a priority. No tiffcrop or direct use of the affected C++ queue API was found. |
+| libxml2 and Expat | The import limits and XML restrictions detailed below still apply. The parser retains risk on uploaded content. No direct Expat, Python binding or XInclude usage was identified. Apache has no DAV module enabled. |
+| SQLite, Perl and utilities | No SQLite shell, application FTS5 or changeset workflow was found. No application input is passed to Perl module loading, CPAN metadata, POD, Archive::Tar, infocmp or TPM decryption. The Perl findings include two Critical IDs. |
+| glibc, X11, ACL and util-linux | Only C, C.utf8 and POSIX locales were available. No display server, user-selectable locale catalog, privileged application ACL management, mounts or namespace joins were identified. Keep current container restrictions. |
+| ClamAV scanner | BusyBox has no httpd applet and the scanner runs no CGI service. The OpenSSL issue involves accepting certificate verification errors. Keep signature update verification enabled and monitor download availability. |
 
 #### 3.3.25 app and ingress review, December 31, 2026 UTC
 

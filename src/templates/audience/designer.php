@@ -21,6 +21,21 @@
     <h2 id="design-link-title">Insert Link</h2>
     <form>
         <label>Link URL<textarea name="url" rows="5" maxlength="2048" placeholder="https:// or #anchor" dir="ltr" autocomplete="off" spellcheck="false" autocapitalize="none" required></textarea></label>
+        <div id="design-link-colors">
+            <div class="designer-field-grid">
+                <?php foreach (['color'=>'Link Color','hover'=>'Hover Color'] as $key=>$label): ?>
+                    <div class="designer-field">
+                        <span><?= $label ?></span>
+                        <span class="audience-color-control">
+                            <button type="button" class="audience-color-trigger" data-link-picker="<?= $key ?>" aria-label="<?= $label ?>" aria-haspopup="dialog" aria-expanded="false">
+                                <span class="audience-color-chip"></span><span class="audience-color-code"></span>
+                            </button>
+                        </span>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+            <p class="audience-help">Email apps that don’t support hover will keep the link color.</p>
+        </div>
         <div class="dialog-actions">
             <button data-button="destructive" type="button" id="design-link-remove">Remove Link</button>
             <button data-button="tertiary" type="button" data-design-close>Cancel</button>

@@ -32,6 +32,19 @@ advancedExpect(str_contains($linkHtml,'href="http://legacy.example.org/news"')&&
 advancedExpect(!str_contains($linkHtml,'javascript:')&&!str_contains($linkHtml,'href=""'),'Unsupported links cannot execute or point back to the editor');
 advancedExpect(count(array_filter($linkReport['links'],static fn($link)=>$link['status']==='Placeholder link'))===2,'Each missing destination remains visible in the link checker');
 advancedExpect(in_array('HTTP link — review destination',array_column($linkReport['links'],'status'),true),'HTTP destination is reported without enabling an insecure server-side probe');
+$coloredLinks='<a href="https://example.org" style="color:#ffee99" data-link-hover="#66DDFF">First</a> '
+    .'<a href="*|ARCHIVE|*" data-link-hover="#66ddff">View online</a> '
+    .'<a href="https://example.org" data-link-hover="#112233;background:red">Other</a> '
+    .'<span data-link-hover="#334455">Text</span><a data-link-hover="#445566">No destination</a>';
+$linkDoc['rows'][0]['columns'][0][0]['html']=$coloredLinks;
+$linkDoc=audienceDesign($linkDoc);
+$savedLinks=$linkDoc['rows'][0]['columns'][0][0]['html'];
+advancedExpect(substr_count($savedLinks,'data-link-hover=')===2&&substr_count($savedLinks,'data-link-hover="#66ddff"')===2,'Only six-digit hover colors on valid links survive');
+advancedExpect(audienceDesignRichText($savedLinks)===$savedLinks,'Link colors survive repeated saves');
+$linkHtml=audienceDesignHtml($linkDoc,['ARCHIVE'=>'https://example.org/archive']);
+advancedExpect(str_contains($linkHtml,'style="color:#ffee99">First</a>')&&str_contains($linkHtml,'href="https://example.org">Other</a>'),'Normal colors stay inline and specific to one occurrence');
+advancedExpect(substr_count($linkHtml,'a.email-hover-66ddff:hover *{color:#66ddff!important}')===1&&substr_count($linkHtml,'class="email-hover-66ddff"')===2,'Hover rules are shared by color and apply to formatted text');
+advancedExpect(str_contains($linkHtml,'href="https://example.org/archive"')&&!str_contains($linkHtml,'data-link-hover'),'Rendering resolves merge links and removes editor metadata');
 $image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jF9sAAAAASUVORK5CYII=';
 foreach(['image-card','image-group','video','social','code']as$type){$doc=audienceDesignStarters()['blank']['design'];$item=$doc['rows'][0]['columns'][0][0];$item['type']=$type;$item['id']='test-'.$type;$item['image']=$image;$item['alt']='Example';$item['url']='https://example.test/watch';$item['images']=[['image'=>$image,'alt'=>'One','url'=>'https://example.test/one']];$item['social']=[['label'=>'Website','url'=>'https://example.test/']];$item['code']='<p>Safe code</p>';$doc['rows'][0]['columns'][0]=[$item];$render=audienceDesignHtml($doc);advancedExpect(!str_contains($render,'<script')&&str_contains($render,'*|UNSUB|*'),'New block safe render '.$type);}
 $video = ['type'=>'video', 'url'=>'https://example.test/video', 'image'=>$image];

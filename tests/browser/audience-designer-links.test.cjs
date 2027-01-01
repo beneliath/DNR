@@ -9,6 +9,29 @@ const {openDesignerTools}=require('./helpers/responsive-workspace.cjs');
 const root=path.resolve(__dirname,'../..');
 const html=execFileSync('php',['tests/browser/audience-designer-order-fixture.php','links'],{cwd:root,encoding:'utf8',maxBuffer:8*1024*1024});
 const url='http://designer.test/audience.php?view=designer&kind=template&id=7';
+const colorOf=node=>node.evaluate(el=>getComputedStyle(el).color);
+
+async function checkEmail(browser,block){
+    const output=JSON.parse(execFileSync('php',['tests/browser/audience-designer-order-fixture.php','render-links'],{cwd:root,encoding:'utf8',input:JSON.stringify(block)}));
+    assert.ok(output.text.includes('https://example.org/new'));
+    assert.doesNotMatch(output.text,/email-hover|data-link-hover|:hover/);
+    assert.doesNotMatch(output.html,/data-link-hover/);
+    const message=await browser.newPage();
+    await message.route('**/*',route=>route.abort());
+    for(const body of [output.preview,output.html]){
+        await message.mouse.move(1,1);
+        await message.setContent(body);
+        const title=message.locator('strong');
+        assert.equal(await colorOf(title),'rgb(255, 238, 153)');
+        await title.hover();
+        assert.equal(await colorOf(title),'rgb(102, 221, 255)');
+        assert.equal(await colorOf(message.getByText('order here')),'rgb(0, 124, 137)');
+    }
+    assert.match(await message.locator('a:has(strong)').getAttribute('href'),/audience_track\.php/);
+    await message.locator('style').evaluateAll(sheets=>sheets.forEach(sheet=>sheet.remove()));
+    assert.equal(await colorOf(message.locator('strong')),'rgb(255, 238, 153)','inline fallback without stylesheets');
+    await message.close();
+}
 
 async function selectText(rich,selector,collapsed){
     await rich.evaluate((editor,{selector,collapsed})=>{
@@ -41,7 +64,8 @@ async function selectText(rich,selector,collapsed){
                     if(params.get('action')==='design_save')saves.push(JSON.parse(params.get('design')));
                     return route.fulfill({json:{version:saves.length+1}});
                 }
-                if(target.pathname==='/audience.php')return route.fulfill({contentType:'text/html',body:html});
+                if(target.pathname==='/audience.php')return route.fulfill({contentType:'text/html',body:html,
+                    headers:{'Content-Security-Policy':"style-src 'self' 'nonce-fixture-nonce'; style-src-attr 'none'"}});
                 if(target.pathname.startsWith('/assets/'))return route.fulfill({path:path.join(root,'src',target.pathname)});
                 return route.fulfill({status:404});
             });
@@ -52,6 +76,17 @@ async function selectText(rich,selector,collapsed){
             assert.ok(destination.length>480 && destination.includes('&ref='));
             const dialog=page.locator('#design-link-dialog'),input=dialog.getByLabel('Link URL');
             const cancel=dialog.getByRole('button',{name:'Cancel'});
+            const normal=dialog.getByRole('button',{name:'Link Color',exact:true});
+            const hover=dialog.getByRole('button',{name:'Hover Color',exact:true});
+            const pick=async(button,value)=>{
+                await button.click();
+                const studio=page.locator('.audience-color-studio[open]');
+                assert.equal(await studio.locator('.color-studio-preview-text').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(16, 32, 48)');
+                if(value.startsWith('#')){
+                    await studio.locator('.color-studio-hex').fill(value);
+                    await studio.getByRole('button',{name:/Apply Color/}).click();
+                }else await studio.getByRole('button',{name:value}).click();
+            };
             const tip=page.locator('.designer-link-preview');
             if(!touch){
                 await title.hover();
@@ -93,6 +128,8 @@ async function selectText(rich,selector,collapsed){
                 await titleInEditor.click();
             }
             assert.equal(await input.inputValue(),destination);
+            assert.equal(await normal.innerText(),'#335577','the picker reflects nested formatting');
+            assert.equal(await hover.innerText(),'#335577');
             assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
             assert.equal(saves.length,0);
             const update=dialog.getByRole('button',{name:'Update Link'});
@@ -100,6 +137,25 @@ async function selectText(rich,selector,collapsed){
             await update.click();
             assert.ok(await dialog.isVisible());
             assert.equal(await copy.locator('a').first().getAttribute('href'),destination);
+            await input.fill(destination);
+            await pick(normal,'#ffee99');
+            assert.equal(await hover.innerText(),'#FFEE99');
+            await pick(hover,'#66ddff');
+            await update.click();
+            assert.equal(await rich.locator('a[data-link-hover="#66ddff"]').count(),3,'color-only edit affects the whole formatted link');
+            assert.equal(await rich.locator('a').last().getAttribute('style'),null);
+            if(!touch){
+                for(const label of [titleInEditor,title]){
+                    await page.mouse.move(1,1);
+                    assert.equal(await colorOf(label),'rgb(255, 238, 153)');
+                    await label.hover();
+                    assert.equal(await colorOf(label),'rgb(102, 221, 255)');
+                }
+            }
+            await selectText(rich,'strong',true);
+            await rich.press('Control+k');
+            assert.equal(await normal.innerText(),'#FFEE99');
+            assert.equal(await hover.innerText(),'#66DDFF');
             await input.fill('example.org/new');
             await update.click();
             const links=node=>node.locator('a').evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href')));
@@ -113,13 +169,25 @@ async function selectText(rich,selector,collapsed){
             assert.equal(saved.url,'');
             assert.equal(saved.html.match(/href="https:\/\/example.org\/new"/g).length,3);
             assert.doesNotMatch(saved.html,/designer-link-preview|Click to edit/);
+            if(!touch)await checkEmail(browser,saved);
 
             await selectText(rich,'strong',true);
             await toolbar.getByRole('button',{name:'Edit Link'}).click();
             assert.equal(await input.inputValue(),updated[0]);
+            await pick(normal,'#123456');
             await cancel.click();
             await rich.press('Control+k');
             assert.equal(await input.inputValue(),updated[0]);
+            assert.equal(await normal.innerText(),'#FFEE99','Cancel discards the staged color');
+            await pick(normal,'Use Campaign Color');
+            await pick(hover,'Match Link Color');
+            await update.click();
+            assert.equal(await rich.locator('a[data-link-hover]').count(),0);
+            assert.equal(await rich.locator('a').first().evaluate(link=>link.style.color),'');
+            await toolbar.getByRole('button',{name:'Undo Text Change'}).click();
+            assert.equal(await rich.locator('a[data-link-hover]').count(),3);
+            await selectText(rich,'strong',true);
+            await rich.press('Control+k');
             await dialog.getByRole('button',{name:'Remove Link'}).click();
             assert.deepEqual(await links(rich),[destination]);
             assert.equal(await rich.locator('strong').textContent(),'latest book');
@@ -129,9 +197,17 @@ async function selectText(rich,selector,collapsed){
             await toolbar.getByRole('button',{name:'Insert Link'}).click();
             assert.equal(await input.inputValue(),'');
             assert.ok(await dialog.getByRole('button',{name:'Remove Link'}).isHidden());
+            assert.equal(await normal.innerText(),'#007C89');
+            assert.equal(await hover.innerText(),'#007C89');
+            await pick(normal,'#aabbcc');
+            await pick(hover,'#ffddbb');
             await input.fill('reader@example.org');
             await input.press('Enter');
             assert.equal(await rich.locator('a').first().getAttribute('href'),'mailto:reader@example.org');
+            for(const root of [rich,copy]){
+                assert.equal(await root.locator('a').first().getAttribute('data-link-hover'),'#ffddbb');
+                assert.equal(await root.locator('a').first().evaluate(el=>el.style.color),'rgb(170, 187, 204)');
+            }
 
             const canvas=page.locator('#email-canvas');
             const showCanvas=async()=>{
@@ -145,6 +221,7 @@ async function selectText(rich,selector,collapsed){
             }
             await cover.click();
             await dialog.getByRole('heading',{name:'Edit Image Link'}).waitFor();
+            assert.ok(await normal.isHidden()&&await hover.isHidden());
             assert.equal(await input.inputValue(),destination);
             await cancel.click();
             if(touch)await openDesignerTools(page);
