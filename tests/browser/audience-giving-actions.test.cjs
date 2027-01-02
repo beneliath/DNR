@@ -23,7 +23,7 @@ function report(days) {
         "$id=42;$givingDays="+Number(days)+";$draft=['tracking'=>['clicks'=>true]];"+
         "$givingResponse=['delivery'=>['label'=>'After Delivery','audience'=>4,'donors'=>1,'gifts'=>2,'first'=>1,'recurring'=>0,'per_email'=>500,'cents'=>2000]];"+
         "echo '<!doctype html><html lang=\"en\">';renderPageHead('Report',['styles'=>['assets/css/pages/audience.min.css','assets/css/pages/audience-ui-standards.min.css'],'scripts'=>['assets/js/audience.min.js']]);"+
-        "echo '<body class=\"audience-app\"><main class=\"audience-content\">';require 'src/templates/audience/campaign-giving.php';echo '</main></body></html>';");
+        "echo '<body class=\"audience-app\" data-mm-workspace=\"workspace\"><main class=\"audience-content\">';require 'src/templates/audience/campaign-giving.php';echo '</main></body></html>';");
 }
 
 function dashboard(query) {
@@ -244,6 +244,12 @@ async function checkPaymentHover(engine,serveFixture) {
         assert.ok(blocks.some(b=>b.type==='button' && b.donate && b.url===link));
         await page.goto('https://giving.test/audience.php?view=campaign-delivery&id=42');
         const apply=page.getByRole('button',{name:'Apply'}), windowField=page.getByLabel('Attribution Window');
+        const checkWindowAlignment=async()=>{
+            const [field,button]=await Promise.all([windowField.boundingBox(),apply.boundingBox()]);
+            assert.ok(Math.abs(field.y-button.y)<1 && Math.abs(field.height-button.height)<1,
+                'Attribution Window and Apply should share the same top and bottom edges');
+        };
+        await checkWindowAlignment();
         const animation=()=>apply.evaluate(button=>getComputedStyle(button).animationName);
         assert.equal(await animation(),'none');
         await windowField.selectOption('3');
@@ -251,6 +257,7 @@ async function checkPaymentHover(engine,serveFixture) {
         await windowField.selectOption('7');
         assert.equal(await animation(),'none');
         await page.setViewportSize({width:390,height:844});
+        await checkWindowAlignment();
         await page.emulateMedia({reducedMotion:'reduce'});
         await windowField.selectOption('14');
         assert.equal(await animation(),'none');

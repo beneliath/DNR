@@ -69,5 +69,18 @@ async function pointerMove(page,handle,target,{touch=false,cancel=false}={}){
  await page.locator('#design-undo').evaluate(n=>n.click());assert.deepEqual(await blockOrder(),initial);await page.locator('#design-redo').evaluate(n=>n.click());checks++;
  await page.locator('#design-save-only').evaluate(n=>n.click());await page.waitForFunction(()=>document.querySelector('#design-status').textContent==='Saved');
  assert.deepEqual(saves.at(-1).rows[1].columns[0].map(v=>v.id),['block-1-0','block-0-0','block-1-1']);assert.deepEqual(errors,[]);checks+=2;
+ await page.locator('.designer-rail [data-panel="add"]').click();
+ await page.getByRole('button',{name:'Add Image Block',exact:true}).click();
+ const zone=page.locator('#designer-tools [data-file-drop]'),status=zone.locator('[data-file-drop-status]');
+ assert.equal(await status.textContent(),'No file selected.');
+ const file=path.join(root,'src/assets/dnr-logo-email.png');
+ await zone.drop({files:file});
+ const image=page.locator('#email-canvas .designer-block.selected img[src^="data:image/png"]');
+ await image.waitFor();
+ assert.match(await status.textContent(),/Image added to this block/);
+ await page.waitForFunction(()=>document.querySelector('#design-status').textContent==='Saved');
+ const savedImage=saves.at(-1).rows.flatMap(row=>row.columns.flat()).find(block=>block.type==='image');
+ assert.ok(savedImage.image==='data:image/png;base64,'+fs.readFileSync(file,'base64'));
+ assert.deepEqual(errors,[]);checks+=4;
  await page.close();console.log(`Editor drag ordering: ${checks} browser checks passed.`);
 }finally{await browser.close();}})().catch(error=>{console.error(error);process.exitCode=1;});

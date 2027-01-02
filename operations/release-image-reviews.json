@@ -1,8 +1,8 @@
 [
   {
     "repository": "ghcr.io/beneliath/dnr/app",
-    "reviewed_image": "ghcr.io/beneliath/dnr/app@sha256:d9c6d7ab30ed65c5b1363bd6b6bb390006470e0177fd2c68d8bfd2faa3589e2b",
-    "version": "3.3.26",
+    "reviewed_image": "ghcr.io/beneliath/dnr/app@sha256:7de262b5376430eb500cd01aeed65385ab3a2ae2382cc133c74b502ff1661df5",
+    "version": "3.3.27",
     "os": "debian 13.8",
     "dockerfile": "Dockerfile",
     "owner": "d.gilmore",
@@ -120,8 +120,8 @@
   },
   {
     "repository": "ghcr.io/beneliath/dnr/ingress",
-    "reviewed_image": "ghcr.io/beneliath/dnr/ingress@sha256:2b5f1235ce0c9cb84098c952ab06180eb57e3a3603bee0a9cecc4f9220b59430",
-    "version": "3.3.26",
+    "reviewed_image": "ghcr.io/beneliath/dnr/ingress@sha256:da4938c7ed5fe23d9a4095a661e54cc8a224422b2422ea3a7f8bd51d85738259",
+    "version": "3.3.27",
     "os": "debian 13.8",
     "dockerfile": "docker/ingress.Dockerfile",
     "owner": "d.gilmore",
@@ -223,8 +223,8 @@
   },
   {
     "repository": "ghcr.io/beneliath/dnr/database",
-    "reviewed_image": "ghcr.io/beneliath/dnr/database@sha256:926e8a069191920764779428ef40a3c7466bb74c7f2d75de766c7a604ac2099a",
-    "version": "3.3.26",
+    "reviewed_image": "ghcr.io/beneliath/dnr/database@sha256:66fdf54871a9391b846375b617f240812dd191158068abda9e40292ce872a740",
+    "version": "3.3.27",
     "os": "oraclelinux 9.9",
     "dockerfile": "docker/mysql.Dockerfile",
     "owner": "d.gilmore",
@@ -239,8 +239,8 @@
   },
   {
     "repository": "ghcr.io/beneliath/dnr/scanner",
-    "reviewed_image": "ghcr.io/beneliath/dnr/scanner@sha256:a2cfefe4ef7d480d836ba9f4b133a9d31405f008f55d37dd07be8eb80dac4b5f",
-    "version": "3.3.26",
+    "reviewed_image": "ghcr.io/beneliath/dnr/scanner@sha256:f4786bb17109962227f453b7e77b9e45a81cb6a05e9fb5cb2eebdfb26d6e3953",
+    "version": "3.3.27",
     "os": "alpine 3.25.1",
     "dockerfile": "docker/document-scanner.Dockerfile",
     "owner": "d.gilmore",

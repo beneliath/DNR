@@ -1710,10 +1710,11 @@ html.has-js .content-brand-logo-stage img:not([data-artwork-fitted]){visibility:
   .campaign-report-cards {grid-template-columns:minmax(0,1fr)}
 }
 .campaign-giving{scroll-margin-top:calc(var(--audience-shell-offset,0px) + var(--audience-topbar-height,68px) + 8rem)}
-.campaign-giving .section-title,.campaign-giving .audience-actions{display:flex;align-items:end;gap:12px;flex-wrap:wrap}
+.campaign-giving .section-title,.campaign-giving form.audience-actions{display:flex;align-items:end;gap:12px;flex-wrap:wrap}
 .campaign-giving .section-title{justify-content:space-between}
 .campaign-giving .section-title h2{margin:0}
 .campaign-giving .audience-actions label{display:grid;gap:6px}
+.campaign-giving .audience-actions :is(select,button){height:var(--mm-search-control-height)}
 .campaign-giving-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;margin:20px 0}
 .campaign-giving-columns section{padding:18px;border:1px solid var(--audience-border);border-radius:12px;min-width:0;font-variant-numeric:tabular-nums}
 .campaign-giving-columns h3{margin:0 0 8px;font-size:1rem}
